@@ -66,7 +66,7 @@ Owns the gov half of every verb, being the stack reader, the rule lookup, the ca
 Holds the standard for what a rule states, being its shape limits, content test, and one-copy test, and the bullet checklist `write-rule` runs over a rule after writing it.
 
 - A rule passes when its invariant fires on a path edit and violating it ships silently, and a rejected candidate is recorded by which half failed
-- A claude rule carries at most five directives beside its pointer, since past that it reproduces the standard's structure rather than what must not go wrong
+- A project rule carries at most five directives beside its pointer and a shipped rule three, which `gov audit --gate` fails, bar test-scope's named floor
 - A rule loads with no skill context, so `${CLAUDE_SKILL_DIR}` expands to nothing and the rule names the owning skill by its `canon:` name
 - Test the target skill for a guard before writing `Load`, since `auto-ship` stops on a missing plan where `write-human` only advises
 - A standard a target never authors is routed by an `internal/rules/` rule, and `tasks.md` globs the whole task folder and sends the session handoff to `canon:session-map`

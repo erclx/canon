@@ -35,7 +35,9 @@ import {
 import {
   auditExit,
   CORE_FOLDERS,
+  DIRECTIVE_CAP_EXEMPT,
   hasFinding,
+  isCapGated,
   PRACTICE_FOLDERS,
   readRuleAudit,
   RULE_GATE_EXEMPT,
@@ -633,8 +635,8 @@ export function register(program: Command): void {
         `  perH2      ${RULE_LIMITS.perH2} bullets under one H2, the text above the first H2 a group`,
         `  chars      ${RULE_LIMITS.chars} characters in one bullet, continuation lines folded in`,
         `  sentences  ${RULE_LIMITS.sentences} sentences in one bullet`,
-        '  directives-over-cap  more than five bullets beside a `canon:` skill pointer,',
-        '             reported and never gating',
+        '  directives-over-cap  more than three bullets beside a `canon:` skill pointer',
+        '             in a shipped rule, gating, or five in any other rule, reported',
         '  emphasis   any CRITICAL, IMPORTANT, MUST, ALWAYS, NEVER, or "you must"',
         '             outside a code span',
         '',
@@ -799,8 +801,13 @@ function reportAudit(
   for (const reading of capped) {
     const over = reading.directivesOverCap
     if (over === undefined) continue
+    const note = DIRECTIVE_CAP_EXEMPT.includes(reading.file)
+      ? 'exempt from the gate'
+      : isCapGated(reading.file)
+        ? 'a finding'
+        : 'reported and never gating'
     logWarn(
-      `${reading.file}: directives-over-cap ${over.count} past ${over.max}, reported and never gating`,
+      `${reading.file}: directives-over-cap ${over.count} past ${over.max}, ${note}`,
     )
   }
 
