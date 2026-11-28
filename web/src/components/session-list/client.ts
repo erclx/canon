@@ -18,13 +18,20 @@ interface Data {
   lines: Record<Role, { wk: string[]; dn: string }>
   pinned: { name: string; line: string; age: string }
   completed: number
-  opening: { awaiting: Seat[]; working: Seat[]; done: Seat[]; next: string }
+  opening: {
+    review: Seat[]
+    awaiting: Seat[]
+    working: Seat[]
+    done: Seat[]
+    next: string
+  }
+  firstPullRequest: number
   flow: string[]
   skills: { name: string; line: string }[]
   noMatch: string
   shellHint: string
 }
-type Kind = 'pin' | 'aw' | 'wk' | 'dn'
+type Kind = 'pin' | 'rv' | 'aw' | 'wk' | 'dn'
 interface Row extends HTMLDivElement {
   kind?: Kind
   line?: string
@@ -57,6 +64,7 @@ if (
   let done = data.completed
   const state = {
     pin: data.pinned.line,
+    rv: [] as Live[],
     aw: [] as Live[],
     wk: [] as Live[],
     dn: [] as Live[],
@@ -83,6 +91,7 @@ if (
     }
   }
   const seat = (s: Seat) => make(s.role, s.slug, s.line, s.age)
+  state.rv.push(...data.opening.review.map(seat))
   state.aw.push(...data.opening.awaiting.map(seat))
   state.wk.push(...data.opening.working.map(seat))
   state.dn.push(...data.opening.done.map(seat))
@@ -112,6 +121,9 @@ if (
           : '<span class="s dn">✓</span>'
   const age = (minutes: number) =>
     minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`
+  /** The pull request label a row ready for review carries, in place of its age. */
+  const pullRequest = (name: string) =>
+    `#${data.firstPullRequest + data.changes.findIndex((c) => name.endsWith(`-canon-${c.slug}`))}`
 
   function row(
     key: string,
@@ -122,8 +134,13 @@ if (
     old = false,
   ): Row {
     const id = `${key}:${kind}`
-    const when = kind === 'pin' ? data.pinned.age : age(minutes)
-    const html = `<span>${glyph(kind)}</span><span class="n">${esc(name)}</span><span class="d">${esc(line)}</span><span class="t">${when}</span>`
+    const when =
+      kind === 'pin'
+        ? data.pinned.age
+        : kind === 'rv'
+          ? pullRequest(name)
+          : age(minutes)
+    const html = `<span>${glyph(kind)}</span><span class="n">${esc(name)}</span><span class="d">${esc(line)}</span><span class="t${kind === 'rv' ? ' pr' : ''}">${when}</span>`
     let node = rows.get(id)
     if (!node) {
       node = document.createElement('div') as Row
@@ -173,7 +190,7 @@ if (
       if (show) {
         node.style.transition = was
           ? ''
-          : 'top 0s, opacity var(--duration-fade) var(--ease-standard) 750ms'
+          : 'top 0s, opacity var(--duration-fade) var(--ease-standard) 300ms'
         node.style.top = `${y}px`
         node.style.opacity = '1'
         y += HEAD
@@ -184,7 +201,12 @@ if (
     showHead('pin', 'Pinned', true)
     place(row('pin', 'pin', data.pinned.name, state.pin, 0), 'pin:pin')
     y += GAP
-    showHead('aw', 'Awaiting input', state.aw.length > 0)
+    showHead('rv', 'Ready for review', state.rv.length > 0)
+    state.rv.forEach((s) =>
+      place(row(s.key, 'rv', s.n, s.dn, s.age), `${s.key}:rv`),
+    )
+    if (state.rv.length) y += GAP
+    showHead('aw', 'Needs input', state.aw.length > 0)
     state.aw.forEach((s) =>
       place(row(s.key, 'aw', s.n, s.aw ?? '', s.age), `${s.key}:aw`),
     )
@@ -220,25 +242,41 @@ if (
   narrow.addEventListener('change', writeCounts)
 
   const inFlight = (slug: string) =>
-    [...state.aw, ...state.wk].some((s) => s.slug === slug)
+    [...state.rv, ...state.aw, ...state.wk].some((s) => s.slug === slug)
 
-  /** Finishes the oldest working session and starts whatever its change runs next. */
+  /**
+   * Finishes the oldest working session and starts whatever its change runs
+   * next. A worker waits under Ready for review while its reviewers run, and
+   * moves to Completed once the last of them closes.
+   */
   function finish() {
     const s = state.wk.shift()
     if (!s) return
     s.age = 0
+    if (s.role === 'worker') {
+      state.rv.push(s)
+      state.wk.push(make('reviewer', s.slug))
+      const ui = Boolean(changeOf(s.slug)?.ui)
+      if (ui) state.wk.push(make('ui-reviewer', s.slug))
+      state.pin = `${s.slug} opened its pull request, ${ui ? 'both reviews start' : 'code review starts'}`
+      return
+    }
     state.dn.unshift(s)
     done++
     if (s.role === 'planner') {
       state.wk.push(make('worker', s.slug))
       state.pin = `Plan in for ${s.slug}, a worker takes it`
-    } else if (s.role === 'worker') {
-      state.wk.push(make('reviewer', s.slug))
-      const ui = Boolean(changeOf(s.slug)?.ui)
-      if (ui) state.wk.push(make('ui-reviewer', s.slug))
-      state.pin = `${s.slug} opened its pull request, ${ui ? 'both reviews start' : 'code review starts'}`
-    } else
-      state.pin = `${s.slug}: ${s.role === 'reviewer' ? 'code' : 'UI'} review closed`
+      return
+    }
+    state.pin = `${s.slug}: ${s.role === 'reviewer' ? 'code' : 'UI'} review closed`
+    if (state.wk.some((w) => w.slug === s.slug)) return
+    const at = state.rv.findIndex((w) => w.slug === s.slug)
+    const ready = at < 0 ? undefined : state.rv.splice(at, 1)[0]
+    if (!ready) return
+    ready.age = 0
+    state.dn.unshift(ready)
+    done++
+    state.pin = `${s.slug}: both reviews closed, ready to merge`
   }
 
   /** Dispatches a planner on the next change nothing holds, into Awaiting when it opens on questions and none waits. */
@@ -277,7 +315,9 @@ if (
    */
   function step() {
     tick++
-    ;[...state.aw, ...state.wk, ...state.dn].forEach((s) => (s.age += 1))
+    ;[...state.rv, ...state.aw, ...state.wk, ...state.dn].forEach(
+      (s) => (s.age += 1),
+    )
     event()
     if (tick % 2 === 0) event()
     state.wk.forEach((s, i) => {
