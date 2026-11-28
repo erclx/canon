@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Reviews an open pull request from an independent session and posts findings as a review, a first pass over the change and later passes over new commits. Use when asked to "review the PR", "re-review the PR", or as a worker's dispatched reviewer. Do NOT use to fix findings, which is `review-address`.
+description: Reviews an open pull request from a separate session and posts findings as a review, a first pass over the change, then over new commits. Use when asked to "review the PR", "re-review the PR", or as a dispatched reviewer. Do NOT use for local changes, or to fix findings, which is `review-address`.
 metadata:
   family: after-pr
 ---

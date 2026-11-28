@@ -1,6 +1,6 @@
 ---
 name: decision-escalate
-description: Collects every open decision that turns on the operator's preference and puts them as one batch of questions, each with options and a recommended default, then waits. Use when asked to "escalate this" or "what do you need from me". Do NOT use for a call the session can settle. Do NOT auto-trigger.
+description: Collects every open decision turning on the operator's preference and asks them in one batch, then waits. Use when asked to "escalate this", "ask me the open questions", "what do you need from me", or "stop and ask before you pick". Do NOT use for a call it can decide. Do NOT auto-trigger.
 metadata:
   family: decide
 ---

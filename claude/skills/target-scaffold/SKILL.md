@@ -1,6 +1,6 @@
 ---
 name: target-scaffold
-description: Starts a new project on the toolkit from an empty folder, running the stack's starter through `canon tooling scaffold`, then handing off to `target-setup`. Use when asked to "start a new project" or "create a vite app from scratch". Do NOT use on a folder holding files, which is `target-setup`.
+description: Starts a new project on the toolkit from an empty folder, running the stack's scaffold, then handing off to `target-setup`. Use when asked to "start a new project", "set up this empty folder", or "create a vite app from scratch". Do NOT use on a folder holding files, which is `target-setup`.
 metadata:
   family: setup
 ---

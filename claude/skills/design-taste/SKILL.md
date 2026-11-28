@@ -1,6 +1,6 @@
 ---
 name: design-taste
-description: Carries the layer model that decides which design decision settles first, the rules that keep a surface coherent, and the defaults a model reaches for. Use when drafting, judging, or redesigning a rendered surface, or when asked "why does this look like AI made it". Do NOT use for accessibility.
+description: Carries the layer model that decides which design decision settles first, the rules keeping a surface coherent, and a model's defaults. Use when drafting, judging, or redesigning a rendered surface, or when asked "why does this look like AI made it". Do NOT use for accessibility, see `ui-craft`.
 metadata:
   family: build
 ---

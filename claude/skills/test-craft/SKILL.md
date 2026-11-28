@@ -1,6 +1,6 @@
 ---
 name: test-craft
-description: Carries the rule for which layer a test belongs at, the question each opens with, the end to end budget, and the final filter. Use when writing, changing, or judging a test, or when asked "where should this test go" or "should this be an e2e test". Do NOT use for red, green, see `test-first`.
+description: Carries the rule for which layer a test belongs at, the end to end budget, and the final filter. Use when writing or judging one, or when asked "where should this test go" or "should this be an e2e test". Do NOT use for red, green, see `test-first`, or an unexplained bug, see `systematic-debugging`.
 metadata:
   family: build
 ---

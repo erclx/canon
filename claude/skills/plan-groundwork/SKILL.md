@@ -1,6 +1,6 @@
 ---
 name: plan-groundwork
-description: Opens and runs a numbered groundwork folder under `.canon/groundwork/<nn>-<slug>/` for a topic that must be measured before it is planned. Use when asked to "research X", "dig into X", or "measure this before we commit". Do NOT use to write a feature plan, which is `plan-change`.
+description: Opens and runs a numbered groundwork folder under `.canon/groundwork/<nn>-<slug>/` for a topic that must be measured before it is planned. Use when asked to "research X", "measure this before we commit", or "retell the groundwork". Do NOT use to write a feature plan, which is `plan-change`.
 metadata:
   family: decide
 ---

@@ -1,6 +1,6 @@
 ---
 name: write-human
-description: Carries the voice, word choice, rhythm, and density rules a banned-character scan cannot express, and the machine tells. Use when revising prose a person will read, when a passage reads flat, or when asked to "make this read like a person" or "fix the cadence". Do NOT use for banned characters.
+description: Carries the voice, rhythm, and density rules a banned-character scan cannot express, and machine tells. Use when revising prose a person will read, when a passage reads flat, or when asked to "make this read like a person" or "fix the cadence". Do NOT use for banned characters, see `markdown-craft`.
 metadata:
   family: answer
 ---

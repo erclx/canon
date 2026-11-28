@@ -1,6 +1,6 @@
 ---
 name: api-design
-description: Carries the rules for shaping what a caller can see and depend on, being exports, flags, output, a format, or an endpoint. Use when changing a public function, flag, schema, or caller-handled error, or when asked "is this a breaking change" or "is this safe to retry". Do NOT use for a visual UI.
+description: Carries the rules for shaping what a caller depends on, being exports, flags, output, formats, or endpoints. Use when changing a public function, flag, schema, or caller-handled error, or when asked "is this a breaking change" or "is this safe to retry". Do NOT use for a UI, see `design-taste`.
 metadata:
   family: build
 ---
