@@ -17,7 +17,7 @@ import {
   stampedAppRoot,
 } from '@/tooling/app-root'
 import { heldScriptKeys, scriptAddress } from '@/tooling/disposition'
-import { mergeSections } from '@/tooling/gitignore'
+import { type MergeOptions, mergeSections } from '@/tooling/gitignore'
 import {
   ancestorsFirst,
   configFiles,
@@ -225,6 +225,7 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
   const gitignore = scanSections(
     ancestorsFirst(chain).flatMap((manifest) => manifest.gitignore),
     gitignoreContent,
+    { narrower: true },
   )
 
   const gitattributesPath = join(target, '.gitattributes')
@@ -300,6 +301,7 @@ function scriptDispositions(
 function scanSections(
   sections: readonly GitignoreSection[],
   content: string,
+  options: MergeOptions = {},
 ): EntryState[] {
   const states: EntryState[] = []
   const seen = new Set<string>()
@@ -310,9 +312,11 @@ function scanSections(
       if (seen.has(entry)) continue
       seen.add(entry)
 
-      const result = mergeSections(projected, [
-        { header: section.header, entries: [entry] },
-      ])
+      const result = mergeSections(
+        projected,
+        [{ header: section.header, entries: [entry] }],
+        options,
+      )
       states.push({
         entry,
         state: result.added.length > 0 ? 'missing' : 'present',

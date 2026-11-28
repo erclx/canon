@@ -428,6 +428,41 @@ describe('injectGitignore', () => {
       'screenshots/',
     )
   })
+
+  describe('over a file that narrows a managed directory', () => {
+    const NARROWED = '.vscode/*\n!.vscode/tasks.json\n'
+    const editor: Manifest = {
+      ...scriptsOnly({}),
+      name: 'editor',
+      gitignore: [{ header: '# Editor', entries: ['.vscode/'] }],
+    }
+
+    beforeEach(() => {
+      captureStderr()
+      writeFileSync(join(target, '.gitignore'), NARROWED)
+    })
+
+    it('should leave the file alone when the narrower option is on', async () => {
+      const added = await injectGitignore([editor], target, {
+        narrower: true,
+      })
+
+      expect(added).toEqual([])
+      expect(readFileSync(join(target, '.gitignore'), 'utf8')).toBe(NARROWED)
+    })
+
+    it('should append the bare directory when the option is off', async () => {
+      const added = await injectGitignore([editor], target)
+
+      expect(added).toEqual(['.vscode/'])
+    })
+
+    it('should leave the file alone through injectManifest', async () => {
+      await injectManifest([editor], target)
+
+      expect(readFileSync(join(target, '.gitignore'), 'utf8')).toBe(NARROWED)
+    })
+  })
 })
 
 describe('injectGitattributes', () => {

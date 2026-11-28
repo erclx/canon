@@ -7,7 +7,11 @@ import { heldScriptKeys, readDispositions } from '@/tooling/disposition'
 import { type InstallResult, installDevDependencies } from '@/tooling/install'
 import { rewritesOnInstall, stripSeedMarker } from '@/tooling/seed-marker'
 import { resolveSurfacePath } from '@/roots/surface'
-import { mergeSections, pruneSections } from '@/tooling/gitignore'
+import {
+  type MergeOptions,
+  mergeSections,
+  pruneSections,
+} from '@/tooling/gitignore'
 import {
   ancestorsFirst,
   configFiles,
@@ -118,9 +122,13 @@ export async function injectSeeds(
   return applied
 }
 
+/**
+ * A tooling stack passes `narrower`, and the claude chain leaves it off so its bare `.canon/` always lands.
+ */
 export async function injectGitignore(
   chain: readonly Manifest[],
   target: string,
+  options: MergeOptions = {},
 ): Promise<string[]> {
   const path = join(target, '.gitignore')
   const added: string[] = []
@@ -129,7 +137,7 @@ export async function injectGitignore(
     if (manifest.gitignore.length === 0) continue
 
     const content = existsSync(path) ? await readFile(path, 'utf8') : ''
-    const result = mergeSections(content, manifest.gitignore)
+    const result = mergeSections(content, manifest.gitignore, options)
     if (result.added.length === 0) continue
 
     logStep(`Applying ${manifest.name} gitignore`)
@@ -240,7 +248,7 @@ export async function injectManifest(
     }
   }
 
-  await injectGitignore(chain, target)
+  await injectGitignore(chain, target, { narrower: true })
   await injectGitattributes(chain, target)
 
   if (!pkg) warnUnreadablePackage(chain, target, heldScripts)

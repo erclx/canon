@@ -1026,7 +1026,7 @@ async function runInject(
       return 1
     }
   } else if (opts.gitignore) {
-    await injectGitignore(prepared.chain, prepared.target)
+    await injectGitignore(prepared.chain, prepared.target, { narrower: true })
   }
 
   // Only a whole-stack inject records the chain, and never for the claude stack.

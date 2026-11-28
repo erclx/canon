@@ -130,6 +130,23 @@ describe('scan', () => {
     expect(result.gitignore).toEqual([{ entry: 'dist/', state: 'present' }])
   })
 
+  it('should report a directory the file already narrows as present', () => {
+    const dir = target()
+    writeFileSync(join(dir, '.gitignore'), '.vscode/*\n!.vscode/tasks.json\n')
+    const entries = ['.vscode/', 'dist/']
+    const narrowed = makeManifest('base', {
+      gitignore: [{ header: '# Editor', entries }],
+    })
+
+    const result = scan([narrowed], dir)
+
+    expect(result.gitignore).toEqual([
+      { entry: '.vscode/', state: 'present' },
+      { entry: 'dist/', state: 'missing' },
+    ])
+    expect(result.totalChanges).toBe(1)
+  })
+
   it('should count a missing gitattributes line as a change to sync', () => {
     const manifest = makeManifest('web', {
       gitattributes: [
