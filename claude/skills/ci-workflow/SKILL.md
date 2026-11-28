@@ -98,6 +98,15 @@ A workflow that pushes a regenerated file onto the pull request branch takes the
 - Set `HUSKY: 0` on the commit step when the runner lacks a tool a hook shells out to.
 - Fail a template's first step while a path list still holds its placeholder, so an unfinished install fails loudly rather than never firing.
 
+### What it commits
+
+A commit-back push lands on a branch someone else reviews, so it carries only what the branch itself moved.
+
+- Commit only a file a deterministic step regenerates from source, and only when this branch's change moved it.
+- Report the diff instead when an outside input can move the file, such as a build-time count or a font.
+- Run the diff check before the commit step, so an unchanged file pushes nothing.
+- Skip a pull request from a fork with `github.event.pull_request.head.repo.full_name == github.repository`, since the default token cannot push to a fork's branch.
+
 ## Steps
 
 - Keep an inline `run:` step to five lines and one guard that exits or writes an output. Move other branching, a loop, trap, or function to a script, which runs on a laptop and under shellcheck.
@@ -142,6 +151,12 @@ Before responding, also verify:
 
 - The summary job runs on `if: always()`, passes on `success` alone, and is the one E2E name a ruleset requires.
 - The shard list runs from one to the total, with no gap.
+
+### Commit-back
+
+Before responding on a commit-back workflow, also verify:
+
+- The job skips a fork's pull request, diffs before it commits, and never pushes to the trunk.
 
 ### Pinned runners
 
