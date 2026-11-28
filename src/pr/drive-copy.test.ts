@@ -29,6 +29,9 @@ let tempDir: string
 let worktree: string
 let copyRoot: string
 
+/** Ends a spawned stub once this runner is gone, so a run cut short leaves no server listening. */
+const RUNNER_WATCH = `setInterval(() => { try { process.kill(${process.pid}, 0) } catch { process.exit(0) } }, 500)`
+
 function git(...args: string[]): void {
   execaSync('git', ['-C', worktree, ...args], {
     env: {
@@ -627,6 +630,21 @@ function isGroupAlive(pid: number): boolean {
   }
 }
 
+/** The pid a server record names, read before a stop deletes the record. */
+function recordedPid(path: string): readonly number[] {
+  if (!existsSync(path)) return []
+  const { pid } = JSON.parse(readFileSync(path, 'utf8')) as { pid?: unknown }
+  return typeof pid === 'number' && pid > 0 ? [pid] : []
+}
+
+function killGroup(pid: number): void {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // The group ended between the liveness read and the kill.
+  }
+}
+
 describe('the pass preview', () => {
   const base = 20_000 + Math.floor(Math.random() * 20_000)
   const passPort = base + PASS_OFFSET_SHIFT
@@ -637,6 +655,7 @@ describe('the pass preview', () => {
       process.execPath,
       '-e',
       [
+        RUNNER_WATCH,
         `const port = ${base} + Number(process.env.WORKTREE_PORT_OFFSET)`,
         "require('fs').writeFileSync(process.env.CANON_PREVIEW_ROOT + '/served-from', process.cwd())",
         `Bun.serve({ port, fetch: () => new Response('<p>', { status: ${status}, headers: { 'content-type': 'text/html' } }) })`,
@@ -644,9 +663,12 @@ describe('the pass preview', () => {
     ]
   }
 
-  function start(serve: readonly string[], timeoutMs?: number) {
+  /** Every group a start in this test returned, for the backstop to check. */
+  const startedPids: number[] = []
+
+  async function start(serve: readonly string[], timeoutMs?: number) {
     mkdirSync(copyRoot, { recursive: true })
-    return startPassPreview({
+    const outcome = await startPassPreview({
       worktree,
       copyRoot,
       serve,
@@ -655,14 +677,28 @@ describe('the pass preview', () => {
       worktreeOffset: 0,
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
     })
+    if (outcome.kind === 'started') startedPids.push(outcome.server.pid)
+    return outcome
   }
 
   /** The readers a test started with, so its server stops under the same reading. */
   let readers: StartReaders | undefined
 
+  /** Kills what the stop left alive before throwing, since a throw skips the temp-folder cleanup. */
   afterEach(async () => {
+    const recorded = recordedPid(join(dirname(copyRoot), 'server.json'))
     await stopPassPreview(copyRoot, readers)
     readers = undefined
+    const survivors = [...new Set([...startedPids, ...recorded])].filter(
+      isGroupAlive,
+    )
+    startedPids.length = 0
+    survivors.forEach(killGroup)
+    if (survivors.length > 0) {
+      throw new Error(
+        `The stop left server group ${survivors.join(', ')} alive, so the backstop killed it.`,
+      )
+    }
   })
 
   it('should start the server on the copy at the pass offset and record it beside the copy root', async () => {
@@ -729,7 +765,7 @@ describe('the pass preview', () => {
 
   it('should fail as timeout and end the group when the port never answers', async () => {
     const outcome = await start(
-      [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      [process.execPath, '-e', `${RUNNER_WATCH}\nsetInterval(() => {}, 1000)`],
       1_500,
     )
 
@@ -817,7 +853,7 @@ describe('the pass stop reading the leader start', () => {
   beforeEach(() => {
     const child = spawn(
       process.execPath,
-      ['-e', 'setInterval(() => {}, 1000)'],
+      ['-e', `${RUNNER_WATCH}\nsetInterval(() => {}, 1000)`],
       { detached: true, stdio: 'ignore' },
     )
     child.unref()

@@ -13,9 +13,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, PROXY_GH, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
 import { PASS_OFFSET_SHIFT, stopPassPreview } from '@/pr/drive-copy'
 
+/**
+ * Ends a served stub once this vitest worker is gone. It names the worker
+ * rather than the CLI, which exits right after `--serve` while its server
+ * must keep answering.
+ */
+const RUNNER_WATCH = `setInterval(() => { try { process.kill(${process.pid}, 0) } catch { process.exit(0) } }, 500)`
+
 describe('canon pr drive-copy', () => {
   let tempDir: string
   let repoRoot: string
+  /** Every pid a run reported, for the pass server backstop to check. */
+  const reportedPids: number[] = []
 
   function git(...args: string[]): string {
     return execaSync('git', ['-C', repoRoot, ...args], {
@@ -60,7 +69,9 @@ describe('canon pr drive-copy', () => {
         },
       },
     )
-    return { record: JSON.parse(result.stdout), exit: result.exitCode ?? -1 }
+    const record: Record<string, unknown> = JSON.parse(result.stdout)
+    if (typeof record.pid === 'number') reportedPids.push(record.pid)
+    return { record, exit: result.exitCode ?? -1 }
   }
 
   beforeEach(() => {
@@ -317,7 +328,7 @@ describe('canon pr drive-copy', () => {
           serve: [
             process.execPath,
             '-e',
-            `Bun.serve({ port: ${base} + Number(process.env.WORKTREE_PORT_OFFSET), fetch: () => new Response('<p>', { status: ${status}, headers: { 'content-type': 'text/html' } }) })`,
+            `${RUNNER_WATCH}\nBun.serve({ port: ${base} + Number(process.env.WORKTREE_PORT_OFFSET), fetch: () => new Response('<p>', { status: ${status}, headers: { 'content-type': 'text/html' } }) })`,
           ],
           ...extra,
         }),
@@ -334,8 +345,47 @@ describe('canon pr drive-copy', () => {
       }
     }
 
+    function isGroupAlive(pid: number): boolean {
+      try {
+        process.kill(-pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    function killGroup(pid: number): void {
+      try {
+        process.kill(-pid, 'SIGKILL')
+      } catch {
+        // The group ended between the liveness read and the kill.
+      }
+    }
+
+    /** The pid the server record names, read before a stop deletes it. */
+    function recordedPid(): readonly number[] {
+      const path = join(repoRoot, '.canon/tmp/pr/review-ui/x/server.json')
+      if (!existsSync(path)) return []
+      const { pid } = JSON.parse(readFileSync(path, 'utf8')) as {
+        pid?: unknown
+      }
+      return typeof pid === 'number' && pid > 0 ? [pid] : []
+    }
+
+    /** Kills what the stop left alive before throwing, since a throw skips the temp-folder cleanup. */
     afterEach(async () => {
+      const recorded = recordedPid()
       await stopPassPreview(join(repoRoot, '.canon/tmp/pr/review-ui/x/pass'))
+      const survivors = [...new Set([...reportedPids, ...recorded])].filter(
+        (pid) => pid > 0 && isGroupAlive(pid),
+      )
+      reportedPids.length = 0
+      survivors.forEach(killGroup)
+      if (survivors.length > 0) {
+        throw new Error(
+          `The stop left server group ${survivors.join(', ')} alive, so the backstop killed it.`,
+        )
+      }
     })
 
     it('should build a --serve pass under its own copy and leave the worker copy alone', async () => {
