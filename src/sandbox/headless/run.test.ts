@@ -162,6 +162,7 @@ describe('verdictFiles', () => {
       escapes: ['/main/.canon/plans/feature-x.md'],
       untiedEscapes: ['/main/.canon/tasks/a.md', '/main/.canon/tasks/b.md'],
       concurrent: [],
+      skills: [],
     })
 
     expect(files).toContainEqual({
@@ -173,6 +174,41 @@ describe('verdictFiles', () => {
       flag: '--untied-escapes',
       name: 'untied-escapes.txt',
       body: '/main/.canon/tasks/a.md\n/main/.canon/tasks/b.md\n',
+    })
+  })
+
+  it('should carry the skills the stream read into the envelope the check reads', () => {
+    const files = verdictFiles({
+      envelope: '{"result":"done","num_turns":4}',
+      writes: [],
+      escapes: [],
+      untiedEscapes: [],
+      concurrent: [],
+      skills: ['canon:ci-workflow'],
+    })
+    const envelope = files.find((file) => file.flag === '--envelope')
+
+    expect(JSON.parse(envelope?.body ?? '')).toEqual({
+      result: 'done',
+      num_turns: 4,
+      skills: ['canon:ci-workflow'],
+    })
+  })
+
+  it('should leave an envelope that does not parse as it came', () => {
+    const files = verdictFiles({
+      envelope: 'not json',
+      writes: [],
+      escapes: [],
+      untiedEscapes: [],
+      concurrent: [],
+      skills: ['canon:ci-workflow'],
+    })
+
+    expect(files).toContainEqual({
+      flag: '--envelope',
+      name: 'envelope.json',
+      body: 'not json',
     })
   })
 })

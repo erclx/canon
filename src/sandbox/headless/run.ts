@@ -523,6 +523,7 @@ async function drive(
     escapes: tied,
     untiedEscapes: untied,
     concurrent,
+    skills: stream.skills,
     isEscapeWatched,
   })
 
@@ -594,6 +595,7 @@ function takeVerdict(
     readonly escapes: readonly string[]
     readonly untiedEscapes: readonly string[]
     readonly concurrent: readonly string[]
+    readonly skills: readonly string[]
     readonly isEscapeWatched: boolean
   },
 ): { readonly record: unknown; readonly code: number } {
@@ -657,12 +659,19 @@ export function verdictFiles(run: {
   readonly escapes: readonly string[]
   readonly untiedEscapes: readonly string[]
   readonly concurrent: readonly string[]
+  readonly skills: readonly string[]
 }): VerdictFile[] {
   const lines = (list: readonly string[]): string =>
     list.map((line) => `${line}\n`).join('')
+  const parsed = parseObject(run.envelope)
+  // The result message carries no skills, so the stream's list joins it for the check to read.
+  const envelope =
+    parsed === undefined
+      ? run.envelope
+      : JSON.stringify({ ...parsed, skills: run.skills })
 
   return [
-    { flag: '--envelope', name: 'envelope.json', body: run.envelope },
+    { flag: '--envelope', name: 'envelope.json', body: envelope },
     { flag: '--writes', name: 'writes.txt', body: lines(run.writes) },
     { flag: '--escapes', name: 'escapes.txt', body: lines(run.escapes) },
     {
