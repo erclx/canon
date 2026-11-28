@@ -7,7 +7,7 @@ import {
   type Language,
   LANGUAGES,
   type LanguageCount,
-  languageFor,
+  isCandidate,
   type ScanOptions,
   type SourceFile,
 } from '@/comments/scan'
@@ -75,8 +75,7 @@ export async function readRevision(
 ): Promise<SourceFile[]> {
   const entries = await readBlobsAt(root, rev, (path) => {
     if (isPruned(path)) return false
-    const language = languageFor(path)
-    return language !== undefined && languages.includes(language)
+    return isCandidate(path, languages)
   })
 
   return entries.flatMap(({ path, text }) =>
