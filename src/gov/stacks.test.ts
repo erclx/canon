@@ -128,9 +128,10 @@ describe('resolveRules on the shipped stacks', () => {
     'markdown',
     'background',
     'rule',
+    'plugin',
   ]
 
-  it('should give base its eleven rules and no folder whole', () => {
+  it('should give base its twelve rules and no folder whole', () => {
     expect(resolveRules(PROJECT_ROOT, 'base')).toEqual({
       ok: true,
       rules: BASE,
