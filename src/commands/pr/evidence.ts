@@ -25,7 +25,6 @@ import {
   readPngWidth,
   readUncaptured,
   nextEvidenceReels,
-  readReelWidth,
   renderEvidenceBody,
   settleChecklist,
   SHORT_SHA_LENGTH,
@@ -92,7 +91,7 @@ type EvidenceRefusal =
   | 'gh-failed'
   | 'no-base'
   | 'reel-covers-unpaired'
-  | 'reel-width-repeated'
+  | 'reel-repeated'
   | 'unreadable-changes'
   | 'unreadable-checklist'
   | 'would-empty'
@@ -112,8 +111,8 @@ const EVIDENCE_REFUSALS: Record<EvidenceRefusal, string> = {
     'GitHub reported no merge base for this pull request, so no path could be judged added or changed.',
   'reel-covers-unpaired':
     'The --reel-covers count differs from the --reel count, so a coverage line would land under the wrong reel or none. The Nth --reel-covers describes the Nth --reel, so pass one per reel or none at all.',
-  'reel-width-repeated':
-    'Two --reel links name one width, so the comment would embed two reels for one width. Pass one --reel per width, each the link canon pr frames --reel returned.',
+  'reel-repeated':
+    'One --reel link was passed twice, so the comment would embed one reel twice. Pass each link once.',
   'unreadable-changes':
     'GitHub could not list what this pull request changed, so the set is unknown.',
   'would-empty':
@@ -248,9 +247,10 @@ export function registerEvidence(pr: Command): void {
         '--reel embeds an animated reel on its own line under the addresses,',
         'labeled with the head this render describes as the one it was filmed',
         'at, and repeats once per width. The width is read off the',
-        'reel-<width>.webp name canon pr frames --reel writes, a bare reel.webp',
+        'reel-<width>.webp name canon pr frames --reel writes, any other link',
         'reading as 1280, and each reel embeds at that width up to 960. Two',
-        '--reel links naming one width refuse as reel-width-repeated. Passed',
+        'different links at one width both embed, such as a dark and light',
+        'pair, and one link passed twice refuses as reel-repeated. Passed',
         'reels post in the order given. A reel the marked comment already',
         'embeds is carried forward under the head it names unless a passed one',
         'shares its width, so a stale reel never reads as current. Unlike',
@@ -370,7 +370,7 @@ export function registerEvidence(pr: Command): void {
         '  unreadable-checklist  --checklist named a path that could not be read,',
         '                        or one holding nothing',
         '  reel-covers-unpaired  --reel-covers were passed in a count other than --reel',
-        '  reel-width-repeated   two --reel links name one width',
+        '  reel-repeated         one --reel link was passed twice',
         '  no-branch             the pull request carries no head branch name',
         '  no-base               GitHub reported no merge base for the pull request',
         '  unreadable-changes    GitHub could not list what the pull request changed',
@@ -738,11 +738,10 @@ async function runEvidence(
       root,
     )
   }
-  const passedWidths = passedLinks.map(readReelWidth)
-  if (new Set(passedWidths).size < passedWidths.length) {
+  if (new Set(passedLinks).size < passedLinks.length) {
     return refuseWith(
-      'reel-width-repeated',
-      EVIDENCE_REFUSALS['reel-width-repeated'],
+      'reel-repeated',
+      EVIDENCE_REFUSALS['reel-repeated'],
       emitJson,
       root,
     )

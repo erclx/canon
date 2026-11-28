@@ -1003,6 +1003,34 @@ describe('reels per width', () => {
     ])
   })
 
+  it('should replace every posted reel at a width with a passed pair at it', () => {
+    const comments = marked(
+      renderEvidenceBody(
+        [],
+        'o/r',
+        'aaaa000',
+        'bbbb111',
+        undefined,
+        undefined,
+        undefined,
+        [
+          { link: NARROW, head: 'bbbb111', width: 390 },
+          { link: WIDE, head: 'bbbb111', width: 1280, covers: 'old' },
+        ],
+      ),
+    )
+    const dark = 'https://x/raw/cccc222/assets/loops/readme.gif'
+    const light = 'https://x/raw/cccc222/assets/loops/readme-light.gif'
+
+    expect(
+      nextEvidenceReels([{ link: dark }, { link: light }], 'cccc222', comments),
+    ).toEqual([
+      { link: dark, head: 'cccc222', width: 1280 },
+      { link: light, head: 'cccc222', width: 1280 },
+      { link: NARROW, head: 'bbbb111', width: 390 },
+    ])
+  })
+
   it('should read each per-width skip line back beside the line naming every width', () => {
     const comments = marked(
       renderEvidenceBody(
