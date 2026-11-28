@@ -242,7 +242,24 @@ describe('canon pr evidence --local', () => {
       expect(record).toMatchObject({ reason: 'reel-covers-unpaired' })
     })
 
-    it('should refuse as reel-width-repeated for two reels at one width', async () => {
+    it('should embed two distinct reels at one width in the order passed', async () => {
+      const dark = 'https://github.com/o/r/raw/abc1234/assets/loops/readme.gif'
+      const light =
+        'https://github.com/o/r/raw/abc1234/assets/loops/readme-light.gif'
+
+      const record = await runEvidenceCommand(['--reel', dark, '--reel', light])
+
+      expect(record.reason).toBe('ok')
+      const lines = (record.body?.split('\n') ?? []).filter((line) =>
+        line.startsWith('**Reel** '),
+      )
+      expect(lines).toEqual([
+        expect.stringContaining(`<img src="${dark}" width="960"`),
+        expect.stringContaining(`<img src="${light}" width="960"`),
+      ])
+    })
+
+    it('should refuse as reel-repeated for one link passed twice', async () => {
       const record = await runEvidenceCommand([
         '--reel',
         NARROW,
@@ -250,7 +267,8 @@ describe('canon pr evidence --local', () => {
         NARROW,
       ])
 
-      expect(record).toMatchObject({ reason: 'reel-width-repeated' })
+      expect(record).toMatchObject({ reason: 'reel-repeated' })
+      expect(record).not.toHaveProperty('body')
     })
 
     it('should write a skip naming a width on its own line beside one naming every width', async () => {
