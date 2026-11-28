@@ -164,7 +164,7 @@ Every body this step writes carries it, being the full body under either heading
 
 ### Why the marker exists
 
-GitHub stamps `submittedAt` at submission, not at read, and `commit.oid` lands on the tip whenever the pin is dropped. A push landing in the compose window moves either onto a commit this pass never opened, and the next pass reads it as covered. The marker is the read-time record those fields are not.
+GitHub stamps `submittedAt` at submission, not at read, and `commit.oid` too unpinned. A push landing in the compose window moves them onto a commit this pass never opened, and the next pass reads it as covered. The marker is the read-time record those fields are not.
 
 - `canon pr review-state` is the one place it is parsed, so Step 2 and the orchestrator poll read one answer rather than each copying the format
 - It is inert data, so `canon labels scan` has nothing to fire on
@@ -198,5 +198,5 @@ gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f
 ```
 
 - The post uses the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL
-- `event=COMMENT` submits the review as a comment, the same state the old `--comment` flag produced, and `commit_id` pins it to the read head, since GitHub otherwise stamps the tip at post time. When GitHub refuses the pin because a rewrite dropped `<headRefOid>`, post again without `commit_id` and say so in the reply.
+- `event=COMMENT` posts a comment, and `commit_id` pins it to the read head. If GitHub refuses it after a rewrite, repost without it and say so in the reply.
 - A pass carrying nothing, a withdrawal, or only answered requests takes a close-out body, and only minors keep the full shape, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`
