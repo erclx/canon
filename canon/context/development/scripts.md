@@ -29,6 +29,7 @@ Holds the scripts run by `bun run` name or fired by a gate stage or workflow, an
 
 - `bootstrap.ts` installs dependencies, links the CLI globally, and appends the alias block to `~/.zshrc`. A re-run stops at the marker, so a grown block reaches no one until they delete the old one.
 - `render-film.ts` renders `assets/film/` once per theme at a pinned `hyperframes` and derives the launch GIF, web MP4, and poster with ffmpeg, copying them into `assets/loops/` once both themes succeed
+- `capture-readme-loop.ts` films the README `readme` pair through `canon take`, parking the pointer off the session list first, since a pointer on it holds the loop
 
 ### `scripts/ci/`
 
