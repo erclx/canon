@@ -198,5 +198,5 @@ gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f
 ```
 
 - The post uses the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL
-- `event=COMMENT` posts a comment, and `commit_id` pins it to the read head. If GitHub refuses it after a rewrite, repost without it and say so in the reply.
+- `event=COMMENT` posts a comment, and `commit_id` pins it to the read head. If a rewrite gets it refused, say so above the footer and repost without it.
 - A pass carrying nothing, a withdrawal, or only answered requests takes a close-out body, and only minors keep the full shape, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`

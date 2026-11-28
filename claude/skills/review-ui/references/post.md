@@ -198,7 +198,7 @@ gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f
 The post goes through the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL.
 
 - `commit_id` pins the review to `<head>`, since GitHub otherwise stamps the tip and a push landing mid-pass shows the verdict on a commit the pass never drove
-- When GitHub refuses the pin because a rewrite dropped `<head>`, post again without `commit_id` and say so in the reply, since the marker still names the driven head
+- When GitHub refuses the pin because a rewrite dropped `<head>`, say so in a line above the marker and post again without `commit_id`, since the marker still names the driven head
 - `-F` reads the file into the body, where `-f` would post the path itself
 - The ticks come after the post, in Step 8, so the verdict and the ticks report the same `<head>`. A pass that stops before posting ticks nothing.
 - Never pass `event=APPROVE` or `event=REQUEST_CHANGES`, which carry a state the poll does not read and a weight this pass has not earned
