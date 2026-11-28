@@ -30,8 +30,35 @@ function withoutTrailingSlash(entry: string): string {
   return entry.endsWith('/') ? entry.slice(0, -1) : entry
 }
 
-function hasEntry(lines: readonly string[], entry: string): boolean {
-  return lines.includes(entry) || lines.includes(withoutTrailingSlash(entry))
+export interface MergeOptions {
+  /**
+   * Counts a directory entry as present when a line ignores its contents or re-includes a path under it, since
+   * appending the bare directory then would stop git re-including that path. Off for a file whose bare entry
+   * exists to close the directory, and for gitattributes, where `!` unsets an attribute.
+   */
+  readonly narrower?: boolean
+}
+
+/**
+ * True when a line reads `<dir>/*` or `<dir>/**`, or opens on `!<dir>/`, each optionally anchored with a leading
+ * `/`. The trailing slash in the prefix keeps `!.vscodex/` from covering `.vscode/`.
+ */
+function narrowsDirectory(line: string, dir: string): boolean {
+  const pattern = line.startsWith('!') ? line.slice(1) : line
+  const path = pattern.startsWith('/') ? pattern.slice(1) : pattern
+  if (line.startsWith('!')) return path.startsWith(`${dir}/`)
+  return path === `${dir}/*` || path === `${dir}/**`
+}
+
+function hasEntry(
+  lines: readonly string[],
+  entry: string,
+  options: MergeOptions,
+): boolean {
+  const dir = withoutTrailingSlash(entry)
+  if (lines.includes(entry) || lines.includes(dir)) return true
+  if (!options.narrower || !entry.endsWith('/')) return false
+  return lines.some((line) => narrowsDirectory(line, dir))
 }
 
 /**
@@ -41,13 +68,16 @@ function hasEntry(lines: readonly string[], entry: string): boolean {
 export function mergeSections(
   content: string,
   sections: readonly GitignoreSection[],
+  options: MergeOptions = {},
 ): MergeResult {
   let next = content
   const added: string[] = []
 
   for (const section of sections) {
     const lines = toLines(next)
-    const missing = section.entries.filter((entry) => !hasEntry(lines, entry))
+    const missing = section.entries.filter(
+      (entry) => !hasEntry(lines, entry, options),
+    )
     if (missing.length === 0) continue
 
     if (missing.length === section.entries.length) {

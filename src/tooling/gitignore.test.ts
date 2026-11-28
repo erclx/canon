@@ -53,6 +53,54 @@ describe('mergeSections', () => {
   })
 })
 
+describe('mergeSections with narrower', () => {
+  const VSCODE = { header: '# Editor', entries: ['.vscode/'] }
+  const NARROWER = { narrower: true }
+
+  it.each([
+    ['.vscode/*'],
+    ['.vscode/**'],
+    ['/.vscode/*'],
+    ['/.vscode/**'],
+    ['!.vscode/tasks.json'],
+    ['!/.vscode/tasks.json'],
+  ])('should count %s as covering a managed directory', (line) => {
+    const result = mergeSections(`${line}\n`, [VSCODE], NARROWER)
+
+    expect(result.added).toEqual([])
+  })
+
+  it('should leave a file that narrows the directory unchanged', () => {
+    const existing = '.vscode/*\n!.vscode/tasks.json\n'
+
+    const result = mergeSections(existing, [VSCODE], NARROWER)
+
+    expect(result.content).toBe(existing)
+  })
+
+  it('should not count a negation under a longer directory name', () => {
+    const result = mergeSections('!.vscodex/\n', [VSCODE], NARROWER)
+
+    expect(result.added).toEqual(['.vscode/'])
+  })
+
+  it('should keep an entry with no trailing slash an exact match', () => {
+    const result = mergeSections(
+      '.env/*\n',
+      [{ header: '# Env', entries: ['.env'] }],
+      NARROWER,
+    )
+
+    expect(result.added).toEqual(['.env'])
+  })
+
+  it('should append the bare directory when the option is off', () => {
+    const result = mergeSections('.vscode/*\n!.vscode/tasks.json\n', [VSCODE])
+
+    expect(result.added).toEqual(['.vscode/'])
+  })
+})
+
 describe('pruneSections', () => {
   it('should remove an entry no longer in the manifest', () => {
     const result = pruneSections('# System\n.DS_Store\nstale\n', [SYSTEM])
