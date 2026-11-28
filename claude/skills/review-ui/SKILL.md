@@ -107,7 +107,7 @@ canon browser -s=<project>-<number> open <url>
 
 ## Step 5: drive each box
 
-Read `${CLAUDE_SKILL_DIR}/references/driving.md` on reaching this step for how a box's line maps to calls, how each value is read, and the four verdicts with the evidence each one carries.
+Read `${CLAUDE_SKILL_DIR}/references/driving.md` on reaching this step for how a box's line maps to calls, how each value is read, and the four verdicts with the evidence each one carries. Then read `${CLAUDE_SKILL_DIR}/references/reel.md` to judge each reel in `reels` against them.
 
 - Make each box its own item on the session's task list, and tick it as its verdict lands. Skip it on a host that offers no list tool.
 - Give every box exactly one verdict, in checklist order, since skipping a box silently reads the same as passing it
