@@ -1,9 +1,7 @@
 /**
- * Films the README's agent-view loop off the session-list card route, once per
- * theme, and writes assets/loops/readme.gif and readme-light.gif. Each take
- * parks the pointer in a corner first, since the view holds its loop while a
- * pointer sits on it. A take whose session counts never change is refused, so
- * a held loop cannot be committed again. Both GIFs land only once both pass.
+ * Films the README loop off the session-list card route per theme, with the
+ * pointer parked off the view, which holds its loop while a pointer sits on it.
+ * Refuses a take whose counts never change, and writes both GIFs or neither.
  */
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,10 +19,9 @@ const COUNTS_HEIGHT = 40
 const COUNTS_CROP = `crop=${COUNTS_WIDTH}:${COUNTS_HEIGHT}:40:100`
 
 /**
- * A transition is a sampled frame whose counts line differs from the one before
- * it in more than `CHANGED_PIXELS` pixels by more than `PIXEL_DELTA` levels, which
- * a digit changing clears and the palette's dither never does. A held loop reads
- * none, and the engine's 2.6 s tick reads several in 14.5 s.
+ * A transition is a sampled frame whose counts line differs from the last in
+ * more than `CHANGED_PIXELS` pixels by over `PIXEL_DELTA`, which a digit clears
+ * and dither never does. A held loop reads none, the 2.6 s tick several.
  */
 const SAMPLE_FPS = 4
 const PIXEL_DELTA = 80
