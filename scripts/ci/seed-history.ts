@@ -1,7 +1,6 @@
-// Writes the seed history index a registry install reads in place of git, every
-// published version of each seed mapped to its commit. The publish job runs it
-// from a full-depth checkout ahead of npm publish. Exits non-zero on no entry, so
-// a shallow or empty read fails the job rather than shipping a package with none.
+// Writes the seed history index a registry install reads in place of git. The
+// publish job runs it from a full-depth checkout, and it exits non-zero on no
+// entry, so a shallow read fails the job rather than shipping an empty index.
 
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
