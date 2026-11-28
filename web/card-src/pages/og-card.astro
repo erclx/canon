@@ -1,8 +1,8 @@
 ---
 /**
- * The social card as a route the project keeps, which `canon capture` drives through this config's server. Its `.card` holds the picked composition, captured as `assets/frames/social-card.png` and, with `?theme=light`, its `-light` twin.
- * `card.config.mjs` is the only config whose router reaches this file, and `bun run web:card:check` fails a build carrying the marker below, which keeps the route out of the published site.
- * It differs from the `astro` stack's copy by emitting the Geist face itself, since `global.css` declares no face, by reading the mark and copy from their sources, and by taking a light theme from the query.
+ * The social card as a route the project keeps, driven by `canon capture`
+ * through this server. `bun run web:card:check` fails a build carrying the
+ * marker below. It emits the Geist face itself, since `global.css` declares none.
  */
 import '@/styles/global.css'
 import { site } from '@/content/copy'
@@ -11,8 +11,8 @@ import mark from '../../../assets/brand/mark.svg?raw'
 import { FAVICON_COLORS } from '../../../src/design/favicon'
 import { FONT_FACES } from '../../../src/design/fonts'
 
-// `fontFaceBlock` in `src/design/css.ts` cannot load here, since it imports through `@/`, which this config aliases to `web/src`.
-// The face is spelled from `FONT_FACES` the way `base.astro` does.
+// `fontFaceBlock` in `src/design/css.ts` cannot load here, as it imports
+// through `@/`, which this config aliases to `web/src`.
 const geist = FONT_FACES.find((face) => face.family === 'Geist Variable')
 if (!geist)
   throw new Error('src/design/fonts.ts carries no Geist Variable face')
@@ -30,8 +30,8 @@ const fontFace = `@font-face{font-family:'${geist.family}';font-weight:${geist.w
     <!-- canon-allow-embedded: picks the ground before the capture paints, which a bundled module runs too late for -->
     <script is:inline>
       /**
-       * The dark ground is the default and ships as `og:image`, and `?theme=light` renders the `-light` twin.
-       * Read in the browser, since a static route never sees the query on the server.
+       * The dark ground ships as `og:image`, and `?theme=light` renders its twin.
+       * A static route never sees the query on the server, so this reads it here.
        */
       if (new URLSearchParams(location.search).get('theme') === 'light') {
         document.documentElement.setAttribute('data-theme', 'light')
@@ -52,8 +52,8 @@ const fontFace = `@font-face{font-family:'${geist.family}';font-weight:${geist.w
         background: var(--color-background);
         color: var(--color-text);
       }
-      /* The badge is the favicon at card size, taking the mark's own pairs rather than the page accent.
-         The tile is dark unless the light theme applies, where it gains its edge. */
+      /* The badge is the favicon at card size, with the mark's own pairs. The tile
+         is dark unless the light theme applies, where it gains its edge. */
       .tile {
         flex: none;
         width: 108px;
@@ -91,8 +91,8 @@ const fontFace = `@font-face{font-family:'${geist.family}';font-weight:${geist.w
         flex-direction: column;
         gap: 0.35rem;
       }
-      /* Set on the element, since `global.css` colors headings through a variable resolved at the root,
-         which a card under a theme attribute of its own would not reach. */
+      /* Set on the element, since `global.css` colors headings through a root
+         variable that a card under its own theme attribute would not reach. */
       .title {
         margin: 0;
         font-size: 2.4rem;

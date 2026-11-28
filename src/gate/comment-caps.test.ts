@@ -215,6 +215,21 @@ describe('comment caps', () => {
       })
     })
 
+    it('should skip a tracked submodule path with no extension', async () => {
+      commit('src/a.ts', headRuns(24, 1))
+      git(
+        'update-index',
+        '--add',
+        '--cacheinfo',
+        '160000,1111111111111111111111111111111111111111,vendored',
+      )
+      mkdirSync(join(root, 'vendored'))
+
+      const report = await commentFileShare(context())
+
+      expect(report.failure).toBeUndefined()
+    })
+
     it('should not read the share of a file under the floor', async () => {
       commit('src/a.ts', headRuns(24, 1))
 

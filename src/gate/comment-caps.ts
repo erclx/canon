@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { plural } from '@/cli/ui'
@@ -37,6 +37,10 @@ async function countRepository(
 
   const counts = paths.flatMap((path) => {
     if (isPruned(path) || !isCandidate(path, LANGUAGES) || !include(path)) {
+      return []
+    }
+    // A gitlink or a symlink to a directory is listed beside the files.
+    if (!statSync(join(root, path), { throwIfNoEntry: false })?.isFile()) {
       return []
     }
     const file = { path, text: readFileSync(join(root, path), 'utf8') }

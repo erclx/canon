@@ -14,15 +14,18 @@ interface Props {
 const { title, description } = Astro.props
 
 /**
- * The card is captured from `web/card-src/`, whose stamp digests the route's address rather than its markup, so an edit to the route, `site`, or the mark leaves the PNG stale until re-captured.
- * It resolves against the deployed origin since a card needs an absolute URL, and is served as `/og-image.png`, the one card name every site the operator runs shares.
+ * The card is captured from `web/card-src/`, whose stamp digests the route's
+ * address and not its markup, so an edit to the route leaves the PNG stale.
+ * It is served as `/og-image.png` on an absolute URL, one name for every site.
  */
 const cardImage = new URL('/og-image.png', site.origin).href
 const card = { width: 1200, height: 630 }
 const cardAlt = `${site.name}: ${site.tagline}`
 
 /**
- * `tokens.css` names Geist for every role and nothing else served the face, so it is inlined once with `font-display: block`, which is what the reference was judged in, rather than fetched after the fallback paints.
+ * `tokens.css` names Geist and nothing served the face, so it is inlined once
+ * with `font-display: block`, which is what the reference was judged in, over
+ * a second request that paints the fallback first.
  */
 const face = (family: string, weight: string) => {
   const found = FONT_FACES.find(

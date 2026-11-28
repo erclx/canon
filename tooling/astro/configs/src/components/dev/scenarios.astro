@@ -1,12 +1,13 @@
 ---
 /**
- * Serves candidate treatments of one decision from the running page, picked by a query parameter, with a switcher between them. Development only, and nothing renders until an arm is named.
- * An arm carries CSS for a treatment, or none for a runtime value, which the reading module takes from `document.documentElement.dataset[param]`.
- * The script is a deferred module, so place the switcher above modules reading the key at load. It pulls the style in as a string, since Astro hoists a stylesheet import even where the guard renders nothing.
+ * Serves candidate treatments of one decision in development, picked by a
+ * query parameter. A CSS arm lands one frame after the baseline paints, and an
+ * arm with no CSS is read from `document.documentElement.dataset[param]`.
  */
 interface Arm {
   /** Appears in the URL. Use `0` for what ships, so the baseline is an arm. */
   readonly id: string
+  /** Names the arm and what it costs. */
   readonly label: string
   readonly css?: string
 }
@@ -14,7 +15,7 @@ interface Arm {
 interface Props {
   readonly param: string
   readonly arms: readonly Arm[]
-  /** Selector for the switcher's mount. Inside a modal, since anything outside sits under the backdrop. */
+  /** Mount selector, default body. In a modal, name it: the body sits under its backdrop. */
   readonly mountInto?: string
 }
 

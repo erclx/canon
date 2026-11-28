@@ -1,8 +1,8 @@
 ---
 /**
- * Writes the title, description, canonical link, Open Graph, and Twitter tags from `src/site.ts`, the six `scripts/check-head-meta.sh` fails a build without.
- * Overwritten on every sync, so a page's extra tags go in the slot.
- * `Astro.site` comes from `ASTRO_SITE`, and unset every URL carries the `.invalid` fallback, which stays visible in the built page.
+ * Writes the six head tags `scripts/check-head-meta.sh` fails a build without,
+ * from `src/site.ts`. Overwritten on every sync, so extra tags go in the slot.
+ * `Astro.site` comes from `ASTRO_SITE`, and unset URLs carry `.invalid`.
  */
 import { site } from '@/site'
 
