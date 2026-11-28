@@ -31,6 +31,7 @@ A worker redraws the board frame itself when the redraw follows from the build, 
 - Report a redraw needing any other choice, draw nothing on the frame, and leave it for a sketch round, since a worker lands no candidate the operator has not picked
 - Treat a `redrawn` entry failing the test as a block, sent to the controller before the build, since the plan promised a folder this build cannot move
 - Leave a folder the plan's `## Constraints` holds for another row, frame included, and build against it as it stands
+- Name each frame this session drew under the pull request's `## For the reviewer`, and give it a box in the UI checklist the UI reviewer drives, since no pick stands behind it
 
 ### Drawing on the board
 
@@ -44,8 +45,7 @@ The board folder is gitignored and sits at the main root, one copy every worktre
 
 ### A reference the plan never named
 
-A change can make a reference untrue that the plan's `## Design references` never cited. Check each `canon/design/` group whose `## Code` names a file this branch touches.
+A change can make a reference untrue that the plan's `## Design references` never cited. A frame is the target only for the build of its own pick, so an uncited group is a snapshot of a built pick and this build owes it no redraw. Check each `canon/design/` group whose `## Code` names a file this branch touches.
 
-- Redraw an unnamed reference under the same test, and name it as a departure from the plan in the pull request announcement
-- Report an unnamed reference failing the test in the announcement and build without moving it, since the plan never promised its redraw
-- Name each frame this session drew under the pull request's `## For the reviewer`, and give it a box in the UI checklist the UI reviewer drives, since no pick stands behind it
+- Redraw no frame of a reference the plan never cited, whether or not the diff decides its new content
+- Name each such group this branch makes untrue in the pull request announcement as out of date, so a later design round knows to start from a capture of the live app

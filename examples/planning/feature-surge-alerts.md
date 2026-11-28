@@ -48,7 +48,7 @@ The files below show the push and ask for it.
 
 ## Design references
 
-- `canon/design/station-page/`: built against, the save button keeps its shape and position, and only its first press changes
+None identified.
 
 ## Verification
 

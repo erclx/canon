@@ -7,6 +7,8 @@ description: Shape and content rules for canon/design, the tracked folder of acc
 
 Applies to `canon/design/`. Each file is an accepted design a build matches, kept as a picture for a reader and as frame HTML for exact values. The folder holds what was picked, never a draft.
 
+A frame is the target until its pick is built, then a snapshot of the pick rather than a mirror of the app, so a later change to a built surface leaves it as it stands.
+
 ## Scope
 
 Governs the folder's groups, the file names inside them, the support folder, the group files beside them, and the generated index at `canon/design/index.md`.

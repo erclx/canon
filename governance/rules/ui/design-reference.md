@@ -16,10 +16,10 @@ paths:
 
 ## Where the design lives
 
-- Build UI against `canon/design/`, never against the canvas directly.
+- Build UI against the `canon/design/` folder the plan cites, never against the canvas directly.
 - Load the `canon:design-record` skill before adding, redrawing, or removing a reference under `canon/design/`.
 - Never copy, edit, or delete a reference file under `canon/design/` by hand, since the next design sync overwrites it.
 
 ## Showing the comparison
 
-- Put each changed surface's reference beside its built capture, light and dark, in the pull request description, naming each departure with its reason.
+- Put the reference the plan cites for each changed surface beside its built capture, light and dark, in the pull request description, naming each departure with its reason.

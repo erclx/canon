@@ -250,6 +250,14 @@ A plan whose `## Files to touch` names a rendered-surface file (`.tsx`, `.jsx`, 
 - Cite a tracked folder only, since the building session opens its light and dark images and its frame HTML from the working tree
 - `canon records validate plans` reports `section-missing` for a plan that names a rendered-surface file and omits the section
 
+**What to cite**
+
+A frame is the target for the build of its own pick and a snapshot of that pick after it, so a later change to its surface does not reopen it.
+
+- Cite a folder only when the change builds its pick for the first time or redraws it on purpose
+- Read a pick as unbuilt when the row came from its sketch round or design pick, or its task names that pick as the one it builds, and as built otherwise, so the group file needs no marker
+- Write `None identified.` for a change to an already-built surface, which builds against `canon/DESIGN.md`, and name under `## Risks` any group `## Behavior` row the change would break
+
 **Roles**
 
 Each entry states whether the change leaves its folder true or alters it, so a redraw reaches the builder as a line rather than a contradiction found after merge.
@@ -262,10 +270,9 @@ Each entry states whether the change leaves its folder true or alters it, so a r
 
 **Holding a redraw**
 
-A worker redraws a board frame its build makes untrue when the diff decides the new content, cited or not. A plan keeps a redraw out of the build with a hold rather than a third role.
+A worker redraws a cited board frame its build makes untrue when the diff decides the new content, and names an uncited one as out of date rather than redrawing it. A plan keeps a redraw out of the build with a hold rather than a third role.
 
 - Hold the folder in `## Constraints`, naming the row that owns its redraw, and cite it `built against` if the build still reads it
-- Name every reference the change makes untrue that the planner can see, since the worker's own check is the backstop rather than the list
 
 ### Behavior rows
 
