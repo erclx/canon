@@ -14,7 +14,8 @@ Drafting that design is in [design authoring](design-authoring.md), and the skil
 
 `canon:plan-change` reads `canon/DESIGN.md`, `canon/design/index.md`, and the group files it links before it places a UI change. It loads `canon:design-taste`, which decides the layer order a surface is designed in, the coherence locks that keep it consistent, and the defaults a model reaches for that the surface should reach past.
 
-- The plan carries a `## Design references` section naming the accepted design for each surface it changes, or `None identified.` when there is none.
+- The plan carries a `## Design references` section naming the accepted design for each surface it builds for the first time or redraws on purpose, or `None identified.` when there is none.
+- A frame is the target only for the build of its own pick. A later change to a built surface cites none and builds against `canon/DESIGN.md`.
 - Each entry says whether the change is `built against` the reference or leaves it `redrawn`, and a redrawn one ships its new frame in the same pull request through `canon:design-record`.
 - A design becomes a reference through `canon:design-record`, which lands an accepted pick in `canon/design/` and carries its values and settled interactions into `canon/DESIGN.md`.
 
@@ -24,7 +25,7 @@ Each group keeps a file beside its folder, such as `canon/design/home.md`, namin
 
 The worker opens each cited reference, light and dark, before its first edit to that surface. It takes sizes, spacing, and colors from the frame HTML rather than the image, and reports a reference that does not resolve instead of building without it.
 
-When its change makes a reference untrue, the worker redraws the board frame itself only where the diff decides the new content, such as a removed element or a renamed label. A redraw needing a new layout, color, or component goes to a sketch round, and a plan keeps a redraw out of the build by holding the folder in its `## Constraints`.
+When its change makes a cited reference untrue, the worker redraws the board frame where the diff decides the new content, such as a removed element, and leaves a new layout, color, or component to a sketch round. It redraws no uncited reference, naming each one its branch made untrue as out of date in the pull request announcement.
 
 - The `craft` rule fires on the files the worker edits and loads `ui-craft` for behavior and `design-taste` for look.
 - The `ui-craft` capture reference has the worker capture the full page in every theme the surface ships, against a preview server and never a dev server.
