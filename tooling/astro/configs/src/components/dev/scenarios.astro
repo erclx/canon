@@ -1,8 +1,8 @@
 ---
 /**
  * Serves candidate treatments of one decision in development, picked by a
- * query parameter. A CSS arm lands one frame after the baseline paints, and an
- * arm with no CSS is read from `document.documentElement.dataset[param]`.
+ * query parameter. Place the switcher above any module reading the key at
+ * load, since a deferred script writes `dataset[param]` and a CSS arm lands late.
  */
 interface Arm {
   /** Appears in the URL. Use `0` for what ships, so the baseline is an arm. */

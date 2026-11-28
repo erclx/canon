@@ -2,6 +2,8 @@
 // on a carrier element's data attributes, since `define:vars` would force the
 // script inline and out of reach of the stack's lint, format, and type check.
 
+// `?inline` hands the style over as a string, since a plain stylesheet import
+// is hoisted into the page even where the guard renders nothing.
 import switcherCss from './scenarios.css?inline'
 
 interface Arm {
