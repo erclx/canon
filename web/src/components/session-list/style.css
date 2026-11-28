@@ -45,7 +45,7 @@
   left: 0;
   right: 0;
   transition:
-    top var(--duration-move) var(--ease-standard) 300ms,
+    top var(--duration-move) var(--ease-standard) 120ms,
     opacity var(--duration-fade) var(--ease-standard);
 }
 
@@ -76,7 +76,7 @@
 .session-list .lst .r.arriving {
   transition:
     top 0s,
-    opacity var(--duration-fade) var(--ease-standard) 750ms;
+    opacity var(--duration-fade) var(--ease-standard) 300ms;
 }
 
 .session-list .lst .r.enter,
@@ -124,6 +124,11 @@
 .session-list .lst .s.wt {
   color: var(--color-waiting);
   animation: av-pulse 1.4s ease-in-out infinite;
+}
+
+/* The waiting color is a state color, not a text one, so the label reads in body text. */
+.session-list .lst .t.pr {
+  color: var(--body);
 }
 
 .session-list .lst .s.dn {

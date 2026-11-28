@@ -15,7 +15,7 @@ A Claude Code plugin and CLI that runs your agent's work from plan to merge, hol
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="assets/loops/readme.gif">
- <img src="assets/loops/readme-light.gif" alt="Claude Code's agent view in canon: sessions complete, take answers, and arrive, then a slash opens canon's skill menu" width="960">
+ <img src="assets/loops/readme-light.gif" alt="Claude Code's agent view in canon, where sessions take answers, hand work from planner to worker to reviewers, complete, and arrive needing input" width="960">
 </picture>
 
 </div>

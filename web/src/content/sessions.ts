@@ -87,6 +87,9 @@ export const pinned = {
 
 export const completed = 41
 
+/** The number the first change's pull request takes, each later change one more, inside the fiction. */
+export const firstPullRequest = 3612
+
 /** One session the view opens on: its role and change, the status line it has reached, and its age in minutes. */
 export interface Seat {
   readonly role: Role
@@ -101,11 +104,13 @@ export interface Seat {
  * next dispatch takes.
  */
 export const opening: {
+  readonly review: readonly Seat[]
   readonly awaiting: readonly Seat[]
   readonly working: readonly Seat[]
   readonly done: readonly Seat[]
   readonly next: string
 } = {
+  review: [{ role: 'worker', slug: 'sync-stamp', line: 0, age: 5 }],
   awaiting: [{ role: 'planner', slug: 'landing-page', line: 0, age: 2 }],
   working: [
     { role: 'worker', slug: 'take-timer', line: 3, age: 9 },
@@ -114,7 +119,6 @@ export const opening: {
     { role: 'planner', slug: 'gate-stages', line: 0, age: 1 },
   ],
   done: [
-    { role: 'worker', slug: 'sync-stamp', line: 0, age: 5 },
     { role: 'planner', slug: 'take-timer', line: 0, age: 25 },
     { role: 'planner', slug: 'sync-stamp', line: 0, age: 45 },
     { role: 'reviewer', slug: 'sync-coverage', line: 0, age: 70 },
