@@ -22,7 +22,7 @@ Take `<prior-oid>` off `commit`, `<prior-heading>` off `heading`, and `<prior-at
 
 ### Which stamp answered
 
-`source` says which stamp answered, and `marker` is the authority. Never read `commit_id` or `submitted_at` off the reviews listing here, since both are stamped at submission and a push between a pass's read and its post moves them onto a commit that pass never saw.
+`source` says which stamp answered, and `marker` is the authority. Never read `commit_id` or `submitted_at` off the reviews listing here, since `submitted_at` is stamped at submission, and a close-out rewrite or a refused pin leaves `commit_id` off the commit the pass read.
 
 - `marker`: the pass's own read-time record
 - `fallback`: a pass posted before the marker shipped, whose commit is the head when GitHub recorded the review, so a push inside its compose window is invisible
