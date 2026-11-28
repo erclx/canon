@@ -4,8 +4,10 @@ import { planSeeds, type Seed } from '@/claude/seeds'
 import { rewritesOnInstall, stripSeedMarker } from '@/tooling/seed-marker'
 import {
   findInstalledOrigin,
+  type HistoryIndex,
   readHistoryIndex,
   readShippedHistory,
+  toRepoPath,
 } from '@/sync/history'
 
 /**
@@ -80,10 +82,7 @@ function attribute(
   if (differing.length === 0) return false
 
   const index =
-    readHistoryIndex(
-      toolkitRoot,
-      differing.map((file) => relative(toolkitRoot, file.seed.src)),
-    ) ?? readShippedHistory(toolkitRoot)
+    readGitHistory(toolkitRoot, differing) ?? readShippedHistory(toolkitRoot)
 
   if (index === undefined) return true
 
@@ -99,6 +98,22 @@ function attribute(
   }
 
   return false
+}
+
+/**
+ * The git history of the differing seeds, or `undefined` when it names none of them. A package
+ * untracked inside an enclosing repository reads git cleanly and finds nothing, which is no history.
+ */
+function readGitHistory(
+  toolkitRoot: string,
+  differing: readonly DifferingSeed[],
+): HistoryIndex | undefined {
+  const paths = differing.map((file) =>
+    toRepoPath(relative(toolkitRoot, file.seed.src)),
+  )
+  const index = readHistoryIndex(toolkitRoot, paths)
+
+  return paths.some((path) => index?.has(path)) ? index : undefined
 }
 
 /**

@@ -1,7 +1,9 @@
+import { execaSync } from 'execa'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { gitEnv } from '@/git/env'
 import {
   gitBlobHash,
   serializeHistory,
@@ -22,6 +24,29 @@ function write(root: string, rel: string, content: string): void {
 
 function writeSeed(rel: string, content: string): void {
   write(TOOLKIT, join(SEEDS_DIR, rel), content)
+}
+
+function writeShippedIndex(rel: string, content: string, commit: string): void {
+  const path = join(SEEDS_DIR, rel).split(sep).join('/')
+  const blobs = new Map([[gitBlobHash(Buffer.from(content)), commit]])
+  write(
+    TOOLKIT,
+    SHIPPED_HISTORY_PATH,
+    serializeHistory(new Map([[path, blobs]])),
+  )
+}
+
+function git(root: string, ...args: string[]): void {
+  execaSync('git', ['-C', root, ...args], {
+    env: {
+      ...gitEnv(),
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+    extendEnv: false,
+  })
 }
 
 function stateOf(rel: string, entries: ReturnType<typeof entriesOf>): string {
@@ -103,16 +128,29 @@ describe('buildSeedsReport', () => {
   it('should attribute an older shipped copy as stale from the shipped index with no git', () => {
     writeSeed('CLAUDE.md', 'new body\n')
     write(TARGET, 'CLAUDE.md', 'old body\n')
-    const blob = gitBlobHash(Buffer.from('old body\n'))
-    const index = new Map([
-      [
-        `${SEEDS_DIR}/CLAUDE.md`.split(sep).join('/'),
-        new Map([[blob, 'c0ffee']]),
-      ],
-    ])
-    write(TOOLKIT, SHIPPED_HISTORY_PATH, serializeHistory(index))
+    writeShippedIndex('CLAUDE.md', 'old body\n', 'c0ffee')
 
     const report = buildSeedsReport(TOOLKIT, TARGET)
+
+    expect(report.entries).toEqual([
+      { state: 'stale', rel: 'CLAUDE.md', since: 'c0ffee' },
+    ])
+    expect(report.historyUnavailable).toBe(false)
+  })
+
+  it('should read the shipped index for a package untracked inside an enclosing git repository', () => {
+    const enclosing = TOOLKIT
+    git(enclosing, 'init', '--initial-branch=main')
+    write(enclosing, 'README.md', 'project\n')
+    git(enclosing, 'add', 'README.md')
+    git(enclosing, 'commit', '-m', 'add readme')
+    TOOLKIT = join(enclosing, 'node_modules', 'canon')
+    writeSeed('CLAUDE.md', 'new body\n')
+    write(TARGET, 'CLAUDE.md', 'old body\n')
+    writeShippedIndex('CLAUDE.md', 'old body\n', 'c0ffee')
+
+    const report = buildSeedsReport(TOOLKIT, TARGET)
+    TOOLKIT = enclosing
 
     expect(report.entries).toEqual([
       { state: 'stale', rel: 'CLAUDE.md', since: 'c0ffee' },
