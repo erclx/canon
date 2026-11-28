@@ -24,7 +24,7 @@ Branch on the record's `reason` and `owed` rather than on the exit.
 | `owed` lists `preview` alone   | The deploy of the new tip is still building, so go on and name `preview` owed in each request        |
 | A refusal, such as `gh-failed` | Go on and name the evidence thread unread in each request, never reading the refusal as settled      |
 
-Re-run `pr-evidence` once and never loop, since a preview still building reads owed however often the skill runs. Whatever stays owed after the second read rides in the requests below and is read again on the Step 7 CI wake.
+Re-run `pr-evidence` once and never loop, since a preview still building reads owed however often the skill runs. Whatever stays owed after the second read rides in the requests below and is read again under `## On the CI wake`.
 
 ## Read the families at the new head
 
@@ -52,3 +52,12 @@ Each request carries what was addressed, the new head, CI marked running, and th
 
 - Send the UI reviewer the new head and the boxes the fixes touched, since it reads no diff and never hears the code verdict
 - Read the record again before a second request after a later CI fix, since a push can uncover a family the first read found covered
+
+## On the CI wake
+
+Run this first on the Step 7 wake whenever the settle step ended on anything but `settled`. The deploy has had the CI run's length to finish, so the thread can settle now where it could not at the push.
+
+- Read `canon pr evidence <number> --check --json` again, and on `owed` invoke `canon:pr-evidence` with `<number>` once and read it a last time
+- Send each reviewer a request went to the reading it ended on, being settled, the item still owed, or unread
+- Send it to the controller instead when no request went out, since both families read covered and an owed item would otherwise reach nobody
+- Never re-run past that one invocation, since a preview still owed now holds the lift and the reading is what the controller acts on
