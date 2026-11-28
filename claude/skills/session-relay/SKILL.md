@@ -1,6 +1,6 @@
 ---
 name: session-relay
-description: Relays a message to another session, turning the sessionId the caller named into an address at sending, or composing a copyable block where no send tool exists. Use when asked to "relay this", "message the controller", or "tell the other session", and when a stuck session owes its dispatcher a message. Do NOT use to decide what the message says or what a session may write.
+description: Relays a message to another session, resolving the named sessionId at send, or a copyable block where no send tool exists. Use when asked to "relay this", "message the controller", or "tell the other session", or when a stuck session owes its dispatcher a message. Do NOT use to decide what it says.
 metadata:
   family: parallel
 ---

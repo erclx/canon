@@ -1,6 +1,6 @@
 ---
 name: role-planner
-description: Asserts the planner role for a session writing one plan, groundwork track, intake pass, or sketch round under one row, holding what it reads first, what it may write, and what it hands back. Use when asked to "be the planner", at the start of a dispatched or hand-launched planning run, or when a planner needs its limits. Do NOT use to write the record, such as `plan-change`, or to implement.
+description: Asserts the planner role for a session writing one plan, groundwork track, intake pass, or sketch round, holding what it reads, writes, and hands back. Use when asked to "be the planner" or at a dispatched planning run's start. Do NOT use to write the record, which is `plan-change`, or to build.
 metadata:
   family: parallel
 ---

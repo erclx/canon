@@ -1,6 +1,6 @@
 ---
 name: design-gather
-description: Gathers design references from live sites onto a Frameboard references page, one shot per section at each width, plus filmed scrolls and hovers, falling back to the project's list without an address. Use when asked to "gather references", "pull references from this site", or before a design round with nothing real to look at. Do NOT use to pick candidates, which is `design-pick`.
+description: Gathers design references from live sites onto a Frameboard references page, one shot per section at each width plus filmed scrolls and hovers. Use when asked to "gather references", "pull references from this site", or before a design round. Do NOT use to pick candidates, which is `design-pick`.
 metadata:
   family: decide
 ---

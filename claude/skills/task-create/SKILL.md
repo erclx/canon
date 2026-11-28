@@ -1,6 +1,6 @@
 ---
 name: task-create
-description: Creates a task file in `.canon/tasks/` with the filename, phase label, and frontmatter the standard requires, and declines one decided against. Use when asked to "add a task", "create a task", "queue this", "put this on the board", or "decline that task". Do NOT use to mark an outcome `[x]` or to archive a shipped task. That is `task-complete`.
+description: Creates a task file in `.canon/tasks/` with the filename, phase label, and frontmatter the standard requires, and declines one decided against. Use when asked to "add a task", "put this on the board", or "decline that task". Do NOT use to mark an outcome or archive a task, which is `task-complete`.
 metadata:
   family: decide
 ---

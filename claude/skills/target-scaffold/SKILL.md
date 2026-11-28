@@ -1,6 +1,6 @@
 ---
 name: target-scaffold
-description: Starts a new project on the toolkit from an empty folder. Asks for the stack and the project name, runs the stack's starter through `canon tooling scaffold`, then hands off to `target-setup`. Use when asked to "start a new project", "scaffold a project here", "start a new astro project here", "create a vite app from scratch", or "set up this empty folder". Assumes the `canon` CLI is on PATH. Do NOT use on a folder that already holds files, which is `target-setup`, or to change the stack of an existing project.
+description: Starts a new project on the toolkit from an empty folder, running the stack's scaffold, then handing off to `target-setup`. Use when asked to "start a new project", "set up this empty folder", or "create a vite app from scratch". Do NOT use on a folder holding files, which is `target-setup`.
 metadata:
   family: setup
 ---

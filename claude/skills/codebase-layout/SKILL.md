@@ -1,6 +1,6 @@
 ---
 name: codebase-layout
-description: Carries the rules for where a new file goes, when a folder splits, and when a file moves to shared code, so a plan places each path by role and feature with a reason. Use when a plan names a path that does not exist yet, or when asked "where should this file go" or "should this be its own folder". Do NOT use to pick a test's layer, which is `test-craft`, or to shape an interface.
+description: Carries the rules for where a new file goes, when a folder splits, and when a file moves to shared code. Use when a plan names a path that does not exist yet, or when asked "where should this file go" or "should this be its own folder". Do NOT use to pick a test's layer, which is `test-craft`.
 metadata:
   family: decide
 ---

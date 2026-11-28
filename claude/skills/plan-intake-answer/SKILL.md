@@ -1,6 +1,6 @@
 ---
 name: plan-intake-answer
-description: Walks an intake folder's unread items and puts them as batched questions in chat, writing each selection back onto the item it answers. Use when asked to "answer the intake", "work through the open items", "answer my intake questions", "go through the dump", or "let me answer these from here", and to "retell the intake" in plain words without answering anything. Do NOT use to file a dump or write new items, which is `plan-intake`. Do NOT auto-trigger.
+description: Walks an intake folder's unread items as batched questions in chat, writing each answer back onto its item. Use when asked to "answer the intake", "work through the open items", or to "retell the intake" without answering. Do NOT use to file a dump, which is `plan-intake`. Do NOT auto-trigger.
 metadata:
   family: decide
 ---

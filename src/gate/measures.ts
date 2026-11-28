@@ -16,7 +16,7 @@ import {
   SHIPPED_CORPUS,
 } from '@/claude/skills-audit'
 import { familyKeys } from '@/claude/skills-families'
-import { listSkills } from '@/claude/skills-list'
+import { type SkillListing, listSkills } from '@/claude/skills-list'
 import { measureDesignProse } from '@/design/budget'
 import { APP_CONFIG_REL, readAppTable } from '@/config/app'
 import { CONFIG_DIR_REL, checkConfigFolder } from '@/config/check'
@@ -481,16 +481,30 @@ export const skillFamily: Measure = async (ctx) => {
 }
 
 /**
- * Sized from the corpus total once the 400-character target applied, since
- * `skillOverrides` cannot mark a plugin skill name-only. Raising it is a
- * deliberate edit naming which skill grew the listing.
+ * The most characters one shipped description may carry, room for the lead
+ * use case, two or three triggers, and one short exclusion.
  */
-export const SKILL_DESCRIPTION_CEILING = 32_500
+export const SKILL_DESCRIPTION_CAP = 300
 
 /**
- * The plugin's description characters against one ceiling, since past the
- * listing budget Claude Code drops the least-invoked skills' descriptions and
- * a skill with none has nothing to trigger on.
+ * Sized so about 80 skills fit once each sits under `SKILL_DESCRIPTION_CAP`,
+ * since `skillOverrides` cannot mark a plugin skill name-only. Raising it is a
+ * deliberate edit naming which skill grew the listing.
+ */
+export const SKILL_DESCRIPTION_CEILING = 24_000
+
+const FRONTMATTER_REFERENCE =
+  'claude/skills/write-skill/references/skill-frontmatter.md'
+
+const describeLengths = (skills: readonly SkillListing[]): string =>
+  skills
+    .map((skill) => `${skill.name} (${skill.description.length})`)
+    .join(', ')
+
+/**
+ * Each shipped description against the cap and the total against the ceiling,
+ * since past the listing budget Claude Code drops the least-invoked skills'
+ * descriptions, leaving those skills nothing to trigger on.
  */
 export const skillDescriptionTotal: Measure = async (ctx) => {
   const skills = listSkills(ctx.root)
@@ -501,23 +515,37 @@ export const skillDescriptionTotal: Measure = async (ctx) => {
     }
   }
 
+  const longestFirst = [...skills].sort(
+    (a, b) => b.description.length - a.description.length,
+  )
   const total = skills.reduce((sum, skill) => sum + skill.description.length, 0)
   const measured = `${total} description characters across ${plural(skills.length, 'shipped skill')}`
+  const failures: string[] = []
+
+  const overCap = longestFirst.filter(
+    (skill) => skill.description.length > SKILL_DESCRIPTION_CAP,
+  )
+  if (overCap.length > 0) {
+    failures.push(
+      `${plural(overCap.length, 'description')} over the ${SKILL_DESCRIPTION_CAP}-character cap: ${describeLengths(overCap)}. Rewrite each to the cap in ${FRONTMATTER_REFERENCE}.`,
+    )
+  }
+
   if (total > SKILL_DESCRIPTION_CEILING) {
-    const longest = [...skills]
-      .sort((a, b) => b.description.length - a.description.length)
-      .slice(0, 3)
-      .map((skill) => `${skill.name} (${skill.description.length})`)
-      .join(', ')
-    return {
-      emissions: [],
-      failure: `${measured}, over the ceiling of ${SKILL_DESCRIPTION_CEILING}. The longest are ${longest}. Shorten toward the 400-character target in claude/skills/write-skill/references/skill-frontmatter.md, or raise SKILL_DESCRIPTION_CEILING in src/gate/measures.ts and say which skill grew it.`,
-    }
+    failures.push(
+      `${measured}, over the ceiling of ${SKILL_DESCRIPTION_CEILING}. The longest are ${describeLengths(longestFirst.slice(0, 3))}. Shorten them per ${FRONTMATTER_REFERENCE}, or raise SKILL_DESCRIPTION_CEILING in src/gate/measures.ts and say which skill grew it.`,
+    )
+  }
+
+  if (failures.length > 0) {
+    return { emissions: [], failure: failures.join(' ') }
   }
 
   return {
     emissions: [
-      info(`${measured}, under the ceiling of ${SKILL_DESCRIPTION_CEILING}`),
+      info(
+        `${measured}, each under the cap of ${SKILL_DESCRIPTION_CAP} and the total under the ceiling of ${SKILL_DESCRIPTION_CEILING}`,
+      ),
     ],
   }
 }

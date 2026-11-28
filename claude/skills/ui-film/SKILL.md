@@ -1,6 +1,6 @@
 ---
 name: ui-film
-description: Records footage of the project's own web app for a video, filming each beat of an approved list through `canon take` as a 4K clip with a click log and camera track, then handing the set to HyperFrames. Use when asked to "record the app", "film a demo of this feature", or "shoot the takes for this storyboard". Do NOT use to compose the video or for a pull request's reel, which is `pr-evidence`.
+description: Records footage of the project's own web app for a video, filming each approved beat through `canon take` as a 4K clip, then handing the set to HyperFrames. Use when asked to "record the app" or "film a demo of this feature". Do NOT use for a pull request's reel, which is `pr-evidence`.
 metadata:
   family: generate
 ---

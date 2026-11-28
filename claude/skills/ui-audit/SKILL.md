@@ -1,6 +1,6 @@
 ---
 name: ui-audit
-description: Audits the current UI for incomplete, inconsistent, or confusing patterns. Reads DESIGN.md for intent, scans UI files, and outputs observations grouped by surface. Use when asked "audit the UX", "audit the UI", "UX audit", or "find UI roughness". Do NOT use for new feature planning or code changes, and do NOT use to measure what a running interface costs to paint, which is `ui-performance`.
+description: Audits the current interface for incomplete, inconsistent, or confusing patterns, reading DESIGN.md for intent and grouping findings by surface. Use when asked to "audit the UI", "audit the UX", or "find UI roughness". Do NOT use for code changes, or to measure paint cost, which is `ui-performance`.
 metadata:
   family: check
 ---

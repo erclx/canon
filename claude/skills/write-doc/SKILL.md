@@ -1,6 +1,6 @@
 ---
 name: write-doc
-description: Drafts one brand-new project document against the standard for its kind, being a `docs/` page, a `canon/context/` entry, a wiki page, or a README.md, after checking the catalog for a collision. Use when asked to "write a new docs page for X", "write a context entry for X", or "write a README" where none exists. Do NOT use to rewrite or sync an existing page, which is `docs-sync`.
+description: Drafts one brand-new project document against the standard for its kind, being a `docs/` page, a context entry, a wiki page, or a README.md. Use when asked to "write a new docs page for X" or "write a README" where none exists. Do NOT use to sync an existing page, which is `docs-sync`.
 metadata:
   family: generate
 ---

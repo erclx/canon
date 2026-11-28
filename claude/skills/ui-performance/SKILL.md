@@ -1,6 +1,6 @@
 ---
 name: ui-performance
-description: Measures paint, processor, and layout cost in a running interface and reports numbers against published thresholds. Detects the project's existing browser harness rather than requiring one. Use when asked "how fast is this page", "measure the UI", "what does this cost to render", "check Core Web Vitals", or "profile the interface". Do NOT use to judge UI quality by reading source, which is `ui-audit`.
+description: Measures paint, processor, and layout cost in a running interface against published thresholds, using the project's existing browser harness. Use when asked "how fast is this page", "check Core Web Vitals", or "profile the interface". Do NOT use to judge UI quality from source, which is `ui-audit`.
 metadata:
   family: check
 ---

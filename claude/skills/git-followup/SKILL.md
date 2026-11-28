@@ -1,6 +1,6 @@
 ---
 name: git-followup
-description: Ships a small self-review edit on the current PR branch by staging, committing, pushing, and syncing the open PR, replying on the PR when it carries review comments. A clean tree with unpushed commits skips the staging and commit. Use when asked to "ship a followup", "push the PR fix", "followup", or "commit and push this small change". Do NOT use when there is no open PR for the branch (use git-ship instead).
+description: Ships a small self-review edit on the current PR branch by staging, committing, pushing, and syncing the PR, replying to its review comments. Use when asked to "ship a followup", "push the PR fix", or "commit and push this small change". Do NOT use with no open PR, which is `git-ship`.
 metadata:
   family: after-pr
 ---

@@ -1,6 +1,6 @@
 ---
 name: draw-figure
-description: Drafts one hand-drawn figure for a document, choosing Mermaid, an architecture view, or freehand SVG, rendering it, reading the render back, and applying the figure standard's caption, color, and accessibility rules. Use when asked to "draw a figure", "add a hand-drawn diagram", or "diagram the system". Do NOT use for a UI screen mockup, which belongs on a Frameboard board.
+description: Drafts one hand-drawn figure for a document in Mermaid, an architecture view, or freehand SVG, rendering it and reading the render back. Use when asked to "draw a figure", "add a hand-drawn diagram", or "diagram the system". Do NOT use for a UI screen mockup, which belongs on a Frameboard board.
 metadata:
   family: generate
 ---

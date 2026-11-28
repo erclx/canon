@@ -1,6 +1,6 @@
 ---
 name: pr-evidence
-description: Posts the rendered-surface evidence on an open pull request, being the screenshot comparison with the UI checklist, the checklist alone when git refuses the comparison, the local server link, and the preview address, editing the one marked comment in place on every later head. Use when asked to "post the evidence", "refresh the screenshots on the PR", or "re-post the evidence on the new head", and as the closing step of `git-pr`. Do NOT use to write a pull request's title or body, which is `git-pr`, or to write the checklist, which is `ui-checklist`.
+description: Posts the rendered-surface evidence on an open pull request, being the screenshot comparison, the UI checklist, and the preview links, editing one marked comment on each head. Use when asked to "post the evidence" or "refresh the screenshots on the PR". Do NOT use for the PR body, which is `git-pr`.
 metadata:
   family: after-pr
 ---

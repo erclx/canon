@@ -1,6 +1,6 @@
 ---
 name: search-craft
-description: Carries the step before an outside search, naming the field, deriving who it treats as authoritative, and scoping a search to them beside an open one. Use before searching for evidence, papers, docs, or opinion, before quoting a source, or when asked "find the strongest evidence on X" or "what does the research say". Do NOT use to format a citation or to source a Claude Code subject.
+description: Carries the step before an outside search, naming the field, deriving who it treats as authoritative, and scoping a search to them. Use before searching for evidence, papers, or docs, or when asked "find the strongest evidence on X" or "what does the research say". Do NOT use to format a citation.
 metadata:
   family: build
 ---

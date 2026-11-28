@@ -1,6 +1,6 @@
 ---
 name: write-human
-description: Carries the voice, word choice, rhythm, sentence construction, and information density rules a banned-character scan cannot express, plus the catalog of machine tells that survive a clean ban scan. Use when writing or revising prose a person will read, when a passage reads flat or uniform, or when asked to "make this read like a person", "fix the cadence", "this reads like AI wrote it", "vary the sentences", or "tighten this without gutting it". Do NOT use for banned characters, which `markdown.md` states and `canon markdown audit` gates.
+description: Carries the voice, rhythm, and density rules a banned-character scan cannot express, and machine tells. Use when revising prose a person will read, when a passage reads flat, or when asked to "make this read like a person" or "fix the cadence". Do NOT use for banned characters, see `markdown-craft`.
 metadata:
   family: answer
 ---

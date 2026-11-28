@@ -1,6 +1,6 @@
 ---
 name: document-repair
-description: Rewrites a project's markdown to the density limits one failing folder at a time, re-audits each to zero, and gates it through `canon markdown gated add` so it cannot drift back. Use when asked to "repair the docs", "bring the docs under the limits", "fix the density findings", "gate this folder", or after `document-health` reports a length finding. Do NOT use to report rot without repairing it, which is `document-health`, or to fix a banned character or a dead link alone, which the audit names directly.
+description: Rewrites a project's markdown to the density limits one failing folder at a time, re-auditing each to zero and gating it through `canon markdown gated add`. Use when asked to "repair the docs" or "fix the density findings". Do NOT use to report rot without repairing it, which is `document-health`.
 metadata:
   family: upkeep
 ---

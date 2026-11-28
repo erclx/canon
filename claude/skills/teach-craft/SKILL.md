@@ -1,6 +1,6 @@
 ---
 name: teach-craft
-description: Carries the judgment for teaching a subject so it sticks, being the lesson's goal, how it explains and presents, retrieval, spacing, interleaving, pitching just past what the learner can do, quizzes that leak no answer, and the teach-back. Use before teaching over more than one exchange, when writing a lesson, a quiz, or a study plan, or when asked "teach me X", "make me a lesson on X", or "quiz me on this". Do NOT use to answer one question or to write project documentation.
+description: Carries the judgment for teaching a subject so it sticks, being the lesson goal, retrieval, spacing, interleaving, pitch, leak-free quizzes, and teach-back. Use before teaching over several exchanges, or when asked "teach me X" or "quiz me on this". Do NOT use to answer one question.
 metadata:
   family: answer
 ---

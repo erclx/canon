@@ -1,6 +1,6 @@
 ---
 name: write-rule
-description: Scaffolds or edits a governance rule, a project rule going to `.claude/rules/project/<subdir>/<slug>.md`. Use when asked to "add a rule", "create a governance rule", "write a project rule", "add a project convention", "add this convention to CLAUDE.md", or before a hand edit to a rule. Do NOT use for a toolkit source rule's install and sync, which is `internal-governance`.
+description: Scaffolds or edits a governance rule going to `.claude/rules/project/<subdir>/<slug>.md`. Use when asked to "add a rule", "write a project rule", "add this convention to CLAUDE.md", or before a hand edit to a rule. Do NOT use for a toolkit source rule's sync, which is `internal-governance`.
 metadata:
   family: generate
 ---

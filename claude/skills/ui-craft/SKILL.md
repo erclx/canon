@@ -1,6 +1,6 @@
 ---
 name: ui-craft
-description: Carries the behavior practice for rendered UI, being accessibility, keyboard and pointer use, forms, motion, controls, state coverage, interface copy, and the capture a change owes. Use before building or changing a component, page, or form, when judging one, or when asked "is this accessible" or "what states does this need". Do NOT use for layout, type, and color, which is `design-taste`.
+description: Carries the behavior practice for rendered UI, being accessibility, keyboard and pointer use, forms, motion, state coverage, and UI copy. Use before building a component, page, or form, or when asked "is this accessible" or "what states does this need". Do NOT use for layout, see `design-taste`.
 metadata:
   family: build
 ---

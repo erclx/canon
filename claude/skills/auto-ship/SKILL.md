@@ -1,6 +1,6 @@
 ---
 name: auto-ship
-description: Chains implement → verify → ship after a feature plan is approved. Reads the plan the caller names, the plan a named task points at, or the plan for the current branch when none is named, runs the full pipeline in one session, and stops on any failure. With `--plan-first <task>`, it writes and links that row's plan before building it. Use when asked to "autoship", "ship this feature end to end", or "run the chain". Do NOT auto-trigger. Requires an approved plan file, or `--plan-first` to write one.
+description: Chains implement, verify, and ship after a feature plan is approved, reading the named plan, a task's plan, or the branch's plan, and stopping on any failure. `--plan-first <task>` writes the plan first. Use when asked to "autoship" or "run the chain". Do NOT auto-trigger. Requires an approved plan.
 metadata:
   family: build
 ---

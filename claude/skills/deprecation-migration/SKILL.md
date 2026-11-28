@@ -1,6 +1,6 @@
 ---
 name: deprecation-migration
-description: Carries how to retire a function, flag, field, file, or command without stranding a caller, from proving no caller remains through migrating callers to removing the old surface in its own change. Use when deleting or replacing code something may call, or when asked "can I delete this" or "is anything still using this". Do NOT use for a move with no caller change, which is `codebase-layout`.
+description: Carries how to retire a function, flag, field, file, or command without stranding a caller, from proving none remains to removing the old surface on its own. Use when deleting code something may call, or when asked "can I delete this". Do NOT use for a move alone, which is `codebase-layout`.
 metadata:
   family: build
 ---

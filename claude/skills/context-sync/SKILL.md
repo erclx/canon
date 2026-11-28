@@ -1,6 +1,6 @@
 ---
 name: context-sync
-description: Folds a branch's diff into the project's context entries, rewriting a folder or a gotcha the diff left untrue, then audits what it touched. Use when asked to "fold the session into context", "update the context entries", "refresh the context folder", when design or requirements changed mid-cycle, after a pivot, or before shipping. Do NOT use for `README.md` or `docs/`, which is `docs-sync`, or to mark a shipped task's outcomes on the board, which is `task-complete`.
+description: Folds a branch's diff into the project's context entries, rewriting what the diff left untrue, then audits what it touched. Use when asked to "update the context entries" or "fold the session into context", after a pivot, or before shipping. Do NOT use for `README.md` or `docs/`, see `docs-sync`.
 metadata:
   family: ship
 ---

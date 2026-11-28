@@ -1,6 +1,6 @@
 ---
 name: task-complete
-description: Marks the outcomes a branch's diff shipped `[x]` on the task board, sweeps the review receipts whose branch is gone, and archives a shipped task by hand where the `post-merge` hook could not. Use when asked to "mark what shipped", "tick the outcomes", "close out a shipped task", or "archive that task", or as the ship-chain step after `context-sync`. Do NOT use to create or decline a task, which is `task-create`, or to update the context entries, which is `context-sync`.
+description: Marks the outcomes a branch shipped `[x]` on the task board, sweeps stale review receipts, and archives a shipped task by hand. Use when asked to "mark what shipped", "tick the outcomes", or "archive that task", or after `context-sync`. Do NOT use to create a task, which is `task-create`.
 metadata:
   family: ship
 ---

@@ -1,6 +1,6 @@
 ---
 name: role-reviewer
-description: Asserts the reviewer role for a session dispatched to review one pull request another session built, or a batch, holding what it may write and read, the messages it owes, and the lift it runs on a close. Use when asked to "be the reviewer", at the start of a dispatched or hand-launched review, or when a reviewer needs its limits. Do NOT use to run the pass, which is `review-pr` or `review-ui`.
+description: Asserts the reviewer role for a session dispatched to review a pull request another session built, holding what it may write, the messages it owes, and the lift on a close. Use when asked to "be the reviewer" or at a dispatched review's start. Do NOT use to run the pass, which is `review-pr`.
 metadata:
   family: parallel
 ---

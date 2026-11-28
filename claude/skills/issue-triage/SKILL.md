@@ -1,6 +1,6 @@
 ---
 name: issue-triage
-description: Files the open GitHub issues on the current repository into an intake folder as one measured item each, narrowed by an optional label, capped per pass, and skipping any issue the board already carries. Use when asked to "triage the issues", "work through the open issues", "file the GitHub issues", "triage the bug label", or "what issues are open". Do NOT use to open a new issue, which is `git-issue`, to answer the filed items, which is `plan-intake-answer`, or to triage the task backlog, which is `backlog-triage`.
+description: Files the open GitHub issues on the current repository into an intake folder as one measured item each, skipping any the board already carries. Use when asked to "triage the issues", "file the GitHub issues", or "what issues are open". Do NOT use to open a new issue, which is `git-issue`.
 metadata:
   family: decide
 ---

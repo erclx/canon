@@ -37,7 +37,7 @@ import {
   SANDBOX_UNDECLARED_CEILING,
   sandboxCoverage,
   shippedReferences,
-  SKILL_DESCRIPTION_CEILING,
+  SKILL_DESCRIPTION_CAP,
   skillDescriptionTotal,
   skillFamily,
   skillPracticeShape,
@@ -1234,10 +1234,16 @@ describe('skillDescriptionTotal', () => {
     expect(report.emissions[0]?.text).toContain('19 description characters')
   })
 
-  it('passes a total exactly at the ceiling', async () => {
+  const writeSkills = (count: number, length: number): void => {
+    for (let index = 0; index < count; index += 1) {
+      writeSkill(`skill-${index}`, `description: ${'a'.repeat(length)}\n`)
+    }
+  }
+
+  it('passes a description exactly at the cap', async () => {
     writeSkill(
       'git-commit',
-      `description: ${'a'.repeat(SKILL_DESCRIPTION_CEILING)}\n`,
+      `description: ${'a'.repeat(SKILL_DESCRIPTION_CAP)}\n`,
     )
 
     const report = await skillDescriptionTotal(context())
@@ -1245,33 +1251,63 @@ describe('skillDescriptionTotal', () => {
     expect(report.failure).toBeUndefined()
   })
 
-  it('fails one character past the ceiling', async () => {
-    writeSkill(
-      'git-commit',
-      `description: ${'a'.repeat(SKILL_DESCRIPTION_CEILING)}\n`,
-    )
-    writeSkill('git-pr', 'description: b\n')
+  it('fails a description one character past the cap, naming the skill', async () => {
+    writeSkill('git-commit', `description: ${'a'.repeat(301)}\n`)
+    writeSkill('git-pr', 'description: Opens a PR.\n')
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toContain('git-commit (301)')
+    expect(report.failure).not.toContain('git-pr')
+  })
+
+  it('names every description past the cap, longest first', async () => {
+    writeSkill('git-commit', `description: ${'a'.repeat(301)}\n`)
+    writeSkill('git-pr', `description: ${'b'.repeat(450)}\n`)
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toContain('git-pr (450), git-commit (301)')
+  })
+
+  it('points a cap failure at the frontmatter reference', async () => {
+    writeSkill('git-commit', `description: ${'a'.repeat(301)}\n`)
 
     const report = await skillDescriptionTotal(context())
 
     expect(report.failure).toContain(
-      `${SKILL_DESCRIPTION_CEILING + 1} description characters`,
+      'claude/skills/write-skill/references/skill-frontmatter.md',
     )
   })
 
+  it('passes a total exactly at the ceiling', async () => {
+    writeSkills(80, 300)
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toBeUndefined()
+  })
+
+  it('fails one character past the ceiling', async () => {
+    writeSkills(80, 300)
+    writeSkill('git-pr', 'description: b\n')
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toContain('24001 description characters')
+  })
+
   it('names the three longest skills and leaves the shortest out', async () => {
-    writeSkill(
-      'git-commit',
-      `description: ${'a'.repeat(SKILL_DESCRIPTION_CEILING)}\n`,
-    )
-    writeSkill('git-pr', 'description: bbbb\n')
-    writeSkill('git-ship', 'description: ccc\n')
+    writeSkills(80, 299)
+    writeSkill('git-commit', `description: ${'a'.repeat(300)}\n`)
+    writeSkill('git-pr', `description: ${'b'.repeat(300)}\n`)
+    writeSkill('git-ship', `description: ${'c'.repeat(300)}\n`)
     writeSkill('git-branch', 'description: d\n')
 
     const report = await skillDescriptionTotal(context())
 
     expect(report.failure).toContain(
-      `git-commit (${SKILL_DESCRIPTION_CEILING}), git-pr (4), git-ship (3)`,
+      'git-commit (300), git-pr (300), git-ship (300)',
     )
     expect(report.failure).not.toContain('git-branch')
   })
