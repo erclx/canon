@@ -99,6 +99,7 @@ Each finding in a task written this way opens with the bold source-and-date labe
 The controlling session cannot watch this one read, so the messages below are owed and nothing else.
 
 - Announce the record as the file lands, carrying its path and what the task file got wrong. Write no summary beside it, which is a second account of a document the reader is about to open.
+  - List each of the plan's outcomes on its own line in that announcement, the one exception to the no-summary rule, since the controller writes them into the task and this session writes no task file
 - Announce plans three to a message when the session holds several rows, each linked as it lands, and send sooner on the last plan, on a stop, and on a plan that changes another row
 - In a background launch but a talk one, message the controller on a block and end the turn, since that launch denies the question tool. A hand launch messages, then asks.
 - Name the handed rows still unplanned when a reused session stops under `## Lifetime`
