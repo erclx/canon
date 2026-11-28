@@ -45,7 +45,7 @@ The click log stays in the filming worktree and never reaches the frames branch,
 
 The entry's `covers` names the checklist groups the reel filmed and the ones it left out. The reel step in `${CLAUDE_SKILL_DIR}/../pr-evidence/references/reel.md` films at most three beats a reel and drops `(taste)`, negative, and static boxes, so a filmed group can still leave boxes without a beat.
 
-A box belongs to the reel at the width it names, or 1280 when it names none.
+A box belongs to the reel at the width `## Pick the widths` in `${CLAUDE_SKILL_DIR}/../pr-evidence/references/reel-widths.md` films it at.
 
 - `reel shows it`: a still shows the state the box names, quoted with its time
 - `reel does not`: a still shows the box's action on its target, and no still shows the state the box names after it
