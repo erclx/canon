@@ -7,6 +7,25 @@ description: Which reviewers a re-review request goes to after the review-addres
 
 Read from Step 6 of `review-address`, and from `role-worker`'s re-review bullets, once the reply posts after the push. A worker that picked its addressees from memory skipped the UI reviewer and left a UI pass behind the head with nobody driving it.
 
+## Settle the evidence first
+
+A review fix on a painted pull request can leave the evidence comment on an earlier head. `git-followup` re-runs `pr-evidence` on its push but continues on anything owed, so a re-review requested now can close clean and still meet a lift refusing `evidence-owed`. Read the thread once the reply posts, before any request goes out:
+
+```bash
+canon pr evidence <number> --check --json
+```
+
+Branch on the record's `reason` and `owed` rather than on the exit.
+
+| Reading                        | Route                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `settled`                      | Nothing is owed, which a diff painting nothing always reads. Go on to the families.                  |
+| `owed` lists `evidence`        | Invoke `canon:pr-evidence` with `<number>` once, then read `--check` again and route on that reading |
+| `owed` lists `preview` alone   | The deploy of the new tip is still building, so go on and name `preview` owed in each request        |
+| A refusal, such as `gh-failed` | Go on and name the evidence thread unread in each request, never reading the refusal as settled      |
+
+Re-run `pr-evidence` once and never loop, since a preview still building reads owed however often the skill runs. Whatever stays owed after the second read rides in the requests below and is read again on the Step 7 CI wake.
+
 ## Read the families at the new head
 
 Read both families at the tip the push left, with no wait, since the request goes out now and the wait comes after it:
@@ -29,7 +48,7 @@ A family the record shows is owed but whose reviewer is unnamed, or whose sessio
 
 ## What each request carries
 
-Each request carries what was addressed, the new head, and CI marked running, since the CI watch runs beside the review. Resolve each addressee from its sessionId at sending through `canon:session-relay`, never by name prefix.
+Each request carries what was addressed, the new head, CI marked running, and the evidence reading the settle step ended on, being settled, the item still owed, or unread. The CI watch runs beside the review. Resolve each addressee from its sessionId at sending through `canon:session-relay`, never by name prefix.
 
 - Send the UI reviewer the new head and the boxes the fixes touched, since it reads no diff and never hears the code verdict
 - Read the record again before a second request after a later CI fix, since a push can uncover a family the first read found covered
