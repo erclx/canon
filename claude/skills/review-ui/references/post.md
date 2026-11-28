@@ -12,6 +12,7 @@ Step 7 of `review-ui`.
 The heading reports whether the branch owes anything, the way the code review's does.
 
 - `## UI review` when a box failed, the sweep raised a finding Step 6 names, the worktree check read `changed`, a box was not driven for a cause the branch holds, or the pass drove no box at all.
+- `## UI review` too when `${CLAUDE_SKILL_DIR}/references/reel.md` sorts a reel finding as wrong or badly recorded, whatever the boxes read, since a re-film or a fix settles it.
 
 A missing fixture state opens the heading because a commit settles it, being the state the building session adds. That pass reaches `review-address` like a failed box, with the state to add named in the box's Not driven entry. A state no fixture file can hold, which `driving.md` names, is a cause off the branch and leaves the review closed.
 
@@ -49,6 +50,12 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 <the value read against what the box expects>
 
 ![box <n>](link)
+
+### Reel
+
+**Reel at `<short-sha>`, <width> wide:** <wrong, badly recorded, polish, or clean>, from <n> stills.
+
+- <a verdict per filmed box, then a bullet per finding, as reel.md gives them>
 
 ### Changed in the worktree
 
@@ -97,7 +104,8 @@ The post takes the length limits alone, with a box's reason under 350 characters
 
 The body opens on its count line, in that order, so the operator reads what they owe before anything else. The second line carries the address, the head, and the renderer, and says the address was driven unverified when it came from the local rung or the launch.
 
-- Drop each section holding no box, along with its heading. The order is fixed as Failed, Changed in the worktree, Needs your eyes, Not driven, then the folded blocks.
+- Drop each section holding no box, along with its heading. The order is fixed as Failed, Reel, Changed in the worktree, Needs your eyes, Not driven, then the folded blocks.
+- Keep the Reel section whenever the record carries `reels` or a `reelSkip`, since it holds a reel rather than a box
 - A box takes exactly one section by its verdict, so a box that fails and also carries `(taste)` appears once, under Failed
 - Quote page text in backticks as content, never as the pass's own words
 

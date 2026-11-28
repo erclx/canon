@@ -89,7 +89,7 @@ The reel goes in the `### Reel` section `${CLAUDE_SKILL_DIR}/references/post.md`
 - <tier>: <the finding, quoted with its time>
 ```
 
-- With no `reels`, the section holds one line, `**Reel:** none on the record`, followed by the record's `reelSkip` when it carries one
+- With no `reels`, the section holds one line, `**Reel:** none on the record`, followed by the record's `reelSkip`. With neither, the section drops.
 - An unread reel takes `unread, <reason>` in place of the tier, and no box bullets
 - A box left out of the reel is counted on the reel line, as `<n> boxes not filmed`, rather than given a bullet
 - None of this changes a box's verdict or the count line, which the live drive alone sets
