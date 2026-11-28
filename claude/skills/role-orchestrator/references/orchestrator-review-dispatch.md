@@ -62,7 +62,7 @@ A pull request whose evidence record counts a drivable box takes a second review
 The record decides this dispatch rather than the worker's announcement, since it reads the checklist `pr-evidence` posted and a message carries only what its sender read.
 
 - A record carrying no checklist dispatches no UI reviewer yet, since the pass would stop on arrival, whatever the proof table read
-  - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE` or `MOVED` line, and launch the UI reviewer once it counts a drivable box
+  - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE`, `MOVED`, or `CODE-CLOSED` line, and launch the UI reviewer once it counts a drivable box
 - A record whose `drivable` reads zero, every box being `(taste)`, dispatches none either, while a `checklist` with no readable `drivable` dispatches one, as the lift binds on it
 - A pull request that gains a drivable box in review takes its UI reviewer then, on the `MOVED` that brought it, since a first pass that read none launched nobody
 - The UI reviewer reads no diff and never hears the code verdict, so neither brief carries the other's result
