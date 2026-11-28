@@ -83,7 +83,7 @@ Carry one evidence line read from `canon pr evidence <number> --json`, since a m
 - Carry the reach in that message, being the paths this branch wrote that another live plan or `In flight` row holds, and who holds each, which `canon tasks plan-reach` reports as `claimed`
 - Report each as a rebase the controller should order, never as a breach, since sharing a path is not a hold
 - The gate cleared this branch against a prediction it has since outgrown, so this message is the controller's only current reading of what the branch shares
-- Say the reach was unread rather than clear when the installed binary carries no such subcommand, and leave the undeclared list to the pull request
+- Say reach was unread, not clear, on a binary lacking the subcommand, leaving undeclared paths to the pull request. A `no-plan` refusal reads `none claimed`, as no plan declares the branch's paths.
 - Carry a row this build turned up with its title, origin, and surface. Send it alone only when the session ends before a pull request opens.
 
 Name any billed run the Testing section needs that the operator has not cleared, so the controller asks before the first review. Leave it out when no spend is owed or it is cleared, and send no second message for it.
