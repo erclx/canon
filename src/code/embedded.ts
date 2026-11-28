@@ -15,7 +15,7 @@ export const EMBEDDED_MARKER = 'canon-allow-embedded'
 
 /**
  * Static lines a page, stylesheet, or script may hold inline. Matches the
- * limit `governance/rules/tooling/ci-workflow.md` sets on a `run:` step, so a
+ * limit `claude/skills/ci-workflow/SKILL.md` sets on a `run:` step, so a
  * sixth line is where a block leaves for its own file.
  */
 export const EMBEDDED_LINE_LIMIT = 5
