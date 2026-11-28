@@ -372,10 +372,7 @@ describe('canon pr drive-copy', () => {
       return typeof pid === 'number' && pid > 0 ? [pid] : []
     }
 
-    /**
-     * Kills every group the stop under test left alive and fails the test,
-     * killing first because a throw here skips the temp-folder cleanup.
-     */
+    /** Kills what the stop left alive before throwing, since a throw skips the temp-folder cleanup. */
     afterEach(async () => {
       const recorded = recordedPid()
       await stopPassPreview(join(repoRoot, '.canon/tmp/pr/review-ui/x/pass'))

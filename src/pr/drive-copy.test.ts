@@ -684,10 +684,7 @@ describe('the pass preview', () => {
   /** The readers a test started with, so its server stops under the same reading. */
   let readers: StartReaders | undefined
 
-  /**
-   * Kills every group the stop under test left alive and fails the test,
-   * killing first because a throw here skips the file's temp-folder cleanup.
-   */
+  /** Kills what the stop left alive before throwing, since a throw skips the temp-folder cleanup. */
   afterEach(async () => {
     const recorded = recordedPid(join(dirname(copyRoot), 'server.json'))
     await stopPassPreview(copyRoot, readers)
