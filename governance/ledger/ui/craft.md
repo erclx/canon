@@ -9,11 +9,12 @@ The rule is a pointer to the `ui-craft` and `design-taste` skills, which carry t
 
 ## Authority
 
-| Bullet                     | Source                                                                                                                                                                                      | Read       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Load the skills            | House choice: a rendered edit made without the behavior floor or the layer order reaches for a model's defaults, and a second copy of either in the rule drifts from the skill that owns it | 2026-10-24 |
-| Report an unresolved skill | House choice: the rule ships with the CLI and the skills with the plugin, so a project holding governance alone would otherwise proceed silently without them                               | 2026-10-18 |
+| Bullet          | Source                                                                                                                                                                                      | Read       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Load the skills | House choice: a rendered edit made without the behavior floor or the layer order reaches for a model's defaults, and a second copy of either in the rule drifts from the skill that owns it | 2026-10-24 |
 
 ## Declined
 
 The fold kept both bullets and widened the first to name `ui-craft` beside `design-taste`, since the practice rules it replaced now live in that skill.
+
+- Report an unresolved skill, moved on 2026-11-28 to the `plugin` base rule, which states it once for every rule.
