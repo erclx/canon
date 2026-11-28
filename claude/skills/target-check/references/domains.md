@@ -83,14 +83,14 @@ Read the `tooling` block off the report first, because the comparison command ne
 
 ### The comparison
 
-On a measured report, take `<stack>` from the first name in `chain` and run `canon tooling sync --check <stack>`. Never run it bare, since omitting the stack reaches a prompt that refuses a headless caller and compares nothing.
+On a measured report, take `<stack>` from the first name in `chain` and run `canon tooling diff <stack> . --json`. Never run it bare, since omitting the stack reaches a prompt that refuses a headless caller and compares nothing. Read the record rather than the exit, since the verb exits 1 on any difference and on a refusal alike.
 
 ### Verdicts
 
 Unread splits three ways, so it takes its own table below.
 
-- Current: `measured` true, `chain` naming stacks the toolkit still ships, and `--check` reporting nothing it would change.
-- Behind: `--check` naming files it would replace, or `counts.gitignore` carrying missing managed entries.
+- Current: `measured` true, `chain` naming stacks the toolkit still ships, and the diff record's `totalChanges` reading zero.
+- Behind: the diff record naming a config, script, or dependency that differs, or `counts.gitignore` carrying missing managed entries.
 - Unread: `measured` false. Report it as unmeasured with its cause named rather than as clean.
 
 | Cause                                   | Meaning                                                              |
@@ -102,8 +102,6 @@ Unread splits three ways, so it takes its own table below.
 ### Routes
 
 Routes to `canon tooling sync <stack>`, or to `canon tooling inject --gitignore <stack>` for ignore entries alone, taking `<stack>` the same way the comparison above does. An unmeasured report names no stack, so it routes to neither.
-
-`canon tooling diff` is the verb this section wants and it does not exist yet. `--check` answers the same question today and stays working as an alias by design, so the retarget when that verb lands is a change of name rather than of behavior.
 
 ## 5. Seeds
 

@@ -39,7 +39,7 @@ Then run `canon records validate <kind> --json` once per record folder the targe
 The tooling comparison runs last, because it needs a value the first read returns. Take `<stack>` from the first name in the report's `tooling.chain`, which records the stack nearest the target, and pass it:
 
 ```bash
-canon tooling sync --check <stack>
+canon tooling diff <stack> . --json
 ```
 
 Refuse the domain and report it unread when `chain` names nothing, rather than running the command bare. A bare call reaches the stack prompt, which refuses a headless caller, so it would report nothing about the domain.
