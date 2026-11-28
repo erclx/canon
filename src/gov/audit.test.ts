@@ -4,6 +4,9 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   auditExit,
+  DIRECTIVE_CAP_EXEMPT,
+  directiveCapFor,
+  hasFinding,
   measureRule,
   readRuleAudit,
   type RuleAuditReport,
@@ -173,6 +176,93 @@ describe('measureRule directive cap', () => {
   it('should keep the cap out of the gating findings', () => {
     const shape = measureRule(rule(['## A', pointer, bullets(6)].join('\n')))
     expect(shape.findings).toEqual([])
+  })
+
+  it('should report against the cap it is given', () => {
+    expect(
+      measureRule(rule(['## A', pointer, bullets(4)].join('\n')), 3)
+        .directivesOverCap,
+    ).toEqual({ count: 4, max: 3 })
+  })
+})
+
+describe('directiveCapFor', () => {
+  it('should give a shipped rule three', () => {
+    expect(
+      directiveCapFor(join('governance', 'rules', 'canon', 'plan.md')),
+    ).toBe(3)
+  })
+
+  it('should give a project rule five', () => {
+    expect(
+      directiveCapFor(join('.claude', 'rules', 'project', 'code', 'x.md')),
+    ).toBe(5)
+  })
+
+  it('should give an internal rule five', () => {
+    expect(directiveCapFor(join('internal', 'rules', 'core', 'x.md'))).toBe(5)
+  })
+})
+
+describe('the directive cap as a gate', () => {
+  const pointer = '- Load the `canon:code-craft` skill before writing.'
+  const shipped = join('governance', 'rules', 'canon', 'capped.md')
+  const internal = join('internal', 'rules', 'core', 'capped.md')
+
+  async function reading(path: string) {
+    const report = measured(await readRuleAudit(ROOT))
+    const found = report.rules.find((rule) => rule.file === path)
+    if (found === undefined) throw new Error(`no reading for ${path}`)
+    return found
+  }
+
+  it('should count a shipped rule past three as a finding', async () => {
+    write(shipped, rule(['## A', pointer, bullets(4)].join('\n')))
+
+    const shape = await reading(shipped)
+
+    expect(shape.directivesOverCap).toEqual({ count: 4, max: 3 })
+    expect(hasFinding(shape)).toBe(true)
+  })
+
+  it('should pass a shipped rule at three', async () => {
+    write(shipped, rule(['## A', pointer, bullets(3)].join('\n')))
+
+    expect(hasFinding(await reading(shipped))).toBe(false)
+  })
+
+  it('should report an internal rule past five without a finding', async () => {
+    write(shipped, rule(['## A', pointer, bullets(3)].join('\n')))
+    write(internal, rule(['## A', pointer, bullets(6)].join('\n')))
+
+    const shape = await reading(internal)
+
+    expect(shape.directivesOverCap).toEqual({ count: 6, max: 5 })
+    expect(hasFinding(shape)).toBe(false)
+  })
+
+  it('should pass an exempt shipped rule past three', async () => {
+    const exempt = DIRECTIVE_CAP_EXEMPT[0]
+    if (exempt === undefined) throw new Error('no exempt rule')
+    write(
+      exempt,
+      rule(['## A', pointer, bullets(4), '## B', bullets(3)].join('\n')),
+    )
+    const table = (rows: number) =>
+      [
+        '| Bullet | Source |',
+        '| ------ | ------ |',
+        ...Array.from({ length: rows }, (_, i) => `| b${i} | house choice |`),
+      ].join('\n')
+    write(
+      exempt.replace(join('rules'), join('ledger')),
+      ['## A', '', table(5), '', '## B', '', table(3)].join('\n'),
+    )
+
+    const shape = await reading(exempt)
+
+    expect(shape.directivesOverCap).toEqual({ count: 7, max: 3 })
+    expect(hasFinding(shape)).toBe(false)
   })
 })
 

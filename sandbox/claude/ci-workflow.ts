@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { type StageContext, scenario } from '@/sandbox/scenario'
 
 /**
- * A Bun project with the ci-workflow rule installed and nothing else naming the
- * skill. The prompt never names it, so the run shows whether a session that
- * meets the rule's bare pointer loads the skill before it writes a workflow.
+ * A Bun project holding the ci-workflow rule and no other, so no base rule such
+ * as worktrees stops the session first. The prompt never names the skill, so the
+ * run shows whether the rule's bare pointer loads it at all.
  */
 function stageProject(ctx: StageContext): void {
   ctx.write(
@@ -25,7 +25,6 @@ function stageProject(ctx: StageContext): void {
     join(ctx.root, 'src', 'cli.ts'),
     'gov',
     'install',
-    'base',
     '--add',
     'ci-workflow',
     '--yes',
@@ -44,7 +43,9 @@ export default scenario({
       ctx.commit('feat: add sum with a test')
 
       ctx.log.step('Scenario ready: a Bun project with the ci-workflow rule')
-      ctx.log.info('Context: .claude/rules/canon/ holds base plus ci-workflow,')
+      ctx.log.info(
+        'Context: .claude/rules/canon/ holds the ci-workflow rule alone,',
+      )
       ctx.log.info('         whose body is the skill pointer and one floor.')
       ctx.log.info(
         'Action:  Add a GitHub Actions workflow at .github/workflows/test.yml',

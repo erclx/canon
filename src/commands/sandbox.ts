@@ -181,6 +181,11 @@ function readEnvelope(path: string | undefined): RunEnvelope | undefined {
       turns: typeof parsed.num_turns === 'number' ? parsed.num_turns : 0,
       denials: Array.isArray(denials) ? denials.length : 0,
       reply: typeof parsed.result === 'string' ? parsed.result : undefined,
+      skills: Array.isArray(parsed.skills)
+        ? parsed.skills.filter(
+            (skill): skill is string => typeof skill === 'string',
+          )
+        : undefined,
     }
   } catch {
     return CLEAN_ENVELOPE

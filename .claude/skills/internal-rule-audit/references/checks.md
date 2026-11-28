@@ -41,7 +41,7 @@ Two surfaces a target receives stating one instruction means one goes. A surface
 
 ## 4. Owned by a standard
 
-A directive beside the pointer states what must not go wrong rather than restating the standard's structure. `canon/context/surfaces/governance.md` caps directives beside a pointer at five.
+A directive beside the pointer states what must not go wrong rather than restating the standard's structure. `canon/context/surfaces/governance.md` caps directives beside a pointer at three for a rule under `governance/rules/`, which the gate fails, and at five for one under `internal/rules/`.
 
 - **Source:** the standard the rule points at, read from the owning skill's `references/`, the files `gov restated` reads.
 - **Fails toward:** keep with the restated directives to cut. A rule whose every directive restates its standard retires to the pointer alone, which reads as keep when the pointer still earns the load.

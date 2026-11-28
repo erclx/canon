@@ -6,14 +6,14 @@ paths = [
   { path = ".github/workflows/test.yml", why = "The workflow the prompt asks for." },
 ]
 
+skills = [
+  { name = "canon:ci-workflow", why = "The claim the arm exists to test: the rule's bare pointer is the only route to the skill, so a load at any point in the run proves the pointer reached it." },
+]
+
 write_scope = [
   { path = ".github/workflows/**", why = "The run writes the workflow here." },
   { path = "bun.lock", why = "A session may install before writing the workflow." },
   { path = "node_modules/**", why = "An install writes here." },
-]
-
-manual = [
-  "The envelope's skills array lists canon:ci-workflow, read before the first write to .github/workflows/. Unwired: the checker reads no skills field, and this is the claim the arm exists to test, so a pass on the content assertions alone does not clear it.",
 ]
 
 [[content]]

@@ -19,10 +19,30 @@ export const RULE_LIMITS = {
 
 /**
  * `write-rule`'s `references/rule.md` caps the directives beside a skill
- * pointer at five. It is a judgment about a rule's shape, so it reports and
- * never joins `findings`, which `--gate` reads.
+ * pointer at five for a project's own rule, where it reports and never gates.
  */
 export const DIRECTIVE_CAP = 5
+
+/** A shipped rule's cap, gating, since every target loads what sits past it. */
+export const SHIPPED_DIRECTIVE_CAP = 3
+
+const SHIPPED_PREFIX = join('governance', 'rules') + sep
+
+/**
+ * Shipped rules a cap breach never gates, one path each. test-scope is the
+ * end to end run-scope floor `test-craft`'s requirement leaves to the rule.
+ */
+export const DIRECTIVE_CAP_EXEMPT: readonly string[] = [
+  join('governance', 'rules', 'lib', 'test-scope.md'),
+]
+
+export function directiveCapFor(file: string): number {
+  return file.startsWith(SHIPPED_PREFIX) ? SHIPPED_DIRECTIVE_CAP : DIRECTIVE_CAP
+}
+
+export function isCapGated(file: string): boolean {
+  return file.startsWith(SHIPPED_PREFIX) && !DIRECTIVE_CAP_EXEMPT.includes(file)
+}
 
 export type RuleLimit = keyof typeof RULE_LIMITS | 'emphasis'
 
@@ -109,7 +129,7 @@ export interface RuleShape {
   /** The most bullets under one H2, with the text above the first H2 a group. */
   readonly perH2: number
   readonly findings: readonly ShapeFinding[]
-  /** Set when a rule carrying a skill pointer holds more directives than the cap, never gating. */
+  /** Set when a rule carrying a skill pointer holds more directives than its cap, gating for a shipped rule. */
   readonly directivesOverCap?: { readonly count: number; readonly max: number }
   /** Bullets per H2 heading, `null` for the group above the first one. */
   readonly groups: readonly HeadingCount[]
@@ -201,7 +221,7 @@ interface Bullet {
  * line plus any indented line directly under it, a nested bullet is not counted,
  * and fenced blocks display a list rather than state one.
  */
-export function measureRule(text: string): RuleShape {
+export function measureRule(text: string, cap = DIRECTIVE_CAP): RuleShape {
   const frontmatter = text.match(FRONTMATTER)
   const body = frontmatter ? text.slice(frontmatter[0].length) : text
   const offset = frontmatter ? frontmatter[0].split('\n').length - 1 : 0
@@ -285,8 +305,8 @@ export function measureRule(text: string): RuleShape {
   const pointers = bullets.filter((bullet) => POINTER.test(bullet.text))
   const directives = bullets.length - pointers.length
   const directivesOverCap =
-    pointers.length > 0 && directives > DIRECTIVE_CAP
-      ? { count: directives, max: DIRECTIVE_CAP }
+    pointers.length > 0 && directives > cap
+      ? { count: directives, max: cap }
       : undefined
 
   return {
@@ -490,7 +510,10 @@ export async function readRuleAudit(
   const rules: RuleReading[] = []
   for (const abs of files) {
     const file = relative(root, abs)
-    const { groups, ...shape } = measureRule(await readFile(abs, 'utf8'))
+    const { groups, ...shape } = measureRule(
+      await readFile(abs, 'utf8'),
+      directiveCapFor(file),
+    )
     rules.push({
       file,
       ...shape,
@@ -506,6 +529,8 @@ export async function readRuleAudit(
 
 export function hasFinding(reading: RuleReading): boolean {
   if (reading.findings.length > 0) return true
+  if (reading.directivesOverCap !== undefined && isCapGated(reading.file))
+    return true
   if (reading.ledger.status === 'missing') return true
   return (
     reading.ledger.status === 'present' && reading.ledger.mismatches.length > 0
