@@ -574,22 +574,34 @@ test.describe('the records fan', () => {
     expect(shown).toEqual(['Intake', 'Groundwork', 'Plan', 'Task', 'Board'])
   })
 
-  for (const width of [1280, 1359]) {
-    test(`keeps every fanned sheet inside its column at ${width}`, async ({
+  const fanWidths = [
+    641, 700, 762, 768, 900, 901, 1024, 1155, 1263, 1279, 1280, 1359, 1360,
+    1409, 1440,
+  ]
+
+  for (const width of fanWidths) {
+    test(`keeps every fanned sheet inside its column and the window at ${width}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/')
 
-      const edges = await page.locator('#records .fan').evaluate((fan) => ({
-        column: fan.getBoundingClientRect().right,
-        sheets: [...fan.querySelectorAll('.sheet')]
+      const edges = await page.locator('#records .fan').evaluate((fan) => {
+        const boxes = [...fan.querySelectorAll('.sheet')]
           .filter((node) => getComputedStyle(node).visibility === 'visible')
-          .map((node) => node.getBoundingClientRect().right),
-      }))
+          .map((node) => node.getBoundingClientRect())
+        return {
+          column: fan.getBoundingClientRect().right,
+          window: document.documentElement.clientWidth,
+          lefts: boxes.map((box) => box.left),
+          rights: boxes.map((box) => box.right),
+        }
+      })
 
-      expect(edges.sheets).toHaveLength(5)
-      expect(Math.max(...edges.sheets)).toBeLessThanOrEqual(edges.column)
+      expect(edges.rights).toHaveLength(5)
+      expect(Math.max(...edges.rights)).toBeLessThanOrEqual(edges.column)
+      expect(Math.max(...edges.rights)).toBeLessThanOrEqual(edges.window)
+      expect(Math.min(...edges.lefts)).toBeGreaterThanOrEqual(0)
     })
   }
 

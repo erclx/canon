@@ -60,9 +60,9 @@
 
 #records .sheet {
   position: absolute;
-  left: 140px;
+  left: 80px;
   top: 0;
-  width: 420px;
+  width: 400px;
   max-height: 520px;
   overflow: hidden;
   transform-origin: 50% 100%;
@@ -98,7 +98,7 @@
 
 #records .sheet[data-at='-1'] {
   z-index: 2;
-  left: 60px;
+  left: 40px;
   top: 20px;
   visibility: visible;
   transform: rotate(-4deg);
@@ -106,7 +106,7 @@
 
 #records .sheet[data-at='1'] {
   z-index: 2;
-  left: 220px;
+  left: 120px;
   top: 20px;
   visibility: visible;
   transform: rotate(4deg);
@@ -122,7 +122,7 @@
 
 #records .sheet[data-at='2'] {
   z-index: 1;
-  left: 280px;
+  left: 160px;
   top: 40px;
   visibility: visible;
   transform: rotate(8deg);
@@ -323,44 +323,40 @@
 }
 
 /*
- * Below 1360 the column narrows under the 770px the wide fan spans, so the
- * sheets narrow and close up to keep the last one inside it at 1280.
+ * The beside column fits the 560px fan from 1280. Below that the copy sits
+ * above it, and the 72px offset keeps the left sheet's rotated corner inside
+ * the window, since it hangs that far past the fan's own edge.
  */
-@media (min-width: 901px) and (max-width: 1359px) {
-  #records .sheet {
-    width: 400px;
-    left: 80px;
-  }
-
-  #records .sheet[data-at='-1'] {
-    left: 40px;
-  }
-
-  #records .sheet[data-at='1'] {
-    left: 120px;
-  }
-
-  #records .sheet[data-at='2'] {
-    left: 160px;
-  }
-}
-
-@media (max-width: 900px) {
+@media (max-width: 1279px) {
   #records .split {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  #records .fan {
+    margin-left: 72px;
+  }
+}
+
+/*
+ * The tablet narrows the column to 620px, so the sheet gives up the 236px
+ * the offset and the fan out take, down to 380px, and stays inside the window
+ * from 641.
+ */
+@media (max-width: 900px) {
   #records .fan {
     max-width: 620px;
     height: 520px;
   }
 
   #records .sheet {
-    width: 380px;
+    width: min(380px, calc(100% - 236px));
   }
 }
 
-/* A phone shows the front page alone, and a long one fades at the sheet's height. */
+/*
+ * A phone shows the front page alone, so the offset resets to 0 and the
+ * front sheet fills the column. A long page fades at the sheet's height.
+ */
 @media (max-width: 640px) {
   #records .chips {
     margin-top: 24px;
@@ -368,6 +364,7 @@
 
   #records .fan {
     height: auto;
+    margin-left: 0;
   }
 
   #records .sheet {
