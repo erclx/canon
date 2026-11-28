@@ -14,7 +14,7 @@ Checked against the [Claude Code skills](https://code.claude.com/docs/en/skills)
 - **Reserved in Claude Code**: outside a plugin, a skill folder named `synced` in any capitalization is skipped.
 - **Reserved namespace**: outside a plugin, a skill folder or command file named `anthropic-skills` or starting with `anthropic-skills:` does not load.
 - **`description`** (required): what it does + when to use it, under 1024 chars, no XML tags. That is the portable maximum.
-- **Length target**: a skill under `claude/skills/` aims at 400 characters, room for the lead use case, a few triggers, and one exclusion, since every loaded skill shares one budget.
+- **Length cap**: a skill under `claude/skills/` carries at most 300 characters, holding the lead use case, two or three triggers, and one short exclusion naming the neighbor, since every loaded skill shares one budget. The Skill description total stage of `canon gate run` fails each description past it.
 - **Listing cap**: Claude Code truncates `description` plus `when_to_use` at 1,536 characters in its skill listing, so put the key use case first.
 - **Listing budget**: past the whole listing's character budget, Claude Code drops descriptions starting with the least-invoked skills, so a new skill loses its description first.
 - **Budget size**: the budget scales at 1% of the model's context window. `skillListingBudgetFraction` raises it, and `skillListingMaxDescChars` sets the per-entry cap.
