@@ -5,23 +5,17 @@ description: Decisions behind governance/rules/canon/tasks.md, one row per bulle
 
 # Tasks rule ledger
 
-The rule is a core rule, so every row is a house choice rather than a citation. Only the trim was decided in the change that wrote this ledger, so the older bullets carry the reason their own text gives, and none carries a date nobody recorded.
+The rule is a core rule, so every row is a house choice rather than a citation. The fold of the board and decline pointers into one was decided on 2026-11-28, from the rule-length intake, and the older rows carry the reason their own text gives.
 
 ## Task files
 
-| Bullet                           | Source                                                                                                                                                                                       | Read    |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Load task-create before an edit  | House choice: the skill carries the layout, filenames, format, origin lines, and archiving, so a hand edit without it breaks a field a later reader parses. It beat restating the shape here | Unknown |
-| Report an unresolved task-create | House choice: a project with governance and no plugin holds the rule and lacks the skill, and a silent skip reads as a load that happened. It beat proceeding on recall                      | Unknown |
-| Follow the board shape           | House choice: the readiness groups and row order live in the skill, so a second copy here drifts. It beat spelling the groups in the rule                                                    | Unknown |
-| Follow the decline shape         | House choice: a task decided against needs the record the skill carries, or the decision is lost. It beat deleting the file                                                                  | Unknown |
-
-## Session handoffs
-
-| Bullet                            | Source                                                                                                                                                               | Read    |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Treat a session file as a handoff | House choice: a session file carries neither outcomes nor findings, so reading it as a task invents rows that were never planned. It beat letting it pass for a task | Unknown |
+| Bullet                            | Source                                                                                                                                                                                                                     | Read    |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Load task-create before an edit   | House choice: the skill carries the layout, filenames, format, origin lines, archiving, the board, and the decline shape, so a hand edit without it breaks a field a later reader parses. It beat restating the shape here | Unknown |
+| Treat a session file as a handoff | House choice: a session file carries neither outcomes nor findings, so reading it as a task invents rows that were never planned. It beat letting it pass for a task                                                       | Unknown |
 
 ## Declined
 
 - Never hand-edit the board index, cut because the records index hook regenerates the file and `task-create` and `task-complete` state it.
+- Follow the board shape and follow the decline shape, folded into the pointer on 2026-11-28 because each named the same skill the pointer loads.
+- Report an unresolved task-create, moved on 2026-11-28 to the `plugin` base rule, which states it once for every rule.
