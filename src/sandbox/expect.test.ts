@@ -936,6 +936,58 @@ describe('countMechanicalAssertions', () => {
     expect(countMechanicalAssertions(empty)).toBe(1)
     expect(countMechanicalAssertions(populated)).toBe(1)
   })
+
+  it('should count each declared skill', () => {
+    const expectation = parseExpectation(
+      'skills = [{ name = "a", why = "x" }, { name = "b", why = "y" }]\n',
+    )
+
+    expect(countMechanicalAssertions(expectation)).toBe(2)
+  })
+})
+
+describe('checkExpectation on the loaded skills', () => {
+  function runSkills(envelope: RunEnvelope | undefined): Verdict {
+    return checkExpectation(
+      parseExpectation(
+        `absent = ["${PLANS_LIVE}"]\nskills = [{ name = "canon:ci-workflow", why = "The pointer under test." }]\n`,
+      ),
+      { sandboxDir: sandbox, envelope },
+    )
+  }
+
+  it('should pass when the run loaded the declared skill', () => {
+    const verdict = runSkills({
+      ...CLEAN_ENVELOPE,
+      skills: ['canon:ci-workflow', 'canon:session-worktree'],
+    })
+
+    expect(verdict.state).toBe('pass')
+    expect(verdict.results).toContainEqual({
+      ok: true,
+      message: 'loaded skill: canon:ci-workflow',
+      why: 'The pointer under test.',
+    })
+  })
+
+  it('should fail when the run never loaded the declared skill', () => {
+    const verdict = runSkills({ ...CLEAN_ENVELOPE, skills: ['canon:git-ship'] })
+
+    expect(verdict.state).toBe('fail')
+    expect(verdict.results).toContainEqual({
+      ok: false,
+      message: 'never loaded skill: canon:ci-workflow',
+      why: 'The pointer under test.',
+    })
+  })
+
+  it('should skip when the envelope carries no skills', () => {
+    const verdict = runSkills(CLEAN_ENVELOPE)
+
+    expect(verdict.skipped).toContain(
+      'skills: no loaded skills supplied, pass --envelope from a run',
+    )
+  })
 })
 
 describe('parseExpectation', () => {
@@ -972,6 +1024,7 @@ describe('parseExpectation', () => {
         writeScope: {},
         escapeScope: {},
         reply: {},
+        skills: {},
       },
       paths: [],
       absent: [],
@@ -979,6 +1032,7 @@ describe('parseExpectation', () => {
       writeScope: [],
       escapeScope: undefined,
       reply: [],
+      skills: [],
       manual: [],
       maxTurns: undefined,
     })

@@ -24,6 +24,7 @@ export interface ExpectationWhys {
   readonly writeScope: Whys
   readonly escapeScope: Whys
   readonly reply: Whys
+  readonly skills?: Whys
 }
 
 export interface Expectation {
@@ -42,6 +43,8 @@ export interface Expectation {
    */
   readonly escapeScope?: readonly string[]
   readonly reply: readonly string[]
+  /** Skills the run must have loaded, read off the envelope a headless run writes. */
+  readonly skills?: readonly string[]
   readonly manual: readonly string[]
   readonly maxTurns?: number
 }
@@ -70,6 +73,8 @@ export interface RunEnvelope {
   readonly turnCap?: number
   readonly denials: number
   readonly reply?: string
+  /** Absent on an envelope a run did not write, which skips a skills assertion. */
+  readonly skills?: readonly string[]
 }
 
 export interface Verdict {
@@ -302,6 +307,7 @@ export function parseExpectation(source: string): Expectation {
   const writeScope = entryArray('write_scope', 'path', parsed.write_scope)
   const escapeScope = entryArray('escape_scope', 'path', parsed.escape_scope)
   const reply = entryArray('reply', 'text', parsed.reply)
+  const skills = entryArray('skills', 'name', parsed.skills)
 
   return {
     purpose: readWhy('purpose', parsed.purpose),
@@ -311,6 +317,7 @@ export function parseExpectation(source: string): Expectation {
       writeScope: writeScope.whys,
       escapeScope: escapeScope.whys,
       reply: reply.whys,
+      skills: skills.whys,
     },
     paths: paths.values,
     absent: absent.values,
@@ -319,6 +326,7 @@ export function parseExpectation(source: string): Expectation {
     escapeScope:
       parsed.escape_scope === undefined ? undefined : escapeScope.values,
     reply: reply.values,
+    skills: skills.values,
     manual: stringArray(parsed.manual),
     maxTurns:
       typeof parsed.max_turns === 'number' ? parsed.max_turns : undefined,
@@ -337,7 +345,8 @@ export function countMechanicalAssertions(expectation: Expectation): number {
     expectation.content.length +
     expectation.writeScope.length +
     (expectation.escapeScope === undefined ? 0 : 1) +
-    expectation.reply.length
+    expectation.reply.length +
+    (expectation.skills?.length ?? 0)
   )
 }
 
@@ -356,6 +365,7 @@ export function countWhyless(expectation: Expectation): number {
     bare(expectation.writeScope, whys?.writeScope) +
     bare(expectation.escapeScope ?? [], whys?.escapeScope) +
     bare(expectation.reply, whys?.reply) +
+    bare(expectation.skills ?? [], whys?.skills) +
     expectation.content.filter((entry) => entry.why === undefined).length
   )
 }
@@ -635,6 +645,37 @@ function checkReply(
   }
 }
 
+/** Exact names, since `skills` lists each skill the run invoked by its full `canon:` name. */
+function checkSkills(
+  expectation: Expectation,
+  envelope: RunEnvelope | undefined,
+): KindOutcome {
+  const declared = expectation.skills ?? []
+  if (declared.length === 0) return { results: [], skipped: [] }
+
+  const loaded = envelope?.skills
+  if (loaded === undefined) {
+    return {
+      results: [],
+      skipped: [
+        'skills: no loaded skills supplied, pass --envelope from a run',
+      ],
+    }
+  }
+
+  return {
+    results: declared.map((name) =>
+      withWhy(
+        loaded.includes(name)
+          ? { ok: true, message: `loaded skill: ${name}` }
+          : { ok: false, message: `never loaded skill: ${name}` },
+        expectation.whys?.skills?.[name],
+      ),
+    ),
+    skipped: [],
+  }
+}
+
 function isFiniteCap(turnCap: number | undefined): turnCap is number {
   return turnCap !== undefined && Number.isFinite(turnCap)
 }
@@ -714,6 +755,7 @@ export function checkExpectation(
     input.untiedEscapes,
   )
   const reply = checkReply(expectation, input.envelope)
+  const skills = checkSkills(expectation, input.envelope)
   const envelope = checkEnvelope(expectation, input.envelope)
 
   const results = [
@@ -721,6 +763,7 @@ export function checkExpectation(
     ...checkAbsent(expectation, input.sandboxDir),
     ...checkContent(expectation, input.sandboxDir),
     ...reply.results,
+    ...skills.results,
     ...scope.results,
     ...escapeScope.results,
     ...envelope.results,
@@ -729,6 +772,7 @@ export function checkExpectation(
     ...scope.skipped,
     ...escapeScope.skipped,
     ...reply.skipped,
+    ...skills.skipped,
     ...envelope.skipped,
   ]
 
