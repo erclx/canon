@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.137.0](https://github.com/erclx/canon/compare/v5.136.0...v5.137.0) (2026-11-28)
+
+
+### Features
+
+* **orchestrator:** add a talk launch for a toolkit update ([#3656](https://github.com/erclx/canon/issues/3656)) ([66d62be](https://github.com/erclx/canon/commit/66d62be486dac3b72db57c04299703c50425dbfe))
+* **pr:** embed two distinct evidence reels at one width ([#3662](https://github.com/erclx/canon/issues/3662)) ([161f6bc](https://github.com/erclx/canon/commit/161f6bc12b82901e47c15160ddbca344dae90f9f))
+* **skills:** cite a design frame only for its own pick's build ([#3657](https://github.com/erclx/canon/issues/3657)) ([d4d0824](https://github.com/erclx/canon/commit/d4d08243738cccdceb5d7bb62dabd604bb91f834))
+* **skills:** pin each review post to the commit it covered ([#3661](https://github.com/erclx/canon/issues/3661)) ([c3f88e3](https://github.com/erclx/canon/commit/c3f88e3fe209ab93a65dfaad9c30c92d1f0a84cc))
+* **skills:** point target-check's tooling read at canon tooling diff ([#3653](https://github.com/erclx/canon/issues/3653)) ([56a33db](https://github.com/erclx/canon/commit/56a33dbece912a17f4bb49593c49f493f94b6a55))
+* **skills:** report a planless branch's reach as none claimed ([#3654](https://github.com/erclx/canon/issues/3654)) ([c301dd9](https://github.com/erclx/canon/commit/c301dd9e7d1f220b7c51d8db2c0fa1c50bc02cc0))
+* **sync:** ship a seed history index so seeds attribute without a clone ([#3659](https://github.com/erclx/canon/issues/3659)) ([2dc6a95](https://github.com/erclx/canon/commit/2dc6a95eecb012b11b146393c660257efe7ccae9))
+
+
+### Bug Fixes
+
+* **tooling:** keep sync off a directory the gitignore already narrows ([#3655](https://github.com/erclx/canon/issues/3655)) ([1c8149b](https://github.com/erclx/canon/commit/1c8149b08cf08b274d23caaa13c4cc658462be10))
+* **web:** refilm the readme loop so its sessions change status ([#3660](https://github.com/erclx/canon/issues/3660)) ([99c87d0](https://github.com/erclx/canon/commit/99c87d02893fa18df8a35322de30f594b2c4a513))
+
 ## [5.136.0](https://github.com/erclx/canon/compare/v5.135.0...v5.136.0) (2026-11-28)
 
 
