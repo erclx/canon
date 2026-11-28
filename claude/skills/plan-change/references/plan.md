@@ -255,7 +255,7 @@ A plan whose `## Files to touch` names a rendered-surface file (`.tsx`, `.jsx`, 
 A frame is the target for the build of its own pick and a snapshot of that pick after it, so a later change to its surface does not reopen it.
 
 - Cite a folder only when the change builds its pick for the first time or redraws it on purpose
-- Read a pick as already built unless the row came from a sketch round or a design pick, which needs no marker on the group file
+- Read a pick as unbuilt when the row came from its sketch round or design pick, or its task names that pick as the one it builds, and as built otherwise, so the group file needs no marker
 - Write `None identified.` for a change to an already-built surface, which builds against `canon/DESIGN.md`, and name under `## Risks` any group `## Behavior` row the change would break
 
 **Roles**
