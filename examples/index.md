@@ -25,8 +25,8 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 - [Pull request body](shipping/pull-request-body.md): the surge alert body, with Testing and a reviewer section. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
 - [Performance pull request body](shipping/pull-request-body-perf.md): a tide-table cache fix carrying its measurement table. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
 - [Evidence comment](shipping/evidence-comment.md): the screenshots, reel, and checklist on the surge alert pull request. Read against `claude/skills/pr-evidence/references/evidence.md` at `8dc630b2`.
-- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `668d4450` and `claude/skills/review-pr/references/body-variants.md` at `84168b71`.
-- [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `6d3e6c78`.
+- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `e8991c08` and `claude/skills/review-pr/references/body-variants.md` at `84168b71`.
+- [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `32db1fdd`.
 - [Review reply](shipping/address-reply.md): the worker's reply fixing and declining findings, then a finding raised after the close. Read against `claude/skills/review-address/SKILL.md` at `5e5ebed5` and `claude/skills/review-address/references/post-review-findings.md` at `6dd6c4f8`.
 
 ## Project
