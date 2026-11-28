@@ -35,23 +35,26 @@ canon take stills reel-<width>.webp --out reel-<width> --count 12 --sheet reel-<
 
 - Read the sheet first, then open one still where the sheet is too small to read the state a box names
 - Quote a finding by the still's `ms` off the record, written as `at 4.3 s`
-- Twelve stills over a reel capped at 15 seconds land about every 1.25 seconds, and each beat holds 0.6 seconds at either end, so every beat shows in at least one
+- Twelve stills over a reel capped at 15 seconds land about 1.36 seconds apart, the first and last frames included, so a short end state can fall between two of them
+- Before a verdict or a finding rests on a missing state, pull again at `--count 48` into `reel-<width>-dense` with no sheet, and open the stills between the two neighbors
 - On a refusal, such as `engine-missing` or `decode-failed`, the reel is unread. Name the `reason` in the reel line and judge nothing.
 
 The click log stays in the filming worktree and never reaches the frames branch, so the stills are spaced evenly rather than per click. Match each still to its beat by the state it shows against the states this pass drove.
 
 ## Give each filmed box a verdict
 
-The entry's `covers` names the checklist groups the reel filmed and the ones it left out. A box owes a beat when its group is filmed and the reel step's filter in `${CLAUDE_SKILL_DIR}/../pr-evidence/references/reel.md` keeps it, which drops a `(taste)`, negative, or static box.
+The entry's `covers` names the checklist groups the reel filmed and the ones it left out. The reel step in `${CLAUDE_SKILL_DIR}/../pr-evidence/references/reel.md` films at most three beats a reel and drops `(taste)`, negative, and static boxes, so a filmed group can still leave boxes without a beat.
+
+A box belongs to the reel at the width it names, or 1280 when it names none.
 
 - `reel shows it`: a still shows the state the box names, quoted with its time
-- `reel does not`: no still shows it, quoted with what the nearest still shows instead
-- A box in a group left out reads `not filmed` and holds nothing, since the reel step never owed it a beat
-- A reel with no `covers` names no groups, so every box the filter keeps owes a beat
+- `reel does not`: a still shows the box's action on its target, and no still shows the state the box names after it
+- `not filmed`: no still shows the box's action, in a group left out, at another reel's width, or past the cap, and it holds nothing
+- A filmed group owes at least one beat in each reel at a width its boxes name, and a reel with no `covers` owes one beat to some box at its width
 
 ## Sort each finding
 
-Each finding takes one of three tiers, and the reel line names the worst one across every reel, or `clean` when none was found.
+Each finding takes one of three tiers, and each reel's line names the worst tier in that reel, or `clean` when it has none.
 
 | Tier           | Holds the lift        | What settles it                        |
 | -------------- | --------------------- | -------------------------------------- |
@@ -64,7 +67,7 @@ A finding is wrong when the reel shows something other than the change.
 - A beat does not show the state its box names
 - An error page, a blank screen, an endless spinner, or a 404
 - A reel filmed against the wrong build, page, theme, or width
-- A filmed box with no beat
+- A filmed group with no beat at this reel's width
 
 A finding is badly recorded when the change is there and the footage fails to show it.
 
