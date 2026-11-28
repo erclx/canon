@@ -13,10 +13,20 @@ A branch goes stale as `main` moves, and nothing rebases it, so every finding cl
 
 ## Must
 
+### The fixes
+
+Each fix lands verified and on a current base.
+
 - A failing check is handled as a finding beside the review comments, each finding independently, and the fixes are verified before the push
 - Staleness is tested on every invocation, and the branch rebases onto `origin/main` before the push when it no longer merges or `main` changed a file it writes
 - A conflict keeps both sides and rebuilds a generated file through the project check
+
+### The push and the reply
+
+The thread reads what the remote holds, in order.
+
 - The push lands before the reply, and the reply maps each finding to what changed or to a reason, carrying the fact behind a declined one
+- The evidence thread is read after the push and re-posted once when owed, so the re-review request carries the new head's evidence or names what stays owed
 - The closing confirmation appears only when every finding is addressed and every check passes, and the reply is scanned for banned characters and phase labels first
 
 ## Must not
