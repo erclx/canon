@@ -11,7 +11,9 @@ import '@/commands/take'
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const CLI = join(REPO_ROOT, 'src', 'cli.ts')
-const RUN_TIMEOUT_MS = 30_000
+// A take runs 23 to 26 s alone on a CI runner and slower beside the reel
+// group's encoding, so the limit leaves room for that load.
+const RUN_TIMEOUT_MS = 90_000
 
 /**
  * Spawns the CLI rather than importing the action, because a refusal reports
@@ -21,7 +23,11 @@ const RUN_TIMEOUT_MS = 30_000
 async function runTake(
   args: string[],
   env: NodeJS.ProcessEnv = {},
-): Promise<{ exitCode: number; record: Record<string, unknown> }> {
+): Promise<{
+  exitCode: number
+  timedOut: boolean
+  record: Record<string, unknown>
+}> {
   const result = await execa(
     process.execPath,
     [CLI, 'take', ...args, '--json'],
@@ -34,6 +40,7 @@ async function runTake(
   )
   return {
     exitCode: result.exitCode ?? 1,
+    timedOut: result.timedOut,
     record: JSON.parse(result.stdout.trim() || '{}') as Record<string, unknown>,
   }
 }
@@ -105,6 +112,7 @@ describe('canon take filming', () => {
 
         expect(result).toMatchObject({
           exitCode: 1,
+          timedOut: false,
           record: { reason: 'over-cap', beat: 'press go' },
         })
         expect(existsSync(join(out, '02-press-again'))).toBe(false)
@@ -138,6 +146,7 @@ describe('canon take filming', () => {
 
         expect(result).toMatchObject({
           exitCode: 0,
+          timedOut: false,
           record: { beats: [{ name: 'press go' }] },
         })
       } finally {
@@ -171,6 +180,7 @@ describe('canon take filming', () => {
 
         expect(result).toMatchObject({
           exitCode: 0,
+          timedOut: false,
           record: { reel: { file: reel, frames: expect.any(Number) } },
         })
 
@@ -185,12 +195,14 @@ describe('canon take filming', () => {
         ])
         expect(missing).toMatchObject({
           exitCode: 1,
+          timedOut: false,
           record: { reason: 'reel-failed', beats: [{ name: 'press go' }] },
         })
       } finally {
         served.stop(true)
       }
     },
-    120_000,
+    // Two runs, each up to RUN_TIMEOUT_MS, so the test outlasts both.
+    240_000,
   )
 })
