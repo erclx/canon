@@ -178,7 +178,7 @@ The count line and the sections beneath it hold the same totals, and Step 10's p
 
 End every body on `<!-- review-ui: head=<head> -->`, carrying the full sha Step 1 resolved. A body that replaces a standing close by `PUT` carries it too, at the head this pass drove.
 
-The orchestrator's poll reads it off the last non-empty line to decide whether the verdict covers the current head. The submission stamp cannot answer that, since GitHub stamps it with whatever the head is at the moment of posting.
+The orchestrator's poll reads it off the last non-empty line to decide whether the verdict covers the current head. The submission stamp cannot answer that, since a close-out rewrite keeps its first post's stamp and a refused pin lands it on the tip.
 
 ## Posting
 
@@ -192,10 +192,10 @@ Run `canon labels scan --body-file .canon/tmp/pr/review-ui/body-<number>-<short-
 
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
-gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -F body=@.canon/tmp/pr/review-ui/body-<number>-<short-sha>.md --jq .html_url
+gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f commit_id=<head> -F body=@.canon/tmp/pr/review-ui/body-<number>-<short-sha>.md --jq .html_url
 ```
 
-The post goes through the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL.
+The post goes through the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL, and pins `commit_id` to `<head>`, since GitHub otherwise stamps the tip at post time and a push landing mid-pass shows the verdict on a commit it never drove. When GitHub refuses the pin because a rewrite dropped `<head>`, post again without `commit_id` and say so in the reply, since the marker still names the driven head.
 
 - `-F` reads the file into the body, where `-f` would post the path itself
 - The ticks come after the post, in Step 8, so the verdict and the ticks report the same `<head>`. A pass that stops before posting ticks nothing.
