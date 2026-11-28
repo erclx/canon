@@ -80,6 +80,16 @@ describe('planGitignore', () => {
     expect(entries[0]).toEqual({ entry: '.canon/tmp/', present: true })
   })
 
+  it('should keep a bare entry pending over a file that only narrows it', async () => {
+    const root = await makeRoot()
+    const target = await makeDir()
+    await writeFile(join(target, '.gitignore'), '.canon/tmp/*\n!.canon/tmp/a\n')
+
+    const entries = planGitignore(claudeChain(root), target)
+
+    expect(entries[0]).toEqual({ entry: '.canon/tmp/', present: false })
+  })
+
   it('should not match an entry that only appears as a substring', async () => {
     const root = await makeRoot()
     const target = await makeDir()
