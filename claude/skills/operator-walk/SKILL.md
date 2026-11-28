@@ -15,10 +15,13 @@ Read `${CLAUDE_SKILL_DIR}/references/walk-file.md` before Step 1, for the step t
 
 1. Write the walk file before saying any step.
    - Find the file at `.canon/tmp/<slug>/walk.md` at the main worktree root first, taking `<slug>` from the plan's filename, or a kebab slug naming the walk when no plan names the steps
-   - When it exists, read it and open on the first step neither `done` nor `skipped`, writing nothing, since a fresh write erases every mark
+   - When it exists, read it and the log its `Questions kept at:` line points at, then open on the first step neither `done` nor `skipped`, writing nothing, since a fresh write erases every mark
    - Otherwise take the steps from the plan the session runs under, gathering every one its sections leave to the operator, or from the ask
    - Write it at that path, which outlives the worktree and stays out of every records push, routed as `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states
-   - Give the operator the file's path and the step count, then go to Step 2
+   - Give the operator the file's path and the step count
+   - Offer once to keep the questions they ask and your answers, at a path they name or in the file's own `## Questions` section when they name none
+   - Write the pick, or `declined`, on the `Questions kept at:` line before going to Step 2
+   - Skip the offer on a resumed walk, whose line already holds the pick
 2. Walk one step per turn.
    - Set the step to `next` in the file, then say it in the shape the file holds it, with each command in its own fenced block
    - Wait for the operator's reply before the next step
@@ -46,3 +49,12 @@ The file is the record, and the chat is only where it is read aloud.
 - Edit the file before saying a reordered, added, or changed step, so the chat never runs ahead of the record
 - Write into the file only what a later session needs to resume, never a secret value, per `walk-file.md`
 - Run nothing as a check that changes state. A check reads, and the operator acts.
+
+### The question log
+
+A question the operator asks between steps is answered once, so the log keeps it where a later session can read it back.
+
+- Write each question and your answer to the place the `Questions kept at:` line names, before the turn that answers it ends, unless the line reads `declined`
+- Route a log path under the repository the way the walk file is routed, since a plain `Edit` there can land in the worktree copy
+- When a write to a path outside the repository is refused, say so in that turn and append the entry to the walk file's `## Questions` section instead, so the answer is not lost
+- Name where a secret went in an answer that touches one, never the value
