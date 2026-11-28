@@ -216,9 +216,11 @@ if (
       place(row(s.key, 'wk', s.n, s.wk, s.age), `${s.key}:wk`),
     )
     y += GAP
-    showHead('dn', 'Completed', true)
+    // A heading with no row under it reads as an empty group, so it waits for room.
+    const roomForDone = y + HEAD + ROW <= HEIGHT
+    showHead('dn', 'Completed', roomForDone)
     state.dn.forEach((s, i) => {
-      if (y + ROW > HEIGHT) return
+      if (!roomForDone || y + ROW > HEIGHT) return
       place(row(s.key, 'dn', s.n, s.dn, s.age, i >= 3), `${s.key}:dn`)
     })
     rows.forEach((node, id) => {
@@ -276,7 +278,7 @@ if (
     ready.age = 0
     state.dn.unshift(ready)
     done++
-    state.pin = `${s.slug}: both reviews closed, ready to merge`
+    state.pin = `${s.slug}: ${changeOf(s.slug)?.ui ? 'both reviews' : 'code review'} closed, ready to merge`
   }
 
   /** Dispatches a planner on the next change nothing holds, into Awaiting when it opens on questions and none waits. */
