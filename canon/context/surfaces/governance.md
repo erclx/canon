@@ -97,4 +97,4 @@ A few more surfaces shape where a rule lands.
 - Sync never retracts a rule a stack stopped naming, and `locateSource` matches a held basename in any folder, so a moved rule reaches new installs only
 - A target on the flat `.claude/rules/<subdir>/` layout loads two copies of an edited rule until `canon migrate rule-layout` runs, and neither bootstrap verb sees it
 - `src/comments/vocabulary.ts` reads whichever rule publishes `## Degradation vocabulary`, so adding that heading elsewhere changes what `canon comments scan` sweeps for
-- A shipped rule naming a plugin skill or a `canon` verb can point at something a governance-only target lacks, so it carries a report-if-missing line
+- A shipped rule naming a plugin skill can point at something a governance-only target lacks, so the base `plugin` rule carries the report-if-missing line once for every rule
