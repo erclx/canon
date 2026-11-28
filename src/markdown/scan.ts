@@ -154,17 +154,14 @@ export function maskDisplayed(text: string): string {
 }
 
 /**
- * Stands in for a code span while links are dropped. It holds no bracket or
- * paren, so the link patterns read past it, and a space, so the autolink
- * pattern never reaches across it. A private-use character keeps it off prose.
+ * A code span's stand-in: no bracket or paren for the link patterns to read, and
+ * a space so an autolink never spans it.
  */
 const SPAN_MARK = / (\d+) /g
 
 /**
- * Drops the spans a reader is never shown, returning the text they read. A
- * weight measure counts this rather than `maskDisplayed`, since a backticked
- * path stays counted here. Each code span is masked while links drop over the
- * whole text, so a placeholder inside one is not cut and a link it labels drops whole.
+ * The text a reader is shown, which a weight measure counts, backticked paths
+ * included. Spans are masked while links drop, so a link a span labels drops whole.
  */
 export function visibleText(text: string): string {
   const spans: string[] = []
