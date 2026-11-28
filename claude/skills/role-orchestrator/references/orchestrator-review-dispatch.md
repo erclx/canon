@@ -15,13 +15,13 @@ canon pr evidence <number> --check --json
 
 Branch on the record's fields rather than on the exit code, and never derive the painted set from `gh pr diff` against a test written here, since the verb already reads it.
 
-| Record                         | Route                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `owed` holds `evidence`        | Send it back to run `pr-evidence`, since an evidence image changed and no comment shows it |
-| `uncaptured` lists paths       | Launch both reviewers below, carrying each path into the code reviewer's brief             |
-| `settled`, `uncaptured` empty  | Proof stands, so launch the reviewers below                                                |
-| `uncaptured` absent            | The base keeps no captures, so route on `owed` alone and never send it back for a capture  |
-| A refusal, such as `gh-failed` | Report the `reason`, launch the reviewers, and name the check unread in each brief         |
+| Record                         | Route                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `owed` holds `evidence`        | Send it back to run `pr-evidence`, since an evidence image changed and no comment shows it                      |
+| `uncaptured` lists paths       | Launch the code reviewer with each path in its brief, and the UI reviewer only as `## The UI reviewer` reads it |
+| `settled`, `uncaptured` empty  | Proof stands, so launch the code reviewer, and the UI reviewer only as `## The UI reviewer` reads it            |
+| `uncaptured` absent            | The base keeps no captures, so route on `owed` alone and never send it back for a capture                       |
+| A refusal, such as `gh-failed` | Report the `reason`, launch the reviewers, and name the check unread in each brief                              |
 
 `owed` holding only `preview` is the ship chain's deploy wait rather than missing proof, so it holds no reviewer.
 
@@ -40,7 +40,8 @@ Send a pull request back for `owed` evidence alone, naming `pr-evidence` to the 
 
 An uncaptured path is a judgment the code reviewer makes rather than proof the worker owes, since only a review pass may write the waiver `canon pr lift` reads. Sending it back held both reviewers on a capture the worker could not always take.
 
-- Launch both reviewers and carry each path, as the record spells it, in the code reviewer's brief through the uncaptured clause in `orchestrator-reviewer-launch.md`
+- Launch the code reviewer and carry each path, as the record spells it, in its brief through the uncaptured clause in `orchestrator-reviewer-launch.md`
+- Leave the UI reviewer to the checklist read in `## The UI reviewer`, since a head opening on uncaptured paths often carries no evidence comment yet
 - The code reviewer waives each path with a `Waived capture:` line or files a capture finding on it, which the worker answers through `review-address`
 - A capture the worker could have taken arrives one round later as that finding, the cost of keeping the worker off the dispatch path
 
@@ -60,7 +61,8 @@ A pull request whose evidence record counts a drivable box takes a second review
 
 The record decides this dispatch rather than the worker's announcement, since it reads the checklist `pr-evidence` posted and a message carries only what its sender read.
 
-- A record carrying no checklist dispatches no UI reviewer, since the pass would stop on arrival
+- A record carrying no checklist dispatches no UI reviewer yet, since the pass would stop on arrival, whatever the proof table read
+  - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE`, `MOVED`, or `CODE-CLOSED` line, and launch the UI reviewer once it counts a drivable box
 - A record whose `drivable` reads zero, every box being `(taste)`, dispatches none either, while a `checklist` with no readable `drivable` dispatches one, as the lift binds on it
 - A pull request that gains a drivable box in review takes its UI reviewer then, on the `MOVED` that brought it, since a first pass that read none launched nobody
 - The UI reviewer reads no diff and never hears the code verdict, so neither brief carries the other's result
