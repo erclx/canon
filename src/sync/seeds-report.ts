@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { planSeeds, type Seed } from '@/claude/seeds'
 import { rewritesOnInstall, stripSeedMarker } from '@/tooling/seed-marker'
-import { findInstalledOrigin, readHistoryIndex } from '@/sync/history'
+import {
+  findInstalledOrigin,
+  type HistoryIndex,
+  readHistoryIndex,
+  readShippedHistory,
+  toRepoPath,
+} from '@/sync/history'
 
 /**
  * How an installed seed compares to the seed the toolkit currently ships. `missing` has no counterpart in
- * the domain scan, and there is no `customized`, since seeds carry no stamp, so an unattributed file
- * stays `drifted`.
+ * the domain scan, and there is no `customized`, since seeds carry no stamp, so a file neither git
+ * history nor the shipped seed index attributes stays `drifted`.
  */
 export type SeedState = 'matching' | 'stale' | 'drifted' | 'missing'
 
@@ -20,7 +26,7 @@ export interface SeedReportEntry {
 
 export interface SeedsReport {
   readonly entries: readonly SeedReportEntry[]
-  /** Set when a file needed history to attribute it and this toolkit has none. */
+  /** Set when a file needed history to attribute it and this toolkit has neither git nor a shipped index. */
   readonly historyUnavailable: boolean
 }
 
@@ -66,6 +72,7 @@ interface DifferingSeed {
 /**
  * Second pass over the seeds that differ, matching installed content against every version the toolkit
  * published. A match proves the toolkit moved and the entry becomes `stale`, in one git call for the set.
+ * A registry install has no git, so the index the publish job shipped answers in its place.
  */
 function attribute(
   toolkitRoot: string,
@@ -74,10 +81,8 @@ function attribute(
 ): boolean {
   if (differing.length === 0) return false
 
-  const index = readHistoryIndex(
-    toolkitRoot,
-    differing.map((file) => relative(toolkitRoot, file.seed.src)),
-  )
+  const index =
+    readGitHistory(toolkitRoot, differing) ?? readShippedHistory(toolkitRoot)
 
   if (index === undefined) return true
 
@@ -93,6 +98,22 @@ function attribute(
   }
 
   return false
+}
+
+/**
+ * The git history of the differing seeds, or `undefined` when it names none of them. A package
+ * untracked inside an enclosing repository reads git cleanly and finds nothing, which is no history.
+ */
+function readGitHistory(
+  toolkitRoot: string,
+  differing: readonly DifferingSeed[],
+): HistoryIndex | undefined {
+  const paths = differing.map((file) =>
+    toRepoPath(relative(toolkitRoot, file.seed.src)),
+  )
+  const index = readHistoryIndex(toolkitRoot, paths)
+
+  return paths.some((path) => index?.has(path)) ? index : undefined
 }
 
 /**
