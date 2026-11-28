@@ -44,8 +44,8 @@ The board folder is gitignored and sits at the main root, one copy every worktre
 
 ### A reference the plan never named
 
-A change can make a reference untrue that the plan's `## Design references` never cited. Check each `canon/design/` group whose `## Code` names a file this branch touches.
+A change can make a reference untrue that the plan's `## Design references` never cited. A frame is the target only for the build of its own pick, so an uncited group is a snapshot of a built pick and this build owes it no redraw. Check each `canon/design/` group whose `## Code` names a file this branch touches.
 
-- Redraw an unnamed reference under the same test, and name it as a departure from the plan in the pull request announcement
-- Report an unnamed reference failing the test in the announcement and build without moving it, since the plan never promised its redraw
+- Redraw no frame of a reference the plan never cited, whether or not the diff decides its new content
+- Name each such group this branch makes untrue in the pull request announcement as out of date, so a later design round knows to start from a capture of the live app
 - Name each frame this session drew under the pull request's `## For the reviewer`, and give it a box in the UI checklist the UI reviewer drives, since no pick stands behind it
