@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.136.0](https://github.com/erclx/canon/compare/v5.135.0...v5.136.0) (2026-11-28)
+
+
+### Features
+
+* **governance:** cut skill-owned rules to their pointer ([#3645](https://github.com/erclx/canon/issues/3645)) ([fa14900](https://github.com/erclx/canon/commit/fa14900c7c1185429d977d32e778f2e8b9907797))
+* **gov:** gate the shipped rule cap and score the pointer arm ([#3646](https://github.com/erclx/canon/issues/3646)) ([770ab50](https://github.com/erclx/canon/commit/770ab505563eabc30d7c81e5c2baae76764823b9))
+* **orchestrator:** send the UI reviewer once the checklist posts ([#3640](https://github.com/erclx/canon/issues/3640)) ([1827ccb](https://github.com/erclx/canon/commit/1827ccbed4fb4d048063ba928f61e177d9a8ac0f))
+* **skills:** have the ui reviewer read the reel against its boxes ([#3643](https://github.com/erclx/canon/issues/3643)) ([05c0090](https://github.com/erclx/canon/commit/05c009087bca92f16956b45ae44df7316384bf43))
+
+
+### Bug Fixes
+
+* **review-address:** settle the evidence before the re-review ([#3639](https://github.com/erclx/canon/issues/3639)) ([4bb1bb4](https://github.com/erclx/canon/commit/4bb1bb498ad02de3da879542af6eee553ab97c31))
+
 ## [5.135.0](https://github.com/erclx/canon/compare/v5.134.0...v5.135.0) (2026-11-28)
 
 
