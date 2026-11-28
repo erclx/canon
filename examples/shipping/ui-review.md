@@ -10,6 +10,13 @@ A second prompt opened on the Peniche save after the Cascais prompt was dismisse
 
 ![box 3](https://github.com/example-org/tidewell/blob/canon/frames/pr-212/ui-review/9d47e2a/03-second-prompt.png?raw=true)
 
+### Reel
+
+**Reel at `9d47e2a`, 390 wide:** clean, from 12 stills, 2 boxes not filmed.
+
+- **1. /stations/cascais, 390: tap Save**: reel shows it at 2.4 s, the prompt open over the page and the button reading `Saved`
+- **2. /stations/cascais, 390: tap Save, then decline**: reel shows it at 6.1 s, the button reading `Saved` with no banner
+
 ### Not driven
 
 **4. from a phone with the app closed: tap a surge notification for Cascais**: a closed app on a phone is off the page, so the driver cannot reach it, and the box is owed to the person who merges.
