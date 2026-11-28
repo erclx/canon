@@ -38,7 +38,6 @@ import {
   sandboxCoverage,
   shippedReferences,
   SKILL_DESCRIPTION_CAP,
-  SKILL_DESCRIPTION_CEILING,
   skillDescriptionTotal,
   skillFamily,
   skillPracticeShape,

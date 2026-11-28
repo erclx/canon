@@ -497,13 +497,14 @@ const FRONTMATTER_REFERENCE =
   'claude/skills/write-skill/references/skill-frontmatter.md'
 
 const describeLengths = (skills: readonly SkillListing[]): string =>
-  skills.map((skill) => `${skill.name} (${skill.description.length})`).join(', ')
+  skills
+    .map((skill) => `${skill.name} (${skill.description.length})`)
+    .join(', ')
 
 /**
- * Each shipped description against the per-skill cap and the plugin's total
- * against one ceiling, since past the listing budget Claude Code drops the
- * least-invoked skills' descriptions and a skill with none has nothing to
- * trigger on.
+ * Each shipped description against the cap and the total against the ceiling,
+ * since past the listing budget Claude Code drops the least-invoked skills'
+ * descriptions, leaving those skills nothing to trigger on.
  */
 export const skillDescriptionTotal: Measure = async (ctx) => {
   const skills = listSkills(ctx.root)
