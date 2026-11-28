@@ -40,6 +40,6 @@ Each bullet below restated a skill the rule points at, or moved to one.
 - No comment on a self-describing function and contract not steps, cut because the same section of `comments.md` states both.
 - No edit history and no date, hash, or issue, cut because `comments.md` states both under `## What it leaves out` and `canon comments scan` flags each.
 - A file at 15% comment text, cut because `canon comments scan` gates the share and `comments.md` points at it.
-- No person, ticket, or date in its place, cut because the history bullet in `comments.md` covers it.
+- No person, ticket, or date in its place, moved into the history bullet in `comments.md`, which now names a person beside the date, commit, and issue.
 - True as written, delete commented-out code, and no deferred work, moved to `comments.md` with their source rows.
 - Report an unresolved skill, moved on 2026-11-28 to the `plugin` base rule, which states it once for every rule.

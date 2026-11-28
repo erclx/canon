@@ -22,7 +22,7 @@ Read this before writing or keeping a comment. The figures live in `canon commen
 
 ## What it leaves out
 
-- Leave history to the pull request or a groundwork folder, being the date a figure was measured, the commit or issue it came from, and the alternative tried first.
+- Leave history to the pull request or a groundwork folder, being a measured date, the source commit or issue, and the alternative tried first. Never let a person stand in for the fact.
 - Write `<YYYY-MM-DD>` for an example date and a token name for a color written in digits alone, since the scan reads a real date and an issue number.
 - Delete commented-out code rather than parking it beside the live path, since version control keeps it.
 - Put deferred work in the tracker, where a query finds it, never in a comment.
