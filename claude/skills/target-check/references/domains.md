@@ -90,8 +90,9 @@ On a measured report, take `<stack>` from the first name in `chain` and run `can
 Unread splits three ways, so it takes its own table below.
 
 - Current: `measured` true, `chain` naming stacks the toolkit still ships, and the diff record's `totalChanges` reading zero.
-- Behind: the diff record naming a config, script, or dependency that differs, or `counts.gitignore` carrying missing managed entries.
+- Behind: the diff record naming a config, script, or dependency that differs, or a seed not `present`, or `counts.gitignore` carrying missing managed entries.
 - Unread: `measured` false. Report it as unmeasured with its cause named rather than as clean.
+- Unread too: the diff record reading `ok` false, which carries no `totalChanges` to read as zero. Report its `reason` as the cause.
 
 | Cause                                   | Meaning                                                              |
 | --------------------------------------- | -------------------------------------------------------------------- |
