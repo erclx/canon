@@ -121,10 +121,14 @@
   animation: av-glyph 1.2s steps(1) infinite;
 }
 
-.session-list .lst .s.wt,
-.session-list .lst .t.pr {
+.session-list .lst .s.wt {
   color: var(--color-waiting);
   animation: av-pulse 1.4s ease-in-out infinite;
+}
+
+/* The waiting color is a state color, not a text one, so the label reads in body text. */
+.session-list .lst .t.pr {
+  color: var(--body);
 }
 
 .session-list .lst .s.dn {
