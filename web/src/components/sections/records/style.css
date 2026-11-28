@@ -322,6 +322,29 @@
   color: var(--muted);
 }
 
+/*
+ * Below 1360 the column narrows under the 770px the wide fan spans, so the
+ * sheets narrow and close up to keep the last one inside it at 1280.
+ */
+@media (min-width: 901px) and (max-width: 1359px) {
+  #records .sheet {
+    width: 400px;
+    left: 80px;
+  }
+
+  #records .sheet[data-at='-1'] {
+    left: 40px;
+  }
+
+  #records .sheet[data-at='1'] {
+    left: 120px;
+  }
+
+  #records .sheet[data-at='2'] {
+    left: 160px;
+  }
+}
+
 @media (max-width: 900px) {
   #records .split {
     grid-template-columns: minmax(0, 1fr);

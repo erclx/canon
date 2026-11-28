@@ -574,6 +574,25 @@ test.describe('the records fan', () => {
     expect(shown).toEqual(['Intake', 'Groundwork', 'Plan', 'Task', 'Board'])
   })
 
+  for (const width of [1280, 1359]) {
+    test(`keeps every fanned sheet inside its column at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+
+      const edges = await page.locator('#records .fan').evaluate((fan) => ({
+        column: fan.getBoundingClientRect().right,
+        sheets: [...fan.querySelectorAll('.sheet')]
+          .filter((node) => getComputedStyle(node).visibility === 'visible')
+          .map((node) => node.getBoundingClientRect().right),
+      }))
+
+      expect(edges.sheets).toHaveLength(5)
+      expect(Math.max(...edges.sheets)).toBeLessThanOrEqual(edges.column)
+    })
+  }
+
   test('shows the front record alone at 390', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 })
     await page.goto('/')

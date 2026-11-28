@@ -6,7 +6,7 @@
     "landing/worktrees/desktop": "landing-v6/parallel/arm-1-1280",
     "landing/worktrees/tablet": "landing-v6/parallel/arm-1-768",
     "landing/worktrees/phone": "landing-v6/parallel/arm-1-390",
-    "landing/records/desktop": "landing-v6/records/arm-1-1440",
+    "landing/records/desktop": "landing-v6/records/arm-1-1280",
     "landing/records/tablet": "landing-v6/records/arm-1-768",
     "landing/records/phone": "landing-v6/records/arm-1-390",
     "landing/craft/desktop": "landing-v6/craft/arm-1-1280",
