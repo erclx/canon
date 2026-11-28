@@ -9,11 +9,13 @@ The field is software engineering practice for source comments, which has no spe
 
 ## What a comment says
 
-| Bullet                           | Source                                                                                                                                                                                                                        | Read       |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| A contract, a constraint, or why | [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html): "Instead, provide higher-level comments that describe why the code does what it does, or make the code self-describing."                         | 2026-11-14 |
-| A reason, not a description      | House choice: a fifth of sampled head comments restated the name they sat on, and a description the name and type carry goes stale with no check to catch it. It beat banning internal comments, which drops the reasons too. | 2026-11-17 |
-| No step-by-step walk through     | [Linux kernel coding style](https://www.kernel.org/doc/Documentation/process/coding-style.rst): "NEVER try to explain HOW your code works in a comment: it's much better to write the code so that the working is obvious"    | 2026-11-14 |
+| Bullet                                 | Source                                                                                                                                                                                                                              | Read       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| A contract, a constraint, or why       | [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html): "Instead, provide higher-level comments that describe why the code does what it does, or make the code self-describing."                               | 2026-11-14 |
+| A reason, not a description            | House choice: a fifth of sampled head comments restated the name they sat on, and a description the name and type carry goes stale with no check to catch it. It beat banning internal comments, which drops the reasons too.       | 2026-11-17 |
+| No step-by-step walk through           | [Linux kernel coding style](https://www.kernel.org/doc/Documentation/process/coding-style.rst): "NEVER try to explain HOW your code works in a comment: it's much better to write the code so that the working is obvious"          | 2026-11-14 |
+| True as written, updated in the change | House choice: a comment describing behavior the code does not have, whether planned or since changed, reads as authoritative and misleads the next reader. Updating it in the same change puts both sides in front of one reviewer. | 2026-10-18 |
+| A config key's job, not its name       | House choice: the allowed values are set by the tool reading the file, a fact the key name does not carry, while a comment restating the name adds a line that tells the reader nothing and can drift from the key                  | 2026-10-18 |
 
 ## Where it sits
 
@@ -24,11 +26,13 @@ The field is software engineering practice for source comments, which has no spe
 
 ## What it leaves out
 
-| Bullet                            | Source                                                                                                                                                                                           | Read       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| History to the pull request       | House choice: a measured date, a commit, or an issue number is true only of the moment it was written, and the pull request keeps it beside the diff it explains, where no later edit strands it | 2026-11-14 |
-| A placeholder for an example date | House choice: the scan matches a date and an issue number as patterns, and no width rule tells a six-digit color from a pull request number, so a placeholder or a token name keeps the contract | 2026-11-14 |
-| A head block of three text lines  | House choice: three text lines held the contracts that carry two separate facts, which a cap of 1 or 2 cut in about 1 run in 15, and the gate fails a fourth line                                | 2026-11-17 |
+| Bullet                            | Source                                                                                                                                                                                                                                                                                                                 | Read       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| History to the pull request       | House choice: a measured date, a commit, or an issue number is true only of the moment it was written, and the pull request keeps it beside the diff it explains, where no later edit strands it                                                                                                                       | 2026-11-14 |
+| A placeholder for an example date | House choice: the scan matches a date and an issue number as patterns, and no width rule tells a six-digit color from a pull request number, so a placeholder or a token name keeps the contract                                                                                                                       | 2026-11-14 |
+| Delete commented-out code         | House choice: commented-out code escapes the type checker and the tests, so it rots while reading as an option still open, and version control already keeps it                                                                                                                                                        | 2026-10-18 |
+| Deferred work to the tracker      | House choice: deferred work in a comment is work no tracker query finds, so nobody schedules it. [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) asks for `TODO` comments carrying "the bug ID, name, e-mail address, or other identifier", which is Google's convention for its own code. | 2026-10-18 |
+| A head block of three text lines  | House choice: three text lines held the contracts that carry two separate facts, which a cap of 1 or 2 cut in about 1 run in 15, and the gate fails a fourth line                                                                                                                                                      | 2026-11-17 |
 
 ## The limits
 
