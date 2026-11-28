@@ -12,6 +12,8 @@ Read this before writing or keeping a comment. The figures live in `canon commen
 - State a contract, an outside constraint, or why a surprising line is right. The code says the rest, or should.
 - Give a comment on an internal declaration or a member a reason or a constraint, never a description its name and type already carry.
 - Never walk through what the code does step by step. Rename or restructure until the code reads without that comment.
+- Keep it true of the code as written, updating or deleting it in the change that makes it false.
+- In a config file, say what a key does or which values it takes, never the key's name again.
 
 ## Where it sits
 
@@ -20,8 +22,10 @@ Read this before writing or keeping a comment. The figures live in `canon commen
 
 ## What it leaves out
 
-- Leave history to the pull request or a groundwork folder, being the date a figure was measured, the commit or issue it came from, and the alternative tried first.
+- Leave history to the pull request or a groundwork folder, being a measured date, the source commit or issue, and the alternative tried first. Never let a person stand in for the fact.
 - Write `<YYYY-MM-DD>` for an example date and a token name for a color written in digits alone, since the scan reads a real date and an issue number.
+- Delete commented-out code rather than parking it beside the live path, since version control keeps it.
+- Put deferred work in the tracker, where a query finds it, never in a comment.
 - Cut a head block to three lines of text, since the gate fails a fourth. Keep what the code cannot carry and drop the rest. The limit reaches a `#` block in a config file too.
 
 ## The limits

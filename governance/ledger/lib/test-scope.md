@@ -21,11 +21,10 @@ The field is browser test automation, and the authority is the Playwright docume
 
 ## Instruments
 
-| Bullet                                | Source                                                                                                                                                                                                                                                                                                    | Read       |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| A script, not the suite               | House choice: a suite run answers a question about the page only through assertions written for another question, and costs the whole run                                                                                                                                                                 | 2026-10-18 |
-| `fullyParallel` where tests own state | [Sharding](https://playwright.dev/docs/test-sharding): "it is recommended to use fullyParallel: true when aiming for balanced distribution across shards". [Parallelism](https://playwright.dev/docs/test-parallel) sets the condition, since parallel tests "cannot share any state or global variables" | 2026-11-25 |
-| Pointer to `ui-craft`                 | House choice: a pointer to the skill that owns capture scope, claiming no practice of its own                                                                                                                                                                                                             | 2026-10-18 |
+| Bullet                  | Source                                                                                                                                    | Read       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| A script, not the suite | House choice: a suite run answers a question about the page only through assertions written for another question, and costs the whole run | 2026-10-18 |
+| Pointer to `ui-craft`   | House choice: a pointer to the skill that owns capture scope, claiming no practice of its own                                             | 2026-10-18 |
 
 ## Declined
 
@@ -52,3 +51,9 @@ Every bullet the rewrite removed or reshaped, grouped by why.
 - Cut the sentence naming a CI matrix of one engine per leg. A shipped workflow gating one engine has no such matrix, so the rule now keys on what CI runs.
 - Cut the push run on each engine no CI job runs, and `--project` for an engine CI leaves out. The shipped configs declare only the engine CI runs, so no engine is left for a local run.
 - Replaced the ban on `fullyParallel`. It held a sharded suite at file granularity even where each test owns its state, and Playwright recommends the setting for balanced shards.
+
+### Cut for the rule-length intake, 2026-11-28
+
+Each bullet below restated a skill the rule points at, or moved to one.
+
+- Enable `fullyParallel` only where every test owns its state, cut on 2026-11-28 because `test-craft`'s `e2e.md` states it beside the sharding bullets, with its source.

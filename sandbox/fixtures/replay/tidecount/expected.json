@@ -2,7 +2,7 @@
   "steps": {
     "sync": {
       "exit": 0,
-      "findings": 148
+      "findings": 149
     },
     "sync --check": {
       "exit": 0,
@@ -14,7 +14,7 @@
     },
     "markdown audit": {
       "exit": 0,
-      "findings": 6
+      "findings": 5
     },
     "migrate status": {
       "exit": 2,

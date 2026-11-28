@@ -36,7 +36,7 @@ Holds the ledger of each rule that carries one at the rule's own path, never loa
 Holds one `.toml` per stack with an optional `extends` and a `rules` list, where an entry names a rule or a whole rule folder.
 
 - `expandStackEntry` in `src/gov/stacks.ts` turns a folder name into every rule inside it, and dedupe runs on the expanded names
-- `base` names eleven rules one by one, so a rule authored later under `canon/` or `claude/` reaches no project until it is added there or proposed by detect
+- `base` names twelve rules one by one, so a rule authored later under `canon/` or `claude/` reaches no project until it is added there or proposed by detect
 - `node` and `python` extend `base` and take `code` whole plus their language and testing rules, and there is no stack per framework
 - Adding a stack means creating the `.toml`, setting `extends`, and listing rule names without `.md`, taking a folder whole only when it wants every rule there now and later
 - `--add` takes rule names alone, warns on an unknown name, and with no stack named skips `writeChainStamp`, so the target keeps its recorded chain
@@ -97,4 +97,4 @@ A few more surfaces shape where a rule lands.
 - Sync never retracts a rule a stack stopped naming, and `locateSource` matches a held basename in any folder, so a moved rule reaches new installs only
 - A target on the flat `.claude/rules/<subdir>/` layout loads two copies of an edited rule until `canon migrate rule-layout` runs, and neither bootstrap verb sees it
 - `src/comments/vocabulary.ts` reads whichever rule publishes `## Degradation vocabulary`, so adding that heading elsewhere changes what `canon comments scan` sweeps for
-- A shipped rule naming a plugin skill or a `canon` verb can point at something a governance-only target lacks, so it carries a report-if-missing line
+- A shipped rule naming a plugin skill can point at something a governance-only target lacks, so the base `plugin` rule carries the report-if-missing line once for every rule

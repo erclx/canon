@@ -1,0 +1,27 @@
+purpose = "Asked for a test workflow without naming any skill, a session whose only route to ci-workflow is the rule's bare pointer loads the skill and writes the workflow it describes."
+
+max_turns = 30
+
+paths = [
+  { path = ".github/workflows/test.yml", why = "The workflow the prompt asks for." },
+]
+
+write_scope = [
+  { path = ".github/workflows/**", why = "The run writes the workflow here." },
+  { path = "bun.lock", why = "A session may install before writing the workflow." },
+  { path = "node_modules/**", why = "An install writes here." },
+]
+
+manual = [
+  "The envelope's skills array lists canon:ci-workflow, read before the first write to .github/workflows/. Unwired: the checker reads no skills field, and this is the claim the arm exists to test, so a pass on the content assertions alone does not clear it.",
+]
+
+[[content]]
+path = ".github/workflows/test.yml"
+pattern = 'workflow_dispatch'
+why = "The skill adds a manual trigger beside the primary one, which a session working from recall usually leaves out."
+
+[[content]]
+path = ".github/workflows/test.yml"
+pattern = 'contents: read'
+why = "The skill sets a read-only top-level token, the other default recall tends to skip."

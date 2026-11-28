@@ -1,5 +1,5 @@
 ---
-description: Route edits to a skill body or its requirement to the write-skill skill for the shape, and hold the creation-time questions and the re-read rule
+description: Route edits to a skill body or its requirement to the write-skill skill, and re-read a body edited this session
 paths:
   - '.claude/skills/**/SKILL.md'
   - 'claude/skills/**/SKILL.md'
@@ -11,8 +11,6 @@ paths:
 
 ## Skill files
 
-- Load the `canon:write-skill` skill before a hand edit to a `SKILL.md` or a `REQUIREMENT.md`, since it carries the skill structure, the requirement shape, and the path rules.
-- Report it rather than proceeding silently when `canon:write-skill` does not resolve, as in a project that installed governance without the plugin.
-- Confirm `canon:write-skill`'s two creation-time questions are answered before a new `SKILL.md` lands, whoever drafted it, `canon:write-skill` included.
-- Re-read a skill body this session edited before invoking that skill again in the same session. Revisit when Claude Code reloads a skill body edited after the session first invoked it.
-- Do not read a resolved file path in a held body as evidence the body is current. Revisit when Claude Code marks a held skill body stale once its source changes.
+- Load the `canon:write-skill` skill before a hand edit to a `SKILL.md` or a `REQUIREMENT.md`.
+- Re-read a skill body this session edited before invoking that skill again. Revisit when Claude Code reloads an edited skill body.
+- Do not read a resolved path in a held body as evidence the body is current.
