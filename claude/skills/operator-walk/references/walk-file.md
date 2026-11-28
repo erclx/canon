@@ -1,15 +1,35 @@
 ---
 title: Walk file
-description: The shape of the file an operator walk writes before its first step, being the step table, its four states, and the fields each step carries
+description: The shape of the file an operator walk writes before its first step, being the question-log line, the step table, its four states, the fields each step carries, and the question log
 ---
 
 # Walk file
 
 The file an operator walk writes before saying its first step, and edits before saying any change. An operator opens it to see what is left, and a later session resumes from it.
 
+## Contents
+
+- [Where the questions are kept](#where-the-questions-are-kept)
+- [The step table](#the-step-table)
+- [States](#states)
+- [Each step](#each-step)
+- [Questions](#questions)
+- [What the files never hold](#what-the-files-never-hold)
+- [Template](#template)
+
+## Where the questions are kept
+
+One line sits under the H1, ahead of the table, recording the operator's pick from the Step 1 offer. A resumed session reads it rather than offering again.
+
+| Line                           | Means                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `Questions kept at: this file` | Each question goes to the `## Questions` section at the end of the file |
+| `Questions kept at: <path>`    | Each question goes to the path the operator named, in the same shape    |
+| `Questions kept at: declined`  | The operator turned the offer down, so nothing is kept or offered again |
+
 ## The step table
 
-The file opens on one table holding every step, in the order the operator runs them.
+Below that line, one table holds every step in the order the operator runs them.
 
 - Name each step with a short imperative, numbered from 1, matching its H2 below
 - Fill `Where` with the console, the terminal, or the session the step runs in, so the operator knows which window to open
@@ -41,11 +61,23 @@ Each step takes one H2 carrying its number and name, and the fields below in thi
 
 A step that yields a secret adds a **Secret:** field last, naming where the value is pasted, such as a repository secret or a password manager, and never the value.
 
-### What the file never holds
+## Questions
 
-The file is read by later sessions and sits in scratch no records push reads, which keeps it out of a pushed history but not off the screen.
+The log holds each question the operator asked during the walk with the answer the session gave. The session's own questions are the steps, and the table already records their replies, so they stay out.
 
-- Never write a token, a password, a key, or a recovery code into it, nor a partial one, even masked
+- Give each question an H3 numbered from 1 in the order it was asked, its name a short form of the question
+- Under it, write `**Step:**` with the step the walk was on, `**Asked:**` with the question as the operator put it, and `**Answer:**` with what the session said
+- Append a new question at the end and never renumber, since a step reordering does not move what was asked
+- Write the entry before the turn that answers it ends, so the log never trails the chat
+
+A log at a path the operator named takes the same H3 entries under its own H1, so either place reads back alike.
+
+## What the files never hold
+
+The walk file and the question log are read by later sessions, and the walk file sits in scratch no records push reads, which keeps it out of a pushed history but not off the screen.
+
+- Never write a token, a password, a key, or a recovery code into either, nor a partial one, even masked
+- Name where a secret went in an answer that touches one, the way a step's **Secret:** field does
 - Never paste a command's output that printed a secret. Write what the output showed instead, such as `the token was printed once`.
 - Write a step that asks for a screenshot with `clear` or a closed tab ahead of the capture, so a secret left in scrollback stays out of the image
 
@@ -53,6 +85,8 @@ The file is read by later sessions and sits in scratch no records push reads, wh
 
 ````markdown
 # <Walk name>
+
+Questions kept at: <this file, a path, or declined>
 
 | Step      | Where                        | State |
 | --------- | ---------------------------- | ----- |
@@ -78,4 +112,14 @@ The file is read by later sessions and sits in scratch no records push reads, wh
 **Checked by:** <a read-only command, or the operator's word>
 
 **Secret:** <where the value goes, never the value>
+
+## Questions
+
+### 1. <short form of the question>
+
+**Step:** <the step the walk was on>
+
+**Asked:** <the question as the operator put it>
+
+**Answer:** <what the session said, never a secret value>
 ````
