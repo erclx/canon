@@ -113,6 +113,7 @@ Check each opened image against the layout its checklist box claims. A finding n
 - Check the visible tokens, being color, type scale, and spacing, against the stylesheet `canon/DESIGN.md`'s lead names
 - Check its component rules against the record itself, and skip the design file comparison silently when the project has none
 - Read the width and theme from whatever the image path carries, and fix no width list, since which widths matter belongs to the project
+- File a departure from a `canon/design/` reference as a finding when the description names no reason for it
 
 ## The checklist
 
