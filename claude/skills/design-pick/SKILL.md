@@ -1,6 +1,6 @@
 ---
 name: design-pick
-description: Drafts several candidates for a decision judged by looking, lays them side by side on one Frameboard page, and takes the operator's pick through the structured question surface, looping until they stop. Use when asked to "draft some options", "show me a few versions", or "mock up alternatives", or when a choice is taste. Do NOT use when the request names the answer, which is `plan-change`.
+description: Drafts several candidates for a decision judged by looking, lays them side by side on one Frameboard page, and takes the operator's pick, looping until they stop. Use when asked to "draft some options", "show me a few versions", or "mock up alternatives". Do NOT use when the ask names the answer.
 metadata:
   family: decide
 ---

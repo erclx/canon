@@ -1,6 +1,6 @@
 ---
 name: session-resume
-description: Resumes a session by reading the handoff note it wrote before compacting, matched by its own session id, and closing on that note's "Where to pick up" line. Use when starting after a compaction, or when asked to "pick up where we left off", "what was I working on", or "resume". Do NOT use for the task board, which is `canon tasks list`, or for an orchestrator, whose resume is its own.
+description: Resumes a session from the handoff note it wrote before compacting, matched by its own session id, closing on the note's pickup line. Use after a compaction, or when asked to "pick up where we left off", "what was I working on", or "resume". Do NOT use for the task board, see `canon tasks list`.
 metadata:
   family: parallel
 ---

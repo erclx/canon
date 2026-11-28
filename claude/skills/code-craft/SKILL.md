@@ -1,6 +1,6 @@
 ---
 name: code-craft
-description: Carries the rules for shaping a function, class, or module while writing it, so the shape fits the next change rather than the neighbor's. Use before writing new code, when deciding whether to extract or abstract, or when asked "should I extract this" or "is this abstraction worth it". Do NOT use for where a file sits, which is `codebase-layout`, or what a caller sees, which is `api-design`.
+description: Carries the rules for shaping a function, class, or module so it fits the next change. Use before writing new code, when deciding whether to extract or abstract, or when asked "should I extract this" or "is this abstraction worth it". Do NOT use for where a file sits, which is `codebase-layout`.
 metadata:
   family: build
 ---

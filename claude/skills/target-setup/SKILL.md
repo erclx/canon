@@ -1,6 +1,6 @@
 ---
 name: target-setup
-description: Gets a project onto the toolkit. Detects the stack, resolves per-domain arguments, previews the chain, runs `canon init`, then verifies at a stated depth and bootstraps the `index.md` system. Use when asked to "set up this project", "init this project", "bootstrap the toolkit", "install governance", "install gov rules", "set up indexes", "verify the scaffold", "run the smoke tests", or "one-shot install". Assumes the `canon` CLI is on PATH. Do NOT use on a project that already carries the toolkit, or to report per-domain drift without repairing it, which is `target-check`.
+description: Gets a project onto the toolkit, detecting the stack, running `canon init`, verifying the scaffold, and bootstrapping the `index.md` system. Use when asked to "set up this project", "install governance", or "bootstrap the toolkit". Do NOT use on a project already carrying the toolkit.
 metadata:
   family: setup
 ---

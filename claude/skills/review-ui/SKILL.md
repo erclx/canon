@@ -1,6 +1,6 @@
 ---
 name: review-ui
-description: Drives an open pull request's visual checklist in the running app, one box at a time through a pinned agent browser, posting a verdict per box under `## UI review`, and `## UI review closed` once nothing is owed. Use when asked to "drive the checklist", "run the UI review", or launched as the UI reviewer. Do NOT use to review the code or screenshots, which is `review-pr`.
+description: Drives an open pull request's visual checklist in the running app, one box at a time through a pinned agent browser, posting a verdict per box. Use when asked to "drive the checklist" or "run the UI review", or launched as the UI reviewer. Do NOT use to review the code, which is `review-pr`.
 metadata:
   family: after-pr
 ---

@@ -1,6 +1,6 @@
 ---
 name: deploy-app
-description: Sets up a deploy on Cloudflare Pages or Vercel, picking the host the project carries, creating its project, setting the IDs as repository secrets, and stopping for the operator to issue the token and attach the domain. Use when asked to "set up the deploy", "deploy this to Vercel", or "connect this repo to Cloudflare". Do NOT use to run a configured deploy or change a project's build settings.
+description: Sets up a deploy on Cloudflare Pages or Vercel, creating the project, setting its IDs as repository secrets, and stopping for the operator's token and domain. Use when asked to "set up the deploy", "deploy this to Vercel", or "connect this repo to Cloudflare". Do NOT use to run a configured deploy.
 metadata:
   family: setup
 ---

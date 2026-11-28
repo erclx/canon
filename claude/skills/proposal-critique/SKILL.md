@@ -1,6 +1,6 @@
 ---
 name: proposal-critique
-description: Questions a plan, fix, triage call, or feature ask before it is built, both for doing too much and for being too cautious, scaled to how reversible it is, and ends on one verdict of go, probe first, absorb, or stop. Use when asked to "critique this plan", "poke holes in this", or "should we even build this". Do NOT use to review a finished change, which is `review-pr`. Do NOT auto-trigger.
+description: Questions a plan, fix, triage call, or feature ask before it is built, for doing too much and too little, ending on go, probe first, absorb, or stop. Use when asked to "critique this plan", "poke holes in this", or "should we even build this". Do NOT use on a finished change. Do NOT auto-trigger.
 metadata:
   family: decide
 ---

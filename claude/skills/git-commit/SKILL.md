@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Generates one conventional commit message from the staged changes and commits them exactly as staged, so a hunk-level selection survives. Use when asked to "commit this" or "commit the staged changes" and the staged set covers one concern, when asked to "amend the last commit" or "fold this into the last commit", or whenever the selection was staged hunk by hand. Do NOT use when the staged changes span several concerns and need separate commits. That is `git-stage`.
+description: Generates one conventional commit message from the staged changes and commits them exactly as staged, keeping a hunk-level selection. Use when asked to "commit this" on a one-concern staged set, or to "amend the last commit". Do NOT use when staged changes span concerns, which is `git-stage`.
 metadata:
   family: ship
 ---

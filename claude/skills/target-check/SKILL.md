@@ -1,6 +1,6 @@
 ---
 name: target-check
-description: Reports what a target project holds against what the toolkit currently ships, one section per domain, reading through `canon` verbs rather than inspecting files. Use when asked to "check this target", "what has this project fallen behind on", "is this project current with the toolkit", "run the target check", or as the first thing a rollout worker runs after entering a target. Do NOT use to repair a finding, which the owning command or skill does, and do NOT use in the toolkit repository itself.
+description: Reports what a target project holds against what the toolkit ships, one section per domain, through `canon` verbs. Use when asked to "check this target", "is this project current with the toolkit", or as a rollout worker's first step. Do NOT use to repair a finding, or in the toolkit repo.
 metadata:
   family: upkeep
 ---

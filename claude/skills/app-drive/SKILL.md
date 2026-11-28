@@ -1,6 +1,6 @@
 ---
 name: app-drive
-description: Drives a throwaway copy of a built app with the operator, tries each requirements goal per persona, re-checks the last drive's findings, sorts each as a bug, a requirements conflict, or a taste call, and files them as an intake folder. Use when asked to "drive the app" or "kick the tires", typically after a release. Do NOT use to drive one pull request's checklist, which is `review-ui`.
+description: Drives a throwaway copy of a built app with the operator after a release, tries each requirements goal per persona, sorts findings as bug, conflict, or taste, and files an intake folder. Use when asked to "drive the app" or "kick the tires". Do NOT use for one PR's checklist, which is `review-ui`.
 metadata:
   family: check
 ---

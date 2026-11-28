@@ -1,6 +1,6 @@
 ---
 name: code-health
-description: Reports which source files have rotted, one row per file, across file length, function length, comment blocks, inline code, and folder layout, marking each answer's evidence class. Use when asked to "check code health", "which source files are oversized", or "which functions need splitting". Do NOT use to repair a finding, to review one diff, or for markdown, which is `document-health`.
+description: Reports which source files have rotted, one row per file, across file and function length, comment blocks, inline code, and folder layout. Use when asked to "check code health" or "which functions need splitting". Do NOT use to repair a finding, or for markdown, which is `document-health`.
 metadata:
   family: check
 ---

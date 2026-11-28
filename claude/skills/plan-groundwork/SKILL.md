@@ -1,6 +1,6 @@
 ---
 name: plan-groundwork
-description: Opens and runs a numbered groundwork folder under `.canon/groundwork/<nn>-<slug>/` for a topic that has to be measured before it can be planned. Detects open, resume, and close from the folder itself. Use when asked to "research X", "dig into X", "work out what we should do about X", "measure this before we commit", "open a groundwork folder", or "retell the groundwork". Do NOT use to write a feature plan or to implement. That is `plan-change`.
+description: Opens and runs a numbered groundwork folder under `.canon/groundwork/<nn>-<slug>/` for a topic that must be measured before it is planned. Use when asked to "research X", "dig into X", or "measure this before we commit". Do NOT use to write a feature plan, which is `plan-change`.
 metadata:
   family: decide
 ---

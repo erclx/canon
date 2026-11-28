@@ -1,6 +1,6 @@
 ---
 name: markdown-craft
-description: Carries the format and structure rules for markdown, being headings, the density limits, paragraph and list shape, code spans, the date form, punctuation, emphasis, file references, American spelling, and frontmatter wording, and runs the audit after an edit. Use before a substantial markdown edit, when writing a README, a doc, a skill body, or any `.md` file, or when asked "what are the markdown rules" or "which characters are banned". Do NOT use for voice, rhythm, or word choice, which is `write-human`, or for a Mermaid fence or figure, which is `draw-figure`.
+description: Carries the format and structure rules for markdown, being headings, density limits, lists, code spans, punctuation, and file references, and runs the audit after an edit. Use before editing any `.md` file, or when asked "which characters are banned". Do NOT use for voice, which is `write-human`.
 metadata:
   family: answer
 ---

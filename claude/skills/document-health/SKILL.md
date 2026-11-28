@@ -1,6 +1,6 @@
 ---
 name: document-health
-description: Reports which of a project's documents have rotted, one section per document, across length, placement, and staleness, marking each answer's evidence class. Use when asked to "check document health", "which docs have gone stale", or "which docs are too long". Do NOT use to repair a finding, such as `document-repair` for length, or to check a document's sections, which is `target-check`.
+description: Reports which of a project's documents have rotted, one section per document, across length, placement, and staleness. Use when asked to "check document health", "which docs have gone stale", or "which docs are too long". Do NOT use to repair a finding, which for length is `document-repair`.
 metadata:
   family: check
 ---

@@ -1,6 +1,6 @@
 ---
 name: design-record
-description: Keeps the project's design record, being `canon/DESIGN.md` and the accepted frames under `canon/design/`, landing a pick, keeping the index, redrawing or retiring a reference. Use whenever a picked design moves into either, or when asked to "land this pick", "add a design reference", or "update DESIGN.md". Do NOT use to take a pick, which is `design-pick`, or to judge one, which is `design-taste`.
+description: Keeps the design record, being `canon/DESIGN.md` and the frames under `canon/design/`, landing a pick, keeping the index, and redrawing or retiring a reference. Use when asked to "land this pick", "add a design reference", or "update DESIGN.md". Do NOT use to take a pick, which is `design-pick`.
 metadata:
   family: ship
 ---

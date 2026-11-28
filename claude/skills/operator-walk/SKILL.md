@@ -1,6 +1,6 @@
 ---
 name: operator-walk
-description: Writes the operator's hand steps to one file, then walks it one step per turn, marking each from a read-only check. Use when a plan or an ask leaves console or terminal steps to the operator, or when asked to "walk me through it" or "which steps are left". Do NOT use to set up a deploy, which is `deploy-app`.
+description: Writes the operator's hand steps to one file, then walks it one step per turn, marking each from a read-only check. Use when a plan leaves console or terminal steps to the operator, or when asked to "walk me through it". Do NOT use to set up a deploy, which is `deploy-app`.
 metadata:
   family: answer
 ---

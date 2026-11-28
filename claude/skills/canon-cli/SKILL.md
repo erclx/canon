@@ -1,6 +1,6 @@
 ---
 name: canon-cli
-description: Routes a job to the `canon` verb that does it, and warns which verbs can lose a project's edits before one runs. Use when asked "which canon command does X", "is there a verb for X", "which command tells me if X", "will this overwrite my changes", or before running `canon sync`, `canon gov sync`, `canon tooling sync`, `canon migrate`, or `canon indexes regen`. Do NOT use to execute a verb, only to pick one and know what it costs.
+description: Routes a job to the `canon` verb that does it, and warns which verbs can lose a project's edits. Use when asked "which canon command does X", "will this overwrite my changes", or before running `canon sync`, `canon migrate`, or `canon indexes regen`. Do NOT use to execute a verb, only to pick one.
 metadata:
   family: answer
 ---
