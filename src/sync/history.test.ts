@@ -9,6 +9,9 @@ import {
   gitBlobHash,
   parseRawLog,
   readHistoryIndex,
+  readShippedHistory,
+  serializeHistory,
+  SHIPPED_HISTORY_PATH,
 } from '@/sync/history'
 
 let ROOT: string
@@ -179,5 +182,53 @@ describe('findInstalledOrigin', () => {
     expect(
       findInstalledOrigin(new Map(), 'standards/absent.md', installed),
     ).toBeUndefined()
+  })
+})
+
+describe('readShippedHistory', () => {
+  function writeShipped(content: string): void {
+    const path = join(ROOT, SHIPPED_HISTORY_PATH)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content)
+  }
+
+  it('should read back an index serialized from git history', () => {
+    const first = commit('tooling/claude/seeds/CLAUDE.md', 'one\n', 'add')
+    commit('tooling/claude/seeds/CLAUDE.md', 'two\n', 'edit')
+    const index = readHistoryIndex(ROOT, ['tooling/claude/seeds/CLAUDE.md'])
+    writeShipped(serializeHistory(index ?? new Map()))
+
+    const installed = join(ROOT, 'installed.md')
+    writeFileSync(installed, 'one\n')
+
+    expect(
+      findInstalledOrigin(
+        readShippedHistory(ROOT) ?? new Map(),
+        'tooling/claude/seeds/CLAUDE.md',
+        installed,
+      ),
+    ).toBe(first)
+  })
+
+  it('should read as absent when no index was shipped', () => {
+    expect(readShippedHistory(ROOT)).toBeUndefined()
+  })
+
+  it('should read a truncated index as absent', () => {
+    writeShipped('{"version":1,"paths":{"tooling/cl')
+
+    expect(readShippedHistory(ROOT)).toBeUndefined()
+  })
+
+  it('should read an index of an unknown version as absent', () => {
+    writeShipped(JSON.stringify({ version: 2, paths: {} }))
+
+    expect(readShippedHistory(ROOT)).toBeUndefined()
+  })
+
+  it('should read an index with a non-string commit as absent', () => {
+    writeShipped(JSON.stringify({ version: 1, paths: { 'a.md': { abc: 1 } } }))
+
+    expect(readShippedHistory(ROOT)).toBeUndefined()
   })
 })

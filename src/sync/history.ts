@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { sep } from 'node:path'
+import { join, sep } from 'node:path'
 import { execaSync } from 'execa'
 import { gitEnv } from '@/git/env'
 
@@ -82,6 +82,62 @@ export function readHistoryIndex(
   )
 
   return result.exitCode === 0 ? parseRawLog(result.stdout) : undefined
+}
+
+/**
+ * Where the publish job writes the seed history a registry install reads in place of git, relative to
+ * the toolkit root. It is generated and gitignored, so only a published package carries it.
+ */
+export const SHIPPED_HISTORY_PATH = 'tooling/claude/seed-history.json'
+
+const SHIPPED_HISTORY_VERSION = 1
+
+/** The shipped index as JSON, carrying a version so a later shape reads as absent to this binary. */
+export function serializeHistory(index: HistoryIndex): string {
+  const paths: Record<string, Record<string, string>> = {}
+  for (const [path, blobs] of index) paths[path] = Object.fromEntries(blobs)
+
+  return `${JSON.stringify({ version: SHIPPED_HISTORY_VERSION, paths }, null, 2)}\n`
+}
+
+/**
+ * The seed history the publish job shipped, or `undefined` when the file is absent, unparseable, or
+ * of another version, so a damaged index degrades to no history rather than failing the report.
+ */
+export function readShippedHistory(
+  toolkitRoot: string,
+): HistoryIndex | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(
+      readFileSync(join(toolkitRoot, SHIPPED_HISTORY_PATH), 'utf8'),
+    )
+  } catch {
+    return undefined
+  }
+
+  if (!isRecord(parsed) || parsed.version !== SHIPPED_HISTORY_VERSION) {
+    return undefined
+  }
+  if (!isRecord(parsed.paths)) return undefined
+
+  const index = new Map<string, PathHistory>()
+  for (const [path, blobs] of Object.entries(parsed.paths)) {
+    if (!isRecord(blobs)) return undefined
+
+    const history = new Map<string, string>()
+    for (const [blob, commit] of Object.entries(blobs)) {
+      if (typeof commit !== 'string') return undefined
+      history.set(blob, commit)
+    }
+    index.set(path, history)
+  }
+
+  return index
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**
