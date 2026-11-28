@@ -68,7 +68,7 @@ Read `${CLAUDE_SKILL_DIR}/references/reel.md` and run it with the number, the lo
 It reads the filming rules in `ui-film`. Report it rather than proceeding silently when the `ui-film` skill does not resolve, and post the evidence without a reel.
 
 - Hold each width's `link` for the evidence step, which embeds each under the addresses at its own width
-- Pass a film the pull request commits as its change, such as a dark and light loop pair, as `--reel` with its raw URL at the head, one flag per file and every file on each render, since a passed reel replaces each posted one at its width
+- Pass a film the pull request commits as its change, such as a dark and light pair, as `--reel` with its raw URL at the head, one flag per file and all of them on every render
 - Hold a skip's reason and message for the closing report and for the evidence step's `--reel-skip`, which a silent skip never passes
 - A skip never stops the chain, and a reel already on the comment carries forward under the older head it names
 - On a drivable checklist, a missing reel or a skip the lift does not settle holds the merge until a reel lands at the head or a review waives it
