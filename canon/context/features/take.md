@@ -29,7 +29,7 @@ Films each beat of a take plan from a fresh load, writing its clip, log, camera 
 
 ### `src/take/stills.ts`
 
-`stills.ts` is the reel's reading half. It reads the frame count and each frame's start off the WebP chunks, since FFmpeg decodes no animated WebP, and refuses a file that is not one before any browser starts.
+`stills.ts` is the reel's reading half. It reads the frame count and each frame's start off the WebP chunks, since FFmpeg decodes no animated WebP, and refuses a file that is not one before any browser starts. `review-ui` runs it on the reel a pull request posts.
 
 - Pixels come from Chromium's `ImageDecoder` by frame index, since a timed capture lands frames off. The page is a routed https address, since a blank page refuses a `file://` image.
 - Playwright imports inside the decode, so a target without the engine still loads `take.ts`
