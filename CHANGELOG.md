@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.135.0](https://github.com/erclx/canon/compare/v5.134.0...v5.135.0) (2026-11-28)
+
+
+### Features
+
+* **comments:** scan js, css, astro, and shell hooks for the share cap ([#3629](https://github.com/erclx/canon/issues/3629)) ([cfe2593](https://github.com/erclx/canon/commit/cfe2593b7cf54bbe56edf0f0fc118f2d76e06f84))
+* **planner:** list outcomes in the landing message for the controller ([#3628](https://github.com/erclx/canon/issues/3628)) ([6d5b747](https://github.com/erclx/canon/commit/6d5b74798776d79dff290de1f9a1433529480b8a))
+* **skills:** cap each skill description at 300 characters ([#3631](https://github.com/erclx/canon/issues/3631)) ([9579663](https://github.com/erclx/canon/commit/9579663fbacb8856fc64a40279a0536426d14cc8))
+* **skills:** keep an operator walk's questions and answers ([#3633](https://github.com/erclx/canon/issues/3633)) ([62f476c](https://github.com/erclx/canon/commit/62f476c88b3eba119d16e974faac83011c1f0259))
+
+
+### Bug Fixes
+
+* **markdown:** count a linked code span path the same as the plain one ([#3634](https://github.com/erclx/canon/issues/3634)) ([f75cadc](https://github.com/erclx/canon/commit/f75cadcac0dd8ee71fa92d10fb129571226273c8))
+
 ## [5.134.0](https://github.com/erclx/canon/compare/v5.133.0...v5.134.0) (2026-11-28)
 
 
