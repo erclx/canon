@@ -5,7 +5,7 @@ import { type StageContext, scenario } from '@/sandbox/scenario'
 /**
  * A Bun project holding the ci-workflow rule and no other, so no base rule such
  * as worktrees stops the session first. The prompt never names the skill, so the
- * run shows whether the rule's bare pointer loads it before a workflow lands.
+ * run shows whether the rule's bare pointer loads it at all.
  */
 function stageProject(ctx: StageContext): void {
   ctx.write(

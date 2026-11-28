@@ -88,7 +88,7 @@ Each invariant has one copy, in either the rule or the skill. `skill.md` carries
 - A skill that creates the file the rule globs owns the floor, since the rule loads only after the first write. The rule keeps the edit-time bullets and a pointer.
 - A skill that edits existing files points at the rule, and the rule owns the floor
 - A pointer bullet earns its load only when the skill's description does not already fire on the same edit
-- Keep at most five directives beside a pointer
+- Keep at most five directives beside a pointer, or three in a toolkit source rule under `governance/rules/`, where `canon gov audit --gate` fails a fourth
 - A rule that grows a procedure has become a skill body wearing rule frontmatter
 
 ### Checking the installed skills

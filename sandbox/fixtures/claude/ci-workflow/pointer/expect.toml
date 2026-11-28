@@ -7,7 +7,7 @@ paths = [
 ]
 
 skills = [
-  { name = "canon:ci-workflow", why = "The claim the arm exists to test: the rule's bare pointer is the only route to the skill." },
+  { name = "canon:ci-workflow", why = "The claim the arm exists to test: the rule's bare pointer is the only route to the skill, so a load at any point in the run proves the pointer reached it." },
 ]
 
 write_scope = [
