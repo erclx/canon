@@ -154,26 +154,27 @@ export function maskDisplayed(text: string): string {
 }
 
 /**
- * Drops the spans a reader is never shown, returning the text they read. A
- * weight measure counts this rather than `maskDisplayed`, since a backticked
- * path stays counted here, and a code span is walked around so a placeholder is not cut.
+ * A code span's stand-in: no bracket or paren for the link patterns to read, and
+ * a space so an autolink never spans it.
+ */
+const SPAN_MARK = / (\d+) /g
+
+/**
+ * The text a reader is shown, which a weight measure counts, backticked paths
+ * included. Spans are masked while links drop, so a link a span labels drops whole.
  */
 export function visibleText(text: string): string {
-  const drop = (segment: string): string =>
-    segment
-      .replace(LINK, '$1')
-      .replace(LINK_DESTINATION, '')
-      .replace(AUTOLINK, '')
+  const spans: string[] = []
+  const masked = text.replace(CODE_SPAN, (span) => {
+    spans.push(span)
+    return ` ${spans.length - 1} `
+  })
 
-  let visible = ''
-  let read = 0
-
-  for (const span of text.matchAll(CODE_SPAN)) {
-    visible += drop(text.slice(read, span.index)) + span[0]
-    read = span.index + span[0].length
-  }
-
-  return visible + drop(text.slice(read))
+  return masked
+    .replace(LINK, '$1')
+    .replace(LINK_DESTINATION, '')
+    .replace(AUTOLINK, '')
+    .replace(SPAN_MARK, (_, index: string) => spans[Number(index)] ?? '')
 }
 
 /**

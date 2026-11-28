@@ -142,6 +142,30 @@ describe('visibleText', () => {
     )
   })
 
+  it('should reduce a link labeled by a code span to the span alone', () => {
+    expect(
+      visibleText('- [`src/a.ts`](https://x.test/pull/1/files#diff-abc): it'),
+    ).toBe('- `src/a.ts`: it')
+  })
+
+  it('should keep every span and the prose of a mixed link label', () => {
+    expect(visibleText('See [`a` and `b`](https://x.test/c) now.')).toBe(
+      'See `a` and `b` now.',
+    )
+  })
+
+  it('should keep a code span holding link syntax with no opening bracket', () => {
+    const text = 'Close `](x)` with a paren.'
+
+    expect(visibleText(text)).toBe(text)
+  })
+
+  it('should keep the spans around an angle bracket pair rather than read an autolink', () => {
+    const text = 'Wrap <`a`> in brackets.'
+
+    expect(visibleText(text)).toBe(text)
+  })
+
   it('should drop a whole link whose destination carries balanced parentheses', () => {
     expect(visibleText('See [the docs](https://x.test/a(1);b) now.')).toBe(
       'See the docs now.',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bodyDensity, postDensity } from '@/labels/density'
+import { linkKeyChanges } from '@/pr/links'
 
 const LONG = 'word '.repeat(45).trim()
 const PARAGRAPH_OVER = 'word '.repeat(75).trim()
@@ -491,6 +492,26 @@ describe('bodyDensity in Key changes groups', () => {
     expect(result.map((finding) => [finding.kind, finding.line])).toEqual([
       ['bullet-run', 5],
     ])
+  })
+})
+
+describe('bodyDensity on a linked Key changes path', () => {
+  // A bullet whose visible text is exactly the 200 cap, path span included.
+  const bullet = `- \`src/a.ts\`: ${'w'.repeat(188)}`
+  const plain = body('## Key changes', '', bullet)
+
+  it('should pass a bullet at the cap in its plain form', () => {
+    expect(bodyDensity(plain)).toEqual([])
+  })
+
+  it('should pass the same bullet once linkKeyChanges links its path', () => {
+    const linked = linkKeyChanges(
+      plain,
+      ['src/a.ts'],
+      'https://github.com/o/r/pull/1/files',
+    )
+
+    expect(bodyDensity(linked)).toEqual([])
   })
 })
 
