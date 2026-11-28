@@ -1,7 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  gitBlobHash,
+  serializeHistory,
+  SHIPPED_HISTORY_PATH,
+} from '@/sync/history'
 import { buildSeedsReport } from '@/sync/seeds-report'
 
 const SEEDS_DIR = join('tooling', 'claude', 'seeds')
@@ -93,6 +98,26 @@ describe('buildSeedsReport', () => {
     write(TARGET, 'CLAUDE.md', 'project body\n')
 
     expect(buildSeedsReport(TOOLKIT, TARGET).historyUnavailable).toBe(true)
+  })
+
+  it('should attribute an older shipped copy as stale from the shipped index with no git', () => {
+    writeSeed('CLAUDE.md', 'new body\n')
+    write(TARGET, 'CLAUDE.md', 'old body\n')
+    const blob = gitBlobHash(Buffer.from('old body\n'))
+    const index = new Map([
+      [
+        `${SEEDS_DIR}/CLAUDE.md`.split(sep).join('/'),
+        new Map([[blob, 'c0ffee']]),
+      ],
+    ])
+    write(TOOLKIT, SHIPPED_HISTORY_PATH, serializeHistory(index))
+
+    const report = buildSeedsReport(TOOLKIT, TARGET)
+
+    expect(report.entries).toEqual([
+      { state: 'stale', rel: 'CLAUDE.md', since: 'c0ffee' },
+    ])
+    expect(report.historyUnavailable).toBe(false)
   })
 
   it('should not reach for history when every seed matches', () => {
