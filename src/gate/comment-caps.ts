@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { plural } from '@/cli/ui'
@@ -14,7 +14,10 @@ import {
   HEAD_TEXT_CAP,
   isPruned,
   type LanguageCount,
+  isCandidate,
   languageFor,
+  languageOf,
+  LANGUAGES,
 } from '@/comments/scan'
 import type { Measure, Emission, MeasureReport } from '@/gate/measures'
 import { type GateContext, readChangedLines } from '@/gate/sequencer'
@@ -33,10 +36,16 @@ async function countRepository(
   if (paths === undefined) return undefined
 
   const counts = paths.flatMap((path) => {
-    const language = languageFor(path)
-    if (language === undefined || isPruned(path) || !include(path)) return []
-    const text = readFileSync(join(root, path), 'utf8')
-    return [countFile({ path, text }, language)]
+    if (isPruned(path) || !isCandidate(path, LANGUAGES) || !include(path)) {
+      return []
+    }
+    // A gitlink or a symlink to a directory is listed beside the files.
+    if (!statSync(join(root, path), { throwIfNoEntry: false })?.isFile()) {
+      return []
+    }
+    const file = { path, text: readFileSync(join(root, path), 'utf8') }
+    const language = languageOf(file)
+    return language === undefined ? [] : [countFile(file, language)]
   })
   return { counts, files: counts.length }
 }

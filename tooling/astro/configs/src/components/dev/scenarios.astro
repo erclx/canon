@@ -1,60 +1,26 @@
 ---
 /**
- * Serves candidate treatments of one decision from the running page, selected
- * by a query parameter, with a switcher for moving between them.
- *
- * It exists because a decision about how something feels to cause cannot be
- * settled from a capture or a recording, both of which are passive, and the
- * operator has to drive the candidates themselves. Five decisions were served
- * that way in one run, each with a hand-written parameter, switcher, and
- * removal, none of which resembled the last.
- *
- * Renders nothing in a production build, and nothing in development either
- * until the page is asked for an arm by name, so a page loaded without the
- * parameter is what ships.
- *
- * An arm carries CSS when the decision is a treatment. When it is a value the
- * page reads at runtime, a pace or a shader uniform, the arm carries no CSS
- * and the module holding that value reads the active id off
- * `document.documentElement.dataset[param]`.
- *
- * The script is a deferred module rather than a parse-time inline one, so it
- * writes that key and applies an arm's CSS only once the page has parsed, in
- * document order with the page's own module scripts. Place the switcher above
- * any module that reads the key at load, or read it on `DOMContentLoaded` or
- * later, and expect the baseline to paint for a frame before a CSS arm lands.
- *
- * The client script lives in `scenarios.ts` and the switcher's style in
- * `scenarios.css`, so the stack's own gates check both. This shell passes
- * them values alone, on the carrier element's data attributes. The script
- * pulls the style in as a string rather than this shell importing it, since
- * Astro hoists a stylesheet import into the page whether or not the guard
- * renders, and a build once carried the switcher's style that way.
+ * Serves candidate treatments of one decision in development, picked by a
+ * query parameter. Place the switcher above any module reading the key at
+ * load, since a deferred script writes `dataset[param]` and a CSS arm lands late.
  */
 interface Arm {
   /** Appears in the URL. Use `0` for what ships, so the baseline is an arm. */
   readonly id: string
-  /** Names the arm and what it costs, since an arm with no cost is not one. */
+  /** Names the arm and what it costs. */
   readonly label: string
   readonly css?: string
 }
 
 interface Props {
-  /** The query parameter, which is also the dataset key an arm is read from. */
   readonly param: string
   readonly arms: readonly Arm[]
-  /**
-   * Where the switcher mounts, as a selector. A decision inside a modal needs
-   * its switcher inside that modal, since anything outside it sits under the
-   * backdrop. Defaults to the body.
-   */
+  /** Mount selector, default body. In a modal, name it: the body sits under its backdrop. */
   readonly mountInto?: string
 }
 
 const { param, arms, mountInto } = Astro.props
 
-// The component leaves the production tree rather than gating itself at
-// runtime, so neither an arm nor the parameter can reach a reader.
 const enabled = import.meta.env.DEV
 ---
 

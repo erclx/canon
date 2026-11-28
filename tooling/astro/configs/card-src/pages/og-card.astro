@@ -1,30 +1,11 @@
 ---
 /**
- * The social card as a route the project keeps, rather than a scratch page a
- * render deletes. `canon capture` drives it through the server this config
- * serves, so the composition reads the project's own stylesheet, tokens and
- * fonts instead of carrying typed copies of each. Renaming the project is then
- * an edit to one string here and a re-capture, not another pass through the
- * pick loop with an operator in it.
- *
- * `canon:design-identity` writes the picked composition into the `.card`
- * element below and leaves everything around it alone. What ships is a working
- * placeholder, so the route serves before any pick has been taken.
- *
- * The card is declared at half of 1200x630. `canon capture` opens every page at
- * a fixed 2x device scale factor and screenshots the element at that scale, so
- * a 600x315 element is what lands the captured PNG on the literal target size.
- * Declaring it at 1200x630 captures at 2400x1260.
- *
- * `card.config.mjs` is the only config whose page router reaches this file, and
- * `scripts/check-card-exclusion.sh` fails a build that carries the marker
- * below, which is what keeps the route out of the published site.
+ * The social card as a route the project keeps. `canon capture` drives it
+ * through this server, and the half-size 600x315 card lands the 2x capture on
+ * 1200x630. `scripts/check-card-exclusion.sh` keeps the route out of the build.
  */
 
-// Point the import below at this project's global stylesheet when it lives
-// somewhere else. An unresolved path refuses the card server by name, which is
-// the loud direction: a card captured against no stylesheet renders as an
-// unstyled box and reports success.
+// An unresolved path refuses the server, since an unstyled card reports success.
 import '@/styles/global.css'
 ---
 
@@ -32,8 +13,7 @@ import '@/styles/global.css'
   <head>
     <meta charset="utf-8" />
     <title>Social card</title>
-    <!-- Read by scripts/check-card-exclusion.sh. A build carrying this tag
-         published the card route. Do not reword it. -->
+    <!-- Read by scripts/check-card-exclusion.sh. Do not reword it. -->
     <meta name="og-card-marker" content="og-card-marker" />
     <style>
       body {
@@ -48,22 +28,12 @@ import '@/styles/global.css'
         justify-content: center;
         gap: 0.5rem;
         padding: 3rem;
-        /* These two names are what `canon design css` emits, so a project
-           carrying the design files resolves both and neither fallback fires.
-           A name the design system does not emit would take its fallback,
-           capture cleanly and report success, which is the silent failure this
-           route exists to close. Check the names against the stylesheet when
-           retargeting the import above.
-
-           Written as rgb() rather than hex so the shipped-reference gate does
-           not read a six-digit hex fallback as a pull request number. */
+        /* Both names come from `canon design css`. One it does not emit takes
+           its fallback and captures cleanly, so check them against the stylesheet.
+           rgb() rather than hex, so the reference gate reads no pull request number. */
         background: var(--color-background, rgb(255 255 255));
         color: var(--color-text, rgb(17 17 17));
-        /* No font-family here on purpose. The design system emits no font
-           token, so the card inherits the project's own body font rather than
-           reading a custom property that does not exist. `canon capture` reads
-           the computed family off this element, so inheritance still gives it
-           a family to check and it refuses when that family cannot resolve. */
+        /* No font-family: the card inherits the body font, which capture checks. */
       }
       .mark {
         width: 64px;

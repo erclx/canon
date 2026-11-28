@@ -5,18 +5,12 @@ import path from 'path'
 
 const portOffset = Number(process.env.WORKTREE_PORT_OFFSET) || 0
 
-// Never read by `bun run build`. srcDir keeps this config's page router off
-// src/pages entirely, which is what excludes the social card from the published
-// build structurally rather than by a filename convention. A pageExtensions
-// regex over a filename was the alternative, and it leaks the moment a route is
-// renamed.
-//
-// The base port sits outside the band `astro.config.mjs` serves from, so a card
-// server and a dev server of one worktree never contend, and two worktrees
-// separate here the way they separate there.
-//
-// The dev toolbar is off because this server exists to be captured, and the
-// toolbar paints over the viewport the capture cuts the card from.
+// Never read by `bun run build`. srcDir keeps this config's page router off src/pages, which excludes the card
+// structurally, where a pageExtensions regex over a filename leaks once a route is renamed.
+
+// The base port sits outside the band `astro.config.mjs` serves from, so a card server and a dev server never contend.
+
+// The dev toolbar is off because it paints over the viewport the capture cuts the card from.
 export default defineConfig({
   devToolbar: { enabled: false },
   srcDir: './card-src',

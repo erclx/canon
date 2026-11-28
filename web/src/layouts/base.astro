@@ -14,24 +14,18 @@ interface Props {
 const { title, description } = Astro.props
 
 /**
- * The card is captured from the route under `web/card-src/`, which
- * `web/card.config.mjs` serves and the published build never reads. Its stamp
- * digests the route's address rather than its markup, so an edit to that route,
- * to `site` above, or to the mark leaves the PNG stale until someone
- * re-captures it. A card needs an absolute URL, so it is resolved against the
- * deployed origin rather than written as a path. It is served as
- * `/og-image.png` at the site root, the one card name every site the operator
- * runs shares.
+ * The card is captured from `web/card-src/`, whose stamp digests the route's
+ * address and not its markup, so an edit to the route leaves the PNG stale.
+ * It is served as `/og-image.png` on an absolute URL, one name for every site.
  */
 const cardImage = new URL('/og-image.png', site.origin).href
 const card = { width: 1200, height: 630 }
 const cardAlt = `${site.name}: ${site.tagline}`
 
 /**
- * `tokens.css` names Geist for every role, and nothing served the face, so the
- * page rendered in the visitor's system sans. The vendored subset is inlined
- * once here with `font-display: block`, which is what the reference was judged
- * in, rather than fetched as a second request that paints the fallback first.
+ * `tokens.css` names Geist and nothing served the face, so it is inlined once
+ * with `font-display: block`, which is what the reference was judged in, over
+ * a second request that paints the fallback first.
  */
 const face = (family: string, weight: string) => {
   const found = FONT_FACES.find(

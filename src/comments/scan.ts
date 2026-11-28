@@ -5,12 +5,19 @@ import { pythonComments } from '@/code/python'
 import { type Placement, placementReader } from '@/comments/placement'
 import { listIgnored } from '@/git/ignore'
 
-export type Language = 'ts' | 'sh' | 'py' | 'config'
+export type Language = 'ts' | 'astro' | 'sh' | 'py' | 'config'
 
-export const LANGUAGES: readonly Language[] = ['ts', 'sh', 'py', 'config']
+export const LANGUAGES: readonly Language[] = [
+  'ts',
+  'astro',
+  'sh',
+  'py',
+  'config',
+]
 
 const EXTENSIONS: Record<Language, readonly string[]> = {
-  ts: ['.ts', '.tsx'],
+  ts: ['.ts', '.tsx', '.js', '.mjs', '.css'],
+  astro: ['.astro'],
   sh: ['.sh'],
   py: ['.py'],
   config: ['.yml', '.yaml', '.toml'],
@@ -143,6 +150,39 @@ export function languageFor(path: string): Language | undefined {
   return undefined
 }
 
+/** A basename with no dot, the only shape a hook or a bare script takes. */
+export function isExtensionless(path: string): boolean {
+  return !(path.split('/').at(-1) ?? '').includes('.')
+}
+
+const SHELL_SHEBANG = /^#!\s*\S*\/(?:env\s+(?:-\S+\s+)*)?(?:ba|z|da|k)?sh\b/
+
+/**
+ * Extension first, then a shell `#!` on line 1 for an extensionless file. A
+ * file with no shebang stays unread, since nothing says it is code.
+ */
+export function languageOf(file: SourceFile): Language | undefined {
+  const byPath = languageFor(file.path)
+  if (byPath !== undefined) return byPath
+  if (!isExtensionless(file.path)) return undefined
+  return SHELL_SHEBANG.test(file.text.split('\n', 1)[0] ?? '')
+    ? 'sh'
+    : undefined
+}
+
+/**
+ * Whether a path is worth reading. An extensionless file is read for its
+ * shebang, since its language is in the text rather than the name.
+ */
+export function isCandidate(
+  path: string,
+  languages: readonly Language[],
+): boolean {
+  const language = languageFor(path)
+  if (language !== undefined) return languages.includes(language)
+  return languages.includes('sh') && isExtensionless(path)
+}
+
 export function isPruned(relativePath: string): boolean {
   return relativePath
     .split('/')
@@ -270,8 +310,11 @@ function countTypeScript(
   file: SourceFile,
   matchers: readonly { term: string; pattern: RegExp }[],
   hits: DegradationHit[],
+  syntax: 'script' | 'markup' | 'style' = 'script',
 ): FileCount {
   const lines = splitLines(file.text)
+  const html = syntax === 'markup'
+  let closer = '*/'
   let commentLines = 0
   let docBlocks = 0
   let inlineComments = 0
@@ -285,7 +328,18 @@ function countTypeScript(
       commentLines++
       runs.extend(index + 1, trimmed)
       sweep(trimmed, file.path, index + 1, matchers, hits)
-      if (trimmed.includes('*/')) inBlock = false
+      if (trimmed.includes(closer)) inBlock = false
+      continue
+    }
+
+    if (html && trimmed.startsWith('<!--')) {
+      commentLines++
+      runs.extend(index + 1, trimmed)
+      sweep(trimmed, file.path, index + 1, matchers, hits)
+      if (trimmed.indexOf('-->', 4) === -1) {
+        inBlock = true
+        closer = '-->'
+      }
       continue
     }
 
@@ -294,11 +348,14 @@ function countTypeScript(
       runs.extend(index + 1, trimmed)
       if (/^\/\*\*(?!\/)/.test(trimmed)) docBlocks++
       sweep(trimmed, file.path, index + 1, matchers, hits)
-      if (trimmed.indexOf('*/', 2) === -1) inBlock = true
+      if (trimmed.indexOf('*/', 2) === -1) {
+        inBlock = true
+        closer = '*/'
+      }
       continue
     }
 
-    if (trimmed.startsWith('//')) {
+    if (syntax !== 'style' && trimmed.startsWith('//')) {
       commentLines++
       inlineComments++
       runs.extend(index + 1, trimmed)
@@ -316,7 +373,10 @@ function countTypeScript(
     commentLines,
     docBlocks,
     inlineComments,
-    runs: placeRuns(file, lines, runs.runs()),
+    runs:
+      syntax === 'script'
+        ? placeRuns(file, lines, runs.runs())
+        : runs.runs().map((run) => ({ ...run, placement: null })),
   }
 }
 
@@ -538,7 +598,15 @@ const COUNTERS: Record<
     hits: DegradationHit[],
   ) => FileCount
 > = {
-  ts: countTypeScript,
+  ts: (file, matchers, hits) =>
+    countTypeScript(
+      file,
+      matchers,
+      hits,
+      file.path.endsWith('.css') ? 'style' : 'script',
+    ),
+  astro: (file, matchers, hits) =>
+    countTypeScript(file, matchers, hits, 'markup'),
   sh: countBash,
   py: countPython,
   config: countConfig,
@@ -632,7 +700,7 @@ export function countFiles(
     }
 
     for (const file of files) {
-      if (languageFor(file.path) !== language) continue
+      if (languageOf(file) !== language) continue
       const count = countFile(file, language, vocabulary)
       totals.files += count.files
       totals.lines += count.lines
@@ -672,8 +740,7 @@ export async function listSourceFiles(
     const normalized = rel.split('\\').join('/')
     if (isPruned(normalized)) continue
 
-    const language = languageFor(normalized)
-    if (!language || !languages.includes(language)) continue
+    if (!isCandidate(normalized, languages)) continue
 
     candidates.push(resolve(root, normalized))
   }
@@ -732,8 +799,7 @@ export async function scanPaths(
       continue
     }
 
-    const language = languageFor(target.path)
-    if (!language || !languages.includes(language)) continue
+    if (!isCandidate(target.path, languages)) continue
     if (isPruned(relativeTo(target.checkout, target.path))) continue
     if (!labels.has(target.path)) {
       labels.set(target.path, relativeTo(base, target.path))

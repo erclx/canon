@@ -8,6 +8,7 @@ import {
   density,
   isPruned,
   languageFor,
+  languageOf,
   type SourceFile,
   scanPaths,
   scanTree,
@@ -88,6 +89,68 @@ describe('languageFor', () => {
   it('should return undefined for an extension the scan does not cover', () => {
     expect(languageFor('README.md')).toBeUndefined()
     expect(languageFor('main.rb')).toBeUndefined()
+  })
+})
+
+describe('file kinds the cap reaches', () => {
+  it('should read script and stylesheet extensions through the ts reader', () => {
+    expect(languageFor('web/card.config.mjs')).toBe('ts')
+    expect(languageFor('assets/nav.js')).toBe('ts')
+    expect(languageFor('web/src/styles/global.css')).toBe('ts')
+    expect(languageFor('web/src/layouts/base.astro')).toBe('astro')
+  })
+
+  it('should read an extensionless file as bash only when line 1 is a shell shebang', () => {
+    const hook = (text: string) => languageOf(file('.husky/post-merge', text))
+
+    expect(hook('#!/bin/sh\n# note\n')).toBe('sh')
+    expect(hook('#!/usr/bin/env bash\n')).toBe('sh')
+    expect(hook('#!/usr/bin/env python3\n')).toBeUndefined()
+    expect(hook('# no shebang\nexport X=1\n')).toBeUndefined()
+    expect(languageOf(file('.husky/_/h', 'n=1\n'))).toBeUndefined()
+  })
+
+  it('should count a css block comment once per line, not per delimiter', () => {
+    const css = '/*\n * one\n * two\n */\n.a { color: red; }\n'
+    const count = countFile(file('a.css', css), 'ts')
+
+    expect(count.commentLines).toBe(4)
+    expect(count.fileShares).toEqual([])
+  })
+
+  it('should not read a // line in a stylesheet as a comment', () => {
+    const count = countFile(file('a.css', '// not css\n.a {}\n'), 'ts')
+
+    expect(count.commentLines).toBe(0)
+  })
+
+  it('should count both frontmatter and markup comments in an astro file', () => {
+    const astro = [
+      '---',
+      '// frontmatter note',
+      'const a = 1',
+      '---',
+      '<!-- markup note -->',
+      '<!--',
+      '  spans lines',
+      '-->',
+      '<p>hi</p>',
+      '',
+    ].join('\n')
+    const count = countFile(file('a.astro', astro), 'astro')
+
+    expect(count.commentLines).toBe(5)
+  })
+
+  it('should count a bash hook by its shebang through countFiles', () => {
+    const files = [
+      file('.husky/post-merge', '#!/bin/sh\n# why\necho hi\n'),
+      file('.husky/_/h', '# not code\n'),
+    ]
+    const [sh] = countFiles(files, { languages: ['sh'] })
+
+    expect(sh?.files).toBe(1)
+    expect(sh?.commentLines).toBe(1)
   })
 })
 
@@ -413,7 +476,7 @@ describe('scanPaths', () => {
       ROOT,
     )
 
-    expect(counts.map((count) => count.files)).toEqual([1, 0, 0, 0])
+    expect(counts.map((count) => count.files)).toEqual([1, 0, 0, 0, 0])
   })
 
   it('should skip a file target in a language left out of the scan', async () => {

@@ -28,6 +28,7 @@ interface ScanCommandOptions {
 
 const LABELS: Record<Language, string> = {
   ts: 'TypeScript',
+  astro: 'Astro',
   sh: 'Bash',
   py: 'Python',
   config: 'Config',
