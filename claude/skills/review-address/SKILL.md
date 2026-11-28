@@ -137,14 +137,16 @@ gh api -X POST 'repos/{owner}/{repo}/issues/<number>/comments' -F body=@.canon/t
 
 ### Hand back for re-review
 
-Hand back for re-review once the reply posts, to the addressees `${CLAUDE_SKILL_DIR}/references/handback.md` derives, with CI marked running. Neither side waits on Step 7's watch. A check failing later takes its own fix, push, and hand-back naming only what changed, and that push starts a fresh Step 7 watch on the same reply id.
+Hand back for re-review once the reply posts, after `## Settle the evidence first` in `${CLAUDE_SKILL_DIR}/references/handback.md`, to the addressees it derives, with CI running and the evidence reading named. Neither side waits on Step 7.
+
+A check failing later takes its own fix, push, and hand-back naming only what changed, and that push starts a fresh Step 7 watch on the same reply id.
 
 ## Step 7: confirm resolution
 
 The re-review runs beside this watch, since Step 6 already handed back. After the push, read Watching CI in `${CLAUDE_SKILL_DIR}/../git-ship/SKILL.md` without invoking that skill, start its background watch, end the turn on its line, and run the rest of this step and Step 8 on the wake.
 
 - Start a fresh watch after the push and stop any watch still running on this PR, since a running watch's limit counts from its own start
-- On the wake, a final record reading `passing` or `failing` routes on its state, even after the watch's limit line
+- On the wake, run `## On the CI wake` in `${CLAUDE_SKILL_DIR}/references/handback.md` first, then route a final `passing` or `failing` on its state, even after the limit line
 - Otherwise stop on `conflicted` naming a rebase, and on the limit line or a wake with no final record, reporting CI unsettled
 - Route a `reason` through the refused reads in `${CLAUDE_SKILL_DIR}/../git-ship/references/ci-watch.md`, which re-read a transient one once and stop on a permanent one naming it
 - If any check fails, skip the edit and report the failing check so it can be fixed first
