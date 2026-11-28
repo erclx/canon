@@ -275,6 +275,7 @@ describe('canon comments scan python', () => {
 
       expect(record.snapshot.map((entry) => entry.language)).toEqual([
         'ts',
+        'astro',
         'sh',
         'py',
         'config',
