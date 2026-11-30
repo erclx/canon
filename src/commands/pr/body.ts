@@ -110,7 +110,8 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
   const read = await readIdentity(root, number)
   if (read.kind === 'refused') return refusePull(read, emitJson, root)
   const { identity } = read
-  const live = identity.body ?? ''
+  // GitHub can hand back a body with CRLF endings a web edit wrote.
+  const live = (identity.body ?? '').replaceAll('\r\n', '\n')
   const pullNumber = identity.number ?? Number(number)
 
   const carry = carryMarkerLines(live, file)
@@ -146,7 +147,7 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
     return 0
   }
 
-  if (carry.body === live) return report('unchanged')
+  if (carry.body.trimEnd() === live.trimEnd()) return report('unchanged')
   if (!(await patchPullBody(root, pullNumber, carry.body))) {
     return refuseBody('patch-refused')
   }

@@ -69,6 +69,27 @@ describe('canon pr body', () => {
     )
   })
 
+  it('should report unchanged and PATCH nothing when the file matches the live body', async () => {
+    writeFileSync(bodyFile, LIVE)
+
+    const outcome = await runBody(['7', '--file', bodyFile])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({ reason: 'unchanged', carried: [] }),
+      exit: 0,
+    })
+    expect(existsSync(written())).toBe(false)
+  })
+
+  it('should read a live body with CRLF endings as the same body', async () => {
+    writeFileSync(join(tempDir, 'pr-body'), LIVE.replaceAll('\n', '\r\n'))
+    writeFileSync(bodyFile, LIVE)
+
+    const outcome = await runBody(['7', '--file', bodyFile])
+
+    expect(outcome.record.reason).toBe('unchanged')
+  })
+
   it('should refuse an edited marker line as marker-edited and PATCH nothing', async () => {
     writeFileSync(bodyFile, `## Testing\n\n${PASS.replace('[x]', '[ ]')}\n`)
 
