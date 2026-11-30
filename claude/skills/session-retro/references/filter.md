@@ -1,6 +1,6 @@
 ---
 title: Retro filter
-description: The six tests a session-retro candidate must pass to be proposed, and the fixed shape of the shortlist and the dropped list
+description: The six tests a session-retro candidate must pass to be proposed, the cost floor that sorts survivors into reports and a digest, and the fixed shape of the lists
 ---
 
 # Retro filter
@@ -21,9 +21,25 @@ Applies to every candidate `session-retro` collects. A candidate is proposed onl
 
 Test 5 passes on its own when the open-issue or open-row match did not run, with the shortlist saying so.
 
-## Ranking
+## Merge by surface
 
-Rank survivors by observed cost, highest first. Cap the shortlist at five, and move a sixth or later survivor to the dropped list as `over the cap of five`.
+Merge survivors naming one surface into one candidate before sorting, since two reports on one skill or verb split the evidence a fix needs. The merged candidate carries both lines of evidence, and its cost is the sum of both.
+
+## Cost floor
+
+Sort each survivor by what it cost rather than by how many there are. A count drops a strong candidate past it and passes a weak one under it.
+
+- A survivor clears the floor when it cost an operator intervention, an extra session, a relaunch, an extra review round, about five wasted calls, or a wrong output a later step undid
+- One that clears it goes under `## Worth filing` as its own report, highest cost first, with no limit on how many
+- One below it goes under `## Digest`, a single record per retro holding every such line
+
+The dropped list holds only candidates that failed a test. The floor sorts survivors and never drops one.
+
+## Digest
+
+The digest files as one record through the same route as a report, under the fixed surface `minor friction digest`, which `canon feedback` turns into the issue title. A later retro's Step 3 match reads that title, so no new field is needed to recognize it.
+
+Omit the digest when no survivor sits below the floor.
 
 ## Shape
 
@@ -37,9 +53,13 @@ Render both lists as markdown, so a terminal shows each title in bold and each c
 - **Cost:** <what it cost this session, with the number>
 - **Fix:** <direction, one sentence>
 
+## Digest
+
+- <short title>: <what it cost, with the number> (<new | graduated from the open digest #n>)
+
 ## Dropped
 
 - <candidate>: <the test that dropped it, in plain words>
 ```
 
-Omit the `## Dropped` heading and its list when nothing was dropped. When the match did not run, put its line above the first heading.
+Omit the `## Digest` or `## Dropped` heading and its list when it holds nothing. When the match did not run, put its line above the first heading.
