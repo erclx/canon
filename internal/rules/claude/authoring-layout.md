@@ -29,6 +29,7 @@ paths:
 - Cite a docs page through `canon docs <name>`, per `docs/agents/overview.md`, never a `docs/<name>.md` or `canon/context/<name>.md` path.
 - Never cite a phase label from a shipped body, nor an installed rule or `tooling/<stack>/{configs,seeds}/` from a shipped skill body, since a target holds no board or `tooling/` and syncs rules apart.
 - Exempt a token only illustrating a path shape, marking one the gate reports with `<!-- canon-allow-reference: <why> -->`.
+- Never stamp a fact with a measured-on or checked-on date. Put the date in a ledger row or the commit, and name the version a version-bound fact depends on.
 - Never state a count, stack choice, or folder shape true of this checkout alone, only a portable convention such as `canon/config/pr-labels.toml`.
 - Keep a `claude/skills/` line only this toolkit acts on, conditional or not, to the toolkit-facing skills `internal-shipped-reference` lists.
 
