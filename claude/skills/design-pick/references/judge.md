@@ -73,18 +73,20 @@ End the run on one review of every held pick, ahead of the close. Label the boar
 
 Run `frameboard section --help` once. When it lists `add` and `tone`, wrap each group of a held round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`.
 
-| Group                                           | `--name`       | `--tone`  |
-| ----------------------------------------------- | -------------- | --------- |
-| The judge's pick                                | `judge: <arm>` | `picked`  |
-| The current set, when the judge did not pick it | `current`      | `current` |
-| The lean, when it names an arm neither holds    | `lean: <arm>`  | none      |
+| Group                                           | `--name`      | `--tone`  |
+| ----------------------------------------------- | ------------- | --------- |
+| The judge's pick                                | `judge-<arm>` | `picked`  |
+| The current set, when the judge did not pick it | `current`     | `current` |
+| The lean, when it names an arm neither holds    | `lean-<arm>`  | none      |
 
 A lean is only labeled where it splits from the pick, so the cases below cover where it lands.
 
-- Name the current set's section `lean: current` when the lean falls on it, keeping its `current` tone
+- Name the current set's section `lean-current` when the lean falls on it, keeping its `current` tone
 - Add no lean section when the lean matches the pick or reads `none`
 - Give a round held with no pick its `current` and `lean` sections alone
 - Read a `name-taken` refusal as a page an earlier pass labeled, and leave it
+
+Frameboard takes a section name of letters, digits, dots, dashes, and underscores, opening with a letter or digit, at most 64 characters, and refuses any other as `invalid-name`. Every name above keeps to it, so shorten an arm stem whose name would run past 64 rather than adding a separator the board refuses.
 
 ### Without the verb
 
@@ -103,7 +105,7 @@ The question names what ships, round by round, rather than a list to accept.
 5. Write each round's `Decision (operator)` line as the arm that ships, the judge's or the one the operator named.
 6. Fill the `Operator` column of the judge's verdict table with `agreed` or the arm the operator named.
 
-On an overruled round, move the `picked` tone so the page shows the decision. Clear it with `frameboard section tone <page> "judge: <arm>" none`, then set it on the section holding the operator's arm with `frameboard section tone <page> <section> picked`, or wrap that arm as `operator: <arm>` with `--tone picked` when no section holds it.
+On an overruled round, move the `picked` tone so the page shows the decision. Clear it with `frameboard section tone <page> judge-<arm> none`, then set it on the section holding the operator's arm with `frameboard section tone <page> <section> picked`, or wrap that arm as `operator-<arm>` with `--tone picked` when no section holds it.
 
 ## The close
 
