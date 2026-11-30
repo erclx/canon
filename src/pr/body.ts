@@ -76,11 +76,9 @@ function headingAbove(
 }
 
 /**
- * Composes the body a PATCH sends from a file and the live body, carrying each
- * marker line the live body holds and the file dropped. A file that changes a
- * live marker line is refused, as is one adding a UI pass line, since only
- * `canon pr tick` writes that line. The integrator writes its own member line,
- * so a file may add one the live body lacks.
+ * Carries each live marker line the file dropped, and refuses a file changing
+ * one or adding a UI pass line, which only `canon pr tick` writes. A file may
+ * add a member line, since the integrator writes its own.
  */
 export function carryMarkerLines(live: string, file: string): CarryResult {
   const liveLines = live.split('\n')
