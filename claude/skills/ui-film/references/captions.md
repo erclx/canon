@@ -1,6 +1,6 @@
 ---
 title: Captions
-description: The caption rules a session composing ui-film takes follows over app footage, being the spot each beat's caption takes, the scorer that picks it, the scrim, caption text, and the approval every on-screen line gets before the first cut
+description: The caption rules a session composing ui-film takes follows over app footage, being the spot each beat's caption takes, the scorer that picks it, the scrim, caption text, the key overlay a shortcut beat shows, and the approval every on-screen line gets before the first cut
 ---
 
 # Captions
@@ -21,8 +21,8 @@ The pick is measured rather than judged. Write the scorer as a script in the com
 
 1. List the screen regions where the app raises toasts, banners, or popovers, and count each as busy whatever a sampled frame shows, since a toast can rise between two samples.
 2. Build the cut with captions off.
-3. Take six frames spread across each caption's window, the count that caught a caption over UI changing under it.
-4. Size each spot's box from the caption's text, and score it as the mean luma of ffmpeg `edgedetect` output inside the box, taking its busiest frame.
+3. Take six frames spread across the window each beat's caption and key overlay show in, the count that caught a caption over UI changing under it.
+4. Size each spot's box from the beat's caption text and key overlay chip together, and score it as the mean luma of ffmpeg `edgedetect` output inside the box, taking its busiest frame.
 5. Take the lower-scoring spot for each beat, letting top center win a near tie, and write the spots to a file the build reads.
 6. Rebuild with captions on, and snapshot each caption mid-window to look at it before the cut goes out.
 
@@ -30,19 +30,38 @@ The pick is measured rather than judged. Write the scorer as a script in the com
 
 Write caption text by the interface copy rules in `ui-craft`'s `copy.md`, so a caption ends with no period.
 
+## Key overlays
+
+A viewer sees a click land and cannot see a key press, so a beat about a shortcut shows the keys it presses. The take's `log.json` records each press as a `kind: 'key'` entry, holding `keys` as the plan wrote it, `t` in clip milliseconds, and `ms`. HyperFrames draws the overlay, and this section fixes only when and where.
+
+- Give an overlay only to a beat whose action is the shortcut, never to typing into a field or to a press reached through a menu item or button the viewer sees
+- Draw it as a key-cap chip in the beat's caption spot, and size that spot's box from the caption and the chip together, so the scorer keeps both off the action
+- Show the chip as the press lands, at the entry's `t` less the scene's window start, divided by the scene's playback rate, so a sped-up scene shows it on the clock a viewer sees
+- Hold the chip through the result the press brings, ending it when that result settles
+
+### Spelling the keys
+
+Spell the keys a viewer on the film's platform presses for the command, which differ from the entry's `keys` when the take was filmed on another platform. The two style guides below fix each platform's spelling.
+
+- macOS: Apple's Human Interface Guidelines draw each modifier as its symbol and list several in the order Control, Option, Shift, Command, so the chip reads `⌃⇧K`
+- Windows: the Microsoft Style Guide joins key names with a plus sign and no spaces, as `Ctrl+Shift+K`, writes `Esc` for Escape, and spells out a key such as Plus sign or Comma
+
 ## Approving the on-screen copy
 
 Step 2 approves what each beat shows, and filming starts before anyone knows the words. A viewer reads the words first, so they take their own approval, as the beats do.
 
-- Draft every caption, hook title, and other on-screen line in one list, beat by beat, and show it to the operator in plain words before the first cut
+- Draft every caption, hook title, key overlay, and other on-screen line in one list, beat by beat, and show it to the operator in plain words before the first cut
 - Build no cut until the operator approves the list, and read silence as no approval
 - Send a changed line back to the operator before the next cut, whoever proposed the change, never into the build alone
 
 ## Sources
 
-| Rule                          | Source                                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Caption placement and scrim   | HyperFrames' `captions.md`, adjusted for footage with chrome along its bottom edge                          |
-| Centered spots, picked a beat | A launch film whose one spot covered some beats' action, and whose side spots read as misplaced on its cuts |
-| Six frames and busy toasts    | The same film's third cut, where a caption sat over the app's own toast until toast regions counted busy    |
-| Approving the copy            | A launch film whose composing session rewrote the hook's captions unapproved, which the operator rejected   |
+| Rule                          | Source                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Caption placement and scrim   | HyperFrames' `captions.md`, adjusted for footage with chrome along its bottom edge                                                                     |
+| Centered spots, picked a beat | A launch film whose one spot covered some beats' action, and whose side spots read as misplaced on its cuts                                            |
+| Six frames and busy toasts    | The same film's third cut, where a caption sat over the app's own toast until toast regions counted busy                                               |
+| Approving the copy            | A launch film whose composing session rewrote the hook's captions unapproved, which the operator rejected                                              |
+| Key overlays on shortcuts     | Frameboard's launch film, whose shortcut beats showed no keys                                                                                          |
+| macOS key spelling            | [Apple's Human Interface Guidelines on keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards)                             |
+| Windows key spelling          | [Microsoft Style Guide on keys](https://learn.microsoft.com/en-us/style-guide/a-z-word-list-term-collections/term-collections/keys-keyboard-shortcuts) |

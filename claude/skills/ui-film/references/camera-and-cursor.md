@@ -80,7 +80,7 @@ Three controls change the push itself.
 The viewer follows the cursor, so the camera zooms where the cursor acts and never anywhere the cursor is not.
 
 - Reach a hand action through a control the viewer can see, such as a menu item, a button, or an inspector field, since a viewer cannot repeat an action whose entry point the film never shows
-- Keep a keyboard shortcut off camera unless the beat is about the shortcut, and then give it a key overlay in the edit
+- Keep a keyboard shortcut off camera unless the beat is about the shortcut, and then give it a key overlay in the edit, drawn per `captions.md`'s `## Key overlays`
 - Film a look-back at a changed element as a `move` to it carrying `hold`, so the cursor glides there and the camera holds on its arrival
 - Never aim the camera at a point the cursor left behind, since a push onto a button while the drawn cursor sits elsewhere reads as broken
 - End a hold when the cursor leaves. A glide onto the next target plus about 1 s of hold fit Frameboard's launch film, where a 3.2 s camera-only hold read as too long.
