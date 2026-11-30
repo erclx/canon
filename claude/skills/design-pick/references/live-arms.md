@@ -10,6 +10,16 @@ Read when the surface under decision is a running app rather than a static mocku
 - Set each frame's `--width` to the content width the decision names rather than the window width, since a container query reads the frame.
 - Write copy an arm introduces with `write-human`, and take every other word from the dump.
 
+## A class the build never compiled
+
+A utility-first build compiles only the classes its own source names, so the lifted stylesheet carries no rule for a class an arm introduces. The arm then renders unstyled, which reads as a bad option rather than a missing rule.
+
+- Check each class an arm adds against the lifted stylesheet. An arm built from classes the app already ships needs nothing more.
+- For a class that resolves to no rule, write a small option stylesheet in the page folder and link it after the lifted one, so it fills the gap without overriding a shipped rule.
+- Fill it from the stylesheet the design record's lead names, or with no such lead, from the custom properties the lifted stylesheet declares.
+- Read every token through `var()` and type no value, so the board's theme toggle still reaches the arm.
+- Expect the result to approximate the build's own utility rather than match it, and name that in the arm's cost when the difference shows.
+
 ## The frames
 
 - Generate the frames with a short script, one per round, so a shared change is one edit and a rerun.
