@@ -1,6 +1,6 @@
 ---
 title: Judge routing
-description: The design session's half of a run with a judge beside it, covering a judge named at launch or joining mid-run, each round's route, product questions, app findings, the batch review, and the close
+description: The design session's half of a run with a judge beside it, covering a judge named at launch or joining mid-run, each round's route, hold-all, product questions, app findings, the batch review, and the close
 ---
 
 # Judge routing
@@ -20,20 +20,31 @@ A talk session waiting on the operator drains no message until the operator next
 
 ## Each round
 
-Send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`.
+Open the round's row in the judge's verdict table before sending it, writing the round and this session's lean, the arm it would pick, in `Lean`, or `none` when it leans no way. A lean written after the reply reads the judge's pick back as agreement, so the batch review could never show a split.
 
-| Judge's reply | Route                                                |
-| ------------- | ---------------------------------------------------- |
-| A correction  | Redraw as named and send it back, asking nobody      |
-| `close call`  | Ask the operator, naming the judge's pick and reason |
-| `clear`       | Hold the pick for the batch review and draw the next |
+Then send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`.
+
+| Judge's reply | Route                                                                        |
+| ------------- | ---------------------------------------------------------------------------- |
+| A correction  | Redraw as named and send it back, asking nobody                              |
+| `close call`  | Ask the operator, naming the judge's pick and reason, or hold it on hold-all |
+| `clear`       | Hold the pick for the batch review and draw the next                         |
 
 Send the judge each decision the operator makes, so its next verdict reads it as precedent.
 
-- Ask a round as a close call on the judge's second correction of it, so a correction loop ends
+- Ask a round as a close call on the judge's second correction of it, so a correction loop ends, or hold it with no pick on hold-all
 - Write no `Decision (operator)` line and apply no pick for a held round, since a pick the operator has not reviewed lands as nothing
 - Fill a close call's `Operator` cell in the verdict table once the operator answers it
 - Stop waiting on a judge gone silent or ended, and ask the operator that round as `drawing.md` states
+
+## Hold-all
+
+A close call reaches the operator mid-run by default. Hold-all holds it for the batch review instead, so the operator answers every pick in one sitting.
+
+- Turn it on from a launch sentence asking to hold every close call, or from the operator's word mid-run, taking effect from the next round
+- Turn it off on the operator's word the same way, leaving every round already held where it is
+- Hold a close call with the judge's pick and reason, marked `close call`, and a second-correction round with no pick
+- Keep asking a product question and a round whose judge went silent mid-run, since neither carries a pick to hold
 
 ## A product question
 
