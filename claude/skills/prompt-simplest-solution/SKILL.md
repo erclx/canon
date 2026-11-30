@@ -4,7 +4,7 @@ description: Ask for the smallest change that fully solves the problem, without 
 argument-hint: '<optional: the problem, if not the current one>'
 disable-model-invocation: true
 metadata:
-  family: parallel
+  family: answer
 ---
 
 First list, in a few bullets, what a solution must achieve to count as done. Then give me the simplest change that meets every one of them, not the most complete one. Name what it deliberately leaves out and what would make that worth adding later.
