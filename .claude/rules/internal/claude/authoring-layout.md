@@ -35,5 +35,5 @@ paths:
 ## Before shipping
 
 - Load the `internal-shipped-reference` skill before shipping under this rule's paths.
-- Move a checked-on date to a ledger or commit, keeping its version.
+- Cite versions, never measured-on or checked-on dates, which ledgers and commits hold.
 - Run `canon gate run` on a change under `claude/`, whose Plugin boundary stage fails a shipped file resolving under `internal/`.
