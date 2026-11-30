@@ -26,7 +26,7 @@ The pinned CLI's `open` takes no width or viewport option, so a width is two cal
 
 A tap, a swipe, or a hover at a phone width needs a second session, `canon browser -s=<session>-mobile open <address> --mobile`, since a resized desktop session keeps hover on and refuses a tap. Every call needing touch goes through that session, shortened here to `pw-mobile`, and never through `pw`.
 
-- The mobile session opens at 360 wide, measured on `2026-11-08`, so any other width runs `pw-mobile resize <width> 900` before its first read
+- The pinned CLI opens the mobile session at 360 wide, so any other width runs `pw-mobile resize <width> 900` before its first read
 - Read `pw-mobile --raw eval "matchMedia('(hover: hover)').matches"` first and quote it, since a run that never saw it false proves nothing about a hover query
 - Tap through `pw-mobile run-code` with `page.touchscreen.tap(<x>, <y>)` at the center `getBoundingClientRect()` gives, and swipe with `pw-mobile swipe <x> <y> <dy>`, a positive `<dy>` scrolling down
 - Take a frame through `pw-mobile screenshot`, and close the session with `pw-mobile close` once its work lands

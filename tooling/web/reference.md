@@ -40,7 +40,7 @@ Each app stack names its own stylesheet and template. An Astro site keeps its ow
 | `vite-react` | `src/index.css`       | `vite`   | `tsconfig.json`, `vite.config.ts` |
 | `nextjs`     | `src/app/globals.css` | `next`   | `tsconfig.json`                   |
 
-Run it from the project root, checked against shadcn `4.23.0` on 2026-11-22.
+Run it from the project root, checked against shadcn `4.23.0`.
 
 1. Copy the stylesheet aside, so anything init drops can be reapplied.
 2. Confirm the stylesheet imports `tailwindcss` and the `@/*` alias sits in every file the table names. Without the import, init stops on `No Tailwind CSS configuration found`.
