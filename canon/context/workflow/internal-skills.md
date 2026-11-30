@@ -13,7 +13,7 @@ Owns the Claude surfaces that never leave this repository, being the `internal-*
 
 ### `.claude/skills/`
 
-Holds the `internal-*` skills, each loaded before editing one toolkit domain, and the `prompt-*` saved prompts, user-only skills holding one ask and no steps in the shape `claude/skills/write-skill/references/skill-saved-prompt.md` sets. None installs into a target.
+Holds the `internal-*` skills, each loaded before editing one toolkit domain, and `prompt-triage-feedback`, a saved prompt holding one user-only ask in the shape `claude/skills/write-skill/references/skill-saved-prompt.md` sets. None installs into a target.
 
 - Every skill carries a `REQUIREMENT.md`, so the corpus can be read for whether a skill should exist at all
 - `governance/rules/claude/skill.md` gates edits to `SKILL.md` and `REQUIREMENT.md` in both corpora

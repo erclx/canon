@@ -3,6 +3,8 @@ name: prompt-design-session
 description: Ask the orchestrator for a design talk session, an app drive or a sketch round, with a judge
 argument-hint: <app, release, or feature, and what to look at>
 disable-model-invocation: true
+metadata:
+  family: parallel
 ---
 
 Launch a design session as a talk session, with a judge beside it. It's about: $ARGUMENTS
