@@ -95,7 +95,15 @@ export function readUiPassHead(body: string): string | undefined {
  * `## Testing`, which is created ahead of `## For the reviewer` when absent.
  */
 export function writeUiPassLine(body: string, summary: UiPassSummary): string {
-  const line = uiPassLine(summary)
+  return placeUiPassLine(body, uiPassLine(summary))
+}
+
+/**
+ * Puts a UI pass line already written in a body, in the place
+ * `writeUiPassLine` states, so a body carried from the live one keeps the
+ * line where a tick would have put it.
+ */
+export function placeUiPassLine(body: string, line: string): string {
   const lines = body.split('\n')
 
   const marked = lines.findIndex((row) => row.includes(UI_PASS_MARKER))
