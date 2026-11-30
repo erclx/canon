@@ -36,6 +36,7 @@ A box written to the drivable format reads:
 - **Route.** A path goes through `pw goto <rung><path>`, the rung before the access join. A control name, or "from the page the app opens on", is reached by clicking from the opened address.
 - **Width.** `pw resize <width> 900` before acting. A box naming no width is driven at 1280, the desktop width of the set the board draws and the harness commits.
 - **Verb.** The action the driver performs: `click`, `fill`, `press`, `hover`, a resize, or the real input `## A box that moves` sets for a wheel, a key, a tap, or a hover at a phone width.
+  - Read `${CLAUDE_SKILL_DIR}/references/click-through.md` before the first box, for the width, hover, element-finding, and address traps every verb meets
   - An `eval` of `scrollIntoView` brings a target into view before another verb acts, and never stands as the scroll a box checks.
 - **`(taste)`.** The result is a judgment of look or feel. Capture, never judge.
 - **`(local only)`.** The state needs something a hosted preview cannot reach. On a hosted address the box is not driven, naming the marker as the reason.
@@ -66,13 +67,7 @@ A box naming a key sends it through `pw press <key>`, such as `ArrowDown` or `Pa
 
 ### Touch and hover
 
-A box naming a tap, a swipe, or a hover at a phone width opens a second session, `canon browser -s=<project>-<number>-mobile open <address> --mobile`, since a resized desktop session keeps hover on and refuses a tap. Every call for such a box goes through that session, shortened here to `pw-mobile`, and never through `pw`.
-
-- The mobile session opens at 360 wide, measured on `2026-11-08`, so a box naming another width runs `pw-mobile resize <width> 900` before its first read, as `## Reading a line` does for desktop
-- Read `pw-mobile --raw eval "matchMedia('(hover: hover)').matches"` first and quote it, since a pass that never saw it false proves nothing about a hover query
-- Tap through `pw-mobile run-code` with `page.touchscreen.tap(<x>, <y>)` at the center `getBoundingClientRect()` gives, and swipe with `pw-mobile swipe <x> <y> <dy>`, a positive `<dy>` scrolling down
-- Take the box's frame through `pw-mobile screenshot`, and close the session with `pw-mobile close` once its boxes land
-- A phone-width box naming no touch or hover stays a resize of the desktop session, with no second session
+A box naming a tap, a swipe, or a hover at a phone width drives through the second session `## Touch and hover` in click-through.md opens, named `<project>-<number>-mobile`. Its frame comes from that session too, and the session closes once its boxes land.
 
 ## Calls and frames per box
 
@@ -96,7 +91,7 @@ pw run-code "async page => { const [d] = await Promise.all([page.waitForEvent('d
 
 ## Finding the element
 
-`open`, `goto`, and every action print a snapshot path under `.playwright-cli/`. Search that file for the target's role or text and take its ref, or click by a role locator such as `"getByRole('link', { name: 'Pricing' })"`. Never print a snapshot whole, since a full page costs tens of thousands of bytes the verdict never needs.
+Find a box's target the way `## Finding the element` in click-through.md states, including the hidden duplicate and the stale ref. A target the snapshot does not hold leaves the box not driven, as the verdicts below state.
 
 ## Reading the result
 
