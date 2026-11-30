@@ -67,6 +67,8 @@ Send each finding as one line, numbered in the order found:
 - Re-check every open finding when the design session reports a redeploy, replying `<n>: fixed`, `<n>: still open`, or `<n>: changed` with what changed
 - Capture a board frame through `frameboard capture <page>/<frame>`, and the live app through the browser tool the launch names
 
+Read `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` before driving the app through `canon browser`, for the width, hover, element-finding, and address traps a click-through meets.
+
 The design session reproduces each finding before it logs one, so a finding this session sends is a report and never yet a finding of the run.
 
 ## Where the session stands
