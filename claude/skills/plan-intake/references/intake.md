@@ -141,7 +141,7 @@ An item whose claim is a defect may carry one run of its repro, and the run is w
 - **Suggested:** the pick in one sentence, then the reason and the main tradeoff in one or two
 - **Overlaps:** the live board task that already owns this item
 - **Decided:** evidence/drive-log.md, finding <nn>, only where the operator's decision in this folder's drive log is the Fix
-- **Drawn:** `evidence/<surface>/<nn>-options.png`, only where the Fix or Worth it line names a rendered-surface file
+- **Drawn:** `evidence/<surface>/<cluster nn>-<item n>-<topic>.png`, only where the Fix or Worth it line names a rendered-surface file
 - **You:**
 ```
 

@@ -24,7 +24,7 @@ A page is what the operator opens, so its name and its place in the order say wh
 | A drive           | `00-current`, one `<nn>-<section>` page per topic and `<nn>-<section>-2` past the height limit, then `00-next` |
 | A track's pick    | The question's `q<n>-<topic>` page, then `q<n>-<topic>-2` and on                                               |
 
-Every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<n>-<topic>` page, as `from-finding.md` beside this file states.
+Every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
 
 A drive numbers and orders its pages by the findings they serve.
 

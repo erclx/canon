@@ -43,7 +43,8 @@ A refusal that ends the board ends the drawing on it rather than the pass. Repor
 
 Read `drawing.md` beside `board.md` before the first frame, for the widths, layout, frame names, and heights. It states pages for a pick and a drive only, so this file fixes the intake's.
 
-- Draw one page per item, named `<n>-<topic>` after the item's number and a short topic, and delete the empty page `project add` leaves once the first page holds a frame
+- Draw one page per item, named `<cluster nn>-<item n>-<topic>`, such as `04-2-new-folder`, since each cluster file numbers its items from 1 and the item number alone repeats
+- Delete the empty page `project add` leaves once the first page holds a frame
 - Name an option frame as a drive's option, `<topic>-<arm>-<px>`
 - Never draw `00-current` or `00-next` in the pass itself. A later `design-pick` round on an item adds both, per `from-finding.md`.
 
@@ -59,5 +60,6 @@ The pass writes into its own project alone. It never writes a frame into a stand
 
 The operator can edit or delete frames after the pass, so an item citing the board alone loses its evidence then.
 
-1. Capture the page with `frameboard capture --page <page> --composite --out <scratch>`, and copy the image to `evidence/<surface>/<nn>-<topic>.png`, per `### The evidence folder` in `intake.md`.
-2. Cite that copy from the item, never a board address alone.
+1. Capture the page with `frameboard capture --page <page> --composite --out <scratch>`.
+2. Copy the image to `evidence/<surface>/<cluster nn>-<item n>-<topic>.png`, the page's own stem, per `### The evidence folder` in `intake.md`.
+3. Cite that copy from the item, never a board address alone.
