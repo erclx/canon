@@ -14,6 +14,7 @@ Format an issue from session context following the issue standard, then file it 
 Read these in parallel:
 
 - `${CLAUDE_SKILL_DIR}/references/issue.md`: issue title, labels, body sections, and banned phrases
+- `${CLAUDE_SKILL_DIR}/../git-commit/references/commit.md`: the scope vocabulary a bug or task title borrows
 - `${CLAUDE_SKILL_DIR}/../markdown-craft/references/markdown.md`: punctuation and formatting for all generated text
 - The `write-human` skill: voice, rhythm, and sentence construction for all generated text
 
@@ -21,6 +22,7 @@ Then gather repo context in parallel:
 
 - `git remote get-url origin 2>/dev/null || echo "NO_REMOTE"`
 - `gh auth status >/dev/null 2>&1 && echo "AUTHED" || echo "NO_AUTH"`
+- `git log --format=%s -50 2>/dev/null`, for the scopes the project's commits already carry
 
 ## Guards
 
@@ -62,7 +64,7 @@ rm -rf .canon/tmp/issue
 
 Output the preview first.
 
-- **Title:** `<type>: <subject>`
+- **Title:** `<type>(<scope>): <subject>`
 - **Label:** <bug or enhancement>
 - **Analysis:** <one line on what the issue captures>
 
@@ -84,7 +86,7 @@ mkdir -p .canon/tmp/issue
 cat <<'BODY' > .canon/tmp/issue/body.md
 <body following the issue.md sections>
 BODY
-gh issue create --title "<type>: <subject>" --label <bug or enhancement> --body-file .canon/tmp/issue/body.md
+gh issue create --title "<type>(<scope>): <subject>" --label <bug or enhancement> --body-file .canon/tmp/issue/body.md
 rm -rf .canon/tmp/issue
 ```
 
