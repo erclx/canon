@@ -12,7 +12,8 @@
       "Bash(canon pr drive-copy:*)",
       "Bash(canon pr frames:*)",
       "Bash(canon pr tick:*)",
-      "Bash(canon pr lift:*)"
+      "Bash(canon pr lift:*)",
+      "Bash(canon pr body:*)"
     ],
     "deny": [
       "Agent",
