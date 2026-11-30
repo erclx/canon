@@ -62,13 +62,15 @@ Steps 1 to 3 run only when the tree is dirty. A clean tree carrying unpushed com
 6. Check for existing review comments: `gh api 'repos/{owner}/{repo}/pulls/<number>/comments' --jq 'length'`.
 7. Sync the body and title on every invocation, before the routing below decides on the reply.
    - Read the live title and body with `gh api repos/{owner}/{repo}/pulls/<number> --jq '{html_url, title, body}'`
-   - Update the body with `gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@<file> --silent` when the new commit changes scope, writing the new body to `<file>` first
+   - Update the body with `canon pr body <number> --file <file> --json` when the new commit changes scope, writing the new body to `<file>` first, and branch on the record's `reason` rather than the exit
+     - `patched` and `unchanged` mean the body is synced
+     - On `marker-edited` or `scan-failed`, fix `<file>` as the record's `markers` or `hits` name and run the verb again
    - Link its Key changes paths first with `canon pr key-changes <number> --link --body <file> --base origin/<default>`, and send that output, or `<file>` on a refusal
    - Update the title with `gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -f title="<title>" --silent` when the scope shifted enough to make it inaccurate
    - A fix commit answering a review changes what shipped exactly as much as an ordinary followup does, so the sync cannot wait on the invocation or the comment count below.
    - Judge a body a person edited by hand against the tree like any other, since a hand-edit the fix commit made stale is the drift this sync closes.
-   - Carry a `UI pass` line marked `<!-- pr-ui-pass -->` into any rewritten body unchanged, since `canon pr tick` owns it and a dropped marker defeats the reset on a new head.
-   - Carry a `Fan-in members:` line into any rewritten body unchanged, since the post-merge hook reads it to delete the members and a dropped line deletes nothing and says nothing.
+   - Leave the `<!-- pr-ui-pass -->` line and the `Fan-in members:` line out of `<file>`, or copy them unchanged, since `canon pr body` carries both and refuses an edit to either
+   - On a binary reporting `unknown command 'body'`, copy both lines into `<file>` unchanged by hand and send it with `gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@<file> --silent`
 8. Route on the invocation and the comment count for the reply alone.
    - When invoked with `reply-owned`, skip this step: the caller posts its own reply.
    - Otherwise, if the count is above zero, the followup addresses review feedback, so post the summary below.

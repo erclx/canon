@@ -94,6 +94,7 @@ The seed wires each script under `.claude/hooks/` to one event.
 A dispatched UI reviewer stopped on a permission prompt mid-pass, so the seed's allow list names the canon verbs a pass runs. An allow rule resolves before auto mode's classifier, so each entry is as narrow as a pass needs.
 
 - `Bash(canon drive:*)` and `canon pr` by subcommand, being `head`, `checks`, `evidence`, `local`, `drive-copy`, `frames`, `tick`, and `lift`
+- `Bash(canon pr body:*)`, a worker's body sync, which carries the UI pass line `tick` writes from the live body
 - No `canon pr` wildcard, since it would also approve `close`, which deletes a branch, and `preview`, which deploys
 - No `canon browser` entry in any form, since its session flag sits before the subcommand and a rule allowing a screenshot also allows `run-code` and `eval`
 - No `rm`, `cp`, or `mkdir` entry. A pass folder sits at an absolute main-root path no seeded rule can name.

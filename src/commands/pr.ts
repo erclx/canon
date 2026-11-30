@@ -12,6 +12,7 @@ import { registerLocal } from '@/commands/pr/local'
 import { registerTick } from '@/commands/pr/tick'
 import { registerDriveCopy } from '@/commands/pr/drive-copy'
 import { registerFrames } from '@/commands/pr/frames'
+import { registerBody } from '@/commands/pr/body'
 
 export function register(program: Command): void {
   const pr = program
@@ -44,4 +45,6 @@ export function register(program: Command): void {
   registerDriveCopy(pr)
 
   registerFrames(pr)
+
+  registerBody(pr)
 }

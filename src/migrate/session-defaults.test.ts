@@ -462,6 +462,12 @@ describe('planSessionDefaults for the UI pass entries', () => {
     expect(UI_PASS_DENIED.some((rule) => ruleMatches(rule, command))).toBe(true)
   })
 
+  it('should allow the body sync a worker runs', () => {
+    const sync = 'canon pr body 12 --file .canon/tmp/pr/body.md --json'
+
+    expect(UI_PASS_ALLOWED.some((rule) => ruleMatches(rule, sync))).toBe(true)
+  })
+
   it('should leave the frames forms a pass runs to the allow', () => {
     const add = 'canon pr frames 12 --add shot.png --box 3 --json'
 
@@ -784,7 +790,7 @@ describe('applySessionDefaults', () => {
     await applySessionDefaults(read)
 
     expect(await readTargetSettings(dir)).toBe(
-      '{\n    "model": "opus",\n    "permissions": {\n        "deny": [\n            "Agent",\n            "Task",\n            "Bash(gh pr merge:*)",\n            "Bash(gh api *pulls/*/merge*)",\n            "Bash(canon browser *install-browser*)",\n            "Bash(canon pr frames *--drop*)",\n            "Bash(canon pr frames *--prune*)"\n        ],\n        "allow": [\n            "Bash(git push --force-with-lease)",\n            "Bash(git push --force-with-lease origin HEAD)",\n            "Bash(canon drive:*)",\n            "Bash(canon pr head:*)",\n            "Bash(canon pr checks:*)",\n            "Bash(canon pr evidence:*)",\n            "Bash(canon pr local:*)",\n            "Bash(canon pr drive-copy:*)",\n            "Bash(canon pr frames:*)",\n            "Bash(canon pr tick:*)",\n            "Bash(canon pr lift:*)"\n        ]\n    },\n    "autoMemoryEnabled": false\n}\n',
+      '{\n    "model": "opus",\n    "permissions": {\n        "deny": [\n            "Agent",\n            "Task",\n            "Bash(gh pr merge:*)",\n            "Bash(gh api *pulls/*/merge*)",\n            "Bash(canon browser *install-browser*)",\n            "Bash(canon pr frames *--drop*)",\n            "Bash(canon pr frames *--prune*)"\n        ],\n        "allow": [\n            "Bash(git push --force-with-lease)",\n            "Bash(git push --force-with-lease origin HEAD)",\n            "Bash(canon drive:*)",\n            "Bash(canon pr head:*)",\n            "Bash(canon pr checks:*)",\n            "Bash(canon pr evidence:*)",\n            "Bash(canon pr local:*)",\n            "Bash(canon pr drive-copy:*)",\n            "Bash(canon pr frames:*)",\n            "Bash(canon pr tick:*)",\n            "Bash(canon pr lift:*)",\n            "Bash(canon pr body:*)"\n        ]\n    },\n    "autoMemoryEnabled": false\n}\n',
     )
   })
 
