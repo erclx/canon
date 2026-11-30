@@ -22,11 +22,14 @@ These skills serve a request rather than a moment. With the [skill map](skill-ma
 
 ## Answer a question at any point
 
-| Skill                       | When to use                                           |
-| --------------------------- | ----------------------------------------------------- |
-| `canon:canon-cli`           | To pick a `canon` verb, or learn which can lose edits |
-| `canon:youtube-transcripts` | A video transcript wanted as context                  |
-| `canon:teach-craft`         | To teach a subject so it sticks                       |
-| `canon:operator-walk`       | To walk the operator through steps done by hand       |
-| `canon:markdown-craft`      | Before a substantial markdown edit                    |
-| `canon:write-human`         | Before drafting or revising prose                     |
+| Skill                               | When to use                                            |
+| ----------------------------------- | ------------------------------------------------------ |
+| `canon:canon-cli`                   | To pick a `canon` verb, or learn which can lose edits  |
+| `canon:youtube-transcripts`         | A video transcript wanted as context                   |
+| `canon:teach-craft`                 | To teach a subject so it sticks                        |
+| `canon:operator-walk`               | To walk the operator through steps done by hand        |
+| `canon:markdown-craft`              | Before a substantial markdown edit                     |
+| `canon:write-human`                 | Before drafting or revising prose                      |
+| `canon:prompt-keep-warm`            | To hold a session's prompt cache warm until a set time |
+| `canon:prompt-restate-in-own-words` | To have the agent restate the ask before it acts       |
+| `canon:prompt-simplest-solution`    | To ask for the smallest change that fully solves it    |

@@ -34,6 +34,7 @@ Does not govern:
 
 - **`skill-requirement.md`**: what a `REQUIREMENT.md` must answer, its sections, and its template
 - **`skill-practice.md`**: a practice skill's closing sections and ledger
+- **`skill-saved-prompt.md`**: the flag, argument slot, and body of a saved prompt
 - **`skill-paths.md`**: which root a path in a body resolves against, and how a body cites another skill's reference
 - **`skill-reference.md`**: the jurisdiction, success criterion, and rule phrasing of a reference setting one artifact's shape
 - **`rule.md`**: path-scoped coding rules, which load on a file match rather than on a request match
@@ -68,6 +69,7 @@ Pick the type before writing. It decides the body shape.
 - Reference: conventions, patterns, and domain knowledge Claude applies inline. The body is rule bullets grouped by concern.
 - Task: step-by-step workflows Claude executes as actions. The body is numbered steps plus the rules constraining them.
 - Practice: judgment a session may skip, shaped by `skill-practice.md`.
+- Saved prompt: an ask the user types by name, run by slash command alone. The body is the prompt itself, shaped by `skill-saved-prompt.md`.
 
 A task skill takes the template below. A reference skill takes the same frontmatter and replaces `## Steps` and `## Rules` with one H2 per concern group, each holding constraint bullets.
 

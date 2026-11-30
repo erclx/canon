@@ -78,6 +78,31 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'Get the orchestrator to start a design talk session on this feature, with a judge picking beside it.',
+    expect: 'prompt-design-session',
+  },
+  {
+    prompt:
+      'Have the orchestrator send a planner through our open GitHub issues with me, planning the ones I promote.',
+    expect: 'prompt-triage-issues',
+  },
+  {
+    prompt:
+      'Ping this session every hour so its prompt cache stays warm until I am back this evening.',
+    expect: 'prompt-keep-warm',
+  },
+  {
+    prompt:
+      'Before you touch anything, tell me in your own words what you think I am asking for, and wait.',
+    expect: 'prompt-restate-in-own-words',
+  },
+  {
+    prompt:
+      'Give me the smallest change that fully solves this, not the most complete one, and say what it leaves out.',
+    expect: 'prompt-simplest-solution',
+  },
+  {
+    prompt:
       'Open the preview for that pull request and click through each box on its visual checklist, then post what happened.',
     expect: 'review-ui',
   },

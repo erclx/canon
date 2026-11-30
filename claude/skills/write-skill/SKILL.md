@@ -28,6 +28,7 @@ Read these in the same pass:
 
 - `${CLAUDE_SKILL_DIR}/references/skill-reference.md`, when the skill carries a reference setting the shape of one artifact: its scope, success criterion, frontmatter, and rule phrasing
 - `${CLAUDE_SKILL_DIR}/references/skill-practice.md`, when the skill carries engineering practice: the closing sections a practice skill owes and the anatomy behind them
+- `${CLAUDE_SKILL_DIR}/references/skill-saved-prompt.md`, when the skill is a saved prompt the user types by name: the user-only flag, the argument slot, and a body holding the ask and no steps
 
 ## Guards
 
@@ -38,6 +39,7 @@ Read these in the same pass:
 1. Answer three questions in writing before drafting anything.
    - Does a rule, a verb, or an existing skill already reach this moment? A folder that only wraps something already reachable duplicates it rather than adding to the catalog.
    - Does the body carry a procedure a session would get wrong from first principles? A one-line wrapper around a single command needs no skill.
+   - A saved prompt carries wording rather than procedure, so answer the second question by the test in `${CLAUDE_SKILL_DIR}/references/skill-saved-prompt.md` instead.
    - Will anything invoke it other than the author typing its name? Carry this into the drafted `REQUIREMENT.md`'s `Must not` section as a review criterion, since nothing answers it before the run.
    - Tell the user and stop when the first answer is yes or the second is no. A non-interactive run stops on both too, reporting which question failed and writing no folder.
 2. Draft the full `SKILL.md` from the user's description, stating the current rule alone. An incident and the date it happened stay in git, never in the body, a reference, or the requirement.
