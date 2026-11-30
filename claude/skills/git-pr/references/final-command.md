@@ -16,6 +16,7 @@ Labels apply after either path converges, against a pull request that already ex
 - The body is `.canon/tmp/pr/body.md`, which the skill body's pre-publish scan already wrote, and nothing here writes it again
 - Key changes paths are linked to their diff by `canon pr key-changes <number> --link`, which needs the number, so a first create sends the body unlinked and a second write sends the linked one
 - The linked copy is `.canon/tmp/pr/linked.md`. A run where the verb refuses sends `body.md` as written, since an unlinked path loses nothing.
+- An update sends the title alone over REST and the body through `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body, falling back to a plain PATCH on a binary lacking the verb
 - A harness can append a session link to the live pull request after that scan, so the command reads the live body back and scans it with the same verb
 - On a hit it deletes every line carrying the link and writes the body back, deleting rather than rewriting for the reason the scan's finding states
 
@@ -61,7 +62,11 @@ pr_number=$(gh api "repos/{owner}/{repo}/pulls?head=$owner:$head_branch&base=$ba
 if [ -n "$pr_number" ]; then
   assert_own_pr "$pr_number"
   link_body "$pr_number"
-  pr_url=$(gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -f title="<title>" -F body=@"$body_file" --jq .html_url) || exit 1
+  pr_url=$(gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -f title="<title>" --jq .html_url) || exit 1
+  canon pr body "$pr_number" --file "$body_file" 2>.canon/tmp/pr/body-err.txt || {
+    grep -qF "unknown command 'body'" .canon/tmp/pr/body-err.txt || { cat .canon/tmp/pr/body-err.txt >&2; exit 1; }
+    gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@"$body_file" --silent || exit 1
+  }
 else
   if [ "$pr_draft" = true ]; then
     pr_url=$(create_pr -F draft=true) || {
@@ -120,7 +125,7 @@ else
 $(printf '%s\n' "$pr_labels" | tr ',' '\n')
 EOF
 fi
-rm -rf .canon/tmp/pr/body .canon/tmp/pr/live.md .canon/tmp/pr/clean.md
+rm -rf .canon/tmp/pr/body .canon/tmp/pr/live.md .canon/tmp/pr/clean.md .canon/tmp/pr/body-err.txt
 printf 'number=%s\nurl=%s\nhead=%s\nopened=%s\nowed=%s\nmissingOnRemote=%s\nuncovered=%s\n' "$pr_number" "$pr_url" "$head_branch" "$opened" "$owed" "$missing" "$uncovered"
 ```
 
