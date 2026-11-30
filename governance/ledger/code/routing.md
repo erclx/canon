@@ -27,10 +27,10 @@ The rule is a core rule, so every row is a house choice rather than a citation. 
 
 ## Outside facts
 
-| Bullet                                  | Source                                                                                                                                                                                                                                           | Read       |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| Fetch current docs for an outside fact  | House choice: recall of a library API or a vendor's console goes stale, and a walk built on remembered console steps lost about 15 operator turns to three stale ones. Widened on 2026-11-30 from library calls alone, and it beat a second rule | 2026-11-30 |
-| Groundwork for what the docs leave open | House choice: a behavior the vendor's docs leave open is settled only by a trial, so it goes to a measured groundwork track rather than recall. Added on 2026-11-30 with the widened floor                                                       | 2026-11-30 |
+| Bullet                                  | Source                                                                                                                                                                                                                                                                         | Read       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Fetch current docs for an outside fact  | House choice: recall of a library API or a vendor's console goes stale, and a walk built on remembered console steps lost about 15 operator turns to three stale ones. Widened on 2026-11-30 from library calls alone to what a session writes down, and it beat a second rule | 2026-11-30 |
+| Groundwork for what the docs leave open | House choice: a behavior the vendor's docs leave open is settled only by a trial, so it is named rather than guessed and goes to groundwork only before a plan commits to it. Added on 2026-11-30                                                                              | 2026-11-30 |
 
 ## Declined
 
