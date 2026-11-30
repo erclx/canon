@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.139.0](https://github.com/erclx/canon/compare/v5.138.0...v5.139.0) (2026-11-30)
+
+
+### Features
+
+* **gate:** report a measured-on or checked-on date in shipped bodies ([#3686](https://github.com/erclx/canon/issues/3686)) ([741ceb5](https://github.com/erclx/canon/commit/741ceb56819d460f70418e80f4b3177e1959a206))
+* **intake:** name each board page by its cluster and item number ([#3690](https://github.com/erclx/canon/issues/3690)) ([6999789](https://github.com/erclx/canon/commit/69997890faffe00e83453ead34613b3e0de77a7a))
+* **skills:** add saved prompts and their write-skill shape ([#3685](https://github.com/erclx/canon/issues/3685)) ([a44cbd3](https://github.com/erclx/canon/commit/a44cbd3cd40243076f3b086cebf3114b2fbabef6))
+* **skills:** scope git-issue titles and state a bug as its problem ([#3684](https://github.com/erclx/canon/issues/3684)) ([bd8a904](https://github.com/erclx/canon/commit/bd8a904ef0a91b91ce0cef311f7a81549875a619))
+
 ## [5.138.0](https://github.com/erclx/canon/compare/v5.137.0...v5.138.0) (2026-11-30)
 
 
