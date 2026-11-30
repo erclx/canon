@@ -29,6 +29,6 @@ A judge with no stated bounds also writes the decision line or redraws the frame
 ## Out of scope
 
 - Drawing a round and asking the operator, which `design-pick` and `app-drive` own
-- How a round reaches the judge and the batch review, which `drawing.md` in `design-pick` owns
+- How a round reaches the judge and the batch review, which `judge.md` in `design-pick` owns
 - Launching the judge, which `role-orchestrator` owns
 - Landing a pick, which a worker does through `design-record`

@@ -13,7 +13,7 @@ It does not draw, land a pick, or speak for the operator. The design session dra
 
 ## What this body owns
 
-This body states the role, the reads, the verdict, and the channel. `design-pick` and `app-drive` draw the rounds, and `${CLAUDE_SKILL_DIR}/../design-pick/references/drawing.md` states how a round reaches the judge and the operator, so reach neither procedure from here.
+This body states the role, the reads, the verdict, and the channel. `design-pick` and `app-drive` draw the rounds, and `${CLAUDE_SKILL_DIR}/../design-pick/references/judge.md` states how a round reaches the judge and the operator, so reach neither procedure from here.
 
 ## Read the context before any option
 
