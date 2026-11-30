@@ -28,6 +28,7 @@
 
 # A process the app needs beside launch, and the goals it serves.
 # [drive.services.assistant]
+
 # launch = "bun run assistant"
 # goals = ["Ask the assistant about a board"]
 
