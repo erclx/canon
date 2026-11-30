@@ -28,6 +28,7 @@ Read these in the same pass:
 
 - `${CLAUDE_SKILL_DIR}/references/skill-reference.md`, when the skill carries a reference setting the shape of one artifact: its scope, success criterion, frontmatter, and rule phrasing
 - `${CLAUDE_SKILL_DIR}/references/skill-practice.md`, when the skill carries engineering practice: the closing sections a practice skill owes and the anatomy behind them
+- `${CLAUDE_SKILL_DIR}/references/skill-saved-prompt.md`, when the skill is a saved prompt the user types by name: the user-only flag, the argument slot, and a body holding the ask and no steps
 
 ## Guards
 
