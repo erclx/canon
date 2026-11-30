@@ -1,6 +1,6 @@
 ---
 title: App drive config
-description: The [drive] table of canon/config/app.toml, its keys launch, data, personas, scripts, access, proposals, board-project, and board-folder, the script format, the named targets that let one table drive several apps, the app-drive.toml it replaced, and what a drive does when the table is absent
+description: The [drive] table of canon/config/app.toml, its keys launch, data, personas, scripts, access, proposals, board-project, board-folder, and services, the script format, the services check and the brief's launch limits, the named targets that let one table drive several apps, the app-drive.toml it replaced, and what a drive does when the table is absent
 ---
 
 # App drive config
@@ -58,6 +58,33 @@ Check: the frame keeps its name after a reload
 - The board's root is `.canon/board/` at the main root and never a key here, since a second root setting would let `app-drive` and `design-pick` disagree on which board they draw on
 
 `board-folder` is optional and defaults to `Drives`, so every drive's project sits in one home folder beside the others. Set it to another name to file a project's drives apart, or to an empty string to leave each drive's project loose on home. `board.md` under `design-pick`'s references states the call that files it.
+
+### Services
+
+`services` is optional, and a config naming none drives as it did and asks nothing new. Each `[drive.services.<name>]` table names a process the full app needs beside `launch`, such as an assistant or voice server, so the drive meets the gap before it builds rather than mid-drive.
+
+- Start each service from the target's `root` with its own `launch`, after the app's `launch` and before the first goal, naming it in the drive log by its table name
+- `goals` names the `## Goals` bullets a service serves, matched on the bullet's text with a bold label and a trailing period stripped, the match `drive.json` uses
+- A goal no service names is never blocked by a forbidden service, and a goal two services name is blocked when either one is
+
+Before the copy is built, read each service against the brief and the session's permissions. A service either forbids starting has every goal it names recorded in `drive.json` as `not-driven`, with a `reason` naming the service and what forbids it, and the drive skips those goals.
+
+Ask for `services` only when a goal fails for a process `launch` did not start, since most apps need none. Hand the operator that table's text at the close, the way a first drive hands over `[drive]`.
+
+### Launch limits
+
+A brief's machine limits, such as no second process, no network, or no billed call, are defaults the operator in the talk session may lift. A lift holds for this drive, so the drive carries on under it rather than relaying it to the controller and waiting.
+
+```json
+"lifts": [
+  { "limit": "start no process beside launch", "by": "operator" }
+]
+```
+
+- Record each lift once in `drive.json` as `lifts`, a field this adds to the shape `drive-record.md` states
+- `limit` quotes the brief's wording and `by` reads `operator`, since only the operator lifts a limit and a controller or planner message does not
+- A service a lifted limit had forbidden starts, and its goals are driven rather than recorded `not-driven`
+- `canon intake drive-check` ignores the field, so a drive with no lift leaves it out
 
 ## Named targets
 
