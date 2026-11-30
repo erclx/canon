@@ -23,11 +23,33 @@ Does not govern:
 
 ## Title
 
-- Format: `<type>: <subject>`
+- Format: `<type>(<scope>): <subject>` for `bug` and `task`, and `feedback: <subject>` for `feedback`
 - Type is `bug`, `task`, or `feedback`, always lowercase
-- Lowercase the first word of the subject for `bug` and `task`, which are hand-composed
-- A `feedback` subject is copied by the CLI from the report's `### Surface` field verbatim, so it carries no casing rule
 - Length: 72 characters maximum, no trailing period.
+
+### Scope
+
+A `bug` or `task` title always carries a scope, so a reader scanning the list sees which part of the project it concerns.
+
+- Take the scope from `## Scope vocabulary` in `${CLAUDE_SKILL_DIR}/../git-commit/references/commit.md`, where a scope names a component, never a file
+- Reuse a scope the project's commits already carry, read from `git log --format=%s`, before coining one
+- In a project whose commits carry no scope, name the component the defect or work lives in, as a commit scope would
+
+### Subject
+
+A subject says what the issue is about in the reader's terms, before any body is opened.
+
+- Lowercase the first word of the subject for `bug` and `task`, which are hand-composed
+- A `bug` subject states the observed problem in about ten words, never the fix, since a fix in the title reads as settled before anyone has triaged it
+- A `task` subject is imperative, naming the work to do
+- A `feedback` subject is copied by the CLI from the report's `### Surface` field verbatim, so it carries no scope or casing rule
+
+### Sources
+
+Two outside sources back the title rules above.
+
+- [Bugzilla bug writing guidelines](https://bugzilla.mozilla.org/page.cgi?id=bug-writing.html), backing the problem-first bug subject, since a summary "should explain the problem, not your suggested solution."
+- [GitHub issue forms syntax](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms), backing a fixed title prefix, which a form sets as "a default title that will be pre-populated in the issue submission form."
 
 ## Labels
 
@@ -95,12 +117,14 @@ A feedback field may run to multiple paragraphs and may hold a fenced code block
 
 ### Correct (bug)
 
-A bug states observed behavior and the fix, each in a line.
+A bug's title and summary state the observed problem, and only `## Proposed` names the fix.
 
 ```markdown
+bug(feedback): filed reports carry no feedback label
+
 ## Summary
 
-Fix the feedback CLI so it applies the `feedback` label.
+`canon feedback` files its issue without the `feedback` label, so triage misses it.
 
 ## Details
 
@@ -120,6 +144,8 @@ Pass `--label feedback` through the shared issue helper.
 A task states what to build and the reason driving it.
 
 ```markdown
+task(skills): add a git-issue skill for filing on the current repo
+
 ## Summary
 
 Add a git-issue skill so a session can file an issue on the current repo.
