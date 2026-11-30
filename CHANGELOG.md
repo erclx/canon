@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.140.0](https://github.com/erclx/canon/compare/v5.139.0...v5.140.0) (2026-11-30)
+
+
+### Features
+
+* **design-pick:** draw a rule round across its edge cases ([#3697](https://github.com/erclx/canon/issues/3697)) ([e2ddd8b](https://github.com/erclx/canon/commit/e2ddd8bb62f92bba4103272a7ea330185dbcfb25))
+* **design-pick:** mark each held pick on the board and ask by outcome ([#3691](https://github.com/erclx/canon/issues/3691)) ([06f81a1](https://github.com/erclx/canon/commit/06f81a1053d9492d15bf2f3453b66bd48bce6ad8))
+* **pr-evidence:** hold the reel camera steady on each beat ([#3696](https://github.com/erclx/canon/issues/3696)) ([a4e4ffa](https://github.com/erclx/canon/commit/a4e4ffaf2e1ddd6b7b0348d0cd8e11374028d816))
+* **pr:** add a body verb that carries the marker lines ([#3698](https://github.com/erclx/canon/issues/3698)) ([48e4652](https://github.com/erclx/canon/commit/48e465242196c5c02e836556532271d85243bb92))
+* **ui-film:** show the keys a shortcut beat presses ([#3699](https://github.com/erclx/canon/issues/3699)) ([735f918](https://github.com/erclx/canon/commit/735f918a1f704dfebaa58853278535050fff5cc7))
+
 ## [5.139.0](https://github.com/erclx/canon/compare/v5.138.0...v5.139.0) (2026-11-30)
 
 
