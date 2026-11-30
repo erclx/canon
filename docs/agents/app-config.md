@@ -23,6 +23,9 @@ Read by `app-drive`, `ui-film`, `review-ui`, and `canon intake drive-check`, to 
 | `proposals`     | string      | intake folder | Where the fallback mock goes when the copy hosts none         |
 | `board-project` | string      | `drive-<nn>`  | The board project a drive draws in, `<nn>` the intake ordinal |
 | `board-folder`  | string      | `Drives`      | The board's home folder the project files under               |
+| `services`      | tables      | none          | Each extra process the full app needs, named by its own table |
+
+A `[drive.services.<name>]` table names a process the app needs beside its `launch`, such as an assistant or voice server. Its `launch` starts that process, and its `goals` lists the `## Goals` bullets it serves, so a drive the brief bars from starting it records those goals as not driven before it builds.
 
 A second app in the same repository takes a `[drive.targets.<name>]` table holding the keys above and `root`, the folder its `launch` runs from. A key it leaves out falls back to the flat key, except `board-project`, which defaults to `<name>-<nn>`.
 
@@ -31,6 +34,10 @@ A second app in the same repository takes a `[drive.targets.<name>]` table holdi
 launch = "bun run build && bun run preview"
 personas = ["a designer laying out a board"]
 access = "/"
+
+[drive.services.assistant]
+launch = "bun run assistant"
+goals = ["Ask the assistant about a board"]
 
 [drive.targets.web]
 root = "web"
