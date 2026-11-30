@@ -26,6 +26,12 @@
 # board-project = "drive-<nn>"
 # board-folder = "Drives"
 
+# A process the app needs beside launch, and the goals it serves.
+# [drive.services.assistant]
+
+# launch = "bun run assistant"
+# goals = ["Ask the assistant about a board"]
+
 # Folders a running preview saves into, copied fresh for each review.
 # [preview]
 # writes = ["fixtures/demo"]

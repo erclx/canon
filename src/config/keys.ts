@@ -52,6 +52,7 @@ const DRIVE_KEYS: Record<string, ValueSpec> = {
   proposals: 'string',
   'board-project': 'string',
   'board-folder': 'string',
+  services: map(table({ launch: 'string', goals: 'string-list' })),
 }
 
 /**

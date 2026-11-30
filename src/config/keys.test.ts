@@ -146,6 +146,7 @@ describe('the commented starters', () => {
           const key = path.split('.').at(-1) ?? ''
           return !(
             text.includes(`[${path}]`) ||
+            text.includes(`[${path}.`) ||
             new RegExp(`^(# )?${key} = `, 'm').test(text)
           )
         })
@@ -258,6 +259,34 @@ describe('a fully uncommented starter read by every reader', () => {
       gateLength: true,
       invalid: [],
     })
+  })
+})
+
+describe('a [drive.services] table', () => {
+  const services =
+    '[drive.services.assistant]\nlaunch = "bun run assistant"\ngoals = ["Ask the assistant"]\n'
+
+  it('should pass a named service holding launch and goals', () => {
+    expect(checkConfigText(spec('app.toml'), services)).toEqual([])
+  })
+
+  it('should pass a service under a named target', () => {
+    const text = services.replace('[drive.', '[drive.targets.web.')
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([])
+  })
+
+  it.each([
+    ['launch', 'launch = ["bun"]', 'needs a string'],
+    ['goals', 'goals = "Ask the assistant"', 'needs a list of strings'],
+  ])('should report a wrong type on %s', (key, line, message) => {
+    const text = services.replace(new RegExp(`^${key} = .*$`, 'm'), line)
+
+    expect(
+      checkConfigText(spec('app.toml'), text).map((each) => each.message),
+    ).toEqual([
+      expect.stringContaining(`drive.services.assistant.${key} ${message}`),
+    ])
   })
 })
 
