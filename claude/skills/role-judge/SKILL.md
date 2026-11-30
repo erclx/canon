@@ -41,6 +41,13 @@ Mark the round `close call` whenever any of these holds:
 - The capture cuts a frame, or the difference sits below a scrolling frame's first screen, so part of the round went unseen
 - Two arms pass alike and only taste separates them
 
+### A rule round
+
+A round the design session names a rule round carries case frames named `arm-<id>-<case>-<px>`, per `${CLAUDE_SKILL_DIR}/../design-pick/references/rule-rounds.md`. Read every case frame of every arm before picking, and drop the case with the width when naming the pick.
+
+- Mark the round `close call` when an arm lacks its smallest, largest, or short case frame, naming the missing case
+- Mark it `close call` when an arm rests on a fixed pixel value no `canon/DESIGN.md` line backs, naming the value as a question for the operator
+
 ### When no arm passes
 
 Send a correction in place of a pick when every arm breaks a rule or an earlier pick, naming the arm and the change, such as `B, at full width`. The design session redraws that round and sends it again, so nothing reaches the operator before the redraw.
