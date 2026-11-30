@@ -45,7 +45,7 @@ canon feedback --list --json
 
 Branch on the record's `ok` rather than the exit, which a shell function wrapping `canon` can flatten to zero, and read its `route` beside it. `route: board` means the session stands in the toolkit's own checkout, so Step 5 files on the board. Any other value, or no `route` from an older binary, reads as `issues`, which is the target-project path.
 
-- `ok: true`. Match each surviving candidate against the `issues` by surface and by failure. A candidate a listed issue already covers becomes a follow-up on that issue's `number`, never a new report.
+- `ok: true`. Match each surviving candidate against the `issues` by surface and by failure. A candidate a listed issue covers becomes a follow-up on its `number`, unless the issue is an open digest.
 - `ok: false`. Say `The open-issue match did not run: <message>` above the shortlist, and propose every survivor as new with that stated.
 - No record, or the binary carries no `--list`. Treat it as `ok: false` with the message `canon feedback --list is not available`.
 
@@ -53,19 +53,32 @@ Read an empty `issues` array as a queue with nothing open, which is a match that
 
 ### The board arm
 
-When `route` reads `board`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included, since it still covers the candidate. A candidate an open row covers becomes a follow-up on that row, never a new one.
+When `route` reads `board`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included. A candidate an open row covers becomes a follow-up on that row, unless the row is an open digest.
 
 On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
 
+### An open digest
+
+An issue or row carrying the phrase `minor friction digest` is an open digest, which covers no candidate under test 5 in `filter.md`. A candidate matching one of its lines has now recurred, so it graduates.
+
+- Show it under `## Worth filing` as a report of its own, labeled graduated from that digest, since graduating lifts it over the floor
+- Leave the open digest as it is, adding no follow-up to it
+- A candidate matching nothing in it reads as new, so it sorts by the floor like any other
+
 ## Step 4: present the shortlist
 
-Run tests 5 and 6 on each survivor, then rank and cap per `filter.md`. Show the shortlist and the dropped list in the shape it fixes, and stop for the operator's pick. File nothing the operator did not pick.
+Run tests 5 and 6 on each survivor, then merge by surface and sort by the cost floor per `filter.md`. Show the reports, the digest, and the dropped list in the shape it fixes, and stop for the operator's pick. File nothing the operator did not pick.
 
-Label the pick question's options with the shortlist's short titles, so the operator picks by the names the list shows. The question tool takes at most four options, so a shortlist of five offers its first four and leaves the fifth to the free-text answer.
+### Asking for the picks
+
+Label the pick question's options with the reports' short titles, so the operator picks by the names the list shows. The question tool takes at most four options per question, so ask in batches of four, highest cost first, until every report has been offered.
+
+- Offer the digest last as one more pick, since it files a public issue too and goes out only on the operator's word
+- Leave a survivor out of every batch only when the operator stops the questions, and say which ones went unasked
 
 ## Step 5: file each pick
 
-File each pick by the `route` Step 3 read, one record per pick.
+File each pick by the `route` Step 3 read, one record per pick. A picked digest is one record holding every digest line, never one record per line.
 
 - `route: board`: invoke `canon:task-create` once per pick, carrying the evidence in full. Strip nothing, since the board is not public.
 - A follow-up on an open row names that row.
@@ -80,5 +93,11 @@ Each pick becomes a public issue. Strip every project path and project name from
 - A new report goes through as a new issue
 - A follow-up names its issue number, so `canon-feedback` builds the follow-up block
 - A project-only candidate the operator picks anyway goes to the project's own board through `task-create`, never to the toolkit
+
+### Filing a digest
+
+File a picked digest in the fields `filter.md` fixes under `## Digest`, so `canon feedback` or `task-create` gets a surface, an observation, and a fix for every line. File a graduated pick as a new report, carrying the open digest's number or row title as evidence that it recurred.
+
+### Reporting
 
 Report each URL `canon-feedback` returns, or each row path `task-create` writes, on its own line, and each pick refused with the reason given.

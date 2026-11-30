@@ -13,10 +13,10 @@ A session asked for candidates lists volume over value, files a repeat of an ope
 
 ## Must
 
-- Propose only a candidate passing the six fixed tests, showing every dropped one with the test that dropped it
+- Propose only a candidate passing the six fixed tests, showing every dropped one with the test that dropped it, and propose nothing when the session holds no toolkit friction
 - Match each candidate against the open feedback issues through the CLI, so a repeat becomes a follow-up, and say so when the match did not run
 - Match against the open rows `canon tasks list --json` lists too when the CLI's `route` reads `board`
-- Cap the shortlist at five, ranked by observed cost, and propose nothing when the session holds no toolkit friction
+- Sort survivors by a cost floor rather than a count, offering each one that clears it as its own report and the rest as one digest, and ask about every survivor
 - File only the operator's picks, one record each, through `canon-feedback`, or through `task-create` when the CLI's `route` reads `board`
 
 ## Must not
