@@ -65,6 +65,7 @@ Check: the frame keeps its name after a reload
 
 - Start each service from the target's `root` with its own `launch`, after the app's `launch` and before the first goal, naming it in the drive log by its table name
 - `goals` names the `## Goals` bullets a service serves, matched on the bullet's text with a bold label and a trailing period stripped, the match `drive.json` uses
+- A `goals` entry matching no `## Goals` bullet, or a service lacking `launch` or `goals`, goes to the operator at Step 1 before the build, the way a missing key does
 - A goal no service names is never blocked by a forbidden service, and a goal two services name is blocked when either one is
 
 Before the copy is built, read each service against the brief and the session's permissions. A service either forbids starting has every goal it names recorded in `drive.json` as `not-driven`, with a `reason` naming the service and what forbids it, and the drive skips those goals.
@@ -105,7 +106,7 @@ board-project = "landing-<nn>"
 A `[drive.targets.<name>]` table takes the flat keys and one more.
 
 - `root` is the folder inside the worktree the target's `launch` runs from, defaulting to the worktree root
-- A key the table leaves out falls back to the flat key of the same name, except `board-project`
+- A key the table leaves out falls back to the flat key of the same name, except `board-project` and `services`, so a target naming no service starts none
 - A table may name its own `scripts`, and one leaving the key out runs the flat list
 - A target's `board-project` defaults to `<name>-<nn>`, such as `web-<nn>`, while the flat default stays `drive-<nn>`
 - A static site with no health path reaches `canon pr local` through `page-only` under `[health]` in `canon/config/app.toml`, so a target carries no health key
