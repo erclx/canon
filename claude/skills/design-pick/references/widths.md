@@ -28,7 +28,7 @@ The fallback is the set the screenshot harness every target syncs commits as evi
 
 A `--widths` linked width draws no device, so each class takes its own frame, added with its own `--device on`. See `${CLAUDE_SKILL_DIR}/references/drawing.md` for the add.
 
-One width per class keeps the round's frame count at most three times its arms. A width between two classes rarely changes a pick, and drawing it grows the board and the composite for no new answer.
+One width per class keeps the round's width frames at most three times its arms, and a rule round adds three case frames per arm, per `rule-rounds.md` beside this file. A width between two classes rarely changes a pick, and drawing it grows the board and the composite for no new answer.
 
 ### Where the fallback comes from
 

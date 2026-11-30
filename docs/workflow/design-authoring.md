@@ -16,6 +16,7 @@ A project declaring fewer classes under `[device-classes]` in `canon/config/app.
 
 - A record still carrying the earlier `Device classes:` line fails the gate's Device classes stage until those classes move into `default` with a `why` and the line goes.
 - A pick that scrolls sideways at any of those widths, or at 320, is held until it reflows.
+- A round deciding a rule many surfaces follow, such as where every dialog rests, also draws each arm at its smallest case, its largest case, and a short window at the widest width.
 - Before drafting, a round reuses the board's `references` page or runs `canon:design-gather` to fill one, with the sites you name or bare.
 - That page holds section shots at each width, a filmed scroll, and a few hovers, each frame naming its source. Each arm names the frame it draws on and takes structure alone.
 

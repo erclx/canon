@@ -113,6 +113,7 @@ A frame's name carries its width in pixels, so a reader finds the phone frame by
 | Frame                     | Name                     |
 | ------------------------- | ------------------------ |
 | A pick round's arm        | `arm-<id>-<px>`          |
+| A rule round's case frame | `arm-<id>-<case>-<px>`   |
 | A pick's winner           | `<slug>-next-<px>`       |
 | A drive's shipped section | `<section>-current-<px>` |
 | A drive's section, picked | `<section>-next-<px>`    |
@@ -128,7 +129,7 @@ The parts of a drive's names come from the drive itself.
 - `<nn>` on a caption is the number of the finding or item its round asks, with `-<k>` added from the second round on one finding, so every caption on a page keeps a name of its own
 - Write the label drawn inside a frame from the frame's name when the frame is written, and rewrite it in the same step as any `frame rename`, since the label is content the rename leaves alone
 
-`design-pick` reads its selection on `arm-<id>-<px>`, so a pick round keeps that form on every page but a joined one, where it takes the option's name above.
+`design-pick` reads its selection on the `arm-<id>` lead, `arm-<id>-<px>` and a rule round's case frames alike, so a pick round keeps that form on every page but a joined one, where it takes the option's name above.
 
 ## Heights
 
@@ -145,7 +146,7 @@ A composite capture draws a scrolling frame at its first screen. An arm whose di
 
 Ask one finding or one round per question, never several picks batched into one prompt. A question naming frames on three pages sends the operator hunting. A run with a judge sends each round to it first and closes on one batch review of the picks it held, as `judge.md` beside this file states.
 
-1. Run `frameboard show <page>/<frame>...` on the frames under decision, every width of each, so the open board marks them.
+1. Run `frameboard show <page>/<frame>...` on the frames under decision, every width and case frame of each, so the open board marks them.
 2. Put the page address `show` returned in the turn's text and again in the question, with the frames it marks.
 3. Name in each option the frame it stands for, such as `craft-pill-row-1280`.
 
