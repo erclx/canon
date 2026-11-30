@@ -55,6 +55,8 @@ Read an empty `issues` array as a queue with nothing open, which is a match that
 
 When `route` reads `board`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included. A candidate an open row covers becomes a follow-up on that row, unless the row is an open digest.
 
+On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
+
 ### An open digest
 
 An issue or row carrying the phrase `minor friction digest` is an open digest, which covers no candidate under test 5 in `filter.md`. A candidate matching one of its lines has now recurred, so it graduates.
@@ -62,8 +64,6 @@ An issue or row carrying the phrase `minor friction digest` is an open digest, w
 - Show it under `## Worth filing` as a report of its own, labeled graduated from that digest, since graduating lifts it over the floor
 - Leave the open digest as it is, adding no follow-up to it
 - A candidate matching nothing in it reads as new, so it sorts by the floor like any other
-
-On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
 
 ## Step 4: present the shortlist
 
