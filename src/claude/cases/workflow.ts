@@ -83,6 +83,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'Have the orchestrator send a planner through our open GitHub issues with me, planning the ones I promote.',
+    expect: 'prompt-triage-issues',
+  },
+  {
+    prompt:
       'Ping this session every hour so its prompt cache stays warm until I am back this evening.',
     expect: 'prompt-keep-warm',
   },

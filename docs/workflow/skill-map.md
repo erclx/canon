@@ -104,6 +104,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:session-compact`             | Before a compaction, to write a handoff                        |
 | `canon:session-map`                 | When an orchestrating session closes                           |
 | `canon:prompt-design-session`       | To ask the orchestrator for a design session with a judge      |
+| `canon:prompt-triage-issues`        | To ask the orchestrator for a planner on open issues           |
 | `canon:prompt-keep-warm`            | To hold a session's prompt cache warm until a set time         |
 | `canon:prompt-restate-in-own-words` | To have the agent restate the ask before it acts               |
 | `canon:prompt-simplest-solution`    | To ask for the smallest change that fully solves it            |
