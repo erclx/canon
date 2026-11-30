@@ -117,11 +117,13 @@ A feedback field may run to multiple paragraphs and may hold a fenced code block
 
 ### Correct (bug)
 
-A bug's title and summary state the observed problem, and only `## Proposed` names the fix.
+A bug's title and summary state the observed problem, and only `## Proposed` names the fix. The title goes to `--title` and stays out of the body file.
+
+```plaintext
+bug(cli): filed reports carry no feedback label
+```
 
 ```markdown
-bug(feedback): filed reports carry no feedback label
-
 ## Summary
 
 `canon feedback` files its issue without the `feedback` label, so triage misses it.
@@ -141,11 +143,13 @@ Pass `--label feedback` through the shared issue helper.
 
 ### Correct (task)
 
-A task states what to build and the reason driving it.
+A task states what to build and the reason driving it, with its title outside the body as in the bug example.
+
+```plaintext
+task(skills): add a git-issue skill for filing on the current repo
+```
 
 ```markdown
-task(skills): add a git-issue skill for filing on the current repo
-
 ## Summary
 
 Add a git-issue skill so a session can file an issue on the current repo.
