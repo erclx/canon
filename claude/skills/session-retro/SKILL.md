@@ -59,13 +59,18 @@ On a refusal such as `no-board`, say `The open-row match did not run: <reason>` 
 
 ## Step 4: present the shortlist
 
-Run tests 5 and 6 on each survivor, then rank and cap per `filter.md`. Show the shortlist and the dropped list in the shape it fixes, and stop for the operator's pick. File nothing the operator did not pick.
+Run tests 5 and 6 on each survivor, then merge by surface and sort by the cost floor per `filter.md`. Show the reports, the digest, and the dropped list in the shape it fixes, and stop for the operator's pick. File nothing the operator did not pick.
 
-Label the pick question's options with the shortlist's short titles, so the operator picks by the names the list shows. The question tool takes at most four options, so a shortlist of five offers its first four and leaves the fifth to the free-text answer.
+### Asking for the picks
+
+Label the pick question's options with the reports' short titles, so the operator picks by the names the list shows. The question tool takes at most four options per question, so ask in batches of four, highest cost first, until every report has been offered.
+
+- Offer the digest last as one more pick, since it files a public issue too and goes out only on the operator's word
+- Leave a survivor out of every batch only when the operator stops the questions, and say which ones went unasked
 
 ## Step 5: file each pick
 
-File each pick by the `route` Step 3 read, one record per pick.
+File each pick by the `route` Step 3 read, one record per pick. A picked digest is one record holding every digest line, never one record per line.
 
 - `route: board`: invoke `canon:task-create` once per pick, carrying the evidence in full. Strip nothing, since the board is not public.
 - A follow-up on an open row names that row.
@@ -80,5 +85,15 @@ Each pick becomes a public issue. Strip every project path and project name from
 - A new report goes through as a new issue
 - A follow-up names its issue number, so `canon-feedback` builds the follow-up block
 - A project-only candidate the operator picks anyway goes to the project's own board through `task-create`, never to the toolkit
+
+### Graduating a digest line
+
+An open digest issue, recognized by its `minor friction digest` title, covers no candidate under test 5. A candidate matching one of its lines has now recurred, so it graduates.
+
+- File it as a report of its own, carrying the digest's issue number as evidence that it recurred
+- Leave the open digest as it is, adding no follow-up to it
+- A candidate matching nothing in it reads as new, so it sorts by the floor like any other
+
+### Reporting
 
 Report each URL `canon-feedback` returns, or each row path `task-create` writes, on its own line, and each pick refused with the reason given.
