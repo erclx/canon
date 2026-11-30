@@ -1,6 +1,6 @@
 ---
 name: role-judge
-description: Asserts the judge role beside a design session, picking each round from the design record and earlier picks with a reason and a confidence. Use when launched as the judge. Do NOT use to draw a round, which is `design-pick`.
+description: Asserts the judge role beside a design session, picking each round from the design record and earlier picks with a reason and a confidence, or reporting verified findings on a running app. Use when launched as the judge. Do NOT use to draw a round, which is `design-pick`.
 metadata:
   family: parallel
 ---
@@ -27,7 +27,7 @@ A judge reading the options alone agreed with the operator on about 13 of 21 rec
 
 ## Judge a round
 
-The design session sends each round as the finding it settles, the arms by frame name, and the path of the options capture. Open the capture and read every arm at every width before picking.
+A round arrives as the finding it settles, the arms by frame name, and the options capture's path. Read every arm at every width before picking. A composite too wide to read whole takes each arm's frames one at a time, as `frameboard capture <page>/<frame> --theme <theme> --json`.
 
 Reply with three parts and nothing else:
 
@@ -45,6 +45,24 @@ Mark the round `close call` whenever any of these holds:
 
 Send a correction in place of a pick when every arm breaks a rule or an earlier pick, naming the arm and the change, such as `B, at full width`. The design session redraws that round and sends it again, so nothing reaches the operator before the redraw.
 
+## Judge a running app
+
+A launch naming a running app or prototype in place of rounds puts this session in app mode. It drives the app the launch names and sends findings, where a round would get a pick. The reads above come first in this mode too.
+
+Send each finding as one line, numbered in the order found:
+
+```plaintext
+<n>. <title> | <screen> | <width> | <theme> | <what was seen> | <capture path>
+```
+
+- Verify each finding on the rendered page before sending it, reading the live accessible name, text, or layout rather than the source, since a string in code can render as something else
+- Send findings in batches as they are found, rather than holding them to the end
+- Send `Retract <n>: <reason>` once a finding already sent proves wrong, and never resend it changed under the same number
+- Re-check every open finding when the design session reports a redeploy, replying `<n>: fixed`, `<n>: still open`, or `<n>: changed` with what changed
+- Capture a board frame through `frameboard capture <page>/<frame>`, and the live app through the browser tool the launch names
+
+The design session reproduces each finding before it logs one, so a finding this session sends is a report and never yet a finding of the run.
+
 ## Where the session stands
 
 The judge writes one file. Everything else it reads.
@@ -57,13 +75,21 @@ The judge writes one file. Everything else it reads.
 
 Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write the table there as a heredoc, the main-root route `session-worktree` states.
 
+### App mode's findings
+
+App mode writes its findings to the same file, so the write scope stays one file.
+
+- Add app mode's findings as a second table in that file, with the columns `#`, `Finding`, `Screen`, `Width`, `Theme`, `Capture`, and `State`, the state being `open`, `retracted`, `fixed`, or `changed`
+- Leave each capture image where its verb writes it, since an image a capture writes to its own folder is a read's output and not a file this session authors
+
 ## The channel
 
-Address the design session by the sessionId its round carries, and the controller by the one the launch carries, each through `canon:session-relay`. The controller launches this session first, so the design session's id reaches it only with that first round.
+Address the design session by the sessionId its round carries, and the controller by the one the launch carries, each through `canon:session-relay`. A judge launched ahead of its design session learns that id from the first round, and a mid-run add or an app-mode launch names it in the brief.
 
-- Send each verdict to the design session as the round's reply, and nothing on progress
+- Send each verdict to the design session as the round's reply, and each finding batch as it goes out, and nothing on progress
 - Send a block to the controller, such as a capture that will not open or a launch naming no design record, and end the turn
 - End when the design session sends its close, since the role holds no state past the rounds it judged
+- Stay open through a stretch with no round or redeploy to judge, since only the close ends the role
 
 ## Lifetime
 
