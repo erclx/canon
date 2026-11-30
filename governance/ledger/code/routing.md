@@ -25,11 +25,11 @@ The rule is a core rule, so every row is a house choice rather than a citation. 
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | Load api-design before a public surface | House choice: a public function, flag, output, or format is a contract callers depend on, and a shape picked in passing breaks them later. It beat deciding the contract inside the diff | Unknown |
 
-## Libraries
+## Outside facts
 
-| Bullet                               | Source                                                                                                                                                 | Read    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Fetch the docs for a new library API | House choice: recall of a library API goes stale across versions, so a call matched to memory fails against the installed one. It beat trusting recall | Unknown |
+| Bullet                                 | Source                                                                                                                                                                                                                                           | Read       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Fetch current docs for an outside fact | House choice: recall of a library API or a vendor's console goes stale, and a walk built on remembered console steps lost about 15 operator turns to three stale ones. Widened on 2026-11-30 from library calls alone, and it beat a second rule | 2026-11-30 |
 
 ## Declined
 
