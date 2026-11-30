@@ -130,6 +130,17 @@ const RULE_PATH = /(?<![\w./-])\.claude\/rules\/[^\s`)\]]*?[\w-]+\.md\b/g
 const SOURCE_PATH =
   /(?<![\w./-])tooling\/[\w<>.*-]+\/(?:configs|seeds|\{[\w,]*\b(?:configs|seeds)\b[\w,]*\})(?![\w.-])[^\s`)\]]*/g
 
+/**
+ * A provenance verb and an ISO date on one line, the stamp a body meant to stand
+ * alone carries in place of the version its fact depends on. A bare date passes,
+ * so a format example such as a finding label needs no marker.
+ */
+const DATED_STAMP =
+  /\b(?:measured|checked|verified|tested|confirmed)\b[^\n]*?\bon\s+`?(\d{4}-\d{2}-\d{2})\b/gi
+
+/** Where a read date is the provenance a row holds, so `DATED_STAMP` skips it. */
+const LEDGER = 'governance/ledger/'
+
 export interface ShippedReference {
   readonly file: string
   /** One-based, matching the `file:line` form a reader clicks. */
@@ -142,6 +153,7 @@ export interface ShippedReference {
     | 'phase-label'
     | 'rule-path'
     | 'source-path'
+    | 'dated-stamp'
   /** The reference as written, so a report names the token to qualify. */
   readonly text: string
   /**
@@ -259,6 +271,17 @@ export function referencesIn(
         kind: 'phase-label',
         text: match[0],
       })
+    }
+
+    if (!file.startsWith(LEDGER)) {
+      for (const match of line.matchAll(DATED_STAMP)) {
+        references.push({
+          file,
+          line: index + 1,
+          kind: 'dated-stamp',
+          text: match[1] ?? match[0],
+        })
+      }
     }
 
     if (isSkillBodyScope(file)) {

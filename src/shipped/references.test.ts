@@ -794,6 +794,90 @@ describe('referencesIn', () => {
       ).toEqual([])
     })
   })
+
+  describe('DATED_STAMP', () => {
+    let root: string
+
+    beforeAll(() => {
+      root = mkdtempSync(join(tmpdir(), 'canon-references-dated-'))
+    })
+
+    afterAll(() => {
+      rmSync(root, { recursive: true, force: true })
+    })
+
+    it.each([
+      [
+        'a measured-on date in a code span',
+        'The mobile session opens at 360 wide, measured on `2026-11-08`, so resize first.',
+        '2026-11-08',
+      ],
+      [
+        'a checked-against line whose links sit between the verb and the date',
+        'Checked against the [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) page on `2026-11-19`.',
+        '2026-11-19',
+      ],
+      [
+        'a checked-against line keeping a version before a bare date',
+        'Run it from the project root, checked against shadcn `4.23.0` on 2026-11-22.',
+        '2026-11-22',
+      ],
+      ['a verified-on date', 'Verified on 2026-01-01.', '2026-01-01'],
+      ['a tested-on date', 'tested on 2026-01-01', '2026-01-01'],
+      ['a confirmed-on date', 'Confirmed on 2026-01-01.', '2026-01-01'],
+    ])('should report %s', (_shape, line, date) => {
+      expect(
+        referencesIn('claude/skills/alpha/references/alpha.md', line, root),
+      ).toEqual([
+        {
+          file: 'claude/skills/alpha/references/alpha.md',
+          line: 1,
+          kind: 'dated-stamp',
+          text: date,
+        },
+      ])
+    })
+
+    it('should pass a finding label, which carries a date and no provenance verb', () => {
+      expect(
+        referencesIn(
+          'claude/skills/task-create/references/tasks.md',
+          '- Open each finding with a bold label naming its source and date, as in `- **planner, 2026-10-11:** <finding>`.',
+          root,
+        ),
+      ).toEqual([])
+    })
+
+    it('should pass a bare date', () => {
+      expect(
+        referencesIn(
+          'docs/agents/alpha.md',
+          'The release cut on 2026-11-30.',
+          root,
+        ),
+      ).toEqual([])
+    })
+
+    it('should pass a ledger row, where a read date is the provenance it holds', () => {
+      expect(
+        referencesIn(
+          'governance/ledger/canon/git.md',
+          '- Folded on 2026-11-28 into the routing bullet, checked on 2026-11-28.',
+          root,
+        ),
+      ).toEqual([])
+    })
+
+    it('should pass a marked line', () => {
+      expect(
+        referencesIn(
+          'claude/skills/alpha/SKILL.md',
+          `Measured on 2026-11-08. <!-- ${REFERENCE_MARKER}: the date is the point -->`,
+          root,
+        ),
+      ).toEqual([])
+    })
+  })
 })
 
 describe('isShippedCorpus', () => {

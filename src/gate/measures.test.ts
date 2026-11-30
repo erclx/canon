@@ -278,6 +278,20 @@ describe('shippedReferences', () => {
     expect(report.emissions).toHaveLength(3)
   })
 
+  it('fails on a dated stamp and names the ledger or the commit as its home', async () => {
+    write(
+      'tooling/web/reference.md',
+      'Run it from the project root, checked against shadcn `4.23.0` on 2026-11-22.\n',
+    )
+
+    const report = await shippedReferences(context())
+
+    expect(report.emissions).toHaveLength(1)
+    expect(report.emissions[0]?.text).toContain('tooling/web/reference.md:1')
+    expect(report.emissions[0]?.text).toContain('2026-11-22')
+    expect(report.failure).toContain('ledger row or the commit')
+  })
+
   it('reads a tree carrying none of the corpora as unmeasured', async () => {
     write('src/design/tokens.ts', "const ink = '#191512'\n")
 
