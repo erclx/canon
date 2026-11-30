@@ -16,9 +16,12 @@ Labels apply after either path converges, against a pull request that already ex
 - The body is `.canon/tmp/pr/body.md`, which the skill body's pre-publish scan already wrote, and nothing here writes it again
 - Key changes paths are linked to their diff by `canon pr key-changes <number> --link`, which needs the number, so a first create sends the body unlinked and a second write sends the linked one
 - The linked copy is `.canon/tmp/pr/linked.md`. A run where the verb refuses sends `body.md` as written, since an unlinked path loses nothing.
-- An update sends the title alone over REST and the body through `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body, falling back to a plain PATCH on a binary lacking the verb
 - A harness can append a session link to the live pull request after that scan, so the command reads the live body back and scans it with the same verb
 - On a hit it deletes every line carrying the link and writes the body back, deleting rather than rewriting for the reason the scan's finding states
+
+### The body on an update
+
+An update sends the title alone over REST and the body through `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body. A binary lacking the verb gets a plain PATCH instead.
 
 ### The draft create
 
