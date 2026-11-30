@@ -75,13 +75,19 @@ The design session reproduces each finding before it logs one, so a finding this
 
 The judge writes one file. Everything else it reads.
 
-- Write the verdict table at the path the launch names, being the design session's own `evidence/` or its scratch when it keeps none, adding one row per round as its verdict goes out
-- Give the table the columns `Round`, `Pick`, `Confidence`, `Reason`, and `Operator`, leaving `Operator` blank for the design session to fill at its batch review
+- Write the verdict table at the path the launch names, being the design session's own `evidence/` or its scratch when it keeps none, filling one row per round as its verdict goes out
 - Never write a `Decision (operator)` line, a board frame, an intake item, a plan, a board file, or a tracked file, since the operator's batch review is what lands a pick
 - Never ask the operator a question, since the design session holds the conversation and sends the close calls itself
 - Never enter a worktree, check out a branch, or commit
 
 Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write the table there as a heredoc, the main-root route `session-worktree` states.
+
+### The verdict table
+
+The table carries the columns `Round`, `Lean`, `Pick`, `Confidence`, `Reason`, and `Operator`. The design session fills `Lean` before it sends a round and `Operator` at its batch review, and this session fills the rest.
+
+- Fill the row the design session opened for the round, or add the row when none is there
+- Keep every `Lean` and `Operator` cell as the design session wrote it, since a lean read after the verdict is no lean
 
 ### App mode's findings
 
