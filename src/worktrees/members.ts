@@ -20,7 +20,7 @@ const OPEN_LIMIT = 200
  * fan-in reference. Anything outside this one line is never read, so a branch
  * named in prose is never a candidate.
  */
-const MEMBER_LINE = /^[ \t]*(?:[-*][ \t]+)?Fan-in members:(.*)$/m
+export const MEMBER_LINE = /^[ \t]*(?:[-*][ \t]+)?Fan-in members:(.*)$/m
 const BACKTICKED = /`([^`\s]+)`/g
 
 /**
