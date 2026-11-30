@@ -85,7 +85,7 @@ A box asserting a download saves it into the pass folder's `dl/` and reads that 
 pw run-code "async page => { const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: '<control>' }).click()]); await d.saveAs('dl/' + d.suggestedFilename()); return d.suggestedFilename() }"
 ```
 
-- `saveAs` resolves `dl/` against the folder `open` ran in, measured on `2026-11-14`, which is the pass folder Step 4 made
+- Under the pinned CLI, `saveAs` resolves `dl/` against the folder `open` ran in, which is the pass folder Step 4 made
 - Read the result off the returned name and a listing of `dl/`, and open a file's contents only for the value the box names
 - The CLI also saves its own copy under `.playwright-cli/`. Read `dl/` alone, since that folder mixes every download with the snapshots.
 

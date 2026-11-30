@@ -5,7 +5,7 @@ description: The frontmatter fields a skill carries, their limits, and which key
 
 # Skill frontmatter reference
 
-Checked against the [Claude Code skills](https://code.claude.com/docs/en/skills) and [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) pages on `2026-11-19`.
+Checked against the [Claude Code skills](https://code.claude.com/docs/en/skills) and [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) pages.
 
 ## Fields
 
