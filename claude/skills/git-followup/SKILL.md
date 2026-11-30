@@ -63,6 +63,8 @@ Steps 1 to 3 run only when the tree is dirty. A clean tree carrying unpushed com
 7. Sync the body and title on every invocation, before the routing below decides on the reply.
    - Read the live title and body with `gh api repos/{owner}/{repo}/pulls/<number> --jq '{html_url, title, body}'`
    - Update the body with `canon pr body <number> --file <file> --json` when the new commit changes scope, writing the new body to `<file>` first, and branch on the record's `reason` rather than the exit
+     - `patched` and `unchanged` mean the body is synced
+     - On `marker-edited` or `scan-failed`, fix `<file>` as the record's `markers` or `hits` name and run the verb again
    - Link its Key changes paths first with `canon pr key-changes <number> --link --body <file> --base origin/<default>`, and send that output, or `<file>` on a refusal
    - Update the title with `gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -f title="<title>" --silent` when the scope shifted enough to make it inaccurate
    - A fix commit answering a review changes what shipped exactly as much as an ordinary followup does, so the sync cannot wait on the invocation or the comment count below.
