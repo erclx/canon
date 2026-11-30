@@ -1,6 +1,6 @@
 ---
 title: Orchestrator design launch
-description: The launch for a design session, being an app drive or a sketch round run under the planner role, always as a talk session, the name it takes, the judge launched beside it on the operator's ask, and how a pick reaches a worker
+description: The launch for a design session, being an app drive or a sketch round run under the planner role, always as a talk session, the name it takes, the judge launched beside it or added mid-run on the operator's ask, and how a pick reaches a worker
 ---
 
 # Dispatch a design session
@@ -30,14 +30,40 @@ A judge picks each round the way the operator would and sends the operator only 
 Launch the judge first, since the design session's brief carries its id. The judge is not a talk session, as the operator talks only with the design session.
 
 ```bash
-claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run /canon:role-judge. Judge the rounds a design session sends you, reading canon/DESIGN.md and <log> first, and write your verdict table to <table>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json at the moment you send, and never resolve an addressee by name prefix. Message it if you stop on a question."
+claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run /canon:role-judge. Judge the rounds a design session sends you, reading canon/DESIGN.md and <log> first, and write your verdict table to <table>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json at the moment you send, and never resolve an addressee by name prefix. Message it if you stop on a question. Stay open until the design session sends its close, however long it goes between rounds, and end only on that close."
 ```
 
 - `<topic>` matches the design session's, so the pair reads together in the roster
 - `<log>` is the drive's `evidence/drive-log.md`, or `no drive log` for a standalone pick
 - `<table>` is `evidence/judge.md` in the drive's intake folder, or `.canon/tmp/<topic>/judge.md` for a pick keeping no `evidence/`
 
-Read the judge's sessionId from `canon sessions list --json`, then add one sentence to the design session's brief: `Your judge is the session whose sessionId is <judge-id> and its verdict table is <table>, so send it each round first and close on one batch review, as drawing.md's Asking section states.`
+Read the judge's sessionId from `canon sessions list --json`, then add one sentence to the design session's brief: `Your judge is the session whose sessionId is <judge-id> and its verdict table is <table>, so send it each round first and close on one batch review, as design-pick's judge.md states.`
+
+### Add a judge mid-run
+
+A judge the operator asks for after the design session started takes the same brief, with one sentence added naming the design session: `Your design session is the session whose sessionId is <design-id>, and it switches to you from its next round.`
+
+1. Launch the judge with that brief, and read its sessionId from `canon sessions list --json`.
+2. Message the design session the sentence a launch brief would carry, naming the judge's id and table.
+3. Tell the operator in the same turn that the switch lands once they next answer the design session, since a talk session waiting on them drains no message before then.
+
+### Judge a running app
+
+A judge asked to find defects in a running app or prototype launches after its design session, since its brief names that session's id. It takes the launch brief with its second sentence swapped for this one, then follows the mid-run add's steps.
+
+```plaintext
+Judge the running app at <address> in app mode, driving and capturing it with <browser>, and send each finding to the design session whose sessionId is <design-id>.
+```
+
+- `<browser>` is the browser the judge drives, such as `canon browser -s=<project>-judge`, a session of its own so it never takes the design session's page
+- The brief keeps its reads, its table, its lifetime, and its controller sentence
+
+### Keep the judge open
+
+A judge holds the precedent of every round it judged, so stopping it mid-run costs a relaunch that reads the record again.
+
+- A controller must never stop a judge while its design session is live, whether or not a round is waiting on it
+- Stop it only once the design session has sent its close, or has itself ended without one
 
 ## Landing the pick
 

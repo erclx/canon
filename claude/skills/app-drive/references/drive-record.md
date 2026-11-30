@@ -40,7 +40,7 @@ Write the log to `evidence/drive-log.md` inside the intake folder. It opens on i
 - `<nn>` numbers findings in the order they were found, and the frame carries the same number
 - A screenshot is `frames/<nn>-<name>.png`, moved under `evidence/<surface>/` once cited. A drawn frame takes the drawing guide's name, such as `<section>-<arm>-<px>`.
 - The title names what the persona met, in sentence case with no trailing period
-- The meta line holds the severity, the source, and the persona, in that order. The source is `script`, `goal`, `last-drive`, `behavior`, or `operator`, and a finding naming none sorts as taste.
+- The meta line holds the severity, the source, and the persona, in that order. The source is `script`, `goal`, `last-drive`, `behavior`, `operator`, or `judge`, and one naming none sorts as taste.
 - A `last-drive` finding adds `fixed`, `still open`, or `changed` to its meta line
 
 ### A finding after the close
