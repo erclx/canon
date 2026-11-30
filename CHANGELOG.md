@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.138.0](https://github.com/erclx/canon/compare/v5.137.0...v5.138.0) (2026-11-30)
+
+
+### Features
+
+* **config:** name each drive goal's services and record lifted limits ([#3681](https://github.com/erclx/canon/issues/3681)) ([27217be](https://github.com/erclx/canon/commit/27217be87b083772bacdfe8ab51d4e2a7e193f69))
+* **design-pick:** route a purged class to a token stylesheet ([#3676](https://github.com/erclx/canon/issues/3676)) ([a1551a1](https://github.com/erclx/canon/commit/a1551a14392079484bcf1e368c269a03f049bde5))
+* **operator-walk:** write console steps from current vendor docs ([#3680](https://github.com/erclx/canon/issues/3680)) ([493bab8](https://github.com/erclx/canon/commit/493bab83c766f471c6ae8ac4286a9be2cc024f09))
+* **skills:** add sourced ui-craft and design-taste practice rules ([#3679](https://github.com/erclx/canon/issues/3679)) ([e21044c](https://github.com/erclx/canon/commit/e21044c306d1db87060ba0e87d59c634391d0f49))
+* **skills:** let a judge join a running design session and judge an app ([#3677](https://github.com/erclx/canon/issues/3677)) ([a4e7d98](https://github.com/erclx/canon/commit/a4e7d98169a0151b976b32e27e1bdcd6c791bf70))
+* **skills:** share one click-through recipe for driving a page ([#3683](https://github.com/erclx/canon/issues/3683)) ([fba2cd5](https://github.com/erclx/canon/commit/fba2cd515116e343e6197322d1676a03e1b649e0))
+* **skills:** trade the retro's cap of five for a cost floor and digest ([#3678](https://github.com/erclx/canon/issues/3678)) ([0f1839d](https://github.com/erclx/canon/commit/0f1839dcea4920ca8d14ed70390165146c4189be))
+
 ## [5.137.0](https://github.com/erclx/canon/compare/v5.136.0...v5.137.0) (2026-11-28)
 
 
