@@ -17,7 +17,7 @@ Unguided output does not spread evenly. It lands in a handful of looks, and foll
 - **Black with one loud accent.** A near-black ground lit by a single acid green or vermilion.
 - **The newspaper imitation.** Hairline rules, square corners, and tight columns borrowed from print.
 - **The card kit.** Every block in a matching rounded box under the same faint grey shadow, with gradient washes for decoration.
-- **Template chrome.** A tracked uppercase label over each heading, meta joined by middle dots, monospace for small data, an arrow on link text, and off-black for black.
+- **Template chrome.** A tracked uppercase label over each heading, monospace for small data, an arrow on link text, and off-black for black.
 
 A page drafted under this skill landed on the first look at exactly that cream, which is why the list sits apart from the shapes below. Each look suits a brief that names it. Where the brief leaves an axis open, choose something else on purpose.
 
@@ -33,6 +33,7 @@ The five restate the calibration list in Anthropic's [frontend-design](https://g
 - **One motif down the page.** The same terminal, chat thread, or card pictures every section. Give each section the form of its own outcome, such as a record, a board, a diff, or a rendered page.
 - **Boxes everywhere in one tone.** Every block sits in a one-color bordered panel, so nothing leads. Box only a separate object, in its own tone. App record cards keep one tone, per `kinds.md`.
 - **A figure of identical parts.** Three branch curves that share one shape, size, and spacing though each branch differs. Vary each part by its own data, never for variety alone.
+- **The stacked page action.** A page's action on its own row above the title, or chrome floating apart from its header. Put the action on the title's row and attach the chrome to the header.
 - **The narrow centered column on an app screen.** A tool's working area held to reading width in the middle of a wide window. Fill the window, per `kinds.md`, and cap measure on prose alone.
 
 ## Content and labels
@@ -41,6 +42,7 @@ The five restate the calibration list in Anthropic's [frontend-design](https://g
 - **Poetic section labels.** "From the field", "On our desks", "Currently on the bench". Use the plain functional label or drop the label.
 - **Atmospheric strips.** City, time zone, temperature, coordinates, build version, last-sync time, placed for texture. Keep one only where it carries real state a reader acts on.
 - **Scroll cues.** "Scroll", an animated wheel, a downward arrow with a label. A reader looking at the top of a page knows what scrolling is.
+- **The middle dot join.** Meta run together as `author · date · size`. Let space, a column, or a label carry the split, so each value reads as its own field.
 - **Decorative status dots.** A colored dot before every nav item, list row or badge. Keep it only where it reports genuine state, and then sparingly.
 - **The staccato title.** Three short sentences stacked as one heading, as in "You point. It draws. It ships.", split by periods or line breaks. Make it one phrase, per the `ui-craft` copy reference.
 - **Filler verbs.** A verb chosen for warmth rather than for what it reports, such as `elevate`, `unleash`, `empower` or `next-generation`. Name the thing the surface does.
@@ -58,6 +60,7 @@ The five restate the calibration list in Anthropic's [frontend-design](https://g
 - **Saturation everywhere.** A full-saturation accent beside tinted neutrals leaves nothing to anchor on. Desaturate the neutrals and let one accent carry.
 - **The gradient as a substitute for a decision.** A gradient over a section, a heading, or a button set because flat looked plain. Flat composition is fixed by composition, not gradient.
 - **Uniform radius and uniform elevation.** Every card at the same radius with the same shadow flattens hierarchy. Let the thing that matters differ.
+- **The ring stacked on a heavy border.** A focus ring over a thick resting border, so focus draws the heaviest line. Thin the border and take the ring's weight from `ui-craft`'s keyboard reference.
 - **The blue-tinted dark.** A dark theme drawn in navy because nothing chose its hue. Start from a neutral dark gray, as Material's [baseline dark](https://github.com/material-components/material-components-android/blob/master/docs/theming/Dark.md) does. A chosen tint stays.
 
 ## Platform surfaces

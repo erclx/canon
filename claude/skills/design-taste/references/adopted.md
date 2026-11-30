@@ -53,6 +53,15 @@ Most tells in `tells.md`, and the ten defaults in the body, came from community 
 
 No sentence from any of them is copied. Each idea is restated and cited in the ledger row for its bullet.
 
+### Adopted from a drive
+
+One app drive's screens, read by the operator as drawn by a model, added rules no catalog carried. The ledger row for each quotes its source or records it as a house choice.
+
+- **One marker per meaning** rests on WCAG 2.2's Consistent Identification for its first half, and the second half is a house choice
+- **The middle dot join** splits out of Template chrome, keeping frontend-design's catalog quote as its source
+- **The stacked page action** and **the ring stacked on a heavy border** are house choices from the drive's findings
+- **Shared parts settle first** rests on Brad Frost's Atomic Design, which quotes Stephen Hay on designing systems of components rather than pages
+
 Most Taste-Skill tells came from its v2 experimental skill, which its author later moved to [taste-skill-classics](https://github.com/Leonxlnx/taste-skill-classics), and the rows link it there.
 
 ### Adopted with no change
