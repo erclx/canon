@@ -39,6 +39,12 @@ The layer a model is worst at, and the layer where rules are hardest to make fal
 - **Dark mode is re-derived, not inverted.** The relationships above carry across and the values are settled again. A palette flipped by algorithm gets the relationships wrong in both directions.
 - **Saturation has a budget across the surface, not per color.** Several colors each reasonable alone produce a surface that reads loud, so the rule is about the total rather than any one value.
 
+## Shared parts
+
+An app's screens share parts, and a part drawn inside each screen comes out different on every one of them.
+
+- **Shared parts settle before any screen.** Draw the page header, empty state, toast, navigation, and error state once as one system, then build every screen from them.
+
 ## Considered and declined
 
 The items considered for this reference and declined sit in `adopted.md` beside this file, recorded so they are not argued again.

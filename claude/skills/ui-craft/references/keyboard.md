@@ -5,6 +5,7 @@
 - Style focus through the project's one focus ring rather than a per-component focus style.
 - Never set `outline: none` or `outline-none` without a replacement focus indicator in the same rule.
 - Give the focus ring 3:1 contrast against its background in every theme the project ships.
+- Draw the ring about 2 pixels thick outside a resting border of about 1 pixel, and never stack it on a heavy border. WCAG 2.4.13 sets the floor at a 2 pixel perimeter.
 - Keep the focus ring whole. Where an ancestor's `overflow` would clip it, inset it with a negative `outline-offset` or pad the edge items of the list.
 
 ## When the ring shows
