@@ -39,6 +39,8 @@ claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run 
 
 Read the judge's sessionId from `canon sessions list --json`, then add one sentence to the design session's brief: `Your judge is the session whose sessionId is <judge-id> and its verdict table is <table>, so send it each round first and close on one batch review, as design-pick's judge.md states.`
 
+When the operator asks to answer every pick in one sitting, turn hold-all on by adding `Hold every close call for the batch review, as design-pick's judge.md states under Hold-all.` to the same brief. Leave it out otherwise, so close calls reach the operator mid-run.
+
 ### Add a judge mid-run
 
 A judge the operator asks for after the design session started takes the same brief, with one sentence added naming the design session: `Your design session is the session whose sessionId is <design-id>, and it switches to you from its next round.`
