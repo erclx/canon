@@ -39,7 +39,7 @@ A saved prompt answers the creation test on wording rather than procedure. It ea
 
 - `disable-model-invocation: true` (required): the description stays out of context, so the prompt costs nothing until typed
 - `description` (required): one line saying what the prompt asks for, written as a menu entry the user scans rather than a trigger a model matches
-- `argument-hint` (required when the body takes `$ARGUMENTS`): the part the user fills, in angle brackets
+- `argument-hint` (required when the body takes `$ARGUMENTS`): the part the user fills, in angle brackets, and quoted when it holds a colon, which YAML otherwise reads as a key
 - `name` (required): a shared prefix such as `prompt-` groups saved prompts in the slash menu apart from regular skills
 
 The flag carries limits the body works within.
