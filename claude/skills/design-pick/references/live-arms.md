@@ -16,7 +16,7 @@ A utility-first build compiles only the classes its own source names, so the lif
 
 - Check each class an arm adds against the lifted stylesheet. An arm built from classes the app already ships needs nothing more.
 - For a class that resolves to no rule, write a small option stylesheet in the page folder and link it after the lifted one, so it fills the gap without overriding a shipped rule.
-- Fill it from the project's design tokens, taking each custom property from the stylesheet the design record's lead names.
+- Fill it from the stylesheet the design record's lead names, or with no such lead, from the custom properties the lifted stylesheet declares.
 - Read every token through `var()` and type no value, so the board's theme toggle still reaches the arm.
 - Expect the result to approximate the build's own utility rather than match it, and name that in the arm's cost when the difference shows.
 
