@@ -1,6 +1,6 @@
 ---
 title: Walk file
-description: The shape of the file an operator walk writes before its first step, being the question-log line, the step table, its four states, the fields each step carries, and the question log
+description: The shape of the file an operator walk writes before its first step, being the question-log line, the step table, its four states, the fields each step carries with a console step's source, and the question log
 ---
 
 # Walk file
@@ -59,6 +59,8 @@ Each step takes one H2 carrying its number and name, and the fields below in thi
 - **If it differs:** what to do instead, or `stop and say what you see` where nothing safe is known
 - **Checked by:** the read-only command the session runs to confirm it, or `the operator's word` where none exists
 
+A step in a third-party console adds a **Source:** field after **Checked by:**, holding the vendor page the step was written from and the date it was read, as `<url>, read <YYYY-MM-DD>`. A step in the operator's terminal or this session carries none.
+
 A step that yields a secret adds a **Secret:** field last, naming where the value is pasted, such as a repository secret or a password manager, and never the value.
 
 ## Questions
@@ -110,6 +112,8 @@ Questions kept at: <this file, a path, or declined>
 **If it differs:** <what to do instead>
 
 **Checked by:** <a read-only command, or the operator's word>
+
+**Source:** <the vendor page and the date read, on a console step only>
 
 **Secret:** <where the value goes, never the value>
 
