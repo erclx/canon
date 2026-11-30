@@ -27,7 +27,7 @@ Read `${CLAUDE_SKILL_DIR}/references/walk-file.md` before Step 1, for the step t
    - Set the step to `next` in the file, then say it in the shape the file holds it, with each command in its own fenced block
    - Wait for the operator's reply before the next step
    - Run the step's read-only check on the reply, and mark it `done` only when the check passes. Mark `done, by the operator's word` where the step has no check.
-   - Re-read a console step's `**Source:**` page when the operator's screen differs, and rewrite the step from it before proposing a fix, the only time a resumed walk fetches again
+   - Re-read a console step's `**Source:**` page when the operator's screen differs, and rewrite the step and its read date from it before proposing a fix, the only time a resumed walk fetches again
    - Follow the step's `If it differs` path when the check fails or the operator reports something else, and mark it `blocked` with what it waits on when that path does not clear it
    - Go past a `blocked` step only to a later step that needs nothing it produces, and go to Step 3 when none is left
    - Mark a step `skipped` with its reason only on the operator's word
