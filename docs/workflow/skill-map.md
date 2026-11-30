@@ -92,17 +92,17 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 
 ## Run several tracks at once
 
-| Skill                     | When to use                                         |
-| ------------------------- | --------------------------------------------------- |
-| `canon:role-orchestrator` | To assert the control session that dispatches       |
-| `canon:role-judge`        | To assert the role of a session judging picks       |
-| `canon:role-planner`      | To assert the role of a session writing a plan      |
-| `canon:role-reviewer`     | To assert the role of a session reviewing PRs       |
-| `canon:role-worker`       | To assert the role of a session building one branch |
-| `canon:session-relay`     | This session owes another a message                 |
-| `canon:session-resume`    | At session start, to pick up a previous one         |
-| `canon:session-compact`   | Before a compaction, to write a handoff             |
-| `canon:session-map`       | When an orchestrating session closes                |
+| Skill                     | When to use                                                    |
+| ------------------------- | -------------------------------------------------------------- |
+| `canon:role-orchestrator` | To assert the control session that dispatches                  |
+| `canon:role-judge`        | To assert the role of a session judging picks or a running app |
+| `canon:role-planner`      | To assert the role of a session writing a plan                 |
+| `canon:role-reviewer`     | To assert the role of a session reviewing PRs                  |
+| `canon:role-worker`       | To assert the role of a session building one branch            |
+| `canon:session-relay`     | This session owes another a message                            |
+| `canon:session-resume`    | At session start, to pick up a previous one                    |
+| `canon:session-compact`   | Before a compaction, to write a handoff                        |
+| `canon:session-map`       | When an orchestrating session closes                           |
 
 ## Keep the project current with the toolkit
 
