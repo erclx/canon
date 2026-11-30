@@ -5,7 +5,15 @@ description: The traps a session meets driving a page through canon browser, bei
 
 # Click through a page
 
-Read this before the first action of any session driving a page through `canon browser`. Every call goes through `canon browser -s=<session>`, shortened here to `pw`, where the citing skill names `<session>`.
+Read this before the first action of any session driving a page through `canon browser`. Every call goes through `canon browser -s=<session>`, shortened here to `pw`.
+
+## Name the session and its folder
+
+The CLI writes its snapshots under the folder `open` ran in and resolves a relative save path against it, so a drive run from the checkout root leaves `.playwright-cli/` there.
+
+- Take `<session>` and the folder from the citing skill when it names them, as review-ui's pass does
+- Otherwise name the session `<project>-<topic>`, with `<project>` the main worktree root's basename and `<topic>` a kebab slug for the drive
+- Make `.canon/tmp/<topic>/` at the main worktree root with a lone `mkdir -p` call, and run every call from it, since that folder is gitignored scratch
 
 ## Open at a width
 
