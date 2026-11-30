@@ -35,5 +35,5 @@ paths:
 ## Before shipping
 
 - Load the `internal-shipped-reference` skill before shipping under this rule's paths.
-- Report it rather than proceeding silently when the skill does not resolve.
+- Move a checked-on date to a ledger or commit, keeping its version.
 - Run `canon gate run` on a change under `claude/`, whose Plugin boundary stage fails a shipped file resolving under `internal/`.
