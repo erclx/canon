@@ -22,7 +22,7 @@ A talk session waiting on the operator drains no message until the operator next
 
 Open the round's row in the judge's verdict table before sending it, writing the round and this session's lean, the arm it would pick, in `Lean`, or `none` when it leans no way. A lean written after the reply reads the judge's pick back as agreement, so the batch review could never show a split.
 
-Then send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`.
+Then send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`. On a rule round, name it a rule round and list its case frames and each fixed value no record line backs, per `rule-rounds.md` beside this file.
 
 | Judge's reply | Route                                                                        |
 | ------------- | ---------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ End the run on one review of every held pick, ahead of the close. Label the boar
 
 ### Label each round
 
-Run `frameboard section --help` once. When it lists `add` and `tone`, wrap each group of a held round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`.
+Run `frameboard section --help` once. When it lists `add` and `tone`, wrap each group of a held round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`, its case frames included on a rule round.
 
 | Group                                           | `--name`      | `--tone`  |
 | ----------------------------------------------- | ------------- | --------- |

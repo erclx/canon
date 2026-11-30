@@ -23,7 +23,7 @@ The candidates live on the Frameboard board at the main root, in the project the
 
 Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a drive finding or an intake item, for where that pick draws and what it writes back.
 
-1. State the decision in one sentence, naming what changes between arms and what stays fixed.
+1. State the decision in one sentence, naming what changes between arms and what stays fixed. A rule decision reads `references/rule-rounds.md` first.
 2. Emit the design read in the run's output, in the form `design-taste` fixes, taking the layer from its ordered catalog. The arms differ at that layer, and a missing read is visible.
 3. Derive a kebab slug from that sentence. A standalone pick's first round is page `<slug>`, and Step 5 names later rounds `<slug>-2`, `<slug>-3`, and so on.
 4. Gather references before writing any arm, as `### Gather references before drafting` below states.

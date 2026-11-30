@@ -68,6 +68,8 @@ A round draws on the `references` page in `<project>`, which the `design-gather`
 
 Read `frameboard selection --root <board> --json` when the operator's answer points at the board, such as "the selected one". Resolve it against the record's `project` and `page` as well as its `frames`, since every round reuses the `arm-<id>-<px>` names. Read a frame of any width as a pick of its arm.
 
+A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the same way, per `rule-rounds.md` beside this file.
+
 | Selection                                                         | Reading                                                  |
 | ----------------------------------------------------------------- | -------------------------------------------------------- |
 | One frame in `frames`, on the current round's page in `<project>` | The pick                                                 |
