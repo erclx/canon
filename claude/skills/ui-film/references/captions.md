@@ -21,8 +21,8 @@ The pick is measured rather than judged. Write the scorer as a script in the com
 
 1. List the screen regions where the app raises toasts, banners, or popovers, and count each as busy whatever a sampled frame shows, since a toast can rise between two samples.
 2. Build the cut with captions off.
-3. Take six frames spread across each caption's window, the count that caught a caption over UI changing under it.
-4. Size each spot's box from the caption's text, and score it as the mean luma of ffmpeg `edgedetect` output inside the box, taking its busiest frame.
+3. Take six frames spread across the window each beat's caption and key overlay show in, the count that caught a caption over UI changing under it.
+4. Size each spot's box from the beat's caption text and key overlay chip together, and score it as the mean luma of ffmpeg `edgedetect` output inside the box, taking its busiest frame.
 5. Take the lower-scoring spot for each beat, letting top center win a near tie, and write the spots to a file the build reads.
 6. Rebuild with captions on, and snapshot each caption mid-window to look at it before the cut goes out.
 
