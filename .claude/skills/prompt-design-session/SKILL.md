@@ -1,0 +1,10 @@
+---
+name: prompt-design-session
+description: Ask the orchestrator for a design talk session, an app drive or a sketch round, with a judge
+argument-hint: <app, release, or feature, and what to look at>
+disable-model-invocation: true
+---
+
+Launch a design session as a talk session, with a judge beside it. It's about: $ARGUMENTS
+
+If that names the running app, a release, or feedback to check, make it an app drive. If it names a feature or an idea, make it a sketch round.
