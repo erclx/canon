@@ -58,6 +58,10 @@ Section mode takes one HTML file or URL and a folder, as in `canon capture <sour
 
 The design board is Frameboard, a separate CLI outside canon, so a board job runs a `frameboard` verb rather than a `canon` one.
 
+### Driving a page
+
+A session driving a page through `canon browser` outside a review pass reads `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` before its first action. That recipe covers the width, hover, element finding, and the addresses the CLI refuses.
+
 ## Session and ship
 
 | Job                                            | Verb              |
