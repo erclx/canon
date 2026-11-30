@@ -11,10 +11,13 @@ Without this skill, a session walking the operator through hand steps says them 
 
 Each turn also mixes a hold with the next step and asks two things at once, so a hold placed at the end is read after the action it held, and a bare yes answers neither question. A secret left in a terminal reaches a screenshot, and a question the operator asks between steps is answered in the chat alone, so a later session asks it again.
 
+A console step written from recall rather than the vendor's current page sends the operator to a screen that has moved, and a fix proposed from the same recall diagnoses the wrong thing.
+
 ## Must
 
 - Every hand step is in one file at the main worktree root before the first is said, holding no secret value, and the file changes before the chat says a reordered or added step
 - Each step carries the exact action ready to copy, what the operator should see, what to do when it differs, and how it is checked
+  - A console step also names the dated vendor page it came from, read again before a fix for a screen that differs
 - Each step reads `done`, `skipped`, or `blocked` from its read-only check where one exists, and says when the operator's word marked it instead
 - A turn carries one step and one open question, opening on any hold, and a step asking for a screenshot clears the screen first
 - The operator's questions and answers are kept where they name, or in the walk file, and a resumed walk reads them back from the file's pointer

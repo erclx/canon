@@ -17,6 +17,7 @@ Read `${CLAUDE_SKILL_DIR}/references/walk-file.md` before Step 1, for the step t
    - Find the file at `.canon/tmp/<slug>/walk.md` at the main worktree root first, taking `<slug>` from the plan's filename, or a kebab slug naming the walk when no plan names the steps
    - When it exists, read it and the log its `Questions kept at:` line points at, then open on the first step neither `done` nor `skipped`, writing nothing, since a fresh write erases every mark
    - Otherwise take the steps from the plan the session runs under, gathering every one its sections leave to the operator, or from the ask
+   - Fetch the vendor's current page for each third-party console step through `search-craft` before writing it, recording the page and date on its `**Source:**` field
    - Write it at that path, which outlives the worktree and stays out of every records push, routed as `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states
    - Give the operator the file's path and the step count
    - Offer once to keep the questions they ask and your answers, at a path they name or in the file's own `## Questions` section when they name none
@@ -26,6 +27,7 @@ Read `${CLAUDE_SKILL_DIR}/references/walk-file.md` before Step 1, for the step t
    - Set the step to `next` in the file, then say it in the shape the file holds it, with each command in its own fenced block
    - Wait for the operator's reply before the next step
    - Run the step's read-only check on the reply, and mark it `done` only when the check passes. Mark `done, by the operator's word` where the step has no check.
+   - Re-read a console step's `**Source:**` page when the operator's screen differs, and rewrite the step and its read date from it before proposing a fix, the only time a resumed walk fetches again
    - Follow the step's `If it differs` path when the check fails or the operator reports something else, and mark it `blocked` with what it waits on when that path does not clear it
    - Go past a `blocked` step only to a later step that needs nothing it produces, and go to Step 3 when none is left
    - Mark a step `skipped` with its reason only on the operator's word
