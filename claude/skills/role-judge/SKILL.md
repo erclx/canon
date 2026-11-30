@@ -45,6 +45,12 @@ Mark the round `close call` whenever any of these holds:
 
 Send a correction in place of a pick when every arm breaks a rule or an earlier pick, naming the arm and the change, such as `B, at full width`. The design session redraws that round and sends it again, so nothing reaches the operator before the redraw.
 
+## Answer a product question
+
+The design session sends a product question no drawn round settles, with its options and what each changes. Reply with the option this session would suggest and one line naming the rule or earlier pick behind it, or `no read` when neither decides it.
+
+The design session puts the question to the operator with that read as its suggestion, so write no verdict-table row for it and never answer the operator.
+
 ## Judge a running app
 
 A launch naming a running app or prototype in place of rounds puts this session in app mode. It drives the app the launch names and sends findings, where a round would get a pick. The reads above come first in this mode too.

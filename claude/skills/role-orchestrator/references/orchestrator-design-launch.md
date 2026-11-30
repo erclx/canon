@@ -49,13 +49,14 @@ A judge the operator asks for after the design session started takes the same br
 
 ### Judge a running app
 
-A judge asked to find defects in a running app or prototype takes the brief above with its second sentence swapped for this one.
+A judge asked to find defects in a running app or prototype launches after its design session, since its brief names that session's id. It takes the launch brief with its second sentence swapped for this one, then follows the mid-run add's steps.
 
 ```plaintext
-Judge the running app at <address> in app mode, sending each finding to the design session whose sessionId is <design-id>.
+Judge the running app at <address> in app mode, driving and capturing it with <browser>, and send each finding to the design session whose sessionId is <design-id>.
 ```
 
-The brief keeps its reads, its table, its lifetime, and its controller sentence, and the design session takes the same added sentence a pick-round judge's does.
+- `<browser>` is the browser the judge drives, such as `canon browser -s=<project>-judge`, a session of its own so it never takes the design session's page
+- The brief keeps its reads, its table, its lifetime, and its controller sentence
 
 ### Keep the judge open
 

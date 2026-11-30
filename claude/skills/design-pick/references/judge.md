@@ -41,7 +41,7 @@ A product question is one the run needs answered that no drawn round settles, su
 
 1. Send the judge the question, its options, and what each changes, through `canon:session-relay`.
 2. Ask the operator through the structured question surface, with the judge's read as the suggested option and its reason beside it.
-3. Ask without the read when the judge sends none within the round's wait, and say so in the question.
+3. Ask without the read when the judge has gone silent or ended, as a round does above, and say so in the question.
 
 The judge never decides a product question, and nothing about it is held for the batch review.
 
