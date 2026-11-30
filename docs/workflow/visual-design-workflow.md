@@ -65,19 +65,19 @@ A project declaring fewer device classes owes no reel at a width its classes lea
 
 ### What the camera does
 
-`canon:ui-film` owns the camera rules, and a reader sees three of them.
+An evidence reel holds the whole page on each press, since a reviewer reads it for what changed. `canon:pr-evidence` writes `"push": false` on every beat and asks for the zoom only where the change is too small to read at full frame.
+
+Where a beat does zoom, `canon:ui-film` owns the camera rules, and a reader sees three of them.
 
 - It zooms in along the glide onto a press and lands as the cursor arrives.
 - It holds one zoom across presses in the same area rather than pulling out and in between them.
 - It pulls out when the page scrolls, since the content moves under it.
 
-A phone reel does not zoom. A push crops a phone's single column, so a beat filmed under 768 wide holds wide unless the beat asks for the zoom.
-
 ### Controls on a beat
 
 Two keys in a beat of the take plan change the camera, and `canon take --help` carries the rest.
 
-- `push` turns the zoom on or off. It defaults to off under 768 and either value overrides the default, so `"push": false` suits a beat whose change covers the whole page, such as a theme switch.
+- `push` turns the zoom on or off. It defaults to off under 768, where a push crops a phone's single column, and either value overrides the default.
 - `hand: false` marks a beat no person drives, such as an agent editing the page. The steps still run, the camera holds wide, and no cursor is drawn.
 
 ### A reel and a composed film
