@@ -16,6 +16,7 @@ Applies to every candidate `session-retro` collects. A candidate is proposed onl
 3. **Recurs.** It was seen twice or more, or once on a path every later session takes, such as a fixed default or a contract step.
 4. **Fix direction.** A concrete change can be named, even roughly.
 5. **Not already filed.** No open feedback issue covers it, and on the board arm no open row does either. A candidate one does cover passes as a follow-up on that issue or open row rather than failing.
+   - An open digest, per `## Digest` below, covers nothing. A candidate matching one of its lines passes as graduated, never as a follow-up on it.
 6. **Not a plain slip.** Where clear guidance existed and the session missed it, the candidate passes only when the surface made the slip easy.
    - The shortlist names that surface, such as a runbook missing from the index a session is told to read
 
@@ -35,11 +36,17 @@ Sort each survivor by what it cost rather than by how many there are. A count dr
 
 The dropped list holds only candidates that failed a test. The floor sorts survivors and never drops one.
 
+A graduated candidate clears the floor whatever it cost, since seeing it in a second retro is the recurrence the digest was waiting for. It goes under `## Worth filing` as its own report.
+
 ## Digest
 
-The digest files as one record through the same route as a report, under the fixed surface `minor friction digest`, which `canon feedback` turns into the issue title. A later retro's Step 3 match reads that title, so no new field is needed to recognize it.
+The digest files as one record through the same route as a report, carrying the fixed phrase `minor friction digest`, so a later retro's Step 3 match recognizes it with no new field.
 
-Omit the digest when no survivor sits below the floor.
+- On the issue queue, `### Surface` reads `plugin skill, minor friction digest`, which `canon feedback` turns into the issue title
+- On the board, the row's title reads `Minor friction digest`, which `canon tasks list` shows
+- `### Observed` holds one line per entry with its cost, and `### Proposed fix` holds one fix line per entry
+
+Omit the digest when no survivor sits below the floor. An open digest is left as it is when a line graduates from it.
 
 ## Shape
 
@@ -48,18 +55,20 @@ Render both lists as markdown, so a terminal shows each title in bold and each c
 ```markdown
 ## Worth filing
 
-**1. <short title>** (<new | follow-up on #n | follow-up on the open row <title>>, <repo>)
+**1. <short title>** (<origin>, <repo>)
 
 - **Cost:** <what it cost this session, with the number>
 - **Fix:** <direction, one sentence>
 
 ## Digest
 
-- <short title>: <what it cost, with the number> (<new | graduated from the open digest #n>)
+- <short title>: <what it cost, with the number>. Fix: <direction>
 
 ## Dropped
 
 - <candidate>: <the test that dropped it, in plain words>
 ```
 
-Omit the `## Digest` or `## Dropped` heading and its list when it holds nothing. When the match did not run, put its line above the first heading.
+The `<origin>` reads `new`, `follow-up on #n`, `follow-up on the open row <title>`, or `graduated from the open digest <#n or row title>`.
+
+Omit the `## Worth filing`, `## Digest`, or `## Dropped` heading and its list when it holds nothing. When the match did not run, put its line above the first heading.
