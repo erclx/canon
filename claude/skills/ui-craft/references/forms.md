@@ -14,6 +14,7 @@
 - Show each error next to the field that caused it, never under an unrelated field.
 - Show a cross-field conflict under the field the person edited, not under the field it conflicts with.
 - Move focus to an error summary linking to each failing field when a submission fails, and keep the inline error beside each field.
+- Give an error its own color, distinct from hint text, on both the message and the field at fault, and keep the message as text so color is never the only signal.
 
 ## Authentication and re-entry
 

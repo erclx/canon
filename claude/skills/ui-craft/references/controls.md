@@ -16,6 +16,11 @@
 - Use a tab bar to move among a page's sections, and never to run an action, since an action takes a button. Tabs that switch a view inside one section are not covered.
 - Label every tab with text, beside or beneath its icon.
 - Keep every tab shown and enabled when its section is empty, and say why the section has nothing.
+- Show Back only on a drilled view, never on a top-level section. Run it through history, and send it to the parent view when history holds no entry inside the app, such as after a deep link.
+
+## Primary actions
+
+- Give each state of a view one primary action and draw every other action as secondary, since a second primary weakens both.
 
 ## Permissions
 

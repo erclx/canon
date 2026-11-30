@@ -17,3 +17,4 @@
 
 - Size a web pointer target at least 24 by 24 CSS pixels, or space it so a 24 pixel circle centered on it touches no other target (WCAG 2.5.8).
 - Size a native touch target at the platform figure, 44 points on iOS and 48 dp on Android, and never swap the web and native figures.
+- Grow a web touch target to 44 by 44 CSS pixels under `@media (pointer: coarse)` (WCAG 2.5.5), never by viewport width or for every pointer, so a fine pointer keeps the 24 pixel floor at any width.
