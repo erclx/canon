@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
@@ -5,17 +6,22 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  forgetGhReads,
   gh,
   isNotFound,
+  listComments,
+  listReviews,
   parsePullNumber,
   pullRefusalMessage,
   waitSleep,
 } from '@/commands/pr/pull'
+import { commentRowOf } from '@/pr/rest'
 
 describe('parsePullNumber', () => {
   it.each(['3348]', '33x8', '0', '007', '-1', '#12', '', ' 12', '1.5'])(
@@ -126,5 +132,172 @@ describe('gh', () => {
 
     expect(calls()[2]).toContain('If-None-Match: "e1"')
     expect(body).toBe('{"state":"open"}')
+  })
+})
+
+describe('paged reads', () => {
+  const saved = { ...process.env }
+  let root: string
+  let pages: string
+  let log: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'canon-gh-pages-'))
+    const bin = join(root, 'bin')
+    mkdirSync(bin)
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures/fake-gh-pages.sh'),
+      join(bin, 'gh'),
+    )
+    chmodSync(join(bin, 'gh'), 0o755)
+    pages = join(root, 'pages')
+    mkdirSync(pages)
+    log = join(root, 'calls')
+    writeFileSync(log, '')
+    process.env.PATH = [bin, saved.PATH].join(delimiter)
+    process.env.XDG_CACHE_HOME = join(root, 'cache')
+    process.env.GH_REPO = 'o/r'
+    process.env.FAKE_GH_LOG = log
+    process.env.FAKE_GH_PAGES = pages
+    delete process.env.CANON_GH_ETAGS
+    forgetGhReads()
+  })
+
+  afterEach(() => {
+    forgetGhReads()
+    process.env = { ...saved }
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const review = (id: number) => ({
+    id,
+    body: `review ${id}`,
+    commit_id: 'abc',
+    submitted_at: '2026-12-10T00:00:00Z',
+    state: 'COMMENTED',
+    user: { login: 'someone' },
+  })
+  const reviews = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => review(from + i))
+  const writePage = (page: number, rows: unknown) =>
+    writeFileSync(join(pages, `page-${page}.json`), JSON.stringify(rows))
+  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean)
+  const callsSince = (start: number) => calls().slice(start)
+
+  it('should send If-None-Match on every page and serve the stored pages on a 304', async () => {
+    writePage(1, reviews(1, 100))
+    writePage(2, reviews(101, 1))
+    const first = await listReviews(root, '7')
+    forgetGhReads()
+    const start = calls().length
+
+    const second = await listReviews(root, '7')
+
+    expect(callsSince(start)).toHaveLength(2)
+    expect(
+      callsSince(start).every((call) => call.includes('If-None-Match')),
+    ).toBe(true)
+    expect(second).toEqual(first)
+    expect(second.kind === 'read' && second.rows).toHaveLength(101)
+  })
+
+  it('should replace only the changed page and match a fresh read', async () => {
+    writePage(1, reviews(1, 100))
+    writePage(2, reviews(101, 1))
+    await listReviews(root, '7')
+    writePage(2, reviews(101, 2))
+    forgetGhReads()
+
+    const stored = await listReviews(root, '7')
+    process.env.CANON_GH_ETAGS = 'off'
+    forgetGhReads()
+    const fresh = await listReviews(root, '7')
+
+    expect(stored).toEqual(fresh)
+    expect(stored.kind === 'read' && stored.rows).toHaveLength(102)
+  })
+
+  it('should read the changed page under its new etag on the next walk', async () => {
+    writePage(1, reviews(1, 100))
+    writePage(2, reviews(101, 1))
+    await listReviews(root, '7')
+    writePage(2, reviews(101, 2))
+    forgetGhReads()
+    await listReviews(root, '7')
+    forgetGhReads()
+    const start = calls().length
+
+    const third = await listReviews(root, '7')
+
+    expect(callsSince(start)).toHaveLength(2)
+    expect(
+      callsSince(start).every((call) => call.includes('If-None-Match')),
+    ).toBe(true)
+    expect(third.kind === 'read' && third.rows).toHaveLength(102)
+  })
+
+  it('should read one empty page and stop when a list fills its last page', async () => {
+    writePage(1, reviews(1, 100))
+
+    const read = await listReviews(root, '7')
+
+    expect(calls()).toHaveLength(2)
+    expect(read.kind === 'read' && read.rows).toHaveLength(100)
+  })
+
+  it('should refuse rather than return a short list when a later page fails', async () => {
+    writePage(1, reviews(1, 100))
+    writeFileSync(join(pages, 'page-2.fail'), '')
+
+    const read = await listReviews(root, '7')
+
+    expect(read).toEqual({ kind: 'refused', reason: 'gh-failed' })
+  })
+
+  it('should refuse a page that is not an array as unparsed', async () => {
+    writePage(1, { message: 'Not an array' })
+
+    const read = await listReviews(root, '7')
+
+    expect(read).toEqual({ kind: 'refused', reason: 'unparsed' })
+  })
+
+  describe('parity with the gh jq filters', () => {
+    const jqRows = (filter: string, page: unknown) =>
+      execFileSync('jq', ['-r', filter], { input: JSON.stringify(page) })
+        .toString()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+
+    it('should return the review rows the old filter returned', async () => {
+      const page = [review(1), { id: 2, state: 'APPROVED' }]
+      writePage(1, page)
+
+      const read = await listReviews(root, '7')
+
+      expect(read).toEqual({
+        kind: 'read',
+        rows: jqRows(
+          '.[] | {id, body, commit_id, submitted_at, state} | @json',
+          page,
+        ),
+      })
+    })
+
+    it('should return the comment rows the old filter returned', async () => {
+      const page = [
+        { html_url: 'https://x/1', body: 'one', user: {} },
+        { body: 'no url' },
+        { html_url: 'https://x/3', body: null },
+      ]
+      writePage(1, page)
+
+      const rows = await listComments(root, '7')
+
+      expect(rows).toEqual(
+        jqRows('.[] | {html_url, body} | @json', page).map(commentRowOf),
+      )
+    })
   })
 })

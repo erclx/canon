@@ -8,7 +8,6 @@ import {
   commentRowOf,
   identityOf,
   type PullIdentity,
-  parseJsonLines,
   type RestComment,
   type RestPull,
   type RestReview,
@@ -433,36 +432,78 @@ type PagesRead<T> =
   | { readonly kind: 'read'; readonly rows: readonly T[] }
   | { readonly kind: 'refused'; readonly reason: 'gh-failed' | 'unparsed' }
 
+/** GitHub's per_page cap on the listings these readers walk. */
+const PAGE_SIZE = 100
+
 /**
- * Every row of a paginated listing, or a refusal when any page failed.
+ * Every object of a paginated listing, or a refusal when any page failed.
+ *
+ * Each page is its own plain GET, so the etag store keeps it under its own key
+ * and a page that did not change costs a 304. A page shorter than `PAGE_SIZE`
+ * is the last, since a 304 carries the stored body and no `Link` header.
  *
  * A refusal rather than an empty list, since a refused read that reads as no
  * reviews routes the next pass to the whole change.
  */
+async function readPages(
+  cwd: string,
+  path: string,
+): Promise<PagesRead<Record<string, unknown>>> {
+  const rows: Record<string, unknown>[] = []
+  for (let page = 1; ; page++) {
+    const read = await ghRead(cwd, [
+      'api',
+      `${path}?per_page=${PAGE_SIZE}&page=${page}`,
+    ])
+    if (read.kind === 'failed') return { kind: 'refused', reason: 'gh-failed' }
+    const parsed = parsePage(read.stdout)
+    if (parsed === undefined) return { kind: 'refused', reason: 'unparsed' }
+    rows.push(...parsed)
+    if (parsed.length < PAGE_SIZE) return { kind: 'read', rows }
+  }
+}
+
+/** A page's rows, or undefined when it is not an array of objects. */
+function parsePage(body: string): Record<string, unknown>[] | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(parsed)) return undefined
+  return parsed.every(
+    (row) => typeof row === 'object' && row !== null && !Array.isArray(row),
+  )
+    ? parsed
+    : undefined
+}
+
+/**
+ * Every row of a paginated listing cut to `fields`, a missing field reading
+ * null as jq's `{field}` reads it.
+ */
 async function listPages<T>(
   cwd: string,
   path: string,
-  fields: string,
+  fields: readonly string[],
 ): Promise<PagesRead<T>> {
-  const stdout = await gh(cwd, [
-    'api',
-    '--paginate',
-    `${path}?per_page=100`,
-    '--jq',
-    `.[] | {${fields}} | @json`,
-  ])
-  if (stdout === null) return { kind: 'refused', reason: 'gh-failed' }
-  const rows = parseJsonLines<T>(stdout)
-  return rows === undefined
-    ? { kind: 'refused', reason: 'unparsed' }
-    : { kind: 'read', rows }
+  const read = await readPages(cwd, path)
+  if (read.kind === 'refused') return read
+  const rows = read.rows.map(
+    (row) =>
+      Object.fromEntries(
+        fields.map((field) => [field, row[field] ?? null]),
+      ) as T,
+  )
+  return { kind: 'read', rows }
 }
 
 export async function listReviews(cwd: string, number: string) {
   return listPages<RestReview>(
     cwd,
     `repos/{owner}/{repo}/pulls/${number}/reviews`,
-    'id, body, commit_id, submitted_at, state',
+    ['id', 'body', 'commit_id', 'submitted_at', 'state'],
   )
 }
 
@@ -474,7 +515,7 @@ export async function listComments(
   const read = await listPages<RestComment>(
     cwd,
     `repos/{owner}/{repo}/issues/${number}/comments`,
-    'html_url, body',
+    ['html_url', 'body'],
   )
   return read.kind === 'read' ? read.rows.map(commentRowOf) : undefined
 }
