@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteQuota, quotaShare, rateLimitOf } from '@/pr/rate-limit'
+import { coreShareOf, rateLimitOf } from '@/pr/rate-limit'
 
 const PRIMARY =
   'gh: API rate limit exceeded for user ID 1234. If you reach out to GitHub Support for help, please include the request ID ABCD. (HTTP 403)'
@@ -59,11 +59,12 @@ describe('rateLimitOf', () => {
   })
 })
 
-describe('noteQuota', () => {
-  it('should keep the core share and ignore another bucket', () => {
-    noteQuota('core', 900, 5000)
-    noteQuota('search', 1, 30)
+describe('coreShareOf', () => {
+  it('should read the core share and ignore another bucket', () => {
+    expect(coreShareOf(buckets(900, 0))).toBe(0.18)
+  })
 
-    expect(quotaShare()).toBe(0.18)
+  it('should read nothing from output that does not parse', () => {
+    expect(coreShareOf('not json')).toBeUndefined()
   })
 })

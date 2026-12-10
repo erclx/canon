@@ -22,7 +22,7 @@ import {
   storableRead,
   storeKey,
 } from '@/pr/etag-store'
-import { noteQuota, type RateLimit, rateLimitOf } from '@/pr/rate-limit'
+import { coreShareOf, type RateLimit, rateLimitOf } from '@/pr/rate-limit'
 import { logStep, logWarn, outro } from '@/cli/ui'
 
 export const GH_TIMEOUT_MS = 30_000
@@ -208,14 +208,27 @@ async function ghFresh(cwd: string, args: readonly string[]): Promise<GhRead> {
   const outcome = await conditionalRead(dir, key, args, (call) =>
     runGh(cwd, call),
   )
-  if (outcome.kind === 'read') {
-    const { resource, remaining, limit } = outcome.response
-    noteQuota(resource, remaining, limit)
-    return { kind: 'read', stdout: outcome.stdout }
-  }
+  if (outcome.kind === 'read') return { kind: 'read', stdout: outcome.stdout }
   if (outcome.kind === 'unread') return ghPlain(cwd, args)
   await noteRateLimit(cwd, outcome.stderr)
   return { kind: 'failed', stderr: outcome.stderr }
+}
+
+/** Drops every reused answer, so a wait's read after a sleep never returns one from before it. */
+export function forgetGhReads(): void {
+  memo.clear()
+}
+
+/** A wait's sleep, after which no read reuses an answer from before it. */
+export async function waitSleep(ms: number): Promise<void> {
+  await new Promise((done) => setTimeout(done, ms))
+  forgetGhReads()
+}
+
+/** The core quota's remaining share off `rate_limit`, which GitHub does not count against it. */
+export async function readQuotaShare(cwd: string): Promise<number | undefined> {
+  const result = await runGh(cwd, ['api', 'rate_limit'])
+  return result.exitCode === 0 ? coreShareOf(result.stdout) : undefined
 }
 
 /** Pruned once a process, on its first stored read. */

@@ -160,15 +160,11 @@ export async function pruneStored(
   )
 }
 
-/** A response `gh api -i` printed: the status, the etag when one came back, the body, and the quota headers. */
+/** A response `gh api -i` printed: the status, the etag when one came back, and the body. */
 export interface IncludedResponse {
   readonly status: number
   readonly etag?: string
   readonly body: string
-  readonly remaining?: number
-  readonly limit?: number
-  /** The bucket the quota headers describe, such as `core`. */
-  readonly resource?: string
 }
 
 /**
@@ -181,27 +177,11 @@ export function parseIncluded(stdout: string): IncludedResponse | undefined {
   const split = /\r?\n\r?\n/.exec(stdout)
   const head = split === null ? stdout : stdout.slice(0, split.index)
   const body = split === null ? '' : stdout.slice(split.index + split[0].length)
-  const header = (name: string): string | undefined => {
-    const match = new RegExp(`^${name}:[ \\t]*(.*?)\\r?$`, 'im').exec(head)
-    return match === null ? undefined : match[1]
-  }
-  const count = (name: string): number | undefined => {
-    const value = header(name)
-    return value !== undefined && /^\d+$/.test(value)
-      ? Number(value)
-      : undefined
-  }
-  const etag = header('etag')
-  const remaining = count('x-ratelimit-remaining')
-  const limit = count('x-ratelimit-limit')
-  const resource = header('x-ratelimit-resource')
+  const etag = /^etag:[ \t]*(.*?)\r?$/im.exec(head)?.[1]
   return {
     status: Number(status[1]),
     ...(etag !== undefined && etag !== '' && { etag }),
     body,
-    ...(remaining !== undefined && { remaining }),
-    ...(limit !== undefined && { limit }),
-    ...(resource !== undefined && resource !== '' && { resource }),
   }
 }
 

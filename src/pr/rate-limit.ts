@@ -38,27 +38,19 @@ function exhaustedBucket(json: string): RateLimit {
   return {}
 }
 
-/** The core bucket's remaining share, as the last REST response this process read reported it. */
-let coreShare: number | undefined
-
-/**
- * Notes the quota a REST response's headers reported. Only the core bucket is
- * kept, since that is the one a wait's reads spend, and a search or GraphQL
- * response reports its own bucket.
- */
-export function noteQuota(
-  resource: string | undefined,
-  remaining: number | undefined,
-  limit: number | undefined,
-): void {
-  if (resource !== undefined && resource !== 'core') return
-  if (remaining === undefined || limit === undefined || limit <= 0) return
-  coreShare = remaining / limit
-}
-
-/** The core bucket's remaining share from 0 to 1, undefined until a response reported it. */
-export function quotaShare(): number | undefined {
-  return coreShare
+/** The core bucket's remaining share from 0 to 1 off `rate_limit` stdout, undefined when it does not parse. */
+export function coreShareOf(buckets: string): number | undefined {
+  let core: { remaining?: unknown; limit?: unknown } | undefined
+  try {
+    core = (JSON.parse(buckets) as { resources?: { core?: typeof core } })
+      .resources?.core
+  } catch {
+    return undefined
+  }
+  const { remaining, limit } = core ?? {}
+  return typeof remaining === 'number' && typeof limit === 'number' && limit > 0
+    ? remaining / limit
+    : undefined
 }
 
 /**

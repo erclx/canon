@@ -24,7 +24,6 @@ import {
 import { DEFAULT_REEL_WIDTH } from '@/pr/evidence'
 import { readReelWaivers, readUndrivenWaivers, readWaivers } from '@/pr/waiver'
 import { DEFAULT_PAINTED, isPainted, type PaintedPatterns } from '@/pr/painted'
-import { quotaShare } from '@/pr/rate-limit'
 
 /** How long `--wait` holds for a pending CI run, in seconds, when none is named. */
 export const DEFAULT_WAIT_SECONDS = 1200
@@ -303,8 +302,8 @@ export interface LiftApi {
   markDraft(nodeId: string): Promise<boolean>
   sleep(ms: number): Promise<void>
   now(): number
-  /** The core quota's remaining share, read off the responses this process already made. */
-  quotaShare?(): number | undefined
+  /** The core quota's remaining share off the free `rate_limit` read, undefined when it failed. */
+  readQuotaShare?(): Promise<number | undefined>
 }
 
 export interface LiftOptions {
@@ -782,7 +781,7 @@ async function waitForChecks(
     }
     const left = deadline - api.now()
     if (left <= 0) return { kind: 'refused', reason: 'ci-timeout', waited }
-    const share = (api.quotaShare ?? quotaShare)()
+    const share = await api.readQuotaShare?.()
     await api.sleep(Math.min(quotaSleepMs(gap, share), left))
     gap = nextPollMs(gap)
   }

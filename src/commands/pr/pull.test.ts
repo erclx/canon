@@ -14,6 +14,7 @@ import {
   isNotFound,
   parsePullNumber,
   pullRefusalMessage,
+  waitSleep,
 } from '@/commands/pr/pull'
 
 describe('parsePullNumber', () => {
@@ -98,6 +99,14 @@ describe('gh', () => {
     await gh(root, ['api', 'repos/o/r/pulls/1'])
 
     expect(calls()).toHaveLength(1)
+  })
+
+  it('should call gh again for an identical GET after a wait sleeps', async () => {
+    await gh(root, ['api', 'repos/o/r/pulls/4'])
+    await waitSleep(0)
+    await gh(root, ['api', 'repos/o/r/pulls/4'])
+
+    expect(calls()).toHaveLength(2)
   })
 
   it('should never reuse the answer to a write', async () => {

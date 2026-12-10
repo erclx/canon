@@ -93,7 +93,7 @@ function makeApi(fixture: Fixture = {}): Harness {
       clock += ms
     },
     now: () => clock,
-    quotaShare: () => fixture.share,
+    readQuotaShare: async () => fixture.share,
   }
   return { api, calls }
 }

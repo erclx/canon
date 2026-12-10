@@ -27,8 +27,10 @@ import {
   gitRunner,
   listReviews,
   readPull,
+  readQuotaShare,
   refReader,
   noteRateLimit,
+  waitSleep,
   rateLimitMessage,
   refuseWith,
   withRateLimit,
@@ -324,8 +326,9 @@ function liftApi(root: string, number: string, baseRef: string): LiftApi {
     readChanged: (from, to) => readChangedPaths(git, from, to),
     readRebased: (from, to) => readRebasedPaths(git, baseRef, from, to),
     readUnmerged: (from, to) => readUnmergedCommits(git, baseRef, from, to),
-    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    sleep: waitSleep,
     now: () => Date.now(),
+    readQuotaShare: () => readQuotaShare(root),
   }
 }
 

@@ -226,13 +226,11 @@ describe('storeKey', () => {
 })
 
 describe('parseIncluded', () => {
-  it('should read the status, etag, quota, and body', () => {
+  it('should read the status, etag, and body', () => {
     expect(parseIncluded(response('200 OK', 'W/"e"', '{"a":1}'))).toEqual({
       status: 200,
       etag: 'W/"e"',
       body: '{"a":1}',
-      remaining: 812,
-      limit: 5000,
     })
   })
 
