@@ -192,7 +192,9 @@ export function collapseChecks(
   const runRows = kept.map(adapt)
   const rows = [...runRows, ...statusRows]
   const named: FailedCheck[] = [
-    ...kept.map((run) => failedCheck(run.name, run.conclusion, run.details_url)),
+    ...kept.map((run) =>
+      failedCheck(run.name, run.conclusion, run.details_url),
+    ),
     ...(statuses ?? []).map((status) =>
       failedCheck(status.context, status.state, status.target_url),
     ),
