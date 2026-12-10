@@ -420,6 +420,96 @@ describe('canon labels scan text checks', { timeout: RUN_TIMEOUT_MS }, () => {
   })
 })
 
+describe('canon labels scan release type', { timeout: RUN_TIMEOUT_MS }, () => {
+  let repo: string
+
+  const BODY = '## Summary\n\n- a\n\n## Key changes\n\n- b\n'
+
+  beforeEach(async () => {
+    repo = await mkdtemp(join(tmpdir(), 'canon-labels-release-'))
+    const git = (...args: string[]) =>
+      execaSync('git', ['-C', repo, ...args], {
+        extendEnv: false,
+        env: {
+          GIT_AUTHOR_NAME: 'Test',
+          GIT_AUTHOR_EMAIL: 'test@example.com',
+          GIT_COMMITTER_NAME: 'Test',
+          GIT_COMMITTER_EMAIL: 'test@example.com',
+        },
+      })
+    git('init', '-q', '-b', 'main')
+    await writeFile(join(repo, 'README.md'), 'x\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'chore: init')
+    git('checkout', '-q', '-b', 'feat/x')
+    await mkdir(join(repo, 'e2e'))
+    await writeFile(join(repo, 'e2e', 'x.spec.ts'), 'x\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'test: add a spec')
+  })
+
+  afterEach(async () => {
+    await rm(repo, { recursive: true, force: true })
+  })
+
+  async function scanIn(args: string[]) {
+    const bodyFile = join(repo, '..', `${repo.split('/').pop()}-body.md`)
+    await writeFile(bodyFile, BODY)
+    const result = await execa(
+      process.execPath,
+      [CLI, 'labels', 'scan', '--json', '--body-file', bodyFile, ...args],
+      { cwd: repo, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    await rm(bodyFile, { force: true })
+    return {
+      record: JSON.parse(result.stdout) as {
+        releaseType: Record<string, unknown>
+      },
+      exitCode: result.exitCode,
+    }
+  }
+
+  it('should warn on a feat over dev folders and still exit 0', async () => {
+    const { record, exitCode } = await scanIn([
+      '--title',
+      'feat(x): add y',
+      '--head',
+      'feat/x',
+    ])
+
+    expect(record.releaseType).toEqual({
+      checked: true,
+      type: 'feat',
+      bumping: true,
+      warned: true,
+    })
+    expect(exitCode).toBe(0)
+  })
+
+  it('should skip the reading when no head or event names the pull request', async () => {
+    const { record } = await scanIn(['--title', 'feat(x): add y'])
+
+    expect(record.releaseType).toEqual({
+      checked: false,
+      skipped: 'no-pull-request',
+    })
+  })
+
+  it('should skip the reading when --head names another branch', async () => {
+    const { record } = await scanIn([
+      '--title',
+      'feat(x): add y',
+      '--head',
+      'feat/other',
+    ])
+
+    expect(record.releaseType).toEqual({
+      checked: false,
+      skipped: 'other-branch',
+    })
+  })
+})
+
 describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
   interface ApplyRecord {
     readonly reason?: string
