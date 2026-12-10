@@ -19,8 +19,9 @@ import {
   classesFor,
   DEVICE_CLASSES,
   type DeviceClass,
-  readDeviceConfig,
+  deviceConfigOf,
 } from '@/design/device-classes'
+import { type AppTableRead, readAppTable } from '@/config/app'
 import {
   DEFAULT_REEL_WIDTH,
   defaultReelWidth,
@@ -148,7 +149,15 @@ export function readSupportedClasses(
   root: string,
   paintedPaths: readonly string[] = [],
 ): readonly DeviceClass[] {
-  const read = readDeviceConfig(root)
+  return supportedClassesOf(readAppTable(root, 'device-classes'), paintedPaths)
+}
+
+/** `readSupportedClasses` over a `[device-classes]` table already read, such as one from a pull request head. */
+export function supportedClassesOf(
+  table: AppTableRead,
+  paintedPaths: readonly string[] = [],
+): readonly DeviceClass[] {
+  const read = deviceConfigOf(table)
   if (read.ok) return classesFor(read.config, { paths: paintedPaths }).classes
   logWarn(`${read.message} Every class's width is owed a reel.`)
   return DEVICE_CLASSES

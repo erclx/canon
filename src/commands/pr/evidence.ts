@@ -38,7 +38,14 @@ import {
   readRebasedPaths,
   readUnmergedCommits,
 } from '@/pr/lift'
-import { isPainted, loadPaintedPatterns } from '@/pr/painted'
+import { isPainted, paintedPatternsOf } from '@/pr/painted'
+import {
+  APP_CONFIG_REL,
+  type AppTableRead,
+  type ConfigFiles,
+  diskFiles,
+  readAppTableFrom,
+} from '@/config/app'
 import { resolveTip, type TipRefusal } from '@/pr/head'
 import {
   findDeployWorkflow,
@@ -56,9 +63,11 @@ import {
   everyChangedPath,
   gh,
   gitRunner,
+  isNotFound,
   listComments,
   listComparedPaths,
   listPullFiles,
+  noteRateLimit,
   patchPullBody,
   readIdentity,
   readRepoName,
@@ -66,7 +75,7 @@ import {
   refusePull,
   refuseWith,
 } from '@/commands/pr/pull'
-import { readSupportedClasses } from '@/commands/pr/gates'
+import { supportedClassesOf } from '@/commands/pr/gates'
 import { ghPreviewRunner } from '@/commands/pr/preview'
 import { readWorkflows } from '@/commands/pr/workflows'
 
@@ -370,7 +379,9 @@ export function registerEvidence(pr: Command): void {
         '<width>:** line as `width` and `skip`, narrowest first, present only',
         'when one is posted. `deviceClasses` holds the classes the changed',
         'painted paths reach under [device-classes] in canon/config/app.toml, per `canon design',
-        'classes`. `canon pr lift` reads each reason code, the text',
+        'classes`, with both tables read at the pull request head. A head',
+        'read that fails refuses the check as gh-failed, where a render warns',
+        'and reads the checkout. `canon pr lift` reads each reason code, the text',
         'before the first colon, to decide whether a drivable checklist with',
         'no reel at the head is settled at each width. --check refuses',
         'with --preview, --local, --checklist, --no-checklist, --reel,',
@@ -504,6 +515,105 @@ async function readImage(
   } catch {
     return { kind: 'failed' }
   }
+}
+
+/** The app config tables a pull request is judged by. */
+interface JudgedTables {
+  readonly painted: AppTableRead
+  readonly deviceClasses: AppTableRead
+}
+
+function judgedTables(files: ConfigFiles): JudgedTables {
+  return {
+    painted: readAppTableFrom(files, 'painted'),
+    deviceClasses: readAppTableFrom(files, 'device-classes'),
+  }
+}
+
+type HeadFileRead =
+  | { readonly kind: 'read'; readonly text: string | undefined }
+  | { readonly kind: 'failed'; readonly why: string }
+
+/** A file's text at `sha`, undefined on GitHub's 404, which means the head holds no such file. */
+async function readHeadFile(
+  cwd: string,
+  rel: string,
+  sha: string,
+): Promise<HeadFileRead> {
+  try {
+    const result = await execa(
+      'gh',
+      [
+        'api',
+        '-H',
+        'Accept: application/vnd.github.raw',
+        `repos/{owner}/{repo}/contents/${rel.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`,
+      ],
+      {
+        cwd,
+        timeout: GH_TIMEOUT_MS,
+        env: gitEnv(),
+        extendEnv: false,
+        stripFinalNewline: false,
+      },
+    )
+    return { kind: 'read', text: result.stdout }
+  } catch (error) {
+    const stderr = String((error as { stderr?: unknown }).stderr ?? '')
+    if (isNotFound(stderr)) return { kind: 'read', text: undefined }
+    await noteRateLimit(cwd, stderr)
+    return {
+      kind: 'failed',
+      why: stderr.trim().split('\n')[0] || 'gh exited without a reason',
+    }
+  }
+}
+
+type HeadTablesRead =
+  | { readonly kind: 'read'; readonly tables: JudgedTables }
+  | { readonly kind: 'failed'; readonly message: string }
+
+/**
+ * The tables at the pull request head, since a reviewer lifts from a checkout on main that lacks what the pull request
+ * adds. `app.toml` is one call, and an old file is read only for a table `app.toml` leaves out, so a settled project
+ * spends one call per run. A failed read is the caller's to settle, since only it knows whether stale classes are safe.
+ */
+async function readHeadTables(
+  root: string,
+  head: string,
+): Promise<HeadTablesRead> {
+  const where = `head ${head.slice(0, SHORT_SHA_LENGTH)}`
+  const texts = new Map<string, string | undefined>()
+  // Records each file the table read asked for and was not handed, which the next round fetches.
+  const attempt = (): { tables: JudgedTables; wanted: string[] } => {
+    const wanted = new Set<string>()
+    const tables = judgedTables({
+      where,
+      read: (rel) => {
+        if (!texts.has(rel)) wanted.add(rel)
+        return texts.get(rel)
+      },
+    })
+    return { tables, wanted: [...wanted] }
+  }
+
+  let pending = [APP_CONFIG_REL]
+  while (pending.length > 0) {
+    const reads = await Promise.all(
+      pending.map((rel) => readHeadFile(root, rel, head)),
+    )
+    for (const [index, read] of reads.entries()) {
+      if (read.kind === 'failed') {
+        return {
+          kind: 'failed',
+          message: `Could not read ${pending[index]} at ${where} (${read.why})`,
+        }
+      }
+      texts.set(pending[index] as string, read.text)
+    }
+    pending = attempt().wanted
+  }
+  return { kind: 'read', tables: attempt().tables }
 }
 
 /** Runs `task` over `inputs` with at most `limit` in flight, keeping input order. */
@@ -799,10 +909,11 @@ async function runEvidence(
   }
 
   // The check skips the merge base, so its failure cannot hold a draft lift.
-  const [pullFiles, base, keepsCaptures] = await Promise.all([
+  const [pullFiles, base, keepsCaptures, headTables] = await Promise.all([
     listPullFiles(root, identity.number),
     isCheck ? undefined : readPullMergeBase(root, identity.base, identity.head),
     readBaseKeepsCaptures(root, identity.base),
+    readHeadTables(root, identity.head),
   ])
   if (pullFiles === undefined) {
     return refuseWith(
@@ -813,14 +924,34 @@ async function runEvidence(
     )
   }
 
+  // The lift reads the check's stdout alone, so a warning there is lost and the checkout's classes could owe too few reels.
+  if (headTables.kind === 'failed' && isCheck) {
+    logWarn(`${headTables.message}, so the check cannot judge the head.`)
+    return refuseWith(
+      'gh-failed',
+      EVIDENCE_REFUSALS['gh-failed'],
+      emitJson,
+      root,
+    )
+  }
+  if (headTables.kind === 'failed') {
+    logWarn(
+      `${headTables.message}, so the painted globs and device classes come from this checkout and may be stale.`,
+    )
+  }
+  const tables =
+    headTables.kind === 'read'
+      ? headTables.tables
+      : judgedTables(diskFiles(root))
+
   const grouped = await groupEvidence(
     [...pullFiles.present.keys()],
     async (path) => pullFiles.present.get(path) === false,
     pullFiles.renamedFrom,
   )
-  const painted = loadPaintedPatterns(root)
-  const deviceClasses = readSupportedClasses(
-    root,
+  const painted = paintedPatternsOf(tables.painted)
+  const deviceClasses = supportedClassesOf(
+    tables.deviceClasses,
     [...pullFiles.present.keys()].filter((path) => isPainted(path, painted)),
   )
   const uncaptured = readUncaptured(

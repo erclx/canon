@@ -1,4 +1,4 @@
-import { readAppTable } from '@/config/app'
+import { type AppTableRead, readAppTable } from '@/config/app'
 
 export interface PaintedPatterns {
   /** A path matching any of these is painted unless `unpainted` also matches. */
@@ -85,7 +85,11 @@ function strings(value: unknown): string[] {
  * parse leaves the default, since a typo must not make every push unpainted.
  */
 export function loadPaintedPatterns(root: string): PaintedPatterns {
-  const read = readAppTable(root, 'painted')
+  return paintedPatternsOf(readAppTable(root, 'painted'))
+}
+
+/** `loadPaintedPatterns` over a table already read, such as one from a pull request head. */
+export function paintedPatternsOf(read: AppTableRead): PaintedPatterns {
   if (read.kind !== 'table') return DEFAULT_PAINTED
   const parsed = read.value
   if (typeof parsed !== 'object' || parsed === null) return DEFAULT_PAINTED
