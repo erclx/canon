@@ -6,7 +6,12 @@ import {
   withMergeState,
 } from '@/pr/checks'
 import { resolveTip } from '@/pr/head'
-import { readStatuses } from '@/commands/pr/gates'
+import {
+  readRequiredChecks,
+  readStatuses,
+  warnAdvisory,
+  warnRunning,
+} from '@/commands/pr/gates'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
   PULL_REFUSALS,
@@ -26,6 +31,10 @@ export function registerChecks(pr: Command): void {
     .argument('[number]', 'Pull request to read, defaulting to this branch')
     .helpOption('-h, --help', 'Show this help message')
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
+    .option(
+      '--required',
+      "Gate the state on the base branch's required checks, naming the rest apart",
+    )
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
       'after',
@@ -59,6 +68,13 @@ export function registerChecks(pr: Command): void {
         '                    refused before any call to GitHub',
         '  no-pull           no pull request carries the number named',
         '',
+        "`--required` reads the base branch's rule set the way `canon pr lift`",
+        'does, so `state` covers the required checks alone. The record adds',
+        '`gating` as `required`, or `every` when no rule set could be read or it',
+        'requires nothing, and `advisory` and `running` naming the checks outside',
+        'the set that failed or are still going. A required check with no run',
+        'yet reads pending, never passing.',
+        '',
         'A branch conflicting with its base gets no merge ref, so no run ever',
         'starts for it and the state stays pending. The record carries',
         '`conflicted: true` beside it when `mergeStateStatus` reads DIRTY and no',
@@ -71,17 +87,22 @@ export function registerChecks(pr: Command): void {
         'Examples:',
         '  canon pr checks',
         '  canon pr checks 1341 --json',
+        '  canon pr checks 1341 --required --json',
         '',
       ].join('\n'),
     )
-    .action(async (number: string | undefined, opts: ReadOptions) => {
+    .action(async (number: string | undefined, opts: ChecksOptions) => {
       process.exitCode = await runChecks(number, opts)
     })
 }
 
+interface ChecksOptions extends ReadOptions {
+  readonly required?: boolean
+}
+
 async function runChecks(
   number: string | undefined,
-  opts: ReadOptions,
+  opts: ChecksOptions,
 ): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
@@ -125,7 +146,12 @@ async function runChecks(
     )
   }
 
-  const statuses = await readStatuses(root, resolved.tip)
+  const [statuses, ruled] = await Promise.all([
+    readStatuses(root, resolved.tip),
+    opts.required === true
+      ? readRequiredChecks(root, identity.base)
+      : Promise.resolve(undefined),
+  ])
   if (statuses === undefined) {
     return refuseWith(
       'runs-unreadable',
@@ -135,9 +161,18 @@ async function runChecks(
     )
   }
 
+  // An empty set gates on every check, so an unread rule set never reads as nothing required.
+  const required =
+    opts.required === true ? (ruled ?? new Set<string>()) : undefined
+  const gating =
+    required === undefined
+      ? undefined
+      : required.size > 0
+        ? 'required'
+        : 'every'
   const reading = withMergeState(
     identity.mergeState,
-    collapseChecks(resolved.tip, listing, undefined, statuses),
+    collapseChecks(resolved.tip, listing, required, statuses),
   )
 
   logStep('Scope')
@@ -153,6 +188,16 @@ async function runChecks(
   if (reading.collapsed > 0) {
     logInfo(
       `${plural(reading.collapsed, 'run')} folded into a newer run of the same check, so the count above includes a superseded run the state did not use.`,
+    )
+  }
+
+  if (gating === 'required') {
+    logInfo(
+      `gating on ${plural(required?.size ?? 0, 'required check')} the base's rules name`,
+    )
+  } else if (gating === 'every') {
+    logWarn(
+      "the base's rules named no required check or could not be read, so every check gates",
     )
   }
 
@@ -181,6 +226,9 @@ async function runChecks(
     logInfo('a run or status on the tip has yet to conclude')
   }
 
+  warnAdvisory(reading.advisory)
+  warnRunning(reading.running)
+
   outro()
 
   if (emitJson) {
@@ -190,6 +238,7 @@ async function runChecks(
         ...(identity.number !== undefined && { number: identity.number }),
         branch: identity.branch,
         statuses: statuses.length,
+        ...(gating !== undefined && { gating }),
         ...reading,
       })}\n`,
     )

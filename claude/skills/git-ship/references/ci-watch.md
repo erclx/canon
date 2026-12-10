@@ -9,13 +9,13 @@ Applies to step 9 of `git-ship` once the watch wakes on anything but a `state` o
 
 ## The fallback watch
 
-When `canon pr checks <number> --json` returns no record at all, the target's CLI predates the verb. The polling loop would never exit on such a target, since an empty read never satisfies its test. Start this loop instead, with `run_in_background` and the same 65-minute timeout:
+When `canon pr checks <number> --required --json` returns no record at all, the target's CLI predates the verb or its `--required` flag. The polling loop would never exit on such a target, since an empty read never satisfies its test. Start this loop instead, with `run_in_background` and the same 65-minute timeout:
 
 ```bash
-SECONDS=0; gap=30000; until gh pr checks <number> >/dev/null 2>&1; [ $? -ne 8 ]; do if [ "$SECONDS" -ge 3600 ]; then echo "CI watch limit reached after 60 minutes"; break; fi; sleep "$(printf '%d.%03d' $((gap/1000)) $((gap%1000)))"; gap=$((gap*3/2)); [ "$gap" -gt 120000 ] && gap=120000; done; gh pr checks <number>
+SECONDS=0; gap=30000; until gh pr checks <number> --required >/dev/null 2>&1; [ $? -ne 8 ]; do if [ "$SECONDS" -ge 3600 ]; then echo "CI watch limit reached after 60 minutes"; break; fi; sleep "$(printf '%d.%03d' $((gap/1000)) $((gap%1000)))"; gap=$((gap*3/2)); [ "$gap" -gt 120000 ] && gap=120000; done; gh pr checks <number> --required
 ```
 
-It polls while `gh pr checks` exits 8, which gh documents as checks pending, and ends on any other exit or at the 60-minute limit.
+It polls while `gh pr checks` exits 8, which gh documents as checks pending, and ends on any other exit or at the 60-minute limit. `--required` reads the base branch's required checks alone, matching the main loop.
 
 - The gap starts at 30 seconds and grows by half each read up to 120, the schedule the main loop waits on
 - It reads no `rate-limited` reason, so a spent quota ends it as an errored read
@@ -23,12 +23,13 @@ It polls while `gh pr checks` exits 8, which gh documents as checks pending, and
 
 The fallback prints a check table rather than a record, and has no `conflicted` field to separate a conflict from lag. The first matching row routes.
 
-| Output                                | Route                                                    |
-| ------------------------------------- | -------------------------------------------------------- |
-| At least one check, every one passing | Continue to After completion                             |
-| Any failing check                     | Stop the sequence, naming it with its URL                |
-| The limit line, or a backstop kill    | Stop on the unsettled read below, reporting CI unsettled |
-| Empty or errored                      | Stop the sequence and report the message                 |
+| Output                                | Route                                                        |
+| ------------------------------------- | ------------------------------------------------------------ |
+| No required checks reported           | Run the loop again without `--required`, reading every check |
+| At least one check, every one passing | Continue to After completion                                 |
+| Any failing check                     | Stop the sequence, naming it with its URL                    |
+| The limit line, or a backstop kill    | Stop on the unsettled read below, reporting CI unsettled     |
+| Empty or errored                      | Stop the sequence and report the message                     |
 
 Empty output stops rather than waits, since `no checks reported on the '<branch>' branch` is what a conflicted branch prints.
 

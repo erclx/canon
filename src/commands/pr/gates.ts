@@ -398,7 +398,7 @@ async function readJobCount(
  * without holding the gate. Undefined on any read that fails, which gates by
  * every check as the verbs did before the rules were read.
  */
-async function readRequiredChecks(
+export async function readRequiredChecks(
   root: string,
   base: string | undefined,
 ): Promise<ReadonlySet<string> | undefined> {

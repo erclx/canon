@@ -223,6 +223,111 @@ describe('canon pr reads through REST alone', () => {
     expect(record).toMatchObject({ conflicted: false, mergeState: 'UNKNOWN' })
   })
 
+  describe('checks over the required set', () => {
+    function stageRuns(checkConclusion: string): void {
+      writeFixture('checks.json', {
+        total_count: 2,
+        check_runs: [
+          {
+            head_sha: tip,
+            status: 'completed',
+            conclusion: checkConclusion,
+            name: 'check',
+            id: 1,
+          },
+          {
+            head_sha: tip,
+            status: 'queued',
+            conclusion: null,
+            name: 'macOS',
+            id: 2,
+          },
+        ],
+      })
+    }
+
+    function requireCheck(): void {
+      writeFixture('rules.json', [
+        {
+          type: 'required_status_checks',
+          parameters: { required_status_checks: [{ context: 'check' }] },
+        },
+      ])
+    }
+
+    // The worker's watch stops on this reading while the poll still holds READY on the queued job.
+    it('should read passing with a non-required check still queued', async () => {
+      stageRuns('success')
+      requireCheck()
+
+      const record = await runVerb('checks', ['7', '--required'])
+
+      expect(record).toMatchObject({
+        state: 'passing',
+        gating: 'required',
+        advisory: [],
+        running: ['macOS'],
+      })
+    })
+
+    it('should read failing when a required check failed', async () => {
+      stageRuns('failure')
+      requireCheck()
+
+      const record = await runVerb('checks', ['7', '--required'])
+
+      expect(record).toMatchObject({ state: 'failing', gating: 'required' })
+    })
+
+    it('should read pending when a required check has no run yet', async () => {
+      stageRuns('success')
+      writeFixture('rules.json', [
+        {
+          type: 'required_status_checks',
+          parameters: { required_status_checks: [{ context: 'deploy' }] },
+        },
+      ])
+
+      const record = await runVerb('checks', ['7', '--required'])
+
+      expect(record).toMatchObject({ state: 'pending', gating: 'required' })
+    })
+
+    it('should gate on every check and say so when the rules cannot be read', async () => {
+      stageRuns('success')
+
+      const record = await runVerb('checks', ['7', '--required'])
+
+      expect(record).toMatchObject({
+        state: 'pending',
+        gating: 'every',
+        advisory: [],
+        running: [],
+      })
+    })
+
+    it('should gate on every check when the rules require nothing', async () => {
+      stageRuns('success')
+      writeFixture('rules.json', [])
+
+      const record = await runVerb('checks', ['7', '--required'])
+
+      expect(record).toMatchObject({ state: 'pending', gating: 'every' })
+    })
+
+    it('should keep the record unchanged without the flag', async () => {
+      stageRuns('success')
+      requireCheck()
+
+      const record = await runVerb('checks', ['7'])
+
+      expect(record.state).toBe('pending')
+      expect(record).not.toHaveProperty('gating')
+      expect(record).not.toHaveProperty('advisory')
+      expect(record).not.toHaveProperty('running')
+    })
+  })
+
   it('should take the covered range from the newest marker across pages', async () => {
     const pages = [
       [markedReview('aaaaaaa', '2026-10-03T09:00:00Z')],
