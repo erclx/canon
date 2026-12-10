@@ -724,10 +724,9 @@ export interface Edited {
 }
 
 /**
- * Runs one verb as one read, one render, and one write of `priority.md`, so a
- * call never leaves a partial table. A group change is checked against the
- * target group's rule on the rendered board, as `validate` will read it. The
- * `settle` step runs under the same lock, for a write to the backlog beside it.
+ * Runs one verb as one read, one render, and one write of `priority.md`, with
+ * `settle` under the same lock. A group change is checked against the target
+ * group's rule on the rendered board, as `validate` will read it.
  */
 export async function writeBoard(
   root: string,
