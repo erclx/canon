@@ -95,7 +95,7 @@ A judge in app mode sends findings on the running app or prototype in place of p
 
 ## The batch review
 
-End the run on one review of every held pick, ahead of the close. Each held round's page already carries the labels `### Label each round` drew, so read them there and add none.
+End the run on one review of every held pick, ahead of the close. Each held round's page already carries the labels `### Label each round` drew, so read them there rather than labeling again, and add a section only where `### Ask by outcome` moves a tone.
 
 ### Ask by outcome
 
