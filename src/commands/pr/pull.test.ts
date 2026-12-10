@@ -16,6 +16,7 @@ import {
   gh,
   isNotFound,
   listComments,
+  listPullFiles,
   listReviews,
   parsePullNumber,
   pullRefusalMessage,
@@ -260,6 +261,49 @@ describe('paged reads', () => {
     const read = await listReviews(root, '7')
 
     expect(read).toEqual({ kind: 'refused', reason: 'unparsed' })
+  })
+
+  it('should read the changed files across pages, tagging adds, removals, and renames', async () => {
+    const modified = Array.from({ length: 100 }, (_, i) => ({
+      status: 'modified',
+      filename: `src/m${i}.ts`,
+    }))
+    writePage(1, modified)
+    writePage(2, [
+      { status: 'added', filename: 'src/new.ts' },
+      { status: 'removed', filename: 'src/old.ts' },
+      {
+        status: 'renamed',
+        filename: 'src/moved.ts',
+        previous_filename: 'src/was.ts',
+      },
+    ])
+
+    const files = await listPullFiles(root, 7)
+
+    expect(files?.present.size).toBe(102)
+    expect(files?.present.get('src/m0.ts')).toBe(false)
+    expect(files?.present.get('src/new.ts')).toBe(true)
+    expect(files?.present.get('src/moved.ts')).toBe(true)
+    expect(files?.removed).toEqual(['src/old.ts'])
+    expect([...(files?.renamedFrom ?? [])]).toEqual([
+      ['src/moved.ts', 'src/was.ts'],
+    ])
+  })
+
+  it('should return undefined rather than a short set when a files page fails', async () => {
+    writePage(
+      1,
+      Array.from({ length: 100 }, (_, i) => ({
+        status: 'added',
+        filename: `a${i}`,
+      })),
+    )
+    writeFileSync(join(pages, 'page-2.fail'), '')
+
+    const files = await listPullFiles(root, 7)
+
+    expect(files).toBeUndefined()
   })
 
   describe('parity with the gh jq filters', () => {

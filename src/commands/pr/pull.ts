@@ -577,23 +577,27 @@ export async function listPullFiles(
   cwd: string,
   number: number,
 ): Promise<PullFiles | undefined> {
-  const stdout = await gh(cwd, [
-    'api',
-    '--paginate',
+  const read = await readPages(
+    cwd,
     `repos/{owner}/{repo}/pulls/${number}/files`,
-    '--jq',
-    '.[] | [.status, .filename, (.previous_filename // "")] | @tsv',
-  ])
-  if (stdout === null) return undefined
+  )
+  if (read.kind === 'refused') return undefined
   const present = new Map<string, boolean>()
   const removed: string[] = []
   const renamedFrom = new Map<string, string>()
-  for (const line of stdout.split('\n').filter(Boolean)) {
-    const [status, path, previous] = line.split('\t')
-    if (status === undefined || path === undefined) continue
+  for (const {
+    status,
+    filename: path,
+    previous_filename: previous,
+  } of read.rows) {
+    if (typeof status !== 'string' || typeof path !== 'string') continue
     if (status === 'removed') removed.push(path)
     else present.set(path, status !== 'modified' && status !== 'changed')
-    if (status === 'renamed' && previous !== undefined && previous !== '') {
+    if (
+      status === 'renamed' &&
+      typeof previous === 'string' &&
+      previous !== ''
+    ) {
       renamedFrom.set(path, previous)
     }
   }
