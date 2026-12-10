@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.142.0](https://github.com/erclx/canon/compare/v5.141.0...v5.142.0) (2026-12-10)
+
+
+### Features
+
+* **claude:** raise the skill listing budget to 2% ([#3722](https://github.com/erclx/canon/issues/3722)) ([2ff6bb8](https://github.com/erclx/canon/commit/2ff6bb8aa5e7622e139cc352a92b6a00e3d52ef8))
+* **design:** label each judge pick on the board as it lands ([#3723](https://github.com/erclx/canon/issues/3723)) ([7d9979a](https://github.com/erclx/canon/commit/7d9979acf24474c1dd1c1116da6826243b7b5faf))
+* **pr:** stop the worker's CI watch on the required checks ([#3716](https://github.com/erclx/canon/issues/3716)) ([5da2747](https://github.com/erclx/canon/commit/5da27473f33ba2a5b4ff688e8f04f77f8bd8318f))
+* **tasks:** let canon tasks place move a row to the backlog ([#3725](https://github.com/erclx/canon/issues/3725)) ([6e6a2fb](https://github.com/erclx/canon/commit/6e6a2fbb8ee4baa04b146fb8d95f4ad923dd1cca))
+
+
+### Bug Fixes
+
+* **pr:** read device classes and painted globs at the pull request head ([#3717](https://github.com/erclx/canon/issues/3717)) ([43cff8c](https://github.com/erclx/canon/commit/43cff8c4e575717976126f7292d1a8d3d9964d24))
+* **tasks:** rank triage promotes in a form the board checker accepts ([#3719](https://github.com/erclx/canon/issues/3719)) ([a44d488](https://github.com/erclx/canon/commit/a44d488d1d6dc9b5c541abff5a58b319b900d18e))
+
 ## [5.141.0](https://github.com/erclx/canon/compare/v5.140.0...v5.141.0) (2026-12-10)
 
 
