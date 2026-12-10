@@ -133,7 +133,7 @@ The run resolves the pull request once, in the final command below, and every la
 - Scope the lookup to the base as well as the head, resolved from the default branch, so detection and create agree on one pull request. A head can carry two bases.
 - Call `gh api` against REST rather than `gh pr` or `gh repo view`, which run on GraphQL.
 
-A detached HEAD gives `git branch --show-current` an empty result, which would read as no open pull request and create a second one. The branch-name guard above stops the run first, since an empty name does not match `<type>/<description>`.
+The final command reads the branch from the push's own `HEAD:refs/heads/` line, since an empty name would read as no open pull request and create a second one. A detached HEAD fails that push by itself, and a push printing no such line exits before the lookup.
 
 ### Labels
 
@@ -143,7 +143,7 @@ The final command takes the resolved set as `pr_labels` and the record's `uncove
 
 ### Final command
 
-Read `${CLAUDE_SKILL_DIR}/references/final-command.md` on reaching this step, for the one command that pushes and finds or creates the pull request over REST, and for the check binding every write to this branch's pull request.
+Read `${CLAUDE_SKILL_DIR}/references/final-command.md` on reaching this step, for the two calls, being the push alone and then the command that finds or creates the pull request over REST, and for the check binding every write to this branch's pull request.
 
 That command re-scans the live body for a session link, applies the labels through `canon labels apply`, and prints `number=`, `url=`, `head=`, `owed=`, `missingOnRemote=`, and `uncovered=`.
 
