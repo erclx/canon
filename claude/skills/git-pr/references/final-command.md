@@ -21,7 +21,11 @@ Labels apply after either path converges, against a pull request that already ex
 
 ### The body on an update
 
-An update sends the title alone over REST and the body through `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body. A binary lacking the verb gets a plain PATCH instead.
+An update sends the title alone over REST. Every body write after a create goes through `send_body`, being the update's body, the create's linked body, and the session-link strip.
+
+- `send_body` calls `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body, so a permission mode allowing the verb and no raw PATCH finishes the run
+- A binary lacking the verb gets a plain PATCH instead
+- Any other refusal, such as the verb's own session-link scan, prints the error and exits 1
 
 ### The draft create
 
@@ -61,15 +65,18 @@ link_body() {
     body_file=.canon/tmp/pr/linked.md
   fi
 }
+send_body() {
+  canon pr body "$pr_number" --file "$1" 2>.canon/tmp/pr/body-err.txt || {
+    grep -qF "unknown command 'body'" .canon/tmp/pr/body-err.txt || { cat .canon/tmp/pr/body-err.txt >&2; exit 1; }
+    gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@"$1" --silent || exit 1
+  }
+}
 pr_number=$(gh api "repos/{owner}/{repo}/pulls?head=$owner:$head_branch&base=$base_branch&state=open" --jq '.[0].number // empty') || exit 1
 if [ -n "$pr_number" ]; then
   assert_own_pr "$pr_number"
   link_body "$pr_number"
   pr_url=$(gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -f title="<title>" --jq .html_url) || exit 1
-  canon pr body "$pr_number" --file "$body_file" 2>.canon/tmp/pr/body-err.txt || {
-    grep -qF "unknown command 'body'" .canon/tmp/pr/body-err.txt || { cat .canon/tmp/pr/body-err.txt >&2; exit 1; }
-    gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@"$body_file" --silent || exit 1
-  }
+  send_body "$body_file"
 else
   if [ "$pr_draft" = true ]; then
     pr_url=$(create_pr -F draft=true) || {
@@ -84,7 +91,7 @@ else
   opened=true
   link_body "$pr_number"
   if [ "$body_file" != .canon/tmp/pr/body.md ]; then
-    gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@"$body_file" --silent || exit 1
+    send_body "$body_file"
   fi
 fi
 gh api "repos/{owner}/{repo}/pulls/$pr_number" --jq .body >.canon/tmp/pr/live.md || exit 1
@@ -94,7 +101,7 @@ case "$links" in
 '') printf 'The live body of #%s was not scanned for session links, since canon labels scan returned no record.\n' "$pr_number" >&2 ;;
 *)
   grep -v 'claude\.ai/code/session_' .canon/tmp/pr/live.md >.canon/tmp/pr/clean.md
-  gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@.canon/tmp/pr/clean.md --silent || exit 1
+  send_body .canon/tmp/pr/clean.md
   printf 'Removed %s session link(s) from the live body of #%s.\n' "$links" "$pr_number" >&2
   ;;
 esac
