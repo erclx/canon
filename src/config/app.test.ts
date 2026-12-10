@@ -2,13 +2,14 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readAppTable } from '@/config/app'
+import { APP_TABLES, readAppTable, readAppTableFrom } from '@/config/app'
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'app.toml')
 
@@ -228,6 +229,66 @@ describe('readAppTable', () => {
           ['drive', 'preview', 'health', 'painted', 'device-classes'] as const
         ).map((table) => readAppTable(root, table).kind),
       ).toEqual(['absent', 'absent', 'absent', 'absent', 'absent'])
+    })
+  })
+})
+
+describe('readAppTableFrom', () => {
+  const SHAPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    settled: { 'app.toml': readFileSync(FIXTURE, 'utf8') },
+    legacy: {
+      'local.toml': 'health = ["/old"]\n',
+      'painted.json': '{"painted":["src/**"],"unpainted":["x/**"]}',
+      'device-classes.toml': '[device-classes]\ndefault = ["phone"]\n',
+      'preview.json': '{"writes":["data"]}',
+      'app-drive.toml': 'launch = "bun run dev"\n',
+    },
+    mixed: {
+      'app.toml': '[drive]\nlaunch = "bun run dev"\n',
+      'painted.json': '{"painted":["src/**"]}',
+    },
+    unparsable: { 'app.toml': '[health\n', 'local.toml': 'health = []\n' },
+    'bad legacy json': { 'painted.json': '{' },
+    empty: {},
+  }
+
+  it.each(Object.entries(SHAPES))(
+    'should agree with the disk read on the %s shape for every table',
+    (_shape, files) => {
+      for (const [name, text] of Object.entries(files)) write(name, text)
+      const texts = new Map(
+        Object.entries(files).map(([name, text]) => [
+          join('canon', 'config', name),
+          text,
+        ]),
+      )
+      const handed = { read: (rel: string) => texts.get(rel) }
+
+      for (const table of APP_TABLES) {
+        const disk = readAppTable(root, table)
+        const text = readAppTableFrom(handed, table)
+
+        expect({ ...text, spell: undefined }).toEqual({
+          ...disk,
+          spell: undefined,
+        })
+        if (disk.kind === 'table' && text.kind === 'table') {
+          expect(text.spell('paths')).toBe(disk.spell('paths'))
+        }
+      }
+    },
+  )
+
+  it('should name where the text came from beside the file', () => {
+    const read = readAppTableFrom(
+      { read: () => '[health\n', where: 'head abc1234' },
+      'health',
+    )
+
+    expect(read).toEqual({
+      kind: 'unparsable',
+      source: 'canon/config/app.toml at head abc1234',
+      detail: 'is not valid TOML',
     })
   })
 })

@@ -91,8 +91,32 @@ type Parsed =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly detail: string }
 
-function parseFile(path: string, format: 'toml' | 'json'): Parsed {
-  const text = readFileSync(path, 'utf8')
+/**
+ * The config files as text, keyed by the path under the project root, so the
+ * same table logic reads a checkout's disk or a pull request head. `where`
+ * names a source other than the checkout, and every refusal carries it.
+ */
+export interface ConfigFiles {
+  /** The file's text, or undefined when it is absent. */
+  readonly read: (rel: string) => string | undefined
+  readonly where?: string
+}
+
+/** The files on disk under `root`. */
+export function diskFiles(root: string): ConfigFiles {
+  return {
+    read: (rel) => {
+      const path = join(root, rel)
+      return existsSync(path) ? readFileSync(path, 'utf8') : undefined
+    },
+  }
+}
+
+function sourceOf(files: ConfigFiles, rel: string): string {
+  return files.where === undefined ? rel : `${rel} at ${files.where}`
+}
+
+function parseText(text: string, format: 'toml' | 'json'): Parsed {
   try {
     return {
       ok: true,
@@ -140,37 +164,50 @@ function respell(
  * falling back, since the project has moved and the old file is stale.
  */
 export function readAppTable(root: string, table: AppTable): AppTableRead {
-  const appPath = join(root, APP_CONFIG_REL)
-  if (existsSync(appPath)) {
-    const parsed = parseFile(appPath, 'toml')
+  return readAppTableFrom(diskFiles(root), table)
+}
+
+/** `readAppTable` over files handed in as text, such as a pull request head's. */
+export function readAppTableFrom(
+  files: ConfigFiles,
+  table: AppTable,
+): AppTableRead {
+  const text = files.read(APP_CONFIG_REL)
+  if (text !== undefined) {
+    const source = sourceOf(files, APP_CONFIG_REL)
+    const parsed = parseText(text, 'toml')
     if (!parsed.ok) {
-      return {
-        kind: 'unparsable',
-        source: APP_CONFIG_REL,
-        detail: parsed.detail,
-      }
+      return { kind: 'unparsable', source, detail: parsed.detail }
     }
     if (isRecord(parsed.value) && table in parsed.value) {
       return {
         kind: 'table',
         value: parsed.value[table],
-        source: APP_CONFIG_REL,
+        source,
         spell: (key) => `${table}.${key}`,
       }
     }
   }
 
-  return readLegacyTable(root, table)
+  return readLegacyTableFrom(files, table)
 }
 
 /** The table as its old file alone reads, for a project that has not moved and for the move's own read-back. */
 export function readLegacyTable(root: string, table: AppTable): AppTableRead {
+  return readLegacyTableFrom(diskFiles(root), table)
+}
+
+function readLegacyTableFrom(
+  files: ConfigFiles,
+  table: AppTable,
+): AppTableRead {
   const legacy = LEGACY_APP_FILES[table]
-  const legacyPath = join(root, legacy.rel)
-  if (!existsSync(legacyPath)) return { kind: 'absent' }
-  const parsed = parseFile(legacyPath, legacy.format)
+  const text = files.read(legacy.rel)
+  if (text === undefined) return { kind: 'absent' }
+  const source = sourceOf(files, legacy.rel)
+  const parsed = parseText(text, legacy.format)
   if (!parsed.ok) {
-    return { kind: 'unparsable', source: legacy.rel, detail: parsed.detail }
+    return { kind: 'unparsable', source, detail: parsed.detail }
   }
   if (legacy.nested) {
     if (!isRecord(parsed.value) || !(table in parsed.value)) {
@@ -179,14 +216,14 @@ export function readLegacyTable(root: string, table: AppTable): AppTableRead {
     return {
       kind: 'table',
       value: parsed.value[table],
-      source: legacy.rel,
+      source,
       spell: (key) => `${table}.${key}`,
     }
   }
   return {
     kind: 'table',
     value: renameKeys(parsed.value, legacy.renames),
-    source: legacy.rel,
+    source,
     spell: (key) => respell(key, legacy.renames),
   }
 }
