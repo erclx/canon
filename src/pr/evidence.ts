@@ -1129,6 +1129,37 @@ export function findEvidenceHead(
 }
 
 /**
+ * Copies each posted box's tick and stamp onto the supplied box with the same text, so a re-render that rewords one box clears that box alone.
+ * Among boxes sharing a text, the nth supplied box takes the nth posted box's tick. A box the supplied checklist already ticks keeps its own tick.
+ * Run it before `settleChecklist`, which still clears a carried tick the render head has not earned.
+ */
+export function carryTicks(supplied: string, posted: string): string {
+  const postedByText = new Map<string, BoxLine[]>()
+  for (const line of posted.split('\n')) {
+    const box = parseBoxLine(line)
+    if (box === undefined) continue
+    const same = postedByText.get(box.text)
+    if (same === undefined) postedByText.set(box.text, [box])
+    else same.push(box)
+  }
+  const seen = new Map<string, number>()
+  return supplied
+    .split('\n')
+    .map((line) => {
+      const box = parseBoxLine(line)
+      if (box === undefined) return line
+      const position = seen.get(box.text) ?? 0
+      seen.set(box.text, position + 1)
+      const match = postedByText.get(box.text)?.[position]
+      if (box.isTicked || match === undefined || !match.isTicked) return line
+      return match.stamp === undefined
+        ? `${box.before}x] ${box.text}`
+        : writeBoxLine(box, match.stamp)
+    })
+    .join('\n')
+}
+
+/**
  * Clears every tick the render's head has not earned. A stamped tick stays
  * while its sha is a prefix of the head. An unstamped one names no head, so
  * it stays only while the comment it came from described this same head.

@@ -4,6 +4,7 @@ import type { Command } from 'commander'
 import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import {
+  carryTicks,
   findEvidenceCaseCount,
   findEvidenceChecklist,
   findEvidenceCommentId,
@@ -1067,7 +1068,10 @@ async function runEvidence(
       ...passedSkips.byWidth,
     ]),
   }
-  const unsettled = suppliedChecklist ?? carriedChecklist
+  const unsettled =
+    suppliedChecklist !== undefined && carriedChecklist !== undefined
+      ? carryTicks(suppliedChecklist, carriedChecklist)
+      : (suppliedChecklist ?? carriedChecklist)
   const checklist =
     unsettled === undefined
       ? undefined

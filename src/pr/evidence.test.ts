@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  carryTicks,
   countDrivable,
   countEvidenceCases,
   findEvidenceChecklist,
@@ -1103,5 +1104,53 @@ describe('findEvidenceHead', () => {
 
   it('should be undefined when no comment is marked', () => {
     expect(findEvidenceHead([{ body: 'hello' }])).toBeUndefined()
+  })
+})
+
+describe('carryTicks', () => {
+  it('should copy the tick and stamp onto a box whose text did not change', () => {
+    const posted =
+      '- [x] the hero settles · passed at `aaaa000`\n- [ ] the footer wraps'
+    const supplied = '- [ ] the hero settles\n- [ ] the footer wraps'
+
+    expect(carryTicks(supplied, posted)).toBe(
+      '- [x] the hero settles · passed at `aaaa000`\n- [ ] the footer wraps',
+    )
+  })
+
+  it('should leave a reworded box empty', () => {
+    const posted = '- [x] the hero settles · passed at `aaaa000`'
+
+    expect(carryTicks('- [ ] the hero settles fast', posted)).toBe(
+      '- [ ] the hero settles fast',
+    )
+  })
+
+  it('should carry an unstamped tick without inventing a stamp', () => {
+    expect(carryTicks('- [ ] by hand', '- [x] by hand')).toBe('- [x] by hand')
+  })
+
+  it('should carry each tick to the box at the same position among identical ones', () => {
+    const posted = '- [ ] repeat\n- [x] repeat · passed at `aaaa000`'
+    const supplied = '### A\n- [ ] repeat\n### B\n- [ ] repeat\n- [ ] repeat'
+
+    expect(carryTicks(supplied, posted)).toBe(
+      '### A\n- [ ] repeat\n### B\n- [x] repeat · passed at `aaaa000`\n- [ ] repeat',
+    )
+  })
+
+  it('should keep a tick the supplied checklist already carries', () => {
+    const supplied = '- [x] mine · passed at `bbbb111`'
+
+    expect(carryTicks(supplied, '- [ ] mine')).toBe(supplied)
+  })
+
+  it('should leave a carried stamp from an older head for settling to clear', () => {
+    const posted = '- [x] the hero settles · passed at `aaaa000`'
+    const merged = carryTicks('- [ ] the hero settles', posted)
+
+    expect(settleChecklist(merged, 'bbbb111', 'aaaa000')).toBe(
+      '- [ ] the hero settles',
+    )
   })
 })
