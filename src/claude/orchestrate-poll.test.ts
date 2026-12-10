@@ -217,6 +217,33 @@ afterEach(async () => {
 })
 
 describe('poll', () => {
+  it('should read the open list and each thread through the canon verbs', () => {
+    writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
+
+    expect(poll().stdout).toContain('SEEN')
+    const reads = readFileSync(join(root, 'fixtures', 'canon-reads'), 'utf8')
+    expect(reads.split('\n')).toEqual(
+      expect.arrayContaining(['list --json', 'thread 7']),
+    )
+  })
+
+  // A plugin updated ahead of its binary reaches the poll with no read verbs.
+  it('should fall back to gh and print the same lines when canon lacks the read verbs', () => {
+    writeFileSync(join(root, 'fixtures', 'canon-lacks-reads'), '')
+    writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
+    expect(poll().stdout).toContain('SEEN')
+
+    writeThread(
+      [{ heading: '## Review', submittedAt: FIRST_PASS }],
+      [{ createdAt: RESPONSE_AT, heading: '## Review response' }],
+    )
+    const fallback = poll()
+
+    expect(fallback.status).toBe(0)
+    expect(fallback.stdout).toContain('RESPONSE  #7')
+    expect(existsSync(join(root, 'fixtures', 'canon-reads'))).toBe(false)
+  })
+
   it('should report only the close when the response predates the last review pass', () => {
     writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
     expect(poll().stdout).toContain('SEEN')
