@@ -3,6 +3,7 @@ import {
   carryTicks,
   countDrivable,
   countEvidenceCases,
+  type EvidenceItem,
   findEvidenceChecklist,
   findEvidenceCommentId,
   findEvidenceHead,
@@ -1152,5 +1153,110 @@ describe('carryTicks', () => {
     expect(settleChecklist(merged, 'bbbb111', 'aaaa000')).toBe(
       '- [ ] the hero settles',
     )
+  })
+})
+
+describe('the summary form of a large comparison', () => {
+  const BASE = 'aaaa000aaaa000aaaa000aaaa000aaaa000aaaa0'
+  const HEAD = 'bbbb111bbbb111bbbb111bbbb111bbbb111bbbb1'
+  const REEL = {
+    link: 'https://github.com/o/r/blob/canon/frames/pr-1/bbbb111/20261026T120000Z/reel-1280.webp?raw=true',
+    head: HEAD,
+    width: 1280,
+  }
+  const CHECKLIST =
+    '- [x] the hero settles · passed at `bbbb111`\n- [ ] the nav wraps'
+
+  function item(stem: string, extra: Partial<EvidenceItem> = {}): EvidenceItem {
+    return {
+      path: `src/views/evidence/${stem}.png`,
+      stem,
+      added: false,
+      withinTolerance: false,
+      ...extra,
+    }
+  }
+
+  function changed(
+    count: number,
+    extra: Partial<EvidenceItem> = {},
+  ): EvidenceItem[] {
+    return Array.from({ length: count }, (_, index) =>
+      item(`view${index}-dark-1280`, extra),
+    )
+  }
+
+  function render(
+    items: readonly EvidenceItem[],
+    checklist = CHECKLIST,
+  ): string {
+    return renderEvidenceBody(
+      [{ state: '', items }],
+      'o/r',
+      BASE,
+      HEAD,
+      undefined,
+      checklist,
+      undefined,
+      [REEL],
+    )
+  }
+
+  it('should render 424 changed images under the limit with the marker, reel, and checklist whole', () => {
+    const body = render(changed(424))
+
+    expect(body.length).toBeLessThan(65_536)
+    expect(body.endsWith(`<!-- pr-evidence: head=${HEAD} -->`)).toBe(true)
+    expect(findEvidenceReels([{ body }])).toMatchObject([
+      { link: REEL.link, width: 1280 },
+    ])
+    expect(findEvidenceChecklist([{ body }])).toBe(CHECKLIST)
+    expect(countEvidenceCases(body)).toBe(12)
+    expect(body).toContain(`https://github.com/o/r/compare/${BASE}...${HEAD}`)
+  })
+
+  it('should count each kind of image and how many of each it shows', () => {
+    const body = render([
+      ...changed(300),
+      ...Array.from({ length: 100 }, (_, index) =>
+        item(`calm${index}-light-390`, { withinTolerance: true }),
+      ),
+      item('fresh-dark-390', { added: true, withinTolerance: undefined }),
+      item('moved-dark-390', {
+        basePath: 'old/evidence/moved-dark-390.png',
+        identical: true,
+      }),
+    ])
+
+    expect(body).toContain('| Changed | 300 | 11 |')
+    expect(body).toContain('| Added | 1 | 1 |')
+    expect(body).toContain('| Within tolerance | 100 | 0 |')
+    expect(body).toContain('| Moved unchanged | 1 | 0 |')
+  })
+
+  it('should show uncompared images first and name how many it left out', () => {
+    const body = render(changed(400, { withinTolerance: undefined }))
+
+    expect(body).toContain('| Uncompared | 400 | 12 |')
+    expect(body).toContain('388 not shown')
+  })
+
+  it('should fold only the image blocks when a long checklist pushes the body over', () => {
+    const checklist = Array.from(
+      { length: 1200 },
+      (_, index) =>
+        `- [ ] box ${index} checks a long line of text about the view`,
+    ).join('\n')
+    const body = render(changed(3), checklist)
+
+    expect(findEvidenceChecklist([{ body }])).toBe(checklist)
+    expect(body).toContain('| Changed | 3 | 3 |')
+  })
+
+  it('should render a comparison under the threshold in the per-image form', () => {
+    const body = render(changed(3))
+
+    expect(body).not.toContain('/compare/')
+    expect(countEvidenceCases(body)).toBe(3)
   })
 })
