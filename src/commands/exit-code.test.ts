@@ -3,6 +3,7 @@ import {
   cp,
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rm,
   symlink,
@@ -12,7 +13,15 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { AUDITS } from '@/audits/catalog'
 import { execa } from 'execa'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const CLI = join(REPO_ROOT, 'src', 'cli.ts')
@@ -266,6 +275,103 @@ describe('command action exit codes', () => {
 
     expect(result.exitCode).toBe(1)
     expect(JSON.parse(result.stdout).reason).toBe('bad-input')
+  })
+})
+
+/**
+ * The comma form is split in the option parser, so only a spawned process
+ * reaches it. The board sits under `--root`, and the cwd holds no repository,
+ * so no branch or pull request read runs beside the write.
+ */
+describe('outcome positions as a comma list', () => {
+  const STEM = 'v1.0-comma-task'
+  let workDir: string
+  let taskPath: string
+
+  beforeEach(async () => {
+    workDir = await realpath(
+      await mkdtemp(join(tmpdir(), 'canon-outcome-comma-')),
+    )
+    const dir = join(workDir, '.canon', 'tasks')
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'index.md'), '# Tasks\n', 'utf8')
+    taskPath = join(dir, `${STEM}.md`)
+    await writeFile(
+      taskPath,
+      [
+        '---',
+        "title: 'v1.0: A task'",
+        'description: One line on what this task achieves',
+        '---',
+        '',
+        '# v1.0: A task',
+        '',
+        '## Outcomes',
+        '',
+        '- [ ] Outcome: one',
+        '- [ ] Outcome: two',
+        '- [ ] Outcome: three',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+  })
+
+  afterEach(async () => {
+    await rm(workDir, { recursive: true, force: true })
+  })
+
+  function runOutcome(...flags: string[]): Promise<CliResult> {
+    return runCli(
+      ['tasks', 'outcome', STEM, ...flags, '--json', '--root', workDir],
+      { cwd: workDir },
+    )
+  }
+
+  it('should close every position a comma list names', async () => {
+    const result = await runOutcome('--close', '1,2')
+
+    expect(result.exitCode).toBe(0)
+    const text = await readFile(taskPath, 'utf8')
+    expect(text).toContain('- [x] Outcome: one')
+    expect(text).toContain('- [x] Outcome: two')
+    expect(text).toContain('- [ ] Outcome: three')
+  })
+
+  it('should close across a comma list and a repeated flag', async () => {
+    const result = await runOutcome('--close', '1,2', '--close', '3')
+
+    expect(result.exitCode).toBe(0)
+    expect(await readFile(taskPath, 'utf8')).not.toContain('- [ ]')
+  })
+
+  it('should cut every position a comma list names', async () => {
+    const result = await runOutcome('--cut', '2,3', '--reason', 'x')
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout).cut).toHaveLength(2)
+  })
+
+  it.each([['1,'], [',1'], [',']])(
+    'should refuse the empty segment in %s as bad-input',
+    async (value) => {
+      const result = await runOutcome('--close', value)
+
+      expect(result.exitCode).toBe(1)
+      const record = JSON.parse(result.stdout)
+      expect(record.reason).toBe('bad-input')
+      expect(record.message).toContain('empty')
+      expect(await readFile(taskPath, 'utf8')).not.toContain('- [x]')
+    },
+  )
+
+  it('should refuse a position a comma list names twice', async () => {
+    const result = await runOutcome('--close', '1,1')
+
+    expect(result.exitCode).toBe(1)
+    const record = JSON.parse(result.stdout)
+    expect(record.reason).toBe('bad-input')
+    expect(record.message).toContain('more than once')
   })
 })
 

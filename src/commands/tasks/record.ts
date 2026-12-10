@@ -74,8 +74,13 @@ interface ClosesCommandOptions {
   readonly root?: string
 }
 
+/**
+ * A comma list is a second spelling of a repeated flag, split here so every
+ * check below sees one value per position. An empty segment is kept, so the
+ * position check refuses it rather than closing what remains.
+ */
 function collectPosition(value: string, previous: string[]): string[] {
-  return [...previous, value]
+  return [...previous, ...value.split(',').map((segment) => segment.trim())]
 }
 
 /**
@@ -473,7 +478,9 @@ async function runOutcome(
       {
         ok: false,
         reason: 'bad-input',
-        message: `Not an outcome position: ${invalid.join(', ')}`,
+        message: `Not an outcome position: ${invalid
+          .map((value) => (value === '' ? '(empty segment)' : value))
+          .join(', ')}`,
         detail: invalid,
       },
       emitJson,
@@ -911,13 +918,13 @@ export function registerRecord(tasks: Command): void {
     .helpOption('-h, --help', 'Show this help message')
     .option(
       '--close <position>',
-      'Outcome shipped, marked [x], 1-based, repeatable',
+      'Outcome shipped, marked [x], 1-based, repeatable or comma-separated',
       collectPosition,
       [] as string[],
     )
     .option(
       '--cut <position>',
-      'Outcome decided against, struck with --reason, 1-based, repeatable',
+      'Outcome decided against, struck with --reason, 1-based, repeatable or comma-separated',
       collectPosition,
       [] as string[],
     )
@@ -967,6 +974,7 @@ export function registerRecord(tasks: Command): void {
         '',
         'Examples:',
         '  canon tasks outcome v28.1-trigger-escalation --close 1 --close 3',
+        '  canon tasks outcome v28.1-trigger-escalation --close 1,3',
         '  canon tasks outcome --plan worktree-scratch-routing --close 2 --json',
         "  canon tasks outcome v28.1-trigger-escalation --cut 2 --reason 'Superseded by v29.1'",
         '',
