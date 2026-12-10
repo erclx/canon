@@ -96,7 +96,7 @@ The eight headings the poll knows are written by `review-pr`, `review-address`, 
 `STALLED` is the one state derived from a heading rather than a commit or a count, since `review-pr` posts the open heading exactly when a dispatch is owed. An open pass alone is the ordinary healthy thread, a worker still working, so the age of the pass is the third test.
 
 - It fires when the open pass covers the head, nothing has followed it, and it is older than the `STALE_AFTER` seconds set in the poll's classifier
-- It reports once per entry and fires again after any commit or reply resets the thread. A project whose workers run past two hours raises the number.
+- It reports once per entry and fires again after any commit or reply resets the thread. A project whose workers run past two hours needs that number changed in the toolkit.
 - One threshold governs the heading and the dispatch, so a minors-only pass reports here on the same terms as a blocking one
 - It stays a heading test, so nothing pins the summary line, a second string the poll does not own
 
