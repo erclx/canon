@@ -263,8 +263,7 @@ describe('readPulls', () => {
   const saved = process.env.PATH
   let root: string
 
-  // Fakes on the path stand in for both binaries. The gh fake prints what its
-  // jq projection would, and writes a marker so a case can tell it ran.
+  // The gh fake prints what its jq projection would and marks that it ran.
   const writeBin = (name: string, body: string): void => {
     writeFileSync(join(root, 'bin', name), `#!/usr/bin/env bash\n${body}\n`, {
       mode: 0o755,

@@ -641,10 +641,8 @@ export const toComment = (row: Record<string, unknown>): Comment => ({
 })
 
 /**
- * The thread through `canon pr thread`, which reads every page through the etag
- * store. Its record already carries camelCase names, and a refusal record or a
- * malformed one returns null. Undefined means no record printed, which is how a
- * binary older than the verb answers.
+ * The thread through `canon pr thread`, null on a refusal or a malformed record,
+ * and undefined when no record printed, as a binary older than the verb answers.
  */
 const readThread = async (
   number: string,

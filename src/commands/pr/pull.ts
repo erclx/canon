@@ -439,7 +439,6 @@ const PAGE_SIZE = 100
  * Every object of a listing, one plain GET per page so each page keeps its own
  * etag. A short page is the last, since a 304 carries no `Link` header. Any
  * failed page refuses, since a short review list routes a pass to the whole change.
- * A path already carrying a query, such as `pulls?state=open`, keeps it.
  */
 export async function readPages(
   cwd: string,
