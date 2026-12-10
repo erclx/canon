@@ -43,6 +43,18 @@ export function nextPollMs(gap: number): number {
   return Math.min(gap * 1.5, Math.max(gap, CHECKS_POLL_CAP_MS))
 }
 
+/** Below this share of the core quota left, a wait sleeps twice its gap. */
+export const LOW_QUOTA_SHARE = 0.2
+
+/**
+ * The sleep for `gap`, doubled while under a fifth of the core quota remains.
+ * Applied per sleep rather than fed back into the gap, so the gap returns to
+ * normal as soon as the quota does.
+ */
+export function quotaSleepMs(gap: number, share: number | undefined): number {
+  return share !== undefined && share < LOW_QUOTA_SHARE ? gap * 2 : gap
+}
+
 /** Why the verb did not lift, in the order the gates are read. */
 export type LiftRefusal =
   | 'pull-closed'
@@ -290,6 +302,8 @@ export interface LiftApi {
   markDraft(nodeId: string): Promise<boolean>
   sleep(ms: number): Promise<void>
   now(): number
+  /** The core quota's remaining share off the free `rate_limit` read, undefined when it failed. */
+  readQuotaShare?(): Promise<number | undefined>
 }
 
 export interface LiftOptions {
@@ -767,7 +781,8 @@ async function waitForChecks(
     }
     const left = deadline - api.now()
     if (left <= 0) return { kind: 'refused', reason: 'ci-timeout', waited }
-    await api.sleep(Math.min(gap, left))
+    const share = await api.readQuotaShare?.()
+    await api.sleep(Math.min(quotaSleepMs(gap, share), left))
     gap = nextPollMs(gap)
   }
 }

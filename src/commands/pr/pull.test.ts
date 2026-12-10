@@ -1,8 +1,20 @@
-import { describe, expect, it } from 'vitest'
 import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  gh,
   isNotFound,
   parsePullNumber,
   pullRefusalMessage,
+  waitSleep,
 } from '@/commands/pr/pull'
 
 describe('parsePullNumber', () => {
@@ -50,5 +62,69 @@ describe('pullRefusalMessage', () => {
     expect(pullRefusalMessage({ reason: 'gh-failed' })).toBe(
       'gh could not answer for this branch. Name the pull request number instead.',
     )
+  })
+})
+
+describe('gh', () => {
+  const saved = { ...process.env }
+  let root: string
+  let log: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'canon-gh-'))
+    const bin = join(root, 'bin')
+    mkdirSync(bin)
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures/fake-gh.sh'),
+      join(bin, 'gh'),
+    )
+    chmodSync(join(bin, 'gh'), 0o755)
+    log = join(root, 'calls')
+    process.env.PATH = [bin, saved.PATH].join(delimiter)
+    process.env.XDG_CACHE_HOME = join(root, 'cache')
+    process.env.FAKE_GH_LOG = log
+    process.env.FAKE_GH_BODY = '{"state":"open"}'
+    delete process.env.CANON_GH_ETAGS
+  })
+
+  afterEach(() => {
+    process.env = { ...saved }
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const calls = () => readFileSync(log, 'utf8').trim().split('\n')
+
+  it('should call gh once for an identical GET read twice in one process', async () => {
+    await gh(root, ['api', 'repos/o/r/pulls/1'])
+    await gh(root, ['api', 'repos/o/r/pulls/1'])
+
+    expect(calls()).toHaveLength(1)
+  })
+
+  it('should call gh again for an identical GET after a wait sleeps', async () => {
+    await gh(root, ['api', 'repos/o/r/pulls/4'])
+    await waitSleep(0)
+    await gh(root, ['api', 'repos/o/r/pulls/4'])
+
+    expect(calls()).toHaveLength(2)
+  })
+
+  it('should never reuse the answer to a write', async () => {
+    const write = ['api', '-X', 'POST', 'repos/o/r/issues/2/comments']
+
+    await gh(root, [...write, '-f', 'body=hi'])
+    await gh(root, [...write, '-f', 'body=hi'])
+
+    expect(calls()).toHaveLength(2)
+  })
+
+  it('should read a 304 exit as the stored body rather than a failure', async () => {
+    await gh(root, ['api', 'repos/o/r/pulls/3'])
+    await gh(root, ['api', '-X', 'POST', 'repos/o/r/issues/3/comments'])
+
+    const body = await gh(root, ['api', 'repos/o/r/pulls/3'])
+
+    expect(calls()[2]).toContain('If-None-Match: "e1"')
+    expect(body).toBe('{"state":"open"}')
   })
 })

@@ -27,10 +27,12 @@ import {
   listReviews,
   readIdentity,
   readPull,
+  readQuotaShare,
   refReader,
   refuseWith,
   refusePull,
   resolvePullNumber,
+  waitSleep,
 } from '@/commands/pr/pull'
 import { LIFT_REFUSALS, readEvidenceGate } from '@/commands/pr/gates'
 
@@ -256,8 +258,9 @@ async function runReviewState(
       base === undefined
         ? undefined
         : readUnmergedCommits(git, `origin/${base}`, from, to),
-    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    sleep: waitSleep,
     now: () => Date.now(),
+    readQuotaShare: () => readQuotaShare(root),
   }
 
   if (standingSeconds !== undefined) {

@@ -38,6 +38,21 @@ function exhaustedBucket(json: string): RateLimit {
   return {}
 }
 
+/** The core bucket's remaining share from 0 to 1 off `rate_limit` stdout, undefined when it does not parse. */
+export function coreShareOf(buckets: string): number | undefined {
+  let core: { remaining?: unknown; limit?: unknown } | undefined
+  try {
+    core = (JSON.parse(buckets) as { resources?: { core?: typeof core } })
+      .resources?.core
+  } catch {
+    return undefined
+  }
+  const { remaining, limit } = core ?? {}
+  return typeof remaining === 'number' && typeof limit === 'number' && limit > 0
+    ? remaining / limit
+    : undefined
+}
+
 /**
  * The rate limit a failed call hit, or undefined when its stderr names none.
  * `buckets` is the `gh api rate_limit` stdout, undefined when that read failed.
