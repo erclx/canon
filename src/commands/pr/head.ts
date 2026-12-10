@@ -1,14 +1,13 @@
 import { resolve } from 'node:path'
 import type { Command } from 'commander'
-import { resolveHead } from '@/pr/head'
+import { type HeadState, resolveHead } from '@/pr/head'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
-  PULL_REFUSALS,
+  type NumberedRefusal,
   ReadOptions,
   readIdentity,
   refReader,
   refusePull,
-  refuseWith,
 } from '@/commands/pr/pull'
 
 export function registerHead(pr: Command): void {
@@ -65,6 +64,52 @@ export function registerHead(pr: Command): void {
     })
 }
 
+/** The record `canon pr head --json` prints, less its `root`. */
+export interface HeadRecord {
+  readonly number?: number
+  readonly branch: string
+  readonly state: HeadState
+  readonly tip: string
+  readonly object: string
+}
+
+export type HeadRecordRead =
+  | { readonly kind: 'read'; readonly record: HeadRecord }
+  | { readonly kind: 'refused'; readonly refusal: NumberedRefusal }
+
+/**
+ * The verb's reading, taken in process for a caller reading many pull
+ * requests. A refusal carries the reason the verb would print.
+ */
+export async function readHeadRecord(
+  root: string,
+  number: string | undefined,
+): Promise<HeadRecordRead> {
+  const read = await readIdentity(root, number)
+  if (read.kind === 'refused') return { kind: 'refused', refusal: read }
+
+  const { identity } = read
+  const reading = await resolveHead(
+    identity.branch,
+    identity.head,
+    refReader(root),
+  )
+  if (reading.kind === 'refused') {
+    return { kind: 'refused', refusal: { reason: reading.reason } }
+  }
+
+  return {
+    kind: 'read',
+    record: {
+      ...(identity.number !== undefined && { number: identity.number }),
+      branch: reading.branch,
+      state: reading.state,
+      tip: reading.tip,
+      object: reading.object,
+    },
+  }
+}
+
 async function runHead(
   number: string | undefined,
   opts: ReadOptions,
@@ -74,56 +119,32 @@ async function runHead(
 
   intro('canon pr head')
 
-  const read = await readIdentity(root, number)
+  const read = await readHeadRecord(root, number)
   if (read.kind === 'refused') {
-    return refusePull(read, emitJson, root)
+    return refusePull(read.refusal, emitJson, root)
   }
 
-  const { identity } = read
-  const reading = await resolveHead(
-    identity.branch,
-    identity.head,
-    refReader(root),
-  )
-
-  if (reading.kind === 'refused') {
-    return refuseWith(
-      reading.reason,
-      PULL_REFUSALS[reading.reason],
-      emitJson,
-      root,
-    )
-  }
-
+  const { record } = read
   logStep('Scope')
   logInfo(
-    `${identity.number === undefined ? 'the pull request on' : `#${identity.number} on`} ${reading.branch}`,
+    `${record.number === undefined ? 'the pull request on' : `#${record.number} on`} ${record.branch}`,
   )
 
-  logStep(reading.state === 'fresh' ? 'Fresh' : 'Stale')
-  if (reading.state === 'fresh') {
+  logStep(record.state === 'fresh' ? 'Fresh' : 'Stale')
+  if (record.state === 'fresh') {
     logInfo(
-      `the object and the remote both name ${reading.tip.slice(0, 8)}, so a read keyed on either describes the same commit`,
+      `the object and the remote both name ${record.tip.slice(0, 8)}, so a read keyed on either describes the same commit`,
     )
   } else {
     logWarn(
-      `the remote carries ${reading.tip.slice(0, 8)} and the pull request object still reports ${reading.object.slice(0, 8)}. Key every head-sensitive read on the tip.`,
+      `the remote carries ${record.tip.slice(0, 8)} and the pull request object still reports ${record.object.slice(0, 8)}. Key every head-sensitive read on the tip.`,
     )
   }
 
   outro()
 
   if (emitJson) {
-    process.stdout.write(
-      `${JSON.stringify({
-        root,
-        ...(identity.number !== undefined && { number: identity.number }),
-        branch: reading.branch,
-        state: reading.state,
-        tip: reading.tip,
-        object: reading.object,
-      })}\n`,
-    )
+    process.stdout.write(`${JSON.stringify({ root, ...record })}\n`)
   }
 
   return 0

@@ -14,12 +14,14 @@ import {
   readReviewState,
   type ReviewStateApi,
   type ReviewStateRecord,
+  type StandingApi,
   type StandingWait,
   waitForReviews,
   waitForStanding,
 } from '@/pr/review-state'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
+  type NumberedRefusal,
   PULL_REFUSALS,
   PullRefusal,
   ReadOptions,
@@ -215,22 +217,91 @@ async function runReviewState(
     return refuseWith('bad-wait', WAIT_STANDING_REFUSALS.both, emitJson, root)
   }
 
+  const opened = await openReviewState(root, number)
+  if (opened.kind === 'refused') {
+    return refusePull(opened.refusal, emitJson, root)
+  }
+  const { api, failure } = opened
+
+  if (standingSeconds !== undefined) {
+    const standing = await waitForStanding(opened.standingApi, {
+      waitSeconds: standingSeconds,
+    })
+    if (standing.kind === 'refused') {
+      return refuseWith(failure(), PULL_REFUSALS[failure()], emitJson, root)
+    }
+    return reportStanding(Number(opened.number), standing, emitJson, root)
+  }
+
+  const painted = loadPaintedPatterns(root)
+  const wait =
+    waitSeconds === undefined
+      ? undefined
+      : await waitForReviews(api, { waitSeconds, painted })
+  const state = wait ?? (await readReviewState(api, painted))
+  if (state.kind === 'refused') {
+    return refuseWith(failure(), PULL_REFUSALS[failure()], emitJson, root)
+  }
+
+  const { record } = state
+  const pull = Number(opened.number)
+  logReviewState(pull, record)
+  const waited =
+    wait?.kind === 'read'
+      ? { reason: wait.reason, waitedSeconds: wait.waitedSeconds }
+      : undefined
+  if (waited !== undefined) {
+    logStep(waited.reason === 'covered' ? 'Covered' : 'Timeout')
+    logInfo(
+      waited.reason === 'covered'
+        ? `a pass covers ${record.head.slice(0, 8)} in every bound family after ${waited.waitedSeconds}s`
+        : `no pass covered ${record.head.slice(0, 8)} in every bound family within ${waited.waitedSeconds}s`,
+    )
+  }
+
+  outro()
+
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({
+        root,
+        number: pull,
+        ...reviewStateFields(record),
+        ...waited,
+      })}\n`,
+    )
+  }
+
+  return waited?.reason === 'timeout' ? 1 : 0
+}
+
+type ReviewStateOpen =
+  | { readonly kind: 'refused'; readonly refusal: NumberedRefusal }
+  | {
+      readonly kind: 'open'
+      readonly number: string
+      readonly api: ReviewStateApi
+      readonly standingApi: StandingApi
+      /** The reason the last failed read left, so a caller tells a thread from a remote. */
+      readonly failure: () => PullRefusal | HeadRefusal
+    }
+
+/** Resolves the pull request and wires the reads both the verb and its waits make. */
+async function openReviewState(
+  root: string,
+  number: string | undefined,
+): Promise<ReviewStateOpen> {
   if (Bun.which('gh') === null) {
-    return refuseWith('gh-missing', PULL_REFUSALS['gh-missing'], emitJson, root)
+    return { kind: 'refused', refusal: { reason: 'gh-missing' } }
   }
 
   // Resolved up front, so a record answering a bare call still names its pull request.
   const resolved = await resolvePullNumber(root, number)
-  if (resolved.kind === 'refused') {
-    return refusePull(resolved, emitJson, root)
-  }
+  if (resolved.kind === 'refused') return { kind: 'refused', refusal: resolved }
 
   const read = await readIdentity(root, resolved.number)
-  if (read.kind === 'refused') {
-    return refusePull(read, emitJson, root)
-  }
+  if (read.kind === 'refused') return { kind: 'refused', refusal: read }
 
-  // The api keeps each read's own reason, so a caller tells a thread from a remote.
   let failure: PullRefusal | HeadRefusal = 'gh-failed'
   const git = gitRunner(root)
   const { base } = read.identity
@@ -262,77 +333,50 @@ async function runReviewState(
     now: () => Date.now(),
     readQuotaShare: () => readQuotaShare(root),
   }
-
-  if (standingSeconds !== undefined) {
-    const standing = await waitForStanding(
-      {
-        readTip: api.readTip,
-        readStanding: async (head) =>
-          base === undefined
-            ? { standing: 'unknown' }
-            : readBaseReading(
-                git,
-                Number(resolved.number),
-                head,
-                `origin/${base}`,
-              ),
-        readOpen: async () => {
-          const pull = await readPull(root, resolved.number)
-          return pull.kind === 'read' ? pull.row.state === 'open' : undefined
-        },
-        sleep: api.sleep,
-        now: api.now,
-      },
-      { waitSeconds: standingSeconds },
-    )
-    if (standing.kind === 'refused') {
-      return refuseWith(failure, PULL_REFUSALS[failure], emitJson, root)
-    }
-    return reportStanding(Number(resolved.number), standing, emitJson, root)
+  const standingApi: StandingApi = {
+    readTip: api.readTip,
+    readStanding: async (head) =>
+      base === undefined
+        ? { standing: 'unknown' }
+        : readBaseReading(git, Number(resolved.number), head, `origin/${base}`),
+    readOpen: async () => {
+      const pull = await readPull(root, resolved.number)
+      return pull.kind === 'read' ? pull.row.state === 'open' : undefined
+    },
+    sleep: api.sleep,
+    now: api.now,
   }
 
-  const painted = loadPaintedPatterns(root)
-  const wait =
-    waitSeconds === undefined
-      ? undefined
-      : await waitForReviews(api, { waitSeconds, painted })
-  const state = wait ?? (await readReviewState(api, painted))
-  if (state.kind === 'refused') {
-    return refuseWith(failure, PULL_REFUSALS[failure], emitJson, root)
+  return {
+    kind: 'open',
+    number: resolved.number,
+    api,
+    standingApi,
+    failure: () => failure,
   }
+}
 
-  const { record } = state
-  const pull = Number(resolved.number)
-  logReviewState(pull, record)
-  const waited =
-    wait?.kind === 'read'
-      ? { reason: wait.reason, waitedSeconds: wait.waitedSeconds }
-      : undefined
-  if (waited !== undefined) {
-    logStep(waited.reason === 'covered' ? 'Covered' : 'Timeout')
-    logInfo(
-      waited.reason === 'covered'
-        ? `a pass covers ${record.head.slice(0, 8)} in every bound family after ${waited.waitedSeconds}s`
-        : `no pass covered ${record.head.slice(0, 8)} in every bound family within ${waited.waitedSeconds}s`,
-    )
-  }
+/** The record's scope flattened beside its families, as the verb prints them. */
+function reviewStateFields(record: ReviewStateRecord) {
+  const { scope, ...families } = record
+  return { ...scope, ...families }
+}
 
-  outro()
+/**
+ * The record `canon pr review-state <number> --json` prints, less its `root`,
+ * taken in process for a caller reading many pull requests. Undefined wherever
+ * the verb would refuse.
+ */
+export async function readReviewStateRecord(
+  root: string,
+  number: string,
+): Promise<Record<string, unknown> | undefined> {
+  const opened = await openReviewState(root, number)
+  if (opened.kind === 'refused') return undefined
+  const state = await readReviewState(opened.api, loadPaintedPatterns(root))
+  if (state.kind === 'refused') return undefined
 
-  if (emitJson) {
-    const { scope, ...families } = record
-    process.stdout.write(
-      `${JSON.stringify({
-        root,
-        number: pull,
-        ...scope,
-        ...families,
-        ...waited,
-      })}\n`,
-    )
-  }
-
-  return waited?.reason === 'timeout' ? 1 : 0
+  return { number: Number(opened.number), ...reviewStateFields(state.record) }
 }
 
 type StandingEnding = Exclude<StandingWait, { readonly kind: 'refused' }>
