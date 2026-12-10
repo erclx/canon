@@ -15,7 +15,7 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 
 Holds the readers and writers behind `canon pr`, all over REST rather than GraphQL. The squash in `merge.ts` is a REST `PUT` pinned to the head it read, and a bot pull request composes from its own body. `body.ts` carries the UI pass and `Fan-in members:` lines into a body `canon pr body` sends.
 
-- `rest.ts` is the one boundary where REST payloads take the field names the rest of the folder reads, and list endpoints go through `gh api --paginate`
+- `rest.ts` is the one boundary where REST payloads take the field names the rest of the folder reads
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
 - `preview.ts` and `local.ts` write and remove the address line, read off the deploy trigger and off a declared port then the cwd. `drive-copy.ts` rebuilds a UI pass's copy and its own server
