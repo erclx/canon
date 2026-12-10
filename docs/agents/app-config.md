@@ -68,7 +68,7 @@ Read by `canon pr local` before it posts a local preview link.
 
 ## [painted]
 
-Read by `canon pr evidence`, `ui-checklist`, and the capture gates, to decide whether a diff changes something a person sees.
+Read by `canon pr evidence`, `ui-checklist`, and the capture gates, to decide whether a diff changes something a person sees. `canon pr evidence` reads the copy at the pull request head, so a pull request editing its globs is judged by them.
 
 | Key           | Type        | Holds                                                    |
 | ------------- | ----------- | -------------------------------------------------------- |
@@ -78,7 +78,7 @@ Read by `canon pr evidence`, `ui-checklist`, and the capture gates, to decide wh
 
 ## [device-classes]
 
-Read by the screenshot harness, `canon design classes`, and the `Device classes` gate stage. Without the table a project supports phone, tablet, and desktop.
+Read by the screenshot harness, `canon design classes`, `canon pr evidence` at the pull request head, and the `Device classes` gate stage. Without the table a project supports phone, tablet, and desktop.
 
 | Key       | Type        | Holds                                                                     |
 | --------- | ----------- | ------------------------------------------------------------------------- |
