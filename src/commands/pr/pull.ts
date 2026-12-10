@@ -428,7 +428,7 @@ export async function readPull(
   }
 }
 
-type PagesRead<T> =
+export type PagesRead<T> =
   | { readonly kind: 'read'; readonly rows: readonly T[] }
   | { readonly kind: 'refused'; readonly reason: 'gh-failed' | 'unparsed' }
 
@@ -439,16 +439,18 @@ const PAGE_SIZE = 100
  * Every object of a listing, one plain GET per page so each page keeps its own
  * etag. A short page is the last, since a 304 carries no `Link` header. Any
  * failed page refuses, since a short review list routes a pass to the whole change.
+ * A path already carrying a query, such as `pulls?state=open`, keeps it.
  */
-async function readPages(
+export async function readPages(
   cwd: string,
   path: string,
 ): Promise<PagesRead<Record<string, unknown>>> {
   const rows: Record<string, unknown>[] = []
+  const join = path.includes('?') ? '&' : '?'
   for (let page = 1; ; page++) {
     const read = await ghRead(cwd, [
       'api',
-      `${path}?per_page=${PAGE_SIZE}&page=${page}`,
+      `${path}${join}per_page=${PAGE_SIZE}&page=${page}`,
     ])
     if (read.kind === 'failed') return { kind: 'refused', reason: 'gh-failed' }
     const parsed = parsePage(read.stdout)
@@ -478,7 +480,7 @@ function parsePage(body: string): Record<string, unknown>[] | undefined {
  * Every row of a paginated listing cut to `fields`, a missing field reading
  * null as jq's `{field}` reads it.
  */
-async function listPages<T>(
+export async function listPages<T>(
   cwd: string,
   path: string,
   fields: readonly string[],
