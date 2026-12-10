@@ -100,6 +100,8 @@ An AWS-hosted runner lists `ec2.archive.ubuntu.com` first in `/etc/apt/apt-mirro
 - The script deletes the ec2 line, or with `--drop-first` every line above `archive.ubuntu.com`, and always exits 0
 - A list with no such line, only that line, or no file is left unchanged, so the list is never emptied
 - `src/gate/workflow-timeouts.test.ts` fails a step in `.github/workflows/` running `apt-get install` without it, and shipped workflows are out of reach
+- Each such step then runs `apt-get update` before the install, since the image bakes its index and a superseded package leaves the mirrors
+- The same test fails a step in either root that installs before refreshing, or masks the refresh with `||`
 
 ### `release-please-config.json`
 
