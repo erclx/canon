@@ -46,6 +46,16 @@ const workflowFiles = [WORKFLOWS_DIR, ...shippedWorkflowDirs].flatMap((dir) =>
     .map((file) => join(dir, file)),
 )
 
+// A refresh masked by `||` leaves the stale index in place, so it counts as none
+const refreshesBeforeInstall = (run: string): boolean => {
+  const lines = run.split('\n')
+  const install = lines.findIndex((line) => /apt-get install/.test(line))
+  const refresh = lines.findIndex(
+    (line) => /apt-get update/.test(line) && !line.includes('||'),
+  )
+  return refresh !== -1 && refresh < install
+}
+
 const allSteps = (): { file: string; step: WorkflowStep }[] =>
   workflowFiles.flatMap((path) =>
     Object.values(readJobs(path)).flatMap((job) =>
@@ -114,5 +124,15 @@ describe('every workflow', () => {
       .map(({ file, step }) => `${file}: ${step.name}`)
 
     expect(bare).toEqual([])
+  })
+
+  // The runner image bakes its package index, and a package superseded since leaves the mirrors, so an install on it fails 404.
+  it('should refresh the apt index earlier in every step that runs apt-get install', () => {
+    const stale = allSteps()
+      .filter(({ step }) => /apt-get install/.test(step.run ?? ''))
+      .filter(({ step }) => !refreshesBeforeInstall(step.run ?? ''))
+      .map(({ file, step }) => `${file}: ${step.name}`)
+
+    expect(stale).toEqual([])
   })
 })
