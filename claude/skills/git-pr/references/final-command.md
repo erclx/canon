@@ -49,13 +49,13 @@ A non-zero exit from the first call stops the skill, and the second never runs.
 git push --porcelain -u origin HEAD >.canon/tmp/pr/push.txt
 ```
 
-The second call reads the branch from the `HEAD:refs/heads/` line that push wrote and deletes the file, so a later run cannot read a stale branch. It exits before any API call when the line is missing.
+The second call reads the branch from the `HEAD:refs/heads/` line that push wrote and deletes the file, so a later run cannot read a stale branch. It exits before any API call when the line is missing or flagged `!` as rejected.
 
 ```bash
 pr_labels="<comma-separated labels, empty when the map resolves to nothing>"
 pr_uncovered="<comma-separated uncovered paths from the audit record, empty when none>"
 pr_draft="<true when the caller passed --draft, empty otherwise>"
-head_branch=$(awk -F'\t' 'index($2, "HEAD:refs/heads/") == 1 { print substr($2, 17); exit }' .canon/tmp/pr/push.txt 2>/dev/null)
+head_branch=$(awk -F'\t' '$1 != "!" && index($2, "HEAD:refs/heads/") == 1 { print substr($2, 17); exit }' .canon/tmp/pr/push.txt 2>/dev/null)
 rm -f .canon/tmp/pr/push.txt
 [ -n "$head_branch" ] || { printf 'Refused: no HEAD:refs/heads/ line in the push output, so the branch is unknown. Nothing was written.\n' >&2; exit 1; }
 repo=$(gh api 'repos/{owner}/{repo}' --jq '"\(.default_branch) \(.owner.login)"') || exit 1
