@@ -570,8 +570,7 @@ export function readBoard(text: string): {
 /**
  * Reports the two ways a `## Needs a plan` row's stated position fails, in one
  * walk: an ordinal checked against where the row sits, and a row with no
- * position claim, since arguing the task matters ranks it against nothing.
- * A lone row has no sibling to rank against, so it owes no claim.
+ * position claim beside a sibling, since arguing the task matters ranks nothing.
  */
 function checkOrdering(rows: readonly BoardRow[]): Finding[] {
   const findings: Finding[] = []
