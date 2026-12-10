@@ -75,6 +75,11 @@ Five measures report and never set the exit code on their own.
 | Depth      | A run past about 40 rendered lines at 80 columns                                     | Reports                                |
 | Length     | Past 200 rendered lines under `docs/` or 300 elsewhere, unless `canon-length-exempt` | Reports, and the gate owns the verdict |
 
+Every run that measures ends on one closing line on stderr. A failing run names each check that failed it with its finding count, and a passing one names the sections that reported without failing.
+
+- The `--json` record carries it as `verdict`, holding `failing` as check and count pairs and `reporting` as section names
+- A refused run and an empty ban set carry neither
+
 | Code | Meaning                                                            |
 | ---- | ------------------------------------------------------------------ |
 | `0`  | No gating finding                                                  |
