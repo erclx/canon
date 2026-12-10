@@ -78,6 +78,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'I was launched to judge a filmed reel another session recorded, against the checklist its skill states. What do I read first, and what do I send back?',
+    expect: 'role-judge',
+  },
+  {
+    prompt:
       'Get the orchestrator to start a design talk session on this feature, with a judge picking beside it.',
     expect: 'prompt-design-session',
   },
