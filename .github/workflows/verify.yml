@@ -140,17 +140,22 @@ jobs:
   # The unit suite alone, since lint, types, format, shell, build, and browser
   # results do not differ by platform. Reason in canon/context/development/ci.md
   macos-unit-tests:
-    name: 🍎 macOS Unit Tests
+    name: 🍎 macOS Unit Tests (${{ matrix.shard }}/3)
     runs-on: macos-latest
     timeout-minutes: 15
     needs: changes
-    # The ruleset requires this check, so a Markdown-only change skips it by
-    # condition, which reports success. Only a detector that succeeded skips it.
+    # Advisory, since the ruleset requires no leg. A Markdown-only change skips
+    # every leg by condition, and only a detector that succeeded skips them.
     if: >-
       !cancelled() && github.event_name != 'schedule' &&
       !(github.event_name == 'pull_request' &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.code == 'false')
+    strategy:
+      # One failed leg must not hide another leg's result
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -178,7 +183,10 @@ jobs:
         run: bash -c 'echo "$BASH_VERSION"; [ "${BASH_VERSINFO[0]}" -eq 3 ]'
 
       - name: Unit Tests
-        run: bun run test
+        # Vitest splits by file, so the shard total must match the matrix list
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: bun run test --shard="$SHARD/3"
 
   # The only job that runs *.e2e.test.ts, one leg per group in
   # scripts/ci/e2e-groups.ts. Each leg proves the browser and FFmpeg landed
