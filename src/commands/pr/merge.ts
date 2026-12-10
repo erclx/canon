@@ -26,7 +26,7 @@ import {
   resolvePullNumber,
   withRateLimit,
 } from '@/commands/pr/pull'
-import { readChecksGate, warnAdvisory } from '@/commands/pr/gates'
+import { readChecksGate, warnAdvisory, warnFailed } from '@/commands/pr/gates'
 
 interface MergeCommandOptions extends ReadOptions {
   readonly dryRun?: boolean
@@ -102,6 +102,9 @@ export function registerMerge(pr: Command): void {
         '`canon pr lift` reads them. A failing check outside that set is named',
         'in the record as `advisory` and does not refuse the merge. Rules that',
         'list no check gate by every check run and commit status on the head.',
+        'A `ci-failing` refusal names each gating check that failed as `failed`,',
+        'each `{ name, conclusion, url }` and sorted by name, so a `cancelled`',
+        'conclusion tells a cancelled run from a real failure.',
         '',
         'Reasons:',
         '  merged, dry-run (--dry-run)',
@@ -320,6 +323,7 @@ async function runMerge(
           : refusalText(record),
   )
   warnAdvisory(record.advisory)
+  warnFailed(record.failed)
   for (const row of record.pending ?? []) {
     logInfo(`pending: ${row.row}, ${row.run ?? 'no run linked'}`)
   }
