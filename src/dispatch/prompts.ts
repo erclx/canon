@@ -527,9 +527,7 @@ function commandFor(
 
 /**
  * The name the background launch passes to `-n` for the same row, so a hand
- * launch and a background one carry one name. A reviewer takes its pull
- * request number, a plan-backed worker its plan's slug, and a planner or a
- * plan-first worker the task stem past its label.
+ * launch and a background one of one row carry one name.
  */
 function sessionName(
   root: string,
