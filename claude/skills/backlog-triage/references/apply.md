@@ -30,7 +30,14 @@ The command and board write for each verdict:
 - decline. `canon tasks decline <stem> --reason "<reason>, backlog triage <slug> item <cluster>#<n>" --json`, which clears the backlog line.
 - archive. `canon tasks outcome <stem> --close <p> ... --json` for the named positions, then `canon tasks archive <stem> --json`.
 - keep. Append the `## Findings` line naming what reproduced, leaving the backlog line.
-- promote. `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what cleared>. Last" --json`, which clears the backlog line.
+- promote. `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what cleared>, sits under <stem of the row above>" --json`, which clears the backlog line.
+
+A promote's cell ranks it against the row it lands under, so a run of promotes validates in the order it was placed.
+
+- The first promote names the group's bottom row, and each later one names the promote before it
+- Into an empty group the cell reads `<what cleared>, leads the group`
+- Before the first promote, rank a bottom row that carries no rank clause or ends in `Last` through `canon tasks block <stem> "<its first clause>, <rank>" --json`
+- That rank reads `leads the group` when the row stands alone, and `sits under <stem of the row above it>` otherwise
 
 ### Archive and missing files
 

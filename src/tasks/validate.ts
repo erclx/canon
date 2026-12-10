@@ -570,7 +570,7 @@ export function readBoard(text: string): {
 /**
  * Reports the two ways a `## Needs a plan` row's stated position fails, in one
  * walk: an ordinal checked against where the row sits, and a row with no
- * position claim, since arguing the task matters ranks it against nothing.
+ * position claim beside a sibling, since arguing the task matters ranks nothing.
  */
 function checkOrdering(rows: readonly BoardRow[]): Finding[] {
   const findings: Finding[] = []
@@ -580,7 +580,7 @@ function checkOrdering(rows: readonly BoardRow[]): Finding[] {
     const position = index + 1
 
     if (!row.ordinal) {
-      if (row.ranked) return
+      if (row.ranked || parked.length === 1) return
 
       findings.push({
         kind: 'row-unranked',
@@ -1217,18 +1217,6 @@ function checkUnplaced(
     }))
 }
 
-/**
- * Reads the task a blocker cell cites. A task pointer is a bare sibling
- * filename, so a target carrying a directory names something else and yields
- * nothing. Every link is walked, and the walk stops at the first bare one.
- */
-function citedStem(cell: string): string | undefined {
-  const target = linkTargets(cell)
-    .map((t) => t.split('#')[0])
-    .find((t) => t && !t.includes('/'))
-  return target ? stemOf(target) : undefined
-}
-
 /** The task stems in each folder a bare label can resolve through, live first. */
 interface LabelFolders {
   readonly live: readonly string[]
@@ -1544,12 +1532,12 @@ async function checkParked(
 
     const subject = row.stem ?? row.label
     const cell = row.waiting ?? ''
-    const linked = citedStem(cell)
-    const bare = linked ? undefined : bareLabels(cell, folders)
-    const cited = linked ? [linked] : bare?.kind === 'stems' ? bare.stems : []
+    const bare = bareLabels(cell, folders)
+    const clauses = await readBlockerClauses(cell, root)
+    const cited = [...new Set(clauses.flatMap((clause) => clause.stems))]
     const contested = readPaths(cell)
 
-    if (bare?.kind === 'ambiguous') {
+    if (bare.kind === 'ambiguous') {
       untested.push({
         group: row.group,
         subject,
