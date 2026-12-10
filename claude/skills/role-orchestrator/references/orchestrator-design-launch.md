@@ -76,7 +76,7 @@ Judge the <outcome> the session whose sessionId is <sender-id> sends you, agains
 ```
 
 - `<criteria>` is the path of the skill reference, checklist, or record stating what the outcome is judged against, since the judge blocks rather than judging with none named
-- The brief keeps its table, its lifetime, and its controller sentence
+- The brief keeps its table and its controller sentence, and its lifetime sentence names the sending session in place of the design session, since no design close ever comes
 
 ## Landing the pick
 
