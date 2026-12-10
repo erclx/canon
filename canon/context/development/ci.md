@@ -81,7 +81,7 @@ Runs weekly and on dispatch, one matrix job per scaffoldable stack through `cano
 - A release-please pull request is told apart by both the `release-please--branches--main` head prefix and the `chore(main): release ` title prefix
 - The scan drops fenced blocks and blanks inline spans, but leaves link destinations, since a release body keeps its semver in a compare link
 - `VERSION_SPAN` in `src/labels/phase.ts` reads a span holding only a version as a hit, so an author quoting a label alone in a span is still caught
-- The seeded copy runs `bunx -y @erclx/canon labels scan` with no install step for a lockless target, and both fetch full history for the release-type merge base
+- The seeded copy runs `bunx -y @erclx/canon labels scan` with no install step for a lockless target, and both fetch history on `pull_request` for the release-type merge base
 
 ### `scripts/ci/install-playwright-deps.sh`
 
