@@ -347,7 +347,7 @@ describe('closes across a merge of the base', () => {
       })
     })
 
-    it('should name every changed path on a branch commit after the merge', async () => {
+    it('should name only the branch own path on a branch commit after the merge', async () => {
       const driven = await commit({ 'feat.ts': 'feat\n' }, 'feat')
       await onMain({ 'main.ts': 'm\n' }, 'main')
       await mergeMain()
@@ -355,7 +355,40 @@ describe('closes across a merge of the base', () => {
 
       expect(await gateAt(driven, head)).toMatchObject({
         reason: 'ui-behind',
-        drivenPaths: ['feat.ts', 'main.ts'],
+        drivenPaths: ['feat.ts'],
+      })
+    })
+
+    it('should drive no painted path the merge brought beside a workflow-only branch commit', async () => {
+      const driven = await commit({ 'feat.ts': 'feat\n' }, 'feat')
+      await onMain({ 'src/Card.tsx': 'card\n' }, 'main')
+      await mergeMain()
+      const head = await commit(
+        { '.github/workflows/ci.yml': 'on: push\n' },
+        'ci',
+      )
+
+      const gate = await gateAt(driven, head)
+
+      expect(gate).toMatchObject({
+        reason: 'ui-behind',
+        drivenPaths: ['.github/workflows/ci.yml'],
+      })
+      expect(gate).not.toHaveProperty('paintedPaths')
+    })
+
+    it('should drive a painted file a branch commit after the merge touched', async () => {
+      await onMain({ 'src/Card.tsx': `${LINES.join('\n')}\n` }, 'seed')
+      await mergeMain()
+      const driven = await commit({ 'feat.ts': 'feat\n' }, 'feat')
+      await onMain({ 'src/Card.tsx': edit(2, 'main') }, 'main')
+      await mergeMain()
+      const head = await commit({ 'src/Card.tsx': edit(2, 'branch') }, 'card')
+
+      expect(await gateAt(driven, head)).toMatchObject({
+        reason: 'ui-behind',
+        paintedPaths: ['src/Card.tsx'],
+        drivenPaths: ['src/Card.tsx'],
       })
     })
 
@@ -410,6 +443,33 @@ describe('closes across a merge of the base', () => {
       const head = await commit({ 'feat.ts': 'again\n' }, 'again')
 
       expect(await reelAt(filmed, head)).toMatchObject({ kind: 'moved' })
+    })
+
+    it('should move a reel on the branch commit alone beside a merge that brought a painted file', async () => {
+      const filmed = await commit({ 'feat.ts': 'feat\n' }, 'feat')
+      await onMain({ 'src/Card.tsx': 'card\n' }, 'main')
+      await mergeMain()
+      const head = await commit(
+        { '.github/workflows/ci.yml': 'on: push\n' },
+        'ci',
+      )
+
+      expect(await reelAt(filmed, head)).toEqual({
+        kind: 'moved',
+        drivenPaths: ['.github/workflows/ci.yml'],
+      })
+    })
+
+    it('should carry a reel across a merge and an inert branch commit beside it', async () => {
+      const filmed = await commit({ 'feat.ts': 'feat\n' }, 'feat')
+      await onMain({ 'src/Card.tsx': 'card\n' }, 'main')
+      await mergeMain()
+      const head = await commit({ 'docs/guide.md': 'guide\n' }, 'docs')
+
+      expect(await reelAt(filmed, head)).toEqual({
+        kind: 'carried',
+        carriedFrom: filmed,
+      })
     })
 
     it('should not carry a reel when a conflict in a path was resolved by hand', async () => {
