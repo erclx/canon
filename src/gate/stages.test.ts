@@ -160,6 +160,12 @@ describe('the tests stage scope', () => {
 
     expect(scope.test('docs/workflow/ai-workflow.md')).toBe(false)
   })
+
+  it('should fire on a shell fake inside a suite group', () => {
+    const scope = scopeOf('tests')
+
+    expect(scope.test('src/commands/pr/fixtures/fake-gh.sh')).toBe(true)
+  })
 })
 
 describe('the tests stage command', () => {
@@ -270,6 +276,78 @@ describe('the tests stage command', () => {
 
   it('should point a scoped run at the by-hand end-to-end script', () => {
     expect(testsCheck().scopedNote).toContain('bun run test:e2e')
+  })
+
+  describe('across a suite group', () => {
+    const groupTests = (): string[] =>
+      execaSync('git', ['ls-files', '--', 'src/pr/', 'src/commands/pr/'], {
+        env: gitEnv(),
+        extendEnv: false,
+      })
+        .stdout.split('\n')
+        .filter(
+          (path) => path.endsWith('.test.ts') && !path.endsWith('.e2e.test.ts'),
+        )
+
+    it('should hand every test in both pr folders to a run touching src/pr', () => {
+      const argv = testsCheck().changedArgv?.(['src/pr/carry.ts']) ?? []
+
+      expect(argv).toContain('src/commands/pr/tick.test.ts')
+      expect(argv).toEqual(expect.arrayContaining(groupTests()))
+    })
+
+    it('should hand the spawn suites to a run touching src/commands/pr', () => {
+      const argv =
+        testsCheck().changedArgv?.(['src/commands/pr/evidence.ts']) ?? []
+
+      expect(argv).toContain('src/commands/pr/rest.test.ts')
+      expect(argv).toEqual(expect.arrayContaining(groupTests()))
+    })
+
+    it('should widen on a shell fake inside the group', () => {
+      const argv =
+        testsCheck().changedArgv?.(['src/commands/pr/fixtures/fake-gh.sh']) ??
+        []
+
+      expect(argv).toContain('src/commands/pr/rest.test.ts')
+    })
+
+    it('should hand no end-to-end file to the widened run', () => {
+      const argv = testsCheck().changedArgv?.(['src/pr/carry.ts']) ?? []
+      const files = argv.slice(argv.indexOf('**/*.e2e.test.ts') + 1)
+
+      expect(files.filter((file) => file.endsWith('.e2e.test.ts'))).toEqual([])
+    })
+
+    it('should list each test once when a changed test sits in the group', () => {
+      const argv =
+        testsCheck().changedArgv?.([
+          'src/commands/pr/rest.test.ts',
+          'src/pr/carry.ts',
+        ]) ?? []
+
+      expect(
+        argv.filter((arg) => arg === 'src/commands/pr/rest.test.ts'),
+      ).toHaveLength(1)
+    })
+
+    it('should leave a diff outside every group unwidened', () => {
+      const argv = testsCheck().changedArgv?.(['src/gate/stages.ts']) ?? []
+
+      expect(argv.at(-1)).toBe('src/gate/stages.ts')
+      expect(argv.filter((arg) => arg.startsWith('src/commands/pr/'))).toEqual(
+        [],
+      )
+    })
+
+    it('should keep the full-suite argv when a trigger rides along', () => {
+      const argv = testsCheck().changedArgv?.([
+        'src/pr/carry.ts',
+        'package.json',
+      ])
+
+      expect(argv).toEqual(['bun', 'run', 'test'])
+    })
   })
 
   it('should exclude no end-to-end suite from the full run', () => {
