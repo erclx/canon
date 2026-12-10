@@ -99,7 +99,7 @@ BODY
 Then run:
 
 ```bash
-canon labels scan --title "<title>" --body-file .canon/tmp/pr/body.md --closes <numbers|none> --json
+canon labels scan --title "<title>" --body-file .canon/tmp/pr/body.md --head <branch> --closes <numbers|none> --json
 ```
 
 Drop `--closes` when the closes step skipped a refusal, since no list was decided to grade against. Add `--plan <path>` when the branch has a plan, so a plan whose Verification ran a measurement fails a body with no results table.
@@ -122,6 +122,8 @@ Branch on the JSON record rather than the exit code, since a shell function wrap
 | `density`           | Regroup or split the named section per `## Formatting` in `pr.md`, keeping each path |
 
 Leave `cutsRelease` and `semverTags` alone, since a release-please pull request legitimately carries version references its own fixed shape explains.
+
+Read `releaseType` as a warning that never stops the run. When `warned` is true, the title's type cuts a release over files users never receive, so retype it as `ci`, `test`, `build`, or `chore` per `${CLAUDE_SKILL_DIR}/../git-commit/references/commit.md`, unless the change ships a tool the project releases.
 
 ### Resolving the pull request
 
