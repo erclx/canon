@@ -98,7 +98,7 @@ A member of a fan-in set opens no pull request, so its done message stands in fo
 
 ### Re-review and blocks
 
-Ask for the re-review on every push of this session's own commits after a review closes, whatever they touch, after the `review-address` reply where that ran. Carry what changed, the new head, and CI running. A clean rebase owes none.
+Ask for the re-review on every push of this session's own commits after a review closes, whatever they touch, after the `review-address` reply where that ran. Carry what changed, the new head, and CI running. A rebase `canon pr review-state` reads as carried owes none.
 
 - Send it to each reviewer `${CLAUDE_SKILL_DIR}/../review-address/references/handback.md` derives from `canon pr review-state` at the new head, each resolved from its sessionId at sending
 - Send it to the controller instead when the dispatch named no reviewer or the id resolves to no live session
