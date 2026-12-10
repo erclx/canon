@@ -264,7 +264,9 @@ export function contextAuditArgv(root: string): readonly string[] {
 /**
  * Bound to the project `stagesFor` checks. It holds a lock, since concurrent
  * suites starve each other's spawn tests and a related run can reach one. The
- * sequencer holds it behind any failed stage, matched on this id.
+ * sequencer holds it behind any failed stage, matched on this id. It runs with
+ * no gh login, as CI's runner does, and the empty config folder hides the
+ * keyring, so a suite leaning on the operator's login fails here first.
  */
 function testsStage(root: string): Stage {
   return {
@@ -274,8 +276,6 @@ function testsStage(root: string): Stage {
     skipped:
       'Skipped, no TypeScript, test config, or corpus a test reads changed',
     lock: 'tests',
-    // CI's runner holds no gh login, so a suite leaning on the operator's
-    // passes here and fails there. An empty config folder hides the keyring.
     isolate: {
       unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
       emptyDir: ['GH_CONFIG_DIR'],

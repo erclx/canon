@@ -685,14 +685,16 @@ export function cliRunner(root: string): RunCommand {
   return async (argv, env) => spawn(process.execPath, [cli, ...argv], root, env)
 }
 
+/**
+ * An `undefined` entry in `env` removes the parent's value, since
+ * `extendEnv: false` passes the child only what the merged object holds.
+ */
 async function spawn(
   file: string,
   args: readonly string[],
   cwd: string,
   env: Readonly<Record<string, string | undefined>> = {},
 ): Promise<CommandResult> {
-  // An `undefined` entry removes the parent's value, since `extendEnv: false`
-  // passes only what this object holds.
   const merged = Object.entries({ ...gitEnv(), ...env }).filter(
     (entry): entry is [string, string] => entry[1] !== undefined,
   )
