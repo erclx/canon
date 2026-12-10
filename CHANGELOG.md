@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.141.0](https://github.com/erclx/canon/compare/v5.140.0...v5.141.0) (2026-12-10)
+
+
+### Features
+
+* **dispatch:** give each queued prompt the session name it launches as ([#3718](https://github.com/erclx/canon/issues/3718)) ([84cddfb](https://github.com/erclx/canon/commit/84cddfb9ed6c32bf906d346156a90d0bddce2218))
+* **markdown:** close the audit on the checks that failed it ([#3712](https://github.com/erclx/canon/issues/3712)) ([afc9ccc](https://github.com/erclx/canon/commit/afc9ccc4981c8e0c1e30a5a392e6738f165ceb74))
+* **pr:** name the failing checks on a ci-failing refusal ([#3713](https://github.com/erclx/canon/issues/3713)) ([4b9d143](https://github.com/erclx/canon/commit/4b9d1432d2d401d1cf39c2cb411af2be6e58126e))
+* **role-worker:** owe a re-review on every push after a close ([#3714](https://github.com/erclx/canon/issues/3714)) ([d0496ad](https://github.com/erclx/canon/commit/d0496adc75aafe9d6c31058abd43f127d175178d))
+
+
+### Bug Fixes
+
+* **pr:** fold large evidence comments and keep unchanged ticks ([#3715](https://github.com/erclx/canon/issues/3715)) ([6460e33](https://github.com/erclx/canon/commit/6460e33f9912a87f446123555a0d0dbf324ef18f))
+
 ## [5.140.0](https://github.com/erclx/canon/compare/v5.139.0...v5.140.0) (2026-11-30)
 
 
