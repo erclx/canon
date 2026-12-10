@@ -1602,6 +1602,46 @@ describe('validateBoard', () => {
     expect(await validateBoard(ROOT)).toMatchObject({ findings: [] })
   })
 
+  it('should leave a task a row only sits under out of the blocker check once it is archived', async () => {
+    await seedTask('v1.0-first')
+    await seedTask('v9.0-a')
+    await seedTask('v9.1-b')
+    await seedArchivedTask('v8.0-gone')
+    await seedPlan('v1.0-first')
+    await seedBoard(
+      boardBody([
+        readyTable([{ stem: 'v1.0-first' }]),
+        needsPlanTable([
+          '| [v9.0-a](v9.0-a.md) | a plan, the repro held, leads the group |',
+          '| [v9.1-b](v9.1-b.md) | a plan, the repro held, sits under v8.0-gone |',
+        ]),
+      ]),
+    )
+
+    expect(await validateBoard(ROOT)).toMatchObject({ findings: [] })
+  })
+
+  it('should still report a parked row waiting on a task that is archived', async () => {
+    await seedTask('v1.0-first')
+    await seedTask('v9.0-a')
+    await seedArchivedTask('v8.0-gone')
+    await seedPlan('v1.0-first')
+    await seedBoard(
+      boardBody([
+        readyTable([{ stem: 'v1.0-first' }]),
+        needsPlanTable([
+          '| [v9.0-a](v9.0-a.md) | waits on v8.0-gone, and it leads the group |',
+        ]),
+      ]),
+    )
+
+    const outcome = await validateBoard(ROOT)
+
+    expect(outcome.ok && outcome.findings).toMatchObject([
+      { kind: 'blocker-settled', subject: 'v9.0-a' },
+    ])
+  })
+
   it('should leave a needs a plan row carrying an ordinal out of the unranked finding', async () => {
     await seedTask('v1.0-first')
     await seedTask('v9.0-a')

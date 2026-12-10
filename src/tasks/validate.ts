@@ -1217,18 +1217,6 @@ function checkUnplaced(
     }))
 }
 
-/**
- * Reads the task a blocker cell cites. A task pointer is a bare sibling
- * filename, so a target carrying a directory names something else and yields
- * nothing. Every link is walked, and the walk stops at the first bare one.
- */
-function citedStem(cell: string): string | undefined {
-  const target = linkTargets(cell)
-    .map((t) => t.split('#')[0])
-    .find((t) => t && !t.includes('/'))
-  return target ? stemOf(target) : undefined
-}
-
 /** The task stems in each folder a bare label can resolve through, live first. */
 interface LabelFolders {
   readonly live: readonly string[]
@@ -1544,12 +1532,12 @@ async function checkParked(
 
     const subject = row.stem ?? row.label
     const cell = row.waiting ?? ''
-    const linked = citedStem(cell)
-    const bare = linked ? undefined : bareLabels(cell, folders)
-    const cited = linked ? [linked] : bare?.kind === 'stems' ? bare.stems : []
+    const bare = bareLabels(cell, folders)
+    const clauses = await readBlockerClauses(cell, root)
+    const cited = [...new Set(clauses.flatMap((clause) => clause.stems))]
     const contested = readPaths(cell)
 
-    if (bare?.kind === 'ambiguous') {
+    if (bare.kind === 'ambiguous') {
       untested.push({
         group: row.group,
         subject,
