@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.145.0](https://github.com/erclx/canon/compare/v5.144.0...v5.145.0) (2026-12-10)
+
+
+### Features
+
+* **pr:** move the orchestrator poll into canon pr poll ([#3743](https://github.com/erclx/canon/issues/3743)) ([567c20e](https://github.com/erclx/canon/commit/567c20ee0aed4a33ce646c9132b780d68fd35c78))
+* **sessions:** move the orchestrator watch into canon sessions watch ([#3744](https://github.com/erclx/canon/issues/3744)) ([28dcd88](https://github.com/erclx/canon/commit/28dcd8821a4d56794092849d9ca7124be85df160))
+
+
+### Bug Fixes
+
+* **apt:** refresh the package index before every apt-get install ([#3739](https://github.com/erclx/canon/issues/3739)) ([0fd3828](https://github.com/erclx/canon/commit/0fd3828a599873e952eb524f0a516b1e861c8970))
+* **pr:** run the final command as a push call and a second call ([#3741](https://github.com/erclx/canon/issues/3741)) ([200d07e](https://github.com/erclx/canon/commit/200d07e35709b3cccbd7c60ed9028405bb75f56e))
+
 ## [5.144.0](https://github.com/erclx/canon/compare/v5.143.0...v5.144.0) (2026-12-10)
 
 
