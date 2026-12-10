@@ -7,7 +7,9 @@ Run the watch beside the poll when the dispatch fallback in `orchestrator-poll.m
 
 ## The watch beside it
 
-`canon sessions watch` is a long-running loop rather than a scheduled prompt, started in the background. It writes nothing. Every sixty seconds it reads the open pull request list, the session roster, and the hand-launch queue together and prints one line per event. A plugin updated ahead of its binary answers it as an unknown command, so run `canon upgrade` on that exit and start it again.
+`canon sessions watch` is a long-running loop rather than a scheduled prompt, started in the background. It writes nothing. Every sixty seconds it reads the open pull request list, the session roster, and the hand-launch queue together and prints one line per event.
+
+A plugin updated ahead of its binary answers it as an unknown command, so run `canon upgrade` on that exit and start it again. It prints a line for each event below.
 
 - A new pull request
 - A worker whose name, branch, or status changed
