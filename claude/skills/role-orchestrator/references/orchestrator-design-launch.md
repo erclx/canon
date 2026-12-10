@@ -67,6 +67,17 @@ A judge holds the precedent of every round it judged, so stopping it mid-run cos
 - A controller must never stop a judge while its design session is live, whether or not a round is waiting on it
 - Stop it only once the design session has sent its close, or has itself ended without one
 
+### Judge another outcome
+
+A judge for an outcome other than a design round, such as a filmed reel or a page of prose, takes the launch brief with its second sentence swapped for one naming the outcome, the criteria path, and the session sending it. A design session judged by the sentence above needs no change.
+
+```plaintext
+Judge the <outcome> the session whose sessionId is <sender-id> sends you, against <criteria>, and write your verdict file to <table>.
+```
+
+- `<criteria>` is the path of the skill reference, checklist, or record stating what the outcome is judged against, since the judge blocks rather than judging with none named
+- The brief keeps its table, its lifetime, and its controller sentence
+
 ## Landing the pick
 
 A design session never applies its pick, per `role-planner`. On the pick message, file the landing as a row and plan it, so a worker lands the winning arm through `design-record` in a pull request the reviewers read. The `ui-audit` and `ui-performance` skills take no launch of their own, since each runs inside another skill.
