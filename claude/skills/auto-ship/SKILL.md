@@ -157,14 +157,15 @@ Skip the `review-address` call when a reviewer's message already started it, sin
 
 ## Output
 
-Respond with up to two lines:
+Respond with up to three lines:
 
 ```plaintext
 ✅ Autoshipped (<state>): <PR url>
 🖼️ <N> visual boxes unchecked (<M> taste), owed on the evidence comment of <PR url> to the operator, or to the UI reviewer for the boxes a driver can run
+⚠️ Not required, still running: <running names>. Failed: <advisory names>
 ```
 
-`<state>` is whatever the Step 6 read returned, being `draft` or `ready, unsupervised`, rather than the state the mark asked for. Fill the second line from the counts Step 5 held, and omit it when no checklist was produced.
+`<state>` is what the Step 6 read returned, `draft` or `ready, unsupervised`, not the state the mark asked for. The second line takes Step 5's counts and the third the `git-ship` line from the CI watch, each omitted when it names nothing.
 
 This block replaces the one `git-ship` closes on rather than following it, since emitting both reports one run twice and buries the state under a `✅ Shipped` that does not name it.
 
