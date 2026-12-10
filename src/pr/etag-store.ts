@@ -1,9 +1,7 @@
 /**
- * A per-machine store of the etag and body each `gh api` GET last returned, so
- * a later identical read can ask GitHub whether it changed and pay nothing for
- * a `304`. GitHub's etag comparison decides every answer: the store only holds
- * the body GitHub says is still current, and its key decides the hit rate,
- * never whether a body is served.
+ * The etag and body each `gh api` GET last returned, per machine, so a repeat
+ * read pays nothing for a `304`. GitHub's etag check decides every answer, and
+ * the key decides only the hit rate, never whether a body is served.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import {

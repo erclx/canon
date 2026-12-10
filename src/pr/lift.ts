@@ -48,10 +48,9 @@ export function nextPollMs(gap: number): number {
 export const LOW_QUOTA_SHARE = 0.2
 
 /**
- * The sleep a wait takes for `gap`, doubled while under a fifth of the core
- * quota remains, so a dozen waiting sessions stop draining it toward the reset.
- * The doubling is applied per sleep rather than fed back into the gap, so the
- * gap returns to normal as soon as the quota does.
+ * The sleep for `gap`, doubled while under a fifth of the core quota remains.
+ * Applied per sleep rather than fed back into the gap, so the gap returns to
+ * normal as soon as the quota does.
  */
 export function quotaSleepMs(gap: number, share: number | undefined): number {
   return share !== undefined && share < LOW_QUOTA_SHARE ? gap * 2 : gap

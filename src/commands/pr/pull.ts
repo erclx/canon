@@ -172,10 +172,9 @@ function isMemoRead(args: readonly string[]): boolean {
 }
 
 /**
- * One `gh` call, keeping stderr on failure so a caller can tell a 404 from a
- * failed read. An identical GET within `GH_MEMO_MS` reuses the first answer,
- * and any other call drops every reused answer, since a write can change what
- * the next read returns.
+ * One `gh` call, keeping stderr so a caller can tell a 404 from a failed read.
+ * An identical GET within `GH_MEMO_MS` reuses the first answer, and any other
+ * call drops every reused answer, since a write can change the next read.
  */
 async function ghRead(cwd: string, args: readonly string[]): Promise<GhRead> {
   if (!isMemoRead(args)) {
