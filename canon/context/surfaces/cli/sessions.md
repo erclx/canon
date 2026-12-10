@@ -15,7 +15,7 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 
 Holds the readers and writers behind `canon pr`, all over REST rather than GraphQL. The squash in `merge.ts` is a REST `PUT` pinned to the head it read, and a bot pull request composes from its own body. `body.ts` carries the UI pass and `Fan-in members:` lines into a body `canon pr body` sends.
 
-- `rest.ts` is the one boundary where REST payloads take the field names the rest of the folder reads, and list endpoints go through `gh api --paginate`
+- `rest.ts` is the one boundary where REST payloads take the field names the rest of the folder reads
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
 - `preview.ts` and `local.ts` write and remove the address line, read off the deploy trigger and off a declared port then the cwd. `drive-copy.ts` rebuilds a UI pass's copy and its own server
@@ -43,4 +43,5 @@ Holds the live-session roster and the branch claim, split by what a stub has to 
 - The pass's server writes to `server.log` rather than a pipe, since a pipe closes when `pr drive-copy` exits and takes the detached server down on its next write
 - `pr merge` reads stale from the fork point through the lift's `readBaseReading`, never from the last CI run, so a branch sharing a file with a merged sibling updates first even when both edits pass
 - A plain `gh api` GET through `gh()` reads conditionally against the store under `~/.cache/canon/gh-etags/`. A fake gh prints no headers, so tests set `CANON_GH_ETAGS=off`
+- The reviews, comments, and files listings walk `?per_page=100&page=<k>` without `--paginate`, so each page keeps its own etag. A page under 100 rows ends the walk
 - Linux recomputes `btime` from the current clock, so a clock step forward carries it past running sessions. `boot.ts` bounds it by the `/proc` and `/sys` mount times

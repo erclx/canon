@@ -329,8 +329,13 @@ describe('canon pr reads through REST alone', () => {
   })
 
   it('should take the covered range from the newest marker across pages', async () => {
+    const unmarked = Array.from({ length: 99 }, (_, i) => ({
+      body: `note ${i}`,
+      commit_id: 'f'.repeat(40),
+      submitted_at: '2026-10-03T08:00:00Z',
+    }))
     const pages = [
-      [markedReview('aaaaaaa', '2026-10-03T09:00:00Z')],
+      [...unmarked, markedReview('aaaaaaa', '2026-10-03T09:00:00Z')],
       [
         markedReview('bbbbbbb', '2026-10-03T10:01:00Z'),
         {

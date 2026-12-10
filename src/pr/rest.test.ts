@@ -3,7 +3,6 @@ import {
   commentRowOf,
   identityOf,
   mergeStateOf,
-  parseJsonLines,
   reviewRowOf,
   selectBranchPull,
 } from '@/pr/rest'
@@ -103,23 +102,5 @@ describe('commentRowOf', () => {
       url: 'https://github.com/o/r/pull/7#issuecomment-100',
       body: 'b',
     })
-  })
-})
-
-describe('parseJsonLines', () => {
-  it('should parse one compact object per line across pages', () => {
-    expect(parseJsonLines('{"a":1}\n{"a":2}\n\n{"a":3}\n')).toEqual([
-      { a: 1 },
-      { a: 2 },
-      { a: 3 },
-    ])
-  })
-
-  it('should read an empty listing as an empty list', () => {
-    expect(parseJsonLines('')).toEqual([])
-  })
-
-  it('should refuse the whole listing when one line is not JSON', () => {
-    expect(parseJsonLines('{"a":1}\nnot json\n')).toBeUndefined()
   })
 })

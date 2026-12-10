@@ -1211,7 +1211,7 @@ describe('canon pr evidence reads the pull request', () => {
     await runEvidenceRecord(['--preview', 'https://p.dev'])
 
     expect(readFileSync(join(tempDir, 'files-calls.log'), 'utf8')).toContain(
-      '--paginate',
+      'per_page=100&page=1',
     )
   })
 

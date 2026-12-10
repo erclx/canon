@@ -45,7 +45,10 @@ case "$*" in
     echo "gh: (HTTP 403)" >&2
     exit 1
   }
-  jq -r "$f" "$fx/reviews.json"
+  # Line <k> of the fixture is page <k>, and a page past the last is empty.
+  page=$(printf '%s' "$*" | sed -n 's/.*[?&]page=\([0-9][0-9]*\).*/\1/p')
+  rows=$(sed -n "${page:-1}p" "$fx/reviews.json")
+  printf '%s' "${rows:-[]}" | jq -r "$f"
   ;;
 *"/pulls/7/files"*) echo '[{"filename":"src/a.ts","status":"added"}]' | jq -r "$f" ;;
 *"/check-runs"*) [ -f "$fx/checks.json" ] && cat "$fx/checks.json" || echo '{"total_count":0,"check_runs":[]}' ;;
