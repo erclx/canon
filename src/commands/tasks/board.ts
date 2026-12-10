@@ -2,6 +2,7 @@ import { reportRecord } from '@/commands/tasks/record'
 import { relative } from 'node:path'
 import { type Command } from 'commander'
 import {
+  type BacklogWritten,
   type BoardOutcome,
   type BoardRefused,
   blockTask,
@@ -11,6 +12,7 @@ import {
   LAUNCH_ROUTES,
   type LaunchPick,
   moveTask,
+  moveToBacklog,
   oneOf,
   PLANNED_WAITING,
   type Position,
@@ -97,11 +99,12 @@ const BOARD_WRITE_REFUSALS = [
   'board root in-process.',
 ]
 
-const GROUP_FLAGS: Readonly<Record<string, BoardGroup>> = {
+const GROUP_FLAGS: Readonly<Record<string, BoardGroup | 'backlog'>> = {
   'in-flight': 'In flight',
   'run-now': 'In flight',
   'up-next': 'Up next',
   'needs-a-plan': 'Needs a plan',
+  backlog: 'backlog',
 }
 
 function withPosition(command: Command): Command {
@@ -120,12 +123,12 @@ export function registerBoard(tasks: Command): void {
     tasks
       .command('place')
       .description(
-        'Put a task under a board group, from another group, the backlog, or nowhere',
+        'Put a task under a board group or on the backlog, from wherever it sits',
       )
       .argument('<task>', 'Task filename stem, as in v28.1-trigger-escalation')
       .requiredOption(
         '--group <group>',
-        'Target group: in-flight, up-next, or needs-a-plan, with run-now still read as in-flight',
+        'Target group: in-flight, up-next, needs-a-plan, or backlog, with run-now still read as in-flight',
       )
       .option('--waiting <text>', 'The Waiting on cell, kept when omitted'),
   )
@@ -142,9 +145,16 @@ export function registerBoard(tasks: Command): void {
         'its Waiting on cell when --waiting is omitted, and a row new to Up next',
         'or Needs a plan has none to keep, so it needs one.',
         '',
+        '--group backlog goes the other way, removing the row and adding the',
+        'backlog line. The backlog is unordered, so it refuses --waiting and',
+        'every position flag, and the JSON record carries a null position.',
+        '  in-flight       the row sits under In flight, so withdraw its work first',
+        '  in-backlog      the task already has a backlog line',
+        '',
         'Examples:',
         '  canon tasks place v28.1-trigger-escalation --group needs-a-plan --bottom --waiting "Not planned yet"',
         '  canon tasks place v28.1-trigger-escalation --group up-next --before v28.2-other --json',
+        '  canon tasks place v28.1-trigger-escalation --group backlog',
         '',
       ].join('\n'),
     )
@@ -487,7 +497,7 @@ async function runPlace(
       {
         ok: false,
         reason: 'bad-input',
-        message: `Not a group: ${opts.group}. Pass in-flight, up-next, or needs-a-plan.`,
+        message: `Not a group: ${opts.group}. Pass in-flight, up-next, needs-a-plan, or backlog.`,
         detail: [opts.group],
       },
       emitJson,
@@ -501,10 +511,13 @@ async function runPlace(
   }
 
   const root = opts.root ?? (await mainWorktreeRoot())
-  const outcome = await placeTask(root, task, group, {
-    waiting: opts.waiting,
-    position,
-  })
+  const options = { waiting: opts.waiting, position }
+  if (group === 'backlog') {
+    const outcome = await moveToBacklog(root, task, options)
+    return reportBacklogWrite('canon tasks place', outcome, emitJson, root)
+  }
+
+  const outcome = await placeTask(root, task, group, options)
 
   return reportBoardWrite('canon tasks place', outcome, emitJson, root)
 }
@@ -610,6 +623,41 @@ function reportBoardWrite(
   )
   if (outcome.launch === 'none') logWarn(launchWarning(outcome.stem))
   if (outcome.backlog) logRemove('its backlog line')
+  logAdd(relative(root, outcome.path))
+  outro()
+
+  return 0
+}
+
+function reportBacklogWrite(
+  title: string,
+  outcome: BacklogWritten | BoardRefused,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (!outcome.ok) return reportRecord(title, outcome, emitJson, root)
+
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({
+        ok: true,
+        root,
+        task: outcome.stem,
+        path: relative(root, outcome.path),
+        group: 'backlog',
+        from: outcome.from ? groupToken(outcome.from) : null,
+        position: null,
+        backlog: false,
+      })}\n`,
+    )
+    return 0
+  }
+
+  intro(title)
+  logStep('Written')
+  logInfo(
+    `${outcome.stem} sits on the backlog${outcome.from ? `, from ${outcome.from}` : ''}`,
+  )
   logAdd(relative(root, outcome.path))
   outro()
 
