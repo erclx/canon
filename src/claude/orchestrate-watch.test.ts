@@ -1,9 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   initialState,
   parseQueue,
   pass,
+  readPulls,
   type QueuedWorker,
   type Read,
   type Worker,
@@ -246,5 +256,64 @@ describe('parseQueue', () => {
     const record = JSON.stringify({ ok: false, reason: 'malformed' })
 
     expect(parseQueue(record)).toEqual({ isOk: false })
+  })
+})
+
+describe('readPulls', () => {
+  const saved = process.env.PATH
+  let root: string
+
+  // The gh fake prints what its jq projection would and marks that it ran.
+  const writeBin = (name: string, body: string): void => {
+    writeFileSync(join(root, 'bin', name), `#!/usr/bin/env bash\n${body}\n`, {
+      mode: 0o755,
+    })
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'orchestrate-watch-'))
+    mkdirSync(join(root, 'bin'))
+    writeBin(
+      'gh',
+      `touch '${join(root, 'gh-ran')}'\necho 'PR-OPEN #4 feat/gh from gh'`,
+    )
+    process.env.PATH = `${join(root, 'bin')}:${saved}`
+  })
+
+  afterEach(() => {
+    process.env.PATH = saved
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('should print the PR-OPEN lines from canon pr list', () => {
+    const record = JSON.stringify({
+      root: '/r',
+      pulls: [
+        { number: 3, headRef: 'feat/a', title: 'first one' },
+        { number: 9, headRef: 'fix/b', title: 'second' },
+      ],
+    })
+    writeBin('canon', `echo '${record}'`)
+
+    expect(readPulls()).toEqual({
+      isOk: true,
+      value: ['PR-OPEN #3 feat/a first one', 'PR-OPEN #9 fix/b second'],
+    })
+  })
+
+  it('should read a refusal as a failed read without asking gh', () => {
+    writeBin('canon', `echo '{"reason":"gh-failed"}'\nexit 1`)
+
+    expect(readPulls()).toEqual({ isOk: false })
+    expect(existsSync(join(root, 'gh-ran'))).toBe(false)
+  })
+
+  it('should fall back to gh when the installed canon lacks the verb', () => {
+    writeBin('canon', `echo "error: unknown command 'list'" >&2\nexit 1`)
+
+    expect(readPulls()).toEqual({
+      isOk: true,
+      value: ['PR-OPEN #4 feat/gh from gh'],
+    })
   })
 })

@@ -11,7 +11,16 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { baseBranch, baseRef, mainRoot, mapPool, run, runAsync } from './repo'
+import {
+  baseBranch,
+  baseRef,
+  mainRoot,
+  mapPool,
+  readOpenPulls,
+  run,
+  runAsync,
+  verbRecord,
+} from './repo'
 
 interface Comment {
   body?: null | string
@@ -632,10 +641,43 @@ export const toComment = (row: Record<string, unknown>): Comment => ({
 })
 
 /**
+ * The thread through `canon pr thread`, null on a refusal or a malformed record,
+ * and undefined when no record printed, as a binary older than the verb answers.
+ */
+const readThread = async (
+  number: string,
+): Promise<null | Payload | undefined> => {
+  const record = verbRecord(
+    (await runAsync('canon', ['pr', 'thread', number, '--json'])).stdout,
+  )
+  if (record === undefined) return undefined
+  const { comments, reviews } = record
+  if (!Array.isArray(reviews) || !Array.isArray(comments)) return null
+  const rows = [...reviews, ...comments] as unknown[]
+  if (rows.some((row) => typeof row !== 'object' || row === null)) return null
+
+  return {
+    comments: (comments as Record<string, unknown>[]).map((row) => ({
+      body: text(row.body),
+      createdAt: text(row.createdAt),
+    })),
+    reviews: (reviews as Record<string, unknown>[]).map((row) => ({
+      body: text(row.body),
+      commit: { oid: text(row.commitId) },
+      submittedAt: text(row.submittedAt),
+    })),
+  }
+}
+
+/**
  * Two reads feed one payload, so either failing makes the pull request
- * unreadable rather than a thread missing half its rows.
+ * unreadable rather than a thread missing half its rows. The direct `gh` read
+ * runs only when the installed binary predates `canon pr thread`.
  */
 const readPayload = async (number: string): Promise<null | Payload> => {
+  const thread = await readThread(number)
+  if (thread !== undefined) return thread
+
   const [reviews, comments] = await Promise.all([
     readRows(
       `pulls/${number}/reviews?per_page=100`,
@@ -1100,6 +1142,27 @@ interface PollRun {
 }
 
 /**
+ * The open pull request numbers through `canon pr list`, null when the list
+ * could not be read. The direct `gh` read runs only when the installed binary
+ * predates the verb, since an abort there would silence every pass.
+ */
+const readOpenNumbers = (): null | string[] => {
+  const read = readOpenPulls()
+  if (read.kind === 'refused') return null
+  if (read.kind === 'read') return read.pulls.map((pull) => String(pull.number))
+
+  const listed = run('gh', [
+    'api',
+    '--paginate',
+    'repos/{owner}/{repo}/pulls?state=open&per_page=100',
+    '--jq',
+    '.[].number',
+  ])
+
+  return listed.isOk ? listed.stdout.split(/\s+/).filter((n) => n !== '') : null
+}
+
+/**
  * One classification pass. It writes the baseline only when `record` holds,
  * so a run made to time or inspect the board leaves the next run's view intact.
  */
@@ -1130,14 +1193,8 @@ const pollOnce = async (
   run('git', ['fetch', '-q', 'origin', base])
 
   // A failed list would report every tracked pull request GONE, so the run aborts.
-  const listed = run('gh', [
-    'api',
-    '--paginate',
-    'repos/{owner}/{repo}/pulls?state=open&per_page=100',
-    '--jq',
-    '.[].number',
-  ])
-  if (!listed.isOk) {
+  const numbers = readOpenNumbers()
+  if (numbers === null) {
     err.push(
       'poll: the open pull request list could not be read',
       'poll: nothing is classified this run and the baseline is unchanged',
@@ -1146,7 +1203,6 @@ const pollOnce = async (
     return { err, isChanged: false, out, status: 1 }
   }
 
-  const numbers = listed.stdout.split(/\s+/).filter((n) => n !== '')
   const collected = await mapPool(
     numbers,
     READ_POOL,
