@@ -41,6 +41,11 @@ export interface Prompt {
   readonly role: PromptRole
   readonly model: string
   readonly effort: string
+  /**
+   * The name the operator gives the session, as `<role>-<project>-<slug>`.
+   * Absent on a row a binary from before the line wrote.
+   */
+  readonly name?: string
   /** The fence body, its command at position zero. */
   readonly lines: readonly string[]
 }
@@ -141,6 +146,9 @@ const PLAN_FIRST_COMMAND =
   /^\/canon:auto-ship --plan-first \.canon\/tasks\/(\S+)\.md(?: --any-size)?$/
 const REVIEWER_COMMAND = /\/canon:review-pr (\d+)$/
 
+/** Claude Code caps a session rename at this many characters. */
+const NAME_CAP = 200
+
 export function promptsPath(root: string): string {
   return join(root, '.canon', 'dispatch', 'prompts.md')
 }
@@ -213,6 +221,8 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
       const effort = /^Effort: (\S+)$/.exec(lines[at] ?? '')
       if (!effort) return malformed('an "Effort: <effort>" line')
       at += 1
+      const name = /^Name: (\S+)$/.exec(lines[at] ?? '')
+      if (name) at += 1
       skipBlank()
 
       if (lines[at] !== FENCE_OPEN) return malformed(`"${FENCE_OPEN}"`)
@@ -233,6 +243,7 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
         role,
         model: model[1],
         effort: effort[1],
+        ...(name ? { name: name[1] } : {}),
         lines: body,
       })
       roles += 1
@@ -261,6 +272,7 @@ export function renderPrompts(queue: PromptQueue): string {
         '',
         `Model: ${prompt.model}`,
         `Effort: ${prompt.effort}`,
+        ...(prompt.name === undefined ? [] : [`Name: ${prompt.name}`]),
         '',
         FENCE_OPEN,
         ...prompt.lines,
@@ -514,6 +526,31 @@ function commandFor(
 }
 
 /**
+ * The name the background launch passes to `-n` for the same row, so a hand
+ * launch and a background one carry one name. A reviewer takes its pull
+ * request number, a plan-backed worker its plan's slug, and a planner or a
+ * plan-first worker the task stem past its label.
+ */
+function sessionName(
+  root: string,
+  role: PromptRole,
+  task: TaskFile,
+  plan: string | null,
+  input: AddInput,
+): string {
+  const project = basename(root).replace(/\s+/g, '-')
+  const label = labelOf(task.stem)
+  const slug =
+    role === 'reviewer'
+      ? (input.pr ?? '')
+      : plan !== null
+        ? branchOfPlan(plan).split('/').slice(1).join('/')
+        : task.stem.slice(label.length + 1) || task.stem
+
+  return `${role}-${project}-${slug}`.slice(0, NAME_CAP)
+}
+
+/**
  * Queues one prompt. A task and role already queued is replaced in place, so a
  * retried call lands once.
  */
@@ -554,6 +591,7 @@ export async function addPrompt(
     role,
     model: input.model,
     effort: input.effort,
+    name: sessionName(root, role, task, plan, input),
     lines: [
       commandFor(role, task, plan, input),
       `Controller: ${input.controller}`,

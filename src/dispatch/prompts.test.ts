@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   type AddInput,
@@ -108,6 +108,7 @@ describe('addPrompt', () => {
         '',
         'Model: opus',
         'Effort: high',
+        `Name: worker-${basename(ROOT)}-alpha`,
         '',
         '```text',
         '/canon:auto-ship .canon/plans/feature-alpha.md',
@@ -301,6 +302,103 @@ describe('addPrompt', () => {
       })
       expect(await readQueueFile()).not.toContain('Merge order')
     })
+  })
+})
+
+describe('session names', () => {
+  const project = (): string => basename(ROOT)
+
+  it.each([
+    ['a worker row', buildInput(), 'worker-{p}-alpha'],
+    [
+      'a plan-first worker row',
+      buildInput({ task: 'v1.4', planFirst: true }),
+      'worker-{p}-unplanned',
+    ],
+    [
+      'a planner row',
+      buildInput({ task: 'v1.4', role: 'planner' }),
+      'planner-{p}-unplanned',
+    ],
+    [
+      'a reviewer row',
+      buildInput({ role: 'reviewer', pr: '3230' }),
+      'reviewer-{p}-3230',
+    ],
+  ])(
+    'should name %s by its role, project, and slug',
+    async (_, input, name) => {
+      const expected = name.replace('{p}', project())
+
+      const outcome = await add(input)
+
+      expect(outcome).toMatchObject({ ok: true, prompt: { name: expected } })
+      expect(await readQueueFile()).toContain(
+        `Effort: high\nName: ${expected}\n`,
+      )
+    },
+  )
+
+  it('should keep the command at position zero of the fence', async () => {
+    await add(buildInput())
+
+    const text = await readQueueFile()
+
+    expect(text).toContain(
+      '```text\n/canon:auto-ship .canon/plans/feature-alpha.md\n',
+    )
+  })
+
+  it('should cap a long name at 200 characters', async () => {
+    const slug = 'x'.repeat(240)
+    await writePlan(slug, ['src/x.ts'])
+    await writeTask('v1.5-long', 'Long row', `feature-${slug}`)
+
+    const outcome = await add(buildInput({ task: 'v1.5' }))
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(outcome.ok && outcome.prompt.name?.length).toBe(200)
+  })
+
+  it('should round-trip the name through the queue file', async () => {
+    await add(buildInput())
+
+    expect(await listPrompts(ROOT)).toMatchObject({
+      ok: true,
+      prompts: [{ label: 'v1.1', name: `worker-${project()}-alpha` }],
+    })
+  })
+
+  it('should read a queue written before the name line as valid', async () => {
+    mkdirSync(join(ROOT, '.canon', 'dispatch'), { recursive: true })
+    await writeFile(
+      promptsPath(ROOT),
+      [
+        '# Dispatch prompts',
+        '',
+        '## v1.1: Alpha row',
+        '',
+        '### Worker',
+        '',
+        'Model: opus',
+        'Effort: high',
+        '',
+        '```text',
+        '/canon:auto-ship .canon/plans/feature-alpha.md',
+        `Controller: ${CONTROLLER}`,
+        '```',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+
+    const listed = await listPrompts(ROOT)
+
+    expect(listed).toMatchObject({
+      ok: true,
+      prompts: [{ label: 'v1.1', branch: 'feat/alpha' }],
+    })
+    expect(listed).not.toHaveProperty('prompts.0.name')
   })
 })
 
