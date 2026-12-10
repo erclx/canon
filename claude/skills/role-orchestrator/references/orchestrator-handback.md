@@ -38,6 +38,8 @@ The worker that built the branch rebases it, not this session. It holds the plan
 
 A dispatched reviewer sends the `review-address` dispatch to the worker itself, carrying its own sessionId, and the worker sends the re-review request straight back to it. Neither leg passes through this session, which sends either one only as a fallback.
 
+- A CI failure read before a review-fix push needs no rerun, since the new head's run supersedes it. Any rerun follows `${CLAUDE_SKILL_DIR}/../git-ship/references/ci-watch.md`.
+
 ### No worker resolved
 
 A reviewer reports that `canon sessions list --branch` returned no session or an unconfirmed match. Route it the way the poll's dispatch rule routes the count.
