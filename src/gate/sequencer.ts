@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
 import type {
@@ -342,8 +342,51 @@ async function executeStage(
     }
   }
 
+  const isolation = isolatedEnv(stage)
+  try {
+    return await executeChecks(stage, ctx, isolation.env)
+  } finally {
+    isolation.release()
+  }
+}
+
+interface IsolatedEnv {
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly release: () => void
+}
+
+/**
+ * The removals and empty folders a stage declares, as entries the spawn
+ * merges over the parent. An `undefined` value drops the variable.
+ */
+function isolatedEnv(stage: Stage): IsolatedEnv {
+  const { isolate } = stage
+  if (isolate === undefined) return { env: {}, release: () => {} }
+
+  const folder =
+    isolate.emptyDir.length === 0
+      ? undefined
+      : mkdtempSync(join(tmpdir(), `canon-gate-${stage.id}-`))
+  return {
+    env: Object.fromEntries([
+      ...isolate.unset.map((key) => [key, undefined] as const),
+      ...isolate.emptyDir.map((key) => [key, folder] as const),
+    ]),
+    release: () => {
+      if (folder !== undefined) rmSync(folder, { recursive: true, force: true })
+    },
+  }
+}
+
+async function executeChecks(
+  stage: Stage,
+  ctx: GateContext,
+  isolation: Readonly<Record<string, string | undefined>>,
+): Promise<StageOutcome> {
   // CI runs one suite per runner, so a lock there queues behind nothing.
-  if (stage.lock === undefined || ctx.ci) return runChecks(stage, ctx, [], {})
+  if (stage.lock === undefined || ctx.ci) {
+    return runChecks(stage, ctx, [], isolation)
+  }
 
   const held = await acquireSuiteLock({
     path: machineLockPath(stage.lock),
@@ -363,7 +406,10 @@ async function executeStage(
   try {
     // The suite's own setup takes this lock, so the child is told it is held.
     const outcome = withLoadLine(
-      await runChecks(stage, ctx, queued, { [HELD_LOCK_VARIABLE]: stage.lock }),
+      await runChecks(stage, ctx, queued, {
+        ...isolation,
+        [HELD_LOCK_VARIABLE]: stage.lock,
+      }),
       stage,
       ctx,
     )
@@ -406,7 +452,7 @@ async function runChecks(
   stage: Stage,
   ctx: GateContext,
   leading: readonly Emission[],
-  env: Readonly<Record<string, string>>,
+  env: Readonly<Record<string, string | undefined>>,
 ): Promise<StageOutcome> {
   const emissions: Emission[] = [...leading]
 
@@ -461,7 +507,7 @@ interface CheckOutcome {
 async function runCheck(
   check: Check,
   ctx: GateContext,
-  env: Readonly<Record<string, string>>,
+  env: Readonly<Record<string, string | undefined>>,
 ): Promise<CheckOutcome> {
   if (check.kind === 'measure') {
     const report = await check.measure(ctx)
@@ -643,13 +689,18 @@ async function spawn(
   file: string,
   args: readonly string[],
   cwd: string,
-  env: Readonly<Record<string, string>> = {},
+  env: Readonly<Record<string, string | undefined>> = {},
 ): Promise<CommandResult> {
+  // An `undefined` entry removes the parent's value, since `extendEnv: false`
+  // passes only what this object holds.
+  const merged = Object.entries({ ...gitEnv(), ...env }).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined,
+  )
   const result = await execa(file, [...args], {
     cwd,
     reject: false,
     all: true,
-    env: { ...gitEnv(), ...env },
+    env: Object.fromEntries(merged),
     extendEnv: false,
   })
 

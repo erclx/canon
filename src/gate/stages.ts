@@ -104,6 +104,13 @@ export interface StageScope {
   test(file: string): boolean
 }
 
+export interface StageIsolation {
+  /** Variables removed from the child's environment. */
+  readonly unset: readonly string[]
+  /** Variables each pointed at one empty folder, made per stage run. */
+  readonly emptyDir: readonly string[]
+}
+
 export interface Stage {
   readonly id: string
   /** The heading this stage prints, matching the frame it replaces. */
@@ -128,6 +135,11 @@ export interface Stage {
    * for one worktree at a time. Absent means the stage never queues.
    */
   readonly lock?: string
+  /**
+   * Parent variables the stage's commands run without, so a local run reads
+   * the environment CI gives it. Absent means the commands inherit them all.
+   */
+  readonly isolate?: StageIsolation
   /** The line a clean stage prints, where the checks emit none of their own. */
   readonly success?: string
   /**
@@ -262,6 +274,12 @@ function testsStage(root: string): Stage {
     skipped:
       'Skipped, no TypeScript, test config, or corpus a test reads changed',
     lock: 'tests',
+    // CI's runner holds no gh login, so a suite leaning on the operator's
+    // passes here and fails there. An empty config folder hides the keyring.
+    isolate: {
+      unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
+      emptyDir: ['GH_CONFIG_DIR'],
+    },
     checks: [
       {
         kind: 'command',

@@ -176,6 +176,15 @@ describe('the tests stage command', () => {
     return check
   }
 
+  it('should run without the gh login, the way CI runs it', () => {
+    const tests = STAGES.find((candidate) => candidate.id === 'tests')
+
+    expect(tests?.isolate).toEqual({
+      unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
+      emptyDir: ['GH_CONFIG_DIR'],
+    })
+  })
+
   it('should run the full suite when scoping is off', () => {
     expect(testsCheck().argv).toEqual(['bun', 'run', 'test'])
   })
