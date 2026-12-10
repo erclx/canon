@@ -3,9 +3,9 @@ title: Orchestrator poll runbook
 description: The review trigger, the condition under which it runs, and how to read what it reports
 ---
 
-Run the orchestrator's review trigger. The poll reports pull request movement and the session acts on what it reports. The script reads and never writes, and the routing block below decides which report earns a review, which earns a dispatch, and which earns neither.
+Run the orchestrator's review trigger. The poll reports pull request movement and the session acts on what it reports. It reads GitHub and writes nothing there, and the routing block below decides which report earns a review, which earns a dispatch, and which earns neither.
 
-`${CLAUDE_SKILL_DIR}/scripts/poll.ts` is the script, run as `bun <path>`. It needs `bun`, `canon`, and `gh` authenticated against the remote, and it reads the base branch from `origin/HEAD` rather than assuming a name.
+`canon pr poll` is the verb. It needs `gh` authenticated against the remote, and it reads the base branch from `origin/HEAD` rather than assuming a name. A plugin updated ahead of its binary answers it as an unknown command, so run `canon upgrade` on that exit and start it again.
 
 ## When to run it
 
@@ -13,7 +13,7 @@ Start the poll on an open pull request and stop it when the last one merges with
 
 ### A dispatch no longer starts it
 
-The script reads pull requests and a building worker has none, so every interval between the launch and the push returns nothing. That cost measured as five consecutive runs reporting no movement across roughly fifteen minutes while one worker built.
+The poll reads pull requests and a building worker has none, so every interval between the launch and the push returns nothing. That cost measured as five consecutive runs reporting no movement across roughly fifteen minutes while one worker built.
 
 - The worker announces its own pull request the moment it opens one, per `role-worker`, which covers the transition the poll cannot observe
 - Start the poll against any dispatch still out after thirty minutes with no announcement, past the upper end of the ten to thirty a row takes
@@ -34,12 +34,11 @@ The orchestrator starts the poll on that condition and stops re-arming it on the
 Start the poll in the background, act on what it prints when it exits by the block below, then start it again. It reads every 180 seconds by itself and exits on a line that routes to an act, so an idle board costs no turn. The block is read on every wake, so edit it here and never from memory.
 
 ```bash
-bun <POLL_SCRIPT> --wait 1200
+canon pr poll --wait 1200
 ```
 
 - Run it with the client's background option, `run_in_background` here, and start the next one as the last step of every wake, a `No movement.` at the cap included
 - A failed read, of one pull request or the open list, holds to the cap with its `poll:` lines rather than spinning the restart
-- Paste the absolute path of `${CLAUDE_SKILL_DIR}/scripts/poll.ts` for `<POLL_SCRIPT>`, since the variable expands only while this runbook renders
 - Add `--no-record` to time or inspect a run without writing the baseline, and a client with no background command schedules a plain run every three minutes instead
 
 ```plaintext
@@ -70,16 +69,16 @@ After a pass that posts a finding, at any severity, and that no live local revie
 
 Every classification line names a pull request and a state. A line starting `poll:` is a failed query rather than a classification, so that pull request keeps its last known state and is neither reported as moved nor swept as merged.
 
-- The script exits non-zero and classifies nothing when the open list itself fails to load, leaving the baseline untouched, since it would report every pull request merged
+- The verb exits non-zero and classifies nothing when the open list itself fails to load, leaving the baseline untouched, since it would report every pull request merged
 - The baseline lives at `.canon/tmp/pr/poll/baseline.txt` under the main worktree root and is per-machine
 - A first run against a board already in flight reports each open pull request once before it settles
 
-### Headings the script knows
+### Headings the poll knows
 
-The eight headings the script knows are written by `review-pr`, `review-address`, `canon pr evidence`, and `review-ui`, and the whole set is stated once in the first. A heading nothing matches reads as a pull request nobody has reviewed.
+The eight headings the poll knows are written by `review-pr`, `review-address`, `canon pr evidence`, and `review-ui`, and the whole set is stated once in the first. A heading nothing matches reads as a pull request nobody has reviewed.
 
-- The reply family matches by a filter in `poll.ts`, so a project posting it under different headings edits that
-- The review and UI families match inside `canon pr review-state`, which the script and `review-pr` both read, so renaming one changes the verb
+- The reply family matches by a filter inside `canon pr poll`, so a project posting it under different headings needs that filter changed in the toolkit
+- The review and UI families match inside `canon pr review-state`, which the poll and `review-pr` both read, so renaming one changes the verb
 - The `UI-` states report the newest UI pass on its transition, and `UI-STALE` fires beside the `MOVED` of a push or a rebase that left its marker behind, never beside a `REBASED`
 - A first sighting reports no `UI-` state at no cost to the mark, since `canon pr lift` reads the UI review itself and holds the mark on a drivable checklist until a UI close names the head
 
@@ -96,10 +95,10 @@ The eight headings the script knows are written by `review-pr`, `review-address`
 
 `STALLED` is the one state derived from a heading rather than a commit or a count, since `review-pr` posts the open heading exactly when a dispatch is owed. An open pass alone is the ordinary healthy thread, a worker still working, so the age of the pass is the third test.
 
-- It fires when the open pass covers the head, nothing has followed it, and it is older than the `STALE_AFTER` seconds set at the top of the script
-- It reports once per entry and fires again after any commit or reply resets the thread. A project whose workers run past two hours raises the number.
+- It fires when the open pass covers the head, nothing has followed it, and it is older than the `STALE_AFTER` seconds set in the poll's classifier
+- It reports once per entry and fires again after any commit or reply resets the thread. A project whose workers run past two hours needs that number changed in the toolkit.
 - One threshold governs the heading and the dispatch, so a minors-only pass reports here on the same terms as a blocking one
-- It stays a heading test, so nothing pins the summary line, a second string this script does not own
+- It stays a heading test, so nothing pins the summary line, a second string the poll does not own
 
 ### Base movement
 
@@ -125,7 +124,7 @@ Read a standing one with `--check <number>`, which fetches the base and reads th
 
 A review's `commit.oid` is stamped with the head at submission rather than the commit the reviewer read. An author pushing between the diff read and the post would leave the pass recorded against a commit it never saw, and `SEEN` would fire on an unread delta.
 
-The pass carries its own record instead. `review-pr` ends every body on a marker naming the commit it read and when, and this script and that skill both resolve it through `canon pr review-state`. A commit pushed inside the compose window falls outside the marked range, so it reads as `MOVED` rather than `SEEN`.
+The pass carries its own record instead. `review-pr` ends every body on a marker naming the commit it read and when, and the poll and that skill both resolve it through `canon pr review-state`. A commit pushed inside the compose window falls outside the marked range, so it reads as `MOVED` rather than `SEEN`.
 
 ### The source behind a SEEN
 
