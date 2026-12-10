@@ -21,6 +21,7 @@ import {
   groupRuleFindings,
   isOperatorHeld,
   orderingPath,
+  readBacklog,
   readBoard,
 } from '@/tasks/validate'
 
@@ -521,6 +522,8 @@ export const BOARD_REFUSALS = [
   'cell-long',
   'bad-input',
   'effort-floor',
+  'in-flight',
+  'in-backlog',
 ] as const
 
 export type BoardRefusal = (typeof BOARD_REFUSALS)[number]
@@ -666,6 +669,17 @@ function anchorOf(position: Position): string | undefined {
   return undefined
 }
 
+function withoutRow(
+  board: Board,
+  stem: string,
+): Board & { readonly groups: Record<BoardGroup, PlacedRow[]> } {
+  const groups = emptyGroups<PlacedRow>()
+  for (const each of BOARD_GROUPS) {
+    groups[each] = board.groups[each].filter((entry) => entry.stem !== stem)
+  }
+  return { ...board, groups }
+}
+
 /**
  * Takes the row out of every group and puts it back at a position in one, so a
  * row that sat anywhere lands once. A sibling the position names but the group
@@ -677,11 +691,7 @@ function placed(
   row: PlacedRow,
   position: Position,
 ): Board | BoardRefused {
-  const groups = emptyGroups<PlacedRow>()
-  for (const each of BOARD_GROUPS) {
-    groups[each] = board.groups[each].filter((entry) => entry.stem !== row.stem)
-  }
-
+  const { groups } = withoutRow(board, row.stem)
   const rows = groups[group]
   if ('at' in position) {
     groups[group] = position.at === 'top' ? [row, ...rows] : [...rows, row]
@@ -716,13 +726,27 @@ export interface Edited {
 /**
  * Runs one verb as one read, one render, and one write of `priority.md`, so a
  * call never leaves a partial table. A group change is checked against the
- * target group's rule on the rendered board, as `validate` will read it.
+ * target group's rule on the rendered board, as `validate` will read it. The
+ * `settle` step runs under the same lock, for a write to the backlog beside it.
  */
 export async function writeBoard(
   root: string,
   stem: string,
   edit: (board: Board) => Edited | BoardRefused,
+  settle?: (written: BoardWritten) => Promise<BoardWritten>,
 ): Promise<BoardOutcome> {
+  return withTaskBoard(root, stem, async (path) => {
+    const outcome = await writeLocked(root, stem, path, edit)
+    return outcome.ok && settle ? settle(outcome) : outcome
+  })
+}
+
+/** Runs a write under the board lock, refusing first when the board or the task's file is missing. */
+async function withTaskBoard<T>(
+  root: string,
+  stem: string,
+  run: (path: string) => Promise<T | BoardRefused>,
+): Promise<T | BoardRefused> {
   const dir = tasksDir(root)
   if (!existsSync(dir)) return refuse('no-board', `No task board at ${dir}.`)
 
@@ -736,7 +760,7 @@ export async function writeBoard(
     return refuse('no-match', `No task file at ${file}.`, [stem])
   }
 
-  return withBoardLock(path, () => writeLocked(root, stem, path, edit))
+  return withBoardLock(path, () => run(path))
 }
 
 /**
@@ -744,10 +768,10 @@ export async function writeBoard(
  * write, so two sessions cannot each replace the file with an edit that drops
  * the other's. The render reads every task and plan, so the stale age is long.
  */
-async function withBoardLock(
+async function withBoardLock<T>(
   path: string,
-  run: () => Promise<BoardOutcome>,
-): Promise<BoardOutcome> {
+  run: () => Promise<T | BoardRefused>,
+): Promise<T | BoardRefused> {
   const lock = `${path}.lock`
   const deadline = Date.now() + LOCK_WAIT_MS
 
@@ -779,14 +803,15 @@ async function withBoardLock(
   }
 }
 
-async function writeLocked(
-  root: string,
-  stem: string,
-  path: string,
-  edit: (board: Board) => Edited | BoardRefused,
-): Promise<BoardOutcome> {
-  const before = await readFile(path, 'utf8')
-  const parse = parseBoard(before)
+interface BoardRead {
+  readonly ok: true
+  readonly text: string
+  readonly board: Board
+}
+
+async function readForWrite(path: string): Promise<BoardRead | BoardRefused> {
+  const text = await readFile(path, 'utf8')
+  const parse = parseBoard(text)
   if (!parse.ok) {
     return parse.kind === 'doubled'
       ? refuse(
@@ -801,7 +826,32 @@ async function writeLocked(
         )
   }
 
-  const edited = edit(parse.board)
+  return { ok: true, text, board: parse.board }
+}
+
+/** The lock holds off other verbs only, so a hand edit during a render is caught by recompare. */
+async function handEdited(
+  path: string,
+  before: string,
+): Promise<BoardRefused | undefined> {
+  if ((await readFile(path, 'utf8')) === before) return undefined
+
+  return refuse(
+    'board-changed',
+    `${path} changed while this call rendered it, so nothing was written. Run the verb again.`,
+  )
+}
+
+async function writeLocked(
+  root: string,
+  stem: string,
+  path: string,
+  edit: (board: Board) => Edited | BoardRefused,
+): Promise<BoardOutcome> {
+  const read = await readForWrite(path)
+  if (!read.ok) return read
+
+  const edited = edit(read.board)
   if ('ok' in edited) return edited
 
   const text = await renderBoard(root, edited.board)
@@ -821,13 +871,8 @@ async function writeLocked(
     }
   }
 
-  // The lock holds off other verbs only, so a hand edit during the render is caught by recompare.
-  if ((await readFile(path, 'utf8')) !== before) {
-    return refuse(
-      'board-changed',
-      `${path} changed while this call rendered it, so nothing was written. Run the verb again.`,
-    )
-  }
+  const changed = await handEdited(path, read.text)
+  if (changed) return changed
 
   await writeFile(path, text)
 
@@ -869,7 +914,7 @@ export async function placeTask(
 
   const session = await latestSessionName(root, stem)
 
-  const written = await writeBoard(root, stem, (board) => {
+  const edit = (board: Board): Edited | BoardRefused => {
     const found = findRow(board, stem)
     const owns = GROUP_COLUMNS[group].includes('Waiting on')
     const waiting = owns
@@ -914,15 +959,16 @@ export async function placeTask(
         ? { launch: row.launch ? ('derived' as const) : ('none' as const) }
         : {}),
     }
-  })
-  if (!written.ok) return written
-
-  const removed = await removeFromBacklog(root, stem)
-  return {
-    ...written,
-    from: written.from ?? (removed ? 'backlog' : undefined),
-    backlog: removed,
   }
+
+  return writeBoard(root, stem, edit, async (written) => {
+    const removed = await removeFromBacklog(root, stem)
+    return {
+      ...written,
+      from: written.from ?? (removed ? 'backlog' : undefined),
+      backlog: removed,
+    }
+  })
 }
 
 async function latestSessionName(
@@ -941,6 +987,93 @@ async function removeFromBacklog(root: string, stem: string): Promise<boolean> {
   const { text, removed } = removeBacklogRow(await readFile(path, 'utf8'), stem)
   if (removed) await writeFile(path, text)
   return removed
+}
+
+export interface BacklogWritten {
+  readonly ok: true
+  readonly stem: string
+  /** The group the row sat in before, undefined when it had no row. */
+  readonly from: BoardGroup | undefined
+  readonly path: string
+}
+
+const NEW_BACKLOG = `---
+title: Backlog
+description: Tasks nobody is scheduling, unordered, each pointing at its own file
+---
+
+# Backlog
+
+Unordered. Nothing here is scheduled, and a task rises to \`priority.md\` when it becomes near-term.
+`
+
+/**
+ * Moves a task off the board to its backlog line, or gives a task on neither
+ * surface one. The line is written first, so a failure between the two writes
+ * leaves the task on both, which `validate` reports, and never on neither.
+ */
+export async function moveToBacklog(
+  root: string,
+  stem: string,
+  options: PlaceOptions = {},
+): Promise<BacklogWritten | BoardRefused> {
+  if (options.waiting !== undefined || options.position !== undefined) {
+    return refuse(
+      'bad-input',
+      'The backlog is unordered and carries no Waiting on cell. Drop --waiting and any position flag.',
+    )
+  }
+
+  return withTaskBoard<BacklogWritten>(root, stem, async (path) => {
+    const read = await readForWrite(path)
+    if (!read.ok) return read
+
+    const found = findRow(read.board, stem)
+    if (found?.group === 'In flight') {
+      return refuse(
+        'in-flight',
+        `${stem} sits under In flight, so a session may be building it. Withdraw that work before parking the row.`,
+      )
+    }
+
+    const { task } = await deriveCells(root, { stem, label: stem })
+    const text = found
+      ? await renderBoard(root, withoutRow(read.board, stem))
+      : undefined
+
+    const changed = await handEdited(path, read.text)
+    if (changed) return changed
+
+    const backlogFile = backlogPath(root)
+    const backlog = existsSync(backlogFile)
+      ? await readFile(backlogFile, 'utf8')
+      : NEW_BACKLOG
+    if (readBacklog(backlog).some((row) => row.stem === stem)) {
+      return refuse('in-backlog', `${stem} already has a backlog line.`)
+    }
+
+    await writeFile(backlogFile, withBacklogLine(backlog, stem, `- ${task}`))
+    if (text !== undefined) await writeFile(path, text)
+
+    return { ok: true, stem, from: found?.group, path: backlogFile }
+  })
+}
+
+/**
+ * Inserts a line at its place in the filename order the backlog keeps, or at
+ * the end of the file when no listed task sorts after it.
+ */
+function withBacklogLine(text: string, stem: string, line: string): string {
+  const lines = text.split('\n')
+  const at = lines.findIndex((each) =>
+    readBacklog(each).some((row) => row.stem !== undefined && row.stem > stem),
+  )
+  if (at !== -1) {
+    return [...lines.slice(0, at), line, ...lines.slice(at)].join('\n')
+  }
+
+  const gap = readBacklog(text).length > 0 ? '\n' : '\n\n'
+  return `${text.trimEnd()}${gap}${line}\n`
 }
 
 export interface PromoteOptions {
