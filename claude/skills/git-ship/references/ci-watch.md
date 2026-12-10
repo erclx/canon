@@ -71,6 +71,15 @@ Do not auto-fix any of these. A stop report is one of the two exceptions to the 
 
 A run cancelled by a runner or a superseded workflow reads as `failing`, and a reviewer reads it as a real failure. This section decides whether a `failing` wake reruns or stops, and the rerun is the one exception to the no-auto-fix rule.
 
+### Only the current head
+
+A rerun targets only a run on the pull request's current head, the record's `tip`. A workflow that groups its runs by pull request with `cancel-in-progress` cancels whatever is running in the group whenever a run in it starts, so rerunning an older head's run cancels the current head's run and leaves the pull request failing.
+
+- A failure read before a rebase or a review-fix push needs no rerun, since the new head's own run supersedes it. Watch that run instead.
+- A cancelled run on the current head stays eligible for the rerun below, since rerunning it cancels nothing newer
+
+### The rerun
+
 List the failed check runs on the record's `tip`, keeping the newest run per check name as `canon pr checks` does, and print each run id when every one of them was cancelled. The read goes through REST rather than `gh pr checks`, which runs on GraphQL:
 
 ```bash
