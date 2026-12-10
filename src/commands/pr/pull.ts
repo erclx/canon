@@ -22,7 +22,7 @@ import {
   storableRead,
   storeKey,
 } from '@/pr/etag-store'
-import { type RateLimit, rateLimitOf } from '@/pr/rate-limit'
+import { noteQuota, type RateLimit, rateLimitOf } from '@/pr/rate-limit'
 import { logStep, logWarn, outro } from '@/cli/ui'
 
 export const GH_TIMEOUT_MS = 30_000
@@ -209,7 +209,11 @@ async function ghFresh(cwd: string, args: readonly string[]): Promise<GhRead> {
   const outcome = await conditionalRead(dir, key, args, (call) =>
     runGh(cwd, call),
   )
-  if (outcome.kind === 'read') return { kind: 'read', stdout: outcome.stdout }
+  if (outcome.kind === 'read') {
+    const { resource, remaining, limit } = outcome.response
+    noteQuota(resource, remaining, limit)
+    return { kind: 'read', stdout: outcome.stdout }
+  }
   if (outcome.kind === 'unread') return ghPlain(cwd, args)
   await noteRateLimit(cwd, outcome.stderr)
   return { kind: 'failed', stderr: outcome.stderr }

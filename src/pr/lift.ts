@@ -24,6 +24,7 @@ import {
 import { DEFAULT_REEL_WIDTH } from '@/pr/evidence'
 import { readReelWaivers, readUndrivenWaivers, readWaivers } from '@/pr/waiver'
 import { DEFAULT_PAINTED, isPainted, type PaintedPatterns } from '@/pr/painted'
+import { quotaShare } from '@/pr/rate-limit'
 
 /** How long `--wait` holds for a pending CI run, in seconds, when none is named. */
 export const DEFAULT_WAIT_SECONDS = 1200
@@ -41,6 +42,19 @@ export const CHECKS_POLL_CAP_MS = 120_000
  */
 export function nextPollMs(gap: number): number {
   return Math.min(gap * 1.5, Math.max(gap, CHECKS_POLL_CAP_MS))
+}
+
+/** Below this share of the core quota left, a wait sleeps twice its gap. */
+export const LOW_QUOTA_SHARE = 0.2
+
+/**
+ * The sleep a wait takes for `gap`, doubled while under a fifth of the core
+ * quota remains, so a dozen waiting sessions stop draining it toward the reset.
+ * The doubling is applied per sleep rather than fed back into the gap, so the
+ * gap returns to normal as soon as the quota does.
+ */
+export function quotaSleepMs(gap: number, share: number | undefined): number {
+  return share !== undefined && share < LOW_QUOTA_SHARE ? gap * 2 : gap
 }
 
 /** Why the verb did not lift, in the order the gates are read. */
@@ -290,6 +304,8 @@ export interface LiftApi {
   markDraft(nodeId: string): Promise<boolean>
   sleep(ms: number): Promise<void>
   now(): number
+  /** The core quota's remaining share, read off the responses this process already made. */
+  quotaShare?(): number | undefined
 }
 
 export interface LiftOptions {
@@ -767,7 +783,8 @@ async function waitForChecks(
     }
     const left = deadline - api.now()
     if (left <= 0) return { kind: 'refused', reason: 'ci-timeout', waited }
-    await api.sleep(Math.min(gap, left))
+    const share = (api.quotaShare ?? quotaShare)()
+    await api.sleep(Math.min(quotaSleepMs(gap, share), left))
     gap = nextPollMs(gap)
   }
 }

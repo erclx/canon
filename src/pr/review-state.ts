@@ -5,9 +5,11 @@ import {
   type LiftApi,
   type LiftRefusal,
   nextPollMs,
+  quotaSleepMs,
   reviewGate,
   uiGate,
 } from '@/pr/lift'
+import { quotaShare } from '@/pr/rate-limit'
 import type { CarriedAcross } from '@/pr/carry'
 import { DEFAULT_PAINTED, type PaintedPatterns } from '@/pr/painted'
 import {
@@ -33,6 +35,7 @@ export type ReviewStateApi = Pick<
   | 'readUnmerged'
   | 'sleep'
   | 'now'
+  | 'quotaShare'
 > & {
   /** The branch tip from the remote, which is what a pass has to cover. */
   readTip(): Promise<string | undefined>
@@ -196,7 +199,8 @@ export async function waitForReviews(
         waitedSeconds: waited(),
       }
     }
-    await api.sleep(Math.min(gap, left))
+    const share = (api.quotaShare ?? quotaShare)()
+    await api.sleep(Math.min(quotaSleepMs(gap, share), left))
     gap = nextPollMs(gap)
   }
 }

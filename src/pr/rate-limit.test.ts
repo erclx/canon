@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rateLimitOf } from '@/pr/rate-limit'
+import { noteQuota, quotaShare, rateLimitOf } from '@/pr/rate-limit'
 
 const PRIMARY =
   'gh: API rate limit exceeded for user ID 1234. If you reach out to GitHub Support for help, please include the request ID ABCD. (HTTP 403)'
@@ -56,5 +56,14 @@ describe('rateLimitOf', () => {
 
   it('should not read an empty stderr as a rate limit', () => {
     expect(rateLimitOf('', undefined)).toBeUndefined()
+  })
+})
+
+describe('noteQuota', () => {
+  it('should keep the core share and ignore another bucket', () => {
+    noteQuota('core', 900, 5000)
+    noteQuota('search', 1, 30)
+
+    expect(quotaShare()).toBe(0.18)
   })
 })

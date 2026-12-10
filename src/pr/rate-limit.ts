@@ -38,6 +38,29 @@ function exhaustedBucket(json: string): RateLimit {
   return {}
 }
 
+/** The core bucket's remaining share, as the last REST response this process read reported it. */
+let coreShare: number | undefined
+
+/**
+ * Notes the quota a REST response's headers reported. Only the core bucket is
+ * kept, since that is the one a wait's reads spend, and a search or GraphQL
+ * response reports its own bucket.
+ */
+export function noteQuota(
+  resource: string | undefined,
+  remaining: number | undefined,
+  limit: number | undefined,
+): void {
+  if (resource !== undefined && resource !== 'core') return
+  if (remaining === undefined || limit === undefined || limit <= 0) return
+  coreShare = remaining / limit
+}
+
+/** The core bucket's remaining share from 0 to 1, undefined until a response reported it. */
+export function quotaShare(): number | undefined {
+  return coreShare
+}
+
 /**
  * The rate limit a failed call hit, or undefined when its stderr names none.
  * `buckets` is the `gh api rate_limit` stdout, undefined when that read failed.

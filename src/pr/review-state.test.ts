@@ -39,6 +39,8 @@ interface Fixture {
   reviews?: readonly (readonly ReviewRow[] | null)[]
   evidence?: Partial<EvidenceGate> | null
   changed?: ChangedRead | null
+  /** The core quota's remaining share the responses reported, unread when absent. */
+  share?: number
   /** What the rebase comparison answers, a failed read when absent. */
   rebased?: RebaseRead
   /** The commits the head adds that are neither merges nor on the base, a failed read when absent. */
@@ -91,6 +93,7 @@ function makeApi(fixture: Fixture = {}): Harness {
       clock += ms
     },
     now: () => clock,
+    quotaShare: () => fixture.share,
   }
   return { api, calls }
 }
@@ -415,6 +418,36 @@ describe('waitForReviews', () => {
     await waitForReviews(api, { waitSeconds: 1200, pollMs: 30_000 })
 
     expect(calls.sleeps.length + 1).toBeLessThanOrEqual(14)
+  })
+
+  it('should sleep twice the gap while under a fifth of the core quota remains', async () => {
+    const { api, calls } = makeApi({
+      share: 0.19,
+      reviews: [
+        [],
+        [],
+        [codePass('## Review', HEAD), uiPass('## UI review', HEAD)],
+      ],
+    })
+
+    await waitForReviews(api, { waitSeconds: 600, pollMs: 1000 })
+
+    expect(calls.sleeps).toEqual([2000, 3000])
+  })
+
+  it('should keep the normal gap at a fifth of the core quota or more', async () => {
+    const { api, calls } = makeApi({
+      share: 0.2,
+      reviews: [
+        [],
+        [],
+        [codePass('## Review', HEAD), uiPass('## UI review', HEAD)],
+      ],
+    })
+
+    await waitForReviews(api, { waitSeconds: 600, pollMs: 1000 })
+
+    expect(calls.sleeps).toEqual([1000, 1500])
   })
 
   it('should cut the last gap to the deadline rather than sleeping past it', async () => {

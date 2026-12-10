@@ -169,6 +169,8 @@ export interface IncludedResponse {
   readonly body: string
   readonly remaining?: number
   readonly limit?: number
+  /** The bucket the quota headers describe, such as `core`. */
+  readonly resource?: string
 }
 
 /**
@@ -194,12 +196,14 @@ export function parseIncluded(stdout: string): IncludedResponse | undefined {
   const etag = header('etag')
   const remaining = count('x-ratelimit-remaining')
   const limit = count('x-ratelimit-limit')
+  const resource = header('x-ratelimit-resource')
   return {
     status: Number(status[1]),
     ...(etag !== undefined && etag !== '' && { etag }),
     body,
     ...(remaining !== undefined && { remaining }),
     ...(limit !== undefined && { limit }),
+    ...(resource !== undefined && resource !== '' && { resource }),
   }
 }
 
