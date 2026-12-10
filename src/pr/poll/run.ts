@@ -138,7 +138,10 @@ export const mainRootOf = async (cwd: string): Promise<null | string> => {
  * do not all call it `main`. A wrong base is not a visible failure: merge-tree
  * reports every pull request as conflicted against a ref that does not resolve.
  */
-const readBaseRef = async (cwd: string, reads: PollReads): Promise<string> => {
+export const readBaseRef = async (
+  cwd: string,
+  reads: Pick<PollReads, 'readDefaultBranch'>,
+): Promise<string> => {
   const symbolic = await git(cwd, [
     'symbolic-ref',
     '--quiet',
@@ -153,7 +156,7 @@ const readBaseRef = async (cwd: string, reads: PollReads): Promise<string> => {
   return `origin/${name === '' ? 'main' : name}`
 }
 
-const baseBranch = (ref: string): string =>
+export const baseBranch = (ref: string): string =>
   ref.startsWith('origin/') ? ref.slice('origin/'.length) : ref
 
 const nonEmptyLines = (output: string): string[] =>
