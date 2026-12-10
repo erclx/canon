@@ -1,6 +1,6 @@
 ---
 title: Judge routing
-description: The design session's half of a run with a judge beside it, covering a judge named at launch or joining mid-run, each round's route, hold-all, product questions, app findings, the batch review, and the close
+description: The design session's half of a run with a judge beside it, covering a judge named at launch or joining mid-run, each round's route and board labels, hold-all, product questions, app findings, the batch review, and the close
 ---
 
 # Judge routing
@@ -24,11 +24,11 @@ Open the round's row in the judge's verdict table before sending it, writing the
 
 Then send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`. On a rule round, name it a rule round and list its case frames and each fixed value no record line backs, per `rule-rounds.md` beside this file.
 
-| Judge's reply | Route                                                                        |
-| ------------- | ---------------------------------------------------------------------------- |
-| A correction  | Redraw as named and send it back, asking nobody                              |
-| `close call`  | Ask the operator, naming the judge's pick and reason, or hold it on hold-all |
-| `clear`       | Hold the pick for the batch review and draw the next                         |
+| Judge's reply | Route                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| A correction  | Redraw as named and send it back, asking nobody                                  |
+| `close call`  | Label it, then ask the operator with the pick and reason, or hold it on hold-all |
+| `clear`       | Label it, hold the pick for the batch review, and draw the next                  |
 
 Send the judge each decision the operator makes, so its next verdict reads it as precedent.
 
@@ -36,6 +36,34 @@ Send the judge each decision the operator makes, so its next verdict reads it as
 - Write no `Decision (operator)` line and apply no pick for a held round, since a pick the operator has not reviewed lands as nothing
 - Fill a close call's `Operator` cell in the verdict table once the operator answers it
 - Stop waiting on a judge gone silent or ended, and ask the operator that round as `drawing.md` states
+
+### Label each round
+
+Label a round as soon as a `clear` or `close call` reply lands, so an operator watching the board sees the pick while the run goes. The label marks the judge's pick and decides nothing. A correction carries no pick, so add nothing while the round goes back for a redraw.
+
+Run `frameboard section --help` once in the run. When it lists `add` and `tone`, wrap each group of the round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`, its case frames included on a rule round.
+
+| Group                                           | `--name`      | `--tone`  |
+| ----------------------------------------------- | ------------- | --------- |
+| The judge's pick                                | `judge-<arm>` | `picked`  |
+| The current set, when the judge did not pick it | `current`     | `current` |
+| The lean, when it names an arm neither holds    | `lean-<arm>`  | none      |
+
+A lean is only labeled where it splits from the pick, so the cases below cover where it lands.
+
+- Name the current set's section `lean-current` when the lean falls on it, keeping its `current` tone
+- Add no lean section when the lean matches the pick or reads `none`
+- Give a round held with no pick its `current` and `lean` sections alone, once it is held
+- Move the tone at once, as `### Ask by outcome` states for an overruled round, when the operator answers a close call mid-run with another arm
+- Read a `name-taken` refusal as a page an earlier pass labeled, and leave it
+
+Frameboard takes a section name of letters, digits, dots, dashes, and underscores, opening with a letter or digit, at most 64 characters, and refuses any other as `invalid-name`. Every name above keeps to it, so shorten an arm stem whose name would run past 64 rather than adding a separator the board refuses.
+
+### Without the verb
+
+A Frameboard whose `section --help` refuses, or lists no `add` and `tone`, runs every round unlabeled, since an unknown subcommand can print the top-level help and exit zero. Add no section and draw no banner frame, since a drawn banner is a frame the record keeps.
+
+Say once, in the first round's turn, that the installed Frameboard has no `section` verb, so the board carries no pick labels until Frameboard is updated. A section that fails to add for another reason leaves that round unlabeled, named in the same turn.
 
 ## Hold-all
 
@@ -67,32 +95,7 @@ A judge in app mode sends findings on the running app or prototype in place of p
 
 ## The batch review
 
-End the run on one review of every held pick, ahead of the close. Label the board first, so each held round's page shows what ships before the operator is asked.
-
-### Label each round
-
-Run `frameboard section --help` once. When it lists `add` and `tone`, wrap each group of a held round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`, its case frames included on a rule round.
-
-| Group                                           | `--name`      | `--tone`  |
-| ----------------------------------------------- | ------------- | --------- |
-| The judge's pick                                | `judge-<arm>` | `picked`  |
-| The current set, when the judge did not pick it | `current`     | `current` |
-| The lean, when it names an arm neither holds    | `lean-<arm>`  | none      |
-
-A lean is only labeled where it splits from the pick, so the cases below cover where it lands.
-
-- Name the current set's section `lean-current` when the lean falls on it, keeping its `current` tone
-- Add no lean section when the lean matches the pick or reads `none`
-- Give a round held with no pick its `current` and `lean` sections alone
-- Read a `name-taken` refusal as a page an earlier pass labeled, and leave it
-
-Frameboard takes a section name of letters, digits, dots, dashes, and underscores, opening with a letter or digit, at most 64 characters, and refuses any other as `invalid-name`. Every name above keeps to it, so shorten an arm stem whose name would run past 64 rather than adding a separator the board refuses.
-
-### Without the verb
-
-A Frameboard whose `section --help` refuses, or lists no `add` and `tone`, runs the review unlabeled, since an unknown subcommand can print the top-level help and exit zero. Add no section and draw no banner frame, since a drawn banner is a frame the record keeps.
-
-Say in the turn that the installed Frameboard has no `section` verb, so the board carries no pick labels until Frameboard is updated. A section that fails to add for another reason leaves that round unlabeled, named in the same turn.
+End the run on one review of every held pick, ahead of the close. Each held round's page already carries the labels `### Label each round` drew, so read them there and add none.
 
 ### Ask by outcome
 
