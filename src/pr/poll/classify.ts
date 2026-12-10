@@ -71,8 +71,7 @@ export interface Row {
 }
 
 // An open pass this old has nobody on it. A review and a follow-up push run well
-// under an hour, so two hours sits past the slowest observed and inside a working
-// session. A project whose workers run longer raises it here.
+// under an hour, so two hours sits past the slowest observed.
 export const STALE_AFTER = 7200
 
 // Pinned from `review-pr`, `review-address`, and `canon pr evidence`, which ship
@@ -135,8 +134,7 @@ export const unmatchedState = (
 
 /**
  * Reads the `canon pr review-state` record, branching on `source`. A refusal
- * carries `reason` and no `source`, and yields null, which sends the read to
- * the fallback.
+ * carries none and yields null, which sends the read to the fallback.
  */
 export const scopeFromVerb = (record: unknown, now: number): null | Scope => {
   if (typeof record !== 'object' || record === null) return null
