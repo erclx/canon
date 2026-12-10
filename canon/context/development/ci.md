@@ -23,9 +23,9 @@ Owns the workflows in `.github/workflows/` that verify a pull request, scan its 
 
 ### `verify.yml`
 
-Runs `🛡️ Static Checks` and `🐧 Linux Unit Tests` on Linux and three `🍎 macOS Unit Tests (<n>/3)` legs of about 3 minutes, none on the weekly cron. Static Checks runs `bun run check:static`, the gate minus the tests stage. The unit jobs run `bun run test` alone, and Linux copies the static install steps for the tools tests read.
+Runs `🛡️ Static Checks` and `🐧 Linux Unit Tests` on Linux and `🍎 macOS Unit Tests` beside them, none on the weekly cron. Static Checks runs `bun run check:static`, the gate minus the tests stage. The unit jobs run `bun run test` alone, and Linux copies the static install steps for the tools tests read.
 
-- The ruleset requires `🛡️ Static Checks` and `🐧 Linux Unit Tests`, which `canon pr lift` and `canon pr merge` gate by. Each advisory macOS leg runs a third of the files through `--shard`.
+- The ruleset requires both Linux checks, which `canon pr lift` and `canon pr merge` gate by. The advisory macOS job is one 6 to 7 minute leg, since a Free account caps 5 macOS jobs at once.
 - A new push to a pull request cancels its older run. Every other event keys its group on the commit, so `main`, `merge_group`, and the cron never cancel.
 - The Pin Stock Bash step links `/bin/bash` 3.2 first on `PATH`, and the next step fails on any other major version, so every test spawning `bash` runs on what a Mac ships
 - A test assuming `shellcheck`, `shfmt`, `claude`, or `/proc` skips on macOS without it, and the job never gains an install step
@@ -62,7 +62,7 @@ Holds the groups, balanced by each suite's mean time on a runner. Vitest's `--sh
 
 ### `scripts/ci/docs-only.sh`
 
-A pull request changing only `.md` files skips every `🍎 macOS Unit Tests` leg, the slowest checks. `🐧 Linux Unit Tests` always runs, since tests read Markdown corpora. The `🔍 Changes` job runs `scripts/ci/docs-only.sh` against the pull request's base and outputs `code=false` only when every changed file ends in `.md`.
+A pull request changing only `.md` files skips `🍎 macOS Unit Tests`, the slowest check. `🐧 Linux Unit Tests` always runs, since tests read Markdown corpora. The `🔍 Changes` job runs `scripts/ci/docs-only.sh` against the pull request's base and outputs `code=false` only when every changed file ends in `.md`.
 
 - The skip lives in the job's `if:` rather than a path filter, since a job skipped by its condition reports success and a skipped workflow never reports, which would strand a required check
 - `!cancelled()` keeps the job running when `🔍 Changes` is skipped on a push or fails, so only a detector that succeeded can skip the tests
