@@ -38,6 +38,7 @@ import {
 import {
   LIFT_REFUSALS,
   readChecksGate,
+  warnFailed,
   readEvidenceGate,
   warnAdvisory,
   warnRunning,
@@ -153,6 +154,9 @@ export function registerLift(pr: Command): void {
         'is named as `running`, which never gates either, so a reader waiting',
         'on every check at the head reads it there. Rules that do not read, or',
         'that list no check, gate by every check run and commit status on the tip.',
+        'A `ci-failing` refusal names each gating check that failed on its `ci`',
+        'gate as `failed`, each `{ name, conclusion, url }` and sorted by name,',
+        'so a `cancelled` conclusion tells a cancelled run from a real failure.',
         '',
         'Review state, UI state, evidence, and standing are read before the CI',
         'wait, so a reviewer whose partner is still driving refuses at once. The',
@@ -448,6 +452,7 @@ async function runLift(
   )
   for (const gate of record.gates) {
     if (!gate.isOk) logWarn(`${gate.gate}: ${gate.reason ?? 'not clear'}`)
+    warnFailed(gate.failed)
   }
   for (const row of record.pending ?? []) {
     logWarn(

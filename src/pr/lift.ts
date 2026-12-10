@@ -4,7 +4,7 @@ import {
   pendingMeasurements,
 } from '@/labels/measurement'
 import { EXAMPLES_DIR, EXAMPLES_INDEX, stampedStandards } from '@/gate/examples'
-import type { StalledRun } from '@/pr/checks'
+import type { FailedCheck, StalledRun } from '@/pr/checks'
 import {
   coversHead,
   type ReviewRow,
@@ -98,6 +98,8 @@ export interface GateResult {
   readonly undrivenWaived?: number
   /** The tip runs queued with no job past the bound, named on a `ci-stalled` refusal. */
   readonly stalled?: readonly StalledRun[]
+  /** The gating checks that failed, with conclusion and link, named on a `ci-failing` refusal. */
+  readonly failed?: readonly FailedCheck[]
   /** The results rows still pending, named on a `measurement-pending` refusal. */
   readonly pending?: readonly PendingRow[]
   /** The painted paths changed with no capture, reel at the head, or waiver, sorted. */
@@ -243,6 +245,8 @@ export interface ChecksGate {
    * unconflicted reading. Absent or empty leaves the reading `ci-pending`.
    */
   readonly stalled?: readonly StalledRun[]
+  /** The gating checks that failed, present only on a `failing` state that named any. */
+  readonly failed?: readonly FailedCheck[]
 }
 
 /** The advisory field a record carries, absent when no advisory check failed. */
@@ -699,14 +703,24 @@ type CiOutcome =
       readonly reason: LiftRefusal
       readonly waited: number
       readonly stalled?: readonly StalledRun[]
+      readonly failed?: readonly FailedCheck[]
     }
 
-/** The ci gate a refused wait leaves, carrying the runs a stall named. */
+/** The ci gate a refused wait leaves, carrying the runs a stall or a failure named. */
 function ciRefused(ci: Extract<CiOutcome, { kind: 'refused' }>): GateResult {
   return {
     ...fail('ci', ci.reason),
     ...(ci.stalled !== undefined && { stalled: ci.stalled }),
+    ...failedOf(ci),
   }
+}
+
+/** The failed field a ci gate carries, absent when the reading named no failing check. */
+function failedOf(reading: { readonly failed?: readonly FailedCheck[] }): {
+  failed?: readonly FailedCheck[]
+} {
+  const failed = reading.failed ?? []
+  return failed.length > 0 ? { failed } : {}
 }
 
 /**
@@ -733,7 +747,12 @@ async function waitForChecks(
       return { kind: 'passing', waited, reading }
     }
     if (reading.state === 'failing') {
-      return { kind: 'refused', reason: 'ci-failing', waited }
+      return {
+        kind: 'refused',
+        reason: 'ci-failing',
+        waited,
+        ...failedOf(reading),
+      }
     }
     if (reading.isConflicted) {
       return { kind: 'refused', reason: 'ci-conflicted', waited }
@@ -776,7 +795,9 @@ const REDRAFT_GATES: readonly GateName[] = ['review', 'ui', 'evidence']
 /** The ci gate one reading of the check runs gives, read once and never waited on. */
 function ciGate(reading: ChecksGate): GateResult {
   if (reading.state === 'passing') return pass('ci')
-  if (reading.state === 'failing') return fail('ci', 'ci-failing')
+  if (reading.state === 'failing') {
+    return { ...fail('ci', 'ci-failing'), ...failedOf(reading) }
+  }
   if (reading.isConflicted) return fail('ci', 'ci-conflicted')
   if (reading.stalled !== undefined && reading.stalled.length > 0) {
     return { ...fail('ci', 'ci-stalled'), stalled: reading.stalled }

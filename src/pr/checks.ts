@@ -1,6 +1,7 @@
 import {
   type ChecksState,
   type RawCheck,
+  rollup,
   rollupRequired,
 } from '@/targets/pulls'
 
@@ -11,12 +12,26 @@ export interface RawCheckRun {
   readonly conclusion?: string | null
   readonly name?: string
   readonly id?: number
+  /** The run's page, which a failing check is named with. */
+  readonly details_url?: string
 }
 
 /** One row of `repos/{owner}/{repo}/commits/<sha>/status`, newest per context already. */
 export interface RawStatus {
   readonly context?: string
   readonly state?: string
+  /** The page the status links, which a failing status is named with. */
+  readonly target_url?: string
+}
+
+/** A gating check that failed the tip, named so a reader need not find it by hand. */
+export interface FailedCheck {
+  /** The check-run name, or the commit status context. */
+  readonly name: string
+  /** As the API spells it, so `cancelled` tells a cancelled run from a real `failure`. */
+  readonly conclusion: string
+  /** The run or status page, absent when the API gave none. */
+  readonly url?: string
 }
 
 /** What that endpoint returns, count and rows apart. */
@@ -44,6 +59,8 @@ export interface ChecksReading {
   readonly advisory?: readonly string[]
   /** Checks outside the required set still going, present exactly when `advisory` is. */
   readonly running?: readonly string[]
+  /** The gating checks that failed, sorted by name, present only on a `failing` state. */
+  readonly failed?: readonly FailedCheck[]
 }
 
 /**
@@ -174,19 +191,64 @@ export function collapseChecks(
   }))
   const runRows = kept.map(adapt)
   const rows = [...runRows, ...statusRows]
+  const named: FailedCheck[] = [
+    ...kept.map((run) =>
+      failedCheck(run.name, run.conclusion, run.details_url),
+    ),
+    ...(statuses ?? []).map((status) =>
+      failedCheck(status.context, status.state, status.target_url),
+    ),
+  ]
   if (rows.length === 0) return { ...reading, state: 'pending' }
   // A status can land before any workflow is listed, which must not read as CI passing.
   if (!gatesByName && runRows.length === 0) {
     return { ...reading, state: 'pending' }
   }
 
-  const { state, advisory, running } = rollupRequired(rows, required)
+  const { state, advisory, running, failed } = rollupRequired(rows, required)
   const unreadHolds = !gatesByName && statuses === null && state === 'passing'
   return {
     ...reading,
     state: unreadHolds ? 'pending' : (state ?? 'pending'),
     ...(required !== undefined && { advisory, running }),
+    ...(state === 'failing' && {
+      failed: failedRows(rows, named, new Set(failed)),
+    }),
   }
+}
+
+function failedCheck(
+  name: string | undefined,
+  conclusion: string | null | undefined,
+  url: string | undefined,
+): FailedCheck {
+  return {
+    name: name ?? '',
+    conclusion: (conclusion ?? '').toLowerCase(),
+    ...(url !== undefined && url !== '' && { url }),
+  }
+}
+
+/**
+ * The rows the rollup named as failing the gate, each with its own conclusion
+ * and link. A name is matched with the row's own failure, since a run and a
+ * status can share one and only the failed side is named.
+ */
+function failedRows(
+  rows: readonly RawCheck[],
+  named: readonly FailedCheck[],
+  names: ReadonlySet<string>,
+): FailedCheck[] {
+  return rows
+    .flatMap((row, index) => {
+      const check = named[index]
+      return check !== undefined &&
+        names.has(row.name ?? '') &&
+        rollup([row]) === 'failing'
+        ? [check]
+        : []
+    })
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** One row of `repos/{owner}/{repo}/actions/runs?head_sha=<sha>`. */

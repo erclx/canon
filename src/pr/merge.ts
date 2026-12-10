@@ -1,4 +1,5 @@
 import type { MainPull } from '@/git/worktree'
+import type { FailedCheck } from '@/pr/checks'
 import {
   type PendingMeasurement,
   pendingMeasurements,
@@ -96,6 +97,8 @@ export interface MergeRecord {
   readonly sha?: string
   /** Failing checks the base does not require, which the merge went past. */
   readonly advisory?: readonly string[]
+  /** The gating checks that failed, with conclusion and link, present only on `ci-failing`. */
+  readonly failed?: readonly FailedCheck[]
   /** The written or stamped paths the base changed since the fork point, present only on `standing-stale`. */
   readonly moved?: readonly string[]
   /** The bot a stale pull request comes from, so the refusal can name who refreshes the branch. Present only on `standing-stale`. */
@@ -232,6 +235,7 @@ function refused(
     moved?: readonly string[]
     bot?: BotKind
     pending?: readonly PendingMeasurement[]
+    failed?: readonly FailedCheck[]
   } = {},
 ): MergeRecord {
   return { reason, isOk: false, number, ...message }
@@ -276,7 +280,13 @@ export async function merge(
 
   const checks = await api.readChecks(pull.head)
   if (checks === undefined) return refused('gh-failed', number, message)
-  if (checks.state === 'failing') return refused('ci-failing', number, message)
+  if (checks.state === 'failing') {
+    const failed = checks.failed ?? []
+    return refused('ci-failing', number, {
+      ...message,
+      ...(failed.length > 0 && { failed }),
+    })
+  }
   if (checks.state !== 'passing') {
     return refused(pendingReason(checks), number, message)
   }

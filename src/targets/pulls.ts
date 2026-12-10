@@ -139,6 +139,8 @@ export interface RequiredRollup {
   readonly advisory: readonly string[]
   /** Names of checks outside the required set still going, which never gate. */
   readonly running: readonly string[]
+  /** Names of the gating checks that failed, which are what fail the head. */
+  readonly failed: readonly string[]
 }
 
 /**
@@ -149,8 +151,17 @@ export function rollupRequired(
   checks: readonly RawCheck[],
   required: ReadonlySet<string> | undefined,
 ): RequiredRollup {
+  const failedNames = (gating: readonly RawCheck[]): string[] =>
+    gating
+      .filter((check) => rollup([check]) === 'failing')
+      .map((check) => check.name ?? '')
   if (required === undefined || required.size === 0) {
-    return { state: rollup(checks), advisory: [], running: [] }
+    return {
+      state: rollup(checks),
+      advisory: [],
+      running: [],
+      failed: failedNames(checks),
+    }
   }
 
   const isRequired = (check: RawCheck): boolean =>
@@ -171,6 +182,7 @@ export function rollupRequired(
     state: state !== 'failing' && isMissing ? 'pending' : state,
     advisory,
     running,
+    failed: failedNames(gating),
   }
 }
 

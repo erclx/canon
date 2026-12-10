@@ -90,7 +90,7 @@ describe('rollupRequired', () => {
         ],
         new Set([STATIC]),
       ),
-    ).toEqual({ state: 'passing', advisory: [], running: [MAC] })
+    ).toEqual({ state: 'passing', advisory: [], running: [MAC], failed: [] })
   })
 
   it('should report a failing advisory check apart without failing the head', () => {
@@ -102,7 +102,7 @@ describe('rollupRequired', () => {
         ],
         new Set([STATIC]),
       ),
-    ).toEqual({ state: 'passing', advisory: [MAC], running: [] })
+    ).toEqual({ state: 'passing', advisory: [MAC], running: [], failed: [] })
   })
 
   // A skipped run is completed, so a skipped advisory job never holds the head as still running.
@@ -132,7 +132,7 @@ describe('rollupRequired', () => {
         ],
         new Set([STATIC]),
       ),
-    ).toEqual({ state: 'failing', advisory: [], running: [] })
+    ).toEqual({ state: 'failing', advisory: [], running: [], failed: [STATIC] })
   })
 
   // A required check whose run has not been created yet is not a pass, or a head where only macOS reported reads green.
@@ -142,7 +142,7 @@ describe('rollupRequired', () => {
         [{ name: MAC, status: 'COMPLETED', conclusion: 'SUCCESS' }],
         new Set([STATIC]),
       ),
-    ).toEqual({ state: 'pending', advisory: [], running: [] })
+    ).toEqual({ state: 'pending', advisory: [], running: [], failed: [] })
   })
 
   it('should gate by every check when no required set was read', () => {
@@ -154,7 +154,7 @@ describe('rollupRequired', () => {
         ],
         undefined,
       ),
-    ).toEqual({ state: 'pending', advisory: [], running: [] })
+    ).toEqual({ state: 'pending', advisory: [], running: [], failed: [] })
   })
 
   it('should gate by every check when the rules require none', () => {
@@ -166,7 +166,7 @@ describe('rollupRequired', () => {
         ],
         new Set(),
       ),
-    ).toEqual({ state: 'failing', advisory: [], running: [] })
+    ).toEqual({ state: 'failing', advisory: [], running: [], failed: [MAC] })
   })
 })
 

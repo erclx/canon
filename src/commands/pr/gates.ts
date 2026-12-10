@@ -4,6 +4,7 @@ import { gitEnv } from '@/git/env'
 import {
   type CheckRunListing,
   collapseChecks,
+  type FailedCheck,
   missesGatingCheck,
   type RawStatus,
   type RawWorkflowRun,
@@ -330,6 +331,7 @@ export async function readChecksGate(
       ...(reading.advisory !== undefined && { advisory: reading.advisory }),
       ...(running !== undefined && { running }),
       ...(stalled.length > 0 && { stalled }),
+      ...(reading.failed !== undefined && { failed: reading.failed }),
     }
   } catch {
     return undefined
@@ -425,6 +427,15 @@ export function warnAdvisory(advisory: readonly string[] | undefined): void {
   for (const name of advisory ?? []) {
     logWarn(
       `advisory: ${name} failed, which the base's rules do not require, so it did not block`,
+    )
+  }
+}
+
+/** Names each gating check a `ci-failing` refusal carries, with its conclusion and link. */
+export function warnFailed(failed: readonly FailedCheck[] | undefined): void {
+  for (const check of failed ?? []) {
+    logWarn(
+      `failed: ${check.name || 'an unnamed check'} concluded ${check.conclusion}${check.url === undefined ? '' : `, ${check.url}`}`,
     )
   }
 }

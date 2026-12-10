@@ -113,6 +113,7 @@ describe('collapseChecks', () => {
       foreign: 0,
       reported: 2,
       collapsed: 0,
+      failed: [{ name: '', conclusion: 'failure' }],
     })
   })
 
@@ -770,5 +771,147 @@ describe('stallCandidates', () => {
     )
 
     expect(ids).toEqual([1])
+  })
+})
+
+describe('collapseChecks naming the failing checks', () => {
+  const STATIC = '🛡️ Static Checks'
+  const MAC = '🍎 macOS Unit Tests'
+  const STATIC_URL = 'https://github.com/o/r/actions/runs/1/job/11'
+  const MAC_URL = 'https://github.com/o/r/actions/runs/1/job/12'
+
+  it('should name a failing run with its conclusion and link', () => {
+    const reading = collapseChecks(TIP, {
+      total_count: 2,
+      check_runs: [
+        {
+          head_sha: TIP,
+          name: STATIC,
+          status: 'completed',
+          conclusion: 'failure',
+          details_url: STATIC_URL,
+        },
+        {
+          head_sha: TIP,
+          name: MAC,
+          status: 'completed',
+          conclusion: 'success',
+          details_url: MAC_URL,
+        },
+      ],
+    })
+
+    expect(reading.state).toBe('failing')
+    expect(reading.failed).toEqual([
+      { name: STATIC, conclusion: 'failure', url: STATIC_URL },
+    ])
+  })
+
+  it('should carry a cancelled run as cancelled, sorted by name', () => {
+    const reading = collapseChecks(TIP, {
+      total_count: 2,
+      check_runs: [
+        {
+          head_sha: TIP,
+          name: STATIC,
+          status: 'completed',
+          conclusion: 'cancelled',
+          details_url: STATIC_URL,
+        },
+        {
+          head_sha: TIP,
+          name: MAC,
+          status: 'completed',
+          conclusion: 'cancelled',
+          details_url: MAC_URL,
+        },
+      ],
+    })
+
+    expect(reading.failed).toEqual([
+      { name: MAC, conclusion: 'cancelled', url: MAC_URL },
+      { name: STATIC, conclusion: 'cancelled', url: STATIC_URL },
+    ])
+  })
+
+  it('should not name an older failure a newer run of the same name passed', () => {
+    const reading = collapseChecks(TIP, {
+      total_count: 2,
+      check_runs: [
+        {
+          head_sha: TIP,
+          id: 1,
+          name: STATIC,
+          status: 'completed',
+          conclusion: 'failure',
+        },
+        {
+          head_sha: TIP,
+          id: 2,
+          name: STATIC,
+          status: 'completed',
+          conclusion: 'success',
+        },
+      ],
+    })
+
+    expect(reading.state).toBe('passing')
+    expect(reading).not.toHaveProperty('failed')
+  })
+
+  it('should keep a failing check outside the required set out of the list', () => {
+    const reading = collapseChecks(
+      TIP,
+      {
+        total_count: 2,
+        check_runs: [
+          {
+            head_sha: TIP,
+            name: STATIC,
+            status: 'completed',
+            conclusion: 'failure',
+          },
+          {
+            head_sha: TIP,
+            name: MAC,
+            status: 'completed',
+            conclusion: 'failure',
+          },
+        ],
+      },
+      new Set([STATIC]),
+    )
+
+    expect(reading.advisory).toEqual([MAC])
+    expect(reading.failed).toEqual([{ name: STATIC, conclusion: 'failure' }])
+  })
+
+  it('should name a failing commit status by its context and target link', () => {
+    const reading = collapseChecks(
+      TIP,
+      {
+        total_count: 1,
+        check_runs: [
+          {
+            head_sha: TIP,
+            name: STATIC,
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      },
+      new Set([STATIC, 'vercel']),
+      [
+        {
+          context: 'vercel',
+          state: 'error',
+          target_url: 'https://vercel.com/o/r/1',
+        },
+      ],
+    )
+
+    expect(reading.failed).toEqual([
+      { name: 'vercel', conclusion: 'error', url: 'https://vercel.com/o/r/1' },
+    ])
   })
 })
