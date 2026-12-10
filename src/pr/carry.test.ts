@@ -353,6 +353,16 @@ describe('readUiCarry', () => {
       expect(carry).toEqual({ kind: 'moved', drivenPaths: MERGED.paths })
     })
 
+    it('should name every changed path on a branch commit when the branch diff could not be read', async () => {
+      const carry = await readUiCarry(
+        reads(MERGED, undefined, [TIP]),
+        DRIVEN,
+        TIP,
+      )
+
+      expect(carry).toEqual({ kind: 'moved', drivenPaths: MERGED.paths })
+    })
+
     it('should read behind when the comparison across a merge could not be read', async () => {
       const carry = await readUiCarry(reads(MERGED, undefined, []), DRIVEN, TIP)
 
