@@ -41,9 +41,14 @@ Owns the stage table in `stages.ts`, the scoping and run loop in `sequencer.ts`,
 
 - Stages run in table order, all in canon's checkout and the `shared` ones elsewhere. A failure skips `tests` and the run goes on. Unreferenced rules, Audit set, and Comment share per file only report
 - The changed set unions the diff against `origin/main`, the working tree, and untracked files. Fallbacks widen, and `--all` forces every stage. On `main` the local ref is HEAD, so the base is remote.
-- A scoped run hands `vitest related` changed `.ts` files plus the tests `corpus-readers.ts` finds naming another changed file's folder. A test config or `package.json` runs all. Both skip e2e suites.
 - Indexes and Consumed copies regenerate then assert, so the first run after an edit reports drift and `check:ci` writes the tree. Stage the rewrite and run again, since a rerun alone repeats the diff.
 - A stage that cannot read its input is `unmeasured`, which warns locally and refuses under CI. Plugin manifests skips locally without the CLI and fails when `CI` is set
+
+The Tests stage picks its files and its environment apart from every other stage.
+
+- A scoped run hands `vitest related` changed `.ts` files plus the tests `corpus-readers.ts` finds naming another changed file's folder. A test config or `package.json` runs all. Both skip e2e suites.
+- The pr suites spawn `src/cli.ts` rather than import, so a change under `src/pr/` or `src/commands/pr/` runs every test in both. `SUITE_GROUPS` in `stages.ts` takes another pair.
+- Tests run without gh auth, as CI's runner does. `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty per-run folder, so a suite leaning on a live login fails here first.
 
 ### `src/init/`
 
