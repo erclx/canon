@@ -22,6 +22,10 @@ function makeTemplate(): SettingsRecord {
   }
 }
 
+function makeBudgetTemplate(): SettingsRecord {
+  return { ...makeTemplate(), skillListingBudgetFraction: 0.02 }
+}
+
 const dirs: string[] = []
 
 async function makeDir(): Promise<string> {
@@ -158,6 +162,51 @@ describe('planSettings', () => {
 
     expect(plan.next.attribution).toEqual(attribution)
     expect(plan.keys.map((key) => key.label)).not.toContain('attribution')
+  })
+
+  it('should set an absent listing budget from the template', () => {
+    const plan = planSettings({}, makeBudgetTemplate(), STATUS_LINE)
+
+    expect(plan.next.skillListingBudgetFraction).toBe(0.02)
+    expect(plan.keys).toContainEqual({
+      label: 'skillListingBudgetFraction',
+      changed: true,
+    })
+  })
+
+  it('should raise a listing budget below the template', () => {
+    const current: SettingsRecord = { skillListingBudgetFraction: 0.01 }
+
+    const plan = planSettings(current, makeBudgetTemplate(), STATUS_LINE)
+
+    expect(plan.next.skillListingBudgetFraction).toBe(0.02)
+    expect(plan.keys).toContainEqual({
+      label: 'skillListingBudgetFraction',
+      changed: true,
+    })
+  })
+
+  it('should keep a listing budget above the template', () => {
+    const current: SettingsRecord = { skillListingBudgetFraction: 0.03 }
+
+    const plan = planSettings(current, makeBudgetTemplate(), STATUS_LINE)
+
+    expect(plan.next.skillListingBudgetFraction).toBe(0.03)
+    expect(plan.keys).toContainEqual({
+      label: 'skillListingBudgetFraction',
+      changed: false,
+    })
+  })
+
+  it('should leave the listing budget alone when the template has none', () => {
+    const current: SettingsRecord = { skillListingBudgetFraction: 0.01 }
+
+    const plan = planSettings(current, makeTemplate(), STATUS_LINE)
+
+    expect(plan.next.skillListingBudgetFraction).toBe(0.01)
+    expect(plan.keys.map((key) => key.label)).not.toContain(
+      'skillListingBudgetFraction',
+    )
   })
 
   it('should leave an absent attribution absent', () => {

@@ -9,6 +9,8 @@ const INDENT = /^([ \t]+)\S/m
 // value is retracted, since anything else is a person's own choice.
 const RETIRED_ATTRIBUTION = { commit: '', pr: '' }
 
+const LISTING_BUDGET = 'skillListingBudgetFraction'
+
 export type SettingsRecord = Record<string, unknown>
 
 export interface SettingsKey {
@@ -94,9 +96,8 @@ function mergeList(current: unknown, incoming: unknown): string[] {
 }
 
 /**
- * Applies the four settings the toolkit owns, leaving every other key in
- * place. Each key reports whether it changed so the caller prints `+` or `✓`
- * per key, matching the four separate `jq` passes this replaced.
+ * Applies the settings the toolkit owns, leaving every other key in place.
+ * Each key reports whether it changed so the caller prints `+` or `✓` per key.
  */
 export function planSettings(
   current: SettingsRecord,
@@ -131,6 +132,16 @@ export function planSettings(
 
   if (keys.some((key) => key.label.startsWith('permissions.') && key.changed)) {
     next.permissions = merged
+  }
+
+  // A template without the key leaves the user's value alone, so an older
+  // template never lowers or strips one a newer setup wrote.
+  const budget = template[LISTING_BUDGET]
+  if (typeof budget === 'number') {
+    const held = next[LISTING_BUDGET]
+    const changed = typeof held !== 'number' || held < budget
+    if (changed) next[LISTING_BUDGET] = budget
+    keys.push({ label: LISTING_BUDGET, changed })
   }
 
   return { keys, next, changed: keys.some((key) => key.changed) }
