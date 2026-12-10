@@ -44,7 +44,7 @@ Queue a plan-and-build launch from `orchestrator-plan-build-launch.md` as a work
 
 ### The shape the verb writes
 
-An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries a `Model:` line, an `Effort:` line, a `Name:` line, and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`. An empty queue reads `No prompts waiting.` and carries no lead line.
+An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries `Model:`, `Effort:`, and `Name:` lines and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`. An empty queue reads `No prompts waiting.` and carries no lead line.
 
 ````markdown
 # Dispatch prompts
