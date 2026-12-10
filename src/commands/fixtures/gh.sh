@@ -25,6 +25,21 @@ api*git/trees/*)
   [ -f "$fx/base-tree.json" ] || exit 1
   jq -r "$f" "$fx/base-tree.json"
   ;;
+api*contents/canon/config/*)
+  a="$*"
+  p=${a##*contents/}
+  p=${p%%\?*}
+  r=${a##*ref=}
+  echo "$p" >>"$fx/config-calls.log"
+  if [ -f "$fx/config-fail" ]; then
+    echo 'gh: Bad Gateway (HTTP 502)' >&2
+    exit 1
+  fi
+  git show "$r:$p" 2>/dev/null || {
+    echo 'gh: Not Found (HTTP 404)' >&2
+    exit 1
+  }
+  ;;
 api*contents/*)
   a="$*"
   p=${a##*contents/}
