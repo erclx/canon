@@ -436,14 +436,9 @@ type PagesRead<T> =
 const PAGE_SIZE = 100
 
 /**
- * Every object of a paginated listing, or a refusal when any page failed.
- *
- * Each page is its own plain GET, so the etag store keeps it under its own key
- * and a page that did not change costs a 304. A page shorter than `PAGE_SIZE`
- * is the last, since a 304 carries the stored body and no `Link` header.
- *
- * A refusal rather than an empty list, since a refused read that reads as no
- * reviews routes the next pass to the whole change.
+ * Every object of a listing, one plain GET per page so each page keeps its own
+ * etag. A short page is the last, since a 304 carries no `Link` header. Any
+ * failed page refuses, since a short review list routes a pass to the whole change.
  */
 async function readPages(
   cwd: string,
