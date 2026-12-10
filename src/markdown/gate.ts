@@ -52,23 +52,44 @@ export interface GateInput {
   readonly referenceShape: readonly GatedReferenceShapeFinding[]
 }
 
+/** The checks whose findings fail a run, in the order the audit frame prints them. */
+export type GatingCheck = 'bans' | 'links' | 'density' | 'referenceShape'
+
+export interface FailingCheck {
+  readonly check: GatingCheck
+  /** The findings that fail the run, so an ungated density finding counts nowhere. */
+  readonly count: number
+}
+
 /**
- * Whether the audit found something that should fail the caller. A banned
- * character, a dead relative link, a density finding on a gated path, and a
- * reference shape finding are facts, and the standards decide what counts as banned.
+ * Each check that fails the run, with its gating finding count. The exit and
+ * the closing line both read this list, so they cannot disagree about which
+ * checks gate.
  */
-export function isGating({
+export function failingChecks({
   bans,
   links,
   density,
   referenceShape,
-}: GateInput): boolean {
-  return (
-    bans.length > 0 ||
-    links.length > 0 ||
-    density.some((finding) => finding.gating) ||
-    referenceShape.some((finding) => finding.gating)
-  )
+}: GateInput): FailingCheck[] {
+  const counts: readonly FailingCheck[] = [
+    { check: 'bans', count: bans.length },
+    { check: 'links', count: links.length },
+    {
+      check: 'density',
+      count: density.filter((finding) => finding.gating).length,
+    },
+    {
+      check: 'referenceShape',
+      count: referenceShape.filter((finding) => finding.gating).length,
+    },
+  ]
+  return counts.filter((entry) => entry.count > 0)
+}
+
+/** Whether the audit found something that should fail the caller. */
+export function isGating(input: GateInput): boolean {
+  return failingChecks(input).length > 0
 }
 
 /**
