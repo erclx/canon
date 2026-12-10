@@ -4,6 +4,8 @@ paths:
   - '**/main.{ts,js,mjs,cjs}'
   - '**/preload.{ts,js,mjs,cjs}'
   - '**/electron/**'
+  - '**/src/main/**'
+  - '**/src/preload/**'
 ---
 
 # Electron standards
@@ -34,4 +36,5 @@ paths:
 
 ## Packaging
 
-- Turn the `runAsNode` and `nodeCliInspect` fuses off through `@electron/fuses`, since both are on by default.
+- Turn the `nodeCliInspect` fuse off through `@electron/fuses`, since it is on by default.
+- Turn `runAsNode` off too once any `child_process.fork` call moves to `utilityProcess`, since `fork` throws without it.
