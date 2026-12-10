@@ -379,7 +379,9 @@ export function registerEvidence(pr: Command): void {
         '<width>:** line as `width` and `skip`, narrowest first, present only',
         'when one is posted. `deviceClasses` holds the classes the changed',
         'painted paths reach under [device-classes] in canon/config/app.toml, per `canon design',
-        'classes`. `canon pr lift` reads each reason code, the text',
+        'classes`, with both tables read at the pull request head. A head',
+        'read that fails refuses the check as gh-failed, where a render warns',
+        'and reads the checkout. `canon pr lift` reads each reason code, the text',
         'before the first colon, to decide whether a drivable checklist with',
         'no reel at the head is settled at each width. --check refuses',
         'with --preview, --local, --checklist, --no-checklist, --reel,',
@@ -567,15 +569,19 @@ async function readHeadFile(
   }
 }
 
+type HeadTablesRead =
+  | { readonly kind: 'read'; readonly tables: JudgedTables }
+  | { readonly kind: 'failed'; readonly message: string }
+
 /**
  * The tables at the pull request head, since a reviewer lifts from a checkout on main that lacks what the pull request
  * adds. `app.toml` is one call, and an old file is read only for a table `app.toml` leaves out, so a settled project
- * spends one call per run. A failed read falls back to the checkout with a warning, since stale classes beat none.
+ * spends one call per run. A failed read is the caller's to settle, since only it knows whether stale classes are safe.
  */
 async function readHeadTables(
   root: string,
   head: string,
-): Promise<JudgedTables> {
+): Promise<HeadTablesRead> {
   const where = `head ${head.slice(0, SHORT_SHA_LENGTH)}`
   const texts = new Map<string, string | undefined>()
   // Records each file the table read asked for and was not handed, which the next round fetches.
@@ -598,16 +604,16 @@ async function readHeadTables(
     )
     for (const [index, read] of reads.entries()) {
       if (read.kind === 'failed') {
-        logWarn(
-          `Could not read ${pending[index]} at ${where} (${read.why}), so the painted globs and device classes come from this checkout and may be stale.`,
-        )
-        return judgedTables(diskFiles(root))
+        return {
+          kind: 'failed',
+          message: `Could not read ${pending[index]} at ${where} (${read.why})`,
+        }
       }
       texts.set(pending[index] as string, read.text)
     }
     pending = attempt().wanted
   }
-  return attempt().tables
+  return { kind: 'read', tables: attempt().tables }
 }
 
 /** Runs `task` over `inputs` with at most `limit` in flight, keeping input order. */
@@ -903,7 +909,7 @@ async function runEvidence(
   }
 
   // The check skips the merge base, so its failure cannot hold a draft lift.
-  const [pullFiles, base, keepsCaptures, tables] = await Promise.all([
+  const [pullFiles, base, keepsCaptures, headTables] = await Promise.all([
     listPullFiles(root, identity.number),
     isCheck ? undefined : readPullMergeBase(root, identity.base, identity.head),
     readBaseKeepsCaptures(root, identity.base),
@@ -917,6 +923,26 @@ async function runEvidence(
       root,
     )
   }
+
+  // The lift reads the check's stdout alone, so a warning there is lost and the checkout's classes could owe too few reels.
+  if (headTables.kind === 'failed' && isCheck) {
+    logWarn(`${headTables.message}, so the check cannot judge the head.`)
+    return refuseWith(
+      'gh-failed',
+      EVIDENCE_REFUSALS['gh-failed'],
+      emitJson,
+      root,
+    )
+  }
+  if (headTables.kind === 'failed') {
+    logWarn(
+      `${headTables.message}, so the painted globs and device classes come from this checkout and may be stale.`,
+    )
+  }
+  const tables =
+    headTables.kind === 'read'
+      ? headTables.tables
+      : judgedTables(diskFiles(root))
 
   const grouped = await groupEvidence(
     [...pullFiles.present.keys()],
