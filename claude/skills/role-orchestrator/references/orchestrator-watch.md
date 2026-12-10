@@ -16,7 +16,7 @@ Run the watch beside the poll when the dispatch fallback in `orchestrator-poll.m
 
 ### What it buys over the poll
 
-A worker that finishes goes idle and one that crashes disappears, so a trigger reading pull requests alone stays silent through the second. The roster read is the half `poll.ts` cannot make.
+A worker that finishes goes idle and one that crashes disappears, so a trigger reading pull requests alone stays silent through the second. The roster read is the half `canon pr poll` cannot make.
 
 - It ran a full afternoon over four concurrent workers and caught every transition, while the three-minute poll it replaced reported no movement five times running
 - It classifies and routes nothing, so the routing block in `orchestrator-poll.md` still decides whether a review follows and the two compose

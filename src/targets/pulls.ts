@@ -6,7 +6,7 @@ const GH_TIMEOUT_MS = 30_000
 
 /**
  * The two headings a review pass posts under, owned by `review-pr` and pinned here as
- * `role-orchestrator/scripts/poll.ts` pins them. All three ship separately, so nothing compares the copies.
+ * `src/pr/poll/classify.ts` pins them. The skill ships apart from both, so nothing compares the copies.
  */
 const REVIEW_OPEN = '## Review'
 const REVIEW_CLOSED = '## Review closed'
@@ -187,7 +187,7 @@ export function rollupRequired(
 }
 
 /**
- * Reads the heading of the newest pass carrying one, matching on the first line alone as `poll.ts` does.
+ * Reads the heading of the newest pass carrying one, matching on the first line alone as `src/pr/poll/classify.ts` does.
  * A pass carrying neither heading is a hand review and says nothing about whether the loop owes work.
  */
 export function latestReview(

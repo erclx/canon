@@ -98,14 +98,14 @@ Owns the orchestrator body and requirement, which state the dispatch policy.
 - After any change to the shared-file policy, search every spelling in the body, its requirement, each runbook, and two workflow docs, including `wiring seam`, `serialize`, and `shared file`
 - Check a peer's claim about what a merge did against its commits, since an add followed by a remove reads as an untouched file in the net diff
 
-### `claude/skills/role-orchestrator/scripts/`
+### The poll and the watch
 
-Holds `poll.ts`, `watch.ts`, and the `repo.ts` they share. They read GitHub through `canon pr list` and `canon pr thread`, and through `gh` only on a binary predating both. `poll.ts --wait` runs in the background and exits only on a line that routes to an act or its cap, and holds the rest for the next exit.
+`canon pr poll` lives in `src/pr/poll/` and reads every pull request through the `canon pr` readers in process. `canon pr poll --wait` runs in the background and exits only on a line that routes to an act or its cap, and holds the rest for the next exit. `claude/skills/role-orchestrator/scripts/` holds only `watch.ts` and its `repo.ts`, which read GitHub through `canon pr list` and `canon pr thread`, until the watch moves to a verb too.
 
-- `poll.ts` keeps its baseline at `.canon/tmp/pr/poll/baseline.txt` under the main worktree root, read as the first twelve space-separated fields, and `--no-record` skips the write
+- The poll keeps its baseline at `.canon/tmp/pr/poll/baseline.txt` under the main worktree root, read as the first twelve space-separated fields, and `--no-record` skips the write
 - `RESPONSE` needs a new reply count and a reply newer than the last pass, and `canon pr review-state` is the only parser of the `review-pr` and `review-ui` markers
 - `STALE` and `OVERLAP` read the base from the pull request's diff against `git merge-base`, and `OVERLAP` merges only pairs sharing a written path
-- `poll.ts --check <number>` rereads base and head without writing, since the draft lift cannot trust a baseline as old as the last run
+- `canon pr poll --check <number>` rereads base and head without writing, since the draft lift cannot trust a baseline as old as the last run
 - `watch.ts` reads pull requests, the roster, and the dispatch queue every 60 seconds, firing `WORKER-STOPPED` past `STALL_THRESHOLD_S` and `LAUNCHED` on a queued worker branch
 
 ### Other folders
