@@ -262,11 +262,8 @@ export function contextAuditArgv(root: string): readonly string[] {
 }
 
 /**
- * Bound to the project `stagesFor` checks. It holds a lock, since concurrent
- * suites starve each other's spawn tests and a related run can reach one. The
- * sequencer holds it behind any failed stage, matched on this id. It runs with
- * no gh login, as CI's runner does, and the empty config folder hides the
- * keyring, so a suite leaning on the operator's login fails here first.
+ * Locked, since concurrent suites starve each other's spawn tests, and run with
+ * no gh login, as on CI, so a suite leaning on the operator's login fails here.
  */
 function testsStage(root: string): Stage {
   return {
