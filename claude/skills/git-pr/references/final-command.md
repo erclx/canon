@@ -43,8 +43,9 @@ The body ends at the last section `${CLAUDE_SKILL_DIR}/references/pr.md` lists. 
 pr_labels="<comma-separated labels, empty when the map resolves to nothing>"
 pr_uncovered="<comma-separated uncovered paths from the audit record, empty when none>"
 pr_draft="<true when the caller passed --draft, empty otherwise>"
-head_branch=$(git branch --show-current)
-git push -u origin HEAD || exit 1
+push=$(git push --porcelain -u origin HEAD) || exit 1
+head_branch=$(printf '%s\n' "$push" | awk -F'\t' 'index($2, "HEAD:refs/heads/") == 1 { print substr($2, 17); exit }')
+[ -n "$head_branch" ] || { printf 'Refused: the push printed no HEAD:refs/heads/ line, so the branch is unknown. Nothing was written.\n' >&2; exit 1; }
 repo=$(gh api 'repos/{owner}/{repo}' --jq '"\(.default_branch) \(.owner.login)"') || exit 1
 base_branch=${repo% *}
 owner=${repo#* }
