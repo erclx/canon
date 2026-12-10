@@ -3,6 +3,7 @@ import {
   type GateInput,
   type GatedDensityFinding,
   type GatedReferenceShapeFinding,
+  failingChecks,
   isGating,
   referenceShapeGates,
 } from '@/markdown/gate'
@@ -223,6 +224,67 @@ describe('isGating', () => {
     const input = makeInput({ bans: [makeBan()], links: [makeLink()] })
 
     expect(isGating(input)).toBe(true)
+  })
+})
+
+describe('failingChecks', () => {
+  it('should name no check on a corpus carrying no finding', () => {
+    expect(failingChecks(makeInput())).toEqual([])
+  })
+
+  it('should count each gating check in the order the frame prints it', () => {
+    const input = makeInput({
+      referenceShape: [makeReferenceShape({ gating: true })],
+      links: [makeLink()],
+      bans: [makeBan(), makeBan({ line: 20 })],
+      density: [makeDensity({ gating: true })],
+    })
+
+    expect(failingChecks(input)).toEqual([
+      { check: 'bans', count: 2 },
+      { check: 'links', count: 1 },
+      { check: 'density', count: 1 },
+      { check: 'referenceShape', count: 1 },
+    ])
+  })
+
+  it('should count only the gated density findings beside an ungated one', () => {
+    const input = makeInput({
+      density: [
+        makeDensity({ gating: true }),
+        makeDensity({ gating: false, line: 9 }),
+      ],
+    })
+
+    expect(failingChecks(input)).toEqual([{ check: 'density', count: 1 }])
+  })
+
+  it('should count a density finding off a gated path nowhere', () => {
+    const input = makeInput({ density: [makeDensity({ gating: false })] })
+
+    expect(failingChecks(input)).toEqual([])
+  })
+
+  it('should count only the gated reference shape findings', () => {
+    const input = makeInput({
+      referenceShape: [
+        makeReferenceShape({ gating: false }),
+        makeReferenceShape({ gating: true, line: 14 }),
+      ],
+    })
+
+    expect(failingChecks(input)).toEqual([
+      { check: 'referenceShape', count: 1 },
+    ])
+  })
+
+  it('should name no check for an advisory structural or colon finding', () => {
+    const input = makeInput({
+      structure: [makeStructure({ longestRun: 61, longestRunLine: 44 })],
+      headingCase: [{ line: 1, text: 'Key Changes', words: ['Changes'] }],
+    })
+
+    expect(failingChecks(input)).toEqual([])
   })
 })
 
