@@ -119,6 +119,9 @@ async function runAdd(task: string, opts: AddOptions): Promise<number> {
       logInfo(
         `${outcome.action === 'added' ? 'Queued' : 'Replaced'} the ${outcome.prompt.role} prompt for ${outcome.prompt.label}.`,
       )
+      if (outcome.prompt.name !== undefined) {
+        logInfo(`Name the session ${outcome.prompt.name}.`)
+      }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
       for (const entry of outcome.dropped) {
         logWarn(
@@ -173,7 +176,10 @@ async function runList(opts: RootOptions): Promise<number> {
       if (outcome.prompts.length === 0) logInfo('No prompts waiting.')
       for (const prompt of outcome.prompts) {
         const branch = prompt.branch === undefined ? '' : ` on ${prompt.branch}`
-        logInfo(`${prompt.label} ${prompt.role}${branch}: ${prompt.title}`)
+        const name = prompt.name === undefined ? '' : ` as ${prompt.name}`
+        logInfo(
+          `${prompt.label} ${prompt.role}${branch}${name}: ${prompt.title}`,
+        )
       }
       mergeLine(outcome.mergeOrder, false)
     },
@@ -247,6 +253,11 @@ export function register(program: Command): void {
         'until then. Each fence carries the command, then Controller:, then each',
         '--line. A task and role already queued is replaced, so a retried call',
         'lands once.',
+        'Each row carries a Name: line and a name field, <role>-<project>-<slug>,',
+        'the name a background launch passes to -n. The project is the root',
+        'basename, the slug the plan slug for a worker, the task stem past its',
+        'label for a planner or a plan-first worker, and the --pr number for a',
+        'reviewer. The operator passes it to claude -n or /rename.',
         'Every add reads the claim on each worker branch, refusing a new row whose',
         'branch is held and dropping a queued one, named under dropped. A claim it',
         'cannot read keeps the row and names the branch under claimUnread.',
@@ -318,7 +329,8 @@ export function register(program: Command): void {
         '',
         'It reads and never writes. A missing file reads as an empty queue. Each',
         'worker row carries the plan and the branch its command derives, which',
-        'the orchestrator watch matches against the session roster.',
+        'the orchestrator watch matches against the session roster. A row carries',
+        'its session name under name, absent on a row an older binary queued.',
         '',
         'Refusals:',
         '  malformed  a hand edit broke the prompts file',
