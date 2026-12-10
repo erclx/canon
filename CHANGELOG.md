@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.143.0](https://github.com/erclx/canon/compare/v5.142.0...v5.143.0) (2026-12-10)
+
+
+### Features
+
+* **governance:** add an Electron security rule and detect it ([#3726](https://github.com/erclx/canon/issues/3726)) ([f2f8553](https://github.com/erclx/canon/commit/f2f855334043c597b4040338dc7e43281a380455))
+* **labels:** warn on a release type over files users never receive ([#3729](https://github.com/erclx/canon/issues/3729)) ([04ace84](https://github.com/erclx/canon/commit/04ace847cc2b9faa96659a10ce1a8766e5357d66))
+* **pr:** serve unchanged gh reads from an etag store at no quota ([#3730](https://github.com/erclx/canon/issues/3730)) ([b9b2781](https://github.com/erclx/canon/commit/b9b2781cc4674adb56d2dc70fe5dc236893cc814))
+* **roles:** let the judge judge any outcome against named criteria ([#3728](https://github.com/erclx/canon/issues/3728)) ([ed49208](https://github.com/erclx/canon/commit/ed49208b101d2920d55ef632400b084ce6570f70))
+
+
+### Bug Fixes
+
+* **pr:** narrow driven paths to branch commits beside a base merge ([#3727](https://github.com/erclx/canon/issues/3727)) ([1cabcac](https://github.com/erclx/canon/commit/1cabcac877f243ab827773c9d81eb242085b10a5))
+
 ## [5.142.0](https://github.com/erclx/canon/compare/v5.141.0...v5.142.0) (2026-12-10)
 
 
