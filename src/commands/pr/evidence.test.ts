@@ -641,6 +641,62 @@ describe('canon pr evidence reports the marked comment', () => {
         { number: 2, text: 'the footer wraps' },
       ])
     })
+
+    describe('a supplied checklist over a posted one', () => {
+      async function rerender(posted: string, supplied: string) {
+        writeComments([markedCommentBody()])
+        const first = await runEvidenceRecord({ 'docs/guide.md': '# guide\n' })
+        const head = String(first.head).slice(0, 7)
+        writeComments([
+          markedCommentBody().replace(
+            /<!-- pr-checklist:start -->[\s\S]*<!-- pr-checklist:end -->/,
+            `<!-- pr-checklist:start -->\n${posted.replaceAll('HEAD', head)}\n<!-- pr-checklist:end -->`,
+          ),
+        ])
+        writeFileSync(join(tempDir, 'checklist.md'), supplied)
+        const result = await execa(
+          process.execPath,
+          [
+            CLI,
+            'pr',
+            'evidence',
+            '7',
+            '--json',
+            '--root',
+            repoRoot,
+            '--checklist',
+            join(tempDir, 'checklist.md'),
+          ],
+          {
+            cwd: repoRoot,
+            reject: false,
+            timeout: RUN_TIMEOUT_MS,
+            env: { PATH: `${bin}:${process.env.PATH}` },
+          },
+        )
+        return { head, body: String(JSON.parse(result.stdout).body) }
+      }
+
+      it('should keep the tick on an unchanged box and clear the reworded one', async () => {
+        const { head, body } = await rerender(
+          '- [x] the hero settles · passed at `HEAD`\n- [x] the footer wraps · passed at `HEAD`',
+          '- [ ] the hero settles\n- [ ] the footer wraps at 390\n',
+        )
+
+        expect(body).toContain(`- [x] the hero settles · passed at \`${head}\``)
+        expect(body).toContain('- [ ] the footer wraps at 390')
+      })
+
+      it('should still clear a carried tick stamped at an older head', async () => {
+        const { body } = await rerender(
+          '- [x] the hero settles · passed at `1111111`',
+          '- [ ] the hero settles\n',
+        )
+
+        expect(body).toContain('- [ ] the hero settles')
+        expect(body).not.toContain('- [x]')
+      })
+    })
   })
 
   it('should carry the marked fields on an ok record', async () => {

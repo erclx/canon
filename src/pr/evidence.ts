@@ -12,6 +12,15 @@ const EVIDENCE_SEGMENT = 'evidence'
 /** The most images a comment carries and still opens its states, since past it the page is a wall of screenshots. */
 const EVIDENCE_OPEN_LIMIT = 6
 
+/** The body length past which the per-image blocks fold into the summary form, under GitHub's 65,536-character comment limit with room for the parts that always render whole. */
+const EVIDENCE_SUMMARY_THRESHOLD = 60_000
+
+/** The most images the summary form shows, twice what a comment opens inline. */
+const EVIDENCE_SAMPLE_LIMIT = 12
+
+/** How the line opening the summary form starts. */
+const SUMMARY_PREFIX = '**Summary:**'
+
 /** Length of the commit names the visible line shows, the width `git` abbreviates to. */
 export const SHORT_SHA_LENGTH = 7
 
@@ -646,8 +655,7 @@ export function renderEvidenceBody(
     states
       .map((entry) => ({ ...entry, items: entry.items.filter(keep) }))
       .filter((entry) => entry.items.length > 0)
-  const isMoved = (item: EvidenceItem): boolean =>
-    item.basePath !== undefined && item.identical === true
+  const isMoved = isMovedUnchanged
   const open = split((item) => !isMoved(item) && item.withinTolerance !== true)
   const folded = split(
     (item) => !isMoved(item) && item.withinTolerance === true,
@@ -665,11 +673,18 @@ export function renderEvidenceBody(
     ...open.flatMap((entry) => renderState(entry, repo, base, head, opener)),
     ...(folded.length === 0 ? [] : [renderFolded(folded, repo, base, head)]),
   ]
+  const withSections = (middle: readonly string[]): string =>
+    [
+      ...opening,
+      `${BASE_PREFIX} ${commitLink(repo, base)} · **Head:** ${commitLink(repo, head)}`,
+      '',
+      ...middle,
+      '',
+      ...closing,
+      evidenceMarker(head),
+    ].join('\n')
 
-  return [
-    ...opening,
-    `${BASE_PREFIX} ${commitLink(repo, base)} · **Head:** ${commitLink(repo, head)}`,
-    '',
+  const full = withSections([
     ...(movedCount === 0
       ? []
       : [
@@ -677,10 +692,100 @@ export function renderEvidenceBody(
           '',
         ]),
     ...sections,
+  ])
+  if (full.length <= EVIDENCE_SUMMARY_THRESHOLD) return full
+  return withSections(renderSummary(states, repo, base, head))
+}
+
+/** One kind of image the summary counts, in the order the sample draws from, and whether the sample may draw from it at all. */
+interface SummaryKind {
+  readonly label: string
+  readonly matches: (item: EvidenceItem) => boolean
+  readonly isSampled: boolean
+}
+
+function isMovedUnchanged(item: EvidenceItem): boolean {
+  return item.basePath !== undefined && item.identical === true
+}
+
+/** Uncompared images come first, since no comparison vouches for them, then added and changed ones, then noise. A moved image is never shown. */
+const SUMMARY_KINDS: readonly SummaryKind[] = [
+  {
+    label: 'Uncompared',
+    matches: (item) =>
+      !isMovedUnchanged(item) &&
+      !item.added &&
+      item.withinTolerance === undefined,
+    isSampled: true,
+  },
+  {
+    label: 'Added',
+    matches: (item) => !isMovedUnchanged(item) && item.added,
+    isSampled: true,
+  },
+  {
+    label: 'Changed',
+    matches: (item) =>
+      !isMovedUnchanged(item) && !item.added && item.withinTolerance === false,
+    isSampled: true,
+  },
+  {
+    label: FOLDED_SUMMARY,
+    matches: (item) =>
+      !isMovedUnchanged(item) && !item.added && item.withinTolerance === true,
+    isSampled: true,
+  },
+  { label: 'Moved unchanged', matches: isMovedUnchanged, isSampled: false },
+]
+
+/**
+ * The image section of a comparison too large for one comment: a count per
+ * kind and how many of each the sample shows, then a sample of at most
+ * `EVIDENCE_SAMPLE_LIMIT` images and a link to the full base-to-head diff.
+ */
+function renderSummary(
+  states: readonly EvidenceState[],
+  repo: string,
+  base: string,
+  head: string,
+): string[] {
+  const entries = states.flatMap((entry) =>
+    entry.items.map((item) => ({ state: entry.state, item })),
+  )
+  const sample: { state: string; item: EvidenceItem }[] = []
+  const rows = SUMMARY_KINDS.map((kind) => {
+    const matching = entries.filter((entry) => kind.matches(entry.item))
+    const room = kind.isSampled ? EVIDENCE_SAMPLE_LIMIT - sample.length : 0
+    const shown = matching.slice(0, Math.max(room, 0))
+    sample.push(...shown)
+    return { kind, total: matching.length, shown: shown.length }
+  }).filter((row) => row.total > 0)
+  const total = rows.reduce((sum, row) => sum + row.total, 0)
+  const left = total - sample.length
+  const compare = `https://github.com/${repo}/compare/${base}...${head}`
+  const opener =
+    sample.length <= EVIDENCE_OPEN_LIMIT ? '<details open>' : '<details>'
+  const cases = sample.map((entry) =>
+    caseLines(
+      foldedLabel(entry.state, entry.item),
+      entry.item,
+      true,
+      repo,
+      base,
+      head,
+    ),
+  )
+  return [
+    `${SUMMARY_PREFIX} the comparison holds ${total} images, more than one comment fits, so ${sample.length} are shown and ${left} not shown. [Full diff](${compare})`,
     '',
-    ...closing,
-    evidenceMarker(head),
-  ].join('\n')
+    '| Kind | Images | Shown |',
+    '| --- | --- | --- |',
+    ...rows.map((row) => `| ${row.kind.label} | ${row.total} | ${row.shown} |`),
+    '',
+    ...(cases.length === 0
+      ? []
+      : [block(opener, `Sample (${sample.length} of ${total})`, cases)]),
+  ]
 }
 
 /**
@@ -1126,6 +1231,37 @@ export function findEvidenceHead(
   const lines = marked.body.trimEnd().split('\n')
   const match = /head=(\S+)/.exec(lines[lines.length - 1] ?? '')
   return match?.[1]
+}
+
+/**
+ * Copies each posted box's tick and stamp onto the supplied box with the same text, so a re-render that rewords one box clears that box alone.
+ * Among boxes sharing a text, the nth supplied box takes the nth posted box's tick. A box the supplied checklist already ticks keeps its own tick.
+ * Run it before `settleChecklist`, which still clears a carried tick the render head has not earned.
+ */
+export function carryTicks(supplied: string, posted: string): string {
+  const postedByText = new Map<string, BoxLine[]>()
+  for (const line of posted.split('\n')) {
+    const box = parseBoxLine(line)
+    if (box === undefined) continue
+    const same = postedByText.get(box.text)
+    if (same === undefined) postedByText.set(box.text, [box])
+    else same.push(box)
+  }
+  const seen = new Map<string, number>()
+  return supplied
+    .split('\n')
+    .map((line) => {
+      const box = parseBoxLine(line)
+      if (box === undefined) return line
+      const position = seen.get(box.text) ?? 0
+      seen.set(box.text, position + 1)
+      const match = postedByText.get(box.text)?.[position]
+      if (box.isTicked || match === undefined || !match.isTicked) return line
+      return match.stamp === undefined
+        ? `${box.before}x] ${box.text}`
+        : writeBoxLine(box, match.stamp)
+    })
+    .join('\n')
 }
 
 /**

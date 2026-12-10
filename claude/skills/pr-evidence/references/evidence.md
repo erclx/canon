@@ -114,6 +114,8 @@ gh api -X PATCH repos/{owner}/{repo}/issues/comments/<commentId> -F body=@<main-
 
 Delete the handoff file and the tmp body once that call reports success, per the cleanup below, since the checklist now lives on the pull request.
 
+A refresh too large for one comment renders a summary in place of the per-image blocks, being a count of each kind of image, a sample, and a link to the full diff. It keeps the marker, the reels, and the checklist whole, so it settles the evidence gate the same as the full form.
+
 ### Painted paths with no capture
 
 An `ok` or `no-evidence` record can carry `uncaptured`, the painted paths this pull request changed while no evidence image did, in a project whose base branch keeps captures. Hold a non-empty list for the closing report and keep going, since no step of this skill or the ship chain can take a capture.
