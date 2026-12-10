@@ -91,7 +91,7 @@ Run `canon pr lift <number> --json` in the background after posting `## Review c
 
 A re-review request on a rebased head earns no pass when `canon pr review-state <number> --json` reads `carriedAcross: "rebase"` on this session's family. The rebase left the branch diff equal, so the close still holds at the new head.
 
-A request on a head that merged the base earns none either when this session's family reads `carriedAcross: "merge"`, since every commit after the close is a merge or already on the base and the branch diff is equal. A path both sides changed holds the UI close back however cleanly it merged, and `drivenPaths` names it for the pass it owes.
+A request on a head that merged the base earns none either when this session's family reads `carriedAcross: "merge"`. The code close carries only across merges and commits already on the base, and the UI close also past a branch commit whose differing paths are all inert. A path both sides changed holds it back, named in `drivenPaths`.
 
 - Reply to the requester that the close carried, naming `carriedFrom` and the new head
 - Run `canon pr lift <number> --json` with `run_in_background` on a draft, since CI and the evidence still settle at the new head, and message the controller the reason on its wake as on a close
