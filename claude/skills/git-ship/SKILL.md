@@ -82,13 +82,15 @@ SECONDS=0; gap=30000; until canon pr checks <number> --required --json | jq -e '
 
 The loop exits on a terminal state, a conflict, a spent quota, or one of the three permanent refusals, and polls through anything else. One failed GitHub call such as `gh-failed` never ends the watch while CI runs.
 
-`--required` reads `state` over the base branch's required checks, the set `canon pr lift` gates on, so a slow job the rules leave out does not hold the watch. The record names those jobs under `running` and `advisory`, and reads `gating: every` when no rule set could be read or it requires nothing, which gates on every check as before.
-
 The gap between reads starts at 30 seconds and grows by half each read up to 120, the schedule `canon pr lift` and `canon pr review-state` wait on. A green run is noticed at most about two minutes late, and a wave of watchers on one token spends a fraction of the calls a fixed gap does.
 
 - A record carrying neither field, or an empty line from a crashed binary, waits for the next read too
 - A refusal that never clears polls until the 60-minute limit, then prints the limit line rather than stopping at once
 - A terminal state read on the last pass before the limit exits the loop on its test, so the limit line never prints beside it
+
+### Why the watch reads the required checks
+
+`--required` reads `state` over the base branch's required checks, the set `canon pr lift` gates on, so a slow job the rules leave out does not hold the watch. The record names those jobs under `running` and `advisory`, and reads `gating: every` when no rule set could be read or it requires nothing, which gates on every check as before.
 
 ### Why the loop carries its own limit
 
