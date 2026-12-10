@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   type CommandResult,
   type Measure,
@@ -20,6 +20,7 @@ import { PROJECT_ROOT } from '@/roots/project'
 import {
   cliEntry,
   collectChangedFiles,
+  commandRunner,
   exitCodeFor,
   type GateContext,
   hasChanged,
@@ -462,7 +463,8 @@ describe('a stage holding a machine lock', () => {
   })
 
   it('should tell a command check which lock the gate holds', async () => {
-    const envs: (Readonly<Record<string, string>> | undefined)[] = []
+    const envs: (Readonly<Record<string, string | undefined>> | undefined)[] =
+      []
     const run: RunCommand = async (_argv, env) => {
       envs.push(env)
       return result()
@@ -474,7 +476,8 @@ describe('a stage holding a machine lock', () => {
   })
 
   it('should tell an unlocked stage command check of no held lock', async () => {
-    const envs: (Readonly<Record<string, string>> | undefined)[] = []
+    const envs: (Readonly<Record<string, string | undefined>> | undefined)[] =
+      []
     const run: RunCommand = async (_argv, env) => {
       envs.push(env)
       return result()
@@ -607,6 +610,127 @@ describe('a stage holding a machine lock', () => {
     expect(outcome.emissions[0]).toMatchObject({
       kind: 'info',
       text: expect.stringContaining('/worktrees/other'),
+    })
+  })
+})
+
+describe('a stage run without the gh login', () => {
+  const isolate = {
+    unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
+    emptyDir: ['GH_CONFIG_DIR'],
+  }
+  const saved = {
+    GH_TOKEN: process.env.GH_TOKEN,
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN,
+  }
+  let root = ''
+
+  beforeEach(() => {
+    process.env.GH_TOKEN = 'parent-gh-token'
+    process.env.GITHUB_TOKEN = 'parent-github-token'
+    root = mkdtempSync(join(tmpdir(), 'gate-isolate-'))
+  })
+
+  afterEach(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    rmSync(root, { recursive: true, force: true })
+    rmSync(dirname(machineLockPath('isolated')), {
+      recursive: true,
+      force: true,
+    })
+  })
+
+  /** Prints the child's view of the gh variables and its config folder. */
+  const PROBE = [
+    process.execPath,
+    '-e',
+    [
+      "const { readdirSync } = require('node:fs')",
+      'const dir = process.env.GH_CONFIG_DIR',
+      'console.log(JSON.stringify({',
+      '  GH_TOKEN: process.env.GH_TOKEN ?? null,',
+      '  GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null,',
+      '  GH_CONFIG_DIR: dir ?? null,',
+      '  entries: dir === undefined ? null : readdirSync(dir).length,',
+      '}))',
+    ].join('\n'),
+  ]
+
+  function probed(
+    outcome: Awaited<ReturnType<typeof runStage>>,
+  ): Record<string, unknown> {
+    const output = outcome.emissions.find((entry) => entry.kind === 'output')
+    return JSON.parse(output?.text ?? '{}') as Record<string, unknown>
+  }
+
+  const probeStage = (overrides: Partial<Stage> = {}): Stage =>
+    stage('isolated', {
+      checks: [{ kind: 'command', argv: PROBE, failure: 'probe failed' }],
+      ...overrides,
+    })
+
+  it.each([
+    ['the locked path', false],
+    ['the CI path', true],
+  ])(
+    'should hide both tokens and point gh at an empty folder on %s',
+    async (_path, ci) => {
+      const outcome = await runStage(
+        probeStage({ lock: 'isolated', isolate }),
+        contextWith({ ci, run: commandRunner(root) }),
+      )
+
+      expect(probed(outcome)).toMatchObject({
+        GH_TOKEN: null,
+        GITHUB_TOKEN: null,
+        GH_CONFIG_DIR: expect.any(String),
+        entries: 0,
+      })
+    },
+  )
+
+  it('should strip the login on a scoped run too', async () => {
+    const outcome = await runStage(
+      probeStage({
+        isolate,
+        checks: [
+          {
+            kind: 'command',
+            argv: ['false'],
+            changedArgv: () => PROBE,
+            failure: 'probe failed',
+          },
+        ],
+      }),
+      contextWith({ changed: ['src/pr/carry.ts'], run: commandRunner(root) }),
+    )
+
+    expect(probed(outcome)).toMatchObject({ GH_TOKEN: null, entries: 0 })
+  })
+
+  it('should remove the empty folder once the stage returns', async () => {
+    const outcome = await runStage(
+      probeStage({ isolate }),
+      contextWith({ run: commandRunner(root) }),
+    )
+    const dir = probed(outcome).GH_CONFIG_DIR
+
+    expect(typeof dir).toBe('string')
+    expect(existsSync(String(dir))).toBe(false)
+  })
+
+  it('should leave the parent gh login in place for a stage declaring none', async () => {
+    const outcome = await runStage(
+      probeStage(),
+      contextWith({ run: commandRunner(root) }),
+    )
+
+    expect(probed(outcome)).toMatchObject({
+      GH_TOKEN: 'parent-gh-token',
+      GITHUB_TOKEN: 'parent-github-token',
     })
   })
 })

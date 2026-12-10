@@ -104,6 +104,13 @@ export interface StageScope {
   test(file: string): boolean
 }
 
+export interface StageIsolation {
+  /** Variables removed from the child's environment. */
+  readonly unset: readonly string[]
+  /** Variables each pointed at one empty folder, made per stage run. */
+  readonly emptyDir: readonly string[]
+}
+
 export interface Stage {
   readonly id: string
   /** The heading this stage prints, matching the frame it replaces. */
@@ -128,6 +135,11 @@ export interface Stage {
    * for one worktree at a time. Absent means the stage never queues.
    */
   readonly lock?: string
+  /**
+   * Parent variables the stage's commands run without, so a local run reads
+   * the environment CI gives it. Absent means the commands inherit them all.
+   */
+  readonly isolate?: StageIsolation
   /** The line a clean stage prints, where the checks emit none of their own. */
   readonly success?: string
   /**
@@ -149,21 +161,53 @@ export const RELATED_SOURCES = /\.tsx?$|^commitlint\.config\.js$/
 export const FULL_SUITE_TRIGGERS =
   /^vitest\.(e2e\.)?(config|setup|global-setup)\.ts$|^tsconfig\.json$|^package\.json$/
 
+/**
+ * Folders whose suites spawn `src/cli.ts`, plus a fake only they load, so
+ * `vitest related` never selects them. A changed path under any prefix of a
+ * group runs every test the group holds.
+ */
+const SUITE_GROUPS: readonly (readonly string[])[] = [
+  ['src/pr/', 'src/commands/pr/', 'src/commands/fixtures/gh-proxy.sh'],
+]
+
 const testSources = new Map<string, ReadonlyMap<string, string>>()
 
 /**
- * Read once per root per gate run, and only when a corpus file is in the
- * changed set. The root is the checked project rather than `PROJECT_ROOT`,
- * which an installed binary resolves to its own package folder.
+ * Read once per root per gate run, and only when a scoped run needs it. The
+ * root is the checked project rather than `PROJECT_ROOT`, which an installed
+ * binary resolves to its own package folder.
  */
-function corpusReaders(file: string, root: string): readonly string[] {
-  if (RELATED_SOURCES.test(file) || FULL_SUITE_TRIGGERS.test(file)) return []
+function sourcesFor(root: string): ReadonlyMap<string, string> {
   let sources = testSources.get(root)
   if (sources === undefined) {
     sources = readTestSources(root)
     testSources.set(root, sources)
   }
-  return readersOf(file, sources)
+  return sources
+}
+
+function corpusReaders(file: string, root: string): readonly string[] {
+  if (RELATED_SOURCES.test(file) || FULL_SUITE_TRIGGERS.test(file)) return []
+  return readersOf(file, sourcesFor(root))
+}
+
+const inGroup = (file: string, group: readonly string[]): boolean =>
+  group.some((prefix) => file.startsWith(prefix))
+
+/** Every tracked non-e2e test in each group a changed path falls under. */
+function groupTests(
+  changed: readonly string[],
+  root: string,
+): readonly string[] {
+  const groups = SUITE_GROUPS.filter((group) =>
+    changed.some((file) => inGroup(file, group)),
+  )
+  if (groups.length === 0) return []
+  return [...sourcesFor(root).keys()].filter(
+    (test) =>
+      !test.endsWith('.e2e.test.ts') &&
+      groups.some((group) => inGroup(test, group)),
+  )
 }
 
 /**
@@ -175,6 +219,7 @@ function testsScope(root: string): StageScope {
     test: (file) =>
       RELATED_SOURCES.test(file) ||
       FULL_SUITE_TRIGGERS.test(file) ||
+      SUITE_GROUPS.some((group) => inGroup(file, group)) ||
       corpusReaders(file, root).length > 0,
   }
 }
@@ -205,6 +250,7 @@ function relatedTests(
     ...new Set([
       ...changed.filter((file) => RELATED_SOURCES.test(file)),
       ...changed.flatMap((file) => corpusReaders(file, root)),
+      ...groupTests(changed, root),
     ]),
   ]
 }
@@ -216,9 +262,8 @@ export function contextAuditArgv(root: string): readonly string[] {
 }
 
 /**
- * Bound to the project `stagesFor` checks. It holds a lock, since concurrent
- * suites starve each other's spawn tests and a related run can reach one. The
- * sequencer holds it behind any failed stage, matched on this id.
+ * Locked, since concurrent suites starve each other's spawn tests, and run with
+ * no gh login, as on CI, so a suite leaning on the operator's login fails here.
  */
 function testsStage(root: string): Stage {
   return {
@@ -228,6 +273,10 @@ function testsStage(root: string): Stage {
     skipped:
       'Skipped, no TypeScript, test config, or corpus a test reads changed',
     lock: 'tests',
+    isolate: {
+      unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
+      emptyDir: ['GH_CONFIG_DIR'],
+    },
     checks: [
       {
         kind: 'command',

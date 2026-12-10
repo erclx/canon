@@ -63,11 +63,12 @@ export interface CommandResult {
 
 /**
  * Spawns one command. `env` adds variables to the child's environment, which a
- * locked stage uses to tell its child which lock the gate already holds.
+ * locked stage uses to tell its child which lock the gate already holds, and
+ * an `undefined` entry removes one the parent set.
  */
 export type RunCommand = (
   argv: readonly string[],
-  env?: Readonly<Record<string, string>>,
+  env?: Readonly<Record<string, string | undefined>>,
 ) => Promise<CommandResult>
 
 export interface MeasureContext {
