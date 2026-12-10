@@ -41,6 +41,22 @@ import {
 } from '@/cli/ui'
 import { listWorktrees, mainWorktreeRoot } from '@/git/worktree'
 import { gitTrunkReader } from '@/tasks/trunk'
+import { openPullOf } from '@/commands/pr/list'
+import { gh, readPages, waitSleep } from '@/commands/pr/pull'
+import { listPrompts } from '@/dispatch/prompts'
+import { baseBranch, mainRootOf, readBaseRef } from '@/pr/poll/run'
+import {
+  INTERVAL_S,
+  pullLines,
+  queuedWorkers,
+  type QueuedWorker,
+  type Read,
+  runWatch,
+  STALL_THRESHOLD_S,
+  type WatchReads,
+  type Worker,
+  workersOf,
+} from '@/sessions/watch'
 
 interface ListCommandOptions {
   readonly json?: boolean
@@ -212,6 +228,50 @@ export function register(program: Command): void {
     )
     .action(async (opts: ListCommandOptions) => {
       process.exitCode = await runList(opts)
+    })
+
+  sessions
+    .command('watch')
+    .description(
+      'Print worker, pull request, and hand-launch transitions as they happen',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .addHelpText(
+      'after',
+      [
+        '',
+        `Passes every ${INTERVAL_S} seconds until killed, reading the open pull`,
+        'requests, the session roster, and the hand-launch queue in this',
+        'process, and prints one line per transition. It writes nothing.',
+        '',
+        'Lines, each opening on a token the orchestrator routes on:',
+        '  PR-OPEN #<n> <branch> <title>         a pull request opened',
+        '  WORKER <name> <branch> <status> <ms>  a worker changed status',
+        '  WORKER-GONE <name>                    a worker left the roster',
+        `  WORKER-STOPPED <name> <branch> <s>s   a worker waited past ${STALL_THRESHOLD_S}s`,
+        '  WORKER-UNMEASURABLE <name> <branch>   a waiting worker carries no dwell',
+        '  LAUNCHED <label> -> <name> [<id>]     a queued worker row took a session',
+        '',
+        'A WORKER line separates its four fields after the token with tabs,',
+        'since a session name can carry spaces. Every other line uses spaces.',
+        '',
+        'The first pass prints nothing, since it sets the baseline. A failed',
+        'read prints a `watch:` line and keeps the last good reading, so the',
+        'loop never exits on one. A worker is any session in this repository',
+        'holding a branch other than the base branch.',
+        '',
+        'It never exits on its own, so run it in the background.',
+        '',
+        'Exit codes:',
+        '  1  not inside a git repository, so nothing is watched',
+        '',
+        'Examples:',
+        '  canon sessions watch',
+        '',
+      ].join('\n'),
+    )
+    .action(async () => {
+      process.exitCode = await runWatchCommand()
     })
 
   sessions
@@ -1110,4 +1170,75 @@ function reportClaim(claim: ClaimReport): void {
       'The ref read failed, so this cannot say whether the branch already exists. Treat it as unverified rather than clear.',
     )
   }
+}
+
+/** A read that throws answers failed, so one bad pass never ends the loop. */
+async function guarded<T>(read: () => Promise<Read<T>>): Promise<Read<T>> {
+  try {
+    return await read()
+  } catch {
+    return { isOk: false }
+  }
+}
+
+async function runWatchCommand(): Promise<number> {
+  const cwd = process.cwd()
+  const [root, repository] = await Promise.all([
+    mainRootOf(cwd),
+    repositoryOf(cwd),
+  ])
+  if (root === null || repository === null) {
+    process.stderr.write('watch: not a git repository, so nothing is watched\n')
+    return 1
+  }
+
+  const base = baseBranch(
+    await readBaseRef(cwd, {
+      readDefaultBranch: async () =>
+        (
+          (await gh(cwd, [
+            'api',
+            'repos/{owner}/{repo}',
+            '--jq',
+            '.default_branch',
+          ])) ?? ''
+        ).trim(),
+    }),
+  )
+
+  const reads: WatchReads = {
+    pulls: () =>
+      guarded<string[]>(async () => {
+        const read = await readPages(
+          root,
+          'repos/{owner}/{repo}/pulls?state=open',
+        )
+        if (read.kind === 'refused') return { isOk: false }
+        const pulls = read.rows
+          .flatMap((row) => openPullOf(row) ?? [])
+          .toSorted((a, b) => a.number - b.number)
+        return { isOk: true, value: pullLines(pulls) }
+      }),
+    workers: () =>
+      guarded<Worker[]>(async () => {
+        const report = await resolveSessions()
+        if (report.kind === 'absent') return { isOk: false }
+        return {
+          isOk: true,
+          value: workersOf(report.sessions, repository, base),
+        }
+      }),
+    queue: () =>
+      guarded<QueuedWorker[]>(async () => {
+        const listed = await listPrompts(root)
+        if (!listed.ok) return { isOk: false }
+        return { isOk: true, value: queuedWorkers(listed.prompts) }
+      }),
+  }
+
+  await runWatch(reads, {
+    out: (line) => process.stdout.write(`${line}\n`),
+    sleep: waitSleep,
+  })
+  return 0
 }

@@ -1,19 +1,14 @@
 // Reports worker, pull request, and hand-launch transitions as they happen,
 // reading only. A crashed worker vanishes from the roster, which a watch on
 // pull requests alone misses. A failed read never ends the hours-long loop.
-import {
-  baseBranch,
-  baseRef,
-  gitPath,
-  mainRoot,
-  readOpenPulls,
-  run,
-} from './repo'
+import type { OpenPull } from '@/commands/pr/list'
+import type { ListedPrompt } from '@/dispatch/prompts'
+import type { ResolvedSession } from '@/sessions/resolve'
 
 // Seconds between passes. A pass costs two cheap reads and the transitions it
 // watches take minutes, so the number trades staleness against little. Raise it
 // in a project whose workers run long.
-const INTERVAL_S = 60
+export const INTERVAL_S = 60
 
 // "waiting" never resolves on its own, unlike "busy" and "idle". The number sits
 // well above INTERVAL_S, so several passes confirm a row, and well inside the
@@ -220,148 +215,82 @@ export const pass = (
   }
 }
 
+/** The `PR-OPEN` line for each open pull request, in the order given. */
+export const pullLines = (pulls: readonly OpenPull[]): string[] =>
+  pulls.map((pull) => `PR-OPEN #${pull.number} ${pull.headRef} ${pull.title}`)
+
 /**
- * The open list through `canon pr list`, falling back to a direct `gh` read only
- * when the installed binary predates the verb, since an abort there would
- * silence every pass on a plugin updated ahead of its CLI.
+ * Every session holding a non-base branch in this repository is a worker, since
+ * an `orchestrator-` prefix match misses every hand-launched one. The name stays
+ * whole, since one the client writes carries spaces.
  */
-export const readPulls = (): Read<string[]> => {
-  const read = readOpenPulls()
-  if (read.kind === 'refused') return { isOk: false }
-  if (read.kind === 'read') {
-    return {
-      isOk: true,
-      value: read.pulls.map(
-        (pull) => `PR-OPEN #${pull.number} ${pull.headRef} ${pull.title}`,
-      ),
-    }
-  }
-
-  const listed = run('gh', [
-    'api',
-    '--paginate',
-    'repos/{owner}/{repo}/pulls?state=open&per_page=100',
-    '--jq',
-    '.[] | "PR-OPEN #\\(.number) \\(.head.ref) \\(.title)"',
-  ])
-  if (!listed.isOk) return { isOk: false }
-
-  return {
-    isOk: true,
-    value: listed.stdout.split('\n').filter((l) => l !== ''),
-  }
-}
-
-const asText = (value: unknown, fallback: string): string =>
-  typeof value === 'string' ? value : fallback
-
-// Every session holding a non-base branch is a worker, since an `orchestrator-`
-// prefix match misses every hand-launched one. The name stays whole, since one
-// this client writes carries spaces.
-const readWorkers = (repository: string, base: string): Read<Worker[]> => {
-  const listed = run('canon', ['sessions', 'list', '--json'])
-  if (!listed.isOk) return { isOk: false }
-
-  const last = listed.stdout.trimEnd().split('\n').at(-1) ?? ''
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(last)
-  } catch {
-    return { isOk: false }
-  }
-
-  const sessions =
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    Array.isArray((parsed as { sessions?: unknown }).sessions)
-      ? (parsed as { sessions: unknown[] }).sessions
-      : []
-
-  const workers: Worker[] = []
-  for (const session of sessions) {
-    if (typeof session !== 'object' || session === null) continue
-    const row = session as Record<string, unknown>
-    if (row.repository !== repository) continue
-    if (
-      row.branch === null ||
-      row.branch === undefined ||
-      row.branch === base
-    ) {
-      continue
-    }
-
-    workers.push({
-      branch: asText(row.branch, ''),
-      dwellMs: typeof row.statusDwellMs === 'number' ? row.statusDwellMs : -1,
-      id: asText(row.sessionId, ''),
-      name: asText(row.name, ''),
-      status: asText(row.status, ''),
-    })
-  }
-
-  return { isOk: true, value: workers }
-}
+export const workersOf = (
+  sessions: readonly ResolvedSession[],
+  repository: string,
+  base: string,
+): Worker[] =>
+  sessions.flatMap((session) =>
+    session.repository !== repository ||
+    session.branch === null ||
+    session.branch === base
+      ? []
+      : [
+          {
+            branch: session.branch,
+            dwellMs: session.statusDwellMs ?? -1,
+            id: session.sessionId ?? '',
+            name: session.name,
+            status: session.status,
+          },
+        ],
+  )
 
 /**
  * The worker rows the hand-launch queue holds. Planner and reviewer rows stay
  * on the operator's word, since neither takes a branch of its own.
  */
-export const parseQueue = (stdout: string): Read<QueuedWorker[]> => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stdout.trimEnd().split('\n').at(-1) ?? '')
-  } catch {
-    return { isOk: false }
-  }
+export const queuedWorkers = (
+  prompts: readonly ListedPrompt[],
+): QueuedWorker[] =>
+  prompts.flatMap((prompt) =>
+    prompt.role === 'worker' && prompt.branch !== undefined
+      ? [{ branch: prompt.branch, label: prompt.label }]
+      : [],
+  )
 
-  const prompts =
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    Array.isArray((parsed as { prompts?: unknown }).prompts)
-      ? (parsed as { prompts: unknown[] }).prompts
-      : null
-  if (prompts === null) return { isOk: false }
-
-  const queued: QueuedWorker[] = []
-  for (const prompt of prompts) {
-    if (typeof prompt !== 'object' || prompt === null) continue
-    const row = prompt as Record<string, unknown>
-    if (row.role !== 'worker' || typeof row.branch !== 'string') continue
-    queued.push({ branch: row.branch, label: asText(row.label, '') })
-  }
-
-  return { isOk: true, value: queued }
+/** The three sources a pass reads, each answering a failed read rather than throwing. */
+export interface WatchReads {
+  readonly pulls: () => Promise<Read<string[]>>
+  readonly workers: () => Promise<Read<Worker[]>>
+  readonly queue: () => Promise<Read<QueuedWorker[]>>
 }
 
-const readQueue = (): Read<QueuedWorker[]> => {
-  const listed = run('canon', ['dispatch', 'prompts', 'list', '--json'])
-
-  return listed.isOk ? parseQueue(listed.stdout) : { isOk: false }
+export interface WatchIo {
+  readonly out: (line: string) => void
+  readonly sleep: (ms: number) => Promise<void>
 }
 
-const main = async (): Promise<number> => {
-  const root = mainRoot()
-  if (root === null) {
-    console.error('watch: not a git repository, so nothing is watched')
-
-    return 1
-  }
-
-  const repository = gitPath(root)
-  const base = baseBranch(baseRef())
+/**
+ * Passes every `intervalS` seconds until the signal aborts, which only a test
+ * sends, so the verb runs until it is killed.
+ */
+export const runWatch = async (
+  reads: WatchReads,
+  io: WatchIo,
+  intervalS: number = INTERVAL_S,
+  signal?: AbortSignal,
+): Promise<void> => {
   let state = initialState()
 
-  for (;;) {
-    const result = pass(
-      state,
-      readPulls(),
-      readWorkers(repository, base),
-      readQueue(),
-    )
-    for (const line of result.lines) console.log(line)
+  while (signal?.aborted !== true) {
+    const [pulls, workers, queue] = await Promise.all([
+      reads.pulls(),
+      reads.workers(),
+      reads.queue(),
+    ])
+    const result = pass(state, pulls, workers, queue)
+    for (const line of result.lines) io.out(line)
     state = result.state
-    await new Promise((resolve) => setTimeout(resolve, INTERVAL_S * 1000))
+    await io.sleep(intervalS * 1000)
   }
 }
-
-if (import.meta.main) process.exitCode = await main()

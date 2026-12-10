@@ -19,7 +19,7 @@ The poll reads pull requests and a building worker has none, so every interval b
 - Start the poll against any dispatch still out after thirty minutes with no announcement, past the upper end of the ten to thirty a row takes
 - That fallback keeps the cover against a silent failure, since a finished worker once sat idle for eighteen minutes unnoticed
 
-`${CLAUDE_SKILL_DIR}/scripts/watch.ts` covers the same window at a lower cost, since it reads the roster beside the pull request list and reports a vanished worker as well as a finished one. Read `${CLAUDE_SKILL_DIR}/references/orchestrator-watch.md` before starting it, for the stall alarm and the notification each alarm line owes the operator.
+`canon sessions watch` covers the same window at a lower cost, since it reads the roster beside the pull request list and reports a vanished worker as well as a finished one. Read `${CLAUDE_SKILL_DIR}/references/orchestrator-watch.md` before starting it, for the stall alarm and the notification each alarm line owes the operator.
 
 ### Who starts and stops it
 

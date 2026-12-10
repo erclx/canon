@@ -98,6 +98,21 @@ describe('canon sessions export', () => {
   })
 })
 
+describe('canon sessions watch', () => {
+  it('should refuse outside a git repository and print nothing on stdout', async () => {
+    const result = await execa(process.execPath, [CLI, 'sessions', 'watch'], {
+      cwd: DIR,
+      env: { ...process.env, CLAUDE_CONFIG_DIR: CONFIG },
+      reject: false,
+      timeout: RUN_TIMEOUT_MS,
+    })
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('not a git repository')
+  })
+})
+
 describe('canon sessions import', () => {
   it('should place the bundle under the encoding of the root it names', async () => {
     const out = join(DIR, 'bundle.tar.gz')

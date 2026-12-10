@@ -1,24 +1,19 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-
+import { describe, expect, it } from 'vitest'
+import type { ListedPrompt } from '@/dispatch/prompts'
+import type { ResolvedSession } from '@/sessions/resolve'
 import {
   initialState,
-  parseQueue,
   pass,
-  readPulls,
+  pullLines,
+  queuedWorkers,
+  runWatch,
+  workersOf,
   type QueuedWorker,
   type Read,
+  type WatchReads,
   type Worker,
   type WatchState,
-} from '../../claude/skills/role-orchestrator/scripts/watch'
+} from '@/sessions/watch'
 
 const buildWorker = (overrides: Partial<Worker> = {}): Worker => ({
   branch: 'feat/thing',
@@ -233,87 +228,158 @@ describe('pass', () => {
   })
 })
 
-describe('parseQueue', () => {
-  it('should keep worker rows and leave planner and reviewer rows out', () => {
-    const record = JSON.stringify({
-      ok: true,
-      prompts: [
-        { label: 'v1.1', role: 'planner' },
-        { label: 'v1.2', role: 'worker', branch: 'feat/two' },
-        { label: 'v1.3', role: 'reviewer', pr: 7 },
-      ],
-    })
+describe('pullLines', () => {
+  it('should print one PR-OPEN line per open pull request in order', () => {
+    const lines = pullLines([
+      { number: 3, headRef: 'feat/a', title: 'first one' },
+      { number: 9, headRef: 'fix/b', title: 'second' },
+    ])
 
-    const read = parseQueue(`${record}\n`)
-
-    expect(read).toEqual({
-      isOk: true,
-      value: [{ branch: 'feat/two', label: 'v1.2' }],
-    })
-  })
-
-  it('should read a refusal record as a failed read', () => {
-    const record = JSON.stringify({ ok: false, reason: 'malformed' })
-
-    expect(parseQueue(record)).toEqual({ isOk: false })
+    expect(lines).toEqual([
+      'PR-OPEN #3 feat/a first one',
+      'PR-OPEN #9 fix/b second',
+    ])
   })
 })
 
-describe('readPulls', () => {
-  const saved = process.env.PATH
-  let root: string
+describe('workersOf', () => {
+  const REPO = '/r/.git'
 
-  // The gh fake prints what its jq projection would and marks that it ran.
-  const writeBin = (name: string, body: string): void => {
-    writeFileSync(join(root, 'bin', name), `#!/usr/bin/env bash\n${body}\n`, {
-      mode: 0o755,
-    })
-  }
+  const buildSession = (
+    overrides: Partial<ResolvedSession> = {},
+  ): ResolvedSession => ({
+    name: 'worker-one',
+    pid: 10,
+    sessionId: 'id-1',
+    cwd: '/r/.claude/worktrees/thing',
+    kind: 'interactive',
+    status: 'busy',
+    via: 'pid',
+    confidence: 'confirmed',
+    startedAt: null,
+    statusUpdatedAt: null,
+    statusDwellMs: 1000,
+    repository: REPO,
+    worktree: '/r/.claude/worktrees/thing',
+    branch: 'feat/thing',
+    unresolved: null,
+    ...overrides,
+  })
 
-  beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'orchestrate-watch-'))
-    mkdirSync(join(root, 'bin'))
-    writeBin(
-      'gh',
-      `touch '${join(root, 'gh-ran')}'\necho 'PR-OPEN #4 feat/gh from gh'`,
+  it('should keep a session holding a feature branch in this repository', () => {
+    const workers = workersOf([buildSession()], REPO, 'main')
+
+    expect(workers).toEqual([
+      {
+        branch: 'feat/thing',
+        dwellMs: 1000,
+        id: 'id-1',
+        name: 'worker-one',
+        status: 'busy',
+      },
+    ])
+  })
+
+  it('should leave out a session on the base branch', () => {
+    const workers = workersOf([buildSession({ branch: 'main' })], REPO, 'main')
+
+    expect(workers).toEqual([])
+  })
+
+  it('should leave out a session in another repository', () => {
+    const workers = workersOf(
+      [buildSession({ repository: '/other/.git' })],
+      REPO,
+      'main',
     )
-    process.env.PATH = `${join(root, 'bin')}:${saved}`
+
+    expect(workers).toEqual([])
   })
 
-  afterEach(() => {
-    process.env.PATH = saved
-    rmSync(root, { recursive: true, force: true })
+  it('should leave out a session holding no branch', () => {
+    const workers = workersOf(
+      [buildSession({ branch: null, unresolved: 'detached-head' })],
+      REPO,
+      'main',
+    )
+
+    expect(workers).toEqual([])
   })
 
-  it('should print the PR-OPEN lines from canon pr list', () => {
-    const record = JSON.stringify({
-      root: '/r',
-      pulls: [
-        { number: 3, headRef: 'feat/a', title: 'first one' },
-        { number: 9, headRef: 'fix/b', title: 'second' },
-      ],
-    })
-    writeBin('canon', `echo '${record}'`)
+  it('should read a row with no dwell as unmeasurable and no id as empty', () => {
+    const [worker] = workersOf(
+      [buildSession({ statusDwellMs: null, sessionId: null })],
+      REPO,
+      'main',
+    )
 
-    expect(readPulls()).toEqual({
-      isOk: true,
-      value: ['PR-OPEN #3 feat/a first one', 'PR-OPEN #9 fix/b second'],
-    })
+    expect(worker).toMatchObject({ dwellMs: -1, id: '' })
+  })
+})
+
+describe('queuedWorkers', () => {
+  const buildPrompt = (
+    overrides: Partial<ListedPrompt> = {},
+  ): ListedPrompt => ({
+    label: 'v1.1',
+    title: 'a task',
+    role: 'worker',
+    model: 'opus',
+    effort: 'high',
+    lines: ['/canon:auto-ship .canon/plans/feature-two.md'],
+    ...overrides,
   })
 
-  it('should read a refusal as a failed read without asking gh', () => {
-    writeBin('canon', `echo '{"reason":"gh-failed"}'\nexit 1`)
+  it('should keep worker rows and leave planner and reviewer rows out', () => {
+    const queued = queuedWorkers([
+      buildPrompt({ label: 'v1.1', role: 'planner' }),
+      buildPrompt({ label: 'v1.2', branch: 'feat/two' }),
+      buildPrompt({ label: 'v1.3', role: 'reviewer', pr: 7 }),
+    ])
 
-    expect(readPulls()).toEqual({ isOk: false })
-    expect(existsSync(join(root, 'gh-ran'))).toBe(false)
+    expect(queued).toEqual([{ branch: 'feat/two', label: 'v1.2' }])
   })
 
-  it('should fall back to gh when the installed canon lacks the verb', () => {
-    writeBin('canon', `echo "error: unknown command 'list'" >&2\nexit 1`)
+  it('should leave out a worker row whose plan derives no branch yet', () => {
+    const queued = queuedWorkers([buildPrompt({ label: 'v1.4' })])
 
-    expect(readPulls()).toEqual({
-      isOk: true,
-      value: ['PR-OPEN #4 feat/gh from gh'],
-    })
+    expect(queued).toEqual([])
+  })
+})
+
+describe('runWatch', () => {
+  it('should print each pass and keep running across a failed read', async () => {
+    const pulls: Read<string[]>[] = [
+      ok(['PR-OPEN #1 feat/a title']),
+      failed,
+      ok(['PR-OPEN #1 feat/a title', 'PR-OPEN #2 feat/b other']),
+    ]
+    const reads: WatchReads = {
+      pulls: async () => pulls.shift() ?? ok([]),
+      workers: async () => ok([]),
+      queue: async () => ok([]),
+    }
+    const out: string[] = []
+    const sleeps: number[] = []
+    const controller = new AbortController()
+
+    await runWatch(
+      reads,
+      {
+        out: (line) => out.push(line),
+        sleep: async (ms) => {
+          sleeps.push(ms)
+          if (sleeps.length === 3) controller.abort()
+        },
+      },
+      60,
+      controller.signal,
+    )
+
+    expect(out).toEqual([
+      'watch: the open pull request list failed to load, so none is classified this pass',
+      'PR-OPEN #2 feat/b other',
+    ])
+    expect(sleeps).toEqual([60_000, 60_000, 60_000])
   })
 })

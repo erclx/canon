@@ -111,7 +111,7 @@ async function runList(opts: ReadOptions): Promise<number> {
 }
 
 /** The three fields off a REST pull row, or undefined for a row carrying no number. */
-function openPullOf(row: Record<string, unknown>): OpenPull | undefined {
+export function openPullOf(row: Record<string, unknown>): OpenPull | undefined {
   const { number, title, head } = row
   if (typeof number !== 'number') return undefined
   const ref =

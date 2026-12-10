@@ -7,7 +7,9 @@ Run the watch beside the poll when the dispatch fallback in `orchestrator-poll.m
 
 ## The watch beside it
 
-`${CLAUDE_SKILL_DIR}/scripts/watch.ts` is a long-running loop rather than a scheduled prompt, started as `bun <path>` in the background. It writes nothing. Every sixty seconds it reads the open pull request list, the session roster, and the hand-launch queue together and prints one line per event.
+`canon sessions watch` is a long-running loop rather than a scheduled prompt, started in the background. It writes nothing. Every sixty seconds it reads the open pull request list, the session roster, and the hand-launch queue together and prints one line per event.
+
+A plugin updated ahead of its binary answers it as an unknown command, so run `canon upgrade` on that exit and start it again. It prints a line for each event below.
 
 - A new pull request
 - A worker whose name, branch, or status changed
@@ -29,7 +31,7 @@ A failed read of any source reports itself on a `watch:` line and leaves the bas
 
 ### A hand launch
 
-`orchestrator-hand-launch.md` starts the watch when a wave queues a worker prompt. Each pass reads `canon dispatch prompts list --json` beside the roster and prints `LAUNCHED <label> -> <name> [<id>]` once a session holds a queued worker row's branch, which records the launch without waiting on the operator's word.
+`orchestrator-hand-launch.md` starts the watch when a wave queues a worker prompt. Each pass reads the queue `canon dispatch prompts list` reports beside the roster and prints `LAUNCHED <label> -> <name> [<id>]` once a session holds a queued worker row's branch, which records the launch without waiting on the operator's word.
 
 - It prints once per queued row and again only after the row leaves the queue and returns
 - Planner and reviewer rows take no branch of their own, so the watch never matches them
@@ -37,7 +39,7 @@ A failed read of any source reports itself on a `watch:` line and leaves the bas
 
 ## The stall alarm
 
-`watch.ts` prints `WORKER-STOPPED <name> <branch> <dwell>s` once a `waiting` row crosses `STALL_THRESHOLD_S`. It prints `WORKER-UNMEASURABLE <name> <branch>` for a row whose record carries neither timestamp the dwell falls back to.
+The watch prints `WORKER-STOPPED <name> <branch> <dwell>s` once a `waiting` row has sat past 300 seconds. It prints `WORKER-UNMEASURABLE <name> <branch>` for a row whose record carries neither timestamp the dwell falls back to.
 
 - Both are prints, not alerts, so the operator learns of one only when a session already reading the output relays it
 - The toolkit ships no notification verb, since a stall reaches the operator through a session tool rather than a command a shell loop can call
@@ -54,7 +56,7 @@ The two lines carry different confidence, and the push says so rather than treat
 On meeting either line, push a notification to the operator through whatever surface the client offers, `PushNotification` in this repository's client and one example among the surfaces a different client exposes.
 
 - Name the worker, the branch, which line fired, and the dwell where `WORKER-STOPPED` carries one
-- Send it once per stall, as `watch.ts` prints it once, rather than on every interval the row stays stopped
+- Send it once per stall, as the watch prints it once, rather than on every interval the row stays stopped
 
 ### The open bound
 
