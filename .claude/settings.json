@@ -1,5 +1,6 @@
 {
   "autoMemoryEnabled": false,
+  "skillListingBudgetFraction": 0.02,
   "permissions": {
     "allow": [
       "Bash(git push --force-with-lease)",
