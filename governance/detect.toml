@@ -47,6 +47,10 @@ files = []
 deps = ["next"]
 files = ["**/next.config.*"]
 
+["electron"]
+deps = ["electron"]
+files = []
+
 ["tailwind"]
 deps = ["tailwindcss", "@tailwindcss/vite", "@tailwindcss/postcss"]
 files = ["**/tailwind.config.*"]
