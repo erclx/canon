@@ -98,6 +98,7 @@ function mergeList(current: unknown, incoming: unknown): string[] {
 /**
  * Applies the settings the toolkit owns, leaving every other key in place.
  * Each key reports whether it changed so the caller prints `+` or `✓` per key.
+ * The listing budget only rises, and a template without it leaves it alone.
  */
 export function planSettings(
   current: SettingsRecord,
@@ -134,8 +135,6 @@ export function planSettings(
     next.permissions = merged
   }
 
-  // A template without the key leaves the user's value alone, so an older
-  // template never lowers or strips one a newer setup wrote.
   const budget = template[LISTING_BUDGET]
   if (typeof budget === 'number') {
     const held = next[LISTING_BUDGET]
