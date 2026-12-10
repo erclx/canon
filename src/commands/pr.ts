@@ -14,6 +14,7 @@ import { registerDriveCopy } from '@/commands/pr/drive-copy'
 import { registerFrames } from '@/commands/pr/frames'
 import { registerBody } from '@/commands/pr/body'
 import { registerList } from '@/commands/pr/list'
+import { registerThread } from '@/commands/pr/thread'
 
 export function register(program: Command): void {
   const pr = program
@@ -50,4 +51,6 @@ export function register(program: Command): void {
   registerBody(pr)
 
   registerList(pr)
+
+  registerThread(pr)
 }
