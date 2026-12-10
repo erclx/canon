@@ -44,11 +44,12 @@ Owns the stage table in `stages.ts`, the scoping and run loop in `sequencer.ts`,
 - Indexes and Consumed copies regenerate then assert, so the first run after an edit reports drift and `check:ci` writes the tree. Stage the rewrite and run again, since a rerun alone repeats the diff.
 - A stage that cannot read its input is `unmeasured`, which warns locally and refuses under CI. Plugin manifests skips locally without the CLI and fails when `CI` is set
 
-The Tests stage picks its files and its environment apart from every other stage.
-
-- A scoped run hands `vitest related` changed `.ts` files plus the tests `corpus-readers.ts` finds naming another changed file's folder. A test config or `package.json` runs all. Both skip e2e suites.
-- The pr suites spawn `src/cli.ts` rather than import, so a change under `src/pr/` or `src/commands/pr/` runs every test in both. `SUITE_GROUPS` in `stages.ts` takes another pair.
-- Tests run without gh auth, as CI's runner does. `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty per-run folder, so a suite leaning on a live login fails here first.
+| Tests stage | Behavior                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| Scoped run  | `vitest related` takes changed `.ts` files plus the tests `corpus-readers.ts` finds reading a changed file |
+| Pr suites   | They spawn the CLI, so a change under `src/pr/` or `src/commands/pr/` runs every test in both folders      |
+| Full run    | A test config or `package.json` runs every suite. Both modes skip the e2e suites                           |
+| No gh auth  | `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty folder, as on CI's runner     |
 
 ### `src/init/`
 
