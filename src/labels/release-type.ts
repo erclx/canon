@@ -144,10 +144,8 @@ async function git(
 }
 
 /**
- * Reads the pull request's changed files off the checkout against the trunk
- * and grades the title's type against them. The checkout stands in for the
- * pull request, so a `--head` naming another branch is skipped rather than
- * graded against the wrong tree.
+ * Grades the title's type against the checkout's changes since the trunk,
+ * skipping a `--head` naming another branch, whose tree is not the checkout.
  */
 export async function readReleaseType(
   cwd: string,
