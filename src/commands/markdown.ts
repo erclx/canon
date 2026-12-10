@@ -14,9 +14,10 @@ import { type ColonFinding, findColons } from '@/markdown/colons'
 import { type MarkdownAuditRefusal, resolveMarkdown } from '@/markdown/files'
 import type { DensityKind } from '@/markdown/density'
 import {
+  type FailingCheck,
+  failingChecks,
   type GatedDensityFinding,
   type GatedReferenceShapeFinding,
-  isGating,
   referenceShapeGates,
 } from '@/markdown/gate'
 import {
@@ -68,6 +69,7 @@ import {
 } from '@/markdown/structure'
 import {
   intro,
+  logError,
   logInfo,
   logStep,
   logWarn,
@@ -145,6 +147,13 @@ export function register(program: Command): void {
         '     nothing on disk, or a density or reference shape finding sits',
         '     on a gated path',
         '  3  a shipped ban set is empty, so the run measured nothing',
+        '',
+        'Every run that measures ends on one closing line on stderr. A failing',
+        'run names each check that failed it with its finding count, and a',
+        'passing one names the sections that reported without failing. The',
+        '--json record carries the same verdict as failing, a list of check and',
+        'count, and reporting, a list of section names. A refused run and an',
+        'empty ban set carry neither.',
         '',
         'A ban hit and a dead link are each a fact and gate unconditionally.',
         'Depth weight is a judgment a reader settles, so it reports and never',
@@ -259,11 +268,7 @@ export function register(program: Command): void {
 }
 
 type GatedAddRefusal =
-  | 'canon-checkout'
-  | 'malformed-config'
-  | 'bad-prefix'
-  | 'no-git'
-  | 'findings'
+  'canon-checkout' | 'malformed-config' | 'bad-prefix' | 'no-git' | 'findings'
 
 async function runGatedAdd(
   prefix: string,
@@ -441,6 +446,19 @@ async function runAudit(
   reportCadence(reports, checkpoints)
   reportDepth(reports, checkpoints)
   reportLength(reports, checkpoints)
+
+  const failing = failingChecks({
+    bans: reports.flatMap((report) => report.bans),
+    links: reports.flatMap((report) => report.links),
+    structure: reports.map((report) => report.structure),
+    colons: reports.flatMap((report) => report.colons),
+    headingCase: reports.flatMap((report) => report.headingCase),
+    density: reports.flatMap((report) => report.density),
+    referenceShape: reports.flatMap((report) => report.referenceShape),
+  })
+  const reporting = reportingSections(reports, checkpoints, failing)
+  // An empty set measured nothing, so the run reached no verdict to close on.
+  if (empty.length === 0) reportVerdict(failing, reporting)
   outro()
 
   if (opts.json) {
@@ -484,6 +502,7 @@ async function runAudit(
           ceiling: report.ceiling,
           exempt: report.exempt,
         })),
+        ...(empty.length === 0 && { verdict: { failing, reporting } }),
       })}\n`,
     )
   }
@@ -491,17 +510,108 @@ async function runAudit(
   // An empty set would exit clean on a corpus nobody checked.
   if (empty.length > 0) return EXIT_UNUSABLE
 
-  const gating = isGating({
-    bans: reports.flatMap((report) => report.bans),
-    links: reports.flatMap((report) => report.links),
-    structure: reports.map((report) => report.structure),
-    colons: reports.flatMap((report) => report.colons),
-    headingCase: reports.flatMap((report) => report.headingCase),
-    density: reports.flatMap((report) => report.density),
-    referenceShape: reports.flatMap((report) => report.referenceShape),
-  })
+  return failing.length > 0 ? EXIT_GATE : 0
+}
 
-  return gating ? EXIT_GATE : 0
+/**
+ * A section that reports findings without failing the run, named as the JSON
+ * record names it. Cadence is left out, since it reports a distribution on
+ * every measured run rather than a finding.
+ */
+type ReportingSection =
+  | 'colons'
+  | 'headingCase'
+  | 'density'
+  | 'tables'
+  | 'referenceShape'
+  | 'bullets'
+  | 'paragraphs'
+  | 'depth'
+  | 'length'
+
+/** Frame order, which the closing line and the JSON list both follow. */
+const SECTION_LABELS: Record<ReportingSection, string> = {
+  colons: 'colons',
+  headingCase: 'heading case',
+  density: 'density',
+  tables: 'tables',
+  referenceShape: 'reference shape',
+  bullets: 'bullets',
+  paragraphs: 'paragraphs',
+  depth: 'depth',
+  length: 'length',
+}
+
+const CHECK_LABELS: Record<FailingCheck['check'], string> = {
+  bans: 'bans',
+  links: 'links',
+  density: 'density',
+  referenceShape: 'reference shape',
+}
+
+/**
+ * Each section carrying a finding that does not fail the run. A section
+ * already failing is left out, so a gated density finding beside an ungated
+ * one names density once, as failing.
+ */
+function reportingSections(
+  reports: readonly FileReport[],
+  checkpoints: Checkpoints,
+  failing: readonly FailingCheck[],
+): ReportingSection[] {
+  const fails = new Set<string>(failing.map((entry) => entry.check))
+  const any = (carries: (report: FileReport) => boolean): boolean =>
+    reports.some(carries)
+  const found: Record<ReportingSection, boolean> = {
+    colons: any((report) => report.colons.length > 0),
+    headingCase: any((report) => report.headingCase.length > 0),
+    density: any((report) => report.density.length > 0),
+    tables: any((report) => report.tables.length > 0),
+    referenceShape: any((report) => report.referenceShape.length > 0),
+    bullets: any((report) => report.structure.heavyBullets.length > 0),
+    paragraphs: any((report) => report.structure.heavyParagraphs.length > 0),
+    depth: any((report) => report.structure.longestRun > checkpoints.run),
+    length: any(
+      (report) =>
+        report.renderedLines > report.ceiling && report.exempt === null,
+    ),
+  }
+  return (Object.keys(SECTION_LABELS) as ReportingSection[]).filter(
+    (section) => found[section] && !fails.has(section),
+  )
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/**
+ * Closes the frame on the verdict, since a hook shows the last lines and a
+ * dead link read no differently from a length warning a dozen sections later.
+ */
+function reportVerdict(
+  failing: readonly FailingCheck[],
+  reporting: readonly ReportingSection[],
+): void {
+  const reported =
+    reporting.length === 0
+      ? ''
+      : `, with findings from ${joinNames(reporting.map((section) => SECTION_LABELS[section]))} that do not fail the run`
+
+  if (failing.length === 0) {
+    logInfo(
+      reporting.length === 0
+        ? 'Passed with no findings.'
+        : `Passed${reported}.`,
+    )
+    return
+  }
+
+  const failed = joinNames(
+    failing.map((entry) => `${CHECK_LABELS[entry.check]} (${entry.count})`),
+  )
+  logError(`Failed on ${failed}${reported}.`)
 }
 
 function refuse(

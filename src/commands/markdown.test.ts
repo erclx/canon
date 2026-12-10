@@ -263,6 +263,82 @@ describe('markdown audit', () => {
   })
 })
 
+describe('markdown audit closing verdict', () => {
+  const longNote = (): string =>
+    `${Array.from({ length: 151 }, (_, index) => `Line ${index + 1}.`).join('\n\n')}\n`
+
+  function lastLine(text: string): string {
+    return text.trimEnd().split('\n').at(-1) ?? ''
+  }
+
+  it('should end a failing run on a line naming each failing check with its count', async () => {
+    write('notes/long.md', longNote())
+    write(
+      'notes/links.md',
+      '# Links\n\nSee [one](gone.md) and [two](lost.md).\n',
+    )
+
+    const result = await run(['markdown', 'audit', 'notes'])
+
+    expect(result.exitCode).toBe(2)
+    expect(lastLine(result.stderr)).toBe(
+      '✗ Failed on links (2), with findings from depth and length that do not fail the run.',
+    )
+  })
+
+  it('should end a clean run on the passed line naming the sections that reported', async () => {
+    write('notes/long.md', longNote())
+
+    const result = await run(['markdown', 'audit', 'notes'])
+
+    expect(result.exitCode).toBe(0)
+    expect(lastLine(result.stderr)).toBe(
+      '✓ Passed, with findings from depth and length that do not fail the run.',
+    )
+  })
+
+  it('should end a run with no finding on a bare passed line', async () => {
+    write('notes/short.md', '# Notes\n\nShort.\n')
+
+    const result = await run(['markdown', 'audit', 'notes'])
+
+    expect(lastLine(result.stderr)).toBe('✓ Passed with no findings.')
+  })
+
+  it('should carry the failing checks and the reporting sections on the json record', async () => {
+    write('notes/long.md', longNote())
+    write('notes/links.md', '# Links\n\nSee [one](gone.md).\n')
+
+    const result = await run(['markdown', 'audit', 'notes', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      files: ['notes/links.md', 'notes/long.md'],
+      verdict: {
+        failing: [{ check: 'links', count: 1 }],
+        reporting: ['depth', 'length'],
+      },
+    })
+  })
+
+  it('should carry an empty failing list on a clean json record', async () => {
+    write('notes/short.md', '# Notes\n\nShort.\n')
+
+    const result = await run(['markdown', 'audit', 'notes', '--json'])
+
+    expect(JSON.parse(result.stdout).verdict).toEqual({
+      failing: [],
+      reporting: [],
+    })
+  })
+
+  it('should print no closing line on a refused run', async () => {
+    const result = await run(['markdown', 'audit', 'nowhere'])
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).not.toContain('Passed')
+  })
+})
+
 describe('markdown gated add', () => {
   it('should refuse a folder with a finding left and write nothing', async () => {
     write('docs/guide.md', `# Guide\n\n${LONG_PARAGRAPH}`)
