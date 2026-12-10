@@ -143,7 +143,7 @@ The final command takes the resolved set as `pr_labels` and the record's `uncove
 
 ### Final command
 
-Read `${CLAUDE_SKILL_DIR}/references/final-command.md` on reaching this step, for the one command that pushes and finds or creates the pull request over REST, and for the check binding every write to this branch's pull request.
+Read `${CLAUDE_SKILL_DIR}/references/final-command.md` on reaching this step, for the two calls, being the push alone and then the command that finds or creates the pull request over REST, and for the check binding every write to this branch's pull request.
 
 That command re-scans the live body for a session link, applies the labels through `canon labels apply`, and prints `number=`, `url=`, `head=`, `owed=`, `missingOnRemote=`, and `uncovered=`.
 
