@@ -234,6 +234,69 @@ describe('canon tasks launch effort floor', () => {
   })
 })
 
+describe('canon tasks place --group backlog', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-place-'))
+    const tasks = join(root, '.canon', 'tasks')
+    mkdirSync(tasks, { recursive: true })
+    writeFileSync(join(tasks, 'v1.0-one.md'), '# v1.0: One\n')
+    writeFileSync(
+      join(tasks, 'priority.md'),
+      '## Needs a plan\n\n| Task | Waiting on |\n| ---- | ---------- |\n| [v1.0: One](v1.0-one.md) | the gate |\n',
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  async function runPlace(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [
+        CLI,
+        'tasks',
+        'place',
+        'v1.0-one',
+        '--group',
+        'backlog',
+        '--json',
+        '--root',
+        root,
+        ...args,
+      ],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    return {
+      exitCode: result.exitCode,
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+    }
+  }
+
+  it('should report the backlog as the group, with no position in it', async () => {
+    const { exitCode, record } = await runPlace([])
+
+    expect(exitCode).toBe(0)
+    expect(record).toEqual({
+      ok: true,
+      root,
+      task: 'v1.0-one',
+      path: '.canon/tasks/backlog.md',
+      group: 'backlog',
+      from: 'Needs a plan',
+      position: null,
+      backlog: false,
+    })
+  })
+
+  it('should refuse a position flag as bad-input', async () => {
+    const { exitCode, record } = await runPlace(['--bottom'])
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
+
 describe('canon tasks plan-link --json', () => {
   let root: string
 

@@ -101,6 +101,7 @@ Write `.canon/tasks/priority.md` through the `canon tasks` verbs alone, each rea
 | Move                                        | Verb                                                       |
 | ------------------------------------------- | ---------------------------------------------------------- |
 | A backlog row onto the board, or across     | `canon tasks place <stem> --group <group> --waiting "..."` |
+| A row down to the backlog                   | `canon tasks place <stem> --group backlog`                 |
 | A planned row to `## In flight` on dispatch | `canon tasks promote <stem>`                               |
 | A row up or down inside its group           | `canon tasks move <stem> --before <stem>`                  |
 | What a row waits on, or why it sits there   | `canon tasks block <stem> "<reason>"`                      |
@@ -108,7 +109,7 @@ Write `.canon/tasks/priority.md` through the `canon tasks` verbs alone, each rea
 The points below govern writing the board through those verbs.
 
 - `place` removes the task's backlog line in the same call, so a row never sits on both surfaces or on neither
-- Demoting a row to `backlog.md` has no verb yet. Add the backlog line first, then delete the row with the file-editing tool, which errors on a non-match.
+- A demotion takes no position flag or `--waiting`, and refuses a row under `## In flight`, so withdraw that row's work first
 - Put the reason a row sits where it does in its Waiting on cell through `block`, since a row promoted with the cell left alone carries an order the next sweep cannot check
 - Run `canon tasks validate` after any move, which reports a hand edit the verbs would have refused
 

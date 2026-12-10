@@ -80,9 +80,9 @@ Never promote an item the record lists as `pendingPick`, since its answer waits 
 A task file with no row is a dropped task, so name its surface in the same pass that creates it. The test is in `${CLAUDE_SKILL_DIR}/references/backlog.md`, and the board shape in `${CLAUDE_SKILL_DIR}/references/board.md` beside it.
 
 - A task plausibly planned within the next few waves takes a row under `## Needs a plan` in `.canon/tasks/priority.md`, through `canon tasks place <stem> --group needs-a-plan --waiting "<reason>"`.
-- Any other task takes a line in `.canon/tasks/backlog.md`, which is unordered.
+- Any other task takes a line in `.canon/tasks/backlog.md`, which is unordered, through `canon tasks place <stem> --group backlog`.
 
-Position the row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason.
+Position a board row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason.
 
 ### Check for a live orchestrator
 
