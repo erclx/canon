@@ -46,6 +46,8 @@ The config's `exclude-paths` keeps a commit out of the version and changelog whe
 
 - Exclude `canon` and `.claude`, the record folders every canon project carries.
 - Add the folder the project serves its site from to `exclude-paths`, since the seed cannot know it.
+- Add the folders tests and scripts live in, such as `e2e`, `tests`, and `scripts`, so a commit touching only them cuts no release.
+- Keep `.github` out of the list, since a workflow fix can change what a user downloads.
 - Add the `exclude-paths` lines by hand in a project seeded before them, since sync never rewrites a seed.
 
 ## Release workflow
