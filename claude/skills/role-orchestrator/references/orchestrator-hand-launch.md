@@ -44,7 +44,7 @@ Queue a plan-and-build launch from `orchestrator-plan-build-launch.md` as a work
 
 ### The shape the verb writes
 
-An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries a `Model:` line, an `Effort:` line, and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`. An empty queue reads `No prompts waiting.` and carries no lead line.
+An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries `Model:`, `Effort:`, and `Name:` lines and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`. An empty queue reads `No prompts waiting.` and carries no lead line.
 
 ````markdown
 # Dispatch prompts
@@ -57,6 +57,7 @@ Merge order: <label-a> first, then <label-b>.
 
 Model: opus
 Effort: high
+Name: worker-<project>-<slug>
 
 ```text
 /canon:auto-ship .canon/plans/feature-<slug>.md
@@ -64,6 +65,15 @@ Controller: <sessionId>
 <branch-a> edits the section of <file> this plan leaves alone. Rebase over it when told.
 ```
 ````
+
+### The session name
+
+The `Name:` line is the name the background form passes to `-n` for the same row, so a hand-launched session reads in `claude agents` the way a background one does.
+
+- The operator starts the session with `claude -n "<name>"`, or runs `/rename <name>` in a session already open
+- Never add the rename to the fence, since a pasted prompt runs as one message and a `/rename` line after the command never runs
+- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, and a reviewer its pull request number
+- A row an older binary queued carries no `Name:` line and still reads as valid
 
 ## Record a launch
 
