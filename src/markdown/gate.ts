@@ -62,11 +62,9 @@ export interface FailingCheck {
 }
 
 /**
- * Each check that fails the run, with its gating finding count. A banned
- * character, a dead relative link, a density finding on a gated path, and a
- * reference shape finding on one are facts, and the standards decide what
- * counts as banned. The exit and the closing line both read this list, so they
- * cannot disagree about which checks gate.
+ * Each check that fails the run, with its gating finding count. The exit and
+ * the closing line both read this list, so they cannot disagree about which
+ * checks gate.
  */
 export function failingChecks({
   bans,
