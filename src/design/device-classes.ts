@@ -1,4 +1,4 @@
-import { readAppTable } from '@/config/app'
+import { type AppTableRead, readAppTable } from '@/config/app'
 
 /**
  * The device classes a project can declare, in reader order. The design-record standard states the config grammar,
@@ -72,7 +72,11 @@ class ConfigRefusal extends Error {
  * it belong to other readers. The shipped harness carries its own copy of this grammar.
  */
 export function readDeviceConfig(root: string): DeviceConfigRead {
-  const read = readAppTable(root, 'device-classes')
+  return deviceConfigOf(readAppTable(root, 'device-classes'))
+}
+
+/** `readDeviceConfig` over a table already read, such as one from a pull request head. */
+export function deviceConfigOf(read: AppTableRead): DeviceConfigRead {
   if (read.kind === 'absent') return { ok: true, config: NO_CONFIG }
   if (read.kind === 'unparsable') {
     return refuse(read.source, 'unreadable-config', '', read.detail)
