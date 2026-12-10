@@ -331,7 +331,9 @@ export function register(program: Command): void {
 
   claude
     .command('setup')
-    .description('One-shot user-level config (statusline, permissions)')
+    .description(
+      'One-shot user-level config (statusline, permissions, skill listing budget)',
+    )
     .argument('[dest]', 'User config directory', join(homedir(), '.claude'))
     .helpOption('-h, --help', 'Show this help message')
     .action(async (dest: string) => {

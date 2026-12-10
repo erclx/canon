@@ -53,7 +53,7 @@ A project installed before the board became a folder still holds `.claude/TASKS.
 | `canon claude sync`  | Reconciles `.gitignore` against the manifest. Reports seeded file status. |
 | `canon claude setup` | Installs user-level config to `~/.claude/` once per machine               |
 
-`canon claude setup` writes the statusline and the permissions allow and deny lists, and removes the empty attribution pair an earlier setup wrote.
+`canon claude setup` writes the statusline, the permissions allow and deny lists, and the skill listing budget, and removes the empty attribution pair an earlier setup wrote.
 
 ## CLAUDE.md
 
@@ -121,5 +121,6 @@ That log also names each plan's owner, the session on the last `pass` line for i
 ## User settings
 
 - `canon claude setup` installs `tooling/claude/user/settings.template.json` once per machine
+- It raises `skillListingBudgetFraction` to `0.02` so skill descriptions stay in the listing, and keeps a higher value
 - It allows `Bash(bun run *)` under `permissions.allow`
 - Its `permissions.deny` holds `Read(**/.env)` and `Read(**/.env.*)`, blocking accidental secret exposure across any project
