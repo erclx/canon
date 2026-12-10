@@ -74,13 +74,15 @@ The verb ships with the CLI and this body with the plugin, so an older binary me
 
 ### Watching CI
 
-Run `canon pr checks <number> --json` once in the foreground. When no record comes back at all, the CLI predates the verb, so read `${CLAUDE_SKILL_DIR}/references/ci-watch.md` for the fallback watch. Otherwise start this loop through the Bash tool with `run_in_background` and a 65-minute timeout:
+Run `canon pr checks <number> --required --json` once in the foreground. When no record comes back at all, the CLI predates the verb or its `--required` flag, so read `${CLAUDE_SKILL_DIR}/references/ci-watch.md` for the fallback watch. Otherwise start this loop through the Bash tool with `run_in_background` and a 65-minute timeout:
 
 ```bash
-SECONDS=0; gap=30000; until canon pr checks <number> --json | jq -e '.conflicted == true or (.state | IN("passing", "failing")) or (.reason | IN("no-remote-branch", "ambiguous-pull", "no-branch", "rate-limited"))' >/dev/null; do if [ "$SECONDS" -ge 3600 ]; then echo "CI watch limit reached after 60 minutes"; break; fi; sleep "$(printf '%d.%03d' $((gap/1000)) $((gap%1000)))"; gap=$((gap*3/2)); [ "$gap" -gt 120000 ] && gap=120000; done; canon pr checks <number> --json
+SECONDS=0; gap=30000; until canon pr checks <number> --required --json | jq -e '.conflicted == true or (.state | IN("passing", "failing")) or (.reason | IN("no-remote-branch", "ambiguous-pull", "no-branch", "rate-limited"))' >/dev/null; do if [ "$SECONDS" -ge 3600 ]; then echo "CI watch limit reached after 60 minutes"; break; fi; sleep "$(printf '%d.%03d' $((gap/1000)) $((gap%1000)))"; gap=$((gap*3/2)); [ "$gap" -gt 120000 ] && gap=120000; done; canon pr checks <number> --required --json
 ```
 
 The loop exits on a terminal state, a conflict, a spent quota, or one of the three permanent refusals, and polls through anything else. One failed GitHub call such as `gh-failed` never ends the watch while CI runs.
+
+`--required` reads `state` over the base branch's required checks, the set `canon pr lift` gates on, so a slow job the rules leave out does not hold the watch. The record names those jobs under `running` and `advisory`, and reads `gating: every` when no rule set could be read or it requires nothing, which gates on every check as before.
 
 The gap between reads starts at 30 seconds and grows by half each read up to 120, the schedule `canon pr lift` and `canon pr review-state` wait on. A green run is noticed at most about two minutes late, and a wave of watchers on one token spends a fraction of the calls a fixed gap does.
 
@@ -133,4 +135,12 @@ Output one line:
 ✅ Shipped
 ```
 
-Emit nothing here when a wrapping caller states it closes on its own block. `auto-ship` is that caller and its block opens on a line naming the draft state, so emitting both reports one run twice. A caller that states no such thing gets this block, which is every direct invocation.
+When the passing record's `running` or `advisory` list names a check, add a second line, since nothing else reports a check the watch stopped waiting on:
+
+```plaintext
+⚠️ Not required, still running: <running names>. Failed: <advisory names>
+```
+
+Drop whichever half lists nothing.
+
+Emit nothing here when a wrapping caller states it closes on its own block, which then carries the second line itself. `auto-ship` is that caller and its block opens on a line naming the draft state, so emitting both reports one run twice. A caller that states no such thing gets this block, which is every direct invocation.
