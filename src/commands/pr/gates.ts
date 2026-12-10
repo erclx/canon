@@ -330,6 +330,7 @@ export async function readChecksGate(
       ...(reading.advisory !== undefined && { advisory: reading.advisory }),
       ...(running !== undefined && { running }),
       ...(stalled.length > 0 && { stalled }),
+      ...(reading.failed !== undefined && { failed: reading.failed }),
     }
   } catch {
     return undefined

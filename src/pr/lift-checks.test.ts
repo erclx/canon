@@ -144,3 +144,57 @@ describe('lift over non-required checks', () => {
     })
   })
 })
+
+// The record names which gating check failed, so a reader need not find it by hand.
+describe('lift naming the failing checks', () => {
+  const STATIC_URL = 'https://github.com/o/r/actions/runs/1/job/11'
+  const MAC_URL = 'https://github.com/o/r/actions/runs/1/job/12'
+
+  it('should carry each failing check on the ci gate of a ci-failing refusal', async () => {
+    const failed = [
+      { name: '🛡️ Static Checks', conclusion: 'failure', url: STATIC_URL },
+    ]
+    const { api } = makeApi({
+      checks: [{ state: 'failing', isConflicted: false, failed }],
+    })
+
+    const record = await lift(api, { isCheck: false, waitSeconds: 60 })
+
+    expect(record.reason).toBe('ci-failing')
+    expect(record.gates.find((gate) => gate.gate === 'ci')).toEqual({
+      gate: 'ci',
+      isOk: false,
+      reason: 'ci-failing',
+      failed,
+    })
+  })
+
+  it('should carry cancelled conclusions on an all-cancelled tip under --check', async () => {
+    const failed = [
+      { name: '🍎 macOS Unit Tests', conclusion: 'cancelled', url: MAC_URL },
+      { name: '🛡️ Static Checks', conclusion: 'cancelled', url: STATIC_URL },
+    ]
+    const { api } = makeApi({
+      checks: [{ state: 'failing', isConflicted: false, failed }],
+    })
+
+    const record = await lift(api, { isCheck: true, waitSeconds: 60 })
+
+    expect(record.reason).toBe('ci-failing')
+    expect(record.gates.find((gate) => gate.gate === 'ci')?.failed).toEqual(
+      failed,
+    )
+  })
+
+  it('should carry no failed field on a ci gate whose reading named none', async () => {
+    const { api } = makeApi({
+      checks: [{ state: 'failing', isConflicted: false }],
+    })
+
+    const record = await lift(api, { isCheck: false, waitSeconds: 60 })
+
+    expect(record.gates.find((gate) => gate.gate === 'ci')).not.toHaveProperty(
+      'failed',
+    )
+  })
+})

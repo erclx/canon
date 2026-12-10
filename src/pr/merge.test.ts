@@ -564,6 +564,23 @@ describe('merge reading the base standing', () => {
     expect(standings).toEqual([])
   })
 
+  it('should name each failing check on a ci-failing refusal', async () => {
+    const failed = [
+      {
+        name: '🛡️ Static Checks',
+        conclusion: 'cancelled',
+        url: 'https://github.com/o/r/actions/runs/1/job/11',
+      },
+    ]
+    const { api } = harness({
+      checks: { state: 'failing', isConflicted: false, failed },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ reason: 'ci-failing', failed })
+  })
+
   it('should read a release pull request fresh against its base and merge it', async () => {
     const { api, standings } = harness({
       pull: {
