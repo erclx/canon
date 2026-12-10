@@ -301,9 +301,51 @@ describe('readUiCarry', () => {
       })
     })
 
-    it('should name every changed path on a branch commit beside the merge', async () => {
+    it('should name only the branch own paths on a branch commit beside the merge', async () => {
       const carry = await readUiCarry(
-        reads(MERGED, { differingPaths: [], ownPaths: [] }, [TIP]),
+        reads(
+          { isAncestor: true, paths: [...MERGED.paths, 'src/own.ts'] },
+          { differingPaths: ['src/own.ts'], ownPaths: ['src/own.ts'] },
+          [TIP],
+        ),
+        DRIVEN,
+        TIP,
+      )
+
+      expect(carry).toEqual({ kind: 'moved', drivenPaths: ['src/own.ts'] })
+    })
+
+    it('should name a path both sides wrote on a branch commit beside the merge', async () => {
+      const carry = await readUiCarry(
+        reads(
+          MERGED,
+          { differingPaths: ['src/App.tsx'], ownPaths: ['src/App.tsx'] },
+          [TIP],
+        ),
+        DRIVEN,
+        TIP,
+      )
+
+      expect(carry).toEqual({ kind: 'moved', drivenPaths: ['src/App.tsx'] })
+    })
+
+    it('should carry a merge whose branch commit beside it moved only inert paths', async () => {
+      const carry = await readUiCarry(
+        reads(
+          { isAncestor: true, paths: [...MERGED.paths, 'docs/guide.md'] },
+          { differingPaths: ['docs/guide.md'], ownPaths: ['docs/guide.md'] },
+          [TIP],
+        ),
+        DRIVEN,
+        TIP,
+      )
+
+      expect(carry).toMatchObject({ kind: 'carried', carriedAcross: 'merge' })
+    })
+
+    it('should name every changed path when the commits of a merge could not be listed', async () => {
+      const carry = await readUiCarry(
+        reads(MERGED, { differingPaths: [], ownPaths: [] }),
         DRIVEN,
         TIP,
       )
@@ -311,9 +353,9 @@ describe('readUiCarry', () => {
       expect(carry).toEqual({ kind: 'moved', drivenPaths: MERGED.paths })
     })
 
-    it('should name every changed path when the commits of a merge could not be listed', async () => {
+    it('should name every changed path on a branch commit when the branch diff could not be read', async () => {
       const carry = await readUiCarry(
-        reads(MERGED, { differingPaths: [], ownPaths: [] }),
+        reads(MERGED, undefined, [TIP]),
         DRIVEN,
         TIP,
       )

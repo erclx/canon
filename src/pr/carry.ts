@@ -192,9 +192,9 @@ export async function readUiCarry(
 }
 
 /**
- * Narrows a push's driven paths to the branch's own across merges of the base.
- * A path both sides wrote stays driven, since a clean merge can still change
- * what it draws. Any commit of the branch's own keeps the whole list.
+ * Narrows a push's driven paths to the branch's own plus paths both sides wrote,
+ * which a clean merge can still redraw. An unreadable commit list, or branch
+ * diff beside a branch commit, keeps the whole list, as on a plain push.
  */
 async function readUiMergeCarry(
   reads: MergeReads,
@@ -204,10 +204,12 @@ async function readUiMergeCarry(
   moves: (path: string) => boolean = (path) => !isInert(path),
 ): Promise<UiCarry> {
   const unmerged = await reads.readUnmerged(from, to)
-  if (unmerged === undefined || unmerged.length > 0) return pushed
+  if (unmerged === undefined) return pushed
 
   const read = await reads.readRebased(from, to)
-  if (read === undefined) return { kind: 'behind' }
+  if (read === undefined) {
+    return unmerged.length > 0 ? pushed : { kind: 'behind' }
+  }
 
   const bothWrote = pushed.drivenPaths.filter((path) =>
     read.ownPaths.includes(path),
