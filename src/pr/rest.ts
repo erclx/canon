@@ -123,21 +123,3 @@ export function commentRowOf(comment: RestComment): {
     body: comment.body ?? '',
   }
 }
-
-/**
- * Parses the output of `gh api --paginate --jq '.[] | @json'`, one compact
- * object per line, since a reshaping filter makes `--paginate` emit one value per
- * page. A line that does not parse refuses the listing, since a missing review misleads.
- */
-export function parseJsonLines<T>(stdout: string): T[] | undefined {
-  const rows: T[] = []
-  for (const line of stdout.split('\n')) {
-    if (line.trim() === '') continue
-    try {
-      rows.push(JSON.parse(line) as T)
-    } catch {
-      return undefined
-    }
-  }
-  return rows
-}
