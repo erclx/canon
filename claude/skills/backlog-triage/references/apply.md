@@ -36,6 +36,8 @@ A promote's cell ranks it against the row it lands under, so a run of promotes v
 
 - The first promote names the group's bottom row, and each later one names the promote before it
 - Into an empty group the cell reads `<what cleared>, leads the group`
+- Before the first promote, rank a bottom row that carries no rank clause or ends in `Last` through `canon tasks block <stem> "<its first clause>, <rank>" --json`
+- That rank reads `leads the group` when the row stands alone, and `sits under <stem of the row above it>` otherwise
 
 ### Archive and missing files
 
