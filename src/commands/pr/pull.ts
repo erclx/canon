@@ -14,6 +14,14 @@ import {
   type RestReview,
   selectBranchPull,
 } from '@/pr/rest'
+import {
+  conditionalRead,
+  etagStoreDir,
+  type GhRun,
+  pruneStored,
+  storableRead,
+  storeKey,
+} from '@/pr/etag-store'
 import { type RateLimit, rateLimitOf } from '@/pr/rate-limit'
 import { logStep, logWarn, outro } from '@/cli/ui'
 
@@ -128,21 +136,128 @@ type GhRead =
   | { readonly kind: 'read'; readonly stdout: string }
   | { readonly kind: 'failed'; readonly stderr: string }
 
-/** One `gh` call, keeping stderr on failure so a caller can tell a 404 from a failed read. */
+/**
+ * How long one process reuses an identical read without asking GitHub again,
+ * well under the first gap a wait sleeps, so a polling verb never reads its
+ * own earlier answer on the next round.
+ */
+export const GH_MEMO_MS = 5_000
+
+const memo = new Map<
+  string,
+  { readonly at: number; readonly read: Promise<GhRead> }
+>()
+
+/** A flag that sends a body, which makes the call a write whatever its method. */
+const BODY_FLAGS: ReadonlySet<string> = new Set([
+  '-f',
+  '--raw-field',
+  '-F',
+  '--field',
+  '--input',
+])
+
+/** Whether the call is a `gh api` GET whose answer one process may reuse. */
+function isMemoRead(args: readonly string[]): boolean {
+  if (args[0] !== 'api') return false
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i]
+    if (BODY_FLAGS.has(arg)) return false
+    if ((arg === '-X' || arg === '--method') && args[i + 1] !== 'GET') {
+      return false
+    }
+    if (/^\/?rate_limit\b/.test(arg)) return false
+  }
+  return true
+}
+
+/**
+ * One `gh` call, keeping stderr on failure so a caller can tell a 404 from a
+ * failed read. An identical GET within `GH_MEMO_MS` reuses the first answer,
+ * and any other call drops every reused answer, since a write can change what
+ * the next read returns.
+ */
 async function ghRead(cwd: string, args: readonly string[]): Promise<GhRead> {
-  try {
-    const result = await execa('gh', [...args], {
-      cwd,
-      timeout: GH_TIMEOUT_MS,
+  if (!isMemoRead(args)) {
+    memo.clear()
+    return ghPlain(cwd, args)
+  }
+  const key = JSON.stringify([cwd, args])
+  const now = Date.now()
+  const held = memo.get(key)
+  if (held !== undefined && now - held.at < GH_MEMO_MS) return held.read
+
+  const read = ghFresh(cwd, args)
+  const entry = { at: now, read }
+  memo.set(key, entry)
+  const settled = await read
+  if (settled.kind === 'failed' && memo.get(key) === entry) memo.delete(key)
+  return settled
+}
+
+/** A GET the etag store can serve goes as a conditional read, and any other as a plain call. */
+async function ghFresh(cwd: string, args: readonly string[]): Promise<GhRead> {
+  const storable = storableRead(args)
+  if (storable === undefined || process.env.CANON_GH_ETAGS === 'off') {
+    return ghPlain(cwd, args)
+  }
+
+  const dir = etagStoreDir()
+  pruned ??= pruneStored(dir, Date.now())
+  const [repo] = await Promise.all([repoOf(cwd, storable.path), pruned])
+  const key = storeKey({ host: process.env.GH_HOST ?? '', repo, ...storable })
+  const outcome = await conditionalRead(dir, key, args, (call) =>
+    runGh(cwd, call),
+  )
+  if (outcome.kind === 'read') return { kind: 'read', stdout: outcome.stdout }
+  if (outcome.kind === 'unread') return ghPlain(cwd, args)
+  await noteRateLimit(cwd, outcome.stderr)
+  return { kind: 'failed', stderr: outcome.stderr }
+}
+
+/** Pruned once a process, on its first stored read. */
+let pruned: Promise<void> | undefined
+
+/** The repository `{owner}/{repo}` names, read once per folder, so one path in two repositories keys apart. */
+const repos = new Map<string, Promise<string>>()
+
+function repoOf(cwd: string, path: string): Promise<string> {
+  if (!/\{owner\}|\{repo\}/.test(path)) return Promise.resolve('')
+  if (process.env.GH_REPO) return Promise.resolve(process.env.GH_REPO)
+  let repo = repos.get(cwd)
+  if (repo === undefined) {
+    repo = execa('git', ['-C', cwd, 'remote', 'get-url', 'origin'], {
       env: gitEnv(),
       extendEnv: false,
-    })
-    return { kind: 'read', stdout: result.stdout }
-  } catch (error) {
-    const stderr = String((error as { stderr?: unknown }).stderr ?? '')
-    await noteRateLimit(cwd, stderr)
-    return { kind: 'failed', stderr }
+    }).then(
+      (result) => result.stdout.trim(),
+      () => cwd,
+    )
+    repos.set(cwd, repo)
   }
+  return repo
+}
+
+async function runGh(cwd: string, args: readonly string[]): Promise<GhRun> {
+  const result = await execa('gh', [...args], {
+    cwd,
+    timeout: GH_TIMEOUT_MS,
+    env: gitEnv(),
+    extendEnv: false,
+    reject: false,
+  })
+  return {
+    stdout: String(result.stdout ?? ''),
+    stderr: String(result.stderr ?? ''),
+    exitCode: result.failed && result.exitCode === 0 ? 1 : result.exitCode,
+  }
+}
+
+async function ghPlain(cwd: string, args: readonly string[]): Promise<GhRead> {
+  const result = await runGh(cwd, args)
+  if (result.exitCode === 0) return { kind: 'read', stdout: result.stdout }
+  await noteRateLimit(cwd, result.stderr)
+  return { kind: 'failed', stderr: result.stderr }
 }
 
 /** Process-wide, since one spent quota refuses every later call until its reset. */

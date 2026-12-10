@@ -12,6 +12,12 @@ const STATE = mkdtempSync(join(tmpdir(), 'canon-test-state-'))
 
 process.env.CANON_STATE_DIR = STATE
 
+/**
+ * Sends every gh read plain, since the fake gh a spawn test puts on the path
+ * prints no headers, and a stored read would land in the runner's own cache.
+ */
+process.env.CANON_GH_ETAGS = 'off'
+
 afterAll(() => {
   rmSync(STATE, { recursive: true, force: true })
 })
