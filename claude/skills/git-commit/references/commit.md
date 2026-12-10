@@ -30,17 +30,19 @@ Does not govern:
 
 | Type       | Use                                         |
 | ---------- | ------------------------------------------- |
-| `feat`     | new feature or capability                   |
-| `fix`      | bug fix                                     |
+| `feat`     | new capability in changes users receive     |
+| `fix`      | bug fix in changes users receive            |
 | `refactor` | structural changes (not a fix or feature)   |
 | `docs`     | documentation only (README)                 |
 | `chore`    | maintenance tasks (deps, tooling, configs)  |
-| `perf`     | performance improvements                    |
+| `perf`     | faster or lighter changes users receive     |
 | `test`     | add or modify tests                         |
 | `style`    | code formatting (whitespace, semicolons)    |
 | `build`    | build system changes (webpack, npm scripts) |
 | `ci`       | CI/CD pipeline changes (GitHub Actions)     |
 | `revert`   | revert a previous commit                    |
+
+`feat`, `fix`, and `perf` cut a release under release-please, so they mark changes users receive. Type tooling, CI, tests, and evidence capture as `ci`, `test`, `build`, or `chore`, even when the change adds a capability.
 
 ## Scope vocabulary
 
@@ -54,7 +56,7 @@ A scope names a component, never a file or the type again.
 
 - Do not use specific filenames as scopes
 - Do not use a scope that duplicates the type
-- Write scopes for release readability. They surface in `changelogithub` release notes.
+- Write scopes for release readability. They surface in the release-please changelog.
 
 ## Subject
 

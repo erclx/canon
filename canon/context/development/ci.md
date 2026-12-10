@@ -75,13 +75,13 @@ Runs weekly and on dispatch, one matrix job per scaffoldable stack through `cano
 
 ### `src/labels/`
 
-`phase-label-gate.yml` runs `canon labels scan` on the event payload, since no gate stage sees a pull request body or a posted review. It needs `edited` on its trigger, so it sits outside `verify.yml`. It never passes `--closes`, needing a task board, or `--plan`, reading a gitignored plan. Body density fails the exit, and post density does not.
+`phase-label-gate.yml` runs `canon labels scan` on the event payload, since no gate stage sees a pull request body or a posted review. It needs `edited` on its trigger, so it sits outside `verify.yml`. It never passes `--closes` or `--plan`, which read the gitignored board and plan. Body density fails the exit, and post density does not.
 
 - It also triggers on `pull_request_review` and reads `review.body`, and its `if:` checks the base ref because that event carries no `branches` filter
 - A release-please pull request is told apart by both the `release-please--branches--main` head prefix and the `chore(main): release ` title prefix
 - The scan drops fenced blocks and blanks inline spans, but leaves link destinations, since a release body keeps its semver in a compare link
 - `VERSION_SPAN` in `src/labels/phase.ts` reads a span holding only a version as a hit, so an author quoting a label alone in a span is still caught
-- The seeded copy under `tooling/base/configs/.github/workflows/` runs `bunx -y @erclx/canon labels scan` with no install step, since a `python` target has no lockfile
+- The seeded copy runs `bunx -y @erclx/canon labels scan` with no install step for a lockless target, and both fetch history on `pull_request` for the release-type merge base
 
 ### `scripts/ci/install-playwright-deps.sh`
 

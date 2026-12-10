@@ -23,6 +23,7 @@ import {
   pendingMeasurements,
 } from '@/labels/measurement'
 import { isReleasePullRequest, scanPhaseLabels } from '@/labels/phase'
+import { readReleaseType, type ReleaseTypeSkip } from '@/labels/release-type'
 import { checkSections } from '@/labels/sections'
 import { colorFor, driftedLabels, missingLabels } from '@/labels/sync'
 import { BAN_SETS } from '@/markdown/bans'
@@ -67,6 +68,20 @@ const TITLE_FORMAT_MESSAGES: Record<TitleFormatIssue, string> = {
   'casing-scope': 'the scope is not lowercase',
   'casing-subject': 'the first word of the subject is not lowercase',
   length: 'is over 72 characters',
+}
+
+/** Why the scan read no type against the changed files, each a missing input. */
+const RELEASE_TYPE_SKIPS: Record<ReleaseTypeSkip, string> = {
+  'no-title': 'the scan carries no title, so there is no type to read',
+  release: 'a release-please pull request carries its own fixed type',
+  'no-pull-request':
+    'no --head or --event names the pull request, so its changed files are unread',
+  'other-branch':
+    'the checkout is not on the --head branch, so its changed files are not the pull request',
+  'no-base':
+    'no trunk resolves from this checkout, so the changed files are unread',
+  'unreadable-changes':
+    'git could not list what this branch changed, so the set is unknown',
 }
 
 /** What a reader does about each way the audit produced no reading. */
@@ -361,6 +376,13 @@ export function register(program: Command): void {
         'Without the flag the check does not run, so the pull request job and a',
         'followup keep their behavior. A keyword in a code span or a fence is',
         'not read, as GitHub does not read it.',
+        '',
+        'When --head or --event names the pull request, it warns on a feat, fix,',
+        'perf, or breaking title whose changed files, read off the checkout against',
+        'the trunk, all sit in e2e/, test/, tests/, scripts/, a *.test.* file, or',
+        "release-please-config.json's exclude-paths, since that release ships",
+        'nothing users receive. Reported under `releaseType`, it never moves the',
+        'exit, and a checkout off the --head branch or with no trunk is skipped.',
         '',
         'Exit codes:',
         '  0  none of the ten found',
@@ -1121,6 +1143,35 @@ async function runScan(opts: ScanOptions): Promise<number> {
     }
   }
 
+  // A warning alone, so it never moves the exit below.
+  const releaseType = await readReleaseType(process.cwd(), {
+    title: resolved.source === 'review' ? '' : resolved.title,
+    namesPullRequest: opts.event !== undefined || opts.head !== undefined,
+    headFlag: opts.head,
+    isRelease: result.cutsRelease,
+  })
+
+  logStep(
+    !releaseType.checked
+      ? 'Release type not checked'
+      : releaseType.warned
+        ? 'Release type warning'
+        : 'Clean',
+  )
+  if (!releaseType.checked) {
+    logInfo(RELEASE_TYPE_SKIPS[releaseType.skipped])
+  } else if (releaseType.warned) {
+    logWarn(
+      `${releaseType.type} cuts a release, but every changed file sits in a dev folder or under the release config's exclude-paths, so users receive nothing. Retype the title as ci, test, build, or chore unless the change ships.`,
+    )
+  } else {
+    logInfo(
+      releaseType.bumping
+        ? 'the release this type cuts carries a file users receive'
+        : 'the type cuts no release',
+    )
+  }
+
   outro()
 
   if (emitJson) {
@@ -1138,6 +1189,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
         bannedCharacters,
         missingClosures: closing.missing,
         strayClosures: closing.stray,
+        releaseType,
       })}\n`,
     )
   }

@@ -24,6 +24,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The release-type warning diffs a pull request against the trunk's merge base,
+          # and a review carries no title, so only pull_request pays for history
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: blob:none
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
