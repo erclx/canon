@@ -321,6 +321,14 @@ describe('the tests stage command', () => {
       expect(argv).toContain('src/commands/pr/rest.test.ts')
     })
 
+    it('should widen on the gh proxy fake only the pr fixture loads', () => {
+      const argv =
+        testsCheck().changedArgv?.(['src/commands/fixtures/gh-proxy.sh']) ?? []
+
+      expect(argv).toContain('src/commands/pr/rest.test.ts')
+      expect(argv).toEqual(expect.arrayContaining(groupTests()))
+    })
+
     it('should hand no end-to-end file to the widened run', () => {
       const argv = testsCheck().changedArgv?.(['src/pr/carry.ts']) ?? []
       const files = argv.slice(argv.indexOf('**/*.e2e.test.ts') + 1)

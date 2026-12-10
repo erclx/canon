@@ -162,12 +162,12 @@ export const FULL_SUITE_TRIGGERS =
   /^vitest\.(e2e\.)?(config|setup|global-setup)\.ts$|^tsconfig\.json$|^package\.json$/
 
 /**
- * Folders whose suites spawn `src/cli.ts` rather than import the code under
- * test, so `vitest related` never selects them. A changed path under any
- * prefix of a group runs every test the group holds.
+ * Folders whose suites spawn `src/cli.ts`, plus a fake only they load, so
+ * `vitest related` never selects them. A changed path under any prefix of a
+ * group runs every test the group holds.
  */
 const SUITE_GROUPS: readonly (readonly string[])[] = [
-  ['src/pr/', 'src/commands/pr/'],
+  ['src/pr/', 'src/commands/pr/', 'src/commands/fixtures/gh-proxy.sh'],
 ]
 
 const testSources = new Map<string, ReadonlyMap<string, string>>()

@@ -47,7 +47,7 @@ Owns the stage table in `stages.ts`, the scoping and run loop in `sequencer.ts`,
 | Tests stage | Behavior                                                                                                   |
 | ----------- | ---------------------------------------------------------------------------------------------------------- |
 | Scoped run  | `vitest related` takes changed `.ts` files plus the tests `corpus-readers.ts` finds reading a changed file |
-| Pr suites   | They spawn the CLI, so a change under `src/pr/` or `src/commands/pr/` runs every test in both folders      |
+| Pr suites   | They spawn the CLI, so a change under either pr folder or to `gh-proxy.sh` runs every test in both         |
 | Full run    | A test config or `package.json` runs every suite. Both modes skip the e2e suites                           |
 | No gh auth  | `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty folder, as on CI's runner     |
 
