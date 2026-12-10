@@ -19,9 +19,9 @@ The plugin root, the directory the marketplace entry sources. Everything under i
 
 - `.claude-plugin/plugin.json` is the manifest. Its `name` is `canon`, which namespaces each invocation as `/canon:<skill>`, and `release-please` writes its `version`.
 - The root holds no symlink, since an installer copies what sits behind one into every cache. The Plugin boundary measure in `src/gate/boundaries.ts` fails on any file resolving under `internal/`.
-- A script under a skill imports `node:` builtins only, because a cached plugin root carries no `node_modules`, and reads its base branch from `origin/HEAD`
+- The plugin ships no TypeScript, since the poll and watch run as `canon pr poll` and `canon sessions watch`. `tsconfig.json` includes nothing under `claude/`.
+- The shell stages glob `claude` for `.sh` files alone
 - The poll routes on what `canon pr review-state` reads off a review's first line, `## Review` or `## UI review` and a `closed` form of each, so renaming one in a review skill silently stops routing
-- `tsconfig.json` reaches `claude/skills/*/scripts/**/*.ts` through its own `include` entry, and the shell stages glob `claude` for `.sh` files alone
 
 ### `claude/hooks/`
 
@@ -38,7 +38,6 @@ Owns the plugin skills, one flat kebab-case folder each with a `SKILL.md`. Disco
 
 - `REQUIREMENT.md` beside `SKILL.md` holds the skill's gap statement. A body change tests against it, and a `## Must` line moves in the same change as the body line implementing it.
 - `references/` holds each artifact's shape reference, cited by a sibling as `${CLAUDE_SKILL_DIR}/../<owner>/references/<name>.md`, and a path resolving only here fails the Skill paths stage
-- `role-orchestrator/scripts/` holds `watch.ts` and its `repo.ts`, the plugin's only TypeScript, run in a target by that machine's `bun` and `gh`
 - A new skill needs `metadata.family` and a routing case in `src/claude/cases/`, per the Sync checklist in `.claude/skills/internal-claude/SKILL.md`
 - A body writing shared scratch at the main worktree root names its route per `claude/skills/session-worktree/references/main-root-writes.md`, since `Edit` and `Write` refuse it from a linked worktree
 

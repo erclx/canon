@@ -107,11 +107,12 @@ Holds `canon pr poll`, which reads GitHub through the `canon pr` readers in proc
 - `STALE` and `OVERLAP` read the base from the pull request's diff against `git merge-base`, and `OVERLAP` merges only pairs sharing a written path
 - `canon pr poll --check <number>` rereads base and head without writing, since the draft lift cannot trust a baseline as old as the last run
 
-### `claude/skills/role-orchestrator/scripts/`
+### `src/sessions/watch.ts`
 
-Holds `watch.ts` and the `repo.ts` it reads through, which reach GitHub through `canon pr list` and `canon pr thread`.
+Holds `canon sessions watch`, which reads the open pull requests, the roster, and the dispatch queue in process every `INTERVAL_S` seconds and writes nothing.
 
-- `watch.ts` reads pull requests, the roster, and the dispatch queue every 60 seconds, firing `WORKER-STOPPED` past `STALL_THRESHOLD_S` and `LAUNCHED` on a queued worker branch
+- It fires `WORKER-STOPPED` past `STALL_THRESHOLD_S` and `LAUNCHED` on a queued worker branch, and a failed read keeps the last good baseline rather than ending the loop
+- `pass` is pure and `runWatch` takes its reads and sleep as arguments, so `src/sessions/watch.test.ts` drives both without a clock or a network
 
 ### Other folders
 
