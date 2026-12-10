@@ -1,7 +1,14 @@
 // Reports worker, pull request, and hand-launch transitions as they happen,
 // reading only. A crashed worker vanishes from the roster, which a watch on
 // pull requests alone misses. A failed read never ends the hours-long loop.
-import { baseBranch, baseRef, gitPath, mainRoot, run } from './repo'
+import {
+  baseBranch,
+  baseRef,
+  gitPath,
+  mainRoot,
+  readOpenPulls,
+  run,
+} from './repo'
 
 // Seconds between passes. A pass costs two cheap reads and the transitions it
 // watches take minutes, so the number trades staleness against little. Raise it
@@ -213,7 +220,23 @@ export const pass = (
   }
 }
 
-const readPulls = (): Read<string[]> => {
+/**
+ * The open list through `canon pr list`, falling back to a direct `gh` read only
+ * when the installed binary predates the verb, since an abort there would
+ * silence every pass on a plugin updated ahead of its CLI.
+ */
+export const readPulls = (): Read<string[]> => {
+  const read = readOpenPulls()
+  if (read.kind === 'refused') return { isOk: false }
+  if (read.kind === 'read') {
+    return {
+      isOk: true,
+      value: read.pulls.map(
+        (pull) => `PR-OPEN #${pull.number} ${pull.headRef} ${pull.title}`,
+      ),
+    }
+  }
+
   const listed = run('gh', [
     'api',
     '--paginate',

@@ -117,3 +117,61 @@ export const baseRef = (): string => {
 
 export const baseBranch = (ref: string): string =>
   ref.startsWith('origin/') ? ref.slice('origin/'.length) : ref
+
+/**
+ * The record a `canon` verb printed under `--json`, read off the last line of
+ * stdout. Undefined when none printed, which is how a binary older than the
+ * verb answers, so a caller can fall back rather than read it as a refusal.
+ */
+export const verbRecord = (
+  stdout: string,
+): Record<string, unknown> | undefined => {
+  const last = stdout.trimEnd().split('\n').at(-1) ?? ''
+  try {
+    const parsed: unknown = JSON.parse(last)
+    return typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export interface OpenPull {
+  headRef: string
+  number: number
+  title: string
+}
+
+/** What `canon pr list` answered: the open pull requests, a refusal, or no record at all. */
+export type OpenPullsRead =
+  | { kind: 'absent' }
+  | { kind: 'read'; pulls: OpenPull[] }
+  | { kind: 'refused' }
+
+/**
+ * The open pull requests through `canon pr list`, which reads each page through
+ * the etag store. A record carrying no `pulls` array is a refusal, since any
+ * list read off it would report an open pull request as gone.
+ */
+export const readOpenPulls = (): OpenPullsRead => {
+  const record = verbRecord(run('canon', ['pr', 'list', '--json']).stdout)
+  if (record === undefined) return { kind: 'absent' }
+  if (!Array.isArray(record.pulls)) return { kind: 'refused' }
+
+  const pulls: OpenPull[] = []
+  for (const pull of record.pulls as unknown[]) {
+    if (typeof pull !== 'object' || pull === null) return { kind: 'refused' }
+    const { headRef, number, title } = pull as Record<string, unknown>
+    if (typeof number !== 'number') return { kind: 'refused' }
+    pulls.push({
+      headRef: typeof headRef === 'string' ? headRef : '',
+      number,
+      title: typeof title === 'string' ? title : '',
+    })
+  }
+
+  return { kind: 'read', pulls }
+}
