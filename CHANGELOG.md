@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.144.0](https://github.com/erclx/canon/compare/v5.143.0...v5.144.0) (2026-12-10)
+
+
+### Features
+
+* **orchestrator:** read poll and watch lists through stored canon verbs ([#3738](https://github.com/erclx/canon/issues/3738)) ([dba242b](https://github.com/erclx/canon/commit/dba242bfff9d2d0ebf9580e496c4a58554a12bd2))
+* **pr:** send every body write through canon pr body ([#3737](https://github.com/erclx/canon/issues/3737)) ([cbacc04](https://github.com/erclx/canon/commit/cbacc04d80c131ce5553436e8a169d5ba95a2317))
+* **pr:** store paged review, comment, and file reads one page at a time ([#3732](https://github.com/erclx/canon/issues/3732)) ([d272c93](https://github.com/erclx/canon/commit/d272c93945bd1f9f547df8443a8cf4f1bbd92c9f))
+* **ship:** rerun a cancelled CI run on the current head only ([#3733](https://github.com/erclx/canon/issues/3733)) ([307f0a6](https://github.com/erclx/canon/commit/307f0a6a847f4d6e8630611171c8a6f8167bb665))
+* **tasks:** accept a comma list of positions in canon tasks outcome ([#3736](https://github.com/erclx/canon/issues/3736)) ([516e60a](https://github.com/erclx/canon/commit/516e60af499b774744137fe6934baf30877dc8fb))
+
 ## [5.143.0](https://github.com/erclx/canon/compare/v5.142.0...v5.143.0) (2026-12-10)
 
 
