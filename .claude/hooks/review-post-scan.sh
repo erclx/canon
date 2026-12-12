@@ -10,8 +10,26 @@ IFS= read -r -d '' -t 2 input
 }
 
 # Every Bash call reaches this line, so the command is read in one jq pass and
-# matched with a shell pattern before anything else costs a process.
-fields=$(printf '%s' "$input" | jq -r 'if .tool_name == "Bash" then [(.cwd // ""), (.tool_input.command // "")] | @json else empty end')
+# matched with a shell pattern first. A payload naming `gh api` that jq cannot
+# parse reports as a non-blocking error rather than passing unscanned.
+if ! command -v jq >/dev/null 2>&1; then
+  case "$input" in
+  *'gh api'*)
+    printf 'Found no `jq` on PATH, so %s did not run the label scan on the gh api call this payload names.\n' "${0##*/}" >&2
+    exit 1
+    ;;
+  esac
+  exit 0
+fi
+if ! fields=$(printf '%s' "$input" | jq -r 'if .tool_name == "Bash" then [(.cwd // ""), (.tool_input.command // "")] | @json else empty end' 2>/dev/null); then
+  case "$input" in
+  *'gh api'*)
+    printf '%s could not parse this hook payload as JSON, so the label scan did not run on the gh api call it names.\n' "${0##*/}" >&2
+    exit 1
+    ;;
+  esac
+  exit 0
+fi
 [ -n "$fields" ] || exit 0
 
 cmd=$(printf '%s' "$fields" | jq -r '.[1]')
@@ -108,6 +126,7 @@ endpoint="(pulls/$seg/reviews(/$seg)?|issues/$seg/comments|issues/comments/$seg)
 starts_gh_api="^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((command|exec)[[:space:]]+)?gh[[:space:]]+api([[:space:]]|\$)"
 body_inline="[[:space:]](-f|-F|--field|--raw-field)[[:space:]=]*['\"]?body="
 body_file="[[:space:]](-F|--field)[[:space:]=]*['\"]?body=@([^'\"[:space:]]+)"
+body_var="[[:space:]](-F|--field)[[:space:]=]*['\"]?body=@['\"]?[^'\"[:space:]]*\\$"
 
 # Reads one command already known to start with `gh api` and returns when it
 # has nothing to scan or the scan came back clean.
@@ -128,7 +147,11 @@ check() {
   *) return 0 ;;
   esac
 
-  if [[ $call =~ $body_file ]]; then
+  # A same-call edit can change the file after this hook read it, so a variable
+  # is refused rather than resolved.
+  if [[ $call =~ $body_var ]]; then
+    deny 'This post names its body through a shell variable, which the label scan cannot resolve before the command runs. Post in a call of its own with the body path spelled out, as -F body=@<path>.'
+  elif [[ $call =~ $body_file ]]; then
     file=${BASH_REMATCH[2]}
   elif [[ $call =~ $body_inline ]]; then
     deny 'This review or comment post passes its body inline, so the label scan cannot read it. Write the body to a file in an earlier call and pass it as -F body=@<file>.'

@@ -180,7 +180,7 @@ Before posting, run `canon labels scan --body-file .canon/tmp/pr/review/body-<nu
 - A finding phrased against an internal phase label is what the label half of the scan catches here
 - The call carries no `--title`, so the scan reads the text as a review
 
-A `PreToolUse` hook on `Bash` runs the same scan against the `-F body=@<file>` of the post and denies the call on a hit, so the check holds whether or not this step ran. The hook reads the file before the command runs, so write the body in an earlier call and pass it as a file rather than inline.
+A `PreToolUse` hook on `Bash` runs the same scan against the `-F body=@<file>` of the post and denies the call on a hit, so the check holds whether or not this step ran. The hook reads the file before the command runs and refuses a shell variable, so post a literal path in a call of its own.
 
 ### The post-trigger re-read
 
