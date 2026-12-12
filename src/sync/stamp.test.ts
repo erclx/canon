@@ -43,6 +43,7 @@ const GOVERNANCE: StampSource = {
   toolkitRoot: '/nowhere',
 }
 const TOOLING: StampSource = { domain: 'tooling', toolkitRoot: '/nowhere' }
+const CLAUDE: StampSource = { domain: 'claude', toolkitRoot: '/nowhere' }
 
 function writeFixture(path: string, content: string): void {
   mkdirSync(dirname(path), { recursive: true })
@@ -1002,5 +1003,38 @@ describe('dispositions', () => {
     }
 
     expect(raw.domains.tooling).not.toHaveProperty('dispositions')
+  })
+})
+
+describe('the claude domain', () => {
+  it('should record hook dispositions on a target with no claude record yet', async () => {
+    await writeStamp(TARGET, GOVERNANCE, { 'a.md': 'sha256:aa' }, NOW)
+    await writeDispositions(
+      TARGET,
+      CLAUDE,
+      { '.claude/hooks/plan-guard.sh': { disposition: 'declined' } },
+      NOW,
+    )
+
+    const stamp = readStamp(TARGET)
+
+    expect(stampedDispositions(stamp, 'claude')).toEqual({
+      '.claude/hooks/plan-guard.sh': { disposition: 'declined' },
+    })
+    expect(stamp?.domains.governance?.files).toEqual({ 'a.md': 'sha256:aa' })
+  })
+
+  it('should keep the claude map through a governance write', async () => {
+    await writeDispositions(
+      TARGET,
+      CLAUDE,
+      { '.claude/hooks/plan-guard.sh': { disposition: 'declined' } },
+      NOW,
+    )
+    await writeStamp(TARGET, GOVERNANCE, { 'a.md': 'sha256:aa' }, NOW)
+
+    expect(stampedDispositions(readStamp(TARGET), 'claude')).toEqual({
+      '.claude/hooks/plan-guard.sh': { disposition: 'declined' },
+    })
   })
 })
