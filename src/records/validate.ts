@@ -100,6 +100,7 @@ export const FINDING_KINDS = [
   'evidence-missing',
   'evidence-unresolved',
   'context-unresolved',
+  'verification-unresolved',
 ] as const
 
 export type FindingKind = (typeof FINDING_KINDS)[number]
@@ -486,11 +487,42 @@ export function checkPlanEvidence(
   text: string,
   pathExists?: PathExists,
 ): Finding[] {
-  const lines = splitPlanSections(text).get('Questions') ?? []
-  if (lines.some((line) => line.trim() === NONE_IDENTIFIED)) return []
+  const sections = splitPlanSections(text)
+  const lines = sections.get('Questions') ?? []
+  const questions = lines.some((line) => line.trim() === NONE_IDENTIFIED)
+    ? []
+    : readQuestions(lines).flatMap((question) =>
+        checkEvidence(name, shorten(question.label), question.body, pathExists),
+      )
 
-  return readQuestions(lines).flatMap((question) =>
-    checkEvidence(name, shorten(question.label), question.body, pathExists),
+  if (!pathExists) return questions
+
+  return [
+    ...questions,
+    ...checkVerificationPaths(
+      name,
+      sections.get('Verification') ?? [],
+      plannedPaths(sections.get('Files to touch') ?? []),
+      pathExists,
+    ),
+  ]
+}
+
+const QUOTED_OR_WORD = /"[^"]*"|'[^']*'|\S+/g
+const OUTPUT_FLAG = /^--?(?:o|out|output|filename)$/
+const REDIRECT = /^\d*>>?$/
+const ATTACHED_OUTPUT = /^(?:\d*>>?|--?(?:o|out|output|filename)=)/
+
+function normalizePath(span: string): string {
+  return span.replace(/^\.\//, '').replace(/\/$/, '')
+}
+
+/** The paths a plan's Files to touch names, which the build creates. */
+function plannedPaths(lines: readonly string[]): Set<string> {
+  return new Set(
+    lines.flatMap((line) =>
+      [...line.matchAll(/`([^`]+)`/g)].map((match) => normalizePath(match[1])),
+    ),
   )
 }
 
@@ -539,6 +571,63 @@ function checkContextRead(
         'is cited as a context entry read, and no such path exists in the project.',
       ),
     )
+}
+
+/**
+ * The words of a command that may name an input path. A quoted word is a
+ * pattern or message, and the word after an output flag or redirect is a file
+ * the command writes, so neither is read.
+ */
+function commandWords(span: string): string[] {
+  const words: string[] = []
+  let skipNext = false
+
+  for (const [word] of span.matchAll(QUOTED_OR_WORD)) {
+    if (skipNext) {
+      skipNext = false
+      continue
+    }
+    if (OUTPUT_FLAG.test(word) || REDIRECT.test(word)) {
+      skipNext = true
+      continue
+    }
+    if (/^["']/.test(word) || ATTACHED_OUTPUT.test(word)) continue
+    words.push(word.replace(/[;),|]+$/, ''))
+  }
+
+  return words
+}
+
+/**
+ * Reads only a word holding a `/`, since a bare name in a command is a workflow,
+ * filter, or pattern. Exempts a path under Files to touch, which the build creates.
+ */
+function checkVerificationPaths(
+  name: string,
+  lines: readonly string[],
+  planned: ReadonlySet<string>,
+  pathExists: PathExists,
+): Finding[] {
+  const isPlanned = (path: string) =>
+    [...planned].some((entry) => path === entry || path.startsWith(`${entry}/`))
+
+  return readSourceEntries(lines).flatMap((entry) => {
+    const paths = [...entry.matchAll(/`([^`]+)`/g)]
+      .flatMap((match) => commandWords(match[1]))
+      .filter((word) => word.includes('/'))
+      .map((word) => citedPath(word, pathExists))
+      .filter((path): path is string => path !== undefined)
+      .filter((path) => !pathExists(path) && !isPlanned(path))
+
+    return [...new Set(paths)].map((path) =>
+      finding(
+        'verification-unresolved',
+        name,
+        shorten(entry),
+        `names ${path} in a Verification command, and no such path exists in the project or under Files to touch.`,
+      ),
+    )
+  })
 }
 
 function checkQuestionContract(name: string, lines: string[]): Finding[] {

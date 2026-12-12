@@ -726,7 +726,13 @@ describe('checkPlan', () => {
   })
 
   describe('Evidence', () => {
-    const PRESENT = new Set(['', 'src', 'src/real.ts', 'src/dir'])
+    const PRESENT = new Set([
+      '',
+      'src',
+      'src/real.ts',
+      'src/dir',
+      'src/records',
+    ])
     const exists = (rel: string) => PRESENT.has(rel)
 
     function evidenceKinds(line: string): FindingKind[] {
@@ -1258,7 +1264,7 @@ describe('validateRecords', () => {
   })
 
   it('should resolve a cited path against the root it validates', async () => {
-    mkdirSync(join(ROOT, 'src'), { recursive: true })
+    mkdirSync(join(ROOT, 'src/records'), { recursive: true })
     await writeFile(join(ROOT, 'src/real.ts'), '')
     await seedPlan(
       'feature-a-b.md',
