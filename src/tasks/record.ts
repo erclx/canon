@@ -874,11 +874,9 @@ export async function recordSession(
 }
 
 /**
- * Marks the named outcomes `[x]`, and strikes the `cuts` with their reason, in
- * place. A `branch` ticking a new box goes on the `Pending branch:` line so an
- * earlier slice's merge cannot archive the task first, and a cut alone writes none.
- * The `additions` append after the closes read their positions, so a close never
- * names a line the same call adds.
+ * Ticks, strikes, and then appends `additions`, so no close names an added line.
+ * A `branch` ticking a new box goes on the `Pending branch:` line so an earlier
+ * slice's merge cannot archive the task first, and a cut or add writes none.
  */
 export async function closeOutcomes(
   root: string,
