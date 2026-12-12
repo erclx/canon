@@ -56,8 +56,8 @@ describe('Verification paths', () => {
     return kinds(checkPlanEvidence('feature-a-b.md', body, exists))
   }
 
-  it('should report a bare filename a command reads from the root', () => {
-    expect(verificationKinds('grep -n x gone.md')).toEqual([
+  it('should report a missing path with shell punctuation glued to it', () => {
+    expect(verificationKinds('cat src/gone.ts; echo done')).toEqual([
       'verification-unresolved',
     ])
   })
@@ -110,6 +110,9 @@ describe('Verification paths', () => {
     ['a placeholder', 'bun src/cli.ts tooling sync src/<stack>/x.ts'],
     ['an absent root folder', 'bun run lib/gone.ts'],
     ['a lone bare filename in prose', 'adopted.md'],
+    ['a bare filename inside a command', 'gh workflow view release-please.yml'],
+    ['a present path with a trailing semicolon', 'cat src/cli.ts; echo done'],
+    ['a present path closing a subshell', '(cd web && bun src/cli.ts)'],
   ])('should pass %s', (_case, command) => {
     expect(verificationKinds(command)).toEqual([])
   })

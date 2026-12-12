@@ -592,15 +592,15 @@ function commandWords(span: string): string[] {
       continue
     }
     if (/^["']/.test(word) || ATTACHED_OUTPUT.test(word)) continue
-    words.push(word)
+    words.push(word.replace(/[;),|]+$/, ''))
   }
 
   return words
 }
 
 /**
- * Exempts a path under Files to touch, which the build creates, and a lone
- * bare filename, which is prose rather than a command. Running one would write.
+ * Reads only a word holding a `/`, since a bare name in a command is a workflow,
+ * filter, or pattern. Exempts a path under Files to touch, which the build creates.
  */
 function checkVerificationPaths(
   name: string,
@@ -613,10 +613,8 @@ function checkVerificationPaths(
 
   return readSourceEntries(lines).flatMap((entry) => {
     const paths = [...entry.matchAll(/`([^`]+)`/g)]
-      .map((match) => commandWords(match[1]))
-      .flatMap((words) =>
-        words.length === 1 && !words[0].includes('/') ? [] : words,
-      )
+      .flatMap((match) => commandWords(match[1]))
+      .filter((word) => word.includes('/'))
       .map((word) => citedPath(word, pathExists))
       .filter((path): path is string => path !== undefined)
       .filter((path) => !pathExists(path) && !isPlanned(path))
