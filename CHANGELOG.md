@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.149.0](https://github.com/erclx/canon/compare/v5.148.0...v5.149.0) (2026-12-12)
+
+
+### Features
+
+* **hooks:** merge the reply checks into one Stop hook ([#3768](https://github.com/erclx/canon/issues/3768)) ([a23d6ae](https://github.com/erclx/canon/commit/a23d6aecdb00323c429d0161555bf7dee2f4c687))
+* **hooks:** move the plan guard logic into a canon hooks verb ([#3770](https://github.com/erclx/canon/issues/3770)) ([6464e23](https://github.com/erclx/canon/commit/6464e239e01856f357be8513fed64800f1bb88ff))
+* **hooks:** name a variable body path in the review post scan ([#3766](https://github.com/erclx/canon/issues/3766)) ([9b7a4c7](https://github.com/erclx/canon/commit/9b7a4c7d015fe46f01b0b2b98baa02bc1d0cbb12))
+* **skills:** add write-hook skill and a hook pointer rule ([#3767](https://github.com/erclx/canon/issues/3767)) ([78b4346](https://github.com/erclx/canon/commit/78b4346a987144907153aac6e94b2ffcdd875d6d))
+
 ## [5.148.0](https://github.com/erclx/canon/compare/v5.147.0...v5.148.0) (2026-12-12)
 
 
