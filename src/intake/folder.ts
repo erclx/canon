@@ -183,10 +183,7 @@ export type SlugMatch =
  * match wins, then the one entry an ordinal ahead of the slug, and two or more is
  * a collision reported apart from a typo.
  */
-export function matchSlug(
-  names: readonly string[],
-  slug: string,
-): SlugMatch {
+export function matchSlug(names: readonly string[], slug: string): SlugMatch {
   if (names.includes(slug)) return { kind: 'matched', name: slug }
 
   const suffixed = names.filter(
