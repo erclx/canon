@@ -23,11 +23,7 @@ import {
   emptyReverseReport,
   type ReverseReport,
 } from '@/sync/reverse'
-import {
-  type HeldHook,
-  type HookWrite,
-  readHookSync,
-} from '@/sync/hook-sync'
+import { type HeldHook, type HookWrite, readHookSync } from '@/sync/hook-sync'
 import { buildSeedsReport, type SeedsReport } from '@/sync/seeds-report'
 import {
   isLegacyStamped,

@@ -1,8 +1,7 @@
 /**
- * Plans the hook entries a target's settings lack against the seeded `settings.json`, and the
- * entries to cut once the sync deletes a retired script. A seeded script counts only where the
- * target holds it under `.claude/hooks/` and has not declined it, since a declined hook is how a
- * project opts out of one.
+ * Plans the hook entries a target's settings lack against the seeded `settings.json`, and the entries
+ * to cut once the sync deletes a retired script. A seeded script counts only where the target holds it
+ * under `.claude/hooks/` and has not declined it, which is how a project opts out of one.
  */
 
 import { existsSync } from 'node:fs'
@@ -268,7 +267,10 @@ export function planHookRemoval(
         continue
       }
       for (const { index } of doomed.toReversed()) {
-        cuts.push({ kind: 'remove', path: ['hooks', event, at, 'hooks', index] })
+        cuts.push({
+          kind: 'remove',
+          path: ['hooks', event, at, 'hooks', index],
+        })
       }
     }
 
