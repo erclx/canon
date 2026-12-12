@@ -37,6 +37,7 @@ An app built on Chromium, such as an Electron build, films through `canon take w
 - Expect each beat to launch the app fresh with its own user data and home folders, so the operator's own state for the app is never read or written
 - Film every beat by screencast, at the window's size of at most 1920x1080. A beat naming `step` refuses as `stepped-window`, so refuse a 4K ask on a desktop target before drafting it.
 - Reach a state the app's first load sets through setup steps, since a network pattern catches only requests made after the attach
+- Expect the window's scrollbars as the app draws them, since a window take never hides them and `scrollbars: true` changes nothing
 
 ## The script
 
