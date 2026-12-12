@@ -31,7 +31,7 @@ Kent C. Dodds's testing trophy makes this the widest band for UI code ([Write te
 ## Wait on one condition
 
 - Put one assertion inside each wait. A wait holding several retries on the first and reports the wrong failure ([common mistakes](https://kentcdodds.com/blog/common-mistakes-with-react-testing-library)).
-- Never put a side effect inside a wait. It runs once per retry.
+- Never put a side effect inside the simulated DOM's wait, since its callback runs once per poll. A browser action retried on purpose until its effect lands is the one exception, which `e2e.md` bounds.
 - Prefer the query that waits over a wait wrapping a query that does not.
 
 ## When a simulated DOM cannot render it

@@ -45,6 +45,17 @@ The four ordered steps under `## Doubles` and the three under `## The mutation c
 | A temporary directory or database each | [Fowler, Eradicating Non-Determinism in Tests](https://martinfowler.com/articles/nonDeterminism.html): tests need "a well-known state at the beginning of the test", and "Properly isolated tests can be run in any sequence."              | 2026-10-24 |
 | The failure path at the boundary       | [Software Engineering at Google, ch. 11](https://abseil.io/resources/swe-book/html/ch11.html): a review is easier with "thorough tests that demonstrate code correctness, edge cases, and error conditions"                                 | 2026-10-24 |
 
+## Time and the machine
+
+| Bullet                                             | Source                                                                                                                                                                                                                                | Read       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Assert the state, never an elapsed bound           | House choice: one project's settle asserted a return within 2 seconds and failed at just over 3 on a loaded runner with the code unchanged, so the bound measured the machine and the fix asserted the state                          | 2026-12-12 |
+| Fake timers for a debounce, `measure.md` for speed | [Fowler, Eradicating Non-Determinism in Tests](https://martinfowler.com/articles/nonDeterminism.html): "always wrap the system clock with routines that can be replaced with a seeded value for testing"                              | 2026-12-12 |
+| A stated budget near the runner default            | House choice: one project's tests failed first attempts on its slowest supported platform at the runner default and passed on retry, so a budget sized for that platform, with its reason beside it, holds where the default does not | 2026-12-12 |
+| Vitest's two defaults                              | [Vitest, testTimeout](https://github.com/vitest-dev/vitest/blob/main/docs/config/testtimeout.md): "`5_000` in Node.js, `15_000` if `browser.enabled` is `true`"                                                                       | 2026-12-12 |
+| A free port from port 0                            | [Node.js, net](https://nodejs.org/api/net.html): "If `port` is omitted or is 0, the operating system will assign an arbitrary unused port, which can be retrieved by using `server.address().port`"                                   | 2026-12-12 |
+| A watcher's result over its events                 | [Node.js, fs](https://nodejs.org/api/fs.html#caveats): "The `fs.watch` API is not 100% consistent across platforms, and is unavailable in some situations."                                                                           | 2026-12-12 |
+
 ## The mutation check
 
 | Bullet                              | Source                                                                                                                                                                                                                                                | Read       |

@@ -27,6 +27,28 @@ Suites dominated by end to end tests inflate both runtime and flake ([Google Tes
 
 An element counts as stable once it "has maintained the same bounding box for at least two consecutive animation frames", which is why an action needs no wait of its own.
 
+## Act once the app is ready
+
+Actionability proves a control can take a click, and says nothing about whether the app finished the last step. A step meeting every element check still fails when the app has not yet counted the one before it.
+
+### Wait on the app's own signal
+
+Settle on the state the app shows once it took the last step, then act. Element readiness alone is the wrong condition.
+
+- Assert the signal with a web-first assertion before the next action, such as a control turning enabled, a count updating, or a value the page announces
+- Drive a click or fill through the locator, whose actionability checks count a control disabled under an `aria-disabled` ancestor ([actionability](https://playwright.dev/docs/actionability))
+- A press, a focus, and a project's own helper that clicks by script or coordinates run no such check, so assert `toBeEnabled` on the control first
+
+### Retry an action the app may refuse
+
+Some apps refuse an early action by design, such as a click landing before a frame reports in. Retrying it is a settle on its effect, and the same retry around an action that can land twice is a new bug.
+
+- Wrap the action and an assertion on its effect in one `expect(...).toPass()` block, so the block repeats until the effect holds ([assertions](https://playwright.dev/docs/test-assertions))
+- Give the block a `timeout`, since `toPass` defaults to 0, and give each assertion inside a short one, so an attempt fails fast and the block retries
+- Retry only an action whose second landing changes nothing once the first took. Send a create, a send, or a toggle to the readiness wait above.
+
+This is the one place a browser test puts a side effect inside a retry. `component.md` forbids it for the simulated DOM's wait, whose callback reruns on every poll and holds no action meant to repeat.
+
 ## Motion off by default
 
 - Run with motion reduced unless the test asserts motion, and opt back in per test with `page.emulateMedia({ reducedMotion: 'no-preference' })`.

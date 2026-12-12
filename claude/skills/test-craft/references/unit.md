@@ -40,6 +40,26 @@ Prefer the most real collaborator the test can afford, in this order (`addyosman
 - Use a temporary directory or an isolated database per test, created and removed by the test, never a shared fixture a previous run left behind.
 - Cover the failure path at the boundary: the missing file, the refused write, the malformed record. That is where an integration test earns its extra cost over a unit test.
 
+## Time and the machine
+
+A test passing on a quiet laptop and failing on a loaded runner or a slower platform depends on the machine rather than the code. Assert what the code produced, and keep the clock and the platform out of the verdict.
+
+### Time
+
+A settle's result is the state it left behind, never how long it took.
+
+- Assert the state a settle produced, never that it returned within an elapsed bound. A load spike fails the bound with the code unchanged.
+- Drive a debounce or a timeout under test with fake timers, and send a test whose speed is the behavior to `measure.md`
+- State a budget with its reason on a test doing real work near the runner's default, sized for the slowest platform the project supports
+- Vitest's `testTimeout` defaults to 5000 ms in Node and 15000 ms with browser mode on ([testTimeout](https://github.com/vitest-dev/vitest/blob/main/docs/config/testtimeout.md))
+
+### The platform
+
+An integration test touching the machine meets what the platform varies, so it asserts what survives the variation.
+
+- Take a free port by listening on port 0 and reading the assigned port back, never a fixed one another process may hold ([Node net](https://nodejs.org/api/net.html))
+- Assert the paths or state a file watcher produced, never the events it fired, since one platform splits a batch another fires once ([Node fs.watch](https://nodejs.org/api/fs.html#caveats))
+
 ## The mutation check
 
 Run it on each new test before calling it done (`obra/superpowers@5bf4e78`, `skills/test-driven-development/writing-good-tests.md`):

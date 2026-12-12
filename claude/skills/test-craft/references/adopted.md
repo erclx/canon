@@ -66,12 +66,16 @@ hyperfine's own command runner was left out, since the reference teaches the met
 
 Each layer reference takes its rules from the tool's own guidance.
 
-| Reference      | Adopted                                                                                                    | Source                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `component.md` | Role queries first, user events over synthetic ones, one assertion per wait, no side effects inside a wait | Common mistakes                                             |
-| `e2e.md`       | Web-first assertions, actionability, config-wide reduced motion, sharding                                  | Playwright's best practices, actionability, and TestOptions |
+| Reference      | Adopted                                                                                                    | Source                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `component.md` | Role queries first, user events over synthetic ones, one assertion per wait, no side effects inside a wait | Common mistakes                                                |
+| `e2e.md`       | Web-first assertions, actionability, config-wide reduced motion, sharding                                  | Playwright's best practices, actionability, and TestOptions    |
+| `e2e.md`       | The app's own signal before an action, locator actions, a bounded retry around a refusable action          | Playwright's actionability and assertions pages                |
+| `unit.md`      | No elapsed bound on a settle, a stated budget near the runner default, a free port, a watcher's result     | Vitest's `testTimeout` default and Node's `net` and `fs` pages |
 
 `component.md` states its rules with the library names removed. `e2e.md` names the runner, since the reference is the per-layer home for runner specifics.
+
+The timing rows came from one project's merged timing fixes, read with this skill installed, and fixes that changed the app stay with `systematic-debugging`. `component.md` keeps its no-side-effect rule for the simulated DOM's wait and `e2e.md` allows one inside `toPass` alone, so each names the other.
 
 ## Declined
 
