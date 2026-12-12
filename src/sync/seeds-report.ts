@@ -11,10 +11,8 @@ import {
 } from '@/sync/history'
 
 /**
- * How an installed seed compares to the seed the toolkit currently ships. `missing` has no counterpart in
- * the domain scan, and there is no `customized`, since seeds carry no stamp, so a file neither git
- * history nor the shipped seed index attributes stays `drifted`. `retired` is a hook the toolkit no
- * longer ships that the target still holds.
+ * How an installed seed compares to the shipped one. Seeds carry no stamp, so there is no `customized`
+ * and an unattributed file stays `drifted`. `retired` is a hook the toolkit dropped that the target holds.
  */
 export type SeedState = 'matching' | 'stale' | 'drifted' | 'missing' | 'retired'
 
@@ -39,10 +37,9 @@ export interface SeedsReport {
 }
 
 /**
- * Classifies every seed the toolkit ships against the target's copy, then each retired hook script the
- * target still holds, and never returns a change. Seeds are copy-once files a project edits, so the
- * engine's copy path would overwrite `CLAUDE.md` wholesale. Attribution reuses the history reader,
- * since the engine's recovery pass needs a `SyncAdapter`.
+ * Classifies every shipped seed, then each retired hook the target holds, and returns no change, since
+ * the engine's copy path would overwrite a project's `CLAUDE.md` wholesale. Attribution reuses the
+ * history reader, as the engine's recovery pass needs a `SyncAdapter`.
  */
 export function buildSeedsReport(
   toolkitRoot: string,
@@ -96,10 +93,8 @@ interface DifferingSeed {
 }
 
 /**
- * Second pass over the seeds that differ, matching installed content against every version the toolkit
- * published. A match proves the toolkit moved and the entry becomes `stale`, or stays `retired` with its
- * revision, in one git call for the set. A registry install has no git, so the index the publish job
- * shipped answers in its place.
+ * Matches each differing seed against every published version in one git call, so a match becomes
+ * `stale`, or stays `retired` with its revision. A registry install reads the shipped index instead.
  */
 function attribute(
   toolkitRoot: string,
