@@ -11,7 +11,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Browser, Page } from 'playwright-core'
+import { FULLSCREEN_SCRIPT } from '@/take/fullscreen'
 import type { Viewport } from '@/take/plan'
+import type { PageSource } from '@/take/screencast'
 
 /**
  * Launches a desktop app built on Chromium, such as an Electron build, with a
@@ -196,6 +198,33 @@ export async function openWindow(
     throw error instanceof WindowFailed
       ? error
       : new WindowFailed(binary, `failed to open: ${messageOf(error)}`)
+  }
+}
+
+/**
+ * A fresh launch of the app as the page a screencast beat films. The page
+ * loaded before the attach, so the fullscreen script the beat's prepare
+ * installs reaches only a later load and is run on this one here.
+ */
+export function windowSource(
+  binary: string,
+  viewport: Viewport,
+  env?: NodeJS.ProcessEnv,
+): PageSource {
+  return async (prepare) => {
+    const opened = await openWindow({
+      binary,
+      viewport,
+      ...(env ? { env } : {}),
+    })
+    try {
+      await prepare(opened.page)
+      await opened.page.evaluate(FULLSCREEN_SCRIPT)
+      return opened
+    } catch (error) {
+      await opened.close()
+      throw error
+    }
   }
 }
 
