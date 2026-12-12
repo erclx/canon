@@ -173,7 +173,7 @@ async function listSlugs(dir: string): Promise<string[]> {
     .sort()
 }
 
-type SlugMatch =
+export type SlugMatch =
   | { readonly kind: 'matched'; readonly name: string }
   | { readonly kind: 'ambiguous'; readonly names: readonly string[] }
   | { readonly kind: 'none' }
@@ -183,7 +183,7 @@ type SlugMatch =
  * match wins, then the one entry an ordinal ahead of the slug, and two or more is
  * a collision reported apart from a typo.
  */
-function matchSlug(names: readonly string[], slug: string): SlugMatch {
+export function matchSlug(names: readonly string[], slug: string): SlugMatch {
   if (names.includes(slug)) return { kind: 'matched', name: slug }
 
   const suffixed = names.filter(

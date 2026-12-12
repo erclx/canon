@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type BehaviorRow, readBehaviorRows } from '@/design/behavior'
 import { checkBundles, type BundleReport } from '@/intake/bundles'
+import { matchSlug } from '@/intake/folder'
 import { parseFrontmatter, readField } from '@/indexes/frontmatter'
 import { linesOutsideFences } from '@/markdown/scan'
 import { checkBehaviorRows } from '@/records/behavior'
@@ -61,6 +62,7 @@ export type RecordKind = (typeof RECORD_KINDS)[number]
 export const VALIDATE_REFUSALS = [
   'no-folder',
   'no-record',
+  'ambiguous-slug',
   'unknown-kind',
 ] as const
 
@@ -1219,15 +1221,28 @@ async function listRecords(dir: string, kind: RecordKind): Promise<string[]> {
 }
 
 /**
- * Narrows a listing to the one record a caller named, by a plan's stem or a
- * folder's slug, so a writing skill reads its own record and not every old one.
+ * Narrows a listing to the one record a caller named. A plan or session map
+ * matches by stem, and a folder by its name or the slug after its ordinal.
  */
 function narrow(
   names: readonly string[],
+  kind: RecordKind,
   record: string | undefined,
-): readonly string[] {
+): readonly string[] | ValidateRefused {
   if (record === undefined) return names
-  return names.filter((name) => name === record || name === `${record}.md`)
+  if (kind === 'plans' || kind === 'sessions') {
+    return names.filter((name) => name === record || name === `${record}.md`)
+  }
+
+  const match = matchSlug(names, record)
+  if (match.kind === 'matched') return [match.name]
+  if (match.kind === 'ambiguous') {
+    return refuse(
+      'ambiguous-slug',
+      `More than one ${kind} record carries the slug ${record}: ${match.names.join(', ')}. Pass the full folder name.`,
+    )
+  }
+  return []
 }
 
 /**
@@ -1249,8 +1264,9 @@ export async function validateRecords(
     )
   }
 
-  const names = narrow(await listRecords(dir, kind), record)
+  const names = narrow(await listRecords(dir, kind), kind, record)
 
+  if ('ok' in names) return names
   if (record !== undefined && names.length === 0) {
     return refuse('no-record', `No ${kind} record named ${record} in ${dir}.`)
   }
