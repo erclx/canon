@@ -487,16 +487,17 @@ const HOOK_GIT_ENV = new Set([
 ])
 
 // Undefined where the call failed, since each caller decides what that means.
+// The env stays a ProcessEnv spread, since Next declares members it requires.
 function git(
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
 ): string | undefined {
-  const inherited = Object.entries(process.env).filter(
-    ([name]) => !HOOK_GIT_ENV.has(name),
-  )
+  const merged: NodeJS.ProcessEnv = { ...process.env }
+  for (const name of HOOK_GIT_ENV) delete merged[name]
+  Object.assign(merged, env)
   const result = spawnSync('git', args, {
     encoding: 'utf8',
-    env: { ...Object.fromEntries(inherited), ...env },
+    env: merged,
     maxBuffer: 256 * 1024 * 1024,
   })
   return result.status === 0 ? result.stdout : undefined

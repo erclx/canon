@@ -4,7 +4,7 @@
 
 ## Overview
 
-The nextjs stack covers Next.js + TypeScript projects using the App Router. It ships golden configs for `next.config.ts`, `vitest.config.ts`, `playwright.config.ts` (build-then-preview), and an `.oxlintrc.json` that replaces the web layer's.
+The nextjs stack covers Next.js + TypeScript projects using the App Router. It ships golden configs for `next.config.ts`, `postcss.config.mjs`, `vitest.config.ts`, `playwright.config.ts` (build-then-preview), and an `.oxlintrc.json` that replaces the web layer's.
 
 Shared web tooling (oxlint base, screenshot template, VS Code, CI, verify script) comes from the `web` layer.
 
@@ -31,6 +31,13 @@ Two settings keep Next from fighting the checkout.
 
 - `agentRules: false` stops Next regenerating `AGENTS.md` and `CLAUDE.md` on every run, which would compete with the root `CLAUDE.md`.
 - `turbopack.root: import.meta.dirname` pins the workspace root, silencing Next's multi-lockfile inference warning in a checkout with more than one lockfile above the project, a worktree included.
+
+### postcss.config.mjs
+
+The stack wires Tailwind through PostCSS, loading the `@tailwindcss/postcss` plugin the manifest declares.
+
+- The golden `next.config.ts` replaces the scaffold's, so any Tailwind loader rule the scaffold writes under `turbopack.rules` is dropped on sync.
+- The PostCSS config keeps the stylesheet building whichever wiring the upstream template picks next, since it depends on nothing the scaffold writes.
 
 ### Test configs
 
