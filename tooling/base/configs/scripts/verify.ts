@@ -491,12 +491,14 @@ function git(
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
 ): string | undefined {
-  const inherited = Object.entries(process.env).filter(
-    ([name]) => !HOOK_GIT_ENV.has(name),
-  )
+  // A spread keeps the ProcessEnv type, whose required members a framework
+  // such as Next declares, so the spawnSync overload still matches.
+  const merged: NodeJS.ProcessEnv = { ...process.env }
+  for (const name of HOOK_GIT_ENV) delete merged[name]
+  Object.assign(merged, env)
   const result = spawnSync('git', args, {
     encoding: 'utf8',
-    env: { ...Object.fromEntries(inherited), ...env },
+    env: merged,
     maxBuffer: 256 * 1024 * 1024,
   })
   return result.status === 0 ? result.stdout : undefined

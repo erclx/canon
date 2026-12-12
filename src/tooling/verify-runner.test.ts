@@ -1521,6 +1521,17 @@ describe('the remembered pass', () => {
 
       expect(runGit('diff', '--cached', '--name-only').stdout).toBe('')
     })
+
+    it('should leave the staged set as it was under a hook that exports GIT_DIR', () => {
+      writeSource('src/new.ts')
+
+      runChanged({
+        GIT_DIR: join(fixture, '.git'),
+        GIT_INDEX_FILE: join(fixture, '.git', 'index'),
+      })
+
+      expect(runGit('diff', '--cached', '--name-only').stdout).toBe('')
+    })
   })
 
   describe('the key', () => {
