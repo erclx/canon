@@ -280,6 +280,45 @@ describe('loadPreviewConfig', () => {
     })
   })
 
+  describe('with an install command', () => {
+    it('should read the install argv the project declares', () => {
+      write(
+        'canon/config/preview.json',
+        '{"writes":["board"],"install":["bun","install"]}',
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'read',
+        config: { install: ['bun', 'install'] },
+      })
+    })
+
+    it('should carry no install key when the project declares none', () => {
+      write('canon/config/preview.json', '{"writes":["board"]}')
+
+      const read = loadPreviewConfig(worktree)
+
+      expect(read.kind === 'read' && 'install' in read.config).toBe(false)
+    })
+
+    it.each([
+      ['a string', '"bun install"'],
+      ['an empty list', '[]'],
+      ['a list opening on an empty command', '["", "install"]'],
+    ])('should refuse an install that is %s', (_label, install) => {
+      write(
+        'canon/config/preview.json',
+        `{"writes":["board"],"install":${install}}`,
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'refused',
+        reason: 'bad-config',
+        detail: expect.stringContaining('"install"'),
+      })
+    })
+  })
+
   describe('with a serve command and a port', () => {
     it('should read the serve argv and the port the project declares', () => {
       write(

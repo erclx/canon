@@ -45,6 +45,9 @@
 # The variable the server reads for the copy's root.
 # env = "CANON_PREVIEW_ROOT"
 
+# Installs a pinned checkout of the head, so a pass serves from it.
+# install = ["bun", "install"]
+
 # A fresh server per review pass, and the port it takes.
 # serve = ["bun", "run", "preview"]
 # port = 4173

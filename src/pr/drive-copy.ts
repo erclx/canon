@@ -51,6 +51,12 @@ export interface PreviewConfig {
    */
   readonly seed?: readonly string[]
   /**
+   * An argv list, spawned with no shell, that installs dependencies in a pinned
+   * checkout of the pull request's head, so a pass serves from that checkout.
+   * Absent when the project declares none, and the pass serves the worktree.
+   */
+  readonly install?: readonly string[]
+  /**
    * An argv list, spawned with no shell and detached, that starts a fresh
    * server on the copy for one UI pass. Absent when the project declares none.
    */
@@ -134,6 +140,7 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
     env,
     keep = [],
     seed,
+    install,
     serve,
     port,
   } = parsed as Record<string, unknown>
@@ -170,6 +177,14 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
       kind: 'refused',
       reason: 'bad-config',
       detail: `${source} names a "${spell('seed')}" that is not a list opening on a command.`,
+    }
+  }
+
+  if (install !== undefined && !isArgv(install)) {
+    return {
+      kind: 'refused',
+      reason: 'bad-config',
+      detail: `${source} names an "${spell('install')}" that is not a list opening on a command.`,
     }
   }
 
@@ -239,6 +254,7 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
       env: env ?? DEFAULT_PREVIEW_ENV,
       keep,
       ...(seed === undefined ? {} : { seed }),
+      ...(install === undefined ? {} : { install }),
       ...(serve === undefined ? {} : { serve }),
       ...(port === undefined ? {} : { port }),
     },

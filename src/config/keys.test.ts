@@ -227,10 +227,14 @@ describe('a fully uncommented starter read by every reader', () => {
     expect(readAppTable(root, 'drive').kind).toBe('table')
   })
 
-  it('should read [preview] with its serve and port', () => {
+  it('should read [preview] with its install, serve, and port', () => {
     expect(loadPreviewConfig(root)).toMatchObject({
       kind: 'read',
-      config: { serve: ['bun', 'run', 'preview'], port: 4173 },
+      config: {
+        install: ['bun', 'install'],
+        serve: ['bun', 'run', 'preview'],
+        port: 4173,
+      },
     })
   })
 
