@@ -14,6 +14,8 @@ import {
   applyHookWrites,
   planHookSync,
   readHookSync,
+  resolveHook,
+  transitionHook,
 } from '@/sync/hook-sync'
 import {
   gitBlobHash,
@@ -257,5 +259,82 @@ describe('readHookSync', () => {
     const sync = await read()
 
     expect(sync.settings.state).toBe('unreadable')
+  })
+})
+
+describe('resolveHook', () => {
+  let toolkit: string
+
+  beforeEach(() => {
+    toolkit = mkdtempSync(join(tmpdir(), 'canon-hook-resolve-'))
+    const path = join(toolkit, 'tooling', 'claude', 'seeds', HOOK)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, 'body\n')
+  })
+
+  afterEach(() => {
+    rmSync(toolkit, { recursive: true, force: true })
+  })
+
+  it('should resolve a shipped hook with the hash of its seed', () => {
+    expect(resolveHook(toolkit, './.claude/hooks/plan-guard.sh', [])).toEqual({
+      rel: HOOK,
+      hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+    })
+  })
+
+  it('should resolve a retired hook with no hash', () => {
+    expect(resolveHook(toolkit, '.claude/hooks/old.sh', ['old.sh'])).toEqual({
+      rel: '.claude/hooks/old.sh',
+    })
+  })
+
+  it('should not resolve a path outside the hooks folder', () => {
+    expect(resolveHook(toolkit, 'CLAUDE.md', [])).toBeUndefined()
+  })
+
+  it('should not resolve a hook the toolkit never shipped', () => {
+    expect(resolveHook(toolkit, '.claude/hooks/own.sh', [])).toBeUndefined()
+  })
+})
+
+describe('transitionHook', () => {
+  const shipped = { rel: HOOK, hash: 'sha256:aa' }
+
+  it('should record a decline with its reason', () => {
+    expect(transitionHook('decline', {}, shipped, false, 'no plans')).toEqual({
+      ok: true,
+      dispositions: { [HOOK]: { disposition: 'declined', reason: 'no plans' } },
+    })
+  })
+
+  it('should record a customization against the shipped hash', () => {
+    expect(transitionHook('customize', {}, shipped, true)).toEqual({
+      ok: true,
+      dispositions: { [HOOK]: { disposition: 'customized', base: 'sha256:aa' } },
+    })
+  })
+
+  it('should refuse to customize a hook the target lacks', () => {
+    expect(transitionHook('customize', {}, shipped, false)).toMatchObject({
+      ok: false,
+      reason: 'missing-file',
+    })
+  })
+
+  it('should refuse a hook already held', () => {
+    const held = { [HOOK]: { disposition: 'declined' as const } }
+
+    expect(transitionHook('customize', held, shipped, true)).toMatchObject({
+      ok: false,
+      reason: 'already-held',
+    })
+  })
+
+  it('should refuse a path that is no seeded hook', () => {
+    expect(transitionHook('decline', {}, undefined, false)).toMatchObject({
+      ok: false,
+      reason: 'not-hook',
+    })
   })
 })

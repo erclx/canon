@@ -4,8 +4,9 @@
  * A hook the project edited is held, and one it declined or customized is never touched.
  */
 
+import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, join, posix } from 'node:path'
 import { applySeeds } from '@/claude/seeds'
 import { writeSettings } from '@/claude/settings'
 import {
@@ -21,10 +22,12 @@ import { applySettingsEdits } from '@/migrate/settings-edit'
 import type { SeedsReport } from '@/sync/seeds-report'
 import {
   type DomainDispositions,
+  hashFile,
   readStamp,
   stampedDispositions,
   toStampKey,
 } from '@/sync/stamp'
+import { normalizeGoldenPath, type Transition } from '@/tooling/disposition'
 
 const HOOKS_PREFIX = '.claude/hooks/'
 const SEEDS_DIR = join('tooling', 'claude', 'seeds')
@@ -224,5 +227,89 @@ export async function applyHookSync(
   await applyHookWrites(toolkitRoot, target, sync.writes)
   if (sync.settings.state === 'read' && sync.settings.changed) {
     await writeSettings(sync.settings.path, sync.settings.text)
+  }
+}
+
+/** A hook a disposition can name: shipped, with its seed's hash, or retired, with none. */
+export interface ResolvedHook {
+  readonly rel: string
+  readonly hash?: string
+}
+
+/**
+ * Resolves a target-relative path to a seeded hook the toolkit ships or retired, or `undefined` for any
+ * other path, since a disposition on a file the sync never writes would record nothing.
+ */
+export function resolveHook(
+  toolkitRoot: string,
+  input: string,
+  retired: readonly string[],
+): ResolvedHook | undefined {
+  const rel = normalizeGoldenPath(input)
+  if (rel === undefined || !rel.startsWith(HOOKS_PREFIX)) return undefined
+  const name = rel.slice(HOOKS_PREFIX.length)
+  if (name === '' || name.includes(posix.sep)) return undefined
+
+  const src = join(toolkitRoot, SEEDS_DIR, rel)
+  if (existsSync(src)) return { rel, hash: hashFile(src) }
+  return retired.includes(name) ? { rel } : undefined
+}
+
+/**
+ * Records a decline or a customization. Either keeps the sync off the hook for good, and a held one is
+ * refused rather than overwritten, so a change of mind is a deliberate edit of the record.
+ */
+export function transitionHook(
+  action: 'decline' | 'customize',
+  dispositions: DomainDispositions,
+  hook: ResolvedHook | undefined,
+  present: boolean,
+  reason?: string,
+): Transition {
+  if (hook === undefined) {
+    return {
+      ok: false,
+      reason: 'not-hook',
+      message:
+        'The toolkit ships no hook at that path. Pass it relative to the target, as `.claude/hooks/<script>`.',
+    }
+  }
+  const { rel, hash } = hook
+  const held = dispositions[rel]
+  if (held !== undefined) {
+    return {
+      ok: false,
+      reason: 'already-held',
+      message: `${rel} is already ${held.disposition}. Remove its entry from domains.claude.dispositions in canon/config/config.json to change it.`,
+    }
+  }
+  if (action === 'decline') {
+    return {
+      ok: true,
+      dispositions: {
+        ...dispositions,
+        [rel]: {
+          disposition: 'declined',
+          ...(reason === undefined ? {} : { reason }),
+        },
+      },
+    }
+  }
+  if (!present) {
+    return {
+      ok: false,
+      reason: 'missing-file',
+      message: `${rel} is not in the target, so there is no copy to keep. Decline it instead.`,
+    }
+  }
+  return {
+    ok: true,
+    dispositions: {
+      ...dispositions,
+      [rel]: {
+        disposition: 'customized',
+        ...(hash === undefined ? {} : { base: hash }),
+      },
+    },
   }
 }
