@@ -9,11 +9,11 @@ Steps 4 and 7 of `review-ui`. A preview that saves what the pass drives would ot
 
 A project names the folders its preview writes under `[preview]` in `canon/config/app.toml`, or in `canon/config/preview.json` before it. The worker starts its server reading a copy of them, and the pass rebuilds that copy at every head so the last pass's drags never reach this one.
 
-- The rebuild resets each declared `writes` path from the worktree and leaves the rest of the copy root alone
+- The rebuild resets each declared `writes` path from the worktree, or from the pinned checkout below, and leaves the rest of the copy root alone
 - A `keep` path inside a declared path is state a server owns, the worker's included, so the rebuild neither clears it nor copies the worktree's own
 - The rebuild then runs the project's `seed`, when the config declares one, so state the project lays into the copy is back on every rebuild with no hand step
 - A page added only to the copy and laid by no seed is gone after the rebuild, so a box can open only a page the worker committed under a declared path or the seed lays
-- The seed is the worktree's own script, run from that tree against the copy. The operator accepted that trade over a snapshot the worker would have to refresh by hand.
+- The seed is the worktree's own script, run from that tree or the pinned checkout against the copy. The operator accepted that trade over a snapshot the worker would refresh by hand.
 
 ### The pass's own server
 
@@ -49,7 +49,7 @@ canon pr drive-copy <number> --baseline --serve --json
 
 Branch on `reason` rather than on the exit code.
 
-- `copied` means the address serves a throwaway copy rebuilt from the worker's worktree. Keep `copied` for the comment.
+- `copied` means the address serves a throwaway copy rebuilt from the worker's worktree, or from the pinned checkout when the record carries `checkout`. Keep `copied` for the comment.
 - `copied` carrying `url` means the pass's own server answers on the copy. Drive that `url` for every box, in place of the local rung's address.
 - `no-config` means the project declares no preview writes, so drive as usual. The check below still runs.
 - `no-worktree` means no local worktree holds the branch. Drive, and say in the comment that the worktree check did not run.

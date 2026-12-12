@@ -11,7 +11,7 @@ Step 7 of `review-ui`.
 
 The heading reports whether the branch owes anything, the way the code review's does.
 
-- `## UI review` when a box failed, the sweep raised a finding Step 6 names, the worktree check read `changed`, a box was not driven for a cause the branch holds, or the pass drove no box at all.
+- `## UI review` when a box failed, the sweep raised a finding Step 6 names, an unpinned pass's worktree check read `changed`, a box went undriven for a cause the branch holds, or no box was driven.
 - `## UI review` too when `${CLAUDE_SKILL_DIR}/references/reel.md` sorts a reel finding as wrong or badly recorded, whatever the boxes read, since a re-film or a fix settles it.
 
 A missing fixture state opens the heading because a commit settles it, being the state the building session adds. That pass reaches `review-address` like a failed box, with the state to add named in the box's Not driven entry. A state no fixture file can hold, which `driving.md` names, is a cause off the branch and leaves the review closed.
@@ -132,7 +132,7 @@ A box in a section opens on its number and the box as written, in bold, with the
 The two `canon pr drive-copy` reads at the start of Steps 4 and 7 each leave a mark on the body, so the operator knows what the drives touched.
 
 - When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` as its own line directly under the address line, naming each path in backticks
-- When Step 7's check read `changed`, list every path from `paths` under Changed in the worktree, in backticks, with no reading beside it. The heading opens, and Step 8 ticks nothing.
+- When Step 7's check read `changed`, list each path in `paths` under Changed in the worktree, in backticks with no reading. The heading opens and Step 8 ticks nothing, unless `--serve` gave `checkout`.
 - When either read refused, add `Worktree check did not run, <reason>.` on a line of its own under the address line, so a skipped check never reads as a clean one
 
 ### A needs-eyes box
