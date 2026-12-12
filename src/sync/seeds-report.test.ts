@@ -164,4 +164,56 @@ describe('buildSeedsReport', () => {
 
     expect(buildSeedsReport(TOOLKIT, TARGET).historyUnavailable).toBe(false)
   })
+
+  describe('retired hooks', () => {
+    const RETIRED = join('.claude', 'hooks', 'old.sh')
+
+    function retiredEntries() {
+      return buildSeedsReport(TOOLKIT, TARGET, ['old.sh']).entries
+    }
+
+    it('should leave out a retired hook the target does not hold', () => {
+      expect(retiredEntries()).toEqual([])
+    })
+
+    it('should attribute a retired hook the toolkit once shipped', () => {
+      write(TARGET, RETIRED, 'old body\n')
+      writeShippedIndex(RETIRED, 'old body\n', 'c0ffee')
+
+      expect(retiredEntries()).toEqual([
+        { state: 'retired', rel: RETIRED, since: 'c0ffee' },
+      ])
+    })
+
+    it('should leave an edited retired hook unattributed', () => {
+      write(TARGET, RETIRED, 'project body\n')
+      writeShippedIndex(RETIRED, 'old body\n', 'c0ffee')
+
+      expect(retiredEntries()).toEqual([{ state: 'retired', rel: RETIRED }])
+    })
+
+    it('should report history as unavailable for a retired hook with none to read', () => {
+      write(TARGET, RETIRED, 'old body\n')
+
+      const report = buildSeedsReport(TOOLKIT, TARGET, ['old.sh'])
+
+      expect(report.entries).toEqual([{ state: 'retired', rel: RETIRED }])
+      expect(report.historyUnavailable).toBe(true)
+    })
+
+    it('should attribute a deleted hook from the toolkit git history', () => {
+      git(TOOLKIT, 'init', '--initial-branch=main')
+      writeSeed(RETIRED, 'old body\n')
+      git(TOOLKIT, 'add', '.')
+      git(TOOLKIT, 'commit', '-m', 'add hook')
+      git(TOOLKIT, 'rm', '-q', join(SEEDS_DIR, RETIRED))
+      git(TOOLKIT, 'commit', '-m', 'retire hook')
+      write(TARGET, RETIRED, 'old body\n')
+
+      const [entry] = retiredEntries()
+
+      expect(entry?.state).toBe('retired')
+      expect(entry?.since).toMatch(/^[0-9a-f]{40}$/)
+    })
+  })
 })
