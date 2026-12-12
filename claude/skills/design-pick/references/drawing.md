@@ -96,7 +96,7 @@ A topic page opens with the section as shipped and puts each round of options to
 
 - Put the section's current set as the first group, 400px past the caption's right edge
 - Put each arm of a round in a group of its own to the right of the current set, in arm order
-- Start each later round 80px below the lowest bottom edge of the round before it, its first arm at the x the first round's first arm took
+- Start each later round at the first round's first arm x, its section top 80px below the lowest section box of the round before, per `### Spacing from section boxes`
 - Keep the current group where it is while the rounds stack down beside it
 - Start the next round on `<page>-2` when it would push the page past 16,000px tall, opening that page on its caption and the current set, so its capture stands alone
 
@@ -105,6 +105,16 @@ Every round's row opens on a caption, so the operator reads what the round asks 
 - Put the caption frame at x 0 on the round's row, 640px wide with no device and fitted
 - State in it the topic, how it is today, what the fix changes for the persona, and the question the round asks
 - Count the caption and the current set in the row's width for the wrap above, since the row is measured from x 0 and not from its first arm
+
+### Spacing from section boxes
+
+The sections `judge.md` beside this file labels reach past their frames, 200px above and 40px below on Frameboard 0.69.0. A round spaced from frames alone puts its own section top inside the box above. Read the page's `sections` from `frameboard list --json`, each carrying a `box` and the `frames` it wraps.
+
+- Take the lowest edge of the round before as the lowest of its section box bottoms and its frame bottoms, so an unlabeled group still counts
+- Take the top padding as the lowest `y` among a section's wrapped frames minus its box `y`, read off the page, since Frameboard does not document it
+- Start the next round's frames at that lowest edge plus 80px plus the top padding, so its own section top lands 80px below the box above
+- Reserve the 200px above on a page holding no section yet when `section --help` lists `add`, since the next round is labeled once drawn
+- Keep the 80px gap below the lowest frame on a Frameboard without the `section` verb, where the padding reads zero
 
 ## Names
 
