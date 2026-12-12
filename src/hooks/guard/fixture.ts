@@ -197,31 +197,6 @@ function linkNoRunnerPath(dir: string): void {
   }
 }
 
-let lagCount = 0
-
-/**
- * A PATH whose `sleep` appends `line` to `transcript`, so the line lands after
- * the plan guard's first read and before its retry. The stub records each wait
- * it was asked for in `waits`, which stays absent when the guard never waits.
- */
-export const lagTranscript = (
-  transcript: string,
-  line: string,
-): { path: string; waits: string } => {
-  lagCount++
-  const dir = join(ctx.fixture, `bin-lag-${lagCount}`)
-  mkdirSync(dir)
-  const waits = join(dir, 'waits')
-  const landing = join(dir, 'line')
-  writeFileSync(landing, `${line}\n`)
-  writeFileSync(
-    join(dir, 'sleep'),
-    `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >>'${waits}'\ncat '${landing}' >>'${transcript}'\n`,
-  )
-  chmodSync(join(dir, 'sleep'), 0o755)
-  return { path: [dir, ctx.hookPath].join(delimiter), waits }
-}
-
 /**
  * Registers the fixture setup and teardown on the calling test file, so each
  * file builds its own temp tree and none reads a path another file made.
@@ -229,12 +204,7 @@ export const lagTranscript = (
 export function useFixture(): Context {
   beforeAll(() => {
     ctx.fixture = mkdtempSync(join(tmpdir(), 'hooks-guard-'))
-    // The plan guard waits a second before each refusal, which a real `sleep` adds to every blocking case.
-    const instant = join(ctx.fixture, 'bin-instant-sleep')
-    mkdirSync(instant)
-    writeFileSync(join(instant, 'sleep'), '#!/usr/bin/env bash\nexit 0\n')
-    chmodSync(join(instant, 'sleep'), 0o755)
-    ctx.hookPath = [instant, pathWithoutCanon()].join(delimiter)
+    ctx.hookPath = pathWithoutCanon()
 
     const project = join(ctx.fixture, 'project')
     for (const dir of [
@@ -247,6 +217,7 @@ export function useFixture(): Context {
       join(ctx.fixture, 'bin'),
       join(ctx.fixture, 'bin-no-runner'),
       join(ctx.fixture, 'bin-reply-check'),
+      join(ctx.fixture, 'bin-plan-guard'),
       join(ctx.fixture, 'bin-jq-trap'),
       join(ctx.fixture, 'bin-empty-set'),
       join(ctx.fixture, 'bin-advisory'),
@@ -394,6 +365,23 @@ export function useFixture(): Context {
     }
     writeFileSync(join(ctx.fixture, 'records-project/src/cli.ts'), '')
 
+    // Refuses as the verb does and logs each call, showing whether the hook spawned one.
+    for (const name of ['canon', 'bun']) {
+      const stub = join(ctx.fixture, 'bin-plan-guard', name)
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'echo called >> "${PLAN_GUARD_CALLS:-/dev/null}"',
+          'cat >/dev/null',
+          `printf '%s\\n' 'This session has not invoked canon:plan-change. Invoke the canon:plan-change skill for this plan, then resend the write.' >&2`,
+          'exit 2',
+          '',
+        ].join('\n'),
+      )
+      chmodSync(stub, 0o755)
+    }
+
     // Without this the root takes the fallback and the preferred branch goes untested.
     writeFileSync(join(project, 'src/cli.ts'), '')
 
@@ -462,31 +450,18 @@ export function useFixture(): Context {
       'plan-guard.sh': {
         code: 2,
         expect: 'Invoke the canon:plan-change skill',
-        payload: (nonce) => {
-          const key = nonce.replace(/[^A-Za-z0-9_.-]/g, '_')
-          const transcriptPath = join(ctx.fixture, `plan-guard-${key}.jsonl`)
-          // A transcript with no tool call reads as a changed format and passes.
-          writeFileSync(
-            transcriptPath,
-            `${JSON.stringify({
-              message: {
-                content: [
-                  { input: { command: 'ls' }, name: 'Bash', type: 'tool_use' },
-                ],
-              },
-              type: 'assistant',
-            })}\n`,
-          )
-          return payloadFor({
+        path: [join(ctx.fixture, 'bin-plan-guard'), ctx.hookPath].join(
+          delimiter,
+        ),
+        payload: (nonce) =>
+          payloadFor({
             cwd: project,
             session_id: nonce,
             tool_input: {
-              command: `cat > .canon/plans/feature-${key}.md <<'EOF'\n# Plan\nEOF`,
+              command: `cat > .canon/plans/feature-new.md <<'EOF'\n# Plan\nEOF`,
             },
             tool_name: 'Bash',
-            transcript_path: transcriptPath,
-          })
-        },
+          }),
         stream: 'stderr',
       },
       'pr-create-log.sh': {
