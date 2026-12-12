@@ -1,7 +1,7 @@
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
-import { listWorktrees } from '@/git/worktree'
+import { listWorktrees, readWorktreeHead } from '@/git/worktree'
 import {
   branchSlug,
   buildDriveCopy,
@@ -86,7 +86,7 @@ export function registerDriveCopy(pr: Command): void {
     .option('--json', 'Add a machine-readable record on stdout')
     .option(
       '--baseline',
-      "Rebuild the copy, then record the worktree's git status",
+      "Rebuild the copy, then record the worktree's git status and commit",
     )
     .option(
       '--check',
@@ -163,22 +163,30 @@ export function registerDriveCopy(pr: Command): void {
         'are, and then runs the seed. A page added only to the copy, inside a',
         'declared path, is wiped unless the seed lays it again.',
         '',
-        '--baseline records `git status` for the worktree under',
+        '--baseline records `git status` and the commit for the worktree under',
         '`.canon/tmp/pr/review-ui/<number>/`, and --check reports each path',
         'whose status or content changed since, an untracked file included.',
         'Both run with no config, since a project that saves drives and never',
         'declared it is the case the check exists for. An edit the worker makes',
-        'during the pass reads as changed too.',
+        'during the pass reads as changed too, and a commit or an amend reads',
+        'as head-moved even when the status is clean. A baseline an older',
+        'binary wrote holds no commit, so --check compares its status alone.',
         '',
         'Read `reason` on the JSON record:',
         '  copied     the copy was rebuilt, with `copyRoot`, `env`, `copied`, and',
         '             `missing` for a declared path the worktree does not hold,',
         '             and `seed` as `{ ran, exit }` when the project declares one.',
         '             Under --serve with a `serve` key, it adds `url`, `port`,',
-        '             `pid`, and `log` for the started server',
+        '             `pid`, and `log` for the started server. Under --baseline',
+        '             it adds `worktreeHead`, the commit recorded, and with a',
+        '             number named, `pullHead` and `atHead`, reading whether',
+        "             the worktree holds the pull request's head",
         '  no-config  the project declares no preview, so nothing was copied',
         '  clean      --check found no change since the baseline',
         '  changed    --check found changes, listed in `paths`, exit 1',
+        '  head-moved --check found the worktree commit moved since the',
+        '             baseline, from `from` to `to`, with any status change in',
+        '             `paths`, exit 1',
         '  stopped    --stop ended the server, with its `pid` and `port`',
         '  not-running',
         '             --stop found no live server recorded for this copy',
@@ -218,7 +226,7 @@ export function registerDriveCopy(pr: Command): void {
         '',
         'Exit codes:',
         '  0  copied, no-config, clean, stopped, or not-running',
-        '  1  changed, or refused, with the reason in the JSON record',
+        '  1  changed, head-moved, or refused, with the reason in the JSON record',
         '',
         'Examples:',
         '  canon pr drive-copy --json',
@@ -234,6 +242,29 @@ export function registerDriveCopy(pr: Command): void {
     })
 }
 
+/** What --baseline records and --check compares against. */
+interface Baseline {
+  /** Absent on a baseline an older binary wrote as a bare status array. */
+  readonly head: string | undefined
+  readonly status: readonly StatusEntry[]
+}
+
+/** Reads either baseline shape, throwing on anything else so --check refuses. */
+function parseBaseline(raw: unknown): Baseline {
+  if (Array.isArray(raw)) return { head: undefined, status: raw }
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'status' in raw &&
+    Array.isArray(raw.status)
+  ) {
+    const head =
+      'head' in raw && typeof raw.head === 'string' ? raw.head : undefined
+    return { head, status: raw.status }
+  }
+  throw new Error('unrecognized baseline')
+}
+
 /** The scratch folder `review-ui` writes under, at the main worktree root. */
 const REVIEW_UI_SCRATCH = join('.canon', 'tmp', 'pr', 'review-ui')
 
@@ -245,6 +276,8 @@ type DriveTarget =
       readonly worktree: string | undefined
       readonly branch: string
       readonly number: string | undefined
+      /** The head commit the pull request object reports, read only for a named number. */
+      readonly pullHead: string | undefined
     }
   | {
       readonly kind: 'refused'
@@ -277,7 +310,14 @@ async function resolveDriveTarget(
     const branch = entry?.branch ?? null
     if (branch === null) return { kind: 'refused', reason: 'no-branch' }
     if (!needsNumber) {
-      return { kind: 'found', main, worktree: toplevel, branch, number }
+      return {
+        kind: 'found',
+        main,
+        worktree: toplevel,
+        branch,
+        number,
+        pullHead: undefined,
+      }
     }
     if (Bun.which('gh') === null) {
       return { kind: 'refused', reason: 'gh-missing' }
@@ -290,6 +330,7 @@ async function resolveDriveTarget(
       worktree: toplevel,
       branch,
       number: resolved.number,
+      pullHead: undefined,
     }
   }
 
@@ -310,6 +351,7 @@ async function resolveDriveTarget(
     worktree: entry?.path,
     branch: headRef,
     number,
+    pullHead: read.row.head?.sha,
   }
 }
 
@@ -402,17 +444,31 @@ async function runDriveCopy(
   }
 
   if (check && baselinePath !== undefined) {
-    let prior: readonly StatusEntry[]
+    let prior: Baseline
     try {
-      prior = JSON.parse(await readFile(baselinePath, 'utf8'))
+      prior = parseBaseline(JSON.parse(await readFile(baselinePath, 'utf8')))
     } catch {
       return refuse('no-baseline', DRIVE_COPY_REFUSALS['no-baseline'])
     }
-    const current = await readWorktreeStatus(worktree)
-    if (current === undefined) {
+    const [current, head] = await Promise.all([
+      readWorktreeStatus(worktree),
+      readWorktreeHead(worktree),
+    ])
+    if (current === undefined || head === undefined) {
       return refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree'])
     }
-    const paths = changedSince(prior, current)
+    const paths = changedSince(prior.status, current)
+    // A commit or an amend leaves the status clean, so the commit is compared on its own.
+    if (prior.head !== undefined && prior.head !== head) {
+      logStep('Head moved')
+      logWarn(
+        `The worktree moved from ${prior.head} to ${head} since the baseline.`,
+      )
+      for (const path of paths) logWarn(path)
+      outro()
+      emit({ reason: 'head-moved', from: prior.head, to: head, paths })
+      return 1
+    }
     if (paths.length === 0) {
       logStep('Clean')
       logInfo(`No change in ${worktree} since the baseline.`)
@@ -505,15 +561,29 @@ async function runDriveCopy(
   }
 
   if (baseline && baselinePath !== undefined) {
-    const status = await readWorktreeStatus(worktree)
-    if (status === undefined) {
+    const [status, head] = await Promise.all([
+      readWorktreeStatus(worktree),
+      readWorktreeHead(worktree),
+    ])
+    if (status === undefined || head === undefined) {
       return refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree'])
     }
+    const record: Baseline = { head, status }
     await mkdir(join(baselinePath, '..'), { recursive: true })
-    await writeFile(baselinePath, `${JSON.stringify(status)}\n`)
+    await writeFile(baselinePath, `${JSON.stringify(record)}\n`)
     logStep('Baseline')
-    logInfo(`Recorded ${plural(status.length, 'status line')}.`)
-    copy = { ...copy, baseline: baselinePath }
+    logInfo(`Recorded ${plural(status.length, 'status line')} at ${head}.`)
+    copy = { ...copy, baseline: baselinePath, worktreeHead: head }
+    const pullHead = target.pullHead
+    if (pullHead !== undefined) {
+      const atHead = pullHead === head
+      if (!atHead) {
+        logWarn(
+          `The worktree holds ${head}, but the pull request head is ${pullHead}.`,
+        )
+      }
+      copy = { ...copy, pullHead, atHead }
+    }
   }
 
   if (serve && config.kind === 'read' && config.config.serve !== undefined) {

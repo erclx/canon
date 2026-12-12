@@ -42,14 +42,18 @@ describe('canon pr drive-copy', () => {
     writeFileSync(join(repoRoot, path), text)
   }
 
-  function writePull(headRef: string): void {
+  function writePull(headRef: string, sha = 'a'.repeat(40)): void {
     writeFileSync(
       join(tempDir, 'pull.json'),
       JSON.stringify({
         number: 7,
-        head: { ref: headRef, sha: 'a'.repeat(40) },
+        head: { ref: headRef, sha },
       }),
     )
+  }
+
+  function baselineFile(): string {
+    return join(repoRoot, '.canon/tmp/pr/review-ui/7/drive-baseline.json')
   }
 
   async function runDriveCopy(args: string[]): Promise<{
@@ -292,6 +296,99 @@ describe('canon pr drive-copy', () => {
     expect(outcome).toEqual({
       record: expect.objectContaining({ reason: 'clean' }),
       exit: 0,
+    })
+  })
+
+  describe('pinned to the head', () => {
+    it('should record the worktree commit and read atHead true at the pull request head', async () => {
+      const head = git('rev-parse', 'HEAD')
+      writePull('feat/x', head)
+
+      const outcome = await runDriveCopy(['7', '--baseline'])
+
+      expect(outcome.record).toMatchObject({
+        worktreeHead: head,
+        pullHead: head,
+        atHead: true,
+      })
+      expect(JSON.parse(readFileSync(baselineFile(), 'utf8'))).toMatchObject({
+        head,
+        status: [],
+      })
+    })
+
+    it('should read atHead false naming both commits when the worktree is off the head', async () => {
+      const outcome = await runDriveCopy(['7', '--baseline'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          worktreeHead: git('rev-parse', 'HEAD'),
+          pullHead: 'a'.repeat(40),
+          atHead: false,
+        }),
+        exit: 0,
+      })
+    })
+
+    it('should report head-moved with both commits when a commit lands after the baseline', async () => {
+      await runDriveCopy(['7', '--baseline'])
+      const from = git('rev-parse', 'HEAD')
+      writeRepoFile('board/frames.json', '{"x":1}')
+      git('commit', '-q', '-am', 'mid-pass')
+
+      const outcome = await runDriveCopy(['7', '--check'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          reason: 'head-moved',
+          from,
+          to: git('rev-parse', 'HEAD'),
+          paths: [],
+        }),
+        exit: 1,
+      })
+    })
+
+    it('should report head-moved on an amend that leaves the status clean', async () => {
+      await runDriveCopy(['7', '--baseline'])
+      git('commit', '-q', '--amend', '--allow-empty', '-m', 'amended')
+
+      const outcome = await runDriveCopy(['7', '--check'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'head-moved' }),
+        exit: 1,
+      })
+    })
+
+    it('should record the commit alone with no pull request head when no number is named', async () => {
+      writeFileSync(
+        join(tempDir, 'listing.json'),
+        JSON.stringify([
+          { number: 7, head: { ref: 'feat/x', sha: 'a'.repeat(40) } },
+        ]),
+      )
+
+      const outcome = await runDriveCopy(['--baseline'])
+
+      expect(outcome.record).toMatchObject({
+        worktreeHead: git('rev-parse', 'HEAD'),
+      })
+      expect(outcome.record).not.toHaveProperty('atHead')
+      expect(outcome.record).not.toHaveProperty('pullHead')
+    })
+
+    it('should read an older bare-array baseline as status with no commit', async () => {
+      mkdirSync(dirname(baselineFile()), { recursive: true })
+      writeFileSync(baselineFile(), '[]\n')
+      git('commit', '-q', '--allow-empty', '-m', 'after the old baseline')
+
+      const outcome = await runDriveCopy(['7', '--check'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'clean' }),
+        exit: 0,
+      })
     })
   })
 
