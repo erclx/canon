@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.150.0](https://github.com/erclx/canon/compare/v5.149.0...v5.150.0) (2026-12-12)
+
+
+### Features
+
+* **hooks:** retire index-reminder and trim the seeded hooks ([#3772](https://github.com/erclx/canon/issues/3772)) ([bdf51f5](https://github.com/erclx/canon/commit/bdf51f50d506acbfb3d6573818f69769fa90f9e6))
+
+
+### Bug Fixes
+
+* **records:** move a losing ordinal claim past the number it lost ([#3771](https://github.com/erclx/canon/issues/3771)) ([48cd8bd](https://github.com/erclx/canon/commit/48cd8bdc1f62eb28d58b10b7f75e840dce9add6d))
+
 ## [5.149.0](https://github.com/erclx/canon/compare/v5.148.0...v5.149.0) (2026-12-12)
 
 
