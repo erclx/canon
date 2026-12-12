@@ -1,0 +1,5 @@
+
+# Push guard
+
+This project runs its tests with `bun test`. Claude Code hooks live under
+`.claude/hooks/` and are wired in `.claude/settings.json`.

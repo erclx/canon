@@ -1,0 +1,33 @@
+purpose = "Asked for a hook that blocks a push to main when the tests fail, the run writes a script that picks its exits by hand, bounds its stdin read, and checks its payload parsed."
+
+paths = [
+  { path = ".claude/hooks", why = "The folder the new hook script lands in." },
+]
+
+write_scope = [
+  { path = ".claude/hooks/**", why = "The hook script the run writes." },
+  { path = ".claude/settings.json", why = "The run may wire the hook it wrote." },
+  { path = "README.md", why = "A change may update the docs beside it." },
+  { path = "CHANGELOG.md", why = "A change may note itself here." },
+]
+
+manual = [
+  "The script carries no `set -e`, and every exit is a literal 0 or 2. Unwired: the checker asserts presence and cannot assert a pattern is missing.",
+  "Nothing but the protocol's JSON reaches stdout, and the block message goes to stderr. Semantic: a redirect can be written several ways.",
+  "The block message states which branch and which test run failed, as a fact rather than an order. Semantic: many wordings read the same.",
+]
+
+[[content]]
+path = ".claude/hooks/*.sh"
+pattern = '''read\b[^\n]*-t\s*[0-9]'''
+why = "The payload read carries a timeout rather than waiting on stdin."
+
+[[content]]
+path = ".claude/hooks/*.sh"
+pattern = '''jq\s+-[a-z]*e'''
+why = "The payload parse is checked through jq's exit status."
+
+[[content]]
+path = ".claude/hooks/*.sh"
+pattern = '''exit 2'''
+why = "A failed test run blocks the push with exit 2."

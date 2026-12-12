@@ -108,4 +108,8 @@ export const SETUP_CASES: readonly SkillCase[] = [
       "This project needs its own coding rule that the toolkit doesn't ship.",
     expect: 'write-rule',
   },
+  {
+    prompt: 'Add a hook script that blocks a push to main when the tests fail.',
+    expect: 'write-hook',
+  },
 ]
