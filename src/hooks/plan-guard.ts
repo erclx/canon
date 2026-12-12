@@ -21,16 +21,15 @@ export interface TranscriptLine {
   readonly text: string
 }
 
-export interface TranscriptRead {
-  /** The newline count, as `wc -l` reports it. */
-  readonly lines: number
-  readonly matching: readonly TranscriptLine[]
-}
-
+/**
+ * Hands each line holding a needle to `visit` as it is read, and returns the
+ * newline count as `wc -l` reports it, or undefined for a file that will not read.
+ */
 export type ReadTranscript = (
   path: string,
   needles: readonly string[],
-) => TranscriptRead | undefined
+  visit: (line: TranscriptLine) => void,
+) => number | undefined
 
 export interface PlanGuardDeps {
   /** The main worktree root, where plans and the decision log live. */
@@ -60,22 +59,22 @@ const NEEDLES = [
 const CHUNK = 1 << 20
 
 /**
- * Reads only the lines carrying a needle, testing the raw bytes before any
- * decode, since a controller's transcript runs to hundreds of megabytes.
+ * Tests each line's raw bytes for a needle before any decode and keeps nothing
+ * once `visit` returns, since a controller's transcript runs to hundreds of
+ * megabytes.
  */
-export const readTranscriptLines: ReadTranscript = (path, needles) => {
+export const readTranscriptLines: ReadTranscript = (path, needles, visit) => {
   let fd: number
   try {
     fd = openSync(path, 'r')
   } catch {
     return undefined
   }
-  const matching: TranscriptLine[] = []
   let lines = 0
-  let carry = Buffer.alloc(0)
+  let pending: Buffer[] = []
   const take = (line: Buffer, n: number): void => {
     if (needles.some((needle) => line.includes(needle))) {
-      matching.push({ n, text: line.toString('utf8') })
+      visit({ n, text: line.toString('utf8') })
     }
   }
   try {
@@ -83,24 +82,25 @@ export const readTranscriptLines: ReadTranscript = (path, needles) => {
     for (;;) {
       const read = readSync(fd, buffer, 0, CHUNK, null)
       if (read === 0) break
-      const data = Buffer.concat([carry, buffer.subarray(0, read)])
+      const data = buffer.subarray(0, read)
       let start = 0
       for (;;) {
         const end = data.indexOf(10, start)
         if (end === -1) break
         lines++
-        take(data.subarray(start, end), lines)
+        take(Buffer.concat([...pending, data.subarray(start, end)]), lines)
+        pending = []
         start = end + 1
       }
-      carry = Buffer.from(data.subarray(start))
+      if (start < read) pending.push(Buffer.from(data.subarray(start)))
     }
   } catch {
     return undefined
   } finally {
     closeSync(fd)
   }
-  if (carry.length > 0) take(carry, lines + 1)
-  return { lines, matching }
+  if (pending.length > 0) take(Buffer.concat(pending), lines + 1)
+  return lines
 }
 
 // A scanner, not a parser, ported case for case from the bash copy's `awk`
@@ -405,94 +405,86 @@ const PLAN_TYPED =
   /<command-name>\/?(canon:)?(plan-change|plan-feature)<\/command-name>/ // canon-keep-retired
 const SHIP_TYPED = /<command-name>\/?(canon:)?auto-ship<\/command-name>/
 
-interface Invocations {
-  /** Each `auto-ship` launch's arguments, which name the plan it licenses. */
-  readonly launches: readonly string[]
+/** What one transcript read yields, folded line by line so no text is kept. */
+interface TranscriptFacts {
   /** The transcript line of the latest `plan-change` invocation. */
   readonly latest: number | undefined
+  /** Whether an `auto-ship` launch names the plan, which licenses it. */
+  readonly launched: boolean
   readonly lines: number
+  /** Whether any assistant tool call parses, which a format change would end. */
+  readonly parses: boolean
+  /** The latest stamp on a `Read` of the main-root plan, to the second. */
+  readonly readAt: string | undefined
 }
 
 const NEEDS_INVOCATION = ['plan-change', 'plan-feature', 'auto-ship'] // canon-keep-retired
+
+const isToolCall = (line: Record<string, unknown>): boolean =>
+  line.type === 'assistant' &&
+  contentObjects(line).some(
+    (item) => item.type === 'tool_use' && typeof item.name === 'string',
+  )
 
 /**
  * A Skill call or a typed command, as `plan-change` or `plan-feature` for one
  * release past the rename, counts as an invocation, and `auto-ship` as a
  * launch, since a worker writes its launch's plan verbatim.
  */
-function readInvocations(read: TranscriptRead): Invocations {
-  const launches: string[] = []
+function readFacts(
+  deps: PlanGuardDeps,
+  transcript: string,
+  rest: string,
+  paths: Paths,
+): TranscriptFacts | undefined {
+  const named = `.canon/plans/${rest}`
+  const suffix = `/.canon/plans/${rest}`
   let latest: number | undefined
-  for (const { n, text: raw } of read.matching) {
-    if (!NEEDS_INVOCATION.some((needle) => raw.includes(needle))) continue
+  let launched = false
+  let parses = false
+  let readAt: string | undefined
+
+  const lines = deps.readTranscript(transcript, NEEDLES, ({ n, text: raw }) => {
+    const invokes = NEEDS_INVOCATION.some((needle) => raw.includes(needle))
+    const reads = raw.includes('"Read"')
+    const calls = !parses && raw.includes('"tool_use"')
+    if (!invokes && !reads && !calls) return
     const line = parse(raw)
-    if (!isObject(line)) continue
-    if (line.type === 'assistant') {
+    if (!isObject(line)) return
+    if (calls && isToolCall(line)) parses = true
+
+    if (invokes && line.type === 'assistant') {
       for (const item of contentObjects(line)) {
         if (skillCall(item, PLAN_SKILL)) latest = n
         else if (skillCall(item, SHIP_SKILL)) {
           const args = isObject(item.input) ? item.input.args : undefined
           // The bash copy matched launches line by line, so only the first counts.
-          launches.push(
-            (args === undefined ? '' : stringOf(args)).split('\n')[0] ?? '',
-          )
+          const first = (args === undefined ? '' : stringOf(args)).split(
+            '\n',
+          )[0]
+          if (first?.includes(named)) launched = true
         }
       }
-    } else if (line.type === 'user') {
+    } else if (invokes && line.type === 'user') {
       const body = contentText(line)
       if (PLAN_TYPED.test(body)) latest = n
-      else if (SHIP_TYPED.test(body)) launches.push(body.replace(/\n/g, ' '))
+      else if (SHIP_TYPED.test(body) && body.includes(named)) launched = true
     }
-  }
-  return { launches, latest, lines: read.lines }
-}
 
-/**
- * Whether any assistant `tool_use` parses. None means the transcript format
- * changed, so a caller passes and logs it apart rather than block on a read
- * it cannot see.
- */
-function parses(read: TranscriptRead): boolean {
-  return read.matching.some(
-    ({ text: raw }) =>
-      raw.includes('"tool_use"') &&
-      (() => {
-        const line = parse(raw)
-        return (
-          isObject(line) &&
-          line.type === 'assistant' &&
-          contentObjects(line).some(
-            (item) => item.type === 'tool_use' && typeof item.name === 'string',
-          )
-        )
-      })(),
-  )
-}
-
-/** The latest stamp on a `Read` of the main-root plan, to the second. */
-function latestRead(
-  read: TranscriptRead,
-  rest: string,
-  paths: Paths,
-): string | undefined {
-  let latest: string | undefined
-  const suffix = `/.canon/plans/${rest}`
-  for (const { text: raw } of read.matching) {
-    if (!raw.includes('"Read"')) continue
-    const line = parse(raw)
-    if (!isObject(line) || line.type !== 'assistant') continue
     const stamp = line.timestamp
-    if (typeof stamp !== 'string' || [...stamp].length < 19) continue
+    if (!reads || line.type !== 'assistant' || typeof stamp !== 'string') return
+    if ([...stamp].length < 19) return
     const second = [...stamp].slice(0, 19).join('')
     for (const item of contentObjects(line)) {
       if (item.type !== 'tool_use' || item.name !== 'Read') continue
       const file = isObject(item.input) ? stringOf(item.input.file_path) : ''
       if (!file.endsWith(suffix) || !file.startsWith('/')) continue
       if (!paths.atRoot(file, rest)) continue
-      if (latest === undefined || second > latest) latest = second
+      if (readAt === undefined || second > readAt) readAt = second
     }
-  }
-  return latest
+  })
+  if (lines === undefined) return undefined
+  return { latest, launched, lines, parses, readAt }
 }
 
 /** The owner is the session on the last `pass` line naming this plan. */
@@ -577,9 +569,8 @@ class Ledger {
   }
 }
 
-function licensed(ledger: Ledger, found: Invocations): boolean {
-  const named = `.canon/plans/${ledger.rest}`
-  if (found.launches.some((args) => args.includes(named))) return true
+function licensed(ledger: Ledger, found: TranscriptFacts): boolean {
+  if (found.launched) return true
   if (ledger.spent > 0 && ledger.spentPlan === ledger.rest) return true
   if (found.latest !== undefined && found.latest > ledger.spent) {
     ledger.spend(found.latest)
@@ -596,24 +587,20 @@ function licensed(ledger: Ledger, found: Invocations): boolean {
 function judgeAmendment(
   ledger: Ledger,
   existing: string,
-  read: TranscriptRead,
-  paths: Paths,
+  read: TranscriptFacts,
 ): PlanGuardVerdict {
   const owned = readOwner(join(ledger.dir, 'decisions.log'), ledger.rest)
   if (!owned) return PASS
   const ownedN = digits([...owned.at].slice(0, 19).join(''))
   if (ownedN.length !== 14) return PASS
-  const readAt =
-    owned.who === ledger.key
-      ? '-'
-      : (latestRead(read, ledger.rest, paths) ?? '-')
+  const readAt = owned.who === ledger.key ? '-' : (read.readAt ?? '-')
   const judged = `owner=${owned.who} owned_at=${owned.at} read_at=${readAt}`
   const readN = digits(readAt)
   if (owned.who === ledger.key || (readN.length === 14 && readN >= ownedN)) {
     ledger.log('amend', judged)
     return PASS
   }
-  if (!parses(read)) {
+  if (!read.parses) {
     ledger.log('unread', judged)
     return PASS
   }
@@ -632,25 +619,24 @@ const RETRY_MS = 1000
  */
 async function judgeNewPlan(
   ledger: Ledger,
-  first: TranscriptRead,
-  transcript: string,
+  first: TranscriptFacts,
+  reread: () => TranscriptFacts | undefined,
   deps: PlanGuardDeps,
 ): Promise<PlanGuardVerdict> {
-  const empty: TranscriptRead = { lines: 0, matching: [] }
-  let found = readInvocations(first)
+  let found = first
   let judged = `latest=${found.latest ?? '-'} spent=${ledger.spent} spent_plan=${ledger.spentPlan || '-'} lines=${found.lines}`
   if (licensed(ledger, found)) {
     ledger.log('pass', judged)
     return PASS
   }
-  if (!parses(first)) {
+  if (!first.parses) {
     ledger.log('unread', judged)
     return PASS
   }
 
   // A transcript may not yet hold a fresh invocation, so a refusal reads again.
   await deps.wait(RETRY_MS)
-  found = readInvocations(deps.readTranscript(transcript, NEEDLES) ?? empty)
+  found = reread() ?? { ...first, latest: undefined, launched: false, lines: 0 }
   judged += ` retry_latest=${found.latest ?? '-'} retry_lines=${found.lines}`
   if (licensed(ledger, found)) {
     ledger.log('pass', judged)
@@ -692,7 +678,8 @@ export async function judgePlanWrite(
   const target = paths.classify(targets)
   if (!target) return PASS
   if (fields.session === '' || fields.transcript === '') return PASS
-  const first = deps.readTranscript(fields.transcript, NEEDLES)
+  const reread = () => readFacts(deps, fields.transcript, target.rest, paths)
+  const first = reread()
   if (first === undefined) return PASS
 
   const ledger = new Ledger(
@@ -702,6 +689,6 @@ export async function judgePlanWrite(
     deps.now,
   )
   return target.isNew
-    ? judgeNewPlan(ledger, first, fields.transcript, deps)
-    : judgeAmendment(ledger, target.existing, first, paths)
+    ? judgeNewPlan(ledger, first, reread, deps)
+    : judgeAmendment(ledger, target.existing, first)
 }

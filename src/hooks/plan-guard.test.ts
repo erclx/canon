@@ -22,6 +22,7 @@ import {
   type PlanGuardVerdict,
   readTranscriptLines,
   sessionKey,
+  type TranscriptLine,
   writeTargets,
 } from '@/hooks/plan-guard'
 
@@ -862,28 +863,38 @@ describe('readTranscriptLines', () => {
   it('should number lines from one and count newlines as wc does', () => {
     const path = join(fixture, `lines-${++count}.jsonl`)
     writeFileSync(path, 'a\nneedle b\nc\nneedle tail')
+    const seen: TranscriptLine[] = []
 
-    expect(readTranscriptLines(path, ['needle'])).toEqual({
-      lines: 3,
-      matching: [
-        { n: 2, text: 'needle b' },
-        { n: 4, text: 'needle tail' },
-      ],
-    })
-  })
+    const lines = readTranscriptLines(path, ['needle'], (line) =>
+      seen.push(line),
+    )
 
-  it('should keep a line split across read chunks whole', () => {
-    const path = join(fixture, `lines-${++count}.jsonl`)
-    const long = `${'x'.repeat((1 << 20) - 3)}needle`
-    writeFileSync(path, `${long}\nafter\n`)
-
-    expect(readTranscriptLines(path, ['needle'])?.matching).toEqual([
-      { n: 1, text: long },
+    expect(lines).toBe(3)
+    expect(seen).toEqual([
+      { n: 2, text: 'needle b' },
+      { n: 4, text: 'needle tail' },
     ])
   })
 
+  // A line spanning three chunks proves the pieces join in order, not only a pair.
+  it('should keep a line split across several read chunks whole', () => {
+    const path = join(fixture, `lines-${++count}.jsonl`)
+    const long = `${'x'.repeat((1 << 20) * 2 + 5)}needle`
+    writeFileSync(path, `before\n${long}\nafter\n`)
+    const seen: TranscriptLine[] = []
+
+    const lines = readTranscriptLines(path, ['needle'], (line) =>
+      seen.push(line),
+    )
+
+    expect(lines).toBe(3)
+    expect(seen).toEqual([{ n: 2, text: long }])
+  })
+
   it('should read nothing from a path that does not open', () => {
-    expect(readTranscriptLines('/nowhere/t.jsonl', [])).toBeUndefined()
+    expect(
+      readTranscriptLines('/nowhere/t.jsonl', [], () => {}),
+    ).toBeUndefined()
   })
 })
 
