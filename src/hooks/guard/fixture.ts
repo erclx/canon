@@ -212,7 +212,6 @@ export function useFixture(): Context {
       // canon-keep-record-root: the records-index hook watches the old folder
       join(project, '.claude/tasks'),
       join(project, '.claude/worktrees/demo'),
-      join(project, 'indexed'),
       join(project, 'src'),
       join(ctx.fixture, 'bin'),
       join(ctx.fixture, 'bin-no-runner'),
@@ -395,7 +394,6 @@ export function useFixture(): Context {
       join(project, 'doc.md'),
       '# Doc\n\nA line with an em dash — in it.\n',
     )
-    writeFileSync(join(project, 'indexed/index.md'), '# Index\n')
     writeFileSync(
       join(project, 'canon/context/development/local-loop.md'),
       'Dev commands.\n',
@@ -424,15 +422,6 @@ export function useFixture(): Context {
             session_id: nonce,
             tool_input: { command: 'bun run check' },
             tool_name: 'Bash',
-          }),
-      },
-      'index-reminder.sh': {
-        expect: join(project, 'indexed/index.md'),
-        payload: (nonce) =>
-          payloadFor({
-            session_id: nonce,
-            tool_input: { path: join(project, 'indexed') },
-            tool_name: 'Grep',
           }),
       },
       'memory-guard.sh': {
