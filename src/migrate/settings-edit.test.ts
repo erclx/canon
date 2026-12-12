@@ -119,4 +119,72 @@ describe('applySettingsEdits', () => {
       ),
     ).toThrow('already set')
   })
+
+  describe('remove', () => {
+    const stop = [
+      '{',
+      '  "hooks": {',
+      '    "Stop": [',
+      '      { "hooks": [{ "command": "a.sh" }] },',
+      '      { "hooks": [{ "command": "b.sh" }] }',
+      '    ]',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+
+    it('should remove a last element with the comma before it', () => {
+      const next = applySettingsEdits(
+        stop,
+        [{ kind: 'remove', path: ['hooks', 'Stop', 1] }],
+        '  ',
+      )
+
+      expect(next).toBe(
+        '{\n  "hooks": {\n    "Stop": [\n      { "hooks": [{ "command": "a.sh" }] }\n    ]\n  }\n}\n',
+      )
+    })
+
+    it('should remove a first element up to the sibling after it', () => {
+      const next = applySettingsEdits(
+        stop,
+        [{ kind: 'remove', path: ['hooks', 'Stop', 0] }],
+        '  ',
+      )
+
+      expect(next).toBe(
+        '{\n  "hooks": {\n    "Stop": [\n      { "hooks": [{ "command": "b.sh" }] }\n    ]\n  }\n}\n',
+      )
+    })
+
+    it('should leave an empty list when removing its only element', () => {
+      const next = applySettingsEdits(
+        '{\n  "Stop": [\n    { "hooks": [] }\n  ]\n}\n',
+        [{ kind: 'remove', path: ['Stop', 0] }],
+        '  ',
+      )
+
+      expect(next).toBe('{\n  "Stop": []\n}\n')
+    })
+
+    it('should remove a property and leave its siblings as written', () => {
+      const next = applySettingsEdits(
+        '{\n  "env": { "A": "1" },\n  "hooks": {},\n  "model": "opus"\n}\n',
+        [{ kind: 'remove', path: ['hooks'] }],
+        '  ',
+      )
+
+      expect(next).toBe('{\n  "env": { "A": "1" },\n  "model": "opus"\n}\n')
+    })
+
+    it('should refuse to remove a path the file does not hold', () => {
+      expect(() =>
+        applySettingsEdits(
+          '{ "hooks": {} }',
+          [{ kind: 'remove', path: ['hooks', 'Stop'] }],
+          '  ',
+        ),
+      ).toThrow('is not set')
+    })
+  })
 })

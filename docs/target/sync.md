@@ -34,7 +34,7 @@ Attribution reads `canon/config/config.json`, falling back to `.claude/canon/con
 - `unattributed` means the toolkit shipped the path, but the content matches no published version
 - `project` means it only shares a retired name
 
-Add `--json` for a machine-readable report and `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded artifacts, seed drift, tooling, and `reverse` never count toward that code. An unmigrated domain does, and so does a held hook script that `canon migrate session-defaults --write` has not wired.
+Add `--json` for a machine-readable report and `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded artifacts, seed drift, tooling, `reverse`, and a hook the project edited never count toward that code. An unmigrated domain does, and so does a hook script `canon sync` would add, replace, delete, or wire.
 
 ## Update canon itself
 
@@ -58,7 +58,9 @@ To stop doing this by hand, turn auto-update on once under `/plugin` in the Mark
 
 ## Catch-all
 
-`canon sync <path>` runs every installed domain's sync and never touches user-owned seeds.
+`canon sync <path>` runs every installed domain's sync and touches no seed but the hook scripts under `.claude/hooks/`. It adds a missing hook, replaces or deletes one history proves untouched, and merges only the hook groups of `.claude/settings.json`. A hook the project edited is held and listed.
+
+Deleting a hook's script no longer opts out, since the next sync writes it back. Run `canon claude decline <path>` to keep sync from writing or wiring a hook, or `canon claude customize <path>` to keep an edited copy, each taking the path as `.claude/hooks/<script>`.
 
 ## Targeted
 

@@ -1,11 +1,16 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
+  holdsHookScript,
   hooksShapeError,
+  planHookRemoval,
   planHookWiring,
   readSeededHooks,
 } from '@/migrate/hook-wiring'
 import { applySettingsEdits } from '@/migrate/settings-edit'
+import { writeDispositions } from '@/sync/stamp'
 
 const TOOLKIT_ROOT = join(import.meta.dirname, '../..')
 
@@ -130,5 +135,129 @@ describe('hooksShapeError', () => {
 
   it('should name a hooks value that is not an object', () => {
     expect(hooksShapeError([], seeded)).toBe('hooks is not an object')
+  })
+})
+
+describe('holdsHookScript', () => {
+  let target: string
+
+  beforeEach(() => {
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-wiring-'))
+    mkdirSync(join(target, '.claude', 'hooks'), { recursive: true })
+    writeFileSync(join(target, '.claude', 'hooks', 'plan-guard.sh'), '')
+  })
+
+  afterEach(() => {
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  it('should count a script the project holds', () => {
+    expect(holdsHookScript(target)('plan-guard.sh')).toBe(true)
+  })
+
+  it('should not count a script the project lacks', () => {
+    expect(holdsHookScript(target)('reply-check.sh')).toBe(false)
+  })
+
+  it('should not count a held script the project declined', async () => {
+    await writeDispositions(
+      target,
+      { domain: 'claude', toolkitRoot: '/nowhere' },
+      { '.claude/hooks/plan-guard.sh': { disposition: 'declined' } },
+      new Date('2026-12-12T00:00:00.000Z'),
+    )
+
+    expect(holdsHookScript(target)('plan-guard.sh')).toBe(false)
+  })
+})
+
+describe('planHookRemoval', () => {
+  /** Applies the removal to a settings file holding `hooks`, returning the text. */
+  function removed(source: string, ...scripts: string[]): string {
+    const hooks: unknown = JSON.parse(source).hooks
+    const plan = planHookRemoval(hooks, new Set(scripts))
+    return applySettingsEdits(source, plan.edits, '  ')
+  }
+
+  it('should remove a group running only the deleted script and keep the rest', () => {
+    const source = JSON.stringify(
+      {
+        hooks: {
+          Stop: [
+            { hooks: [hook('old.sh')] },
+            { hooks: [hook('reply-check.sh')] },
+          ],
+        },
+      },
+      null,
+      2,
+    )
+
+    expect(JSON.parse(removed(source, 'old.sh')).hooks).toEqual({
+      Stop: [{ hooks: [hook('reply-check.sh')] }],
+    })
+  })
+
+  it('should remove only the entry from a group that runs another script', () => {
+    const source = JSON.stringify(
+      { hooks: { Stop: [{ hooks: [hook('own.sh'), hook('old.sh')] }] } },
+      null,
+      2,
+    )
+
+    expect(JSON.parse(removed(source, 'old.sh')).hooks).toEqual({
+      Stop: [{ hooks: [hook('own.sh')] }],
+    })
+  })
+
+  it('should remove an event left with no group', () => {
+    const source = JSON.stringify(
+      {
+        hooks: {
+          Stop: [{ hooks: [hook('old.sh')] }, { hooks: [hook('older.sh')] }],
+          PreToolUse: [{ matcher: 'Bash', hooks: [hook('plan-guard.sh')] }],
+        },
+      },
+      null,
+      2,
+    )
+
+    expect(JSON.parse(removed(source, 'old.sh', 'older.sh')).hooks).toEqual({
+      PreToolUse: [{ matcher: 'Bash', hooks: [hook('plan-guard.sh')] }],
+    })
+  })
+
+  it('should name each removed script once per event', () => {
+    const plan = planHookRemoval(
+      {
+        PostToolUse: [
+          { matcher: 'Edit', hooks: [hook('old.sh')] },
+          { matcher: 'Write', hooks: [hook('old.sh')] },
+        ],
+      },
+      new Set(['old.sh']),
+    )
+
+    expect(plan.removed).toEqual([{ event: 'PostToolUse', script: 'old.sh' }])
+  })
+
+  it('should leave every byte outside the removed group as written', () => {
+    const head = [
+      '{',
+      '  "env": { "FOO": "1" },',
+      '  "permissions": { "allow": ["Bash(custom:*)"] },',
+      '  "hooks": {',
+      '    "Stop": [',
+      '      { "hooks": [{ "type": "command", "command": "own.sh" }] }',
+    ]
+    const tail = ['    ]', '  }', '}', '']
+    const source = [
+      ...head.slice(0, -1),
+      `${head.at(-1)},`,
+      '      { "hooks": [{ "type": "command", "command": "old.sh" }] }',
+      ...tail,
+    ].join('\n')
+
+    expect(removed(source, 'old.sh')).toBe([...head, ...tail].join('\n'))
   })
 })

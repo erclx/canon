@@ -106,13 +106,14 @@ Routes to `canon tooling sync <stack>`, or to `canon tooling inject --gitignore 
 
 ## 5. Seeds
 
-Read `seeds.entries` off the report. Each entry is `matching`, `stale`, `drifted`, or `missing`, and the set spans `CLAUDE.md`, the `canon/` records, the generated indexes, `.claude/settings.json`, and the hook scripts under `.claude/hooks/`.
+Read `seeds.entries` off the report. Each entry is `matching`, `stale`, `drifted`, `missing`, or `retired`, and the set spans `CLAUDE.md`, the `canon/` records, the generated indexes, `.claude/settings.json`, and the hook scripts under `.claude/hooks/`.
 
 - Current: every entry reads `matching`.
 - Behind: anything else. Report `stale` and `missing` separately from `drifted`, which means the content matches no version the toolkit ever published, so the project wrote it.
+- Retired: a hook script the toolkit no longer ships that the target still holds. One carrying `since` matches a shipped version, and one without it holds the project's edit.
 - Unread: `historyUnavailable` set on `seeds`, which leaves every difference unattributed. Say so rather than reporting a file as untouched.
 
-Report a `stale` seed as safe to take whole and a `drifted` one as a hand merge against the toolkit copy, since a sync command would overwrite the project's edits.
+Report a `stale` seed as safe to take whole and a `drifted` one as a hand merge against the toolkit copy. A hook is the exception, since `canon sync` writes it: read `hooks.writes` for what the sync adds, replaces, or deletes, and `hooks.held` for the edited hooks it leaves in place.
 
 A seed entry matching says the file's bytes match the shipped seed. It says nothing about whether the harness those files configure is wired, which is the next domain.
 
@@ -126,7 +127,8 @@ The report's `hooks` field answers whether `.claude/settings.json` registers the
 
 - Each `unwired` entry names a script, its event, and the tools it lacks
 - An `unreadable` state means the settings file could not be read, and it counts toward `--exit-code` as an unwired entry does
-- Name `canon migrate session-defaults --write` as the repair, or `canon claude init` when the state reads `absent`
+- Name `canon sync` as the repair, or `canon claude init` when the state reads `absent`
+- A project opts out of a seeded hook with `canon claude decline <path>`, which keeps the sync from writing or wiring it
 
 ### What stays unread
 
