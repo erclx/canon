@@ -117,7 +117,7 @@ A pass still prompts for `gh api`, `curl`, and `canon pr preview --check` under 
 
 ### The plan guard
 
-`plan-guard.sh` blocks a new plan under `.canon/plans/` until `plan-change` is invoked for it, since a heredoc never loads the plan rule. It passes when the transcript holds no assistant tool call it can parse, though a format change confined to the Skill call still blocks. It logs each decision under `.canon/tmp/hooks/plan-guard/`.
+`plan-guard.sh` hands a plan write to `canon hooks plan-guard`, which blocks a new plan until `plan-change` is invoked for it, as a heredoc loads no plan rule. It passes when no assistant tool call in the transcript parses, though a format change in the Skill call alone still blocks. It logs each decision under `.canon/tmp/hooks/plan-guard/`.
 
 That log also names each plan's owner, the session on the last `pass` line for it, and guards a write onto an existing plan.
 
