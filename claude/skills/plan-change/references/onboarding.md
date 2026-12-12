@@ -13,6 +13,14 @@ Applies to the first two reads of `plan-change` Step 1 and Step 2, taken ahead o
 - Report none and continue to the run when the project has no `canon/context/` folder or no entry matches
 - Treat an entry as a claim about the code, to be confirmed by the run
 
+### Record what the entry settled
+
+`canon records validate plans` requires `## Context read` wherever the project carries a context folder, and reports a cited entry that resolves to no file.
+
+- Write each entry read as a bullet under `## Context read`, its path in a code span before a colon and what it settled after
+- Write `None identified.` when no entry matched, so the section reads as considered
+- List a `docs/` page the change alters for a user too, with what it promises, though the section never requires one
+
 ## Run the existing thing once
 
 When the feature changes a verb, a route, or a rendered surface that already exists, run it once in a form that writes nothing. Record the command and what it showed.
