@@ -18,11 +18,12 @@ const DOMAIN_MARKERS: Record<SyncDomain, string> = {
 
 /**
  * Paths whose git status decides whether a domain contributed to the sync commit. Governance carries
- * the retired `.claude/GOV.md`, and `claude` watches `.gitignore`, the only file it writes.
+ * the retired `.claude/GOV.md`, and `claude` watches the three things it writes: `.gitignore`, the
+ * seeded hooks, and the hook groups of `.claude/settings.json`.
  */
 const DOMAIN_PATHS: Record<SyncDomain, readonly string[]> = {
   governance: ['.claude/rules/', '.claude/GOV.md'],
-  claude: ['.gitignore'],
+  claude: ['.gitignore', '.claude/hooks/', '.claude/settings.json'],
 }
 
 export function domainPaths(domain: SyncDomain): readonly string[] {

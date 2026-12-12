@@ -172,14 +172,12 @@ describe('sessionDefaultsWarnings', () => {
     ])
   })
 
-  it('should count the seeded hooks a file leaves unwired', () => {
+  it('should leave unwired hooks to the hook step, which wires them', () => {
     const plan = {
       ...planSessionDefaults({ ...seed, hooks: undefined }),
       unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
     }
 
-    expect(sessionDefaultsWarnings(plan)).toEqual([
-      'settings.json leaves 1 seeded hook unwired. Run `canon migrate session-defaults --write`',
-    ])
+    expect(sessionDefaultsWarnings(plan)).toEqual([])
   })
 })
