@@ -25,6 +25,14 @@ A server keeps the files it already opened, so a database or a dependency cache 
 - It stands in for the local rung alone, and stops before the post, whatever the verdict
 - A project with no `serve` key drives the worker's server exactly as before, rebuilding `board` under it, so it declares a state folder that server owns as a `keep` path
 
+### A pass pinned to the head
+
+A project that also declares `install` gets a pass pinned to the pull request's head. The verb adds a detached checkout of the head outside the repository, installs it, and builds, seeds, and serves the copy from that checkout, so a commit the worker lands mid-pass changes nothing the pass drives.
+
+- The record names the checkout in `checkout`, and the stop below removes it
+- The worker's worktree feeds the pass nothing, so the worker keeps fixing code findings while the pass runs
+- A project with `serve` and no `install` serves from the worktree, so a worker commit mid-pass still stops it at the head checks below
+
 ### Which rung it serves
 
 Pass `--serve` only when Step 3 took the local rung. A hosted rung passed its head check, and a launch-named address is the dispatcher's choice, so the pass drives either as Step 3 picked and runs the command below without `--serve`.
@@ -53,6 +61,7 @@ On the local rung, read `atHead` before the browser opens. The local server serv
 - `atHead: false` stops a local-rung pass with nothing posted. Run the stop below, then name `worktreeHead` and `pullHead` to the dispatcher.
 - A hosted rung or a launch-named address drives on `atHead: false`, since neither reads the worktree
 - A record with no `atHead`, from a binary predating it or a run with no number, drives as before
+- A record carrying `checkout` drives on `atHead: false`, since the pass serves the pull request's head and never the worktree
 
 ### Refusals that stop the pass
 
@@ -60,6 +69,8 @@ Any other refusal stops the pass with nothing posted, naming the `reason` and `m
 
 - `seed-failed` and `seed-wrote-worktree` mean the copy lacks its seeded pages, or the seed wrote the tracked files `paths` names
 - `serve-failed` means the server never came up, so nothing fresh is left to drive. Name `serve.cause` and the `serve.output` tail.
+- `checkout-failed` means no checkout of the head could be added, so name its `commit`
+- `install-failed` means the install failed in that checkout, so name the `install.output` tail. The verb removed the checkout.
 
 A binary that rejects `--serve` as an unknown option predates the pass's server. Re-run the command without it, drive the Step 3 address, and say in the comment that the pass drove the worker's server.
 
@@ -80,6 +91,7 @@ canon pr drive-copy <number> --stop --json
 ```
 
 - `stopped` and `not-running` continue
+- A `checkout` reading `removed: false` left the pinned checkout on disk, so name its `path` and `detail` in the comment, and leave it for the next `--serve`, which prunes it
 - `stop-failed` means the group survived, so name its `pid` and `port` in the comment, or in the stop message when nothing is posted, and leave it for the dispatcher
 - Any other refusal, such as `gh-failed`, left the server up. Name the `reason` with the `pid` and `port` the `--serve` record carried, the same way.
 
@@ -102,3 +114,5 @@ canon pr drive-copy <number> --check --json
 
 - On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from`, `to`, and any `paths` to the dispatcher, leaving each path as it stands.
 - On a hosted rung or a launch-named address it continues, since neither read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
+- On a pass whose `--serve` record carried `checkout`, `head-moved` and `changed` both continue, since nothing the pass ran touches the worktree
+- Read the moved head and any `paths` there as the worker's own fixes, named in the comment, and tick boxes as usual
