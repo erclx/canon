@@ -180,10 +180,8 @@ class Refusal extends Error {
 }
 
 /**
- * Reads a take plan out of a JSON document, the same form `canon drive` reads
- * its run in, refusing the first thing a take could not perform. `route` is
- * what a plan and a beat naming none film on, `step` unless the target can
- * film on one route alone.
+ * Reads a take plan out of a JSON document, the same form `canon drive` reads, refusing the first
+ * thing a take could not perform. `route` is what a beat naming none films on.
  */
 export function readTakePlan(
   source: string,

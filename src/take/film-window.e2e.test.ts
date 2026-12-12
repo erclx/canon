@@ -15,10 +15,8 @@ import { readTakePlan } from '@/take/plan'
 import { takeWindow } from '@/take/film'
 
 /**
- * Films a beat of a window canon launches and attaches to, rather than a
- * browser it drives itself. Playwright's own Chromium, run headless through a
- * wrapper script, stands in for an Electron binary, since the attach speaks
- * the same Chromium protocol and Electron would add a large download.
+ * Films a window canon launches and attaches to. Playwright's Chromium, run headless through a wrapper,
+ * stands in for Electron, since the attach speaks the same protocol and Electron is a large download.
  */
 
 const BOARD = readFileSync(

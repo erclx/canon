@@ -16,13 +16,8 @@ import type { Viewport } from '@/take/plan'
 import type { PageSource } from '@/take/screencast'
 
 /**
- * Launches a desktop app built on Chromium, such as an Electron build, with a
- * debug port and fresh, isolated user data, and attaches to its first window.
- * Each beat launches its own copy, so a beat never meets what the last one
- * left, and the operator's own state for the app is never read or written.
- *
- * The app-drive skill states the same launch in prose in its window
- * reference, so a change to the flags or the isolated folders lands in both.
+ * Launches a Chromium desktop app fresh per beat with a debug port and isolated state, and attaches.
+ * app-drive's window reference states the same flags and folders in prose, so a change lands in both.
  */
 
 /** Keep a covered or unfocused window painting, which a screencast needs. */
