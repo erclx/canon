@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, it } from 'vitest'
 import {
+  findOnPath,
   payloadFor,
   postPayload,
   reviewPost,
@@ -456,6 +457,26 @@ describe('review-post-scan.sh verdicts', () => {
 
       expect(result.stderr).toContain('could not parse')
       expect(result.stdout).toBe('')
+      expect(result.code).toBe(1)
+    })
+
+    it.concurrent(`should name a missing jq on a post payload on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const path = join(
+        ctx.fixture,
+        `bin-bash-only-${tree.label.replaceAll('/', '-')}`,
+      )
+      const bash = findOnPath('bash')
+      expect(bash, 'no bash found to link').toBeDefined()
+      mkdirSync(path, { recursive: true })
+      if (bash && !existsSync(join(path, 'bash')))
+        symlinkSync(bash, join(path, 'bash'))
+
+      const result = await run(hook, reviewPost(body()), path)
+
+      expect(result.stderr).toContain('Found no `jq` on PATH')
+      expect(result.stderr).not.toContain('could not parse')
       expect(result.code).toBe(1)
     })
 
