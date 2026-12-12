@@ -172,8 +172,12 @@ export function renderHookSync(
       logAdd(`${write.rel} (${write.action === 'add' ? 'missing' : 'stale'})`)
   }
   for (const entry of sync.held) {
+    const settle =
+      entry.state === 'retired'
+        ? 'The toolkit no longer ships it and this copy matches no shipped version. Delete it by hand'
+        : 'Merge it by hand against the toolkit copy'
     logWarn(
-      `${entry.rel} (${entry.state}, held). Merge it by hand against the toolkit copy, or run \`canon claude customize ${entry.rel}\` to keep it`,
+      `${entry.rel} (${entry.state}, held). ${settle}, or run \`canon claude customize ${entry.rel}\` to keep it`,
     )
   }
   if (historyUnavailable) {

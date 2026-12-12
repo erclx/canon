@@ -335,10 +335,9 @@ function renderSeeds(report: CheckReport): void {
 }
 
 /**
- * Hooks print only when a script would be written or is held, or something is unwired, retired,
- * or unreadable, and name what closes each. A write, unwired, and unreadable count toward
- * `--exit-code`. A retired entry whose script the sync deletes goes with it, and any other names
- * its hand removal.
+ * Hooks print only when a script would be written or held, or something is unwired, retired, or
+ * unreadable, naming what closes each. A write, unwired, and unreadable count toward `--exit-code`,
+ * and a retired entry names its hand removal unless the sync deletes its script.
  */
 function renderHooks(report: CheckReport): void {
   const { hooks } = report
@@ -364,7 +363,7 @@ function renderHooks(report: CheckReport): void {
   }
   if (held.length > 0) {
     logInfo(
-      'A held hook is one the project edited. Merge it by hand against the toolkit copy, or run `canon claude customize <path>` to keep it.',
+      'A held hook is one the project edited. Merge a drifted one by hand against the toolkit copy and delete a retired one by hand, or run `canon claude customize <path>` to keep either.',
     )
   }
   if (hooks.state === 'unreadable') {
