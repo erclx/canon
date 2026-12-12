@@ -39,10 +39,8 @@ export function detectManager(root: string): Manager | undefined {
 }
 
 /**
- * The global reinstall each manager spells, pinned to `version` when the registry lookup read one.
- * The `latest` tag is the fallback only, since bun resolves it from a manifest it caches for the
- * registry's max-age and installs the old version with exit 0, while an exact version it lacks
- * makes it refetch.
+ * The global reinstall each manager spells, pinned to `version` when the lookup read one. Bun
+ * resolves `latest` from a manifest cached for the registry's max-age, so it is the fallback only.
  */
 export function installCommand(
   manager: ManagerId,

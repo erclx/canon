@@ -257,10 +257,8 @@ export function pendingNote(
 }
 
 /**
- * Why a reinstall that exited zero still failed, when the version read back off disk sits below
- * the one the lookup read. A manager installing from a stale manifest cache exits zero on the old
- * version, so the exit alone cannot tell. Nothing to compare against, or a readback that does not
- * parse, reports no shortfall.
+ * Why a reinstall that exited zero still failed, since a manager reading a stale manifest cache
+ * exits zero on the old version. No target, or a readback that does not parse, reports nothing.
  */
 export function readbackShortfall(
   before: string,
