@@ -313,34 +313,34 @@ export function buildDriveCopy(
   return { copied, missing }
 }
 
-export type SeedRun =
+export type BoundedRun =
   | { readonly kind: 'ran'; readonly exit: 0 }
   | {
       readonly kind: 'failed'
       readonly exit: number | null
       readonly timedOut: boolean
       readonly stderr: readonly string[]
-      /** Why the seed never started, such as a command not on `PATH`. */
+      /** Why the command never started, such as a command not on `PATH`. */
       readonly error?: string
     }
 
+export type SeedRun = BoundedRun
+
 /**
- * Runs a project's seed against a rebuilt copy, from the worktree with the copy
- * root in `env`. The child's stdout goes to stderr, since stdout carries the
- * JSON record, and argv is spawned with no shell so metacharacters run as written.
+ * Runs an argv with no shell from `cwd` under a time limit, its stdout on
+ * stderr, since stdout carries the JSON record. The child leads its own process
+ * group, since a grandchild under `sh -c` escapes execa's `timeout`.
  */
-export async function runSeed(
-  worktree: string,
-  copyRoot: string,
-  seed: readonly string[],
-  env: string,
-  timeoutMs: number = SEED_TIMEOUT_MS,
-): Promise<SeedRun> {
-  const [command = '', ...args] = seed
-  // The seed leads its own process group, since a grandchild under `sh -c` escapes execa's `timeout`.
+async function runBounded(
+  argv: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+  timeoutMs: number,
+): Promise<BoundedRun> {
+  const [command = '', ...args] = argv
   const subprocess = execa(command, args, {
-    cwd: worktree,
-    env: { [env]: copyRoot },
+    cwd,
+    env,
     stdin: 'ignore',
     stdout: 2,
     stderr: ['pipe', 'inherit'],
@@ -371,6 +371,20 @@ export async function runSeed(
       ? { error: result.originalMessage ?? result.shortMessage }
       : {}),
   }
+}
+
+/**
+ * Runs a project's seed against a rebuilt copy, from the worktree with the copy
+ * root in `env`, so metacharacters in its argv run as written.
+ */
+export function runSeed(
+  worktree: string,
+  copyRoot: string,
+  seed: readonly string[],
+  env: string,
+  timeoutMs: number = SEED_TIMEOUT_MS,
+): Promise<SeedRun> {
+  return runBounded(seed, worktree, { [env]: copyRoot }, timeoutMs)
 }
 
 /** The helper a project installs to derive each worktree's port offset. */
