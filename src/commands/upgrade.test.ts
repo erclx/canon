@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { pendingNote, singleLine, upgradedMessage } from '@/commands/upgrade'
+import {
+  pendingNote,
+  readbackShortfall,
+  singleLine,
+  upgradedMessage,
+} from '@/commands/upgrade'
 
 describe('upgradedMessage', () => {
   it('should report the version move when the reinstall changed it', () => {
@@ -58,5 +63,29 @@ describe('singleLine', () => {
     expect(singleLine('Installed 4.11.0, which is the newest published.')).toBe(
       'Installed 4.11.0, which is the newest published.',
     )
+  })
+})
+
+describe('readbackShortfall', () => {
+  it('should name before, target, and after when the reinstall left the old version', () => {
+    expect(readbackShortfall('5.146.0', '5.147.0', '5.146.0')).toBe(
+      'The reinstall exited 0 but left 5.146.0 installed, below the 5.147.0 npm serves, moving from 5.146.0.',
+    )
+  })
+
+  it('should pass a readback equal to the target', () => {
+    expect(readbackShortfall('5.146.0', '5.147.0', '5.147.0')).toBeUndefined()
+  })
+
+  it('should pass a readback newer than the target, a release landing mid-run', () => {
+    expect(readbackShortfall('5.146.0', '5.147.0', '5.148.0')).toBeUndefined()
+  })
+
+  it('should pass when no target was read, since there is nothing to hold the readback to', () => {
+    expect(readbackShortfall('5.146.0', undefined, '5.146.0')).toBeUndefined()
+  })
+
+  it('should pass an unparseable readback rather than guess at it', () => {
+    expect(readbackShortfall('5.146.0', '5.147.0', 'unknown')).toBeUndefined()
   })
 })

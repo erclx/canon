@@ -107,10 +107,8 @@ async function runUpgrade(opts: UpgradeOptions): Promise<number> {
     )
   }
 
-  const command = installCommand(manager.id, installed.name)
   logStep('Detected')
   logInfo(`${manager.id}, from the \`${manager.evidence}\` path segment`)
-  logInfo(command.join(' '))
 
   const skew = await readSkew({ installed })
   logStep('Published')
@@ -118,6 +116,9 @@ async function runUpgrade(opts: UpgradeOptions): Promise<number> {
 
   const checkout = readCheckoutVersion()
   const latest = latestOf(skew)
+  // Pinned to what the lookup read, since `@latest` resolves through the manager's own manifest cache.
+  const command = installCommand(manager.id, installed.name, latest)
+  logInfo(command.join(' '))
 
   if (skew.state === 'current') {
     const note = pendingNote(latest, checkout)
@@ -201,6 +202,16 @@ async function applyUpgrade(
   }
 
   const after = readInstalled().version ?? UNKNOWN_LABEL
+  const shortfall = readbackShortfall(before, latestOf(skew), after)
+  if (shortfall !== undefined) {
+    return refuse(
+      opts,
+      before,
+      `${shortfall} Run \`${command.join(' ')}\` yourself to read what it reported.`,
+      manager,
+    )
+  }
+
   logStep('Installed')
   logInfo(after === before ? `${after}, unchanged` : `${before} to ${after}`)
   outro()
@@ -243,6 +254,25 @@ export function pendingNote(
   if (compareVersions(local, published) <= 0) return undefined
 
   return `The checkout is at ${checkout} and npm serves ${served}.`
+}
+
+/**
+ * Why a reinstall that exited zero still failed, since a manager reading a stale manifest cache
+ * exits zero on the old version. No target, or a readback that does not parse, reports nothing.
+ */
+export function readbackShortfall(
+  before: string,
+  target: string | undefined,
+  after: string,
+): string | undefined {
+  if (target === undefined) return undefined
+
+  const installed = parseVersion(after)
+  const served = parseVersion(target)
+  if (installed === undefined || served === undefined) return undefined
+  if (compareVersions(installed, served) >= 0) return undefined
+
+  return `The reinstall exited 0 but left ${after} installed, below the ${target} npm serves, moving from ${before}.`
 }
 
 export function upgradedMessage(before: string, after: string): string {

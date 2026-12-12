@@ -54,11 +54,20 @@ describe('detectManager', () => {
 })
 
 describe('installCommand', () => {
-  it('should pin the newest published version rather than any version', () => {
+  it('should fall back to the latest tag when no version was read', () => {
     expect(installCommand('npm', '@erclx/canon')).toContain(
       '@erclx/canon@latest',
     )
   })
+
+  it.each(['bun', 'pnpm', 'yarn', 'npm'] as const)(
+    'should pin %s to the exact version the registry lookup read',
+    (manager) => {
+      expect(installCommand(manager, '@erclx/canon', '5.149.0')).toContain(
+        '@erclx/canon@5.149.0',
+      )
+    },
+  )
 
   it('should spell yarn its own way, which takes no --global flag', () => {
     expect(installCommand('yarn', 'pkg')).toEqual([
