@@ -428,9 +428,6 @@ describe('search-reminder.sh firing conditions', () => {
   }
 })
 
-// CLAUDE_PROJECT_DIR is the session's own worktree, so a naive read would log
-// into a folder that dies with it. The hook strips the worktree segment back
-// to the main root first.
 describe('pr-create-log.sh writes no file', () => {
   for (const tree of TREES) {
     const hook = join(tree.dir, 'pr-create-log.sh')

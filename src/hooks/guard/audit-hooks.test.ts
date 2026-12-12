@@ -298,9 +298,6 @@ describe('seeds standards-audit.sh runner', () => {
   })
 })
 
-// The acting case proves a finding blocks. These pin what the hook promises
-// around it: a clean body, a read, and a post it cannot scan each take their
-// own verdict, and none of them reaches the session by stdout on the block path.
 describe('standards-audit.sh unparsed payload', () => {
   for (const tree of TREES) {
     const hook = join(tree.dir, 'standards-audit.sh')
@@ -317,6 +314,9 @@ describe('standards-audit.sh unparsed payload', () => {
   }
 })
 
+// The acting case proves a finding blocks. These pin what the hook promises
+// around it: a clean body, a read, and a post it cannot scan each take their
+// own verdict, and none of them reaches the session by stdout on the block path.
 describe('review-post-scan.sh verdicts', () => {
   const scanPassPath = (): string =>
     [join(ctx.fixture, 'bin-scan-pass'), ctx.hookPath].join(delimiter)
