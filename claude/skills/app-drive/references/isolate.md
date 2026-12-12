@@ -39,7 +39,7 @@ A target whose build cannot run outside its repository, such as one linking sibl
 
 Close only after every cited frame sits in the intake folder's `evidence/`, and every drawn finding's mock source in `evidence/mocks/`, since the removal deletes whatever scratch the worktree held.
 
-1. Stop the server this session started.
+1. Stop the server this session started, or the binary for a target naming `window`, per `window.md`.
 2. Run `git worktree remove --force <dir>/app`, then remove `<dir>`.
 3. Confirm with `git worktree list` that the copy is gone, then run `canon intake drive-check <slug> --json`.
 
