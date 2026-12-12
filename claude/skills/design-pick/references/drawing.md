@@ -108,13 +108,13 @@ Every round's row opens on a caption, so the operator reads what the round asks 
 
 ### Spacing from section boxes
 
-The sections `judge.md` beside this file labels reach past their frames, 200px above and 40px below on Frameboard 0.69.0. A round spaced from frames alone puts its own section top inside the box above.
+The sections `judge.md` beside this file labels reach past their frames, 200px above and 40px below on Frameboard 0.69.0. A round spaced from frames alone puts its own section top inside the box above. Read the page's `sections` from `frameboard list --json`, each carrying a `box` and the `frames` it wraps.
 
-- Read the page's `sections` from `frameboard list --json`, each carrying a `box` with `y` and `height` and the `frames` it wraps
 - Take the lowest edge of the round before as the lowest of its section box bottoms and its frame bottoms, so an unlabeled group still counts
-- Take the top padding as a wrapped frame's `y` minus its section's box `y`, read off the page rather than fixed, since Frameboard does not document it
+- Take the top padding as the lowest `y` among a section's wrapped frames minus its box `y`, read off the page, since Frameboard does not document it
 - Start the next round's frames at that lowest edge plus 80px plus the top padding, so its own section top lands 80px below the box above
-- Keep the 80px gap below the lowest frame on a page holding no sections, as on a Frameboard without the `section` verb, where the padding reads zero
+- Reserve the 200px above on a page holding no section yet when `section --help` lists `add`, since the next round is labeled once drawn
+- Keep the 80px gap below the lowest frame on a Frameboard without the `section` verb, where the padding reads zero
 
 ## Names
 
