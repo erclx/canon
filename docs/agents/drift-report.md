@@ -45,9 +45,9 @@ Eight sections sit outside the per-domain scan, and no sync applies them. Each r
 | `newRules`        | A rule the recorded stack lists and the tree lacks                                      | No   |
 | `newSkills`       | A plugin skill the target has not seen. Needs no command.                               | No   |
 | `reverse`         | `unclaimed` folders the toolkit once shipped                                            | No   |
-| `hooks`           | A seeded hook whose script the target holds and `settings.json` never runs              | Yes  |
+| `hooks`           | A held seeded hook `settings.json` never runs, or under `retired` a retired one it runs | Yes  |
 
-The Exit column marks what counts toward `--exit-code`, an `unreadable` hooks state included. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon migrate session-defaults --write` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
+The Exit column marks what counts toward `--exit-code`, counting an `unreadable` hooks state and no `retired` entry. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon migrate session-defaults --write` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
 
 `newRules` and `newSkills` come back empty on a shallow clone or registry install, which is unmeasured rather than clean.
 
