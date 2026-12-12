@@ -6,8 +6,10 @@ import {
   readRebaseCarry,
   readUiCarry,
   type RebaseRead,
+  reelMoves,
 } from '@/pr/carry'
 import type { ChangedRead } from '@/pr/lift'
+import { DEFAULT_PAINTED } from '@/pr/painted'
 
 const DRIVEN = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const TIP = '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
@@ -482,5 +484,27 @@ describe('readMergeCarry', () => {
     const carry = await readMergeCarry(reads([]), DRIVEN, TIP)
 
     expect(carry).toEqual({ kind: 'unread' })
+  })
+})
+
+describe('reelMoves', () => {
+  const DECLARED = { ...DEFAULT_PAINTED, reelInputs: ['e2e/**', 'src/**'] }
+
+  it.each([
+    'e2e/evidence/after/home-1280.png',
+    'e2e/evidence/home.png',
+    '.github/evidence/home-1280.png',
+  ])('should not move a reel on the evidence image %s', (path) => {
+    expect(reelMoves(DEFAULT_PAINTED)(path)).toBe(false)
+    expect(reelMoves(DECLARED)(path)).toBe(false)
+  })
+
+  it('should move a reel on a painted source', () => {
+    expect(reelMoves(DEFAULT_PAINTED)('src/App.tsx')).toBe(true)
+    expect(reelMoves(DECLARED)('src/App.tsx')).toBe(true)
+  })
+
+  it('should move a reel on a fixture image a declared input names', () => {
+    expect(reelMoves(DECLARED)('e2e/fixtures/board.png')).toBe(true)
   })
 })
