@@ -4,17 +4,21 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { createConnection } from 'node:net'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
+import { gitEnv } from '@/git/env'
 
 /** The variable a preview server reads for the copy root when the project names none. */
 export const DEFAULT_PREVIEW_ENV = 'CANON_PREVIEW_ROOT'
@@ -50,6 +54,12 @@ export interface PreviewConfig {
    * each rebuild. Absent when the project declares none.
    */
   readonly seed?: readonly string[]
+  /**
+   * An argv list, spawned with no shell, that installs dependencies in a pinned
+   * checkout of the pull request's head, so a pass serves from that checkout.
+   * Absent when the project declares none, and the pass serves the worktree.
+   */
+  readonly install?: readonly string[]
   /**
    * An argv list, spawned with no shell and detached, that starts a fresh
    * server on the copy for one UI pass. Absent when the project declares none.
@@ -134,6 +144,7 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
     env,
     keep = [],
     seed,
+    install,
     serve,
     port,
   } = parsed as Record<string, unknown>
@@ -170,6 +181,14 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
       kind: 'refused',
       reason: 'bad-config',
       detail: `${source} names a "${spell('seed')}" that is not a list opening on a command.`,
+    }
+  }
+
+  if (install !== undefined && !isArgv(install)) {
+    return {
+      kind: 'refused',
+      reason: 'bad-config',
+      detail: `${source} names an "${spell('install')}" that is not a list opening on a command.`,
     }
   }
 
@@ -239,6 +258,7 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
       env: env ?? DEFAULT_PREVIEW_ENV,
       keep,
       ...(seed === undefined ? {} : { seed }),
+      ...(install === undefined ? {} : { install }),
       ...(serve === undefined ? {} : { serve }),
       ...(port === undefined ? {} : { port }),
     },
@@ -297,34 +317,34 @@ export function buildDriveCopy(
   return { copied, missing }
 }
 
-export type SeedRun =
+export type BoundedRun =
   | { readonly kind: 'ran'; readonly exit: 0 }
   | {
       readonly kind: 'failed'
       readonly exit: number | null
       readonly timedOut: boolean
       readonly stderr: readonly string[]
-      /** Why the seed never started, such as a command not on `PATH`. */
+      /** Why the command never started, such as a command not on `PATH`. */
       readonly error?: string
     }
 
+export type SeedRun = BoundedRun
+
 /**
- * Runs a project's seed against a rebuilt copy, from the worktree with the copy
- * root in `env`. The child's stdout goes to stderr, since stdout carries the
- * JSON record, and argv is spawned with no shell so metacharacters run as written.
+ * Runs an argv with no shell from `cwd` under a time limit, its stdout on
+ * stderr, since stdout carries the JSON record. The child leads its own process
+ * group, since a grandchild under `sh -c` escapes execa's `timeout`.
  */
-export async function runSeed(
-  worktree: string,
-  copyRoot: string,
-  seed: readonly string[],
-  env: string,
-  timeoutMs: number = SEED_TIMEOUT_MS,
-): Promise<SeedRun> {
-  const [command = '', ...args] = seed
-  // The seed leads its own process group, since a grandchild under `sh -c` escapes execa's `timeout`.
+async function runBounded(
+  argv: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+  timeoutMs: number,
+): Promise<BoundedRun> {
+  const [command = '', ...args] = argv
   const subprocess = execa(command, args, {
-    cwd: worktree,
-    env: { [env]: copyRoot },
+    cwd,
+    env,
     stdin: 'ignore',
     stdout: 2,
     stderr: ['pipe', 'inherit'],
@@ -355,6 +375,175 @@ export async function runSeed(
       ? { error: result.originalMessage ?? result.shortMessage }
       : {}),
   }
+}
+
+/**
+ * Runs a project's seed against a rebuilt copy, from the worktree with the copy
+ * root in `env`, so metacharacters in its argv run as written.
+ */
+export function runSeed(
+  worktree: string,
+  copyRoot: string,
+  seed: readonly string[],
+  env: string,
+  timeoutMs: number = SEED_TIMEOUT_MS,
+): Promise<SeedRun> {
+  return runBounded(seed, worktree, { [env]: copyRoot }, timeoutMs)
+}
+
+/** How long an install in a pinned checkout may run before it is stopped and refused. */
+export const INSTALL_TIMEOUT_MS = 300_000
+
+/** The folder-name prefix that marks a temp folder as a pinned checkout this module made. */
+const CHECKOUT_PREFIX = 'canon-pass-'
+
+export type PinnedCheckout =
+  | { readonly kind: 'ready'; readonly path: string }
+  | {
+      readonly kind: 'failed'
+      readonly cause: 'checkout'
+      readonly commit: string
+      readonly output: readonly string[]
+      readonly detail: string
+    }
+  | {
+      readonly kind: 'failed'
+      readonly cause: 'install'
+      readonly run: Extract<BoundedRun, { kind: 'failed' }>
+      readonly detail: string
+    }
+
+export interface PinnedCheckoutInput {
+  /** Any checkout of the repository, whose git directory the new checkout registers in. */
+  readonly worktree: string
+  /** The branch fetched from `origin` when the commit is not local. */
+  readonly branch: string
+  readonly commit: string
+  readonly install: readonly string[]
+  readonly timeoutMs?: number
+}
+
+export type CheckoutRemoval =
+  | { readonly removed: true }
+  | { readonly removed: false; readonly detail: string }
+
+interface GitRun {
+  readonly ok: boolean
+  readonly stderr: string
+}
+
+async function runGit(cwd: string, args: readonly string[]): Promise<GitRun> {
+  const result = await execa('git', ['-C', cwd, ...args], {
+    env: gitEnv(),
+    extendEnv: false,
+    stdin: 'ignore',
+    reject: false,
+  })
+  return { ok: result.exitCode === 0, stderr: result.stderr.trim() }
+}
+
+function tailOf(text: string): readonly string[] {
+  return text === '' ? [] : text.split('\n').slice(-SEED_STDERR_LINES)
+}
+
+async function hasCommit(worktree: string, commit: string): Promise<boolean> {
+  return (await runGit(worktree, ['cat-file', '-e', `${commit}^{commit}`])).ok
+}
+
+/** The temp root a checkout sits under, resolved so it matches what git records. */
+function checkoutParent(): string {
+  return realpathSync(tmpdir())
+}
+
+/**
+ * Adds a detached checkout of `commit` outside the repository, so an install's walk-up never reaches the project, and
+ * installs there. It fetches a commit the repository lacks, and leaves no checkout behind on any failure.
+ */
+export async function addPinnedCheckout(
+  input: PinnedCheckoutInput,
+): Promise<PinnedCheckout> {
+  const { worktree, branch, commit } = input
+  await runGit(worktree, ['worktree', 'prune'])
+  const refuseCheckout = (output: string, detail: string): PinnedCheckout => ({
+    kind: 'failed',
+    cause: 'checkout',
+    commit,
+    output: tailOf(output),
+    detail,
+  })
+
+  if (!(await hasCommit(worktree, commit))) {
+    const fetched = await runGit(worktree, ['fetch', '-q', 'origin', branch])
+    if (!(await hasCommit(worktree, commit))) {
+      return refuseCheckout(
+        fetched.stderr,
+        `Commit ${commit} is not in the repository, and fetching ${branch} from origin did not bring it.`,
+      )
+    }
+  }
+
+  const path = mkdtempSync(join(checkoutParent(), CHECKOUT_PREFIX))
+  const added = await runGit(worktree, [
+    'worktree',
+    'add',
+    '-q',
+    '--detach',
+    path,
+    commit,
+  ])
+  if (!added.ok) {
+    rmSync(path, { recursive: true, force: true })
+    return refuseCheckout(
+      added.stderr,
+      `git could not add a checkout of ${commit} at ${path}.`,
+    )
+  }
+
+  const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
+  const run = await runBounded(input.install, path, {}, timeoutMs)
+  if (run.kind === 'ran') return { kind: 'ready', path }
+  await removePinnedCheckout(worktree, path)
+  return {
+    kind: 'failed',
+    cause: 'install',
+    run,
+    detail:
+      run.error !== undefined
+        ? `The install command could not start: ${run.error}`
+        : run.timedOut
+          ? `The install ran past ${timeoutMs / 1000} seconds and was stopped.`
+          : `The install exited ${run.exit ?? 'on a signal'}.`,
+  }
+}
+
+/**
+ * Removes a checkout `addPinnedCheckout` made and its registration, run from
+ * `repo`, any checkout of the repository. A path outside the temp root or
+ * lacking the prefix is left alone, since the path comes from a file on disk.
+ */
+export async function removePinnedCheckout(
+  repo: string,
+  path: string,
+): Promise<CheckoutRemoval> {
+  if (
+    dirname(path) !== checkoutParent() ||
+    !basename(path).startsWith(CHECKOUT_PREFIX)
+  ) {
+    return {
+      removed: false,
+      detail: `${path} is not a pinned checkout folder, so it was left in place.`,
+    }
+  }
+  const removal = await runGit(repo, ['worktree', 'remove', '--force', path])
+  rmSync(path, { recursive: true, force: true })
+  await runGit(repo, ['worktree', 'prune'])
+  return existsSync(path)
+    ? {
+        removed: false,
+        detail:
+          removal.stderr === '' ? `${path} survived removal.` : removal.stderr,
+      }
+    : { removed: true }
 }
 
 /** The helper a project installs to derive each worktree's port offset. */
@@ -422,6 +611,8 @@ interface ServerRecord extends PassServer {
    * absent and in a record written before the ticks.
    */
   readonly started?: string
+  /** The pinned checkout the server runs from, so a stop hands it back for removal. */
+  readonly checkout?: string
 }
 
 export type StatRead =
@@ -447,9 +638,15 @@ export type PassStart =
       readonly detail: string
     }
 
+/** A recorded pinned checkout rides on `stopped` and `not-running`, since a dead server's checkout still needs removing. */
 export type PassStop =
-  | { readonly kind: 'stopped'; readonly pid: number; readonly port: number }
-  | { readonly kind: 'not-running' }
+  | {
+      readonly kind: 'stopped'
+      readonly pid: number
+      readonly port: number
+      readonly checkout?: string
+    }
+  | { readonly kind: 'not-running'; readonly checkout?: string }
   | {
       readonly kind: 'failed'
       readonly pid: number
@@ -467,6 +664,8 @@ export interface PassStartInput {
   readonly worktreeOffset: number
   readonly timeoutMs?: number
   readonly readers?: StartReaders
+  /** A pinned checkout to run the server from in place of the worktree, recorded beside the pid. */
+  readonly checkout?: string
 }
 
 function recordPath(copyRoot: string): string {
@@ -651,7 +850,7 @@ export async function startPassPreview(
   const fd = openSync(log, 'w')
   const [command = '', ...args] = input.serve
   const child = spawn(command, args, {
-    cwd: input.worktree,
+    cwd: input.checkout ?? input.worktree,
     env: {
       ...process.env,
       [input.env]: input.copyRoot,
@@ -684,7 +883,11 @@ export async function startPassPreview(
   const started = await leaderStart(pid, input.readers ?? SYSTEM_READERS)
   writeFileSync(
     record,
-    `${JSON.stringify({ ...server, ...(started === undefined ? {} : { started }) })}\n`,
+    `${JSON.stringify({
+      ...server,
+      ...(started === undefined ? {} : { started }),
+      ...(input.checkout === undefined ? {} : { checkout: input.checkout }),
+    })}\n`,
   )
 
   const deadline = Date.now() + (input.timeoutMs ?? SERVE_TIMEOUT_MS)
@@ -730,13 +933,15 @@ export async function stopPassPreview(
   const path = recordPath(copyRoot)
   if (!existsSync(path)) return { kind: 'not-running' }
   const record = readServerRecord(path)
+  const checkout =
+    typeof record?.checkout === 'string' ? { checkout: record.checkout } : {}
   const ours =
     record !== undefined &&
     isGroupAlive(record.pid) &&
     (await isRecordedLeader(record.pid, record.started, readers))
   if (!ours) {
     rmSync(path, { force: true })
-    return { kind: 'not-running' }
+    return { kind: 'not-running', ...checkout }
   }
   const { pid, port } = record
   if (!(await endGroup(pid))) {
@@ -748,7 +953,7 @@ export async function stopPassPreview(
     }
   }
   rmSync(path, { force: true })
-  return { kind: 'stopped', pid, port }
+  return { kind: 'stopped', pid, port, ...checkout }
 }
 
 /**

@@ -48,14 +48,15 @@ launch = "bun run build && bun run preview"
 
 Read by `canon pr drive-copy` and `canon pr local`, so a reviewer's preview runs on a fresh copy of the folders the server writes.
 
-| Key      | Type        | Default               | Holds                                                           |
-| -------- | ----------- | --------------------- | --------------------------------------------------------------- |
-| `writes` | string list | required              | Folders a running preview saves into                            |
-| `keep`   | string list | none                  | Paths inside `writes` a rebuild leaves as the server wrote them |
-| `seed`   | string list | none                  | An argv that lays demo state into the copy                      |
-| `env`    | string      | `CANON_PREVIEW_ROOT`  | The variable the server reads for the copy's root               |
-| `serve`  | string list | none                  | An argv starting a fresh server per review pass                 |
-| `port`   | integer     | required with `serve` | The port that server takes before the worktree offset           |
+| Key       | Type        | Default               | Holds                                                                      |
+| --------- | ----------- | --------------------- | -------------------------------------------------------------------------- |
+| `writes`  | string list | required              | Folders a running preview saves into                                       |
+| `keep`    | string list | none                  | Paths inside `writes` a rebuild leaves as the server wrote them            |
+| `seed`    | string list | none                  | An argv that lays demo state into the copy                                 |
+| `env`     | string      | `CANON_PREVIEW_ROOT`  | The variable the server reads for the copy's root                          |
+| `install` | string list | none                  | An argv installing a pinned checkout of the head, so a pass serves from it |
+| `serve`   | string list | none                  | An argv starting a fresh server per review pass                            |
+| `port`    | integer     | required with `serve` | The port that server takes before the worktree offset                      |
 
 ## [health]
 

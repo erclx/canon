@@ -13,12 +13,14 @@ import { dirname, join } from 'node:path'
 import { execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  addPinnedCheckout,
   branchSlug,
   buildDriveCopy,
   checkPassPage,
   loadPreviewConfig,
   PASS_OFFSET_SHIFT,
   readWorktreeOffset,
+  removePinnedCheckout,
   runSeed,
   type StartReaders,
   startPassPreview,
@@ -276,6 +278,45 @@ describe('loadPreviewConfig', () => {
       expect(loadPreviewConfig(worktree)).toMatchObject({
         kind: 'refused',
         reason: 'bad-config',
+      })
+    })
+  })
+
+  describe('with an install command', () => {
+    it('should read the install argv the project declares', () => {
+      write(
+        'canon/config/preview.json',
+        '{"writes":["board"],"install":["bun","install"]}',
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'read',
+        config: { install: ['bun', 'install'] },
+      })
+    })
+
+    it('should carry no install key when the project declares none', () => {
+      write('canon/config/preview.json', '{"writes":["board"]}')
+
+      const read = loadPreviewConfig(worktree)
+
+      expect(read.kind === 'read' && 'install' in read.config).toBe(false)
+    })
+
+    it.each([
+      ['a string', '"bun install"'],
+      ['an empty list', '[]'],
+      ['a list opening on an empty command', '["", "install"]'],
+    ])('should refuse an install that is %s', (_label, install) => {
+      write(
+        'canon/config/preview.json',
+        `{"writes":["board"],"install":${install}}`,
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'refused',
+        reason: 'bad-config',
+        detail: expect.stringContaining('"install"'),
       })
     })
   })
@@ -666,7 +707,11 @@ describe('the pass preview', () => {
   /** Every group a start in this test returned, for the backstop to check. */
   const startedPids: number[] = []
 
-  async function start(serve: readonly string[], timeoutMs?: number) {
+  async function start(
+    serve: readonly string[],
+    timeoutMs?: number,
+    checkout?: string,
+  ) {
     mkdirSync(copyRoot, { recursive: true })
     const outcome = await startPassPreview({
       worktree,
@@ -676,6 +721,7 @@ describe('the pass preview', () => {
       basePort: base,
       worktreeOffset: 0,
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(checkout === undefined ? {} : { checkout }),
     })
     if (outcome.kind === 'started') startedPids.push(outcome.server.pid)
     return outcome
@@ -729,6 +775,51 @@ describe('the pass preview', () => {
 
   it('should read as not running on a stop with no server started', async () => {
     expect(await stopPassPreview(copyRoot)).toEqual({ kind: 'not-running' })
+  })
+
+  describe('from a pinned checkout', () => {
+    let checkout: string
+
+    beforeEach(() => {
+      checkout = realpathSync(mkdtempSync(join(tempDir, 'checkout-')))
+    })
+
+    it('should run the server from the checkout and record its path', async () => {
+      await start(stubServe(), undefined, checkout)
+
+      expect(readFileSync(join(copyRoot, 'served-from'), 'utf8')).toBe(checkout)
+      expect(
+        JSON.parse(
+          readFileSync(join(dirname(copyRoot), 'server.json'), 'utf8'),
+        ),
+      ).toMatchObject({ checkout })
+    })
+
+    it('should hand the recorded checkout back on stop', async () => {
+      const started = await start(stubServe(), undefined, checkout)
+      const pid = started.kind === 'started' ? started.server.pid : -1
+
+      const stopped = await stopPassPreview(copyRoot)
+
+      expect(stopped).toEqual({
+        kind: 'stopped',
+        pid,
+        port: passPort,
+        checkout,
+      })
+    })
+
+    it('should hand the checkout back when its server already died', async () => {
+      const started = await start(stubServe(), undefined, checkout)
+      if (started.kind === 'started') killGroup(started.server.pid)
+      while (started.kind === 'started' && isGroupAlive(started.server.pid)) {
+        await new Promise((done) => setTimeout(done, 50))
+      }
+
+      const stopped = await stopPassPreview(copyRoot)
+
+      expect(stopped).toEqual({ kind: 'not-running', checkout })
+    })
   })
 
   it('should fail as exited with the stderr tail when the serve command exits before answering', async () => {
@@ -953,5 +1044,169 @@ describe('the pass stop reading the leader start', () => {
 
     expect(stopped).toEqual({ kind: 'not-running' })
     expect(isGroupAlive(leader)).toBe(true)
+  })
+})
+
+describe('the pinned checkout', () => {
+  /** Every checkout a test made, removed by hand if a failing test skipped the removal. */
+  const made: string[] = []
+
+  afterEach(() => {
+    for (const path of made.splice(0))
+      rmSync(path, { recursive: true, force: true })
+  })
+
+  function head(): string {
+    return execaSync('git', ['-C', worktree, 'rev-parse', 'HEAD']).stdout
+  }
+
+  function registered(): string {
+    return execaSync('git', ['-C', worktree, 'worktree', 'list', '--porcelain'])
+      .stdout
+  }
+
+  const INSTALL = [
+    process.execPath,
+    '-e',
+    "require('fs').writeFileSync('installed', process.cwd())",
+  ]
+
+  async function add(commit: string, install: readonly string[] = INSTALL) {
+    const outcome = await addPinnedCheckout({
+      worktree,
+      branch: 'feat/x',
+      commit,
+      install,
+    })
+    if (outcome.kind === 'ready') made.push(outcome.path)
+    return outcome
+  }
+
+  it('should add a detached checkout at the commit outside the repository and install there', async () => {
+    const pinned = head()
+    write('board/frames.json', '{"x":1}')
+    git('commit', '-q', '-am', 'later')
+
+    const outcome = await add(pinned)
+
+    if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+    expect(outcome.path.startsWith(realpathSync(worktree))).toBe(false)
+    expect(readFileSync(join(outcome.path, 'board/frames.json'), 'utf8')).toBe(
+      '{"x":0}',
+    )
+    expect(readFileSync(join(outcome.path, 'installed'), 'utf8')).toBe(
+      outcome.path,
+    )
+    expect(registered()).toContain(
+      `worktree ${outcome.path}\nHEAD ${pinned}\ndetached`,
+    )
+  })
+
+  it('should remove the checkout and its registration', async () => {
+    const outcome = await add(head())
+    if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+
+    const removed = await removePinnedCheckout(worktree, outcome.path)
+
+    expect(removed).toEqual({ removed: true })
+    expect(existsSync(outcome.path)).toBe(false)
+    expect(registered()).not.toContain(outcome.path)
+  })
+
+  it('should give each checkout its own folder', async () => {
+    const [first, second] = await Promise.all([add(head()), add(head())])
+
+    expect(first).toMatchObject({ kind: 'ready' })
+    expect(second).toMatchObject({ kind: 'ready' })
+    expect(
+      first.kind === 'ready' &&
+        second.kind === 'ready' &&
+        first.path !== second.path,
+    ).toBe(true)
+  })
+
+  it('should refuse an install that exits non-zero, with its stderr tail, and leave no checkout registered', async () => {
+    const before = registered()
+
+    const outcome = await add(head(), [
+      process.execPath,
+      '-e',
+      "console.error('lockfile drift'); process.exit(5)",
+    ])
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      cause: 'install',
+      run: { exit: 5, timedOut: false, stderr: ['lockfile drift'] },
+    })
+    expect(registered()).toBe(before)
+  })
+
+  it('should stop an install past its limit and name the limit', async () => {
+    const outcome = await addPinnedCheckout({
+      worktree,
+      branch: 'feat/x',
+      commit: head(),
+      install: [process.execPath, '-e', 'setTimeout(() => {}, 10000)'],
+      timeoutMs: 200,
+    })
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      cause: 'install',
+      run: { timedOut: true },
+      detail: expect.stringContaining('0.2 seconds'),
+    })
+  })
+
+  it('should fetch a head the worktree lacks from origin', async () => {
+    const origin = join(tempDir, 'origin.git')
+    const other = join(tempDir, 'other')
+    execaSync('git', ['clone', '-q', '--bare', worktree, origin])
+    git('remote', 'add', 'origin', origin)
+    execaSync('git', ['clone', '-q', '-b', 'feat/x', origin, other])
+    writeFileSync(join(other, 'pushed.txt'), 'remote')
+    const env = {
+      GIT_AUTHOR_NAME: 't',
+      GIT_AUTHOR_EMAIL: 't@t',
+      GIT_COMMITTER_NAME: 't',
+      GIT_COMMITTER_EMAIL: 't@t',
+    }
+    execaSync('git', ['-C', other, 'add', '.'], { env })
+    execaSync('git', ['-C', other, 'commit', '-q', '-m', 'remote'], { env })
+    execaSync('git', ['-C', other, 'push', '-q', 'origin', 'feat/x'])
+    const remoteHead = execaSync('git', [
+      '-C',
+      other,
+      'rev-parse',
+      'HEAD',
+    ]).stdout
+
+    const outcome = await add(remoteHead)
+
+    if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+    expect(readFileSync(join(outcome.path, 'pushed.txt'), 'utf8')).toBe(
+      'remote',
+    )
+  })
+
+  it('should refuse a commit neither the worktree nor origin holds, naming it', async () => {
+    const missing = 'f'.repeat(40)
+
+    const outcome = await add(missing)
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      cause: 'checkout',
+      commit: missing,
+      detail: expect.stringContaining(missing),
+    })
+  })
+
+  it('should leave a path that is not a pinned checkout', async () => {
+    const removed = await removePinnedCheckout(worktree, worktree)
+
+    expect(removed).toMatchObject({ removed: false })
+    expect(existsSync(join(worktree, 'README.md'))).toBe(true)
   })
 })

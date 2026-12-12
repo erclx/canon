@@ -9,11 +9,11 @@ Steps 4 and 7 of `review-ui`. A preview that saves what the pass drives would ot
 
 A project names the folders its preview writes under `[preview]` in `canon/config/app.toml`, or in `canon/config/preview.json` before it. The worker starts its server reading a copy of them, and the pass rebuilds that copy at every head so the last pass's drags never reach this one.
 
-- The rebuild resets each declared `writes` path from the worktree and leaves the rest of the copy root alone
+- The rebuild resets each declared `writes` path from the worktree, or from the pinned checkout below, and leaves the rest of the copy root alone
 - A `keep` path inside a declared path is state a server owns, the worker's included, so the rebuild neither clears it nor copies the worktree's own
 - The rebuild then runs the project's `seed`, when the config declares one, so state the project lays into the copy is back on every rebuild with no hand step
 - A page added only to the copy and laid by no seed is gone after the rebuild, so a box can open only a page the worker committed under a declared path or the seed lays
-- The seed is the worktree's own script, run from that tree against the copy. The operator accepted that trade over a snapshot the worker would have to refresh by hand.
+- The seed is the worktree's own script, run from that tree or the pinned checkout against the copy. The operator accepted that trade over a snapshot the worker would refresh by hand.
 
 ### The pass's own server
 
@@ -24,6 +24,14 @@ A server keeps the files it already opened, so a database or a dependency cache 
 - The worker's server is never stopped or restarted, since it belongs to another session
 - It stands in for the local rung alone, and stops before the post, whatever the verdict
 - A project with no `serve` key drives the worker's server exactly as before, rebuilding `board` under it, so it declares a state folder that server owns as a `keep` path
+
+### A pass pinned to the head
+
+A project that also declares `install` gets a pass pinned to the pull request's head. The verb adds a detached checkout of the head outside the repository, installs it, and builds, seeds, and serves the copy from that checkout, so a commit the worker lands mid-pass changes nothing the pass drives.
+
+- The record names the checkout in `checkout`, and the stop below removes it
+- The worker's worktree feeds the pass nothing, so the worker keeps fixing code findings while the pass runs
+- A project with `serve` and no `install` serves from the worktree, so a worker commit mid-pass still stops it at the head checks below
 
 ### Which rung it serves
 
@@ -41,7 +49,7 @@ canon pr drive-copy <number> --baseline --serve --json
 
 Branch on `reason` rather than on the exit code.
 
-- `copied` means the address serves a throwaway copy rebuilt from the worker's worktree. Keep `copied` for the comment.
+- `copied` means the address serves a throwaway copy rebuilt from the worker's worktree, or from the pinned checkout when the record carries `checkout`. Keep `copied` for the comment.
 - `copied` carrying `url` means the pass's own server answers on the copy. Drive that `url` for every box, in place of the local rung's address.
 - `no-config` means the project declares no preview writes, so drive as usual. The check below still runs.
 - `no-worktree` means no local worktree holds the branch. Drive, and say in the comment that the worktree check did not run.
@@ -53,6 +61,7 @@ On the local rung, read `atHead` before the browser opens. The local server serv
 - `atHead: false` stops a local-rung pass with nothing posted. Run the stop below, then name `worktreeHead` and `pullHead` to the dispatcher.
 - A hosted rung or a launch-named address drives on `atHead: false`, since neither reads the worktree
 - A record with no `atHead`, from a binary predating it or a run with no number, drives as before
+- A record carrying `checkout` drives on `atHead: false`, since the pass serves the pull request's head and never the worktree
 
 ### Refusals that stop the pass
 
@@ -60,6 +69,8 @@ Any other refusal stops the pass with nothing posted, naming the `reason` and `m
 
 - `seed-failed` and `seed-wrote-worktree` mean the copy lacks its seeded pages, or the seed wrote the tracked files `paths` names
 - `serve-failed` means the server never came up, so nothing fresh is left to drive. Name `serve.cause` and the `serve.output` tail.
+- `checkout-failed` means no checkout of the head could be added, so name its `commit`
+- `install-failed` means the install failed in that checkout, so name the `install.output` tail. The verb removed the checkout.
 
 A binary that rejects `--serve` as an unknown option predates the pass's server. Re-run the command without it, drive the Step 3 address, and say in the comment that the pass drove the worker's server.
 
@@ -80,6 +91,7 @@ canon pr drive-copy <number> --stop --json
 ```
 
 - `stopped` and `not-running` continue
+- A `checkout` reading `removed: false` left the pinned checkout on disk, so name its `path` and `detail` in the comment, and leave it for the next `--serve`, which prunes it
 - `stop-failed` means the group survived, so name its `pid` and `port` in the comment, or in the stop message when nothing is posted, and leave it for the dispatcher
 - Any other refusal, such as `gh-failed`, left the server up. Name the `reason` with the `pid` and `port` the `--serve` record carried, the same way.
 
@@ -102,3 +114,5 @@ canon pr drive-copy <number> --check --json
 
 - On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from`, `to`, and any `paths` to the dispatcher, leaving each path as it stands.
 - On a hosted rung or a launch-named address it continues, since neither read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
+- On a pass whose `--serve` record carried `checkout`, `head-moved` and `changed` both continue, since nothing the pass ran touches the worktree
+- Read the moved head and any `paths` there as the worker's own fixes, named in the comment, and tick boxes as usual

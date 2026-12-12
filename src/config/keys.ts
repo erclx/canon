@@ -73,6 +73,7 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
         keep: 'string-list',
         seed: 'string-list',
         env: 'string',
+        install: 'string-list',
         serve: 'string-list',
         port: 'integer',
       }),
