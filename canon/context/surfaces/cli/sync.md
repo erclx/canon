@@ -21,6 +21,13 @@ Holds the one engine `gov` installs and syncs through, the workflow `canon sync`
 - `stamp.ts` writes `canon/config/config.json` after the copies land and reads three older spellings. Adding a domain means choosing `STAMP_DOMAINS` or `SCANNED_DOMAINS`, and retiring one edits both
 - `check.ts` builds `canon sync --check`, `history.ts` recovers `stale` when unstamped, and `reverse.ts` finds dropped files. `hasDrift` skips `orphaned`, tooling, and the new and reverse sections
 
+### Seeded hooks
+
+`hook-sync.ts` is the one seed write, planned from the seeds report built with check's retired hook list and from `domains.claude.dispositions`.
+
+- It merges only the hook groups of `.claude/settings.json`, cutting a deleted retired script's entries before it wires the rest
+- A hook the report reads as `drifted`, or as `retired` with no `since`, is held, since only a history match proves the copy untouched
+
 ### `src/targets/`
 
 Owns the machine-level index of target projects, kept under `stateDir()`.
