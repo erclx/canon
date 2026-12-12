@@ -1,13 +1,15 @@
 /**
- * Plans the hook entries a target's settings lack against the seeded `settings.json`.
- * A seeded script counts only where the target holds it under `.claude/hooks/`,
- * since deleting the script is how a project opts out of one.
+ * Plans the hook entries a target's settings lack against the seeded `settings.json`, and the
+ * entries to cut once the sync deletes a retired script. A seeded script counts only where the
+ * target holds it under `.claude/hooks/` and has not declined it, since a declined hook is how a
+ * project opts out of one.
  */
 
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { SettingsEdit } from '@/migrate/settings-edit'
+import { readStamp, stampedDispositions } from '@/sync/stamp'
 
 export const SEEDED_SETTINGS = join(
   'tooling',
@@ -50,8 +52,12 @@ export async function readSeededHooks(
   return isRecord(seed) && isRecord(seed.hooks) ? seed.hooks : {}
 }
 
+/** Reads the declines once, so the predicate costs a path check per script. */
 export function holdsHookScript(root: string): (script: string) => boolean {
-  return (script) => existsSync(join(root, '.claude', 'hooks', script))
+  const dispositions = stampedDispositions(readStamp(root), 'claude')
+  return (script) =>
+    dispositions[`.claude/hooks/${script}`]?.disposition !== 'declined' &&
+    existsSync(join(root, '.claude', 'hooks', script))
 }
 
 /**
@@ -208,4 +214,77 @@ export function planHookWiring(
       left.script.localeCompare(right.script),
   )
   return { unwired, events }
+}
+
+/** A settings entry the removal cuts, once per event and script. */
+export interface RemovedHook {
+  readonly event: string
+  readonly script: string
+}
+
+export interface HookRemovalPlan {
+  /** Sorted by event, then script. */
+  readonly removed: readonly RemovedHook[]
+  /** Ordered so each applies against the text the one before it left. */
+  readonly edits: readonly SettingsEdit[]
+}
+
+/**
+ * Cuts every entry running one of `scripts`, the group holding it once no other entry is left, and
+ * the event once no group is. Indices descend within an event, so an earlier cut never moves a later
+ * one. Expects a shape `hooksShapeError` passed.
+ */
+export function planHookRemoval(
+  hooks: unknown,
+  scripts: ReadonlySet<string>,
+): HookRemovalPlan {
+  const removed = new Map<string, RemovedHook>()
+  const edits: SettingsEdit[] = []
+  if (!isRecord(hooks)) return { removed: [], edits }
+
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue
+    const cuts: SettingsEdit[] = []
+    let emptied = 0
+
+    for (let at = groups.length - 1; at >= 0; at--) {
+      const group: unknown = groups[at]
+      if (!isRecord(group) || !Array.isArray(group.hooks)) continue
+      const entries: unknown[] = group.hooks
+      const doomed = entries.flatMap((entry, index) => {
+        const script = isRecord(entry) ? scriptOf(entry.command) : undefined
+        return script !== undefined && scripts.has(script)
+          ? [{ index, script }]
+          : []
+      })
+      if (doomed.length === 0) continue
+
+      for (const { script } of doomed) {
+        removed.set(`${event}\0${script}`, { event, script })
+      }
+      if (doomed.length === entries.length) {
+        cuts.push({ kind: 'remove', path: ['hooks', event, at] })
+        emptied++
+        continue
+      }
+      for (const { index } of doomed.toReversed()) {
+        cuts.push({ kind: 'remove', path: ['hooks', event, at, 'hooks', index] })
+      }
+    }
+
+    edits.push(
+      ...(emptied === groups.length && emptied > 0
+        ? [{ kind: 'remove', path: ['hooks', event] } satisfies SettingsEdit]
+        : cuts),
+    )
+  }
+
+  return {
+    removed: [...removed.values()].sort(
+      (left, right) =>
+        left.event.localeCompare(right.event) ||
+        left.script.localeCompare(right.script),
+    ),
+    edits,
+  }
 }
