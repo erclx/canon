@@ -35,7 +35,7 @@ Read `${CLAUDE_SKILL_DIR}/references/config.md` for the `[drive]` table of `cano
 2. Record the baseline with `canon intake drive-check <slug> --baseline --json` from the main root, before the first build step. Stop on any `reason` other than `recorded`.
 3. Make, build, and serve the throwaway worktree per `${CLAUDE_SKILL_DIR}/references/isolate.md`, which carries the close and crash recovery, or follow `live.md` when the operator names the live app.
 4. Write the drive log's `Address` row from `canon pr local --root <worktree> --json`, or per `window.md` for a target naming `window`. Leave the `Board` row empty for Step 3.
-5. Hand the operator the app's address before the first step.
+5. Hand the operator the app's address before the first step, or tell them the window is open for a target naming `window`.
 
 ## Step 2: drive
 

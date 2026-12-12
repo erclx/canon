@@ -23,7 +23,7 @@ board-folder = "Drives"
 
 `canon docs app-config` lists every `[drive]` key with its type and default. The bullets below carry what a drive does with them that a key list cannot hold.
 
-- `launch` runs from the worktree root and names the port it serves on, so `canon pr local --root` finds it
+- `launch` runs from the worktree root and, for a web target, names the port it serves on, so `canon pr local --root` finds it
 - `personas` covers an agent or API caller as well as a person in the UI, when the app has one
 - An absent `data` means the app starts empty, and an absent `proposals` means a fallback mock stays in the intake folder's `evidence/`
 - `access` is read by `ui-film` and `review-ui`, which open their address behind it, and a drive ignores it
@@ -103,7 +103,7 @@ personas = ["a developer reading the landing page"]
 board-project = "landing-<nn>"
 ```
 
-A `[drive.targets.<name>]` table takes the flat keys and one more.
+A `[drive.targets.<name>]` table takes the flat keys, `root` below, and `window` for a desktop target.
 
 - `root` is the folder inside the worktree the target's `launch` runs from, defaulting to the worktree root
 - A key the table leaves out falls back to the flat key of the same name, except `board-project` and `services`, so a target naming no service starts none
