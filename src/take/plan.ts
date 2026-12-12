@@ -181,9 +181,14 @@ class Refusal extends Error {
 
 /**
  * Reads a take plan out of a JSON document, the same form `canon drive` reads
- * its run in, refusing the first thing a take could not perform.
+ * its run in, refusing the first thing a take could not perform. `route` is
+ * what a plan and a beat naming none film on, `step` unless the target can
+ * film on one route alone.
  */
-export function readTakePlan(source: string): TakePlanRead {
+export function readTakePlan(
+  source: string,
+  route: Route = 'step',
+): TakePlanRead {
   let document: unknown
   try {
     document = JSON.parse(source)
@@ -196,19 +201,19 @@ export function readTakePlan(source: string): TakePlanRead {
   }
 
   try {
-    return { kind: 'read', plan: readPlan(document) }
+    return { kind: 'read', plan: readPlan(document, route) }
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
     return { kind: 'refused', reason: error.reason, detail: error.message }
   }
 }
 
-function readPlan(document: unknown): TakePlan {
+function readPlan(document: unknown, fallback: Route): TakePlan {
   if (!isRecord(document)) {
     throw new Refusal('unreadable-plan', 'the document is not an object')
   }
   const { beats } = document
-  const route = document.route ?? 'step'
+  const route = document.route ?? fallback
   if (!ROUTES.includes(route as Route)) {
     throw new Refusal(
       'unknown-route',
