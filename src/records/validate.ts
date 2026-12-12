@@ -705,10 +705,9 @@ function checkDesignReferences(
 }
 
 /**
- * `counterpart`, `callers`, `deferrals`, `behaviorRows`, and `contextRead` are
- * the roots each section's check reads. Left out, as in a project with no
- * stack, no shipped skills, no board, no design record, or no context entries,
- * the plan owes that section nothing.
+ * Each trailing argument is the root one section's check reads. Left out, as
+ * where a project has no stack, skills, board, design record, or context
+ * entries, the plan owes that section nothing.
  */
 export function checkPlan(
   name: string,

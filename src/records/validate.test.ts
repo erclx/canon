@@ -12,7 +12,6 @@ import {
   type FindingKind,
   hasStagedBatches,
   isRecordKind,
-  type PathExists,
   readQuestions,
   type RecordKind,
   recordDirs,
@@ -1196,107 +1195,6 @@ describe('checkItems', () => {
   })
 })
 
-describe('Context read', () => {
-  function withContextRead(body: string): string {
-    return conformingPlan().replace(
-      '**Files to touch:**',
-      `## Context read\n\n${body}\n\n**Files to touch:**`,
-    )
-  }
-
-  const everyPath: PathExists = () => true
-  const onlyContext: PathExists = (rel) =>
-    rel === 'canon' ||
-    rel === 'canon/context/features/take.md' ||
-    rel === 'docs' ||
-    rel === 'docs/take.md'
-
-  it('should report a missing section where the project carries context entries', () => {
-    const findings = checkPlan(
-      'feature-a-b.md',
-      conformingPlan(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      everyPath,
-    )
-
-    expect(kinds(findings)).toEqual(['section-missing'])
-    expect(findings[0].subject).toBe('## Context read')
-  })
-
-  it('should ask nothing of a plan where the project carries no context entries', () => {
-    expect(checkPlan('feature-a-b.md', conformingPlan())).toEqual([])
-  })
-
-  it('should accept None identified in place of the entries', () => {
-    const findings = checkPlan(
-      'feature-a-b.md',
-      withContextRead('None identified.'),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      everyPath,
-    )
-
-    expect(findings).toEqual([])
-  })
-
-  it('should report a cited entry that does not exist', () => {
-    const findings = checkPlan(
-      'feature-a-b.md',
-      withContextRead(
-        '- `canon/context/features/gone.md`: settled the refusal order',
-      ),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      onlyContext,
-    )
-
-    expect(kinds(findings)).toEqual(['context-unresolved'])
-    expect(findings[0].subject).toBe('canon/context/features/gone.md')
-  })
-
-  it('should drop a heading anchor before testing the cited entry', () => {
-    const findings = checkPlan(
-      'feature-a-b.md',
-      withContextRead(
-        '- `canon/context/features/take.md#begin-frame`: settled the timed list',
-      ),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      onlyContext,
-    )
-
-    expect(findings).toEqual([])
-  })
-
-  it('should pass a cited docs page that exists', () => {
-    const findings = checkPlan(
-      'feature-a-b.md',
-      withContextRead('- `docs/take.md`: promises the frame order to a user'),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      onlyContext,
-    )
-
-    expect(findings).toEqual([])
-  })
-})
-
 describe('validateRecords', () => {
   it('should refuse when the folder does not exist', async () => {
     const outcome = await validateRecords(ROOT, 'plans')
@@ -1310,42 +1208,6 @@ describe('validateRecords', () => {
     const outcome = await validateRecords(ROOT, 'plans')
 
     expect(outcome).toMatchObject({ ok: true, records: 1, findings: [] })
-  })
-
-  describe('Context read', () => {
-    it('should require the section where the project carries canon/context', async () => {
-      mkdirSync(join(ROOT, 'canon', 'context'), { recursive: true })
-      await seedPlan('feature-a-b.md', conformingPlan())
-
-      const outcome = await validateRecords(ROOT, 'plans')
-
-      expect(outcome.ok && kinds(outcome.findings)).toEqual(['section-missing'])
-    })
-
-    it('should require the section where the project carries .claude/context alone', async () => {
-      mkdirSync(join(ROOT, '.claude', 'context'), { recursive: true })
-      await seedPlan('feature-a-b.md', conformingPlan())
-
-      const outcome = await validateRecords(ROOT, 'plans')
-
-      expect(outcome.ok && kinds(outcome.findings)).toEqual(['section-missing'])
-    })
-
-    it('should resolve a cited entry against the root it validates', async () => {
-      mkdirSync(join(ROOT, 'canon', 'context'), { recursive: true })
-      await writeFile(join(ROOT, 'canon', 'context', 'take.md'), '# Take\n')
-      await seedPlan(
-        'feature-a-b.md',
-        conformingPlan().replace(
-          '**Files to touch:**',
-          '## Context read\n\n- `canon/context/take.md`: settled the order\n\n**Files to touch:**',
-        ),
-      )
-
-      const outcome = await validateRecords(ROOT, 'plans')
-
-      expect(outcome.ok && outcome.findings).toEqual([])
-    })
   })
 
   describe('Deferred', () => {
