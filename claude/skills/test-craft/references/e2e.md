@@ -44,7 +44,7 @@ Settle on the state the app shows once it took the last step, then act. Element 
 Some apps refuse an early action by design, such as a click landing before a frame reports in. Retrying it is a settle on its effect, and the same retry around an action that can land twice is a new bug.
 
 - Wrap the action and an assertion on its effect in one `expect(...).toPass()` block, so the block repeats until the effect holds ([assertions](https://playwright.dev/docs/test-assertions))
-- Give the block a `timeout`, since `toPass` defaults to 0, which ignores the expect timeout and waits out the whole test
+- Give the block a `timeout`, since `toPass` defaults to 0, and give each assertion inside a short one, so an attempt fails fast and the block retries
 - Retry only an action whose second landing changes nothing once the first took. Send a create, a send, or a toggle to the readiness wait above.
 
 This is the one place a browser test puts a side effect inside a retry. `component.md` forbids it for the simulated DOM's wait, whose callback reruns on every poll and holds no action meant to repeat.
