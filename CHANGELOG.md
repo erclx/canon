@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.147.0](https://github.com/erclx/canon/compare/v5.146.0...v5.147.0) (2026-12-12)
+
+
+### Features
+
+* **app-drive:** drive a desktop app through its window ([#3758](https://github.com/erclx/canon/issues/3758)) ([08682b4](https://github.com/erclx/canon/commit/08682b460341fcbe4b74269db0809d49a56c7538))
+* **pr:** serve a drive-copy pass from a checkout pinned at the head ([#3755](https://github.com/erclx/canon/issues/3755)) ([0c4351d](https://github.com/erclx/canon/commit/0c4351da6104b42e7954bffe39fb15c1430be08b))
+* **records:** require plans to record the context entries they read ([#3760](https://github.com/erclx/canon/issues/3760)) ([1302ba6](https://github.com/erclx/canon/commit/1302ba60324fb3c7a92f8fea9b4dd1104c451291))
+* **skills:** add timing guidance to the test-craft references ([#3757](https://github.com/erclx/canon/issues/3757)) ([9d08956](https://github.com/erclx/canon/commit/9d08956560e7df0714a0dd36e505c9866c047c23))
+
+
+### Bug Fixes
+
+* **tooling:** repair the nextjs typecheck and Tailwind build ([#3759](https://github.com/erclx/canon/issues/3759)) ([8e7b67d](https://github.com/erclx/canon/commit/8e7b67d185df081d204cc869a9a68ee60c50d73b))
+
 ## [5.146.0](https://github.com/erclx/canon/compare/v5.145.0...v5.146.0) (2026-12-12)
 
 
