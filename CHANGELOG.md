@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.146.0](https://github.com/erclx/canon/compare/v5.145.0...v5.146.0) (2026-12-12)
+
+
+### Features
+
+* **design:** add judge round notes and section-aware round spacing ([#3750](https://github.com/erclx/canon/issues/3750)) ([279c483](https://github.com/erclx/canon/commit/279c4839b0be1a6b0a21658051ac43c40e3569ad))
+* **pr:** pin the drive-copy baseline to the worktree commit ([#3753](https://github.com/erclx/canon/issues/3753)) ([c3f9e01](https://github.com/erclx/canon/commit/c3f9e016fc9ee2bacce5965675adaff47e3eb2d0))
+* **records:** resolve a bare folder slug in validate ([#3752](https://github.com/erclx/canon/issues/3752)) ([d5e2edc](https://github.com/erclx/canon/commit/d5e2edc20af0ca27b1e89baa3898c2dc2b81a8dc))
+
+
+### Bug Fixes
+
+* **pr:** carry a reel across a push changing only evidence images ([#3751](https://github.com/erclx/canon/issues/3751)) ([71e5664](https://github.com/erclx/canon/commit/71e5664466aa3fb5826b16f92d63375a6f466f3c))
+
 ## [5.145.0](https://github.com/erclx/canon/compare/v5.144.0...v5.145.0) (2026-12-10)
 
 
