@@ -85,6 +85,7 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | ---------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
 | `## Summary`           | three to five one-line bullets: the goal, the deliverables, the trade-off   | Always                                            |
 | `## Weight`            | how hard the row is to build and review, and the criterion that set it      | Always                                            |
+| `## Context read`      | each context entry read and what it settled, per `onboarding.md`            | When the project carries a context folder         |
 | `## Current behavior`  | each command run against the thing being changed and what it showed         | When the change touches something that runs       |
 | `## Constraints`       | durable rules the work must respect                                         | When supplied                                     |
 | `## Files to touch`    | each file with a one-line reason                                            | Always                                            |
@@ -434,6 +435,10 @@ Each H3 below shows where a section groups once it passes 5 bullets. A section o
 
 - **Weight:** <light, medium, or heavy>
 - **Reason:** <the criterion that fired>
+
+## Context read
+
+- `<context entry path>`: <what it settled, or None identified.>
 
 ## Current behavior
 

@@ -15,6 +15,10 @@ Approved: operator, 2026-03-11, in planner-a
 - **Weight:** medium
 - **Reason:** new logic in one module, the send queue, and a narrow contract change to the advisory feed record with both consumers named
 
+## Context read
+
+- `examples/project/context-alerts.md`: owns the advisory feed and the banner, and reads station data from the tides domain without writing it, so the notification body takes `src/tides/format.ts` as it stands
+
 ## Current behavior
 
 - `bun run feed:sample --station cascais`: one advisory record with `issued` and `effective` and no `lifted` field, so a lift reads as a missing record

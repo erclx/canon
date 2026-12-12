@@ -39,7 +39,7 @@ Also read `canon/DESIGN.md` when the feature touches code or UI, for visual inte
 Coding standards live in `.claude/rules/`. Claude Code loads them automatically, and path-scoped rules apply to the files they match. For a UI feature, load `canon:ui-craft` for how it behaves and `canon:design-taste` for how it looks, whether or not `canon/DESIGN.md` exists.
 
 - Read `${CLAUDE_SKILL_DIR}/references/board-frames.md` for picked board frames
-- Onboard to each domain the feature touches before reading its code, through its context entry, per `${CLAUDE_SKILL_DIR}/references/onboarding.md`
+- Onboard to each domain the feature touches before reading its code, through its context entry, and record each entry read under `## Context read`, per `${CLAUDE_SKILL_DIR}/references/onboarding.md`
 
 ## Step 2: run the surface, then scan relevant source files
 

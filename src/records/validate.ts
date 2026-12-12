@@ -7,6 +7,7 @@ import { matchSlug } from '@/intake/folder'
 import { parseFrontmatter, readField } from '@/indexes/frontmatter'
 import { linesOutsideFences } from '@/markdown/scan'
 import { checkBehaviorRows } from '@/records/behavior'
+import { hasContextFolder } from '@/context/gate'
 import {
   checkCeiling,
   documentReader,
@@ -98,6 +99,7 @@ export const FINDING_KINDS = [
   'bundle-unshared',
   'evidence-missing',
   'evidence-unresolved',
+  'context-unresolved',
 ] as const
 
 export type FindingKind = (typeof FINDING_KINDS)[number]
@@ -269,6 +271,7 @@ const QUESTION_ITEM = /^\d+[a-z]?\.[ \t]+\S/
 
 const PLAN_SECTIONS = [
   'Summary',
+  'Context read',
   'Current behavior',
   'Constraints',
   'Files to touch',
@@ -491,6 +494,53 @@ export function checkPlanEvidence(
   )
 }
 
+const HEADING_ANCHOR = /#[^/]*$/
+
+/**
+ * Each bullet's label span names the entry read. A heading anchor is dropped
+ * before the test, since the file is what has to exist.
+ */
+function checkContextRead(
+  name: string,
+  lines: readonly string[] | undefined,
+  pathExists: PathExists,
+): Finding[] {
+  const spans = (lines ?? [])
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- '))
+    .map((line) => /`([^`]+)`/.exec(splitAtColon(line)[0])?.[1])
+    .filter((span): span is string => span !== undefined)
+  const considered =
+    spans.length > 0 ||
+    (lines ?? []).some((line) => line.trim() === NONE_IDENTIFIED)
+
+  if (!considered) {
+    return [
+      finding(
+        'section-missing',
+        name,
+        preferredMarker('Context read'),
+        lines
+          ? 'cites no entry read and does not say None identified., so the lookup reads as skipped.'
+          : 'is required where the project carries context entries. List each entry read with what it settled, or write None identified.',
+      ),
+    ]
+  }
+
+  return spans
+    .map((span) => citedPath(span.replace(HEADING_ANCHOR, ''), pathExists))
+    .filter((path): path is string => path !== undefined)
+    .filter((path) => !pathExists(path))
+    .map((path) =>
+      finding(
+        'context-unresolved',
+        name,
+        path,
+        'is cited as a context entry read, and no such path exists in the project.',
+      ),
+    )
+}
+
 function checkQuestionContract(name: string, lines: string[]): Finding[] {
   if (lines.some((line) => line.trim() === NONE_IDENTIFIED)) return []
 
@@ -662,9 +712,9 @@ function checkDesignReferences(
 }
 
 /**
- * `counterpart`, `callers`, `deferrals`, and `behaviorRows` are the roots each
- * section's check reads. Left out, as in a project with no stack, no shipped
- * skills, no board, or no design record, the plan owes that section nothing.
+ * Each trailing argument is the root one section's check reads. Left out, as
+ * where a project has no stack, skills, board, design record, or context
+ * entries, the plan owes that section nothing.
  */
 export function checkPlan(
   name: string,
@@ -674,6 +724,7 @@ export function checkPlan(
   callers?: CallersRoot,
   deferrals?: DeferralRoot,
   behaviorRows?: readonly BehaviorRow[],
+  contextRead?: PathExists,
 ): Finding[] {
   const findings: Finding[] = []
 
@@ -785,6 +836,12 @@ export function checkPlan(
       ...checkCeiling(sections.get('Files to touch') ?? [], readDocument).map(
         (found) => finding(found.kind, name, found.subject, found.message),
       ),
+    )
+  }
+
+  if (contextRead) {
+    findings.push(
+      ...checkContextRead(name, sections.get('Context read'), contextRead),
     )
   }
 
@@ -1276,6 +1333,9 @@ export async function validateRecords(
     const callers = readCallersRoot(root)
     const deferrals = await readDeferralRoot(root)
     const behaviorRows = readBehaviorRows(root)
+    const contextRead = hasContextFolder(root)
+      ? (rel: string) => existsSync(join(root, rel))
+      : undefined
     return validateFiles(
       dir,
       kind,
@@ -1289,6 +1349,7 @@ export async function validateRecords(
           callers,
           deferrals,
           behaviorRows,
+          contextRead,
         ),
       planStructure,
       (name, text) =>
