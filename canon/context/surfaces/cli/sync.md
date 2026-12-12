@@ -21,7 +21,7 @@ Holds the one engine `gov` installs and syncs through, the workflow `canon sync`
 - `stamp.ts` writes `canon/config/config.json` after the copies land and reads three older spellings. Adding a domain means choosing `STAMP_DOMAINS` or `SCANNED_DOMAINS`, and retiring one edits both
 - `check.ts` builds `canon sync --check`, `history.ts` recovers `stale` when unstamped, and `reverse.ts` finds dropped files. `hasDrift` skips `orphaned`, tooling, and the new and reverse sections
 
-### Seeded hooks
+### `src/sync/hook-sync.ts`
 
 `hook-sync.ts` is the one seed write, planned from the seeds report built with check's retired hook list and from `domains.claude.dispositions`.
 
