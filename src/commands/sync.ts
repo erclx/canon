@@ -12,7 +12,7 @@ import {
   uncoveredDomains,
 } from '@/sync/check'
 import { createGitRunner, createPullRequestOpener, hasGh } from '@/sync/git'
-import type { HookWrite } from '@/sync/hook-sync'
+import type { HeldHook, HookWrite } from '@/sync/hook-sync'
 import {
   detectDomains,
   installedDomains,
@@ -361,10 +361,8 @@ function renderHooks(report: CheckReport): void {
   if (writes.length > 0) {
     logInfo('Run `canon sync` to write these.')
   }
-  if (held.length > 0) {
-    logInfo(
-      'A held hook is one the project edited. Merge a drifted one by hand against the toolkit copy and delete a retired one by hand, or run `canon claude customize <path>` to keep either.',
-    )
+  for (const note of heldHookNotes(held, report.seeds.historyUnavailable)) {
+    logInfo(note)
   }
   if (hooks.state === 'unreadable') {
     logWarn(`settings.json could not be read: ${hooks.reason}`)
@@ -394,6 +392,25 @@ function renderHooks(report: CheckReport): void {
       ? 'No settings.json runs these. Run `canon claude init` to seed it.'
       : 'Run `canon sync` to wire them, or `canon claude decline <path>` to opt out of one.',
   )
+}
+
+/**
+ * What settles a held hook, opening on the missing history when that is why every differing hook
+ * was held, since an untouched stale hook then reads as held too.
+ */
+export function heldHookNotes(
+  held: readonly HeldHook[],
+  historyUnavailable: boolean,
+): string[] {
+  if (held.length === 0) return []
+  return [
+    ...(historyUnavailable
+      ? [
+          'This toolkit has no git history, so every hook that differs is held, edited or not.',
+        ]
+      : []),
+    'A held hook matches no shipped version the toolkit could read. Merge a drifted one by hand against the toolkit copy and delete a retired one by hand, or run `canon claude customize <path>` to keep either.',
+  ]
 }
 
 const HOOK_WRITE_STATE: Record<HookWrite['action'], string> = {
