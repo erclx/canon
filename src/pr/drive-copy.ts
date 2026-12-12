@@ -4,17 +4,21 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { createConnection } from 'node:net'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
+import { gitEnv } from '@/git/env'
 
 /** The variable a preview server reads for the copy root when the project names none. */
 export const DEFAULT_PREVIEW_ENV = 'CANON_PREVIEW_ROOT'
@@ -385,6 +389,163 @@ export function runSeed(
   timeoutMs: number = SEED_TIMEOUT_MS,
 ): Promise<SeedRun> {
   return runBounded(seed, worktree, { [env]: copyRoot }, timeoutMs)
+}
+
+/** How long an install in a pinned checkout may run before it is stopped and refused. */
+export const INSTALL_TIMEOUT_MS = 300_000
+
+/** The folder-name prefix that marks a temp folder as a pinned checkout this module made. */
+const CHECKOUT_PREFIX = 'canon-pass-'
+
+export type PinnedCheckout =
+  | { readonly kind: 'ready'; readonly path: string }
+  | {
+      readonly kind: 'failed'
+      readonly cause: 'checkout'
+      readonly commit: string
+      readonly output: readonly string[]
+      readonly detail: string
+    }
+  | {
+      readonly kind: 'failed'
+      readonly cause: 'install'
+      readonly run: Extract<BoundedRun, { kind: 'failed' }>
+      readonly detail: string
+    }
+
+export interface PinnedCheckoutInput {
+  /** Any checkout of the repository, whose git directory the new checkout registers in. */
+  readonly worktree: string
+  /** The branch fetched from `origin` when the commit is not local. */
+  readonly branch: string
+  readonly commit: string
+  readonly install: readonly string[]
+  readonly timeoutMs?: number
+}
+
+export type CheckoutRemoval =
+  | { readonly removed: true }
+  | { readonly removed: false; readonly detail: string }
+
+interface GitRun {
+  readonly ok: boolean
+  readonly stderr: string
+}
+
+async function runGit(cwd: string, args: readonly string[]): Promise<GitRun> {
+  const result = await execa('git', ['-C', cwd, ...args], {
+    env: gitEnv(),
+    extendEnv: false,
+    stdin: 'ignore',
+    reject: false,
+  })
+  return { ok: result.exitCode === 0, stderr: result.stderr.trim() }
+}
+
+function tailOf(text: string): readonly string[] {
+  return text === '' ? [] : text.split('\n').slice(-SEED_STDERR_LINES)
+}
+
+async function hasCommit(worktree: string, commit: string): Promise<boolean> {
+  return (await runGit(worktree, ['cat-file', '-e', `${commit}^{commit}`])).ok
+}
+
+/** The temp root a checkout sits under, resolved so it matches what git records. */
+function checkoutParent(): string {
+  return realpathSync(tmpdir())
+}
+
+/**
+ * Adds a detached checkout of `commit` in a fresh temp folder outside the
+ * repository, so an install's walk-up never reaches the project, and runs the
+ * install there. It prunes stale registrations first, fetches a commit the
+ * repository lacks, and on any failure leaves no checkout behind.
+ */
+export async function addPinnedCheckout(
+  input: PinnedCheckoutInput,
+): Promise<PinnedCheckout> {
+  const { worktree, branch, commit } = input
+  await runGit(worktree, ['worktree', 'prune'])
+  const refuseCheckout = (output: string, detail: string): PinnedCheckout => ({
+    kind: 'failed',
+    cause: 'checkout',
+    commit,
+    output: tailOf(output),
+    detail,
+  })
+
+  if (!(await hasCommit(worktree, commit))) {
+    const fetched = await runGit(worktree, ['fetch', '-q', 'origin', branch])
+    if (!(await hasCommit(worktree, commit))) {
+      return refuseCheckout(
+        fetched.stderr,
+        `Commit ${commit} is not in the repository, and fetching ${branch} from origin did not bring it.`,
+      )
+    }
+  }
+
+  const path = mkdtempSync(join(checkoutParent(), CHECKOUT_PREFIX))
+  const added = await runGit(worktree, [
+    'worktree',
+    'add',
+    '-q',
+    '--detach',
+    path,
+    commit,
+  ])
+  if (!added.ok) {
+    rmSync(path, { recursive: true, force: true })
+    return refuseCheckout(
+      added.stderr,
+      `git could not add a checkout of ${commit} at ${path}.`,
+    )
+  }
+
+  const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
+  const run = await runBounded(input.install, path, {}, timeoutMs)
+  if (run.kind === 'ran') return { kind: 'ready', path }
+  await removePinnedCheckout(worktree, path)
+  return {
+    kind: 'failed',
+    cause: 'install',
+    run,
+    detail:
+      run.error !== undefined
+        ? `The install command could not start: ${run.error}`
+        : run.timedOut
+          ? `The install ran past ${timeoutMs / 1000} seconds and was stopped.`
+          : `The install exited ${run.exit ?? 'on a signal'}.`,
+  }
+}
+
+/**
+ * Removes a checkout `addPinnedCheckout` made and its registration, run from
+ * `repo`, any checkout of the repository. A path outside the temp root or
+ * lacking the prefix is left alone, since the path comes from a file on disk.
+ */
+export async function removePinnedCheckout(
+  repo: string,
+  path: string,
+): Promise<CheckoutRemoval> {
+  if (
+    dirname(path) !== checkoutParent() ||
+    !basename(path).startsWith(CHECKOUT_PREFIX)
+  ) {
+    return {
+      removed: false,
+      detail: `${path} is not a pinned checkout folder, so it was left in place.`,
+    }
+  }
+  const removal = await runGit(repo, ['worktree', 'remove', '--force', path])
+  rmSync(path, { recursive: true, force: true })
+  await runGit(repo, ['worktree', 'prune'])
+  return existsSync(path)
+    ? {
+        removed: false,
+        detail:
+          removal.stderr === '' ? `${path} survived removal.` : removal.stderr,
+      }
+    : { removed: true }
 }
 
 /** The helper a project installs to derive each worktree's port offset. */
