@@ -435,6 +435,85 @@ export function closeOutcomeLines(
   }
 }
 
+/**
+ * Appends each body as `- [ ] <body>` after the last checkbox of the task's
+ * `## Outcomes` section, so no position a pending cut names shifts. A body
+ * already open in the section is reported rather than written twice.
+ */
+export function appendOutcomeLines(
+  text: string,
+  bodies: readonly string[],
+): {
+  readonly text: string
+  readonly added: readonly string[]
+  readonly alreadyPresent: readonly string[]
+  /** False when the task carries no `## Outcomes` heading to append under. */
+  readonly section: boolean
+} {
+  const lines = text.split('\n')
+  const fenced = fenceMask(lines)
+  const heading = lines.findIndex(
+    (line, index) => !fenced[index] && /^## Outcomes\s*$/.test(line),
+  )
+
+  if (heading === -1) {
+    return { text, added: [], alreadyPresent: [], section: false }
+  }
+
+  let end = lines.findIndex(
+    (line, index) => index > heading && !fenced[index] && /^#{1,2} /.test(line),
+  )
+  if (end === -1) end = lines.length
+
+  const open = new Set<string>()
+  let anchor = -1
+
+  for (let index = heading + 1; index < end; index += 1) {
+    if (fenced[index]) continue
+    const match = OUTCOME_PATTERN.exec(lines[index])
+    if (!match) continue
+    anchor = index
+    if (match[1] === ' ') open.add(match[2].trim())
+  }
+
+  const added: string[] = []
+  const alreadyPresent: string[] = []
+
+  for (const body of bodies) {
+    const trimmed = body.trim()
+    if (open.has(trimmed)) {
+      alreadyPresent.push(trimmed)
+      continue
+    }
+    open.add(trimmed)
+    added.push(trimmed)
+  }
+
+  if (added.length === 0) {
+    return { text, added, alreadyPresent, section: true }
+  }
+
+  const written = added.map((body) => `- [ ] ${body}`)
+  const insert =
+    anchor === -1
+      ? lines[heading + 1] === ''
+        ? heading + 2
+        : heading + 1
+      : anchor + 1
+  const block =
+    anchor === -1 && lines[heading + 1] !== '' ? ['', ...written] : written
+  const tail = lines.slice(insert)
+  const spaced =
+    anchor === -1 && tail.length > 0 && tail[0] !== '' ? ['', ...tail] : tail
+
+  return {
+    text: [...lines.slice(0, insert), ...block, ...spaced].join('\n'),
+    added,
+    alreadyPresent,
+    section: true,
+  }
+}
+
 async function matchByPlan(
   dir: string,
   stems: readonly string[],
