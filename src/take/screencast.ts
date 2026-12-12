@@ -50,8 +50,46 @@ export interface ScreencastTake {
   readonly network?: NetworkTally
 }
 
+/** A page the screencast films, and how to let it go once filmed. */
+export interface OpenedPage {
+  readonly page: Page
+  readonly close: () => Promise<void>
+}
+
+/**
+ * Where a beat's page comes from, opened at the beat's window. `prepare`
+ * installs the beat's page script and request routing, and a source runs it
+ * before the page loads wherever it opens the page itself.
+ */
+export type PageSource = (
+  prepare: (page: Page) => Promise<void>,
+) => Promise<OpenedPage>
+
+/** A fresh Chromium opening `url`, the source every web beat films. */
+export function addressSource(
+  url: string,
+  beat: Beat,
+  viewport: Viewport,
+): PageSource {
+  return async (prepare) => {
+    const browser = await chromium.launch({
+      ...SANDBOXED,
+      ...(beat.scrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
+    })
+    try {
+      const page = await browser.newPage({ viewport })
+      await prepare(page)
+      await page.goto(url, { waitUntil: 'load' })
+      return { page, close: () => browser.close() }
+    } catch (error) {
+      await browser.close()
+      throw error
+    }
+  }
+}
+
 export async function filmScreencast(request: {
-  readonly url: string
+  readonly source: PageSource
   readonly beat: Beat
   readonly clip: string
   /** The window the page opens at, which the clip films at one to one. */
@@ -59,47 +97,37 @@ export async function filmScreencast(request: {
 }): Promise<ScreencastTake> {
   const { viewport } = request
   const start = startOf(viewport)
-  // Ahead of the launch, so a folder that refuses leaves no browser holding the process open.
+  const network = request.beat.network
+    ? new NetworkTally(request.beat.network)
+    : undefined
+  // Ahead of the open, so a folder that refuses leaves no browser holding the process open.
   const scratch = openSpool(request.clip)
-  const browser = await chromium
-    .launch({
-      ...SANDBOXED,
-      ...(request.beat.scrollbars
-        ? { ignoreDefaultArgs: ['--hide-scrollbars'] }
-        : {}),
+  const opened = await request
+    .source(async (page) => {
+      await page.addInitScript({ content: FULLSCREEN_SCRIPT })
+      // Every request is routed, since `network` does the matching, and a held route stays pending until close.
+      if (network) {
+        await page.route(
+          () => true,
+          (route) => {
+            const action = network.actionFor(route.request().url())
+            if (action === 'hold') return
+            return action === 'abort' ? route.abort('failed') : route.continue()
+          },
+        )
+      }
     })
     .catch((error: unknown) => {
       scratch.remove()
-      throw error
+      throw network ? withHeld(error, network) : error
     })
-  let still: (() => Promise<Buffer | undefined>) | undefined
+  const { page } = opened
+  // Best effort, so a closed or crashed page leaves the refusal standing without a still.
+  const still = (): Promise<Buffer | undefined> =>
+    page
+      .screenshot({ type: 'jpeg', quality: 95, timeout: STILL_CAP_MS })
+      .catch(() => undefined)
   try {
-    const page = await browser.newPage({ viewport })
-    // Best effort, so a closed or crashed page leaves the refusal standing without a still.
-    still = () =>
-      page
-        .screenshot({ type: 'jpeg', quality: 95, timeout: STILL_CAP_MS })
-        .catch(() => undefined)
-    await page.addInitScript({ content: FULLSCREEN_SCRIPT })
-    const network = request.beat.network
-      ? new NetworkTally(request.beat.network)
-      : undefined
-    // Every request is routed, since `network` does the matching, and a held route stays pending until close.
-    if (network) {
-      await page.route(
-        () => true,
-        (route) => {
-          const action = network.actionFor(route.request().url())
-          if (action === 'hold') return
-          return action === 'abort' ? route.abort('failed') : route.continue()
-        },
-      )
-    }
-    await page
-      .goto(request.url, { waitUntil: 'load' })
-      .catch((error: unknown) => {
-        throw network ? withHeld(error, network) : error
-      })
     await page.waitForTimeout(SETTLE_MS)
 
     const stageOn = (clock: () => number): Stage => ({
@@ -181,10 +209,10 @@ export async function filmScreencast(request: {
       ...caught,
     }
   } catch (error) {
-    if (error instanceof TargetRefused && still) error.still = await still()
+    if (error instanceof TargetRefused) error.still = await still()
     throw error
   } finally {
-    await browser.close()
+    await opened.close()
     scratch.remove()
   }
 }

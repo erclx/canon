@@ -36,7 +36,8 @@ import {
   beatPushes,
   beatViewport,
 } from '@/take/plan'
-import { filmScreencast } from '@/take/screencast'
+import { addressSource, filmScreencast } from '@/take/screencast'
+import { WindowFailed, binaryProblem, windowSource } from '@/take/window'
 import { ShellMissing, ShellSandboxBlocked, findShell } from '@/take/shell'
 import {
   type StallPhase,
@@ -65,6 +66,9 @@ export type TakeRefusal =
   | 'over-cap'
   | 'clip-mismatch'
   | 'network-unmatched'
+  | 'stepped-window'
+  | 'no-binary'
+  | 'window-failed'
   | 'take-failed'
 
 export interface FilmedBeat {
@@ -177,6 +181,117 @@ export async function take(request: TakeRequest): Promise<TakeResult> {
     return failed('server-unreachable', error)
   }
 
+  const deviceScale = request.deviceScale ?? 2
+  return filmBeats({
+    plan: request.plan,
+    out,
+    started,
+    subject: { url: request.url },
+    deviceScale,
+    ...(request.viewport ? { viewport: request.viewport } : {}),
+    ...(request.maxSeconds === undefined
+      ? {}
+      : { maxSeconds: request.maxSeconds }),
+    shoot: (beat, clip, viewport) =>
+      beat.route === 'step'
+        ? filmStep(
+            request.url,
+            beat,
+            clip,
+            executable,
+            request.stallMs,
+            deviceScale,
+            viewport,
+          )
+        : filmScreencast({
+            source: addressSource(request.url, beat, viewport),
+            beat,
+            clip,
+            viewport,
+          }).then((filmed) => ({ filmed, route: beat.route })),
+  })
+}
+
+export interface WindowTakeRequest {
+  /** The app's executable, launched fresh for every beat. */
+  readonly binary: string
+  readonly plan: TakePlan
+  readonly out: string
+  /** The environment the app's isolated folders are laid over, the process's by default. */
+  readonly env?: NodeJS.ProcessEnv
+  readonly maxSeconds?: number
+  /** The window every beat carrying no `viewport` of its own films in, 1920x1080 by default. */
+  readonly viewport?: Viewport
+}
+
+/**
+ * Films every beat of a plan from a fresh launch of a desktop app, through
+ * the screencast at the beat's window. Frame stepping needs a browser canon
+ * launches itself, so a beat asking for it refuses before anything launches.
+ */
+export async function takeWindow(
+  request: WindowTakeRequest,
+): Promise<TakeResult> {
+  const started = Date.now()
+  const stepped = request.plan.beats.find((beat) => beat.route === 'step')
+  if (stepped) {
+    return failed(
+      'stepped-window',
+      `${stepped.name} asks for the step route, which a window cannot film, since frame stepping needs a browser canon launches itself. Drop its route to film it by screencast at its window, at most 1920x1080.`,
+      stepped.name,
+    )
+  }
+  const problem = binaryProblem(request.binary)
+  if (problem) return failed('no-binary', problem)
+  try {
+    await requireFfmpeg()
+  } catch (error) {
+    if (error instanceof FfmpegMissing) return failed('ffmpeg-missing', error)
+    throw error
+  }
+
+  return filmBeats({
+    plan: request.plan,
+    out: resolve(request.out),
+    started,
+    subject: { window: request.binary },
+    deviceScale: 2,
+    ...(request.viewport ? { viewport: request.viewport } : {}),
+    ...(request.maxSeconds === undefined
+      ? {}
+      : { maxSeconds: request.maxSeconds }),
+    shoot: (beat, clip, viewport) =>
+      filmScreencast({
+        source: windowSource(request.binary, viewport, request.env),
+        beat,
+        clip,
+        viewport,
+      }).then((filmed) => ({ filmed, route: 'screencast' as const })),
+  })
+}
+
+/** Films one beat's clip on whichever route the target gives it. */
+type Shoot = (
+  beat: Beat,
+  clip: string,
+  viewport: Viewport,
+) => Promise<FilmedRoute>
+
+/**
+ * Films each beat into its own numbered folder and writes `take.json`, naming
+ * the address or the window the take filmed as `subject`.
+ */
+async function filmBeats(request: {
+  readonly plan: TakePlan
+  readonly out: string
+  readonly started: number
+  readonly subject: { readonly url: string } | { readonly window: string }
+  readonly deviceScale: 1 | 2
+  readonly viewport?: Viewport
+  readonly maxSeconds?: number
+  readonly shoot: Shoot
+}): Promise<TakeResult> {
+  const { out } = request
   mkdirSync(out, { recursive: true })
   const beats: FilmedBeat[] = []
   for (const [index, beat] of request.plan.beats.entries()) {
@@ -185,14 +300,12 @@ export async function take(request: TakeRequest): Promise<TakeResult> {
     try {
       beats.push(
         await filmBeat(
-          request.url,
           beat,
           out,
           dir,
-          executable,
-          request.stallMs,
-          request.deviceScale ?? 2,
+          request.deviceScale,
           beatViewport(beat, request.viewport),
+          request.shoot,
         ),
       )
     } catch (error) {
@@ -232,39 +345,28 @@ export async function take(request: TakeRequest): Promise<TakeResult> {
 
   writeFileSync(
     join(out, 'take.json'),
-    `${JSON.stringify({ version: TAKE_VERSION, url: request.url, beats }, null, 2)}\n`,
+    `${JSON.stringify({ version: TAKE_VERSION, ...request.subject, beats }, null, 2)}\n`,
   )
-  return { status: 'filmed', out, beats, durationMs: Date.now() - started }
+  return {
+    status: 'filmed',
+    out,
+    beats,
+    durationMs: Date.now() - request.started,
+  }
 }
 
 async function filmBeat(
-  url: string,
   beat: Beat,
   out: string,
   dir: string,
-  executable: string,
-  stallMs: number | undefined,
   deviceScale: 1 | 2,
   viewport: Viewport,
+  shoot: Shoot,
 ): Promise<FilmedBeat> {
   const clip = join(dir, 'clip.mp4')
   const target = join(out, clip)
 
-  const { filmed, route, fallback, scale } =
-    beat.route === 'step'
-      ? await filmStep(
-          url,
-          beat,
-          target,
-          executable,
-          stallMs,
-          deviceScale,
-          viewport,
-        )
-      : {
-          filmed: await filmScreencast({ url, beat, clip: target, viewport }),
-          route: beat.route,
-        }
+  const { filmed, route, fallback, scale } = await shoot(beat, target, viewport)
 
   const expected = clipSize(route, viewport, scale ?? deviceScale)
   const measured = await probeSize(target)
@@ -381,7 +483,12 @@ async function filmStep(
   const fallback = { message, phase: stall.phase }
   try {
     return {
-      filmed: await filmScreencast({ url, beat, clip, viewport }),
+      filmed: await filmScreencast({
+        source: addressSource(url, beat, viewport),
+        beat,
+        clip,
+        viewport,
+      }),
       route: 'screencast',
       fallback,
     }
@@ -436,6 +543,7 @@ function classify(error: unknown): TakeRefusal {
     return 'sandbox-blocked'
   }
   if (isServerUnreachable(error)) return 'server-unreachable'
+  if (error instanceof WindowFailed) return 'window-failed'
   return 'take-failed'
 }
 

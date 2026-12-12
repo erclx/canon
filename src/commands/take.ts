@@ -112,6 +112,12 @@ const TAKE_REFUSALS: Record<TakeRefusal, string> = {
     'A clip measured a different size from the one its route films at, so the clip, its log, and its still stay in the beat folder.',
   'network-unmatched':
     'A network pattern matched no request the page made, so the beat filmed without the state it holds or fails. Widen the pattern or check the address.',
+  'stepped-window':
+    'A beat asks for the step route, which a window cannot film. A window films by screencast at its own size, at most 1920x1080.',
+  'no-binary':
+    'Nothing executable sits at the binary path, so no app was launched.',
+  'window-failed':
+    'The app exited, wrote no debug port, refused the attach, or opened no window within 30 s.',
   'take-failed': 'The take failed against a reachable page.',
 }
 
@@ -303,6 +309,9 @@ export function register(program: Command): void {
         'beat needing it elsewhere opens with a filmed move. Every beat opens',
         'and closes on a 0.6 s hold.',
         '',
+        "A desktop app's window films through canon take window <binary> <plan>,",
+        'by screencast alone. See canon take window --help.',
+        '',
         'Needs a reachable page, FFmpeg, and the headless shell. Install with:',
         `  ${INSTALL_BROWSER}`,
         '',
@@ -378,9 +387,96 @@ export function register(program: Command): void {
       async (url: string, plan: string, opts: RunOptions, command: Command) => {
         if (!opts.out)
           command.error("error: required option '--out <dir>' not specified")
-        process.exitCode = await runTake(url, plan, { ...opts, out: opts.out })
+        process.exitCode = await runTake({ kind: 'address', url }, plan, {
+          ...opts,
+          out: opts.out,
+        })
       },
     )
+
+  take
+    .command('window')
+    .description("Film a desktop app's window beat by beat")
+    .argument('<binary>', 'The app executable, launched fresh for every beat')
+    .argument('<plan>', 'JSON file naming the beats and their steps')
+    .helpOption('-h, --help', 'Show this help message')
+    .requiredOption('--out <dir>', 'Folder the clips, logs, and tracks land in')
+    .option(
+      '--reel <file>',
+      'Also join the beats into one animated WebP with the pointer drawn',
+    )
+    .option(
+      '--reel-width <px>',
+      'Write the reel this many pixels wide, 960 by default',
+    )
+    .option(
+      '--max-seconds <n>',
+      'Refuse once the filmed beats run past n seconds in total',
+    )
+    .option(
+      '--viewport <width>x<height>',
+      'Film every beat naming no viewport in a window of this size, 1920x1080 by default',
+    )
+    .option('--json', 'Add a machine-readable record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Films each beat of a desktop app built on Chromium, such as an Electron',
+        'build, into the same folders, files, and take.json the address form',
+        'writes, with window in place of url. The plan, its steps, --reel, and',
+        'every other option read as they do there, save scrollbars: the window',
+        'shows its scrollbars as the app draws them, so scrollbars: true on a',
+        'beat changes nothing.',
+        '',
+        'Each beat launches the binary fresh with these flags:',
+        '  --remote-debugging-port=0 --user-data-dir=<folder>',
+        '  --disable-features=CalculateNativeWinOcclusion',
+        '  --disable-backgrounding-occluded-windows',
+        '  --disable-renderer-backgrounding',
+        'and HOME, XDG_STATE_HOME, XDG_CONFIG_HOME, APPDATA, and LOCALAPPDATA',
+        'pointed at fresh folders beside the user data, so the beat never reads',
+        'or writes your own state for the app. It reads the port the app writes',
+        'to DevToolsActivePort, attaches to the first window, sets it to the',
+        "beat's viewport, and films it. The app and its folder are removed",
+        'after the beat, refused or filmed.',
+        '',
+        'A window films only by screencast, at its window size of at most',
+        '1920x1080, since frame stepping needs a browser canon launches itself.',
+        'A beat naming no route films by screencast, and a plan or beat naming',
+        'step refuses before any launch. A 4K clip is not available on a window.',
+        '',
+        'The app has 30 s to write its port and open a window. A network list',
+        'routes only requests made after the attach, since the app has loaded',
+        'by then, so a pattern for its first load refuses as network-unmatched.',
+        'On macOS, name the executable inside the bundle, under Contents/MacOS.',
+        '',
+        'Needs FFmpeg and the browser engine, but not the headless shell.',
+        '',
+        'Reasons, beside every reason the address form gives that a screencast',
+        'beat can meet:',
+        '  stepped-window  the plan or a beat names the step route, naming the beat',
+        '  no-binary       nothing executable at the binary path, or a macOS bundle',
+        '  window-failed   the app exited, wrote no debug port, refused the attach,',
+        '                  or opened no window within 30 s, naming the binary',
+        '',
+        'Exit codes:',
+        '  0  every beat was filmed, and the reel written when asked for',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon take window ./dist/linux-unpacked/board plan.json --out .canon/tmp/demo/takes',
+        '  canon take window /Applications/Board.app/Contents/MacOS/Board plan.json --out takes --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (binary: string, plan: string, opts: RunOptions) => {
+      process.exitCode = await runTake(
+        { kind: 'window', binary: resolve(binary) },
+        plan,
+        { ...opts, out: opts.out ?? '' },
+      )
+    })
 
   take
     .command('camera')
@@ -955,22 +1051,34 @@ function runCamera(logPath: string, opts: CameraOptions): number {
   return 0
 }
 
+/** What a take films: a web address, or a desktop app's window. */
+type Target =
+  | { readonly kind: 'address'; readonly url: string }
+  | { readonly kind: 'window'; readonly binary: string }
+
 async function runTake(
-  url: string,
+  target: Target,
   planPath: string,
   opts: RunOptions & { readonly out: string },
 ): Promise<number> {
   const emitJson = opts.json ?? false
   const path = resolve(planPath)
+  // Every record names what was filmed under the key its form takes.
+  const subject =
+    target.kind === 'address' ? { url: target.url } : { window: target.binary }
 
-  intro(`canon take ${url}`)
+  intro(
+    target.kind === 'address'
+      ? `canon take ${target.url}`
+      : `canon take window ${target.binary}`,
+  )
 
   const maxSeconds =
     opts.maxSeconds === undefined ? undefined : readRate(opts.maxSeconds)
   if (opts.maxSeconds !== undefined && maxSeconds === undefined) {
     return refuse(
       emitJson,
-      url,
+      subject,
       'bad-max-seconds',
       `--max-seconds ${opts.maxSeconds} is not a positive number, such as 12 or 7.5.`,
     )
@@ -981,7 +1089,7 @@ async function runTake(
   if (viewport?.kind === 'refused') {
     return refuse(
       emitJson,
-      url,
+      subject,
       'bad-viewport',
       `--viewport carries ${viewport.detail}.`,
     )
@@ -990,7 +1098,7 @@ async function runTake(
   if (opts.reelWidth !== undefined && !opts.reel) {
     return refuse(
       emitJson,
-      url,
+      subject,
       'bad-reel-width',
       `--reel-width ${opts.reelWidth} needs --reel, since it sizes the reel and nothing else.`,
     )
@@ -1002,17 +1110,21 @@ async function runTake(
   } catch (error) {
     return refuse(
       emitJson,
-      url,
+      subject,
       'no-plan-file',
       `No plan file at ${path}. ${error instanceof Error ? error.message : String(error)}`,
     )
   }
 
-  const read = readTakePlan(source)
+  // A window films by screencast alone, so its beats take that route unless they name one.
+  const read = readTakePlan(
+    source,
+    target.kind === 'window' ? 'screencast' : 'step',
+  )
   if (read.kind === 'refused') {
     return refuse(
       emitJson,
-      url,
+      subject,
       read.reason,
       `${PLAN_REFUSALS[read.reason]} ${read.detail}`,
     )
@@ -1028,7 +1140,7 @@ async function runTake(
   if (mismatch) {
     return refuse(
       emitJson,
-      url,
+      subject,
       'reel-shape',
       `${mismatch}. Give every beat one aspect ratio, or film without --reel.`,
     )
@@ -1043,7 +1155,7 @@ async function runTake(
   if (reelWidth?.kind === 'refused') {
     return refuse(
       emitJson,
-      url,
+      subject,
       'bad-reel-width',
       `--reel-width ${reelWidth.detail}.`,
     )
@@ -1061,7 +1173,7 @@ async function runTake(
     logWarn(`Install it with: ${INSTALL_BROWSER}`)
     outro()
     emit(emitJson, {
-      url,
+      ...subject,
       plan: path,
       reason: 'engine-missing',
       install: INSTALL_BROWSER,
@@ -1070,13 +1182,16 @@ async function runTake(
   }
 
   logStep('Filming')
-  const result = await taker.take({
-    url,
+  const options = {
     plan,
     out: opts.out,
     ...(maxSeconds === undefined ? {} : { maxSeconds }),
     ...(viewport ? { viewport: viewport.viewport } : {}),
-  })
+  }
+  const result =
+    target.kind === 'address'
+      ? await taker.take({ url: target.url, ...options })
+      : await taker.takeWindow({ binary: target.binary, ...options })
 
   if (result.status === 'failed') {
     logStep('Refused')
@@ -1092,8 +1207,8 @@ async function runTake(
         `after a stall in recording retried stepped at device scale ${result.scale}, which opened the address again`,
       )
     }
-    if (result.reason === 'server-unreachable') {
-      logWarn(`Start whatever serves ${url}, then run this again.`)
+    if (result.reason === 'server-unreachable' && target.kind === 'address') {
+      logWarn(`Start whatever serves ${target.url}, then run this again.`)
     }
     if (result.reason === 'browser-missing') {
       logWarn(`Install the headless shell with: ${INSTALL_BROWSER}`)
@@ -1103,7 +1218,7 @@ async function runTake(
     logWarn(result.message.split('\n')[0] ?? '')
     outro()
     emit(emitJson, {
-      url,
+      ...subject,
       plan: path,
       reason: result.reason,
       message: result.message,
@@ -1137,7 +1252,7 @@ async function runTake(
   }
 
   const filmed = {
-    url,
+    ...subject,
     plan: path,
     out: result.out,
     beats: result.beats,
@@ -1181,14 +1296,14 @@ async function runTake(
  */
 function refuse(
   emitJson: boolean,
-  url: string,
+  subject: { readonly url: string } | { readonly window: string },
   reason: string,
   message: string,
 ): number {
   logStep('Refused')
   logWarn(message)
   outro()
-  emit(emitJson, { url, reason, message })
+  emit(emitJson, { ...subject, reason, message })
   return 1
 }
 

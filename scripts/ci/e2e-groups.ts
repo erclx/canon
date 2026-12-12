@@ -14,6 +14,7 @@ export const E2E_GROUPS = {
     'src/take/film-drag.e2e.test.ts',
     'src/take/film-glide.e2e.test.ts',
     'src/take/film-step.e2e.test.ts',
+    'src/take/film-window.e2e.test.ts',
   ],
   reel: ['src/commands/take.e2e.test.ts', 'src/take/reel.e2e.test.ts'],
   motion: [

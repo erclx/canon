@@ -147,6 +147,30 @@ describe('readTakePlan', () => {
     })
   })
 
+  it('should give a beat naming no route the default the caller passes', () => {
+    const read = readTakePlan(
+      planSource([beat([{ kind: 'wait', ms: 100 }])]),
+      'screencast',
+    )
+
+    expect(read).toMatchObject({
+      kind: 'read',
+      plan: { beats: [{ route: 'screencast' }] },
+    })
+  })
+
+  it("should keep a beat's own route over the caller's default", () => {
+    const read = readTakePlan(
+      planSource([beat([{ kind: 'wait', ms: 100 }], { route: 'step' })]),
+      'screencast',
+    )
+
+    expect(read).toMatchObject({
+      kind: 'read',
+      plan: { beats: [{ route: 'step' }] },
+    })
+  })
+
   it("should keep a beat's own route over the plan's", () => {
     const read = readTakePlan(
       JSON.stringify({

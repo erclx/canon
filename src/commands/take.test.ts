@@ -324,6 +324,108 @@ describe('canon take', () => {
   )
 })
 
+describe('canon take window', () => {
+  let dir: string
+  let plan: string
+  let app: string
+  let launched: string
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canon-take-window-cmd-'))
+    plan = join(dir, 'plan.json')
+    writeFileSync(plan, ONE_BEAT)
+    // An app that only records it was launched, so a refusal ahead of the launch leaves no mark.
+    launched = join(dir, 'launched')
+    app = join(dir, 'app.sh')
+    writeFileSync(app, `#!/bin/sh\ntouch '${launched}'\n`)
+    chmodSync(app, 0o755)
+  })
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('should refuse a beat naming the step route as stepped-window, naming the beat', async () => {
+    const stepped = join(dir, 'stepped.json')
+    writeFileSync(
+      stepped,
+      JSON.stringify({
+        beats: [
+          {
+            name: 'press go',
+            route: 'step',
+            steps: [{ kind: 'click', target: '#go' }],
+          },
+        ],
+      }),
+    )
+
+    const result = await runTake(['window', app, stepped, '--out', dir])
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      record: { window: app, reason: 'stepped-window', beat: 'press go' },
+    })
+  })
+
+  it('should refuse a plan naming the step route for every beat as stepped-window', async () => {
+    const stepped = join(dir, 'stepped-plan.json')
+    writeFileSync(
+      stepped,
+      JSON.stringify({
+        route: 'step',
+        beats: [
+          { name: 'press go', steps: [{ kind: 'click', target: '#go' }] },
+        ],
+      }),
+    )
+
+    const result = await runTake(['window', app, stepped, '--out', dir])
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      record: { reason: 'stepped-window' },
+    })
+  })
+
+  it('should refuse a binary that is not there as no-binary', async () => {
+    const absent = join(dir, 'absent-app')
+
+    const result = await runTake(['window', absent, plan, '--out', dir])
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      record: { window: absent, reason: 'no-binary' },
+    })
+  })
+
+  it('should refuse a binary that is not executable as no-binary', async () => {
+    const plain = join(dir, 'plain-app')
+    writeFileSync(plain, '')
+    chmodSync(plain, 0o644)
+
+    const result = await runTake(['window', plain, plan, '--out', dir])
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      record: { reason: 'no-binary' },
+    })
+  })
+
+  it('should film a beat naming no route by screencast, reaching the FFmpeg check without launching the app', async () => {
+    // The plan names no route, so stepped-window firing here would mean the default was step.
+    const result = await runTake(['window', app, plan, '--out', dir], {
+      PATH: join(dir, 'no-bin'),
+    })
+
+    expect(result).toMatchObject({
+      exitCode: 1,
+      record: { reason: 'ffmpeg-missing' },
+    })
+    expect(existsSync(launched)).toBe(false)
+  })
+})
+
 /** A stepped beat's log, whose glide lands 300 ms before its click. */
 function steppedLog(glideMs = 600): string {
   return JSON.stringify({

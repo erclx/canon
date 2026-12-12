@@ -6,12 +6,13 @@ import base from './vitest.config'
 // and would let every unit test back in.
 
 // Suites whose assertion reads real-time pacing, which a busy machine skews past
-// their limits: the drag's pixel bounds, the glide's landing, and the step file's
-// stall limit. They run alone, after the parallel files.
+// their limits: the drag's pixel bounds, the glide's landing, the step file's
+// stall limit, and the window's launch wait. They run alone, after the parallel files.
 const TIMED = [
   'src/take/film-drag.e2e.test.ts',
   'src/take/film-glide.e2e.test.ts',
   'src/take/film-step.e2e.test.ts',
+  'src/take/film-window.e2e.test.ts',
 ]
 
 const shared = {

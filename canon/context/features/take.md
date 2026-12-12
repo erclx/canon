@@ -21,7 +21,14 @@ Films each beat of a take plan from a fresh load, writing its clip, log, camera 
 - A `screencast` beat, or a stall past 2 s no stepped retry clears, films through Playwright at its window, naming the route, and `frame-clock.ts` moves each frame stamp onto the stage clock
 - One choreography runs each step on each route's stage and logs every glide point. A glide takes 600 ms to 1.2 s, and a fill rests, steps off its field, and settles before typing.
 - The camera zooms onto a press over the glide reaching it, and in the reel onto the box a key moved focus to, at a depth the clip's width over the output's caps, and pans only at a steady scale
-- Stepped frames stream into the system FFmpeg, screencast frames spool beside the clip until the stop, and FFmpeg's absence refuses before any browser launches
+- Stepped frames stream into the system FFmpeg, screencast frames spool beside the clip until the stop, and FFmpeg's absence refuses before any browser or app launches
+
+### `src/take/window.ts`
+
+`canon take window` films a desktop app built on Chromium, launching it fresh per beat with a debug port and its home folders isolated, then attaching over CDP. A window films by screencast alone, so a `step` beat refuses as `stepped-window` before any launch.
+
+- The process runs in its own group, which the beat ends on close and canon kills on its own exit or interrupt
+- `fixtures/window-app.sh` stands in for the app in the unit tests, and `film-window` films Playwright's Chromium launched through a wrapper script
 
 ### `src/take/check.ts`
 
@@ -39,7 +46,7 @@ Films each beat of a take plan from a fresh load, writing its clip, log, camera 
 
 ### `src/take/fixtures/`
 
-Owns the static pages the end to end takes film, four of which post each input they receive back to the test's server, and `film-suite.ts`, the harness the ten `film-*.e2e.test.ts` files share. `camera-scenarios.json` films the camera rules' eleven scenarios on `camera.html`, named so `pr-reel.ts` never pairs the two.
+Owns the static pages the end to end takes film, four of which post each input they receive back to the test's server, and `film-suite.ts`, the harness the eleven `film-*.e2e.test.ts` files share. `camera-scenarios.json` films the camera rules' eleven scenarios on `camera.html`, named so `pr-reel.ts` never pairs the two.
 
 - `motion.html` is the release-checklist page every motion rule is measured on, and `motion-server.ts` serves any fixture with canon's token sheet and Geist from where they live
 - `motion.html` reports the animation frame each input paints in, since a stepped page's `performance.now()` runs ahead of the clip while inputs are dispatched
@@ -49,13 +56,13 @@ Owns the static pages the end to end takes film, four of which post each input t
 
 ### `src/take/film-*.e2e.test.ts`
 
-The film suite is ten files, one per describe block, so vitest runs them in parallel.
+The film suite is eleven files, one per describe block, so vitest runs them in parallel.
 
 - A stepped case films at `deviceScale: 1` unless it asserts a 3840x2160 frame, stalls the page into a refusal, proves the scale 1 retry, or tests paint at scale 2. `canon take` and the reel keep 2.
 - `film-network` holds or aborts the data request `pending.html` makes on load, on both routes, and reads the state off the page color in each still
 - `film-canvas` films `canvas-board.html` at scale 2, since its canvas drawn at device resolution is the paint load under test, on each route and with one load of its one-use link
 - `bandLuma` takes its crop in CSS pixels and scales it to the clip it reads, so one crop reads the same element at either scale
-- `film-drag`, `film-glide`, and `film-step` run in the `timed` project of `vitest.e2e.config.ts`, after the parallel files, since their timing limits fail under load. A case like them joins that list.
+- `film-drag`, `film-glide`, `film-step`, and `film-window` run in the `timed` project of `vitest.e2e.config.ts`, after the parallel files, since their timing limits fail under load
 
 ## Gotchas
 
