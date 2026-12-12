@@ -66,7 +66,9 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
     root: table({
       drive: table({
         ...DRIVE_KEYS,
-        targets: map(table({ root: 'string', ...DRIVE_KEYS })),
+        targets: map(
+          table({ root: 'string', window: 'string', ...DRIVE_KEYS }),
+        ),
       }),
       preview: table({
         writes: 'string-list',
