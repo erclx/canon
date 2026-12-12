@@ -425,6 +425,26 @@ describe('review-post-scan.sh verdicts', () => {
       expect(result.code).toBe(2)
     })
 
+    // A same-call edit can change the file after the scan read it, so a variable path is refused rather than resolved.
+    for (const path of ['$F', '${F}', '"$F"']) {
+      it.concurrent(`should refuse a body path of ${path} on ${tree.label}`, async ({
+        expect,
+      }) => {
+        const result = await run(
+          hook,
+          reviewPost(`-F body=@${path}`),
+          scanPassPath(),
+        )
+
+        expect(result.stderr).toContain(
+          'names its body through a shell variable',
+        )
+        expect(result.stderr).not.toContain('does not exist yet')
+        expect(result.stdout).toBe('')
+        expect(result.code).toBe(2)
+      })
+    }
+
     it.concurrent(`should resolve a relative body path against the payload cwd on ${tree.label}`, async ({
       expect,
     }) => {
