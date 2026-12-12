@@ -116,6 +116,9 @@ export interface OutcomesClosed {
   readonly alreadyClosed: readonly string[]
   readonly cut: readonly string[]
   readonly alreadyCut: readonly string[]
+  readonly added: readonly string[]
+  /** Added bodies already open in `## Outcomes`, which no write repeats. */
+  readonly alreadyPresent: readonly string[]
   /** Branches on the `Pending branch:` line after this write. */
   readonly pending: readonly string[]
 }
@@ -432,6 +435,85 @@ export function closeOutcomeLines(
     cut,
     alreadyCut,
     total: seen,
+  }
+}
+
+/**
+ * Appends each body as `- [ ] <body>` after the last checkbox of the task's
+ * `## Outcomes` section, so no position a pending cut names shifts. A body
+ * already open in the section is reported rather than written twice.
+ */
+export function appendOutcomeLines(
+  text: string,
+  bodies: readonly string[],
+): {
+  readonly text: string
+  readonly added: readonly string[]
+  readonly alreadyPresent: readonly string[]
+  /** False when the task carries no `## Outcomes` heading to append under. */
+  readonly section: boolean
+} {
+  const lines = text.split('\n')
+  const fenced = fenceMask(lines)
+  const heading = lines.findIndex(
+    (line, index) => !fenced[index] && /^## Outcomes\s*$/.test(line),
+  )
+
+  if (heading === -1) {
+    return { text, added: [], alreadyPresent: [], section: false }
+  }
+
+  let end = lines.findIndex(
+    (line, index) => index > heading && !fenced[index] && /^#{1,2} /.test(line),
+  )
+  if (end === -1) end = lines.length
+
+  const open = new Set<string>()
+  let anchor = -1
+
+  for (let index = heading + 1; index < end; index += 1) {
+    if (fenced[index]) continue
+    const match = OUTCOME_PATTERN.exec(lines[index])
+    if (!match) continue
+    anchor = index
+    if (match[1] === ' ') open.add(match[2].trim())
+  }
+
+  const added: string[] = []
+  const alreadyPresent: string[] = []
+
+  for (const body of bodies) {
+    const trimmed = body.trim()
+    if (open.has(trimmed)) {
+      alreadyPresent.push(trimmed)
+      continue
+    }
+    open.add(trimmed)
+    added.push(trimmed)
+  }
+
+  if (added.length === 0) {
+    return { text, added, alreadyPresent, section: true }
+  }
+
+  const written = added.map((body) => `- [ ] ${body}`)
+  const insert =
+    anchor === -1
+      ? lines[heading + 1] === ''
+        ? heading + 2
+        : heading + 1
+      : anchor + 1
+  const block =
+    anchor === -1 && lines[heading + 1] !== '' ? ['', ...written] : written
+  const tail = lines.slice(insert)
+  const spaced =
+    anchor === -1 && tail.length > 0 && tail[0] !== '' ? ['', ...tail] : tail
+
+  return {
+    text: [...lines.slice(0, insert), ...block, ...spaced].join('\n'),
+    added,
+    alreadyPresent,
+    section: true,
   }
 }
 
@@ -792,9 +874,9 @@ export async function recordSession(
 }
 
 /**
- * Marks the named outcomes `[x]`, and strikes the `cuts` with their reason, in
- * place. A `branch` ticking a new box goes on the `Pending branch:` line so an
- * earlier slice's merge cannot archive the task first, and a cut alone writes none.
+ * Ticks, strikes, and then appends `additions`, so no close names an added line.
+ * A `branch` ticking a new box goes on the `Pending branch:` line so an earlier
+ * slice's merge cannot archive the task first, and a cut or add writes none.
  */
 export async function closeOutcomes(
   root: string,
@@ -803,6 +885,7 @@ export async function closeOutcomes(
   branch?: string,
   branchPulls: readonly number[] = [],
   cuts: OutcomeCuts = { positions: [], reason: '' },
+  additions: readonly string[] = [],
 ): Promise<CloseOutcome> {
   const opened = await openTask(root, selector)
   if ('ok' in opened) return opened
@@ -814,8 +897,17 @@ export async function closeOutcomes(
     cuts.positions,
     cuts.reason,
   )
+  const appended = appendOutcomeLines(result.text, additions)
+  const naming = positions.length > 0 || cuts.positions.length > 0
 
-  if (result.total === 0) {
+  if (additions.length > 0 && !appended.section) {
+    return refuse(
+      'no-outcomes',
+      `${stem} carries no ## Outcomes section to add to.`,
+    )
+  }
+
+  if (result.total === 0 && (naming || additions.length === 0)) {
     return refuse('no-outcomes', `${stem} carries no outcomes to close.`)
   }
 
@@ -839,16 +931,20 @@ export async function closeOutcomes(
     )
   }
 
-  const recorded = readPullRequest(result.text).some((number) =>
+  const recorded = readPullRequest(appended.text).some((number) =>
     branchPulls.includes(number),
   )
 
   const text =
     result.closed.length > 0 && branch && !recorded
-      ? writePendingBranch(result.text, branch).text
-      : result.text
+      ? writePendingBranch(appended.text, branch).text
+      : appended.text
 
-  if (result.closed.length > 0 || result.cut.length > 0) {
+  if (
+    result.closed.length > 0 ||
+    result.cut.length > 0 ||
+    appended.added.length > 0
+  ) {
     await writeFile(path, text)
   }
 
@@ -860,6 +956,8 @@ export async function closeOutcomes(
     alreadyClosed: result.alreadyClosed,
     cut: result.cut,
     alreadyCut: result.alreadyCut,
+    added: appended.added,
+    alreadyPresent: appended.alreadyPresent,
     pending: readPendingBranches(text),
   }
 }

@@ -61,6 +61,8 @@ interface PlanLinkCommandOptions {
 interface OutcomeCommandOptions {
   readonly close?: readonly string[]
   readonly cut?: readonly string[]
+  readonly add?: readonly string[]
+  readonly addCheck?: readonly string[]
   readonly reason?: string
   readonly json?: boolean
   readonly plan?: string
@@ -81,6 +83,40 @@ interface ClosesCommandOptions {
  */
 function collectPosition(value: string, previous: string[]): string[] {
   return [...previous, ...value.split(',').map((segment) => segment.trim())]
+}
+
+/** An outcome text keeps its commas, so a repeat is the only way to name two. */
+function collectText(value: string, previous: string[]): string[] {
+  return [...previous, value]
+}
+
+/**
+ * Each added text becomes one outcome line under the prefix its flag names, so
+ * an empty text or one spanning lines is refused rather than written as given.
+ */
+function additionsFor(
+  outcomes: readonly string[],
+  checks: readonly string[],
+): readonly string[] | RecordRefused {
+  const texts = [...outcomes, ...checks]
+  const invalid = texts.filter(
+    (text) => text.trim() === '' || /[\r\n]/.test(text),
+  )
+
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      reason: 'bad-input',
+      message:
+        'An added outcome is one non-empty line. Pass its text to --add or --add-check.',
+      detail: invalid,
+    }
+  }
+
+  return [
+    ...outcomes.map((text) => `Outcome: ${text.trim()}`),
+    ...checks.map((text) => `Operator check: ${text.trim()}`),
+  ]
 }
 
 /**
@@ -454,15 +490,25 @@ async function runOutcome(
 
   const raw = opts.close ?? []
   const cuts = opts.cut ?? []
+  const additions = additionsFor(opts.add ?? [], opts.addCheck ?? [])
 
-  if (raw.length === 0 && cuts.length === 0) {
+  if ('ok' in additions) {
+    return reportRecord(
+      'canon tasks outcome',
+      additions,
+      emitJson,
+      process.cwd(),
+    )
+  }
+
+  if (raw.length === 0 && cuts.length === 0 && additions.length === 0) {
     return reportRecord(
       'canon tasks outcome',
       {
         ok: false,
         reason: 'bad-input',
         message:
-          'No outcome named. Pass --close <position> or --cut <position>.',
+          'No outcome named. Pass --close <position>, --cut <position>, --add <text>, or --add-check <text>.',
         detail: [],
       },
       emitJson,
@@ -503,6 +549,7 @@ async function runOutcome(
     branch,
     await branchPullNumbers(branch),
     { positions: cuts.map(Number), reason: opts.reason?.trim() ?? '' },
+    additions,
   )
 
   return reportOutcome(outcome, emitJson, root)
@@ -711,19 +758,28 @@ function reportOutcome(
         alreadyClosed: outcome.alreadyClosed,
         cut: outcome.cut,
         alreadyCut: outcome.alreadyCut,
+        added: outcome.added,
+        alreadyPresent: outcome.alreadyPresent,
         pending: outcome.pending,
       })}\n`,
     )
     return 0
   }
 
-  const wrote = outcome.closed.length > 0 || outcome.cut.length > 0
+  const wrote =
+    outcome.closed.length > 0 ||
+    outcome.cut.length > 0 ||
+    outcome.added.length > 0
 
   intro('canon tasks outcome')
   logStep(wrote ? 'Updated' : 'Nothing to change')
 
   for (const closed of outcome.closed) logAdd(`${closed} (closed)`)
   for (const cut of outcome.cut) logAdd(`${cut} (cut)`)
+  for (const added of outcome.added) logAdd(`${added} (added)`)
+  for (const present of outcome.alreadyPresent) {
+    logInfo(`${present} (already present)`)
+  }
   for (const already of outcome.alreadyClosed) logInfo(`${already} (already)`)
   for (const already of outcome.alreadyCut) {
     logInfo(`${already} (already cut)`)
@@ -913,7 +969,9 @@ export function registerRecord(tasks: Command): void {
 
   tasks
     .command('outcome')
-    .description('Mark outcomes closed or cut on a task by their position')
+    .description(
+      'Mark outcomes closed or cut on a task by their position, or add one',
+    )
     .argument('[task]', 'Task filename stem, as in v28.1-trigger-escalation')
     .helpOption('-h, --help', 'Show this help message')
     .option(
@@ -932,6 +990,18 @@ export function registerRecord(tasks: Command): void {
       '--reason <text>',
       'Why the --cut outcomes were dropped, one per call',
     )
+    .option(
+      '--add <text>',
+      'Append `- [ ] Outcome: <text>` after the last outcome, repeatable',
+      collectText,
+      [] as string[],
+    )
+    .option(
+      '--add-check <text>',
+      'Append `- [ ] Operator check: <text>` after the last outcome, repeatable',
+      collectText,
+      [] as string[],
+    )
     .option('--plan <slug>', 'Select the task whose Plan line names this plan')
     .option('--json', 'Emit a machine-readable record on stdout')
     .option('--root <path>', 'Board root, defaulting to the main worktree')
@@ -943,15 +1013,17 @@ export function registerRecord(tasks: Command): void {
         '  no-board      the repository holds no `.canon/tasks/` board',
         '  no-match      no task matches the selector',
         '  ambiguous     more than one task matches the selector',
-        '  no-outcomes   the task carries no outcomes',
+        '  no-outcomes   the task carries no outcomes, or an add finds no',
+        '                `## Outcomes` section',
         '  out-of-range  a `--close` or `--cut` position past the end of the list',
         '  already-closed  a `--cut` position whose outcome is already ticked, which',
         '                  refuses the whole call and writes nothing',
-        '  bad-input     a malformed position, a position named twice, or a',
-        '                `--cut` without `--reason`',
+        '  bad-input     a malformed position, a position named twice, a',
+        '                `--cut` without `--reason`, or an empty or multi-line',
+        '                `--add` or `--add-check` text',
         '',
         'Exit codes:',
-        '  0  every named outcome is closed or cut',
+        '  0  every named outcome is closed, cut, or added',
         '  1  refused, with the reason on stderr or in the JSON record',
         '',
         'Positions count every outcome checkbox in file order, starting at 1.',
@@ -965,6 +1037,14 @@ export function registerRecord(tasks: Command): void {
         'One `--reason` covers every `--cut` in the call. A cut alone writes no',
         'Pending branch: line, since it ships nothing.',
         '',
+        '`--add` and `--add-check` append after the last checkbox in',
+        '`## Outcomes`, so no existing position shifts. Each text is written as',
+        'given on one line. An identical open line already in the section is',
+        'reported as already present rather than added twice, so a rerun is',
+        'safe. In one call, closes and cuts read their positions before the',
+        'append, so a close cannot name a line the same call adds. An add alone',
+        'writes no Pending branch: line.',
+        '',
         'Run from a branch other than main or master, a close that ticks a new',
         'box names that branch on a Pending branch: line, which holds the task',
         'against a merge-time archive until canon tasks pull-request records',
@@ -977,6 +1057,8 @@ export function registerRecord(tasks: Command): void {
         '  canon tasks outcome v28.1-trigger-escalation --close 1,3',
         '  canon tasks outcome --plan worktree-scratch-routing --close 2 --json',
         "  canon tasks outcome v28.1-trigger-escalation --cut 2 --reason 'Superseded by v29.1'",
+        "  canon tasks outcome --plan worktree-scratch-routing --add 'the verb reports X'",
+        "  canon tasks outcome v28.1-trigger-escalation --add-check 'the page reads right'",
         '',
       ].join('\n'),
     )
