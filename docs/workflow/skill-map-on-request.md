@@ -14,6 +14,7 @@ These skills serve a request rather than a moment. With the [skill map](skill-ma
 | ----------------------- | ------------------------------------------------- |
 | `canon:write-rule`      | A project rule the toolkit does not ship          |
 | `canon:write-skill`     | A new `SKILL.md`                                  |
+| `canon:write-hook`      | A new or edited Claude Code hook script           |
 | `canon:write-doc`       | A new `docs/` page, context entry, or `README.md` |
 | `canon:draw-figure`     | A figure or architecture view inside a doc        |
 | `canon:ci-workflow`     | A GitHub Actions workflow file                    |

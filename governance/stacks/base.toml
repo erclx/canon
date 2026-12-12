@@ -15,4 +15,5 @@ rules = [
   "background",
   "rule",
   "plugin",
+  "hook",
 ]
