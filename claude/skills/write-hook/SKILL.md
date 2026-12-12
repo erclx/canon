@@ -24,9 +24,9 @@ A hook costs each session it fires in in forced turns, injected text, and the up
 
 The harness reads exit 0 as a pass, exit 2 as a block whose message is stderr, and any other code as a non-blocking error.
 
-- Choose every exit code yourself, and leave out `set -e`, whose exits on a failed command land on codes the harness reads as a non-blocking error.
+- Choose every exit code yourself, and leave out `set -e`, which exits with whatever code the failing command returned, so a `grep` or `jq` error exiting 2 blocks by accident.
 - Check that the payload parsed, with `jq -er ... || { ... }`, so an unread payload is an exit you chose rather than an empty string read as a pass.
-- Fail open and say so on a read the hook cannot finish, naming what went unchecked on stderr.
+- Fail open on a read the hook cannot finish with exit 1 and the reason on stderr, which the harness shows as a non-blocking error, or blocks on under `onFailure: "block"`.
 - Send every error and block message to stderr, since stderr is what the model reads on exit 2 and is ignored on exit 0.
 
 ## Keep stdout for the protocol
@@ -40,7 +40,7 @@ On exit 0 the harness parses stdout as JSON when it is one object, and as plain 
 ## Never wait on stdin
 
 - Read the payload with a bounded read, such as `IFS= read -r -d '' -t 2 input`, never `cat`, which hangs the hook when no payload arrives.
-- Treat a read that times out as an unread payload, and exit on it the way a failed parse exits.
+- Judge the read by an empty `$input`, never by its status, since the read returns 1 on a whole payload that ends without a NUL.
 - Keep a `SessionStart` hook fast, since the session waits on every synchronous one before it starts.
 - Set a `timeout` on a hook that can stall, since a command hook otherwise runs for 600 seconds, or 30 on `UserPromptSubmit`.
 
@@ -67,18 +67,19 @@ Read `${CLAUDE_SKILL_DIR}/references/adopted.md` only when extending this guidan
 
 ## Excuses and rebuttals
 
-| Excuse                                             | Rebuttal                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `set -e` is safer than checking each command       | It exits on codes the harness reads as a non-blocking error, so a failed read passes the call it should stop. |
-| The payload always arrives, so `cat` is fine       | A run with no payload hangs the hook to its timeout, and a timed-out hook decides nothing.                    |
-| An empty field means there is nothing to check     | An unparsed payload also reads as empty. Check the parse, or the hook passes what it never read.              |
-| Telling the model what to do is clearer than facts | An order arriving out of band reads as injection, so the model shows it to the user instead of acting on it.  |
-| A reminder costs nothing, so add one               | Every firing is injected text in every session. A reminder the loaded rules already carry pays for nothing.   |
+| Excuse                                             | Rebuttal                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `set -e` is safer than checking each command       | It exits with the failing command's code, so a stray 2 blocks the call and any other code lets it through.   |
+| The payload always arrives, so `cat` is fine       | A run with no payload hangs the hook to its timeout, and a timed-out hook decides nothing.                   |
+| An empty field means there is nothing to check     | An unparsed payload also reads as empty. Check the parse, or the hook passes what it never read.             |
+| Telling the model what to do is clearer than facts | An order arriving out of band reads as injection, so the model shows it to the user instead of acting on it. |
+| A reminder costs nothing, so add one               | Every firing is injected text in every session. A reminder the loaded rules already carry pays for nothing.  |
 
 ## Red flags
 
 - The script opens with `set -e` or `set -euo pipefail`.
 - The payload is read with `cat`, or with `read` and no `-t`.
+- A `read ... ||` branch exits on the read's status rather than on an empty `$input`.
 - A `jq -r` result is used with no check that `jq` parsed.
 - An `echo` in the script writes to stdout on a path that is not the protocol's output.
 
