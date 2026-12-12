@@ -445,6 +445,29 @@ describe('review-post-scan.sh verdicts', () => {
       })
     }
 
+    it.concurrent(`should report an unparsed payload naming gh api on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const result = await run(
+        hook,
+        `not json gh api -X POST ${REVIEWS}`,
+        scanPassPath(),
+      )
+
+      expect(result.stderr).toContain('could not parse')
+      expect(result.stdout).toBe('')
+      expect(result.code).toBe(1)
+    })
+
+    it.concurrent(`should leave ${tree.label} silent on an unparsed payload naming no gh api`, async ({
+      expect,
+    }) => {
+      const result = await run(hook, 'not json', scanPassPath())
+
+      expect(result.stderr).toBe('')
+      expect(result.code).toBe(0)
+    })
+
     it.concurrent(`should resolve a relative body path against the payload cwd on ${tree.label}`, async ({
       expect,
     }) => {

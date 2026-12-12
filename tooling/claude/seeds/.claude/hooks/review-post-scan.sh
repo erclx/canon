@@ -11,7 +11,17 @@ IFS= read -r -d '' -t 2 input
 
 # Every Bash call reaches this line, so the command is read in one jq pass and
 # matched with a shell pattern before anything else costs a process.
-fields=$(printf '%s' "$input" | jq -r 'if .tool_name == "Bash" then [(.cwd // ""), (.tool_input.command // "")] | @json else empty end')
+# A payload jq cannot parse would let a post through unscanned, so one naming
+# `gh api` reports as a non-blocking error rather than passing in silence.
+if ! fields=$(printf '%s' "$input" | jq -r 'if .tool_name == "Bash" then [(.cwd // ""), (.tool_input.command // "")] | @json else empty end' 2>/dev/null); then
+  case "$input" in
+  *'gh api'*)
+    printf '%s could not parse this hook payload as JSON, so the label scan did not run on the gh api call it names.\n' "${0##*/}" >&2
+    exit 1
+    ;;
+  esac
+  exit 0
+fi
 [ -n "$fields" ] || exit 0
 
 cmd=$(printf '%s' "$fields" | jq -r '.[1]')
