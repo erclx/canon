@@ -150,6 +150,20 @@ export const ROSTER_SESSION = {
   sessionId: '631880bb-5e1b-4a01-a360-b4d28698a4ac',
 }
 
+// The record the reply-check stubs answer with unless a case names another.
+export const REPLY_CHECK_FINDING = JSON.stringify({
+  findings: [
+    {
+      destination: 'src/gone.ts',
+      kind: 'missing-link',
+      path: '/x/src/gone.ts',
+    },
+  ],
+  message:
+    'The final reply links to paths that do not exist on disk:\n- src/gone.ts',
+  ok: false,
+})
+
 export const payloadFor = (fields: Record<string, unknown>): string =>
   JSON.stringify(fields)
 
@@ -239,6 +253,7 @@ export function useFixture(): Context {
       join(project, 'src'),
       join(ctx.fixture, 'bin'),
       join(ctx.fixture, 'bin-no-runner'),
+      join(ctx.fixture, 'bin-reply-check'),
       join(ctx.fixture, 'bin-reply-links'),
       join(ctx.fixture, 'bin-session-name'),
       join(ctx.fixture, 'bin-jq-trap'),
@@ -363,6 +378,27 @@ export function useFixture(): Context {
           '#!/usr/bin/env bash',
           'echo called >> "${REPLY_LINKS_CALLS:-/dev/null}"',
           `printf '%s\\n' '{"ok":false,"missing":[{"destination":"src/gone.ts","path":"/x/src/gone.ts"}],"message":"The final reply links to paths that do not exist on disk:\\n- src/gone.ts"}'`,
+          '',
+        ].join('\n'),
+      )
+      chmodSync(stub, 0o755)
+    }
+
+    // Logs each call and answers the record the case names, a finding by default.
+    const finding = join(ctx.fixture, 'reply-check-finding.json')
+    writeFileSync(finding, `${REPLY_CHECK_FINDING}\n`)
+    for (const name of ['canon', 'bun']) {
+      const stub = join(ctx.fixture, 'bin-reply-check', name)
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'echo called >> "${REPLY_CHECK_CALLS:-/dev/null}"',
+          'if [ -n "${REPLY_CHECK_RECORD:-}" ]; then',
+          '  printf \'%s\\n\' "$REPLY_CHECK_RECORD"',
+          'else',
+          `  cat '${finding}'`,
+          'fi',
           '',
         ].join('\n'),
       )
@@ -525,6 +561,15 @@ export function useFixture(): Context {
             hook_event_name: 'PreCompact',
             session_id: nonce,
           }),
+        stream: 'stderr',
+      },
+      'reply-check.sh': {
+        code: 2,
+        expect: 'src/gone.ts',
+        path: [join(ctx.fixture, 'bin-reply-check'), ctx.hookPath].join(
+          delimiter,
+        ),
+        payload: () => stopPayload('See [it](src/gone.ts).'),
         stream: 'stderr',
       },
       'reply-links.sh': {

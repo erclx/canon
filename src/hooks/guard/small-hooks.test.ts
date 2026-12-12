@@ -132,6 +132,184 @@ describe('board-validate.sh refusal', () => {
   }
 })
 
+// The block fires once, and an ordinary turn never starts the CLI. The acting
+// case above proves the stub still answers, which is what makes the silences
+// here mean something.
+describe('reply-check.sh firing conditions', () => {
+  for (const tree of TREES) {
+    const hook = join(tree.dir, 'reply-check.sh')
+    const key = (suffix: string): string =>
+      `reply-check-${tree.label.replace(/\W/g, '_')}-${suffix}`
+    const calls = (name: string): string => join(ctx.fixture, `${name}.calls`)
+    const callCount = (name: string): number =>
+      existsSync(calls(name))
+        ? readFileSync(calls(name), 'utf8').split('\n').filter(Boolean).length
+        : 0
+    const path = (): string =>
+      [join(ctx.fixture, 'bin-reply-check'), ctx.hookPath].join(delimiter)
+
+    // A turn whose transcript holds one tool call, a write or a read.
+    const turnPayload = (
+      name: string,
+      reply: string,
+      tool: string,
+      active = false,
+    ): string => {
+      const transcriptPath = join(ctx.fixture, `${name}.jsonl`)
+      const promptId = `prompt-${name}`
+      writeFileSync(
+        transcriptPath,
+        [
+          { promptId, type: 'user' },
+          {
+            message: {
+              content: [
+                {
+                  input: { file_path: join(ctx.fixture, `${name}.txt`) },
+                  name: tool,
+                  type: 'tool_use',
+                },
+              ],
+            },
+            type: 'assistant',
+          },
+        ]
+          .map((line) => JSON.stringify(line))
+          .join('\n') + '\n',
+      )
+      return payloadFor({
+        cwd: join(ctx.fixture, 'project'),
+        hook_event_name: 'Stop',
+        last_assistant_message: reply,
+        prompt_id: promptId,
+        stop_hook_active: active,
+        transcript_path: transcriptPath,
+      })
+    }
+
+    const runWith = (
+      payload: string,
+      name: string,
+      record?: string,
+      runner = path(),
+    ) =>
+      run(hook, payload, runner, undefined, {
+        REPLY_CHECK_CALLS: calls(name),
+        REPLY_CHECK_RECORD: record,
+      })
+
+    it.concurrent(`should pass the continuation without a check on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('active')
+      const result = await runWith(
+        turnPayload(
+          name,
+          'See [it](src/gone.ts) from 631880bb.',
+          'Write',
+          true,
+        ),
+        name,
+      )
+
+      expect(result.code).toBe(0)
+      expect(result.stderr).toBe('')
+      expect(callCount(name)).toBe(0)
+    })
+
+    it.concurrent(`should never start the CLI for a turn with no write, link, or id on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('ordinary')
+      const result = await runWith(
+        turnPayload(name, 'Done, with commit 5eb04ba44.', 'Read'),
+        name,
+      )
+
+      expect(result.code).toBe(0)
+      expect(result.stderr).toBe('')
+      expect(callCount(name)).toBe(0)
+    })
+
+    it.concurrent(`should start the CLI for a turn that wrote a file on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('wrote')
+      const result = await runWith(turnPayload(name, 'Done.', 'Edit'), name)
+
+      expect(result.code).toBe(2)
+      expect(callCount(name)).toBe(1)
+    })
+
+    it.concurrent(`should start the CLI for a reply naming an id on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('id')
+      await runWith(turnPayload(name, 'Launched 631880bb.', 'Read'), name)
+
+      expect(callCount(name)).toBe(1)
+    })
+
+    it.concurrent(`should leave ${tree.label} silent on a clean record`, async ({
+      expect,
+    }) => {
+      const name = key('clean')
+      const result = await runWith(
+        stopPayload('See [it](src/real.ts).'),
+        name,
+        '{"ok":true,"findings":[]}',
+      )
+
+      expect(result.code).toBe(0)
+      expect(result.stderr).toBe('')
+    })
+
+    it.concurrent(`should report rather than pass a check left unchecked on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('unchecked')
+      const result = await runWith(
+        stopPayload('Launched 631880bb.'),
+        name,
+        '{"ok":true,"findings":[],"unchecked":["sessions"],"message":"The session check did not run."}',
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('The sessions check could not run')
+    })
+
+    it.concurrent(`should exit 1 rather than 2 when no record comes back on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('norecord')
+      const result = await runWith(
+        stopPayload('See [it](src/gone.ts).'),
+        name,
+        undefined,
+        [join(ctx.fixture, 'bin-no-record'), ctx.hookPath].join(delimiter),
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('was not checked')
+    })
+
+    it.concurrent(`should exit 1 rather than 2 when no CLI resolves on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('nocli')
+      const result = await runWith(
+        stopPayload('Launched 631880bb.'),
+        name,
+        undefined,
+        join(ctx.fixture, 'bin-no-runner'),
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('was not checked')
+    })
+  }
+})
+
 // The block fires once, and a reply with no link never starts the CLI. The
 // acting case above proves the stub still answers, which is what makes the
 // silences here mean something.
