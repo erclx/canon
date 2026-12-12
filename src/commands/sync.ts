@@ -330,8 +330,9 @@ function renderSeeds(report: CheckReport): void {
 }
 
 /**
- * Hooks print only when something is unwired or unreadable, and name the
- * command that closes each, since both count toward `--exit-code`.
+ * Hooks print only when something is unwired, retired, or unreadable, and name
+ * what closes each. Unwired and unreadable count toward `--exit-code`, and a
+ * retired one names its hand removal, since no command removes it.
  */
 function renderHooks(report: CheckReport): void {
   const { hooks } = report
@@ -341,9 +342,14 @@ function renderHooks(report: CheckReport): void {
     logInfo('Fix the file, then run `canon migrate session-defaults --write`.')
     return
   }
-  if (hooks.unwired.length === 0) return
+  const retired = hooks.retired ?? []
+  if (hooks.unwired.length === 0 && retired.length === 0) return
 
   logStep('hooks')
+  for (const entry of retired) {
+    logWarn(`${entry.script} (${entry.event}, retired). ${entry.removal}`)
+  }
+  if (hooks.unwired.length === 0) return
   for (const entry of hooks.unwired) {
     const tools = entry.tools.length > 0 ? ` for ${entry.tools.join('|')}` : ''
     logWarn(`${entry.script} (${entry.event}${tools}, unwired)`)

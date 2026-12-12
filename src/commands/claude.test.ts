@@ -175,7 +175,7 @@ describe('sessionDefaultsWarnings', () => {
   it('should count the seeded hooks a file leaves unwired', () => {
     const plan = {
       ...planSessionDefaults({ ...seed, hooks: undefined }),
-      unwired: [{ event: 'Stop', script: 'reply-links.sh', tools: [] }],
+      unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
     }
 
     expect(sessionDefaultsWarnings(plan)).toEqual([

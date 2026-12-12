@@ -1,6 +1,14 @@
 import type { Command } from 'commander'
 import { existsSync, readFileSync } from 'node:fs'
+import {
+  checkReply,
+  parseStopPayload,
+  readTurnLines,
+  type RosterSession,
+  writtenPaths,
+} from '@/hooks/reply-check'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
+import { resolveSessions } from '@/sessions/resolve'
 import {
   readMergedSubjects,
   runCanon,
@@ -16,6 +24,32 @@ interface PostMergeOptions {
 interface ReplyLinksOptions {
   readonly root?: string
   readonly json?: boolean
+}
+
+/**
+ * The live roster by name and id alone. The branch each session holds is a git
+ * read per row that this check never uses, so the locate step answers nothing.
+ */
+async function readLiveRoster(): Promise<RosterSession[] | undefined> {
+  const report = await resolveSessions({
+    locate: () =>
+      Promise.resolve({
+        branch: null,
+        repository: null,
+        unresolved: null,
+        worktree: null,
+      }),
+  })
+  if (report.kind === 'absent') return undefined
+  return report.sessions.flatMap((session) =>
+    session.sessionId === null
+      ? []
+      : [{ name: session.name, sessionId: session.sessionId }],
+  )
+}
+
+function writeRecord(json: boolean | undefined, record: object): void {
+  if (json) process.stdout.write(`${JSON.stringify(record)}\n`)
 }
 
 export function register(program: Command): void {
@@ -128,5 +162,92 @@ export function register(program: Command): void {
       }
       if (found.length > 0) process.stderr.write(`${formatMissing(found)}\n`)
       process.exitCode = found.length > 0 ? 1 : 0
+    })
+
+  hooks
+    .command('reply-check')
+    .description(
+      'Check the final reply in a Stop payload on stdin for unnamed writes, missing links, and bare session ids',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .option(
+      '--root <path>',
+      'Root a relative link resolves against, default the main worktree root',
+    )
+    .option('--json', 'Write the result as a record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads a Claude Code Stop payload from stdin and runs three checks on its',
+        'last_assistant_message:',
+        '  unnamed-write  a path the turn wrote or edited, read from the transcript',
+        '                 from the first line stamped with prompt_id, is absent',
+        '                 from the reply. A path under .claude/worktrees/ must',
+        '                 appear whole, and so must two paths sharing a basename.',
+        '                 Any other path passes on its basename.',
+        '  missing-link   a markdown link names nothing on disk, as reply-links',
+        '                 checks it',
+        '  bare-session   an 8-character id prefix of a live session appears',
+        "                 without the session's name. The roster is read only",
+        '                 when the reply holds such a token.',
+        '',
+        'A payload for another event, or with stop_hook_active true, passes',
+        'without a check, so the block fires once.',
+        '',
+        'The record is { ok, findings, message }, with ok true when findings is',
+        'empty. "unchecked" lists a check that could not run, being "sessions"',
+        'when the roster could not be read. A refusal carries "reason" and no',
+        '"ok", being "tty" with no payload piped or "unparsed" when the payload',
+        'is not a JSON object.',
+        '',
+        'Exit codes:',
+        '  0  every check ran and found nothing',
+        '  1  a finding, a check left unchecked, or a refusal',
+        '',
+        'Examples:',
+        '  canon hooks reply-check --json < payload.json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: ReplyLinksOptions) => {
+      if (process.stdin.isTTY) {
+        const message = 'Pipe a Stop payload on stdin.'
+        process.stderr.write(`${message}\n`)
+        writeRecord(opts.json, { reason: 'tty', message })
+        process.exitCode = 1
+        return
+      }
+
+      const payload = parseStopPayload(readFileSync(0, 'utf8'))
+      if (payload === undefined) {
+        const message = 'The payload on stdin is not a JSON object.'
+        process.stderr.write(`${message}\n`)
+        writeRecord(opts.json, { reason: 'unparsed', message })
+        process.exitCode = 1
+        return
+      }
+      if (payload.event !== 'Stop' || payload.active) {
+        writeRecord(opts.json, { ok: true, findings: [] })
+        process.exitCode = 0
+        return
+      }
+
+      const turn =
+        payload.transcriptPath === undefined || payload.promptId === undefined
+          ? undefined
+          : readTurnLines(payload.transcriptPath, payload.promptId)
+      const check = await checkReply(payload.reply, {
+        root: opts.root ?? (await mainWorktreeRoot()),
+        written: turn === undefined ? [] : writtenPaths(turn),
+        exists: existsSync,
+        roster: readLiveRoster,
+      })
+
+      writeRecord(opts.json, check)
+      if (check.message !== undefined) {
+        process.stderr.write(`${check.message}\n`)
+      }
+      process.exitCode = check.ok && check.unchecked === undefined ? 0 : 1
     })
 }

@@ -552,7 +552,7 @@ describe('hasDrift', () => {
     const report = buildReport([{ state: 'matching', rel: 'a.md' }], {
       hooks: {
         state: 'read',
-        unwired: [{ event: 'Stop', script: 'reply-links.sh', tools: [] }],
+        unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
       },
     })
 
@@ -1040,14 +1040,14 @@ describe('buildHooksReport', () => {
   }
 
   it('should report a held script settings.json never runs as drift', async () => {
-    holdScript('reply-links.sh')
+    holdScript('reply-check.sh')
     writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
 
     const report = await buildHooksReport(toolkitRoot, TARGET)
 
     expect(report).toEqual({
       state: 'read',
-      unwired: [{ event: 'Stop', script: 'reply-links.sh', tools: [] }],
+      unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
     })
     expect(hasDrift(buildReport([], { hooks: report }))).toBe(true)
   })
@@ -1062,14 +1062,70 @@ describe('buildHooksReport', () => {
   })
 
   it('should report a held script unwired where settings.json is absent', async () => {
-    holdScript('reply-links.sh')
+    holdScript('reply-check.sh')
 
     const report = await buildHooksReport(toolkitRoot, TARGET)
 
     expect(report).toEqual({
       state: 'absent',
-      unwired: [{ event: 'Stop', script: 'reply-links.sh', tools: [] }],
+      unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
     })
+  })
+
+  it('should name a retired script the target still wires, with its hand removal', async () => {
+    holdScript('silent-turn.sh')
+    writeFileSync(
+      join(TARGET, '.claude', 'settings.json'),
+      `${JSON.stringify({
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/silent-turn.sh',
+                  type: 'command',
+                },
+              ],
+            },
+          ],
+        },
+      })}\n`,
+    )
+
+    const report = await buildHooksReport(toolkitRoot, TARGET)
+
+    expect(report.retired).toEqual([
+      {
+        event: 'Stop',
+        script: 'silent-turn.sh',
+        removal:
+          'Remove the Stop entry running silent-turn.sh from .claude/settings.json and delete .claude/hooks/silent-turn.sh, since reply-check.sh under Stop runs its check.',
+      },
+    ])
+  })
+
+  it('should carry no retired field once the target removed the retired script', async () => {
+    mkdirSync(join(TARGET, '.claude'), { recursive: true })
+    writeFileSync(
+      join(TARGET, '.claude', 'settings.json'),
+      `${JSON.stringify({ hooks: { Stop: [] } })}\n`,
+    )
+
+    const report = await buildHooksReport(toolkitRoot, TARGET)
+
+    expect(report).not.toHaveProperty('retired')
+  })
+
+  it('should leave a retired wiring out of drift, since only a hand edit closes it', async () => {
+    const report = {
+      state: 'read' as const,
+      unwired: [],
+      retired: [
+        { event: 'Stop', script: 'silent-turn.sh', removal: 'Remove it.' },
+      ],
+    }
+
+    expect(hasDrift(buildReport([], { hooks: report }))).toBe(false)
   })
 
   it('should skip the toolkit root rather than refuse the check', async () => {

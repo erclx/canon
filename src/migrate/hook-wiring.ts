@@ -70,7 +70,8 @@ function runsScript(command: unknown, script: string): boolean {
   return basenames(command).includes(script)
 }
 
-function scriptOf(command: unknown): string | undefined {
+/** The `.sh` script a hook command runs, by basename, or undefined for none. */
+export function scriptOf(command: unknown): string | undefined {
   return basenames(command).find((name) => name.endsWith('.sh'))
 }
 

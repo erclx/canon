@@ -7,7 +7,7 @@ import { createGovAdapter } from '@/gov/adapter'
 import { successorResolver } from '@/gov/renames'
 import { lookupRules } from '@/gov/install'
 import { resolveMissingRules, resolveRules } from '@/gov/stacks'
-import type { UnwiredHook } from '@/migrate/hook-wiring'
+import { scriptOf, type UnwiredHook } from '@/migrate/hook-wiring'
 import { readSessionDefaults } from '@/migrate/session-defaults'
 import { planSync, type ScanEntry, type SyncAdapter } from '@/sync/engine'
 import {
@@ -164,7 +164,59 @@ const UNMEASURED_TOOLING: ToolingReport = {
 export interface HooksReport {
   readonly state: 'read' | 'absent' | 'unreadable' | 'skipped'
   readonly unwired: readonly UnwiredHook[]
+  /**
+   * Retired seed scripts `settings.json` still runs, present only when it names one. A seed belongs
+   * to the project, so sync never removes one, and this is how a target learns to.
+   */
+  readonly retired?: readonly RetiredHook[]
   readonly reason?: string
+}
+
+/** A settings entry running a script the seed no longer carries, with the edit that removes it. */
+export interface RetiredHook {
+  readonly event: string
+  readonly script: string
+  readonly removal: string
+}
+
+/** Each retired seed script, mapped to the seeded script that now runs its check. */
+export const RETIRED_HOOKS: Readonly<Record<string, string>> = {
+  'path-form.sh': 'reply-check.sh',
+  'reply-links.sh': 'reply-check.sh',
+  'session-name.sh': 'reply-check.sh',
+  'silent-turn.sh': 'reply-check.sh',
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Every entry in a settings `hooks` value that runs a retired script, once per event and script. */
+export function findRetiredHooks(hooks: unknown): RetiredHook[] {
+  if (!isObject(hooks)) return []
+  const found = new Map<string, RetiredHook>()
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue
+    for (const group of groups) {
+      if (!isObject(group) || !Array.isArray(group.hooks)) continue
+      for (const entry of group.hooks) {
+        const script = isObject(entry) ? scriptOf(entry.command) : undefined
+        const successor =
+          script === undefined ? undefined : RETIRED_HOOKS[script]
+        if (script === undefined || successor === undefined) continue
+        found.set(`${event}\0${script}`, {
+          event,
+          script,
+          removal: `Remove the ${event} entry running ${script} from .claude/settings.json and delete .claude/hooks/${script}, since ${successor} under Stop runs its check.`,
+        })
+      }
+    }
+  }
+  return [...found.values()].sort(
+    (left, right) =>
+      left.event.localeCompare(right.event) ||
+      left.script.localeCompare(right.script),
+  )
 }
 
 const SKIPPED_HOOKS: HooksReport = { state: 'skipped', unwired: [] }
@@ -180,7 +232,18 @@ export async function buildHooksReport(
     return { state: 'unreadable', unwired: [], reason: read.reason }
   }
   if (read.kind === 'absent') return { state: 'absent', unwired: read.unwired }
-  return { state: 'read', unwired: read.plan.unwired }
+
+  // The read already parsed this source, so an empty file is the only shape left to special-case.
+  const settings: unknown =
+    read.source.trim() === '' ? {} : JSON.parse(read.source)
+  const retired = findRetiredHooks(
+    isObject(settings) ? settings.hooks : undefined,
+  )
+  return {
+    state: 'read',
+    unwired: read.plan.unwired,
+    ...(retired.length > 0 ? { retired } : {}),
+  }
 }
 
 export interface CheckReport {
@@ -367,8 +430,8 @@ export function countStates(entries: readonly ScanEntry[]): StateCounts {
 
 /**
  * Whether the target has diverged from the toolkit in a way a command could close. Orphaned
- * files, superseded artifacts, seeds, tooling configs, the reverse report, and `missing` are
- * excluded, since each is content the project may own or would press it into adopting a rule.
+ * files, superseded artifacts, seeds, tooling configs, the reverse report, `missing`, and a
+ * retired hook are excluded, since the project owns each or only a hand edit closes it.
  */
 export function hasDrift(report: CheckReport): boolean {
   if (report.unmigrated.length > 0) return true

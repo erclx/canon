@@ -2,12 +2,10 @@ import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,12 +13,10 @@ import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   BASH_DIAGNOSTIC,
-  findOnPath,
   INERT_PAYLOAD,
   payloadFor,
   REFUSAL_TIMEOUT_MS,
   ROOT,
-  ROSTER_SESSION,
   run,
   stopPayload,
   TREES,
@@ -132,77 +128,166 @@ describe('board-validate.sh refusal', () => {
   }
 })
 
-// The block fires once, and a reply with no link never starts the CLI. The
-// acting case above proves the stub still answers, which is what makes the
-// silences here mean something.
-describe('reply-links.sh firing conditions', () => {
+// The block fires once, and an ordinary turn never starts the CLI. The acting
+// case above proves the stub still answers, which is what makes the silences
+// here mean something.
+describe('reply-check.sh firing conditions', () => {
   for (const tree of TREES) {
-    const hook = join(tree.dir, 'reply-links.sh')
-    const path = (): string =>
-      [join(ctx.fixture, 'bin-reply-links'), ctx.hookPath].join(delimiter)
+    const hook = join(tree.dir, 'reply-check.sh')
+    const key = (suffix: string): string =>
+      `reply-check-${tree.label.replace(/\W/g, '_')}-${suffix}`
     const calls = (name: string): string => join(ctx.fixture, `${name}.calls`)
     const callCount = (name: string): number =>
       existsSync(calls(name))
         ? readFileSync(calls(name), 'utf8').split('\n').filter(Boolean).length
         : 0
-    const runWith = (reply: string, name: string, active = false) =>
-      run(hook, stopPayload(reply, active), path(), undefined, {
-        REPLY_LINKS_CALLS: calls(name),
+    const path = (): string =>
+      [join(ctx.fixture, 'bin-reply-check'), ctx.hookPath].join(delimiter)
+
+    // A turn whose transcript holds one tool call, a write or a read.
+    const turnPayload = (
+      name: string,
+      reply: string,
+      tool: string,
+      active = false,
+    ): string => {
+      const transcriptPath = join(ctx.fixture, `${name}.jsonl`)
+      const promptId = `prompt-${name}`
+      writeFileSync(
+        transcriptPath,
+        [
+          { promptId, type: 'user' },
+          {
+            message: {
+              content: [
+                {
+                  input: { file_path: join(ctx.fixture, `${name}.txt`) },
+                  name: tool,
+                  type: 'tool_use',
+                },
+              ],
+            },
+            type: 'assistant',
+          },
+        ]
+          .map((line) => JSON.stringify(line))
+          .join('\n') + '\n',
+      )
+      return payloadFor({
+        cwd: join(ctx.fixture, 'project'),
+        hook_event_name: 'Stop',
+        last_assistant_message: reply,
+        prompt_id: promptId,
+        stop_hook_active: active,
+        transcript_path: transcriptPath,
+      })
+    }
+
+    const recordFile = (name: string, record: string): string => {
+      const file = join(ctx.fixture, `${name}.record.json`)
+      writeFileSync(file, `${record}\n`)
+      return file
+    }
+
+    const runWith = (
+      payload: string,
+      name: string,
+      record?: string,
+      runner = path(),
+    ) =>
+      run(hook, payload, runner, undefined, {
+        REPLY_CHECK_CALLS: calls(name),
+        REPLY_CHECK_RECORD_FILE: record && recordFile(name, record),
       })
 
-    it.concurrent(`should pass the continuation on ${tree.label}`, async ({
+    it.concurrent(`should pass the continuation without a check on ${tree.label}`, async ({
       expect,
     }) => {
-      const name = `${tree.label.replace(/\W/g, '_')}-active`
-      const result = await runWith('See [it](src/gone.ts).', name, true)
+      const name = key('active')
+      const result = await runWith(
+        turnPayload(
+          name,
+          'See [it](src/gone.ts) from 631880bb.',
+          'Write',
+          true,
+        ),
+        name,
+      )
 
       expect(result.code).toBe(0)
       expect(result.stderr).toBe('')
       expect(callCount(name)).toBe(0)
     })
 
-    it.concurrent(`should never spawn the CLI for a reply with no link on ${tree.label}`, async ({
+    it.concurrent(`should never start the CLI for a turn with no write, link, or id on ${tree.label}`, async ({
       expect,
     }) => {
-      const name = `${tree.label.replace(/\W/g, '_')}-nolink`
-      const result = await runWith('Done. Nothing to link here (really).', name)
+      const name = key('ordinary')
+      const result = await runWith(
+        turnPayload(name, 'Done, with commit 5eb04ba44.', 'Read'),
+        name,
+      )
 
       expect(result.code).toBe(0)
       expect(result.stderr).toBe('')
       expect(callCount(name)).toBe(0)
+    })
+
+    it.concurrent(`should start the CLI for a turn that wrote a file on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('wrote')
+      const result = await runWith(turnPayload(name, 'Done.', 'Edit'), name)
+
+      expect(result.code).toBe(2)
+      expect(callCount(name)).toBe(1)
+    })
+
+    it.concurrent(`should start the CLI for a reply naming an id on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('id')
+      await runWith(turnPayload(name, 'Launched 631880bb.', 'Read'), name)
+
+      expect(callCount(name)).toBe(1)
     })
 
     it.concurrent(`should leave ${tree.label} silent on a clean record`, async ({
       expect,
     }) => {
-      const clean = join(
-        ctx.fixture,
-        `bin-reply-links-clean-${tree.label.replace(/\W/g, '_')}`,
-      )
-      mkdirSync(clean, { recursive: true })
-      for (const name of ['canon', 'bun']) {
-        writeFileSync(
-          join(clean, name),
-          `#!/usr/bin/env bash\nprintf '%s\\n' '{"ok":true,"missing":[]}'\n`,
-        )
-        chmodSync(join(clean, name), 0o755)
-      }
-      const result = await run(
-        hook,
+      const name = key('clean')
+      const result = await runWith(
         stopPayload('See [it](src/real.ts).'),
-        [clean, ctx.hookPath].join(delimiter),
+        name,
+        '{"ok":true,"findings":[]}',
       )
 
       expect(result.code).toBe(0)
       expect(result.stderr).toBe('')
     })
 
-    it.concurrent(`should report rather than pass when no record comes back on ${tree.label}`, async ({
+    it.concurrent(`should report rather than pass a check left unchecked on ${tree.label}`, async ({
       expect,
     }) => {
-      const result = await run(
-        hook,
+      const name = key('unchecked')
+      const result = await runWith(
+        stopPayload('Launched 631880bb.'),
+        name,
+        '{"ok":true,"findings":[],"unchecked":["sessions"],"message":"The session check did not run."}',
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('The sessions check could not run')
+    })
+
+    it.concurrent(`should exit 1 rather than 2 when no record comes back on ${tree.label}`, async ({
+      expect,
+    }) => {
+      const name = key('norecord')
+      const result = await runWith(
         stopPayload('See [it](src/gone.ts).'),
+        name,
+        undefined,
         [join(ctx.fixture, 'bin-no-record'), ctx.hookPath].join(delimiter),
       )
 
@@ -210,156 +295,14 @@ describe('reply-links.sh firing conditions', () => {
       expect(result.stderr).toContain('was not checked')
     })
 
-    it.concurrent(`should report rather than pass when jq is missing on ${tree.label}`, async ({
+    it.concurrent(`should exit 1 rather than 2 when no CLI resolves on ${tree.label}`, async ({
       expect,
     }) => {
-      const bare = join(ctx.fixture, 'bin-no-jq-only-bash')
-      mkdirSync(bare, { recursive: true })
-      const bash = findOnPath('bash')
-      if (bash && !existsSync(join(bare, 'bash'))) {
-        symlinkSync(bash, join(bare, 'bash'))
-      }
-      const result = await run(hook, stopPayload('[it](src/gone.ts)'), bare)
-
-      expect(result.code).toBe(1)
-      expect(result.stderr).toContain('was not checked')
-    })
-  }
-})
-
-describe('session-name.sh firing conditions', () => {
-  for (const tree of TREES) {
-    const hook = join(tree.dir, 'session-name.sh')
-    const path = (): string =>
-      [join(ctx.fixture, 'bin-session-name'), ctx.hookPath].join(delimiter)
-    const calls = (name: string): string =>
-      join(ctx.fixture, `session-name-${name}.calls`)
-    const callCount = (name: string): number =>
-      existsSync(calls(name))
-        ? readFileSync(calls(name), 'utf8').split('\n').filter(Boolean).length
-        : 0
-    const key = (suffix: string): string =>
-      `${tree.label.replace(/\W/g, '_')}-${suffix}`
-    const runWith = (payload: string, name: string) =>
-      run(hook, payload, path(), undefined, {
-        SESSION_NAME_CALLS: calls(name),
-      })
-
-    it.concurrent(`should flag a bare roster id with its session's name on ${tree.label}`, async ({
-      expect,
-    }) => {
+      const name = key('nocli')
       const result = await runWith(
-        stopPayload('Launched 631880bb. It reviews next.'),
-        key('bare'),
-      )
-
-      expect(result.code).toBe(2)
-      expect(result.stderr).toContain('- 631880bb is Review of PR 42')
-    })
-
-    it.concurrent(`should pass a reply naming the session anywhere on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload(
-          `## ${ROSTER_SESSION.name}\n\nStop it with \`claude rm 631880bb\`.`,
-        ),
-        key('named'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-    })
-
-    it.concurrent(`should pass a short commit hash no live session answers to on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload('Merged at 5eb04ba4 on main.'),
-        key('hash'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-      expect(callCount(key('hash'))).toBe(1)
-    })
-
-    it.concurrent(`should never read the roster for a reply with no 8-character token on ${tree.label}`, async ({
-      expect,
-    }) => {
-      // A real payload carries the session's own id, so the reply is what decides.
-      const result = await runWith(
-        payloadFor({
-          hook_event_name: 'Stop',
-          last_assistant_message: 'Done, with commit 5eb04ba44 and PR 3144.',
-          session_id: ROSTER_SESSION.sessionId,
-          stop_hook_active: false,
-        }),
-        key('notoken'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-      expect(callCount(key('notoken'))).toBe(0)
-    })
-
-    it.concurrent(`should pass an id sitting inside a scratch path on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload('Wrote ~/.claude/jobs/631880bb/tmp/out.md for review.'),
-        key('path'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-    })
-
-    it.concurrent(`should pass a path starting on the id on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload('631880bb/notes.md'),
-        key('pathstart'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-    })
-
-    it.concurrent(`should still flag a bare id beside a path on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload(
-          'Wrote ~/.claude/jobs/631880bb/tmp/out.md. Launched 631880bb.',
-        ),
-        key('pathbare'),
-      )
-
-      expect(result.code).toBe(2)
-      expect(result.stderr).toContain('- 631880bb is Review of PR 42')
-    })
-
-    it.concurrent(`should pass the continuation on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await runWith(
-        stopPayload('Launched 631880bb.', true),
-        key('active'),
-      )
-
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe('')
-      expect(callCount(key('active'))).toBe(0)
-    })
-
-    it.concurrent(`should report rather than pass when no CLI resolves on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
         stopPayload('Launched 631880bb.'),
+        name,
+        undefined,
         join(ctx.fixture, 'bin-no-runner'),
       )
 
@@ -623,71 +566,6 @@ describe('pr-create-log.sh label line', () => {
 
       expect(result.stdout).toContain('just opened')
       expect(result.stdout).not.toContain('canon labels apply')
-    })
-  }
-})
-
-// A bare basename match would let one mention of a shared name clear two
-// written paths. The acting case never reaches this, since it writes one path.
-describe('silent-turn.sh basename collision', () => {
-  for (const tree of TREES) {
-    const hook = join(tree.dir, 'silent-turn.sh')
-
-    it.concurrent(`should block on ${tree.label} when two written paths share a basename and neither full path is named`, async ({
-      expect,
-    }) => {
-      const key = `collision-${tree.label.replace(/[^A-Za-z0-9_.-]/g, '_')}`
-      const transcriptPath = join(ctx.fixture, `transcript-${key}.jsonl`)
-      const promptId = `prompt-${key}`
-      const first = join(ctx.fixture, `docs/${key}/index.md`)
-      const second = join(ctx.fixture, `wiki/${key}/index.md`)
-      const lines = [
-        { promptId, type: 'user' },
-        {
-          message: {
-            content: [
-              {
-                input: { content: 'a', file_path: first },
-                name: 'Write',
-                type: 'tool_use',
-              },
-            ],
-          },
-          type: 'assistant',
-        },
-        {
-          message: {
-            content: [
-              {
-                input: { content: 'b', file_path: second },
-                name: 'Write',
-                type: 'tool_use',
-              },
-            ],
-          },
-          type: 'assistant',
-        },
-      ]
-      writeFileSync(
-        transcriptPath,
-        lines.map((line) => JSON.stringify(line)).join('\n') + '\n',
-      )
-
-      const result = await run(
-        hook,
-        payloadFor({
-          hook_event_name: 'Stop',
-          last_assistant_message: 'Wrote index.md with the new content.',
-          prompt_id: promptId,
-          stop_hook_active: false,
-          transcript_path: transcriptPath,
-        }),
-      )
-
-      expect(result.stderr).toContain('did not name:')
-      expect(result.stderr).toContain(first)
-      expect(result.stderr).toContain(second)
-      expect(result.code).toBe(2)
     })
   }
 })

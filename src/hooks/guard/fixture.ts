@@ -143,12 +143,19 @@ export const run = (
     if (payload !== undefined) child.stdin.end(payload)
   })
 
-// The one live session the session-name stubs report, whose id prefix a reply
-// either names it beside or leaves bare.
-export const ROSTER_SESSION = {
-  name: 'Review of PR 42',
-  sessionId: '631880bb-5e1b-4a01-a360-b4d28698a4ac',
-}
+// The record the reply-check stubs answer with unless a case names another.
+export const REPLY_CHECK_FINDING = JSON.stringify({
+  findings: [
+    {
+      destination: 'src/gone.ts',
+      kind: 'missing-link',
+      path: '/x/src/gone.ts',
+    },
+  ],
+  message:
+    'The final reply links to paths that do not exist on disk:\n- src/gone.ts',
+  ok: false,
+})
 
 export const payloadFor = (fields: Record<string, unknown>): string =>
   JSON.stringify(fields)
@@ -239,8 +246,7 @@ export function useFixture(): Context {
       join(project, 'src'),
       join(ctx.fixture, 'bin'),
       join(ctx.fixture, 'bin-no-runner'),
-      join(ctx.fixture, 'bin-reply-links'),
-      join(ctx.fixture, 'bin-session-name'),
+      join(ctx.fixture, 'bin-reply-check'),
       join(ctx.fixture, 'bin-jq-trap'),
       join(ctx.fixture, 'bin-empty-set'),
       join(ctx.fixture, 'bin-advisory'),
@@ -354,15 +360,17 @@ export function useFixture(): Context {
     )
     chmodSync(refused, 0o755)
 
-    // Answers a missing path and logs each call, showing whether the hook spawned one.
+    // Logs each call and answers the record file the case names, a finding by default.
+    const finding = join(ctx.fixture, 'reply-check-finding.json')
+    writeFileSync(finding, `${REPLY_CHECK_FINDING}\n`)
     for (const name of ['canon', 'bun']) {
-      const stub = join(ctx.fixture, 'bin-reply-links', name)
+      const stub = join(ctx.fixture, 'bin-reply-check', name)
       writeFileSync(
         stub,
         [
           '#!/usr/bin/env bash',
-          'echo called >> "${REPLY_LINKS_CALLS:-/dev/null}"',
-          `printf '%s\\n' '{"ok":false,"missing":[{"destination":"src/gone.ts","path":"/x/src/gone.ts"}],"message":"The final reply links to paths that do not exist on disk:\\n- src/gone.ts"}'`,
+          'echo called >> "${REPLY_CHECK_CALLS:-/dev/null}"',
+          `cat "\${REPLY_CHECK_RECORD_FILE:-${finding}}"`,
           '',
         ].join('\n'),
       )
@@ -385,21 +393,6 @@ export function useFixture(): Context {
       chmodSync(stub, 0o755)
     }
     writeFileSync(join(ctx.fixture, 'records-project/src/cli.ts'), '')
-
-    // Answers one named session and logs each call, showing whether the hook spawned one.
-    for (const name of ['canon', 'bun']) {
-      const stub = join(ctx.fixture, 'bin-session-name', name)
-      writeFileSync(
-        stub,
-        [
-          '#!/usr/bin/env bash',
-          'echo called >> "${SESSION_NAME_CALLS:-/dev/null}"',
-          `printf '%s\\n' '${JSON.stringify({ sessions: [ROSTER_SESSION] })}'`,
-          '',
-        ].join('\n'),
-      )
-      chmodSync(stub, 0o755)
-    }
 
     // Without this the root takes the fallback and the preferred branch goes untested.
     writeFileSync(join(project, 'src/cli.ts'), '')
@@ -466,16 +459,6 @@ export function useFixture(): Context {
           }),
         stream: 'stderr',
       },
-      'path-form.sh': {
-        expect: 'This write is from a linked worktree',
-        payload: () =>
-          payloadFor({
-            tool_input: {
-              file_path: join(project, '.claude/worktrees/demo/note.md'),
-            },
-            tool_name: 'Write',
-          }),
-      },
       'plan-guard.sh': {
         code: 2,
         expect: 'Invoke the canon:plan-change skill',
@@ -527,22 +510,13 @@ export function useFixture(): Context {
           }),
         stream: 'stderr',
       },
-      'reply-links.sh': {
+      'reply-check.sh': {
         code: 2,
         expect: 'src/gone.ts',
-        path: [join(ctx.fixture, 'bin-reply-links'), ctx.hookPath].join(
+        path: [join(ctx.fixture, 'bin-reply-check'), ctx.hookPath].join(
           delimiter,
         ),
         payload: () => stopPayload('See [it](src/gone.ts).'),
-        stream: 'stderr',
-      },
-      'session-name.sh': {
-        code: 2,
-        expect: ROSTER_SESSION.name,
-        path: [join(ctx.fixture, 'bin-session-name'), ctx.hookPath].join(
-          delimiter,
-        ),
-        payload: () => stopPayload('Launched 631880bb for the review.'),
         stream: 'stderr',
       },
       'records-push.sh': {
@@ -591,46 +565,6 @@ export function useFixture(): Context {
             tool_input: { query: 'bun test runner' },
             tool_name: 'WebSearch',
           }),
-      },
-      'silent-turn.sh': {
-        code: 2,
-        expect: 'did not name:',
-        payload: (nonce) => {
-          const key = nonce.replace(/[^A-Za-z0-9_.-]/g, '_')
-          const transcriptPath = join(ctx.fixture, `transcript-${key}.jsonl`)
-          const promptId = `prompt-${key}`
-          const writtenPath = join(
-            ctx.fixture,
-            `silent-turn-written-${key}.txt`,
-          )
-          const lines = [
-            { promptId, type: 'user' },
-            {
-              message: {
-                content: [
-                  {
-                    input: { file_path: writtenPath },
-                    name: 'Write',
-                    type: 'tool_use',
-                  },
-                ],
-              },
-              type: 'assistant',
-            },
-          ]
-          writeFileSync(
-            transcriptPath,
-            lines.map((line) => JSON.stringify(line)).join('\n') + '\n',
-          )
-          return payloadFor({
-            hook_event_name: 'Stop',
-            last_assistant_message: 'Done.',
-            prompt_id: promptId,
-            stop_hook_active: false,
-            transcript_path: transcriptPath,
-          })
-        },
-        stream: 'stderr',
       },
       'standards-audit.sh': {
         expect: join(project, 'doc.md'),

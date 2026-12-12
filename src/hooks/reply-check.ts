@@ -1,0 +1,308 @@
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
+import { basename } from 'node:path'
+import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
+
+/** The fields of a Claude Code `Stop` payload the check reads. */
+export interface StopPayload {
+  readonly event: string | undefined
+  readonly active: boolean
+  readonly reply: string
+  readonly cwd: string | undefined
+  readonly transcriptPath: string | undefined
+  readonly promptId: string | undefined
+}
+
+/** One live session as the roster reports it, by the two fields the check reads. */
+export interface RosterSession {
+  readonly name: string
+  readonly sessionId: string
+}
+
+export type ReplyFinding =
+  | {
+      readonly kind: 'unnamed-write'
+      /** The path the turn wrote. */
+      readonly path: string
+      /** The text the reply has to carry for the write to count as named. */
+      readonly expected: string
+    }
+  | {
+      readonly kind: 'missing-link'
+      readonly destination: string
+      readonly path: string
+      readonly suggestion?: string
+    }
+  | {
+      readonly kind: 'bare-session'
+      /** The 8-character id prefix as the reply wrote it. */
+      readonly id: string
+      readonly name: string
+    }
+
+/** A check the reply could not be measured against, named so a pass never stands in for it. */
+export type UncheckedCheck = 'sessions'
+
+export interface ReplyCheck {
+  readonly ok: boolean
+  readonly findings: readonly ReplyFinding[]
+  readonly unchecked?: readonly UncheckedCheck[]
+  readonly message?: string
+}
+
+export interface ReplyCheckInputs {
+  /** The main worktree root, which a relative link resolves against. */
+  readonly root: string
+  /** Every path the turn wrote or edited. */
+  readonly written: readonly string[]
+  readonly exists: (path: string) => boolean
+  /** The live roster, or undefined when it could not be read. Read only when the reply holds an id. */
+  readonly roster: () => Promise<readonly RosterSession[] | undefined>
+}
+
+const WORKTREE_SEGMENT = '/.claude/worktrees/'
+
+// A session id reaches a reply as its first 8 hex characters, standing alone
+// between characters that are not letters, digits, or a slash, so an id inside a
+// path passes. A 40-character hash never matches, and a short one only until the roster read.
+const SESSION_TOKEN = /(?<![0-9A-Za-z/])[0-9a-f]{8}(?![0-9A-Za-z/])/g
+
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit'])
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined
+
+/** Undefined when the text is not a JSON object, which the verb refuses. */
+export function parseStopPayload(input: string): StopPayload | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(input)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(parsed)) return undefined
+  return {
+    event: text(parsed.hook_event_name),
+    active: parsed.stop_hook_active === true,
+    reply: text(parsed.last_assistant_message) ?? '',
+    cwd: text(parsed.cwd),
+    transcriptPath: text(parsed.transcript_path),
+    promptId: text(parsed.prompt_id),
+  }
+}
+
+/**
+ * Yields the file's lines from the last to the first, reading fixed chunks from
+ * the end. A newline byte never sits inside a UTF-8 sequence, so splitting the
+ * bytes on it keeps every character whole.
+ */
+function* linesFromEnd(fd: number, chunkSize: number): Generator<string> {
+  let position = fstatSync(fd).size
+  let head = Buffer.alloc(0)
+  while (position > 0) {
+    const length = Math.min(chunkSize, position)
+    position -= length
+    const chunk = Buffer.alloc(length)
+    readSync(fd, chunk, 0, length, position)
+    const buffer = Buffer.concat([chunk, head])
+    let end = buffer.length
+    let newline = buffer.lastIndexOf(0x0a, end - 1)
+    while (newline !== -1) {
+      if (end > newline + 1) yield buffer.toString('utf8', newline + 1, end)
+      end = newline
+      newline = end === 0 ? -1 : buffer.lastIndexOf(0x0a, end - 1)
+    }
+    head = buffer.subarray(0, end)
+  }
+  if (head.length > 0) yield head.toString('utf8')
+}
+
+/**
+ * The turn's lines from the first stamped with its prompt id, or undefined. It walks back from the
+ * end, since a transcript grows past 800 MB, and stops at a line stamped with another prompt id.
+ */
+export function readTurnLines(
+  path: string,
+  promptId: string,
+  chunkSize = 1 << 20,
+): string[] | undefined {
+  const own = `"promptId":"${promptId}"`
+  const kept: string[] = []
+  let start = -1
+
+  let fd: number
+  try {
+    fd = openSync(path, 'r')
+  } catch {
+    return undefined
+  }
+  try {
+    for (const line of linesFromEnd(fd, chunkSize)) {
+      if (line.includes(own)) {
+        kept.push(line)
+        start = kept.length
+        continue
+      }
+      if (line.includes('"promptId":"')) break
+      kept.push(line)
+    }
+  } finally {
+    closeSync(fd)
+  }
+
+  return start === -1 ? undefined : kept.slice(0, start).reverse()
+}
+
+/** Each path a Write, Edit, or MultiEdit call in these lines named, once, sorted. */
+export function writtenPaths(lines: readonly string[]): string[] {
+  const paths = new Set<string>()
+  for (const line of lines) {
+    let entry: unknown
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (!isRecord(entry) || entry.type !== 'assistant') continue
+    const content = isRecord(entry.message) ? entry.message.content : undefined
+    if (!Array.isArray(content)) continue
+    for (const block of content) {
+      if (
+        isRecord(block) &&
+        block.type === 'tool_use' &&
+        typeof block.name === 'string' &&
+        WRITE_TOOLS.has(block.name) &&
+        isRecord(block.input) &&
+        typeof block.input.file_path === 'string'
+      ) {
+        paths.add(block.input.file_path)
+      }
+    }
+  }
+  return [...paths].sort()
+}
+
+/**
+ * A worktree path must appear whole, since a relative form resolves against no
+ * editor root. Elsewhere the basename is enough, unless two written paths share
+ * it, where one mention would cover both.
+ */
+function unnamedWrites(
+  reply: string,
+  written: readonly string[],
+): ReplyFinding[] {
+  const counts = new Map<string, number>()
+  for (const path of written) {
+    counts.set(basename(path), (counts.get(basename(path)) ?? 0) + 1)
+  }
+  return written.flatMap((path) => {
+    const expected =
+      path.includes(WORKTREE_SEGMENT) || (counts.get(basename(path)) ?? 0) > 1
+        ? path
+        : basename(path)
+    return reply.includes(expected)
+      ? []
+      : [{ kind: 'unnamed-write' as const, path, expected }]
+  })
+}
+
+/** A session counts as named when its roster name appears anywhere in the reply. */
+function bareSessions(
+  reply: string,
+  ids: readonly string[],
+  roster: readonly RosterSession[],
+): ReplyFinding[] {
+  const lowered = reply.toLowerCase()
+  return ids.flatMap((id) => {
+    const session = roster.find(
+      (entry) => entry.name !== '' && entry.sessionId.startsWith(id),
+    )
+    return session === undefined || lowered.includes(session.name.toLowerCase())
+      ? []
+      : [{ kind: 'bare-session' as const, id, name: session.name }]
+  })
+}
+
+/**
+ * Runs the three reply checks on one final reply: every written path named,
+ * every link resolving, and every live session named rather than given by id.
+ */
+export async function checkReply(
+  reply: string,
+  inputs: ReplyCheckInputs,
+): Promise<ReplyCheck> {
+  const findings: ReplyFinding[] = [
+    ...unnamedWrites(reply, inputs.written),
+    ...findMissingReplyLinks(reply, inputs.root, inputs.exists).map(
+      (missing) => ({ kind: 'missing-link' as const, ...missing }),
+    ),
+  ]
+  const unchecked: UncheckedCheck[] = []
+
+  const ids = [...new Set(reply.match(SESSION_TOKEN) ?? [])]
+  if (ids.length > 0) {
+    const roster = await inputs.roster()
+    if (roster === undefined) unchecked.push('sessions')
+    else findings.push(...bareSessions(reply, ids, roster))
+  }
+
+  const message = formatReplyCheck(findings, unchecked)
+  return {
+    ok: findings.length === 0,
+    findings,
+    ...(unchecked.length > 0 ? { unchecked } : {}),
+    ...(message === undefined ? {} : { message }),
+  }
+}
+
+/** The one block reason the wrapper hands back, a section per check that found something. */
+function formatReplyCheck(
+  findings: readonly ReplyFinding[],
+  unchecked: readonly UncheckedCheck[],
+): string | undefined {
+  const sections: string[] = []
+
+  const writes = findings.filter((finding) => finding.kind === 'unnamed-write')
+  if (writes.length > 0) {
+    sections.push(
+      [
+        'This turn wrote or edited a file the final reply did not name:',
+        ...writes.map((finding) =>
+          finding.path.includes(WORKTREE_SEGMENT)
+            ? `- ${finding.path} (a linked worktree path, so name it in this absolute form)`
+            : `- ${finding.path}`,
+        ),
+        '',
+        'Name every touched path in the reply.',
+      ].join('\n'),
+    )
+  }
+
+  const links = findings.filter((finding) => finding.kind === 'missing-link')
+  if (links.length > 0) sections.push(formatMissing(links))
+
+  const sessions = findings.filter((finding) => finding.kind === 'bare-session')
+  if (sessions.length > 0) {
+    sections.push(
+      [
+        'The final reply names a live session by its id alone, while the operator finds sessions by name. Rewrite it with the name, and keep the id in brackets beside it where a command takes the id:',
+        ...sessions.map((finding) => `- ${finding.id} is ${finding.name}`),
+      ].join('\n'),
+    )
+  }
+
+  if (sections.length > 0) {
+    sections.push(
+      'Fix each in a short follow-up. This block fires once, so the follow-up ends the turn whatever it says.',
+    )
+  }
+  if (unchecked.includes('sessions')) {
+    sections.push(
+      'The session check did not run, since the session roster could not be read.',
+    )
+  }
+  return sections.length > 0 ? sections.join('\n\n') : undefined
+}

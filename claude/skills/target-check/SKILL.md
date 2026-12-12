@@ -84,19 +84,19 @@ Lead with the table, then one detail block per domain that is not current:
 ```markdown
 Target check: `<path>`, against canon `<version>`.
 
-| Domain           | State                     | Evidence                                            |
-| ---------------- | ------------------------- | --------------------------------------------------- |
-| Toolkit version  | current / behind / unread | `skew.installed` against `latest`, pages past a cap |
-| `canon/` folder  | current / behind / unread | the layout fields, including `unmovedSurfaces`      |
-| Governance rules | current / behind / unread | the per-state counts                                |
-| Tooling          | current / behind / unread | what a sync would change                            |
-| Seeds            | current / behind / unread | the per-state counts                                |
-| Claude harness   | behind / unchecked        | `hooks`, with the rest unread                       |
+| Domain           | State                     | Evidence                                                          |
+| ---------------- | ------------------------- | ----------------------------------------------------------------- |
+| Toolkit version  | current / behind / unread | `skew.installed` against `latest`, pages past a cap               |
+| `canon/` folder  | current / behind / unread | the layout fields, including `unmovedSurfaces`                    |
+| Governance rules | current / behind / unread | the per-state counts                                              |
+| Tooling          | current / behind / unread | what a sync would change                                          |
+| Seeds            | current / behind / unread | the per-state counts                                              |
+| Claude harness   | behind / unchecked        | `hooks`, each `retired` entry with its `removal`, the rest unread |
 
 No overall verdict. The harness row is never passing, being behind or unchecked.
 ```
 
-Mark the harness row `behind` when `hooks` names an unwired entry or reads `unreadable`, and `unchecked` otherwise, since no verb reads the rest of it. A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent.
+Mark the harness row `behind` when `hooks` names an unwired entry, carries a `retired` entry, or reads `unreadable`, and `unchecked` otherwise, since no verb reads the rest of it. A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent.
 
 Close on one line naming `/canon:target-update` as the skill that applies the catch-up, when a domain reads behind and `target-update` did not invoke this check.
 

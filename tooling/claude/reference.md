@@ -84,10 +84,19 @@ The seed wires each script under `.claude/hooks/` to one event.
 | Event       | Scripts                                                                                               |
 | ----------- | ----------------------------------------------------------------------------------------------------- |
 | PreToolUse  | `index-reminder.sh`, `search-reminder.sh`, `scratch-guard.sh`, `review-post-scan.sh`, `plan-guard.sh` |
-| PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `path-form.sh`, `pr-create-log.sh`     |
-| Stop        | `silent-turn.sh`, `reply-links.sh`, `session-name.sh`                                                 |
+| PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh`                     |
+| Stop        | `reply-check.sh`                                                                                      |
 
 `canon migrate session-defaults --write` wires every seeded hook whose script is present, and `canon sync --check --exit-code` fails while one is unwired. Delete a hook's script to opt out of it.
+
+### The reply check
+
+`reply-check.sh` runs `canon hooks reply-check` and sends the reply back at most once, naming every unnamed write, missing link, and bare session id together.
+
+- A write under a linked worktree must appear by its absolute path, and any other by its basename
+- A turn with no write, link, or 8-hex token exits before `canon` starts
+- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which a target seeded earlier keeps, since sync never removes a seed
+- `canon sync --check` names each retired script still wired under `hooks.retired`, with its hand removal
 
 ### The UI pass entries
 
