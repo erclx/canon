@@ -100,5 +100,5 @@ canon pr drive-copy <number> --check --json
 
 `head-moved` means the worktree's commit moved since the baseline, by a commit or an amend, even when its status reads clean.
 
-- On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from` and `to` to the dispatcher, the same way as a worktree off the head.
-- On a hosted rung it continues, since the hosted preview never read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
+- On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from`, `to`, and any `paths` to the dispatcher, leaving each path as it stands.
+- On a hosted rung or a launch-named address it continues, since neither read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
