@@ -147,6 +147,11 @@ async function gitRead(
   return result.exitCode === 0 ? result.stdout.toString().trim() : undefined
 }
 
+/** The commit `cwd`'s worktree holds, or undefined when git cannot read it. */
+export function readWorktreeHead(cwd: string): Promise<string | undefined> {
+  return gitRead(cwd, ['rev-parse', 'HEAD'])
+}
+
 const LOCK_RETRY_WAITS_MS: readonly number[] = [250, 1000]
 const LOCK_ERROR = /cannot lock ref/
 

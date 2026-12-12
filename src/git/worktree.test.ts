@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { gitEnv } from '@/git/env'
-import { branchRefs, fastForwardMain, listWorktrees } from '@/git/worktree'
+import {
+  branchRefs,
+  fastForwardMain,
+  listWorktrees,
+  readWorktreeHead,
+} from '@/git/worktree'
 
 let ROOT: string
 
@@ -69,6 +74,21 @@ describe('listWorktrees', () => {
       expect(await listWorktrees(notARepo)).toEqual([])
     } finally {
       rmSync(notARepo, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('readWorktreeHead', () => {
+  it('should read the commit the worktree holds', async () => {
+    expect(await readWorktreeHead(ROOT)).toBe(git('rev-parse', 'HEAD'))
+  })
+
+  it('should read undefined outside a repository', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'canon-worktree-head-'))
+    try {
+      expect(await readWorktreeHead(outside)).toBeUndefined()
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 })
