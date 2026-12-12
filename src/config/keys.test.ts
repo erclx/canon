@@ -294,6 +294,23 @@ describe('a [drive.services] table', () => {
   })
 })
 
+describe('a [drive] window key', () => {
+  it('should pass window on a named target', () => {
+    const text =
+      '[drive.targets.desktop]\nroot = "desktop"\nlaunch = "bun run package"\nwindow = "out/app/app"\n'
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([])
+  })
+
+  it('should report window on the flat table as an unknown key', () => {
+    const text = '[drive]\nwindow = "out/app/app"\n'
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([
+      expect.objectContaining({ kind: 'unknown-key' }),
+    ])
+  })
+})
+
 function spec(name: string): ConfigFileSpec {
   const found = CONFIG_FILES.find((each) => each.name === name)
   if (found === undefined) throw new Error(`no spec for ${name}`)

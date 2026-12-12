@@ -44,6 +44,8 @@ root = "web"
 launch = "bun run build && bun run preview"
 ```
 
+A desktop target also takes `window`, a key the flat table does not read. It names the binary its `launch` leaves, as a path relative to its `root`, and the drive launches that binary and attaches to its window rather than opening an address.
+
 ## [preview]
 
 Read by `canon pr drive-copy` and `canon pr local`, so a reviewer's preview runs on a fresh copy of the folders the server writes.

@@ -1,6 +1,6 @@
 ---
 title: App drive config
-description: The [drive] table of canon/config/app.toml, its keys launch, data, personas, scripts, access, proposals, board-project, board-folder, and services, the script format, the services check and the brief's launch limits, the named targets that let one table drive several apps, the app-drive.toml it replaced, and what a drive does when the table is absent
+description: The [drive] table of canon/config/app.toml, its keys launch, data, personas, scripts, access, proposals, board-project, board-folder, and services, the script format, the services check and the brief's launch limits, the named targets that let one table drive several apps, a desktop target's window key, the app-drive.toml it replaced, and what a drive does when the table is absent
 ---
 
 # App drive config
@@ -23,7 +23,7 @@ board-folder = "Drives"
 
 `canon docs app-config` lists every `[drive]` key with its type and default. The bullets below carry what a drive does with them that a key list cannot hold.
 
-- `launch` runs from the worktree root and names the port it serves on, so `canon pr local --root` finds it
+- `launch` runs from the worktree root and, for a web target, names the port it serves on, so `canon pr local --root` finds it
 - `personas` covers an agent or API caller as well as a person in the UI, when the app has one
 - An absent `data` means the app starts empty, and an absent `proposals` means a fallback mock stays in the intake folder's `evidence/`
 - `access` is read by `ui-film` and `review-ui`, which open their address behind it, and a drive ignores it
@@ -103,7 +103,7 @@ personas = ["a developer reading the landing page"]
 board-project = "landing-<nn>"
 ```
 
-A `[drive.targets.<name>]` table takes the flat keys and one more.
+A `[drive.targets.<name>]` table takes the flat keys, `root` below, and `window` for a desktop target.
 
 - `root` is the folder inside the worktree the target's `launch` runs from, defaulting to the worktree root
 - A key the table leaves out falls back to the flat key of the same name, except `board-project` and `services`, so a target naming no service starts none
@@ -112,6 +112,20 @@ A `[drive.targets.<name>]` table takes the flat keys and one more.
 - A static site with no health path reaches `canon pr local` through `page-only` under `[health]` in `canon/config/app.toml`, so a target carries no health key
 
 Step 1 asks which target a drive runs when the table names any, with the default target among the options.
+
+### A desktop target
+
+A target driven through its window rather than an address names `window`, the executable its `launch` leaves, as a path relative to the target's `root`. The flat table never reads the key, since the default target is a web app.
+
+```toml
+[drive.targets.desktop]
+root = "desktop"
+launch = "bun install --frozen-lockfile && bun run package"
+window = "out/app-linux-x64/app"
+personas = ["a designer working offline"]
+```
+
+Step 1 sends such a target to `window.md` in place of `canon pr local`, and every key above still applies.
 
 ## The file it replaced
 
