@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.148.0](https://github.com/erclx/canon/compare/v5.147.0...v5.148.0) (2026-12-12)
+
+
+### Features
+
+* **records:** resolve the paths a plan's Verification commands name ([#3762](https://github.com/erclx/canon/issues/3762)) ([41a9d0a](https://github.com/erclx/canon/commit/41a9d0a3a3189d8691eb01c7fd4542a7e0e7b368))
+* **take:** film a desktop app's window with canon take window ([#3761](https://github.com/erclx/canon/issues/3761)) ([006b606](https://github.com/erclx/canon/commit/006b606dc52decef2a78066c3aadfee0cdf84781))
+* **tasks:** add outcomes to a filed task through canon tasks outcome ([#3764](https://github.com/erclx/canon/issues/3764)) ([073d0c0](https://github.com/erclx/canon/commit/073d0c026b91d2707d0d2229088805299d3b7654))
+* **tooling:** refuse verify from inside another canon checkout ([#3763](https://github.com/erclx/canon/issues/3763)) ([9686ea2](https://github.com/erclx/canon/commit/9686ea2b19ed4153b0f0fc344494f91e0a22c044))
+
 ## [5.147.0](https://github.com/erclx/canon/compare/v5.146.0...v5.147.0) (2026-12-12)
 
 
