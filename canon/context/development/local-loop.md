@@ -71,9 +71,9 @@ Spawns `src/cli.ts` as a real process against a temporary directory, so a case a
 
 ### `.claude/hooks/`
 
-Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. Each seeded hook has a twin in `tooling/claude/seeds/.claude/hooks/` maintained by hand, and eight of the eleven shared names stay byte-identical. Only `plan-guard.sh` has a test comparing its two copies, in `src/hooks/guard/plan-and-session.test.ts`.
+Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. Each seeded hook has a twin in `tooling/claude/seeds/.claude/hooks/` maintained by hand, and seven of the eleven shared names stay byte-identical.
 
-- `standards-audit.sh`, `reply-check.sh`, and `records-push.sh` differ on purpose, since the seed resolves an installed `canon` alone and this copy prefers `src/cli.ts`
+- `standards-audit.sh`, `reply-check.sh`, `records-push.sh`, and `plan-guard.sh` differ on purpose, as the seed runs an installed `canon` and this copy prefers `src/cli.ts`
 - Every hook reading a payload opens with `IFS= read -r -d '' -t 2 input`, never `cat`, as `src/hooks/guard/` tests hold. `write-hook` carries why, and `scratch-guard.sh` fails open on it
 - `memory-guard.sh` and `review-post-scan.sh` cut a `Bash` command with one `awk` pass that drops heredoc bodies, and an arithmetic or `let` shift is text rather than an opener
 - `precompact-handoff.sh` blocks the first manual `/compact` once and instructs on `auto`, where a block reaches nobody. `reply-check.sh` blocks once on `Stop`.
