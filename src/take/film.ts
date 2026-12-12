@@ -36,7 +36,7 @@ import {
   beatPushes,
   beatViewport,
 } from '@/take/plan'
-import { filmScreencast } from '@/take/screencast'
+import { addressSource, filmScreencast } from '@/take/screencast'
 import { ShellMissing, ShellSandboxBlocked, findShell } from '@/take/shell'
 import {
   type StallPhase,
@@ -262,7 +262,12 @@ async function filmBeat(
           viewport,
         )
       : {
-          filmed: await filmScreencast({ url, beat, clip: target, viewport }),
+          filmed: await filmScreencast({
+            source: addressSource(url, beat, viewport),
+            beat,
+            clip: target,
+            viewport,
+          }),
           route: beat.route,
         }
 
@@ -381,7 +386,12 @@ async function filmStep(
   const fallback = { message, phase: stall.phase }
   try {
     return {
-      filmed: await filmScreencast({ url, beat, clip, viewport }),
+      filmed: await filmScreencast({
+        source: addressSource(url, beat, viewport),
+        beat,
+        clip,
+        viewport,
+      }),
       route: 'screencast',
       fallback,
     }
