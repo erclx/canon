@@ -613,6 +613,8 @@ interface ServerRecord extends PassServer {
    * absent and in a record written before the ticks.
    */
   readonly started?: string
+  /** The pinned checkout the server runs from, so a stop hands it back for removal. */
+  readonly checkout?: string
 }
 
 export type StatRead =
@@ -638,9 +640,15 @@ export type PassStart =
       readonly detail: string
     }
 
+/** A recorded pinned checkout rides on `stopped` and `not-running`, since a dead server's checkout still needs removing. */
 export type PassStop =
-  | { readonly kind: 'stopped'; readonly pid: number; readonly port: number }
-  | { readonly kind: 'not-running' }
+  | {
+      readonly kind: 'stopped'
+      readonly pid: number
+      readonly port: number
+      readonly checkout?: string
+    }
+  | { readonly kind: 'not-running'; readonly checkout?: string }
   | {
       readonly kind: 'failed'
       readonly pid: number
@@ -658,6 +666,8 @@ export interface PassStartInput {
   readonly worktreeOffset: number
   readonly timeoutMs?: number
   readonly readers?: StartReaders
+  /** A pinned checkout to run the server from in place of the worktree, recorded beside the pid. */
+  readonly checkout?: string
 }
 
 function recordPath(copyRoot: string): string {
@@ -842,7 +852,7 @@ export async function startPassPreview(
   const fd = openSync(log, 'w')
   const [command = '', ...args] = input.serve
   const child = spawn(command, args, {
-    cwd: input.worktree,
+    cwd: input.checkout ?? input.worktree,
     env: {
       ...process.env,
       [input.env]: input.copyRoot,
@@ -875,7 +885,11 @@ export async function startPassPreview(
   const started = await leaderStart(pid, input.readers ?? SYSTEM_READERS)
   writeFileSync(
     record,
-    `${JSON.stringify({ ...server, ...(started === undefined ? {} : { started }) })}\n`,
+    `${JSON.stringify({
+      ...server,
+      ...(started === undefined ? {} : { started }),
+      ...(input.checkout === undefined ? {} : { checkout: input.checkout }),
+    })}\n`,
   )
 
   const deadline = Date.now() + (input.timeoutMs ?? SERVE_TIMEOUT_MS)
@@ -921,13 +935,15 @@ export async function stopPassPreview(
   const path = recordPath(copyRoot)
   if (!existsSync(path)) return { kind: 'not-running' }
   const record = readServerRecord(path)
+  const checkout =
+    typeof record?.checkout === 'string' ? { checkout: record.checkout } : {}
   const ours =
     record !== undefined &&
     isGroupAlive(record.pid) &&
     (await isRecordedLeader(record.pid, record.started, readers))
   if (!ours) {
     rmSync(path, { force: true })
-    return { kind: 'not-running' }
+    return { kind: 'not-running', ...checkout }
   }
   const { pid, port } = record
   if (!(await endGroup(pid))) {
@@ -939,7 +955,7 @@ export async function stopPassPreview(
     }
   }
   rmSync(path, { force: true })
-  return { kind: 'stopped', pid, port }
+  return { kind: 'stopped', pid, port, ...checkout }
 }
 
 /**

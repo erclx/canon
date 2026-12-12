@@ -707,7 +707,11 @@ describe('the pass preview', () => {
   /** Every group a start in this test returned, for the backstop to check. */
   const startedPids: number[] = []
 
-  async function start(serve: readonly string[], timeoutMs?: number) {
+  async function start(
+    serve: readonly string[],
+    timeoutMs?: number,
+    checkout?: string,
+  ) {
     mkdirSync(copyRoot, { recursive: true })
     const outcome = await startPassPreview({
       worktree,
@@ -717,6 +721,7 @@ describe('the pass preview', () => {
       basePort: base,
       worktreeOffset: 0,
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(checkout === undefined ? {} : { checkout }),
     })
     if (outcome.kind === 'started') startedPids.push(outcome.server.pid)
     return outcome
@@ -770,6 +775,51 @@ describe('the pass preview', () => {
 
   it('should read as not running on a stop with no server started', async () => {
     expect(await stopPassPreview(copyRoot)).toEqual({ kind: 'not-running' })
+  })
+
+  describe('from a pinned checkout', () => {
+    let checkout: string
+
+    beforeEach(() => {
+      checkout = realpathSync(mkdtempSync(join(tempDir, 'checkout-')))
+    })
+
+    it('should run the server from the checkout and record its path', async () => {
+      await start(stubServe(), undefined, checkout)
+
+      expect(readFileSync(join(copyRoot, 'served-from'), 'utf8')).toBe(checkout)
+      expect(
+        JSON.parse(
+          readFileSync(join(dirname(copyRoot), 'server.json'), 'utf8'),
+        ),
+      ).toMatchObject({ checkout })
+    })
+
+    it('should hand the recorded checkout back on stop', async () => {
+      const started = await start(stubServe(), undefined, checkout)
+      const pid = started.kind === 'started' ? started.server.pid : -1
+
+      const stopped = await stopPassPreview(copyRoot)
+
+      expect(stopped).toEqual({
+        kind: 'stopped',
+        pid,
+        port: passPort,
+        checkout,
+      })
+    })
+
+    it('should hand the checkout back when its server already died', async () => {
+      const started = await start(stubServe(), undefined, checkout)
+      if (started.kind === 'started') killGroup(started.server.pid)
+      while (started.kind === 'started' && isGroupAlive(started.server.pid)) {
+        await new Promise((done) => setTimeout(done, 50))
+      }
+
+      const stopped = await stopPassPreview(copyRoot)
+
+      expect(stopped).toEqual({ kind: 'not-running', checkout })
+    })
   })
 
   it('should fail as exited with the stderr tail when the serve command exits before answering', async () => {
