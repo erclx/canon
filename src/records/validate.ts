@@ -1221,10 +1221,8 @@ async function listRecords(dir: string, kind: RecordKind): Promise<string[]> {
 }
 
 /**
- * Narrows a listing to the one record a caller named, so a writing skill reads
- * its own record and not every old one. A plan or session map matches by its
- * stem alone, and a folder by its name or by the slug after its ordinal, the way
- * the intake verbs resolve one.
+ * Narrows a listing to the one record a caller named. A plan or session map
+ * matches by stem, and a folder by its name or the slug after its ordinal.
  */
 function narrow(
   names: readonly string[],
