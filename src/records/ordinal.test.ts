@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -101,19 +101,16 @@ describe('claimOrdinal', () => {
     expect(outcome).toMatchObject({ ok: true, ordinal: '01' })
   })
 
-  it('should not reclaim a lock too young to be abandoned', async () => {
-    // A fresh lock with no folder reads as a claim mid-flight, so the bounded spin ends in a refusal.
+  it('should step past a lock too young to be abandoned rather than reclaim it', async () => {
+    // A fresh lock with no folder reads as a claim mid-flight, so this claim takes the next number.
     mkdirSync(join(ROOT, '.canon', 'ordinal-locks', '01'), {
       recursive: true,
     })
 
     const outcome = await claimOrdinal(ROOT, 'intake', 'my-topic')
 
-    expect(outcome).toMatchObject({
-      ok: false,
-      reason: 'ordinal-contended',
-      lastOrdinal: '01',
-    })
+    expect(outcome).toMatchObject({ ok: true, ordinal: '02' })
+    expect(existsSync(join(ROOT, '.canon', 'ordinal-locks', '01'))).toBe(true)
   })
 
   it('should not read a lock backed by the other kind as stale', async () => {

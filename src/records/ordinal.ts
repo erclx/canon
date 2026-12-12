@@ -168,6 +168,7 @@ export type ClaimOutcome = Claimed | ClaimRefused
  * Computes the next ordinal and creates `.canon/<kind>/<nn>-<slug>/` in one act. The one
  * `mkdir` an `intake` and a `groundwork` claim share serializes them, and the leaf `mkdir`
  * runs with `recursive: false`, since a recursive one succeeds silently on an existing directory.
+ * A lost reservation moves the next attempt past it, since the winner's folder may not exist yet.
  */
 export async function claimOrdinal(
   root: string,
@@ -178,12 +179,17 @@ export async function claimOrdinal(
   await mkdir(parent, { recursive: true })
 
   let lastOrdinal = ''
+  let lost = 0
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const ordinal = pad((await highestOrdinal(root)) + 1)
+    const next = Math.max((await highestOrdinal(root)) + 1, lost + 1)
+    const ordinal = pad(next)
     lastOrdinal = ordinal
 
-    if (!(await reserve(root, ordinal))) continue
+    if (!(await reserve(root, ordinal))) {
+      lost = next
+      continue
+    }
 
     const name = `${ordinal}-${slug}`
     const dir = recordDir(root, kind, name)
