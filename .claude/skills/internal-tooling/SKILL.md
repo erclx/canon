@@ -53,7 +53,7 @@ When modifying a root CI workflow, hook, script, or config:
 When modifying `tooling/<stack>/configs/` or `tooling/<stack>/seeds/`:
 
 - Update `tooling/<stack>/reference.md` per `references/tooling-reference.md` if the intent or rationale changed. Typo fixes and dictionary terms do not count.
-- Validate headless through `canon tooling verify <stack>`, which reports pass or fail per phase
+- Validate headless through `bun src/cli.ts tooling verify <stack>`, which reports pass or fail per phase
 
 When adding deps or scripts to `manifest.toml`:
 
@@ -82,7 +82,7 @@ The check runs only where a stack keeps a `tooling/<stack>/manifest.toml`, so a 
 
 ## Verify command
 
-`canon tooling verify <stack>` is the end-to-end validator, run after any change to `tooling/<stack>/` or `src/tooling/`. It scaffolds fresh into `.canon/tmp/runs/verify-<stack>/`, syncs, runs `lint:fix`, `format`, `check`, `test:e2e`, and `screenshot`, asserts the screenshot artifacts, and reports a results matrix.
+`bun src/cli.ts tooling verify <stack>` is the end-to-end validator, run after any change to `tooling/<stack>/` or `src/tooling/`. It scaffolds fresh into `.canon/tmp/runs/verify-<stack>/`, syncs, runs `lint:fix`, `format`, `check`, `test:e2e`, and `screenshot`, asserts the screenshot artifacts, and reports a results matrix.
 
 - The `[scaffold] prepare` manifest field declares the post-scaffold step `canon tooling scaffold` runs on the starter, and verify scaffolds through that verb, so both run it
 - Use the step for integrations that can not ship as golden configs (astro's `bunx astro add react`) and for removals. `[verify] prepare` still reads as an alias.
@@ -121,7 +121,7 @@ Framework glue lives in `tooling/vite-react/configs/` or `tooling/astro/configs/
 
 ### Config traps
 
-Each costs a failed `canon tooling verify` run to relearn.
+Each costs a failed `bun src/cli.ts tooling verify` run to relearn.
 
 | Do not                                          | Why and what to do                                                                             |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -138,7 +138,7 @@ These hold the shipped behavior the `web` reference describes in place.
 - Force-replace `dev` and `preview` through `[scripts.override]`, since a plain `[scripts]` entry never replaces a key the scaffold wrote
 - Let astro, vite-react, and nextjs inherit `scripts/verify.json`, since the nearest stack's copy wins, and ship an adapter's own `verify.json` only when its phases differ
 - Keep what the card check reads owned by the stack shipping a card route, being the build the stage before it produced. The astro reference carries the route.
-- `canon tooling verify <stack>` is the only automated caller of `bun run screenshot`, and asserts PNG files land under `screenshots/`
+- `bun src/cli.ts tooling verify <stack>` is the only automated caller of `bun run screenshot`, and asserts PNG files land under `screenshots/`
 - Keep the seed's section folders, since that count is a recursive find with no depth limit and flattening the layout to protect it breaks the capture
 
 ## Reference

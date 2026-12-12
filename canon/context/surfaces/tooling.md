@@ -15,7 +15,7 @@ Owns the golden configs a project inherits, layered across a `base` to `web` to 
 
 Holds one stack: a `manifest.toml`, a `reference.md` with any `reference-<topic>.md` beside it, `configs/`, and `seeds/`. A stack that stands alone sets `extends = ""` and layers onto a root already carrying another. `shippedCommentCaps` fails a file in either past a comment cap, touched or not, since every synced target fails on it.
 
-- Adding a stack means copying the closest one from `canon tooling list`, filling its manifest and reference, adding configs and seeds, and running `canon tooling verify <name>`
+- Adding a stack means copying the closest one from `canon tooling list`, filling its manifest and reference, adding configs and seeds, and running `bun src/cli.ts tooling verify <name>`
 - A manifest block injects one thing. `[dependencies.dev]` and `[scripts]` add only what is missing, `[gitignore]` and `[gitattributes]` add a group, and `[scaffold] prepare` runs on the starter.
 - `runtime` is reserved and read by nothing. `scaffold` is read by `canon tooling verify`, `canon tooling scaffold`, `canon tooling list`, and `sandbox/tooling/upstream.ts`.
 - `python` extends `base` directly and runs on `uv`, so its starter writes no `package.json` and the stack's `scaffold/` overlay lands a minimal one
@@ -115,7 +115,7 @@ Holds the decline, customize, and lift transitions over `domains.tooling.disposi
 
 ### `src/tooling/verify-stack.ts`
 
-Runs `canon tooling verify <stack>` by scaffolding into `.canon/tmp/runs/verify-<stack>/` through `scaffoldStack`, committing into its own repository, syncing, then running `format` and `check` with `CI` set, plus `lint:fix`, `test:e2e`, and `screenshot` where the synced `package.json` declares them.
+Runs `canon tooling verify <stack>`, refused inside another checkout, by scaffolding into `.canon/tmp/runs/verify-<stack>/` through `scaffoldStack`, committing into its own repository, syncing, then running `format` and `check` with `CI` set, plus `lint:fix`, `test:e2e`, and `screenshot` where the synced `package.json` declares them.
 
 - A failed phase is recorded and the run continues, but a failed starter or step stops it, since the verb moved nothing. `--keep` preserves a green run.
 - The sync phase runs `bun <root>/src/cli.ts` from the checkout, never `canon` on PATH, and an add-on such as `cloudflare` syncs `base` first, as `canon init` would

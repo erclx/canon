@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { findRetiredStack, retiredStackMessage } from '@/cli/retired'
-import { checkoutMismatchWarning, PROJECT_ROOT } from '@/roots/project'
+import {
+  checkoutMismatchWarning,
+  findCheckoutMismatch,
+  PROJECT_ROOT,
+} from '@/roots/project'
 import {
   injectConfigs,
   injectGitignore,
@@ -386,9 +390,14 @@ export function register(program: Command): void {
         'An add-on stack, which extends nothing, syncs onto base first. A',
         'scaffold with no package.json after Sync fails.',
         '',
+        'Run from inside a different canon checkout, it refuses before any',
+        'phase and names `bun <checkout>/src/cli.ts tooling verify <stack>`,',
+        'since a pass would describe this install rather than that checkout.',
+        '',
         'Exit codes:',
         '  0  every phase passed',
-        '  1  a phase failed, or the stack cannot be verified',
+        '  1  a phase failed, the stack cannot be verified, or the caller',
+        '     stands in another checkout',
         '',
         'Examples:',
         '  canon tooling verify vite-react',
@@ -397,6 +406,15 @@ export function register(program: Command): void {
       ].join('\n'),
     )
     .action(async (stack: string, opts: VerifyOptions) => {
+      const mismatch = findCheckoutMismatch(process.cwd())
+      if (mismatch !== undefined) {
+        logError(
+          `Refusing to verify ${PROJECT_ROOT} from the checkout at ${mismatch}. Run \`bun ${mismatch}/src/cli.ts tooling verify ${stack}\` to verify that checkout.`,
+        )
+        process.exitCode = 1
+        return
+      }
+
       const outcome = await verifyStack({
         root: PROJECT_ROOT,
         stack,
