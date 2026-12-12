@@ -10,9 +10,8 @@ IFS= read -r -d '' -t 2 input
 }
 
 # Every Bash call reaches this line, so the command is read in one jq pass and
-# matched with a shell pattern before anything else costs a process.
-# A payload jq cannot parse would let a post through unscanned, so one naming
-# `gh api` reports as a non-blocking error rather than passing in silence.
+# matched with a shell pattern first. A payload naming `gh api` that jq cannot
+# parse reports as a non-blocking error rather than passing unscanned.
 if ! fields=$(printf '%s' "$input" | jq -r 'if .tool_name == "Bash" then [(.cwd // ""), (.tool_input.command // "")] | @json else empty end' 2>/dev/null); then
   case "$input" in
   *'gh api'*)
