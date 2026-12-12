@@ -87,7 +87,10 @@ The seed wires each script under `.claude/hooks/` to one event.
 | PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh`                     |
 | Stop        | `reply-check.sh`                                                                                      |
 
-`canon migrate session-defaults --write` wires every seeded hook whose script is present, and `canon sync --check --exit-code` fails while one is unwired. Delete a hook's script to opt out of it.
+`canon sync` keeps each script current and wires it, merging only the hook groups of `.claude/settings.json`, and `canon sync --check --exit-code` fails while one is missing, stale, or unwired. A script the project edited is held rather than overwritten.
+
+- Run `canon claude decline <path>` to opt out of a hook, since a deleted script comes back on the next sync
+- Run `canon claude customize <path>` to keep an edited copy through every sync
 
 ### The reply check
 
@@ -95,8 +98,8 @@ The seed wires each script under `.claude/hooks/` to one event.
 
 - A write under a linked worktree must appear by its absolute path, and any other by its basename
 - A turn with no write, link, or 8-hex token exits before `canon` starts
-- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which a target seeded earlier keeps, since sync never removes a seed
-- `canon sync --check` names each retired script still wired under `hooks.retired`, with its hand removal
+- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which `canon sync` deletes with their settings entries once history proves a target's copy untouched
+- `canon sync --check` names each retired script still wired under `hooks.retired`, and an edited one stays with its hand removal
 
 ### The UI pass entries
 
