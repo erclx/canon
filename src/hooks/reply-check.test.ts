@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execa } from 'execa'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -311,5 +312,74 @@ describe('readTurnLines', () => {
 
   it('should return undefined for a file that does not exist', () => {
     expect(readTurnLines(join(dir, 'nowhere.jsonl'), 'p1')).toBeUndefined()
+  })
+})
+
+describe('canon hooks reply-check', () => {
+  const CLI = join(import.meta.dirname, '../cli.ts')
+  let dir: string
+
+  beforeAll(() => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'reply-check-cli-')))
+    writeFileSync(
+      join(dir, 'turn.jsonl'),
+      `${[promptLine('p1'), writeLine(join(dir, 'written.ts'))].join('\n')}\n`,
+    )
+  })
+
+  afterAll(() => {
+    rmSync(dir, { force: true, recursive: true })
+  })
+
+  const stop = (reply: string, fields: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      cwd: dir,
+      hook_event_name: 'Stop',
+      last_assistant_message: reply,
+      prompt_id: 'p1',
+      stop_hook_active: false,
+      transcript_path: join(dir, 'turn.jsonl'),
+      ...fields,
+    })
+
+  const verb = (input: string) =>
+    execa('bun', [CLI, 'hooks', 'reply-check', '--json', '--root', dir], {
+      cwd: dir,
+      input,
+      reject: false,
+    })
+
+  it('should flag an unnamed write from the turn and a missing link in one record', async () => {
+    const result = await verb(stop('See [it](gone.md).'))
+
+    const record = JSON.parse(result.stdout)
+    expect(record.ok).toBe(false)
+    expect(
+      record.findings.map((finding: { kind: string }) => finding.kind),
+    ).toEqual(['unnamed-write', 'missing-link'])
+    expect(result.stderr).toContain(join(dir, 'written.ts'))
+    expect(result.exitCode).toBe(1)
+  })
+
+  it('should pass a reply naming the write and linking nothing missing', async () => {
+    const result = await verb(stop('Wrote written.ts.'))
+
+    expect(JSON.parse(result.stdout)).toEqual({ ok: true, findings: [] })
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('should pass the continuation without checking', async () => {
+    const result = await verb(stop('Done.', { stop_hook_active: true }))
+
+    expect(JSON.parse(result.stdout)).toEqual({ ok: true, findings: [] })
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('should refuse a payload that is not a JSON object', async () => {
+    const result = await verb('not json')
+
+    expect(JSON.parse(result.stdout).reason).toBe('unparsed')
+    expect(result.stderr).toContain('not a JSON object')
+    expect(result.exitCode).toBe(1)
   })
 })
