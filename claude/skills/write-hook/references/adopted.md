@@ -24,6 +24,7 @@ The same reference bounds what a hook can enforce and how its text is read.
 
 - A timed-out `PreToolUse` hook does not block unless it sets `onFailure: "block"`, so a stalled hook is no gate. Adopted as the permission-system bullet.
 - Text framed as out-of-band system commands can trigger prompt-injection defenses, so it asks for factual statements. Adopted as the injected-text group.
+- A `command` hook runs for 600 seconds by default, and 30 on `UserPromptSubmit`. Adopted as the timeout bullet.
 - The `if` field takes permission rule syntax and is best-effort, deferring an allow or deny to the permission system. Adopted as the spawn-skipping group.
 
 ## Adopted for shell practice

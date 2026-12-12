@@ -42,6 +42,7 @@ On exit 0 the harness parses stdout as JSON when it is one object, and as plain 
 - Read the payload with a bounded read, such as `IFS= read -r -d '' -t 2 input`, never `cat`, which hangs the hook when no payload arrives.
 - Treat a read that times out as an unread payload, and exit on it the way a failed parse exits.
 - Keep a `SessionStart` hook fast, since the session waits on every synchronous one before it starts.
+- Set a `timeout` on a hook that can stall, since a command hook otherwise runs for 600 seconds, or 30 on `UserPromptSubmit`.
 
 ## State facts in injected text
 
