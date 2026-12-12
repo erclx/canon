@@ -1003,6 +1003,114 @@ describe('closeOutcomes', () => {
     expect(outcome).toMatchObject({ ok: false, reason: 'out-of-range' })
   })
 
+  it('should add an outcome with no pending branch', async () => {
+    const stem = await seedTask({ outcomes: ['- [x] Outcome: one'] })
+
+    const outcome = await closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem },
+      [],
+      'feat/slice',
+      [],
+      undefined,
+      ['Outcome: two'],
+    )
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      added: ['Outcome: two'],
+      alreadyPresent: [],
+      pending: [],
+    })
+    await expect(readTask(stem)).resolves.toContain(
+      '- [x] Outcome: one\n- [ ] Outcome: two\n',
+    )
+  })
+
+  it('should read close positions before the append in one call', async () => {
+    const stem = await seedTask({
+      outcomes: ['- [ ] Outcome: one', '- [ ] Outcome: two'],
+    })
+
+    const outcome = await closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem },
+      [2],
+      undefined,
+      [],
+      undefined,
+      ['Outcome: three'],
+    )
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      closed: ['Outcome: two'],
+      added: ['Outcome: three'],
+    })
+    await expect(readTask(stem)).resolves.toContain(
+      '- [ ] Outcome: one\n- [x] Outcome: two\n- [ ] Outcome: three\n',
+    )
+  })
+
+  it('should refuse a close naming the position an add in the same call writes', async () => {
+    const stem = await seedTask({ outcomes: ['- [ ] Outcome: one'] })
+    const before = await readTask(stem)
+
+    const outcome = await closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem },
+      [2],
+      undefined,
+      [],
+      undefined,
+      ['Outcome: two'],
+    )
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'out-of-range' })
+    await expect(readTask(stem)).resolves.toBe(before)
+  })
+
+  it('should leave the file untouched when every add is present', async () => {
+    const stem = await seedTask({ outcomes: ['- [ ] Outcome: one'] })
+    const before = await readTask(stem)
+
+    const outcome = await closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem },
+      [],
+      undefined,
+      [],
+      undefined,
+      ['Outcome: one'],
+    )
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      added: [],
+      alreadyPresent: ['Outcome: one'],
+    })
+    await expect(readTask(stem)).resolves.toBe(before)
+  })
+
+  it('should refuse an add on a task with no Outcomes section', async () => {
+    const dir = tasksDir(ROOT)
+    mkdirSync(dir, { recursive: true })
+    await writeFile(join(dir, 'index.md'), INDEX_SEED)
+    await writeFile(join(dir, 'v28.1-bare.md'), '# v28.1: A task\n')
+
+    const outcome = await closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem: 'v28.1-bare' },
+      [],
+      undefined,
+      [],
+      undefined,
+      ['Outcome: one'],
+    )
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-outcomes' })
+  })
+
   it('should write a cut the archive counts as cut rather than closed', async () => {
     const stem = await seedTask({
       outcomes: ['- [ ] Outcome: one', '- [ ] Outcome: two'],

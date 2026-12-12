@@ -116,6 +116,9 @@ export interface OutcomesClosed {
   readonly alreadyClosed: readonly string[]
   readonly cut: readonly string[]
   readonly alreadyCut: readonly string[]
+  readonly added: readonly string[]
+  /** Added bodies already open in `## Outcomes`, which no write repeats. */
+  readonly alreadyPresent: readonly string[]
   /** Branches on the `Pending branch:` line after this write. */
   readonly pending: readonly string[]
 }
@@ -874,6 +877,8 @@ export async function recordSession(
  * Marks the named outcomes `[x]`, and strikes the `cuts` with their reason, in
  * place. A `branch` ticking a new box goes on the `Pending branch:` line so an
  * earlier slice's merge cannot archive the task first, and a cut alone writes none.
+ * The `additions` append after the closes read their positions, so a close never
+ * names a line the same call adds.
  */
 export async function closeOutcomes(
   root: string,
@@ -882,6 +887,7 @@ export async function closeOutcomes(
   branch?: string,
   branchPulls: readonly number[] = [],
   cuts: OutcomeCuts = { positions: [], reason: '' },
+  additions: readonly string[] = [],
 ): Promise<CloseOutcome> {
   const opened = await openTask(root, selector)
   if ('ok' in opened) return opened
@@ -893,8 +899,17 @@ export async function closeOutcomes(
     cuts.positions,
     cuts.reason,
   )
+  const appended = appendOutcomeLines(result.text, additions)
+  const naming = positions.length > 0 || cuts.positions.length > 0
 
-  if (result.total === 0) {
+  if (additions.length > 0 && !appended.section) {
+    return refuse(
+      'no-outcomes',
+      `${stem} carries no ## Outcomes section to add to.`,
+    )
+  }
+
+  if (result.total === 0 && (naming || additions.length === 0)) {
     return refuse('no-outcomes', `${stem} carries no outcomes to close.`)
   }
 
@@ -918,16 +933,20 @@ export async function closeOutcomes(
     )
   }
 
-  const recorded = readPullRequest(result.text).some((number) =>
+  const recorded = readPullRequest(appended.text).some((number) =>
     branchPulls.includes(number),
   )
 
   const text =
     result.closed.length > 0 && branch && !recorded
-      ? writePendingBranch(result.text, branch).text
-      : result.text
+      ? writePendingBranch(appended.text, branch).text
+      : appended.text
 
-  if (result.closed.length > 0 || result.cut.length > 0) {
+  if (
+    result.closed.length > 0 ||
+    result.cut.length > 0 ||
+    appended.added.length > 0
+  ) {
     await writeFile(path, text)
   }
 
@@ -939,6 +958,8 @@ export async function closeOutcomes(
     alreadyClosed: result.alreadyClosed,
     cut: result.cut,
     alreadyCut: result.alreadyCut,
+    added: appended.added,
+    alreadyPresent: appended.alreadyPresent,
     pending: readPendingBranches(text),
   }
 }
