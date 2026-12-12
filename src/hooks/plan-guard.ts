@@ -12,10 +12,8 @@ import {
 } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-// A new plan passes only on an unspent `canon:plan-change` invocation or an
-// `auto-ship` naming its path, since a heredoc loads no path-scoped rule. The
-// log and marker formats are shared with the standalone bash copy a target
-// seeded before this verb keeps, so neither may change shape.
+// A target seeded before this verb keeps the standalone bash copy, which reads
+// and writes the same decision log and marker, so neither may change shape.
 
 /** One transcript line holding a needle, numbered from 1 as `grep -n` does. */
 export interface TranscriptLine {
@@ -105,14 +103,15 @@ export const readTranscriptLines: ReadTranscript = (path, needles) => {
   return { lines, matching }
 }
 
-// The scanner prints only the words a write lands on, after `>` or `>>`, as a
-// `tee` argument, or as a `cp` target, so a command merely naming a plan
-// passes. A scanner, not a parser: a path built in a variable or by `printf`
-// passes unseen. It ports the bash copy's `awk` program case for case.
+// A scanner, not a parser, ported case for case from the bash copy's `awk`
+// program: a path built in a variable or by `printf` passes unseen.
 const WRAPPERS = /^(sudo|env|command|exec|time|nice|xargs)$/
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 
-/** The words a shell command writes to, in the order the scanner meets them. */
+/**
+ * The words a command writes to, after a redirect, as a `tee` argument, or as
+ * a `cp` target, so a command merely naming a plan passes.
+ */
 export function writeTargets(command: string): string[] {
   const s = command.replace(/\n+$/, '')
   const out: string[] = []
@@ -433,8 +432,7 @@ function readInvocations(read: TranscriptRead): Invocations {
         if (skillCall(item, PLAN_SKILL)) latest = n
         else if (skillCall(item, SHIP_SKILL)) {
           const args = isObject(item.input) ? item.input.args : undefined
-          // The bash copy matched line by line, so only the first line of
-          // a launch's arguments carries the `A` mark it matched on.
+          // The bash copy matched launches line by line, so only the first counts.
           launches.push(
             (args === undefined ? '' : stringOf(args)).split('\n')[0] ?? '',
           )
@@ -522,6 +520,8 @@ const digits = (value: string): string => value.replace(/[^0-9]/g, '')
 
 const stamp = (now: Date): string => now.toISOString().replace(/\.\d{3}Z$/, 'Z')
 
+// The marker holds the spent invocation's line and the plan it licensed, so a
+// retry or the `cp` after a worktree `Write` passes on the same plan.
 class Ledger {
   readonly dir: string
   readonly marker: string
@@ -536,8 +536,6 @@ class Ledger {
   ) {
     this.dir = join(root, '.canon/tmp/hooks/plan-guard')
     this.marker = join(this.dir, key)
-    // The marker holds the spent invocation's line and the plan it licensed,
-    // so a retry or the `cp` after a worktree `Write` passes on the same plan.
     try {
       if (!statSync(this.marker).isFile()) return
       const first = readFileSync(this.marker, 'utf8').split('\n')[0] ?? ''
@@ -628,6 +626,10 @@ function judgeAmendment(
 
 const RETRY_MS = 1000
 
+/**
+ * A refusal waits and reads once more, since a write sent right after an
+ * invocation can reach the guard before the transcript holds it.
+ */
 async function judgeNewPlan(
   ledger: Ledger,
   first: TranscriptRead,
@@ -646,9 +648,7 @@ async function judgeNewPlan(
     return PASS
   }
 
-  // Refusals have come on a write sent right after an invocation a later
-  // replay found, which fits a transcript not yet holding it, so a refusal
-  // reads once more after a wait well inside the hook timeout.
+  // A transcript may not yet hold a fresh invocation, so a refusal reads again.
   await deps.wait(RETRY_MS)
   found = readInvocations(deps.readTranscript(transcript, NEEDLES) ?? empty)
   judged += ` retry_latest=${found.latest ?? '-'} retry_lines=${found.lines}`
@@ -691,8 +691,6 @@ export async function judgePlanWrite(
   const paths = new Paths(deps.root, deps.cwd)
   const target = paths.classify(targets)
   if (!target) return PASS
-  // Without a session id or a readable transcript there is nothing to read
-  // the invocation from, and blocking on that would stop every plan.
   if (fields.session === '' || fields.transcript === '') return PASS
   const first = deps.readTranscript(fields.transcript, NEEDLES)
   if (first === undefined) return PASS

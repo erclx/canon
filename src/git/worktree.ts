@@ -22,9 +22,8 @@ export async function currentWorktreeRoot(
 
 /**
  * Resolves the root every shared-scratch folder lives under, the first entry of
- * `git worktree list`. The file-editing tools refuse a main-root path from a
- * linked worktree, so a verb resolves it in-process. The directory is an
- * argument so a hook resolves the session's checkout rather than its own.
+ * `git worktree list` read from `cwd`. The file-editing tools refuse a main-root
+ * path from a linked worktree, so a verb resolves it in-process.
  */
 export async function mainWorktreeRoot(
   cwd: string = process.cwd(),
