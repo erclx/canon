@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -26,7 +27,7 @@ const listRuns = (): string[] => (existsSync(RUNS) ? readdirSync(RUNS) : [])
 let decoy: string
 
 beforeEach(() => {
-  decoy = mkdtempSync(join(tmpdir(), 'tooling-verify-decoy-'))
+  decoy = realpathSync(mkdtempSync(join(tmpdir(), 'tooling-verify-decoy-')))
   writeFileSync(
     join(decoy, 'package.json'),
     JSON.stringify({ name: '@erclx/canon' }),
