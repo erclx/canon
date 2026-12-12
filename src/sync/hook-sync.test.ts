@@ -10,8 +10,22 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyHookSync, planHookSync } from '@/sync/hook-sync'
-import type { SeedReportEntry, SeedsReport } from '@/sync/seeds-report'
+import {
+  applyHookWrites,
+  planHookSync,
+  readHookSync,
+} from '@/sync/hook-sync'
+import {
+  gitBlobHash,
+  serializeHistory,
+  SHIPPED_HISTORY_PATH,
+} from '@/sync/history'
+import {
+  buildSeedsReport,
+  type SeedReportEntry,
+  type SeedsReport,
+} from '@/sync/seeds-report'
+import { writeDispositions } from '@/sync/stamp'
 
 const HOOK = '.claude/hooks/plan-guard.sh'
 
@@ -91,7 +105,7 @@ describe('planHookSync', () => {
   })
 })
 
-describe('applyHookSync', () => {
+describe('applyHookWrites', () => {
   let toolkit: string
   let target: string
 
@@ -113,7 +127,7 @@ describe('applyHookSync', () => {
   })
 
   it('should write an added hook with the executable bit', async () => {
-    await applyHookSync(toolkit, target, [{ action: 'add', rel: HOOK }])
+    await applyHookWrites(toolkit, target, [{ action: 'add', rel: HOOK }])
 
     const path = join(target, HOOK)
     expect(readFileSync(path, 'utf8')).toBe('new body\n')
@@ -123,7 +137,7 @@ describe('applyHookSync', () => {
   it('should replace an updated hook with the shipped copy', async () => {
     write(target, HOOK, 'old body\n')
 
-    await applyHookSync(toolkit, target, [{ action: 'update', rel: HOOK }])
+    await applyHookWrites(toolkit, target, [{ action: 'update', rel: HOOK }])
 
     expect(readFileSync(join(target, HOOK), 'utf8')).toBe('new body\n')
   })
@@ -132,8 +146,116 @@ describe('applyHookSync', () => {
     const retired = '.claude/hooks/old.sh'
     write(target, retired, 'old body\n')
 
-    await applyHookSync(toolkit, target, [{ action: 'delete', rel: retired }])
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: retired }])
 
     expect(existsSync(join(target, retired))).toBe(false)
+  })
+})
+
+describe('readHookSync', () => {
+  const SEEDS = join('tooling', 'claude', 'seeds', '.claude')
+  const run = (script: string) => ({
+    type: 'command',
+    command: `"$CLAUDE_PROJECT_DIR"/.claude/hooks/${script}`,
+  })
+  let toolkit: string
+  let target: string
+
+  function write(root: string, rel: string, content: string): void {
+    const path = join(root, rel)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content)
+  }
+
+  /** A toolkit shipping `new.sh` under Stop, whose history once shipped `old.sh`. */
+  beforeEach(() => {
+    toolkit = mkdtempSync(join(tmpdir(), 'canon-hook-read-toolkit-'))
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-read-target-'))
+    write(toolkit, join(SEEDS, 'hooks', 'new.sh'), 'new body\n')
+    write(
+      toolkit,
+      join(SEEDS, 'settings.json'),
+      JSON.stringify({ hooks: { Stop: [{ hooks: [run('new.sh')] }] } }),
+    )
+    const old = `${SEEDS}/hooks/old.sh`.split('\\').join('/')
+    write(
+      toolkit,
+      SHIPPED_HISTORY_PATH,
+      serializeHistory(
+        new Map([
+          [old, new Map([[gitBlobHash(Buffer.from('old body\n')), 'c0ffee']])],
+        ]),
+      ),
+    )
+    write(target, '.claude/hooks/old.sh', 'old body\n')
+  })
+
+  afterEach(() => {
+    rmSync(toolkit, { recursive: true, force: true })
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  async function read() {
+    return readHookSync(
+      toolkit,
+      target,
+      buildSeedsReport(toolkit, target, ['old.sh']),
+    )
+  }
+
+  it('should swap a retired hook for its successor and leave other keys as written', async () => {
+    const before = [
+      '{',
+      '  "env": { "FOO": "1" },',
+      '  "hooks": {',
+      '    "Stop": [{ "hooks": [{ "command": ".claude/hooks/old.sh" }] }]',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    write(target, '.claude/settings.json', before)
+
+    const sync = await read()
+
+    expect(sync.writes).toEqual([
+      { action: 'add', rel: '.claude/hooks/new.sh' },
+      { action: 'delete', rel: '.claude/hooks/old.sh' },
+    ])
+    expect(sync.settings.state).toBe('read')
+    const text = sync.settings.state === 'read' ? sync.settings.text : ''
+    expect(text.startsWith('{\n  "env": { "FOO": "1" },\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual({
+      env: { FOO: '1' },
+      hooks: { Stop: [{ hooks: [run('new.sh')] }] },
+    })
+  })
+
+  it('should neither write nor wire a declined hook, and leave its hand wiring alone', async () => {
+    const before = JSON.stringify(
+      { hooks: { Stop: [{ hooks: [run('new.sh')] }] } },
+      null,
+      2,
+    )
+    write(target, '.claude/settings.json', before)
+    rmSync(join(target, '.claude/hooks/old.sh'))
+    await writeDispositions(
+      target,
+      { domain: 'claude', toolkitRoot: '/nowhere' },
+      { '.claude/hooks/new.sh': { disposition: 'declined' } },
+      new Date('2026-12-12T00:00:00.000Z'),
+    )
+
+    const sync = await read()
+
+    expect(sync.writes).toEqual([])
+    expect(sync.settings).toMatchObject({ state: 'read', changed: false })
+  })
+
+  it('should report a settings file it cannot read rather than write over it', async () => {
+    write(target, '.claude/settings.json', '{ not json')
+
+    const sync = await read()
+
+    expect(sync.settings.state).toBe('unreadable')
   })
 })
