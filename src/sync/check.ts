@@ -158,16 +158,16 @@ const UNMEASURED_TOOLING: ToolingReport = {
 }
 
 /**
- * Seeded hooks the target holds the script for and its `settings.json` never runs, read from
- * `settings.json` alone since `settings.local.json` is gitignored. `unreadable` counts as drift,
- * and a deleted script never reaches `unwired`, which is the opt-out.
+ * Seeded hooks the target holds and its `settings.json` never runs, read from `settings.json` alone
+ * since `settings.local.json` is gitignored. `unreadable` counts as drift, and a hook the project
+ * declined never reaches `unwired`, since `canon claude decline` is the opt-out.
  */
 export interface HooksReport {
   readonly state: 'read' | 'absent' | 'unreadable' | 'skipped'
   readonly unwired: readonly UnwiredHook[]
   /**
-   * Retired seed scripts `settings.json` still runs, present only when it names one. A seed belongs
-   * to the project, so sync never removes one, and this is how a target learns to.
+   * Retired seed scripts `settings.json` still runs, present only when it names one. Sync deletes an
+   * attributed one with its entries, and an edited one stays for the hand removal named here.
    */
   readonly retired?: readonly RetiredHook[]
   /**
