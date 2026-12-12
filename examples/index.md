@@ -18,7 +18,7 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 
 - [Task](planning/v03.2-surge-alerts.md): the surge alert task with its origins, outcomes, and findings. Read against `claude/skills/task-create/references/tasks.md` at `0db8af53`.
 - [Board](planning/priority.md): Tidewell's board with the surge alert task in flight beside the rows waiting on it. Read against `claude/skills/task-create/references/board.md` at `76b08a23`.
-- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `f438c74e`.
+- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `8014508b`.
 
 ## Shipping
 
