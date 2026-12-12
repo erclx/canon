@@ -46,6 +46,14 @@ Branch on `reason` rather than on the exit code.
 - `no-config` means the project declares no preview writes, so drive as usual. The check below still runs.
 - `no-worktree` means no local worktree holds the branch. Drive, and say in the comment that the worktree check did not run.
 
+### A worktree off the head
+
+On the local rung, read `atHead` before the browser opens. The local server serves whatever the worktree holds, so a worktree ahead of or behind the pushed head would post readings no head carries.
+
+- `atHead: false` stops a local-rung pass with nothing posted. Run the stop below, then name `worktreeHead` and `pullHead` to the dispatcher.
+- A hosted rung or a launch-named address drives on `atHead: false`, since neither reads the worktree
+- A record with no `atHead`, from a binary predating it or a run with no number, drives as before
+
 ### Refusals that stop the pass
 
 Any other refusal stops the pass with nothing posted, naming the `reason` and `message` for the dispatcher, since a broken `[preview]` table would send the drives into the real folders.
@@ -87,3 +95,10 @@ canon pr drive-copy <number> --check --json
 - `changed` stops the pass. Step 7 posts it open with every path in `paths` named, and Step 8 ticks nothing, since the boxes ran against a tree the drives rewrote.
 - Leave each changed path as it stands. The worktree is the worker's, so the pass reports a change and never reverts it.
 - A refusal, `no-worktree` and `no-baseline` among them, means the check did not run. Say so in the comment rather than reading it as clean.
+
+### A moved head
+
+`head-moved` means the worktree's commit moved since the baseline, by a commit or an amend, even when its status reads clean.
+
+- On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from`, `to`, and any `paths` to the dispatcher, leaving each path as it stands.
+- On a hosted rung or a launch-named address it continues, since neither read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
