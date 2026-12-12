@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.150.0](https://github.com/erclx/canon/compare/v5.149.0...v5.150.0) (2026-12-12)
+
+
+### Features
+
+* **hooks:** retire index-reminder and trim the seeded hooks ([#3772](https://github.com/erclx/canon/issues/3772)) ([bdf51f5](https://github.com/erclx/canon/commit/bdf51f50d506acbfb3d6573818f69769fa90f9e6))
+* **sync:** write the seeded hooks in canon sync ([#3773](https://github.com/erclx/canon/issues/3773)) ([c218f02](https://github.com/erclx/canon/commit/c218f02262416e7368ec0acfd1836334571544d4))
+
+
+### Bug Fixes
+
+* **records:** move a losing ordinal claim past the number it lost ([#3771](https://github.com/erclx/canon/issues/3771)) ([48cd8bd](https://github.com/erclx/canon/commit/48cd8bdc1f62eb28d58b10b7f75e840dce9add6d))
+* **upgrade:** install the version npm serves rather than latest ([#3775](https://github.com/erclx/canon/issues/3775)) ([ae288b9](https://github.com/erclx/canon/commit/ae288b9c1fc2e008bfb7f0cf9e1ad82efec7df7b))
+
 ## [5.149.0](https://github.com/erclx/canon/compare/v5.148.0...v5.149.0) (2026-12-12)
 
 
