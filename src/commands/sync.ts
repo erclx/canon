@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import type { Command } from 'commander'
 import { retiredStackMessage } from '@/cli/retired'
 import { cliPath, cliRun } from '@/cli/run'
@@ -12,6 +12,7 @@ import {
   uncoveredDomains,
 } from '@/sync/check'
 import { createGitRunner, createPullRequestOpener, hasGh } from '@/sync/git'
+import type { HookWrite } from '@/sync/hook-sync'
 import {
   detectDomains,
   installedDomains,
@@ -62,7 +63,8 @@ export function register(program: Command): void {
         'Runs `canon gov sync` and `canon claude sync` on each domain',
         'installed, so each carries its own replace behavior: governance',
         'replaces an edited rule and deletes a retired one, and claude writes',
-        '.gitignore alone.',
+        '.gitignore and the seeded hooks, holding a hook the project edited',
+        'and merging only the hook groups of .claude/settings.json.',
         'Tooling is not synced. Refuses a dirty working tree.',
         '',
         'Exit codes:',
@@ -309,8 +311,11 @@ export function toolingNextStep(tooling: ToolingReport): string | undefined {
  * that decides what needs a hand merge.
  */
 function renderSeeds(report: CheckReport): void {
+  // A hook prints under `hooks`, since the sync writes it rather than leaving it to a hand merge.
   const notable = report.seeds.entries.filter(
-    (entry) => entry.state !== 'matching',
+    (entry) =>
+      entry.state !== 'matching' &&
+      !entry.rel.split(sep).join('/').startsWith('.claude/hooks/'),
   )
 
   if (notable.length === 0) return
@@ -330,24 +335,55 @@ function renderSeeds(report: CheckReport): void {
 }
 
 /**
- * Hooks print only when something is unwired, retired, or unreadable, and name
- * what closes each. Unwired and unreadable count toward `--exit-code`, and a
- * retired one names its hand removal, since no command removes it.
+ * Hooks print only when a script would be written or is held, or something is unwired, retired,
+ * or unreadable, and name what closes each. A write, unwired, and unreadable count toward
+ * `--exit-code`. A retired entry whose script the sync deletes goes with it, and any other names
+ * its hand removal.
  */
 function renderHooks(report: CheckReport): void {
   const { hooks } = report
-  if (hooks.state === 'unreadable') {
-    logStep('hooks')
-    logWarn(`settings.json could not be read: ${hooks.reason}`)
-    logInfo('Fix the file, then run `canon migrate session-defaults --write`.')
+  const writes = hooks.writes ?? []
+  const held = hooks.held ?? []
+  const retired = hooks.retired ?? []
+  if (
+    hooks.state !== 'unreadable' &&
+    writes.length + held.length + hooks.unwired.length + retired.length === 0
+  ) {
     return
   }
-  const retired = hooks.retired ?? []
-  if (hooks.unwired.length === 0 && retired.length === 0) return
 
   logStep('hooks')
+  for (const write of writes) {
+    logWarn(`${write.rel} (${HOOK_WRITE_STATE[write.action]})`)
+  }
+  for (const entry of held) {
+    logWarn(`${entry.rel} (${entry.state}, held)`)
+  }
+  if (writes.length > 0) {
+    logInfo('Run `canon sync` to write these.')
+  }
+  if (held.length > 0) {
+    logInfo(
+      'A held hook is one the project edited. Merge it by hand against the toolkit copy, or run `canon claude customize <path>` to keep it.',
+    )
+  }
+  if (hooks.state === 'unreadable') {
+    logWarn(`settings.json could not be read: ${hooks.reason}`)
+    logInfo('Fix the file, then run `canon sync`.')
+    return
+  }
+
+  const deleted = new Set(
+    writes
+      .filter((write) => write.action === 'delete')
+      .map((write) => basename(write.rel)),
+  )
   for (const entry of retired) {
-    logWarn(`${entry.script} (${entry.event}, retired). ${entry.removal}`)
+    logWarn(
+      deleted.has(entry.script)
+        ? `${entry.script} (${entry.event}, retired). \`canon sync\` removes this entry with the script.`
+        : `${entry.script} (${entry.event}, retired). ${entry.removal}`,
+    )
   }
   if (hooks.unwired.length === 0) return
   for (const entry of hooks.unwired) {
@@ -357,8 +393,14 @@ function renderHooks(report: CheckReport): void {
   logInfo(
     hooks.state === 'absent'
       ? 'No settings.json runs these. Run `canon claude init` to seed it.'
-      : 'Run `canon migrate session-defaults --write` to wire them, or delete a script to opt out of it.',
+      : 'Run `canon sync` to wire them, or `canon claude decline <path>` to opt out of one.',
   )
+}
+
+const HOOK_WRITE_STATE: Record<HookWrite['action'], string> = {
+  add: 'missing, sync adds it',
+  update: 'stale, sync replaces it',
+  delete: 'retired, sync deletes it',
 }
 
 /**
