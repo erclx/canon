@@ -12,6 +12,7 @@ Each rule states the principle. Where a number appears, it is the case measured 
 ## Contents
 
 - [The route](#the-route)
+- [A desktop window](#a-desktop-window)
 - [The script](#the-script)
 - [The page](#the-page)
 - [The server](#the-server)
@@ -27,6 +28,15 @@ A beat driven from outside the page, such as a drag between two windows or an in
 - Drive the beat from a Playwright script that records the page and writes a log in the shape of a take's `log.json`
 - Build its camera track from that log with `canon take camera <log> --out <file>`, so the composition applies it like any other take
 - Tell the operator which beats ran this way, since their clips carry the harness's resolution rather than the stepper's
+
+## A desktop window
+
+An app built on Chromium, such as an Electron build, films through `canon take window <binary> <plan>` rather than a harness. Read `canon take window --help` for the launch it makes.
+
+- Name the executable itself, and on macOS the one inside the bundle under `Contents/MacOS`
+- Expect each beat to launch the app fresh with its own user data and home folders, so the operator's own state for the app is never read or written
+- Film every beat by screencast, at the window's size of at most 1920x1080. A beat naming `step` refuses as `stepped-window`, so refuse a 4K ask on a desktop target before drafting it.
+- Reach a state the app's first load sets through setup steps, since a network pattern catches only requests made after the attach
 
 ## The script
 
@@ -125,6 +135,7 @@ The route comes from the verb's help, and the script, server, and step rules fro
 | Rule                           | Source                                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | The route                      | `canon take --help` and `canon take camera --help`, whose log shape a harness writes                   |
+| A desktop window               | `canon take window --help`, whose launch and route the bullets restate                                 |
 | Agent calls and typing clock   | Frameboard's launch film, whose harness froze on a synchronous call and stalled on `pressSequentially` |
 | Restore, readiness, and helper | Frameboard's launch film, refilmed for a stray change notice, a missing control, and a crashed helper  |
 | Targets and re-checked steps   | Frameboard's launch film, whose recorded steps broke when a token list changed between versions        |
