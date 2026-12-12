@@ -19,10 +19,8 @@ import {
 } from '@/take/window'
 
 /**
- * Covers the launch a window take makes before any frame: the flags and the
- * isolated folders, the port the app writes, and the cleanup when the attach
- * fails. The fake binaries are shell scripts standing in for an app, so no
- * case needs Electron or a browser.
+ * Covers the launch a window take makes before any frame, against a shell
+ * fixture standing in for the app, so no case needs Electron or a browser.
  */
 
 const VIEWPORT = { width: 800, height: 600 }
@@ -37,24 +35,18 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Writes an executable script whose body runs after it records its pid. */
-function fakeApp(body: string): { binary: string; pidFile: string } {
-  const binary = join(dir, 'app.sh')
+const APP = new URL('./fixtures/window-app.sh', import.meta.url).pathname
+
+/** The fixture app acting as `mode` names, with the file its pid lands in. */
+function fakeApp(mode: 'refused-port' | 'silent' | 'exit'): {
+  env: NodeJS.ProcessEnv
+  pidFile: string
+} {
   const pidFile = join(dir, 'pid')
-  writeFileSync(
-    binary,
-    [
-      '#!/bin/sh',
-      `echo $$ > '${pidFile}'`,
-      'for arg in "$@"; do',
-      '  case "$arg" in --user-data-dir=*) data="${arg#--user-data-dir=}" ;; esac',
-      'done',
-      body,
-      '',
-    ].join('\n'),
-  )
-  chmodSync(binary, 0o755)
-  return { binary, pidFile }
+  return {
+    env: { ...process.env, PID_FILE: pidFile, WINDOW_APP_MODE: mode },
+    pidFile,
+  }
 }
 
 function isAlive(pid: number): boolean {
@@ -139,9 +131,7 @@ describe('readDevToolsPort', () => {
 
 describe('binaryProblem', () => {
   it('should pass an executable file', () => {
-    const { binary } = fakeApp('exit 0')
-
-    expect(binaryProblem(binary)).toBeUndefined()
+    expect(binaryProblem(APP)).toBeUndefined()
   })
 
   it('should name a path holding nothing', () => {
@@ -166,29 +156,27 @@ describe('binaryProblem', () => {
 
 describe('openWindow', () => {
   it('should end the app and remove its folder when the attach is refused', async () => {
-    // Port 9 is discard, which nothing on a test machine listens on.
-    const { binary, pidFile } = fakeApp(
-      'mkdir -p "$data" && printf "9\\n/devtools/browser/x\\n" > "$data/DevToolsActivePort"\nexec sleep 60',
-    )
+    const { env, pidFile } = fakeApp('refused-port')
     const parent = join(dir, 'scratch')
     mkdirSync(parent)
 
-    const opening = openWindow({ binary, viewport: VIEWPORT, parent })
+    const opening = openWindow({ binary: APP, viewport: VIEWPORT, env, parent })
 
-    await expect(opening).rejects.toThrow(binary)
+    await expect(opening).rejects.toThrow(/refused the debug connection/)
     const pid = Number(readFileSync(pidFile, 'utf8'))
     expect(isAlive(pid)).toBe(false)
     expect(readdirSync(parent)).toEqual([])
   })
 
   it('should refuse an app that writes no port within its wait, naming the binary', async () => {
-    const { binary, pidFile } = fakeApp('exec sleep 60')
+    const { env, pidFile } = fakeApp('silent')
     const parent = join(dir, 'scratch')
     mkdirSync(parent)
 
     const opening = openWindow({
-      binary,
+      binary: APP,
       viewport: VIEWPORT,
+      env,
       parent,
       waitMs: 300,
     })
@@ -199,11 +187,11 @@ describe('openWindow', () => {
   })
 
   it('should refuse an app that exits before writing its port, with its code', async () => {
-    const { binary } = fakeApp('exit 3')
+    const { env } = fakeApp('exit')
     const parent = join(dir, 'scratch')
     mkdirSync(parent)
 
-    const opening = openWindow({ binary, viewport: VIEWPORT, parent })
+    const opening = openWindow({ binary: APP, viewport: VIEWPORT, env, parent })
 
     await expect(opening).rejects.toThrow(/exited with code 3/)
     expect(readdirSync(parent)).toEqual([])
