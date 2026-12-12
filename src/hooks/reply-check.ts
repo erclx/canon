@@ -121,11 +121,8 @@ function* linesFromEnd(fd: number, chunkSize: number): Generator<string> {
 }
 
 /**
- * The turn's lines, from the first stamped with its prompt id to the end, or
- * undefined when the file cannot be read or never stamps the id. The read walks
- * back from the end, since the turn is the transcript's last and a transcript
- * grows past 800 MB. A line stamped with another prompt id ends the walk: past
- * the turn it is the previous one, and ahead of it the id is not this file's last.
+ * The turn's lines from the first stamped with its prompt id, or undefined. It walks back from the
+ * end, since a transcript grows past 800 MB, and stops at a line stamped with another prompt id.
  */
 export function readTurnLines(
   path: string,

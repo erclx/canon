@@ -430,9 +430,8 @@ export function countStates(entries: readonly ScanEntry[]): StateCounts {
 
 /**
  * Whether the target has diverged from the toolkit in a way a command could close. Orphaned
- * files, superseded artifacts, seeds, tooling configs, the reverse report, and `missing` are
- * excluded, since each is content the project may own or would press it into adopting a rule.
- * A retired hook is excluded too, since only a hand edit removes one.
+ * files, superseded artifacts, seeds, tooling configs, the reverse report, `missing`, and a
+ * retired hook are excluded, since the project owns each or only a hand edit closes it.
  */
 export function hasDrift(report: CheckReport): boolean {
   if (report.unmigrated.length > 0) return true
