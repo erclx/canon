@@ -47,7 +47,7 @@ A reply may add `Notes`, per `${CLAUDE_SKILL_DIR}/../role-judge/references/desig
 
 ### Label each round
 
-Label a round as soon as a `clear` or `close call` reply lands, so an operator watching the board sees the pick while the run goes. The label marks the judge's pick and decides nothing. A correction carries no pick, so add nothing while the round goes back for a redraw.
+Label a round as soon as a `clear` or `close call` reply lands, so an operator watching the board sees the pick, and before the next round is drawn, since `drawing.md` spaces that round from this one's section boxes and no verb moves a box once added. The label decides nothing. A correction carries no pick, so add nothing until the redraw.
 
 Run `frameboard section --help` once in the run. When it lists `add` and `tone`, wrap each group of the round's page in one section, through `frameboard section add <page> --name <name> --around <frames...>` with every width of the group's arm in `--around`, its case frames included on a rule round.
 
