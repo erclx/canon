@@ -740,11 +740,8 @@ type ServeOutcome =
   | { readonly kind: 'refused'; readonly exit: number }
 
 /**
- * Starts the pass's server on the rebuilt copy and checks one page loads,
- * refusing as `serve-failed` or `preview-stale`. A stale page's server is
- * stopped before the refusal, so no refusal leaves a server running. The
- * offset is read from the worktree even when a pinned checkout runs the server,
- * since the checkout's own path would derive another.
+ * Starts the pass's server on the copy and checks one page loads, so no refusal leaves a server running. The offset
+ * is read from the worktree even when a pinned checkout runs the server, since the checkout's path derives another.
  */
 async function servePass(
   worktree: string,

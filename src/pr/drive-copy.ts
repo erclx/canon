@@ -456,10 +456,8 @@ function checkoutParent(): string {
 }
 
 /**
- * Adds a detached checkout of `commit` in a fresh temp folder outside the
- * repository, so an install's walk-up never reaches the project, and runs the
- * install there. It prunes stale registrations first, fetches a commit the
- * repository lacks, and on any failure leaves no checkout behind.
+ * Adds a detached checkout of `commit` outside the repository, so an install's walk-up never reaches the project, and
+ * installs there. It fetches a commit the repository lacks, and leaves no checkout behind on any failure.
  */
 export async function addPinnedCheckout(
   input: PinnedCheckoutInput,
