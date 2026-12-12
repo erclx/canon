@@ -1,3 +1,4 @@
+import { execa } from 'execa'
 import { spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -6,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -13,6 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { gitEnv } from '@/git/env'
 import {
   judgePlanWrite,
   type PlanGuardDeps,
@@ -965,5 +968,75 @@ describe('interop with the bash copy', () => {
 
     expect(refused.status).toBe(2)
     expect(refused.stderr).toContain('spent on .canon/plans/feature-a.md')
+  })
+})
+
+// The verb resolves the main root from the payload's cwd, so a session in a linked worktree logs where its
+// planner's session does.
+describe('canon hooks plan-guard', () => {
+  const CLI = join(import.meta.dirname, '../cli.ts')
+  let main: string
+  let linked: string
+
+  const git = (cwd: string, ...args: string[]) =>
+    execa('git', ['-C', cwd, ...args], { env: gitEnv(), extendEnv: false })
+
+  const verb = (input: string) =>
+    execa('bun', [CLI, 'hooks', 'plan-guard'], { input, reject: false })
+
+  beforeAll(async () => {
+    const base = realpathSync(mkdtempSync(join(fixture, 'verb-')))
+    main = join(base, 'main')
+    linked = join(base, 'linked')
+    mkdirSync(main)
+    await git(main, 'init', '-q', '-b', 'main')
+    await git(
+      main,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'init',
+    )
+    await git(main, 'worktree', 'add', '-q', '-b', 'feat/x', linked)
+    mkdirSync(join(main, '.canon/plans'), { recursive: true })
+  })
+
+  const payload = (transcript: string, plan: string): string => {
+    const path = join(main, `${plan}.jsonl`)
+    writeFileSync(path, `${OTHER_CALL}\n${transcript}`)
+    return JSON.stringify({
+      cwd: linked,
+      session_id: SESSION,
+      tool_input: { command: heredoc(`"$root/.canon/plans/${plan}.md"`) },
+      tool_name: 'Bash',
+      transcript_path: path,
+    })
+  }
+
+  it('should pass a licensed plan and log it at the main root', async () => {
+    const result = await verb(payload(`${SKILL_CALL}\n`, 'feature-a'))
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(logLines(main)[0]).toContain(` pass ${KEY} feature-a.md `)
+  })
+
+  it('should exit 2 with the reason on stderr for an unlicensed plan', async () => {
+    const result = await verb(payload('', 'feature-b'))
+
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr).toContain('Invoke the canon:plan-change skill')
+  })
+
+  it('should exit 1 with a reason on a payload that does not parse', async () => {
+    const result = await verb('{"tool_name": "Bash", ".canon/plans/')
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('did not parse')
   })
 })

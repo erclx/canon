@@ -23,21 +23,24 @@ export async function currentWorktreeRoot(
 /**
  * Resolves the root every shared-scratch folder lives under, the first entry of
  * `git worktree list`. The file-editing tools refuse a main-root path from a
- * linked worktree, so a verb resolves it in-process.
+ * linked worktree, so a verb resolves it in-process. The directory is an
+ * argument so a hook resolves the session's checkout rather than its own.
  */
-export async function mainWorktreeRoot(): Promise<string> {
-  const result = await $`git worktree list --porcelain`
+export async function mainWorktreeRoot(
+  cwd: string = process.cwd(),
+): Promise<string> {
+  const result = await $`git -C ${cwd} worktree list --porcelain`
     .env(gitEnv())
     .quiet()
     .nothrow()
-  if (result.exitCode !== 0) return process.cwd()
+  if (result.exitCode !== 0) return cwd
 
   const line = result.stdout
     .toString()
     .split('\n')
     .find((entry) => entry.startsWith('worktree '))
 
-  return line ? line.slice('worktree '.length).trim() : process.cwd()
+  return line ? line.slice('worktree '.length).trim() : cwd
 }
 
 export interface WorktreeEntry {

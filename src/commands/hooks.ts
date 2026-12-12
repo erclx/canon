@@ -7,6 +7,7 @@ import {
   type RosterSession,
   writtenPaths,
 } from '@/hooks/reply-check'
+import { judgePlanWrite, readTranscriptLines } from '@/hooks/plan-guard'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
 import { resolveSessions } from '@/sessions/resolve'
 import {
@@ -249,5 +250,73 @@ export function register(program: Command): void {
         process.stderr.write(`${check.message}\n`)
       }
       process.exitCode = check.ok && check.unchecked === undefined ? 0 : 1
+    })
+
+  hooks
+    .command('plan-guard')
+    .description(
+      'Judge a PreToolUse payload on stdin that writes a plan under .canon/plans/',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads one Claude Code PreToolUse payload from stdin. A new plan passes',
+        'only on an unspent canon:plan-change invocation in the transcript, or an',
+        'auto-ship launch naming its path. A write onto a plan another session',
+        'licensed passes once this session has read it since.',
+        '',
+        'Each decision is logged under .canon/tmp/hooks/plan-guard/ at the main',
+        'worktree root, resolved from the payload cwd. A refusal waits one second',
+        'and reads the transcript again before it stands.',
+        '',
+        'Exit codes:',
+        '  0  the write passes, or the guard has nothing to read it by',
+        '  1  stdin is a terminal or the payload did not parse',
+        '  2  the write is refused, with the reason on stderr',
+        '',
+        'Examples:',
+        '  printf "%s" "$payload" | canon hooks plan-guard',
+        '',
+      ].join('\n'),
+    )
+    .action(async () => {
+      if (process.stdin.isTTY) {
+        process.stderr.write(
+          'Pipe a Claude Code PreToolUse payload on stdin.\n',
+        )
+        process.exitCode = 1
+        return
+      }
+
+      let payload: unknown
+      try {
+        payload = JSON.parse(readFileSync(0, 'utf8'))
+      } catch {
+        process.stderr.write(
+          'Plan guard: the payload did not parse, so the write was not judged.\n',
+        )
+        process.exitCode = 1
+        return
+      }
+
+      const named =
+        typeof payload === 'object' &&
+        payload !== null &&
+        'cwd' in payload &&
+        typeof payload.cwd === 'string'
+          ? payload.cwd
+          : ''
+      const cwd = named || process.env.CLAUDE_PROJECT_DIR || process.cwd()
+      const verdict = await judgePlanWrite(payload, {
+        cwd,
+        now: () => new Date(),
+        readTranscript: readTranscriptLines,
+        root: await mainWorktreeRoot(cwd),
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      })
+      if (verdict.message) process.stderr.write(`${verdict.message}\n`)
+      process.exitCode = verdict.code
     })
 }
