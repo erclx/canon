@@ -179,12 +179,16 @@ export interface RetiredHook {
   readonly removal: string
 }
 
-/** Each retired seed script, mapped to the seeded script that now runs its check. */
+const MERGED_INTO_REPLY_CHECK = 'reply-check.sh under Stop runs its check'
+
+/** Each retired seed script, mapped to the clause saying why its removal loses nothing. */
 export const RETIRED_HOOKS: Readonly<Record<string, string>> = {
-  'path-form.sh': 'reply-check.sh',
-  'reply-links.sh': 'reply-check.sh',
-  'session-name.sh': 'reply-check.sh',
-  'silent-turn.sh': 'reply-check.sh',
+  'index-reminder.sh':
+    'it showed no firing in about 2,000 measured sessions and nothing replaces it',
+  'path-form.sh': MERGED_INTO_REPLY_CHECK,
+  'reply-links.sh': MERGED_INTO_REPLY_CHECK,
+  'session-name.sh': MERGED_INTO_REPLY_CHECK,
+  'silent-turn.sh': MERGED_INTO_REPLY_CHECK,
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -201,13 +205,12 @@ export function findRetiredHooks(hooks: unknown): RetiredHook[] {
       if (!isObject(group) || !Array.isArray(group.hooks)) continue
       for (const entry of group.hooks) {
         const script = isObject(entry) ? scriptOf(entry.command) : undefined
-        const successor =
-          script === undefined ? undefined : RETIRED_HOOKS[script]
-        if (script === undefined || successor === undefined) continue
+        const reason = script === undefined ? undefined : RETIRED_HOOKS[script]
+        if (script === undefined || reason === undefined) continue
         found.set(`${event}\0${script}`, {
           event,
           script,
-          removal: `Remove the ${event} entry running ${script} from .claude/settings.json and delete .claude/hooks/${script}, since ${successor} under Stop runs its check.`,
+          removal: `Remove the ${event} entry running ${script} from .claude/settings.json and delete .claude/hooks/${script}, since ${reason}.`,
         })
       }
     }

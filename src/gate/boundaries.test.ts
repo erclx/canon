@@ -262,9 +262,9 @@ describe('capabilitySeeding', () => {
   })
 
   it('should pass when a hook reaches its seed', async () => {
-    hook('.claude/hooks', 'index-reminder.sh')
-    hook('tooling/claude/seeds/.claude/hooks', 'index-reminder.sh')
-    writeSettings(['.claude/hooks/index-reminder.sh'])
+    hook('.claude/hooks', 'search-reminder.sh')
+    hook('tooling/claude/seeds/.claude/hooks', 'search-reminder.sh')
+    writeSettings(['.claude/hooks/search-reminder.sh'])
 
     const report = await measure(capabilitySeeding)
 

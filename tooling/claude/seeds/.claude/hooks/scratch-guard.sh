@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 
-# Claude Code sends a payload and closes stdin. A bare read with nothing feeding
-# it blocks forever and holds the session open, so the read is bounded. `read`
-# rather than `timeout cat`, which macOS does not ship.
+# Bounded, since a read with no payload would hold the session open.
 IFS= read -r -d '' -t 2 input
 [ -n "$input" ] || {
   printf '%s reads a Claude Code hook payload on stdin and cannot be run by hand.\n' "${0##*/}" >&2
@@ -18,7 +16,6 @@ esac
 file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')
 [ -n "$file_path" ] || exit 0
 
-# The scratch folder is `.canon/tmp/`, so a write there is the correct one.
 case "$file_path" in
 */.canon/tmp/*) exit 0 ;;
 esac
@@ -52,5 +49,5 @@ marker="$marker_dir/$key"
 mkdir -p "$marker_dir"
 : >"$marker"
 
-msg='Temporary file write outside the project scratch folder. Write temp files to .canon/tmp/<slug>/ in the project root, not system temp. See the Scratch rule (scratch.md, under canon/ in your installed governance rules).'
+msg="This write targets system temp. The project's scratch folder is .canon/tmp/<slug>/ at the project root, per the Scratch rule (scratch.md, under canon/ in the installed governance rules)."
 jq -nc --arg msg "$msg" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$msg}}'

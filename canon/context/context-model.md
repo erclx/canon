@@ -63,7 +63,6 @@ Three more paths belong to the catalog system.
 
 - `src/commands/indexes.ts` owns the command surface, and `docs/agents/indexes.md` the flags and exit codes
 - `claude/skills/target-setup/references/indexes.md` owns the bootstrap, reached as the `indexes` phase of `target-setup`
-- `tooling/claude/seeds/.claude/hooks/index-reminder.sh` owns the reminder to read the nearest `index.md` before a `Grep` or `Glob`
 
 ## Gotchas
 

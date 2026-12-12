@@ -428,38 +428,35 @@ describe('search-reminder.sh firing conditions', () => {
   }
 })
 
-// CLAUDE_PROJECT_DIR is the session's own worktree, so a naive read would log
-// into a folder that dies with it. The hook strips the worktree segment back
-// to the main root first.
-describe('pr-create-log.sh root resolution', () => {
-  const hook = join(ROOT, '.claude/hooks/pr-create-log.sh')
+describe('pr-create-log.sh writes no file', () => {
+  for (const tree of TREES) {
+    const hook = join(tree.dir, 'pr-create-log.sh')
 
-  it.concurrent('should log under the main root rather than a linked worktree', async ({
-    expect,
-  }) => {
-    const project = join(ctx.fixture, 'project')
-    const worktreeRoot = join(project, '.claude/worktrees/demo')
-    const result = await run(
-      hook,
-      payloadFor({
-        session_id: 'pr-create-log-worktree-root',
-        tool_input: { command: 'gh pr create --title x --body y' },
-        tool_response: {
-          stdout: 'https://github.com/example/repo/pull/99\n',
-        },
-      }),
-      undefined,
-      worktreeRoot,
-    )
+    it.concurrent(`should remind on ${tree.label} and leave no log behind`, async ({
+      expect,
+    }) => {
+      const project = mkdtempSync(join(tmpdir(), 'hooks-guard-pr-log-'))
+      const result = await run(
+        hook,
+        payloadFor({
+          session_id: `${tree.label}-pr-create-no-log`,
+          tool_input: { command: 'gh pr create --title x --body y' },
+          tool_response: {
+            stdout: 'https://github.com/example/repo/pull/99\n',
+          },
+        }),
+        undefined,
+        project,
+      )
 
-    expect(result.code).toBe(0)
-    expect(existsSync(join(worktreeRoot, '.canon/tmp/pr/log/log.md'))).toBe(
-      false,
-    )
-    expect(
-      readFileSync(join(project, '.canon/tmp/pr/log/log.md'), 'utf8'),
-    ).toContain('pr=https://github.com/example/repo/pull/99')
-  })
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(
+        'Pull request https://github.com/example/repo/pull/99 just opened',
+      )
+      expect(existsSync(join(project, '.canon'))).toBe(false)
+      rmSync(project, { recursive: true, force: true })
+    })
+  }
 })
 
 // git-pr opens a pull request over REST, so the command carries no subcommand

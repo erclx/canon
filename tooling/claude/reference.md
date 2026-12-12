@@ -81,11 +81,11 @@ Neither covers more than the form an agent writes by default. A target migrated 
 
 The seed wires each script under `.claude/hooks/` to one event.
 
-| Event       | Scripts                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| PreToolUse  | `index-reminder.sh`, `search-reminder.sh`, `scratch-guard.sh`, `review-post-scan.sh`, `plan-guard.sh` |
-| PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh`                     |
-| Stop        | `reply-check.sh`                                                                                      |
+| Event       | Scripts                                                                           |
+| ----------- | --------------------------------------------------------------------------------- |
+| PreToolUse  | `search-reminder.sh`, `scratch-guard.sh`, `review-post-scan.sh`, `plan-guard.sh`  |
+| PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh` |
+| Stop        | `reply-check.sh`                                                                  |
 
 `canon migrate session-defaults --write` wires every seeded hook whose script is present, and `canon sync --check --exit-code` fails while one is unwired. Delete a hook's script to opt out of it.
 

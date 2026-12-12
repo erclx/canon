@@ -298,6 +298,22 @@ describe('seeds standards-audit.sh runner', () => {
   })
 })
 
+describe('standards-audit.sh unparsed payload', () => {
+  for (const tree of TREES) {
+    const hook = join(tree.dir, 'standards-audit.sh')
+
+    it.concurrent(`should exit 1 with a reason on ${tree.label} when the payload is not JSON`, async ({
+      expect,
+    }) => {
+      const result = await run(hook, 'not json')
+
+      expect(result.stderr).toContain('could not parse its payload')
+      expect(result.stdout).toBe('')
+      expect(result.code).toBe(1)
+    })
+  }
+})
+
 // The acting case proves a finding blocks. These pin what the hook promises
 // around it: a clean body, a read, and a post it cannot scan each take their
 // own verdict, and none of them reaches the session by stdout on the block path.

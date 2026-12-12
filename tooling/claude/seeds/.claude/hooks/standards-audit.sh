@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 
-# Claude Code sends a payload and closes stdin. A bare read with nothing feeding
-# it blocks forever and holds the session open, so the read is bounded. `read`
-# rather than `timeout cat`, which macOS does not ship.
+# Bounded, since a read with no payload would hold the session open.
 IFS= read -r -d '' -t 2 input
 [ -n "$input" ] || {
   printf '%s reads a Claude Code hook payload on stdin and cannot be run by hand.\n' "${0##*/}" >&2
   exit 1
 }
 
-file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty')
+file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty' 2>/dev/null) || {
+  printf '%s could not parse its payload as JSON, so no markdown was audited.\n' "${0##*/}" >&2
+  exit 1
+}
 
 file="${file//\\//}"
 
@@ -26,14 +27,11 @@ esac
 
 [ -f "$file" ] || exit 0
 
-# The audit verb owns the ban set, so edit time and a corpus check never
-# disagree. The verb resolves paths under the cwd, so the root is named, and
-# the payload's absolute file path survives the move.
+# The verb resolves paths under the cwd, so the project root is named.
 root="${CLAUDE_PROJECT_DIR:-.}"
 
 # A missing binary or an empty record reports that nothing ran, since an
-# unchecked edit and a clean one are the same silence. The verb refuses
-# outside a git repository, where this hook can still be installed.
+# unchecked edit and a clean one are the same silence.
 unread=""
 record=""
 if command -v canon >/dev/null 2>&1; then
@@ -43,15 +41,13 @@ else
   unread="runner"
 fi
 
-# The record decides rather than the exit code, so a binary predating a ban
-# class still reports what it does measure. A refusal and an unparseable payload
-# both yield nothing, which is the same silence a clean file produces.
+# The record decides rather than the exit code, so a binary predating a
+# finding class still reports what it does measure.
 hits=$(printf '%s' "$record" |
   jq -r '.entries[]?.bans[]? | ":\(.line):\(.column + 1)  \(.kind)  \(.term)"' 2>/dev/null)
 
-# Two advisory measures that never gate: heading case for the whole file, and
-# a colon only where its `lead` word appears in this write's text. A binary
-# predating `lead` falls back to slicing at `column`, which miscounts emoji.
+# Heading case and colons are advisory. A colon counts only where its lead
+# word appears in this write's text, and a binary with no `lead` miscounts emoji.
 new=$(printf '%s' "$input" |
   jq -r '[.tool_input.new_string?, .tool_input.content?, (.tool_input.edits[]?.new_string?)] | map(select(. != null)) | join("\n")' 2>/dev/null)
 headings=$(printf '%s' "$record" |
@@ -59,26 +55,18 @@ headings=$(printf '%s' "$record" |
 colons=$(printf '%s' "$record" |
   jq -r --arg new "$new" '.entries[]?.colons[]? | (.lead // (.text[:.column] | sub("^.*\\s"; ""))) as $lead | select($new | contains($lead + ":")) | ":\(.line):\(.column + 1)  \(.text)"' 2>/dev/null)
 
-# Density findings are handed back whole, gating or not, since the verb only
-# returns them for a path in its scope and a finding the push does not fail on
-# yet is the one a rewrite has to clear before its folder is gated.
+# Density findings come back whole, gating or not, so a rewrite can clear them.
 density=$(printf '%s' "$record" |
   jq -r '.entries[]?.density[]? | ":\(.line)  \(.kind)  " + (if .kind == "table-then-list" then "a list follows the table with no lead sentence" elif .limit == null then "opens with neither a paragraph nor a table" else "\(.value) past \(.limit)" end) + (if .gating then "  gating" else "" end)' 2>/dev/null)
 
-# The row count and the wide token report and never gate, so each kind is handed
-# back with the fix its shape takes rather than the seam a density finding
-# splits at. The cell and the trailing list arrive as density findings.
+# Table limits report and never gate.
 tables=$(printf '%s' "$record" |
   jq -r '.entries[]?.tables[]? | ":\(.line)  \(.kind)  " + "\(.value) past \(.limit)"' 2>/dev/null)
 
-# A page marked `kind: reference` carries reference shape findings, handed back
-# whole the same way, since a gated one fails the push like a density finding.
 shape=$(printf '%s' "$record" |
   jq -r '.entries[]?.referenceShape[]? | ":\(.line)  \(.kind)  \(.text)" + (if .gating then "  gating" else "" end)' 2>/dev/null)
 
-# A set the verb shipped empty measures nothing and would report a clean file.
-# Reading the findings alone turns that narrowed check into a pass, so the field
-# is read beside them.
+# An empty ban set measures nothing, so it is read beside the findings.
 empty=$(printf '%s' "$record" |
   jq -r '[.bans.emptySets[]?] | join(", ")' 2>/dev/null)
 

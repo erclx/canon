@@ -80,7 +80,7 @@ for (const tree of TREES) {
 
     it('names the current scratch root alone in its warning', () => {
       const source = readFileSync(hookPath, 'utf8')
-      const msg = source.match(/^msg='(.+)'$/m)?.[1] ?? ''
+      const msg = source.match(/^msg=(['"])(.+)\1$/m)?.[2] ?? ''
 
       expect(msg).toContain('.canon/tmp/')
       expect(msg).not.toContain('.claude/.tmp')
@@ -150,7 +150,7 @@ for (const tree of TREES) {
     ])('still warns on %s', (path) => {
       const run = runHook(hookPath, path, project)
 
-      expect(run.stdout).toContain('Temporary file write outside')
+      expect(run.stdout).toContain('This write targets system temp')
     })
   })
 }

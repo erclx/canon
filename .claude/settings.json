@@ -29,15 +29,6 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Grep|Glob",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/index-reminder.sh"
-          }
-        ]
-      },
-      {
         "matcher": "WebSearch",
         "hooks": [
           {
