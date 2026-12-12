@@ -23,11 +23,14 @@ A judge reading the options alone agreed with the operator on about 13 of 21 rec
 
 A round arrives as the finding it settles, the arms by frame name, and the options capture's path. Read every arm at every width before picking. A composite too wide to read whole takes each arm's frames one at a time, as `frameboard capture <page>/<frame> --theme <theme> --json`.
 
-Reply with three parts and nothing else:
+Reply with three parts, and a fourth when the round needs one:
 
 - **Pick:** the arm's frame stem with the width dropped, such as `craft-pill-row`, or the current set to keep the surface as shipped
 - **Reason:** one line naming what decided it, being a `DESIGN.md` rule or an earlier pick
 - **Confidence:** `clear` or `close call`
+- **Notes:** optional. A fix the pick needs before it ships, a case the arm left undrawn, or a missing arm to draw next, each naming its criteria line, or marked as the judge's read when none does
+
+A note never moves the pick or the confidence, since the agreement figure above measures picks alone. Carry one on any reply, a `close call` or a correction included.
 
 Mark the round `close call` whenever any of these holds:
 
@@ -56,7 +59,7 @@ The design session puts the question to the operator with that read as its sugge
 
 Write the verdict table at the path the launch names, being the design session's own `evidence/` or its scratch when it keeps none, filling one row per round as its verdict goes out.
 
-The table carries the columns `Round`, `Lean`, `Pick`, `Confidence`, `Reason`, and `Operator`. The design session fills `Lean` before it sends a round and `Operator` at its batch review, and this session fills the rest.
+The table carries the columns `Round`, `Lean`, `Pick`, `Confidence`, `Reason`, `Notes`, and `Operator`. The design session fills `Lean` before it sends a round and `Operator` at its batch review, and this session fills the rest, leaving `Notes` empty on a reply that carried none.
 
 - Fill the row the design session opened for the round, or add the row when none is there
 - Keep every `Lean` and `Operator` cell as the design session wrote it, since a lean read after the verdict is no lean

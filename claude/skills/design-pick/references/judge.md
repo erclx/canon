@@ -37,6 +37,14 @@ Send the judge each decision the operator makes, so its next verdict reads it as
 - Fill a close call's `Operator` cell in the verdict table once the operator answers it
 - Stop waiting on a judge gone silent or ended, and ask the operator that round as `drawing.md` states
 
+### Carry the notes
+
+A reply may add `Notes`, per `${CLAUDE_SKILL_DIR}/../role-judge/references/design-rounds.md`. A note never changes which route above the reply takes.
+
+- Carry each note with the round on every route, beside the pick and reason in a close call's question and in the batch review
+- Draw a note naming a missing arm as a round of its own and send it to the judge, asking nobody, since a missing arm found at the batch review costs a second sitting
+- Keep a note marked as the judge's read marked that way wherever it is carried, so taste never reads as the record
+
 ### Label each round
 
 Label a round as soon as a `clear` or `close call` reply lands, so an operator watching the board sees the pick while the run goes. The label marks the judge's pick and decides nothing. A correction carries no pick, so add nothing while the round goes back for a redraw.
@@ -104,9 +112,10 @@ The question names what ships, round by round, rather than a list to accept.
 1. Run `frameboard show` on each held round's picked frames, and list each round by the arm that ships and the judge's reason.
 2. List a held close call first, marked as one, and a round with no pick as needing an arm the operator names under either outcome.
 3. Name the lean beside a round only where it splits from the pick, as `ships <arm>, this session leaned <arm>`.
-4. Ask through the structured question surface with two outcomes, `Ship every pick as marked` first and `Change some rounds`, the second naming each round and the arm that ships instead.
-5. Write each round's `Decision (operator)` line as the arm that ships, the judge's or the one the operator named.
-6. Fill the `Operator` column of the judge's verdict table with `agreed` or the arm the operator named.
+4. List each held round's notes beside its reason, so the operator decides on each fix or undrawn case in the same sitting.
+5. Ask through the structured question surface with two outcomes, `Ship every pick as marked` first and `Change some rounds`, the second naming each round and the arm that ships instead.
+6. Write each round's `Decision (operator)` line as the arm that ships, the judge's or the one the operator named.
+7. Fill the `Operator` column of the judge's verdict table with `agreed` or the arm the operator named.
 
 On an overruled round, move the `picked` tone so the page shows the decision. Clear it with `frameboard section tone <page> judge-<arm> none`, then set it on the section holding the operator's arm with `frameboard section tone <page> <section> picked`, or wrap that arm as `operator-<arm>` with `--tone picked` when no section holds it.
 
