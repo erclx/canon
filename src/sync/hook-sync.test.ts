@@ -101,7 +101,10 @@ describe('planHookSync', () => {
   })
 
   it('should leave a seed outside the hooks folder to the seeds report', () => {
-    const plan = planHookSync(report({ state: 'missing', rel: 'CLAUDE.md' }), {})
+    const plan = planHookSync(
+      report({ state: 'missing', rel: 'CLAUDE.md' }),
+      {},
+    )
 
     expect(plan).toEqual({ writes: [], held: [] })
   })
@@ -311,7 +314,9 @@ describe('transitionHook', () => {
   it('should record a customization against the shipped hash', () => {
     expect(transitionHook('customize', {}, shipped, true)).toEqual({
       ok: true,
-      dispositions: { [HOOK]: { disposition: 'customized', base: 'sha256:aa' } },
+      dispositions: {
+        [HOOK]: { disposition: 'customized', base: 'sha256:aa' },
+      },
     })
   })
 
