@@ -23,6 +23,7 @@ import {
   emptyReverseReport,
   type ReverseReport,
 } from '@/sync/reverse'
+import { type HeldHook, type HookWrite, readHookSync } from '@/sync/hook-sync'
 import { buildSeedsReport, type SeedsReport } from '@/sync/seeds-report'
 import {
   isLegacyStamped,
@@ -157,18 +158,25 @@ const UNMEASURED_TOOLING: ToolingReport = {
 }
 
 /**
- * Seeded hooks the target holds the script for and its `settings.json` never runs, read from
- * `settings.json` alone since `settings.local.json` is gitignored. `unreadable` counts as drift,
- * and a deleted script never reaches `unwired`, which is the opt-out.
+ * Seeded hooks the target holds and its `settings.json` never runs, read from `settings.json` alone
+ * since `settings.local.json` is gitignored. `unreadable` counts as drift, and a hook the project
+ * declined never reaches `unwired`, since `canon claude decline` is the opt-out.
  */
 export interface HooksReport {
   readonly state: 'read' | 'absent' | 'unreadable' | 'skipped'
   readonly unwired: readonly UnwiredHook[]
   /**
-   * Retired seed scripts `settings.json` still runs, present only when it names one. A seed belongs
-   * to the project, so sync never removes one, and this is how a target learns to.
+   * Retired seed scripts `settings.json` still runs, present only when it names one. Sync deletes an
+   * attributed one with its entries, and an edited one stays for the hand removal named here.
    */
   readonly retired?: readonly RetiredHook[]
+  /**
+   * Hook scripts `canon sync` would add, replace, or delete, present only when it would write one. A
+   * deleted retired script takes its settings entries with it.
+   */
+  readonly writes?: readonly HookWrite[]
+  /** Hooks the project edited, which the sync leaves in place, present only when one is held. */
+  readonly held?: readonly HeldHook[]
   readonly reason?: string
 }
 
@@ -221,17 +229,25 @@ export function findRetiredHooks(hooks: unknown): RetiredHook[] {
 
 const SKIPPED_HOOKS: HooksReport = { state: 'skipped', unwired: [] }
 
+/**
+ * Reads the hook wiring, and with a seeds report built with the retired hook list, the script writes
+ * `canon sync` would make, through the same plan the sync applies.
+ */
 export async function buildHooksReport(
   toolkitRoot: string,
   target: string,
+  seeds?: SeedsReport,
 ): Promise<HooksReport> {
   if (target === toolkitRoot) return SKIPPED_HOOKS
 
+  const scripts = await readHookScripts(toolkitRoot, target, seeds)
   const read = await readSessionDefaults(target, toolkitRoot)
   if (read.kind === 'refused') {
-    return { state: 'unreadable', unwired: [], reason: read.reason }
+    return { state: 'unreadable', unwired: [], ...scripts, reason: read.reason }
   }
-  if (read.kind === 'absent') return { state: 'absent', unwired: read.unwired }
+  if (read.kind === 'absent') {
+    return { state: 'absent', unwired: read.unwired, ...scripts }
+  }
 
   // The read already parsed this source, so an empty file is the only shape left to special-case.
   const settings: unknown =
@@ -243,6 +259,20 @@ export async function buildHooksReport(
     state: 'read',
     unwired: read.plan.unwired,
     ...(retired.length > 0 ? { retired } : {}),
+    ...scripts,
+  }
+}
+
+async function readHookScripts(
+  toolkitRoot: string,
+  target: string,
+  seeds: SeedsReport | undefined,
+): Promise<Pick<HooksReport, 'writes' | 'held'>> {
+  if (seeds === undefined) return {}
+  const { writes, held } = await readHookSync(toolkitRoot, target, seeds)
+  return {
+    ...(writes.length > 0 ? { writes } : {}),
+    ...(held.length > 0 ? { held } : {}),
   }
 }
 
@@ -429,15 +459,16 @@ export function countStates(entries: readonly ScanEntry[]): StateCounts {
 }
 
 /**
- * Whether the target has diverged from the toolkit in a way a command could close. Orphaned
- * files, superseded artifacts, seeds, tooling configs, the reverse report, `missing`, and a
- * retired hook are excluded, since the project owns each or only a hand edit closes it.
+ * Whether a command could close the target's divergence. Orphaned files, superseded artifacts, seeds,
+ * tooling, the reverse report, `missing`, a held hook, and a retired hook's wiring are excluded, since
+ * the project owns each or only a hand edit closes it. A hook write counts, since `canon sync` makes it.
  */
 export function hasDrift(report: CheckReport): boolean {
   if (report.unmigrated.length > 0) return true
   if (report.hooks.state === 'unreadable' || report.hooks.unwired.length > 0) {
     return true
   }
+  if ((report.hooks.writes ?? []).length > 0) return true
 
   return report.domains.some(
     (domain) =>
@@ -497,20 +528,26 @@ export async function buildCheckReport(
     }
   }
 
+  const seeds = buildSeedsReport(
+    toolkitRoot,
+    target,
+    Object.keys(RETIRED_HOOKS),
+  )
+
   return {
     covers: stamp?.covers ?? [],
     stampAtLegacyPath: isLegacyStamped(target),
     managed,
     domains,
     tooling: buildToolingReport(toolkitRoot, target, stamp),
-    seeds: buildSeedsReport(toolkitRoot, target),
+    seeds,
     superseded: collectSuperseded(target),
     unmigrated,
     unmovedSurfaces: detectUnmovedSurfaces(target),
     newSkills: await readNewSkills(toolkitRoot, anchors),
     newRules: await readNewRules(toolkitRoot, target, stamp),
     reverse: buildReverseReport(toolkitRoot, target),
-    hooks: await buildHooksReport(toolkitRoot, target),
+    hooks: await buildHooksReport(toolkitRoot, target, seeds),
     skew: await skewRead,
   }
 }

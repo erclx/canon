@@ -9,7 +9,7 @@ description: The plugin skills shipped to target projects, the manifest and mark
 
 Owns everything the toolkit ships outward under the Claude domain, being the plugin skills in `claude/skills/`, the manifest and marketplace entry that deliver them, and the `canon claude` verbs that seed a target.
 
-A skill loads live from the plugin root and stays toolkit-owned, while a seed is copied once and then belongs to the project. Skills call the CLI and never reimplement it, and the toolkit's internal skills sit outside the boundary.
+A skill loads live from the plugin root and stays toolkit-owned, while a seed is copied once and then belongs to the project, save the hook scripts `canon claude sync` keeps current. Skills call the CLI and never reimplement it, and the toolkit's internal skills sit outside the boundary.
 
 ## Layout
 

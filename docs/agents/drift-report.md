@@ -36,18 +36,18 @@ A registry install attributes seeds from the seed history index its package ship
 
 Eight sections sit outside the per-domain scan, and no sync applies them. Each returns empty when `managed` is false. A managed target holds `.claude/`, a `CLAUDE.md`, or a root-layout domain, and an unmanaged one is routed to `canon init`.
 
-| Section           | Reports                                                                                 | Exit |
-| ----------------- | --------------------------------------------------------------------------------------- | ---- |
-| `seeds`           | Each seed as `matching`, `stale`, `drifted`, or `missing`. Merge an edited one by hand. | No   |
-| `superseded`      | A file a newer seed folder replaced, as `replacedBy`. Never deleted.                    | No   |
-| `unmigrated`      | A domain at its old root, with `rootPath`, `installPath`, and a count                   | Yes  |
-| `unmovedSurfaces` | A surface at its `.claude/` spelling, as `rel` and `movesTo`                            | No   |
-| `newRules`        | A rule the recorded stack lists and the tree lacks                                      | No   |
-| `newSkills`       | A plugin skill the target has not seen. Needs no command.                               | No   |
-| `reverse`         | `unclaimed` folders the toolkit once shipped                                            | No   |
-| `hooks`           | A held seeded hook `settings.json` never runs, or under `retired` a retired one it runs | Yes  |
+| Section           | Reports                                                                            | Exit |
+| ----------------- | ---------------------------------------------------------------------------------- | ---- |
+| `seeds`           | Each seed as `matching`, `stale`, `drifted`, `missing`, or a hook as `retired`     | No   |
+| `superseded`      | A file a newer seed folder replaced, as `replacedBy`. Never deleted.               | No   |
+| `unmigrated`      | A domain at its old root, with `rootPath`, `installPath`, and a count              | Yes  |
+| `unmovedSurfaces` | A surface at its `.claude/` spelling, as `rel` and `movesTo`                       | No   |
+| `newRules`        | A rule the recorded stack lists and the tree lacks                                 | No   |
+| `newSkills`       | A plugin skill the target has not seen. Needs no command.                          | No   |
+| `reverse`         | `unclaimed` folders the toolkit once shipped                                       | No   |
+| `hooks`           | Hook `writes` and `held` scripts, unwired hooks, and `retired` entries still wired | Yes  |
 
-The Exit column marks what counts toward `--exit-code`, counting an `unreadable` hooks state and no `retired` entry. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon migrate session-defaults --write` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
+The Exit column marks what counts toward `--exit-code`, which for `hooks` is a write, an unwired hook, or an `unreadable` state. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon sync` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
 
 `newRules` and `newSkills` come back empty on a shallow clone or registry install, which is unmeasured rather than clean.
 

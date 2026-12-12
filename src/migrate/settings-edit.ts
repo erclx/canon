@@ -12,9 +12,8 @@ import {
 } from 'jsonc-parser'
 
 /**
- * One addition. `append` adds `value` to the end of the list at `path`, and
- * `set` adds the property `path` names, which must be absent. Neither ever
- * replaces a value the file holds.
+ * One edit. `append` adds `value` to the list at `path`, and `set` adds the absent property `path` names,
+ * so neither replaces a value. `remove` cuts the present element or property with its separator.
  */
 export type SettingsEdit =
   | {
@@ -23,6 +22,7 @@ export type SettingsEdit =
       readonly value: unknown
     }
   | { readonly kind: 'set'; readonly path: JSONPath; readonly value: unknown }
+  | { readonly kind: 'remove'; readonly path: JSONPath }
 
 interface Layout {
   readonly unit: string
@@ -41,6 +41,8 @@ export function applySettingsEdits(
 function applyEdit(text: string, edit: SettingsEdit, layout: Layout): string {
   const root = parseTree(text)
   if (root === undefined) throw new Error('settings text does not parse')
+
+  if (edit.kind === 'remove') return removeMember(text, root, edit.path)
 
   if (edit.kind === 'append') {
     const list = findNodeAtLocation(root, [...edit.path])
@@ -134,6 +136,37 @@ function insertMember(
   }
   const base = lineIndent(text, last.offset)
   return `${text.slice(0, end)},${eol}${base}${member(base)}${text.slice(end)}`
+}
+
+/**
+ * Cuts from the end of the previous sibling, or else to the start of the next,
+ * so the remaining members keep their own lines. An only member leaves its
+ * container empty on one line.
+ */
+function removeMember(text: string, root: Node, path: JSONPath): string {
+  const found = findNodeAtLocation(root, [...path])
+  if (found === undefined) throw new Error(`${path.join('.')} is not set`)
+
+  const member = found.parent?.type === 'property' ? found.parent : found
+  const container = member.parent
+  const siblings = container?.children ?? []
+  const at = siblings.indexOf(member)
+  if (container === undefined || at === -1) {
+    throw new Error(`${path.join('.')} cannot be removed`)
+  }
+
+  const before = siblings[at - 1]
+  const after = siblings[at + 1]
+  const end = member.offset + member.length
+  if (before !== undefined) {
+    return `${text.slice(0, before.offset + before.length)}${text.slice(end)}`
+  }
+  if (after !== undefined) {
+    return `${text.slice(0, member.offset)}${text.slice(after.offset)}`
+  }
+  const open = container.offset + 1
+  const close = container.offset + container.length - 1
+  return `${text.slice(0, open)}${text.slice(close)}`
 }
 
 function lineStart(text: string, offset: number): number {

@@ -10,10 +10,11 @@ import { compareVersions, parseVersion } from '@/version/compare'
 import { readInstalled } from '@/version/installed'
 
 /**
- * Domains the stamp can record. Governance attributes file by file through the sync engine, and tooling
- * records the stack chain it resolved. A retired domain key is ignored on read and dropped on write.
+ * Domains the stamp can record. Governance attributes file by file through the sync engine, tooling
+ * records the stack chain it resolved, and claude records only the seeded hooks a project customized
+ * or declined. A retired domain key is ignored on read and dropped on write.
  */
-export const STAMP_DOMAINS = ['governance', 'tooling'] as const
+export const STAMP_DOMAINS = ['governance', 'tooling', 'claude'] as const
 
 export type StampDomain = (typeof STAMP_DOMAINS)[number]
 

@@ -84,6 +84,14 @@ import {
   type SessionDefaultsPlan,
 } from '@/migrate/session-defaults'
 import { copyPreservingMode } from '@/sync/copy'
+import { RETIRED_HOOKS } from '@/sync/check'
+import { applyHookSync, readHookSync } from '@/sync/hook-sync'
+import { buildSeedsReport } from '@/sync/seeds-report'
+import {
+  describeUpdates,
+  registerHookDispositions,
+  renderHookSync,
+} from '@/commands/claude/hooks'
 import { checkoutMismatchWarning, PROJECT_ROOT } from '@/roots/project'
 import { recordDir } from '@/roots/record'
 import { SURFACE_ENTRIES, surfaceDir } from '@/roots/surface'
@@ -195,9 +203,9 @@ export function seededDirPath(resolved: string, name: string): string {
 const MIGRATE_DEFAULTS = 'Run `canon migrate session-defaults --write`'
 
 /**
- * Sync never rewrites an existing settings file, so a target seeded before a
- * session default learns of it only here. One missing default is named at a
- * time, the most sweeping first, since the migration adds them all at once.
+ * Sync merges only the hook groups of a settings file, so a target seeded before a session default
+ * learns of it only here. One missing default is named at a time, the most sweeping first, since the
+ * migration adds them all at once. Unwired hooks are left to the hook step, which wires them.
  */
 export function sessionDefaultsWarnings(plan: SessionDefaultsPlan): string[] {
   const warnings: string[] = []
@@ -222,12 +230,6 @@ export function sessionDefaultsWarnings(plan: SessionDefaultsPlan): string[] {
   if (plan.holdsMergeDeny) {
     warnings.push(
       "settings.json still denies `canon pr merge`, so the orchestrator cannot merge here even on the operator's word. Remove that deny entry by hand to let a merge the operator named run",
-    )
-  }
-  const count = plan.unwired.length
-  if (count > 0) {
-    warnings.push(
-      `settings.json leaves ${count} seeded ${count === 1 ? 'hook' : 'hooks'} unwired. ${MIGRATE_DEFAULTS}`,
     )
   }
   return warnings
@@ -266,7 +268,7 @@ export function register(program: Command): void {
   const claude = program
     .command('claude')
     .description(
-      'Claude workflow (init, seeds, sync, setup, routing, plugin-update)',
+      'Claude workflow (init, seeds, sync, customize, decline, setup, routing, plugin-update)',
     )
     .helpOption('-h, --help', 'Show this help message')
     .addHelpText(
@@ -306,18 +308,28 @@ export function register(program: Command): void {
 
   claude
     .command('sync')
-    .description('Reconcile .gitignore against the claude manifest')
+    .description(
+      'Reconcile .gitignore and the seeded hooks against the toolkit',
+    )
     .argument('[target]', 'Target directory', '.')
     .helpOption('-h, --help', 'Show this help message')
     .addHelpText(
       'after',
       [
         '',
-        'Writes .gitignore alone: adds the entries the claude manifest lists',
-        'and drops ones under its headers that the manifest no longer lists.',
-        'A seeded file is reported, never rewritten, and a missing one points',
-        'at `canon claude init`. A CLAUDE.md Key paths running past 5 bullets',
-        'is reported with the H3 grouping that fixes it.',
+        'Writes .gitignore: adds the entries the claude manifest lists and',
+        'drops ones under its headers that the manifest no longer lists.',
+        '',
+        'Writes the seeded hooks under .claude/hooks/: adds a missing one,',
+        'replaces one history proves untouched, and deletes a retired one',
+        'history proves untouched. A hook the project edited is held and',
+        'reported, and one recorded by `canon claude customize` or',
+        '`canon claude decline` is left alone. Then merges the hook groups',
+        'of .claude/settings.json, leaving every other key as written.',
+        '',
+        'Any other seeded file is reported, never rewritten, and a missing',
+        'one points at `canon claude init`. A CLAUDE.md Key paths running',
+        'past 5 bullets is reported with the H3 grouping that fixes it.',
         '',
         'Exit codes:',
         '  0  synced, already up to date, or the prompt was cancelled',
@@ -328,6 +340,8 @@ export function register(program: Command): void {
     .action(async (target: string) => {
       process.exitCode = await runSync(target)
     })
+
+  registerHookDispositions(claude)
 
   claude
     .command('setup')
@@ -784,6 +798,15 @@ async function runSync(target: string): Promise<number> {
     }
   }
 
+  logStep('Scanning hooks')
+  const seeds = buildSeedsReport(
+    PROJECT_ROOT,
+    resolved,
+    Object.keys(RETIRED_HOOKS),
+  )
+  const hooks = await readHookSync(PROJECT_ROOT, resolved, seeds)
+  const hookChanges = renderHookSync(hooks, seeds.historyUnavailable)
+
   logStep('Scanning .gitignore')
   const chain = claudeChain(PROJECT_ROOT)
   const pruned = await pruneGitignore(chain, resolved)
@@ -794,16 +817,17 @@ async function runSync(target: string): Promise<number> {
   }
   const missing = pendingEntries(gitignoreEntries)
 
-  if (missing.length === 0 && pruned.length === 0) {
+  const total = missing.length + hookChanges
+  if (total === 0 && pruned.length === 0) {
     return succeed('Claude workflow up to date')
   }
 
-  if (missing.length > 0) {
+  if (total > 0) {
     if (isNonInteractive()) {
-      logInfo(`Applying ${missing.length} update(s) (non-interactive)`)
+      logInfo(`Applying ${total} update(s) (non-interactive)`)
     } else {
       const shouldApply = await select({
-        message: `Apply ${missing.length} update(s) (${missing.length} .gitignore)?`,
+        message: `Apply ${total} update(s) (${describeUpdates(missing.length, hookChanges)})?`,
         options: [
           { value: true, label: 'Apply all' },
           { value: false, label: 'Cancel' },
@@ -818,7 +842,8 @@ async function runSync(target: string): Promise<number> {
     }
 
     logStep('Applying changes')
-    await injectGitignore(chain, resolved)
+    await applyHookSync(PROJECT_ROOT, resolved, hooks)
+    if (missing.length > 0) await injectGitignore(chain, resolved)
   }
 
   return succeed('Claude workflow synced')

@@ -1,5 +1,11 @@
 import { execaSync } from 'execa'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -17,6 +23,7 @@ import {
   parseUpstream,
   readInstalledRules,
   readNewRules,
+  RETIRED_HOOKS,
   retiredStacksIn,
   selectNewRules,
   type ToolingReport,
@@ -24,6 +31,7 @@ import {
 } from '@/sync/check'
 import type { ScanEntry } from '@/sync/engine'
 import { emptyReverseReport } from '@/sync/reverse'
+import { buildSeedsReport } from '@/sync/seeds-report'
 import { readStamp, type Stamp, stampPath } from '@/sync/stamp'
 
 let TARGET: string
@@ -1123,6 +1131,50 @@ describe('buildHooksReport', () => {
       retired: [
         { event: 'Stop', script: 'silent-turn.sh', removal: 'Remove it.' },
       ],
+    }
+
+    expect(hasDrift(buildReport([], { hooks: report }))).toBe(false)
+  })
+
+  it('should list the hook writes canon sync would make and write nothing', async () => {
+    mkdirSync(join(TARGET, '.claude'), { recursive: true })
+    writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
+    const seeds = buildSeedsReport(
+      toolkitRoot,
+      TARGET,
+      Object.keys(RETIRED_HOOKS),
+    )
+
+    const report = await buildHooksReport(toolkitRoot, TARGET, seeds)
+
+    expect(report.writes).toContainEqual({
+      action: 'add',
+      rel: '.claude/hooks/reply-check.sh',
+    })
+    expect(existsSync(join(TARGET, '.claude', 'hooks'))).toBe(false)
+    expect(hasDrift(buildReport([], { hooks: report }))).toBe(true)
+  })
+
+  it('should hold a hook the project edited rather than list a write for it', async () => {
+    holdScript('reply-check.sh')
+    writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
+    const seeds = buildSeedsReport(toolkitRoot, TARGET)
+
+    const report = await buildHooksReport(toolkitRoot, TARGET, seeds)
+
+    expect(report.held).toEqual([
+      { rel: '.claude/hooks/reply-check.sh', state: 'drifted' },
+    ])
+    expect(report.writes).not.toContainEqual(
+      expect.objectContaining({ rel: '.claude/hooks/reply-check.sh' }),
+    )
+  })
+
+  it('should leave a held hook out of drift, since the project owns its edit', () => {
+    const report = {
+      state: 'read' as const,
+      unwired: [],
+      held: [{ rel: '.claude/hooks/plan-guard.sh', state: 'drifted' as const }],
     }
 
     expect(hasDrift(buildReport([], { hooks: report }))).toBe(false)

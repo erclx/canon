@@ -73,7 +73,7 @@ const DRIFTED_GOVERNANCE = {
 const DRIFTED_TWO_DOMAINS = {
   '.claude/rules/,.claude/GOV.md':
     ' M .claude/rules/core/testing.md\n M .claude/rules/core/020-concurrency.md\n',
-  '.gitignore': ' M .gitignore\n',
+  '.gitignore,.claude/hooks/,.claude/settings.json': ' M .gitignore\n',
 }
 
 function choosing(choice: WorkflowChoice): WorkflowDeps['choose'] {
@@ -91,7 +91,7 @@ describe('collectChanges', () => {
     const git = makeGit({
       status: {
         '.claude/rules/,.claude/GOV.md': ' M .claude/rules/core/testing.md\n',
-        '.gitignore': '?? .gitignore\n',
+        '.gitignore,.claude/hooks/,.claude/settings.json': '?? .gitignore\n',
       },
     })
 
@@ -268,7 +268,7 @@ describe('runGitWorkflow staging', () => {
     const git = makeGit({
       status: {
         '.claude/rules/,.claude/GOV.md': ' D .claude/GOV.md\n',
-        '.gitignore': ' M .gitignore\n',
+        '.gitignore,.claude/hooks/,.claude/settings.json': ' M .gitignore\n',
       },
     })
 

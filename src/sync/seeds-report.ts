@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
-import { planSeeds, type Seed } from '@/claude/seeds'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { planSeeds } from '@/claude/seeds'
 import { rewritesOnInstall, stripSeedMarker } from '@/tooling/seed-marker'
 import {
   findInstalledOrigin,
@@ -11,18 +11,24 @@ import {
 } from '@/sync/history'
 
 /**
- * How an installed seed compares to the seed the toolkit currently ships. `missing` has no counterpart in
- * the domain scan, and there is no `customized`, since seeds carry no stamp, so a file neither git
- * history nor the shipped seed index attributes stays `drifted`.
+ * How an installed seed compares to the shipped one. Seeds carry no stamp, so there is no `customized`
+ * and an unattributed file stays `drifted`. `retired` is a hook the toolkit dropped that the target holds.
  */
-export type SeedState = 'matching' | 'stale' | 'drifted' | 'missing'
+export type SeedState = 'matching' | 'stale' | 'drifted' | 'missing' | 'retired'
 
 export interface SeedReportEntry {
   readonly state: SeedState
   readonly rel: string
-  /** Toolkit revision this file's content came from, when history proved it. */
+  /**
+   * Toolkit revision this file's content came from, when history proved it. A `retired` entry
+   * without it holds content no shipped version had, so the project edited it.
+   */
   readonly since?: string
 }
+
+/** Where a seeded hook lives in the toolkit, which a retired one keeps in history alone. */
+const HOOK_SEEDS = join('tooling', 'claude', 'seeds', '.claude', 'hooks')
+const HOOKS_DIR = join('.claude', 'hooks')
 
 export interface SeedsReport {
   readonly entries: readonly SeedReportEntry[]
@@ -31,13 +37,14 @@ export interface SeedsReport {
 }
 
 /**
- * Classifies every seed the toolkit ships against the target's copy, and never returns a change. Seeds
- * are copy-once files a project edits, so the engine's copy path would overwrite `CLAUDE.md` wholesale.
- * Attribution reuses the history reader, since the engine's recovery pass needs a `SyncAdapter`.
+ * Classifies every shipped seed, then each retired hook the target holds, and returns no change, since
+ * the engine's copy path would overwrite a project's `CLAUDE.md` wholesale. Attribution reuses the
+ * history reader, as the engine's recovery pass needs a `SyncAdapter`.
  */
 export function buildSeedsReport(
   toolkitRoot: string,
   target: string,
+  retiredHooks: readonly string[] = [],
 ): SeedsReport {
   const differing: DifferingSeed[] = []
   const entries: SeedReportEntry[] = []
@@ -55,8 +62,21 @@ export function buildSeedsReport(
       continue
     }
 
-    differing.push({ index: entries.length, seed })
+    differing.push({ index: entries.length, src: seed.src, dest: seed.dest })
     entries.push({ state: 'drifted', rel })
+  }
+
+  for (const script of [...retiredHooks].sort()) {
+    const dest = join(target, HOOKS_DIR, script)
+    if (!existsSync(dest) || !statSync(dest).isFile()) continue
+
+    differing.push({
+      index: entries.length,
+      src: join(toolkitRoot, HOOK_SEEDS, script),
+      dest,
+      attributed: 'retired',
+    })
+    entries.push({ state: 'retired', rel: relative(target, dest) })
   }
 
   const historyUnavailable = attribute(toolkitRoot, entries, differing)
@@ -66,13 +86,15 @@ export function buildSeedsReport(
 
 interface DifferingSeed {
   readonly index: number
-  readonly seed: Seed
+  readonly src: string
+  readonly dest: string
+  /** The state a history match gives the entry, `stale` for a seed the toolkit still ships. */
+  readonly attributed?: SeedState
 }
 
 /**
- * Second pass over the seeds that differ, matching installed content against every version the toolkit
- * published. A match proves the toolkit moved and the entry becomes `stale`, in one git call for the set.
- * A registry install has no git, so the index the publish job shipped answers in its place.
+ * Matches each differing seed against every published version in one git call, so a match becomes
+ * `stale`, or stays `retired` with its revision. A registry install reads the shipped index instead.
  */
 function attribute(
   toolkitRoot: string,
@@ -89,12 +111,16 @@ function attribute(
   for (const file of differing) {
     const since = findInstalledOrigin(
       index,
-      relative(toolkitRoot, file.seed.src),
-      file.seed.dest,
+      relative(toolkitRoot, file.src),
+      file.dest,
     )
 
     if (since === undefined) continue
-    entries[file.index] = { ...entries[file.index], state: 'stale', since }
+    entries[file.index] = {
+      ...entries[file.index],
+      state: file.attributed ?? 'stale',
+      since,
+    }
   }
 
   return false
@@ -109,7 +135,7 @@ function readGitHistory(
   differing: readonly DifferingSeed[],
 ): HistoryIndex | undefined {
   const paths = differing.map((file) =>
-    toRepoPath(relative(toolkitRoot, file.seed.src)),
+    toRepoPath(relative(toolkitRoot, file.src)),
   )
   const index = readHistoryIndex(toolkitRoot, paths)
 

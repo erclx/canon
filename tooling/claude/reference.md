@@ -71,7 +71,7 @@ A project installed before the board became a folder still holds `.claude/TASKS.
 - Keep only what is project-specific in the project file, since project settings layer over user settings
 - Expect `permissions.deny` to hold `Agent` and `Task`, so no session spawns a subagent and parallel work runs as separate background sessions
 - Expect `autoMemoryEnabled` to be `false`. A person turns it back on for themselves in `settings.local.json`.
-- Run `canon migrate session-defaults` on a target seeded before those defaults, the merge entries, or a seeded hook, since sync never rewrites an existing settings file
+- Run `canon migrate session-defaults` on a target seeded before those defaults or the merge entries, since sync rewrites only the hook groups of an existing settings file
 
 The seed denies `Bash(gh pr merge:*)` and the REST form `Bash(gh api *pulls/*/merge*)`, so an agent merges only through `canon pr merge`. It carries no rule on that verb, since an ask prompts even in auto mode. A target gets both denies from `canon migrate session-defaults --write`, and sync warns while either is absent.
 
@@ -87,7 +87,10 @@ The seed wires each script under `.claude/hooks/` to one event.
 | PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh`                     |
 | Stop        | `reply-check.sh`                                                                                      |
 
-`canon migrate session-defaults --write` wires every seeded hook whose script is present, and `canon sync --check --exit-code` fails while one is unwired. Delete a hook's script to opt out of it.
+`canon sync` keeps each script current and wires it, merging only the hook groups of `.claude/settings.json`, and `canon sync --check --exit-code` fails while one is missing, stale, or unwired. A script the project edited is held rather than overwritten.
+
+- Run `canon claude decline <path>` to opt out of a hook, since a deleted script comes back on the next sync
+- Run `canon claude customize <path>` to keep an edited copy through every sync
 
 ### The reply check
 
@@ -95,8 +98,8 @@ The seed wires each script under `.claude/hooks/` to one event.
 
 - A write under a linked worktree must appear by its absolute path, and any other by its basename
 - A turn with no write, link, or 8-hex token exits before `canon` starts
-- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which a target seeded earlier keeps, since sync never removes a seed
-- `canon sync --check` names each retired script still wired under `hooks.retired`, with its hand removal
+- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which `canon sync` deletes with their settings entries once history proves a target's copy untouched
+- `canon sync --check` names each retired script still wired under `hooks.retired`, and an edited one stays with its hand removal
 
 ### The UI pass entries
 

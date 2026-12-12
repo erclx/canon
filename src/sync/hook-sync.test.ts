@@ -1,0 +1,345 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  applyHookWrites,
+  planHookSync,
+  readHookSync,
+  resolveHook,
+  transitionHook,
+} from '@/sync/hook-sync'
+import {
+  gitBlobHash,
+  serializeHistory,
+  SHIPPED_HISTORY_PATH,
+} from '@/sync/history'
+import {
+  buildSeedsReport,
+  type SeedReportEntry,
+  type SeedsReport,
+} from '@/sync/seeds-report'
+import { writeDispositions } from '@/sync/stamp'
+
+const HOOK = '.claude/hooks/plan-guard.sh'
+
+function report(...entries: SeedReportEntry[]): SeedsReport {
+  return { entries, historyUnavailable: false }
+}
+
+describe('planHookSync', () => {
+  it('should add a missing hook', () => {
+    const plan = planHookSync(report({ state: 'missing', rel: HOOK }), {})
+
+    expect(plan.writes).toEqual([{ action: 'add', rel: HOOK }])
+  })
+
+  it('should update a stale hook', () => {
+    const plan = planHookSync(
+      report({ state: 'stale', rel: HOOK, since: 'c0ffee' }),
+      {},
+    )
+
+    expect(plan.writes).toEqual([{ action: 'update', rel: HOOK }])
+  })
+
+  it('should hold a drifted hook rather than overwrite it', () => {
+    const plan = planHookSync(report({ state: 'drifted', rel: HOOK }), {})
+
+    expect(plan).toEqual({
+      writes: [],
+      held: [{ rel: HOOK, state: 'drifted' }],
+    })
+  })
+
+  it('should leave a matching hook alone', () => {
+    const plan = planHookSync(report({ state: 'matching', rel: HOOK }), {})
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+
+  it('should delete a retired hook history attributes to a shipped version', () => {
+    const plan = planHookSync(
+      report({ state: 'retired', rel: HOOK, since: 'c0ffee' }),
+      {},
+    )
+
+    expect(plan.writes).toEqual([{ action: 'delete', rel: HOOK }])
+  })
+
+  it('should hold a retired hook history cannot attribute', () => {
+    const plan = planHookSync(report({ state: 'retired', rel: HOOK }), {})
+
+    expect(plan).toEqual({
+      writes: [],
+      held: [{ rel: HOOK, state: 'retired' }],
+    })
+  })
+
+  it('should never write a declined hook', () => {
+    const plan = planHookSync(report({ state: 'missing', rel: HOOK }), {
+      [HOOK]: { disposition: 'declined' },
+    })
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+
+  it('should leave a customized hook as the project wrote it', () => {
+    const plan = planHookSync(report({ state: 'drifted', rel: HOOK }), {
+      [HOOK]: { disposition: 'customized', base: 'sha256:aa' },
+    })
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+
+  it('should leave a seed outside the hooks folder to the seeds report', () => {
+    const plan = planHookSync(
+      report({ state: 'missing', rel: 'CLAUDE.md' }),
+      {},
+    )
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+})
+
+describe('applyHookWrites', () => {
+  let toolkit: string
+  let target: string
+
+  function write(root: string, rel: string, content: string): void {
+    const path = join(root, rel)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content)
+  }
+
+  beforeEach(() => {
+    toolkit = mkdtempSync(join(tmpdir(), 'canon-hook-sync-toolkit-'))
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-sync-target-'))
+    write(toolkit, join('tooling', 'claude', 'seeds', HOOK), 'new body\n')
+  })
+
+  afterEach(() => {
+    rmSync(toolkit, { recursive: true, force: true })
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  it('should write an added hook with the executable bit', async () => {
+    await applyHookWrites(toolkit, target, [{ action: 'add', rel: HOOK }])
+
+    const path = join(target, HOOK)
+    expect(readFileSync(path, 'utf8')).toBe('new body\n')
+    expect(statSync(path).mode & 0o111).toBe(0o111)
+  })
+
+  it('should replace an updated hook with the shipped copy', async () => {
+    write(target, HOOK, 'old body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'update', rel: HOOK }])
+
+    expect(readFileSync(join(target, HOOK), 'utf8')).toBe('new body\n')
+  })
+
+  it('should delete a retired hook', async () => {
+    const retired = '.claude/hooks/old.sh'
+    write(target, retired, 'old body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: retired }])
+
+    expect(existsSync(join(target, retired))).toBe(false)
+  })
+})
+
+describe('readHookSync', () => {
+  const SEEDS = join('tooling', 'claude', 'seeds', '.claude')
+  const run = (script: string) => ({
+    type: 'command',
+    command: `"$CLAUDE_PROJECT_DIR"/.claude/hooks/${script}`,
+  })
+  let toolkit: string
+  let target: string
+
+  function write(root: string, rel: string, content: string): void {
+    const path = join(root, rel)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content)
+  }
+
+  /** A toolkit shipping `new.sh` under Stop, whose history once shipped `old.sh`. */
+  beforeEach(() => {
+    toolkit = mkdtempSync(join(tmpdir(), 'canon-hook-read-toolkit-'))
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-read-target-'))
+    write(toolkit, join(SEEDS, 'hooks', 'new.sh'), 'new body\n')
+    write(
+      toolkit,
+      join(SEEDS, 'settings.json'),
+      JSON.stringify({ hooks: { Stop: [{ hooks: [run('new.sh')] }] } }),
+    )
+    const old = `${SEEDS}/hooks/old.sh`.split('\\').join('/')
+    write(
+      toolkit,
+      SHIPPED_HISTORY_PATH,
+      serializeHistory(
+        new Map([
+          [old, new Map([[gitBlobHash(Buffer.from('old body\n')), 'c0ffee']])],
+        ]),
+      ),
+    )
+    write(target, '.claude/hooks/old.sh', 'old body\n')
+  })
+
+  afterEach(() => {
+    rmSync(toolkit, { recursive: true, force: true })
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  async function read() {
+    return readHookSync(
+      toolkit,
+      target,
+      buildSeedsReport(toolkit, target, ['old.sh']),
+    )
+  }
+
+  it('should swap a retired hook for its successor and leave other keys as written', async () => {
+    const before = [
+      '{',
+      '  "env": { "FOO": "1" },',
+      '  "hooks": {',
+      '    "Stop": [{ "hooks": [{ "command": ".claude/hooks/old.sh" }] }]',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    write(target, '.claude/settings.json', before)
+
+    const sync = await read()
+
+    expect(sync.writes).toEqual([
+      { action: 'add', rel: '.claude/hooks/new.sh' },
+      { action: 'delete', rel: '.claude/hooks/old.sh' },
+    ])
+    expect(sync.settings.state).toBe('read')
+    const text = sync.settings.state === 'read' ? sync.settings.text : ''
+    expect(text.startsWith('{\n  "env": { "FOO": "1" },\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual({
+      env: { FOO: '1' },
+      hooks: { Stop: [{ hooks: [run('new.sh')] }] },
+    })
+  })
+
+  it('should neither write nor wire a declined hook, and leave its hand wiring alone', async () => {
+    const before = JSON.stringify(
+      { hooks: { Stop: [{ hooks: [run('new.sh')] }] } },
+      null,
+      2,
+    )
+    write(target, '.claude/settings.json', before)
+    rmSync(join(target, '.claude/hooks/old.sh'))
+    await writeDispositions(
+      target,
+      { domain: 'claude', toolkitRoot: '/nowhere' },
+      { '.claude/hooks/new.sh': { disposition: 'declined' } },
+      new Date('2026-12-12T00:00:00.000Z'),
+    )
+
+    const sync = await read()
+
+    expect(sync.writes).toEqual([])
+    expect(sync.settings).toMatchObject({ state: 'read', changed: false })
+  })
+
+  it('should report a settings file it cannot read rather than write over it', async () => {
+    write(target, '.claude/settings.json', '{ not json')
+
+    const sync = await read()
+
+    expect(sync.settings.state).toBe('unreadable')
+  })
+})
+
+describe('resolveHook', () => {
+  let toolkit: string
+
+  beforeEach(() => {
+    toolkit = mkdtempSync(join(tmpdir(), 'canon-hook-resolve-'))
+    const path = join(toolkit, 'tooling', 'claude', 'seeds', HOOK)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, 'body\n')
+  })
+
+  afterEach(() => {
+    rmSync(toolkit, { recursive: true, force: true })
+  })
+
+  it('should resolve a shipped hook with the hash of its seed', () => {
+    expect(resolveHook(toolkit, './.claude/hooks/plan-guard.sh', [])).toEqual({
+      rel: HOOK,
+      hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+    })
+  })
+
+  it('should resolve a retired hook with no hash', () => {
+    expect(resolveHook(toolkit, '.claude/hooks/old.sh', ['old.sh'])).toEqual({
+      rel: '.claude/hooks/old.sh',
+    })
+  })
+
+  it('should not resolve a path outside the hooks folder', () => {
+    expect(resolveHook(toolkit, 'CLAUDE.md', [])).toBeUndefined()
+  })
+
+  it('should not resolve a hook the toolkit never shipped', () => {
+    expect(resolveHook(toolkit, '.claude/hooks/own.sh', [])).toBeUndefined()
+  })
+})
+
+describe('transitionHook', () => {
+  const shipped = { rel: HOOK, hash: 'sha256:aa' }
+
+  it('should record a decline with its reason', () => {
+    expect(transitionHook('decline', {}, shipped, false, 'no plans')).toEqual({
+      ok: true,
+      dispositions: { [HOOK]: { disposition: 'declined', reason: 'no plans' } },
+    })
+  })
+
+  it('should record a customization against the shipped hash', () => {
+    expect(transitionHook('customize', {}, shipped, true)).toEqual({
+      ok: true,
+      dispositions: {
+        [HOOK]: { disposition: 'customized', base: 'sha256:aa' },
+      },
+    })
+  })
+
+  it('should refuse to customize a hook the target lacks', () => {
+    expect(transitionHook('customize', {}, shipped, false)).toMatchObject({
+      ok: false,
+      reason: 'missing-file',
+    })
+  })
+
+  it('should refuse a hook already held', () => {
+    const held = { [HOOK]: { disposition: 'declined' as const } }
+
+    expect(transitionHook('customize', held, shipped, true)).toMatchObject({
+      ok: false,
+      reason: 'already-held',
+    })
+  })
+
+  it('should refuse a path that is no seeded hook', () => {
+    expect(transitionHook('decline', {}, undefined, false)).toMatchObject({
+      ok: false,
+      reason: 'not-hook',
+    })
+  })
+})
