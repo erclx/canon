@@ -1104,6 +1104,40 @@ describe('buildHooksReport', () => {
     ])
   })
 
+  it('should name a retired script with no successor, with the reason it was cut', async () => {
+    holdScript('index-reminder.sh')
+    writeFileSync(
+      join(TARGET, '.claude', 'settings.json'),
+      `${JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              hooks: [
+                {
+                  command:
+                    '"$CLAUDE_PROJECT_DIR"/.claude/hooks/index-reminder.sh',
+                  type: 'command',
+                },
+              ],
+              matcher: 'Grep|Glob',
+            },
+          ],
+        },
+      })}\n`,
+    )
+
+    const report = await buildHooksReport(toolkitRoot, TARGET)
+
+    expect(report.retired).toEqual([
+      {
+        event: 'PreToolUse',
+        script: 'index-reminder.sh',
+        removal:
+          'Remove the PreToolUse entry running index-reminder.sh from .claude/settings.json and delete .claude/hooks/index-reminder.sh, since it showed no firing in about 2,000 measured sessions and nothing replaces it.',
+      },
+    ])
+  })
+
   it('should carry no retired field once the target removed the retired script', async () => {
     mkdirSync(join(TARGET, '.claude'), { recursive: true })
     writeFileSync(
