@@ -33,37 +33,25 @@ function wired(hooks: unknown, holds: (script: string) => boolean): unknown {
 
 describe('planHookWiring', () => {
   it('should append the seeded Stop entries after the project own hook', () => {
-    const hooks = { Stop: [{ hooks: [hook('silent-turn.sh')] }] }
+    const hooks = { Stop: [{ hooks: [hook('own-stop.sh')] }] }
 
-    const next = wired(
-      hooks,
-      holding('silent-turn.sh', 'reply-links.sh', 'session-name.sh'),
-    )
+    const next = wired(hooks, holding('own-stop.sh', 'reply-check.sh'))
 
     expect(next).toEqual({
-      Stop: [
-        {
-          hooks: [
-            hook('silent-turn.sh'),
-            hook('reply-links.sh'),
-            hook('session-name.sh'),
-          ],
-        },
-      ],
+      Stop: [{ hooks: [hook('own-stop.sh'), hook('reply-check.sh')] }],
     })
   })
 
   it('should report each lacking script sorted by event then script', () => {
     const plan = planHookWiring(
-      { Stop: [{ hooks: [hook('silent-turn.sh')] }] },
+      { Stop: [{ hooks: [hook('own-stop.sh')] }] },
       seeded,
-      holding('session-name.sh', 'reply-links.sh', 'pr-create-log.sh'),
+      holding('reply-check.sh', 'pr-create-log.sh'),
     )
 
     expect(plan.unwired).toEqual([
       { event: 'PostToolUse', script: 'pr-create-log.sh', tools: ['Bash'] },
-      { event: 'Stop', script: 'reply-links.sh', tools: [] },
-      { event: 'Stop', script: 'session-name.sh', tools: [] },
+      { event: 'Stop', script: 'reply-check.sh', tools: [] },
     ])
   })
 

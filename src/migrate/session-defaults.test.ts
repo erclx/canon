@@ -670,7 +670,7 @@ describe('readSessionDefaults', () => {
 
   it('should plan the Stop and PostToolUse keys for held scripts', async () => {
     const dir = await makeTarget(JSON.stringify(DEFAULTS), {
-      scripts: ['reply-links.sh', 'pr-create-log.sh'],
+      scripts: ['reply-check.sh', 'pr-create-log.sh'],
     })
 
     const read = await readPlanned(dir)
@@ -686,7 +686,7 @@ describe('readSessionDefaults', () => {
     ])
     expect(read.plan.unwired).toEqual([
       { event: 'PostToolUse', script: 'pr-create-log.sh', tools: ['Bash'] },
-      { event: 'Stop', script: 'reply-links.sh', tools: [] },
+      { event: 'Stop', script: 'reply-check.sh', tools: [] },
     ])
   })
 
@@ -703,14 +703,14 @@ describe('readSessionDefaults', () => {
   })
 
   it('should report every held script unwired where settings are absent', async () => {
-    const dir = await makeTarget(undefined, { scripts: ['reply-links.sh'] })
+    const dir = await makeTarget(undefined, { scripts: ['reply-check.sh'] })
 
     const read = await readSessionDefaults(dir, TOOLKIT_ROOT)
 
     expect(read).toEqual({
       kind: 'absent',
       path: join(dir, '.claude', 'settings.json'),
-      unwired: [{ event: 'Stop', script: 'reply-links.sh', tools: [] }],
+      unwired: [{ event: 'Stop', script: 'reply-check.sh', tools: [] }],
     })
   })
 
@@ -805,7 +805,7 @@ describe('applySessionDefaults', () => {
       '        "hooks": [',
       '          {',
       '            "type": "command",',
-      '            "command": "\\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/silent-turn.sh"',
+      '            "command": "\\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/own-stop.sh"',
       '          }',
       '        ]',
       '      }',
@@ -815,7 +815,7 @@ describe('applySessionDefaults', () => {
       '',
     ]
     const dir = await makeTarget(lines.join('\n'), {
-      scripts: ['silent-turn.sh', 'reply-links.sh'],
+      scripts: ['own-stop.sh', 'reply-check.sh'],
     })
 
     await applySessionDefaults(await readPlanned(dir))
@@ -826,7 +826,7 @@ describe('applySessionDefaults', () => {
         '          },',
         '          {',
         '            "type": "command",',
-        '            "command": "\\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/reply-links.sh"',
+        '            "command": "\\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/reply-check.sh"',
         ...lines.slice(10),
       ].join('\n'),
     )
@@ -836,7 +836,7 @@ describe('applySessionDefaults', () => {
     ['an empty', ''],
     ['a whitespace-only', '  \n'],
   ])('should write %s settings file rather than throw', async (_, source) => {
-    const dir = await makeTarget(source, { scripts: ['reply-links.sh'] })
+    const dir = await makeTarget(source, { scripts: ['reply-check.sh'] })
 
     await applySessionDefaults(await readPlanned(dir))
 
@@ -846,7 +846,7 @@ describe('applySessionDefaults', () => {
           hooks: [
             {
               type: 'command',
-              command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reply-links.sh',
+              command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reply-check.sh',
             },
           ],
         },
