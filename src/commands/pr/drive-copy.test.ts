@@ -25,6 +25,8 @@ describe('canon pr drive-copy', () => {
   let repoRoot: string
   /** Every pid a run reported, for the pass server backstop to check. */
   const reportedPids: number[] = []
+  /** Every pinned checkout a run reported, removed by hand if a failing test skipped the stop. */
+  const reportedCheckouts: string[] = []
 
   function git(...args: string[]): string {
     return execaSync('git', ['-C', repoRoot, ...args], {
@@ -75,6 +77,9 @@ describe('canon pr drive-copy', () => {
     )
     const record: Record<string, unknown> = JSON.parse(result.stdout)
     if (typeof record.pid === 'number') reportedPids.push(record.pid)
+    if (typeof record.checkout === 'string') {
+      reportedCheckouts.push(record.checkout)
+    }
     return { record, exit: result.exitCode ?? -1 }
   }
 
@@ -94,6 +99,9 @@ describe('canon pr drive-copy', () => {
 
   afterEach(() => {
     rmSync(tempDir, { recursive: true, force: true })
+    for (const path of reportedCheckouts.splice(0)) {
+      rmSync(path, { recursive: true, force: true })
+    }
   })
 
   it('should report no-config and copy nothing when the project declares no preview', async () => {
@@ -527,7 +535,130 @@ describe('canon pr drive-copy', () => {
         }),
         exit: 0,
       })
+      expect(served.record).not.toHaveProperty('checkout')
+      expect(stopped.record).not.toHaveProperty('checkout')
       expect(await answers(passPort)).toBe(false)
+    })
+
+    describe('pinned by an install command', () => {
+      const INSTALL = [
+        process.execPath,
+        '-e',
+        "require('fs').writeFileSync('installed', '')",
+      ]
+      /** Answers `/` with the frames file read from the server's own cwd. */
+      const SERVE_CWD_FRAMES = [
+        process.execPath,
+        '-e',
+        `${RUNNER_WATCH}\nBun.serve({ port: ${base} + Number(process.env.WORKTREE_PORT_OFFSET), fetch: () => new Response(require('fs').readFileSync('board/frames.json', 'utf8'), { headers: { 'content-type': 'text/html' } }) })`,
+      ]
+
+      function registered(): string {
+        return git('worktree', 'list', '--porcelain')
+      }
+
+      beforeEach(() => {
+        writePull('feat/x', git('rev-parse', 'HEAD'))
+      })
+
+      it('should serve the pull request head while the worktree holds a later commit', async () => {
+        writePull('feat/x', git('rev-parse', 'HEAD'))
+        writeRepoFile('board/frames.json', '{"x":"later"}')
+        git('commit', '-q', '-am', 'mid-pass fix')
+        writeServe(200, { install: INSTALL, serve: SERVE_CWD_FRAMES })
+
+        const served = await runDriveCopy(['7', '--baseline', '--serve'])
+
+        expect(served).toEqual({
+          record: expect.objectContaining({
+            reason: 'copied',
+            port: passPort,
+            checkout: expect.any(String),
+          }),
+          exit: 0,
+        })
+        const checkout = String(served.record.checkout)
+        expect(existsSync(join(checkout, 'installed'))).toBe(true)
+        expect(
+          readFileSync(
+            join(String(served.record.copyRoot), 'board/frames.json'),
+            'utf8',
+          ),
+        ).toBe('{"x":0}')
+        const page = await fetch(`http://localhost:${passPort}/`)
+        expect(await page.text()).toBe('{"x":0}')
+      })
+
+      it('should remove the checkout on --stop after the server ends', async () => {
+        writeServe(200, { install: INSTALL })
+        const served = await runDriveCopy(['7', '--serve'])
+        const checkout = String(served.record.checkout)
+
+        const stopped = await runDriveCopy(['7', '--stop'])
+
+        expect(stopped).toEqual({
+          record: expect.objectContaining({
+            reason: 'stopped',
+            checkout: { path: checkout, removed: true },
+          }),
+          exit: 0,
+        })
+        expect(existsSync(checkout)).toBe(false)
+        expect(registered()).not.toContain(checkout)
+      })
+
+      it('should refuse as install-failed with the output tail and leave no checkout registered', async () => {
+        writeServe(200, {
+          install: [
+            process.execPath,
+            '-e',
+            "console.error('lockfile drift'); process.exit(5)",
+          ],
+        })
+        const before = registered()
+
+        const outcome = await runDriveCopy(['7', '--serve'])
+
+        expect(outcome).toEqual({
+          record: expect.objectContaining({
+            reason: 'install-failed',
+            install: expect.objectContaining({
+              exit: 5,
+              timedOut: false,
+              output: ['lockfile drift'],
+            }),
+          }),
+          exit: 1,
+        })
+        expect(registered()).toBe(before)
+        expect(await answers(passPort)).toBe(false)
+      })
+
+      it('should refuse as checkout-failed naming a head nobody holds', async () => {
+        const missing = 'f'.repeat(40)
+        writePull('feat/x', missing)
+        writeServe(200, { install: INSTALL })
+
+        const outcome = await runDriveCopy(['7', '--serve'])
+
+        expect(outcome).toEqual({
+          record: expect.objectContaining({
+            reason: 'checkout-failed',
+            commit: missing,
+          }),
+          exit: 1,
+        })
+      })
+
+      it('should remove the checkout when the server it served fails', async () => {
+        writeServe(500, { install: INSTALL })
+        const before = registered()
+
+        const outcome = await runDriveCopy(['7', '--serve'])
+
+        expect(outcome.record).toMatchObject({ reason: 'preview-stale' })
+        expect(registered()).toBe(before)
+      })
     })
 
     it('should drive as before with no url when the project declares no serve', async () => {
