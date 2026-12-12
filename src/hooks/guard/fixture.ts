@@ -511,7 +511,7 @@ export function useFixture(): Context {
         stream: 'stderr',
       },
       'scratch-guard.sh': {
-        expect: 'Temporary file write outside',
+        expect: 'This write targets system temp',
         payload: (nonce) =>
           payloadFor({
             session_id: nonce,
@@ -522,7 +522,7 @@ export function useFixture(): Context {
           }),
       },
       'search-reminder.sh': {
-        expect: 'canon:search-craft',
+        expect: 'carries the step before a web search',
         payload: (nonce) =>
           payloadFor({
             session_id: nonce,

@@ -26,5 +26,5 @@ marker="$marker_dir/$key"
 mkdir -p "$marker_dir"
 : >"$marker"
 
-msg='Load the canon:search-craft skill before this web search. Report it rather than proceeding silently when the skill does not resolve.'
+msg='The canon:search-craft skill carries the step before a web search, being the field and the sources it trusts, and it has not loaded in this session.'
 jq -nc --arg msg "$msg" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$msg}}'

@@ -52,5 +52,5 @@ marker="$marker_dir/$key"
 mkdir -p "$marker_dir"
 : >"$marker"
 
-msg='Temporary file write outside the project scratch folder. Write temp files to .canon/tmp/<slug>/ in the project root, not system temp. See the Scratch rule (scratch.md, under canon/ in your installed governance rules).'
+msg="This write targets system temp. The project's scratch folder is .canon/tmp/<slug>/ at the project root, per the Scratch rule (scratch.md, under canon/ in the installed governance rules)."
 jq -nc --arg msg "$msg" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$msg}}'
