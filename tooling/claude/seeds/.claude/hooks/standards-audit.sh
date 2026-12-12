@@ -9,7 +9,10 @@ IFS= read -r -d '' -t 2 input
   exit 1
 }
 
-file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty')
+file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty' 2>/dev/null) || {
+  printf '%s could not parse its payload as JSON, so no markdown was audited.\n' "${0##*/}" >&2
+  exit 1
+}
 
 file="${file//\\//}"
 
