@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# Reminds a worker of the pull-request announcement it owes and logs the
-# creation as the miss rate's denominator. It cannot see the send, so it
-# states the obligation and claims nothing about it.
+# Reminds a worker of the pull-request announcement it owes. It cannot see the
+# send, so it states the obligation and claims nothing about it.
 
 # Claude Code sends a payload and closes stdin. A bare read with nothing
 # feeding it blocks forever and holds the session open, so the read is
@@ -30,18 +29,6 @@ esac
 # matching it is what tells a creation apart from a failed or refused call.
 url=$(printf '%s' "$stdout" | grep -Eo 'https://github\.com/[^[:space:]]+/pull/[0-9]+' | tail -1)
 [ -n "$url" ] || exit 0
-
-# The log spans a wave, so it lands at the main root rather than in a linked
-# worktree that dies with its build, stripped off the path suffix.
-root="${CLAUDE_PROJECT_DIR:-.}"
-case "$root" in
-*/.claude/worktrees/*) root="${root%/.claude/worktrees/*}" ;;
-esac
-# The log is scratch, so it lives under `.canon/tmp/`.
-log_dir="$root/.canon/tmp/pr/log"
-mkdir -p "$log_dir"
-session=$(printf '%s' "$input" | jq -r '.session_id // "unknown"')
-printf -- '- %s session=%s pr=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$session" "$url" >>"$log_dir/log.md"
 
 msg="Pull request $url just opened. If this session holds a worker's channel obligation, announce it to the controller now, per role-worker."
 # A pull request opened by hand skipped git-pr, so nothing has labelled it.
