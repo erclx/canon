@@ -1,6 +1,6 @@
 ---
 name: write-hook
-description: Carries the practice for writing a Claude Code hook script, being exit codes picked by hand, stdout kept for the protocol, a bounded stdin read, facts in injected text, and when a hook earns its place. Use before writing or editing a script under `.claude/hooks/`, or when asked "should this be a hook". Do NOT use to wire a hook in settings, which is `update-config`.
+description: Carries the practice for a Claude Code hook script, being exit codes, stdout as protocol, a bounded stdin read, facts in injected text, and when a hook earns its place. Use before writing or editing a script under `.claude/hooks/`. Do NOT use to wire a hook in settings, which is `update-config`.
 metadata:
   family: generate
 ---
