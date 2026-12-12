@@ -360,7 +360,7 @@ export function useFixture(): Context {
     )
     chmodSync(refused, 0o755)
 
-    // Logs each call and answers the record the case names, a finding by default.
+    // Logs each call and answers the record file the case names, a finding by default.
     const finding = join(ctx.fixture, 'reply-check-finding.json')
     writeFileSync(finding, `${REPLY_CHECK_FINDING}\n`)
     for (const name of ['canon', 'bun']) {
@@ -370,11 +370,7 @@ export function useFixture(): Context {
         [
           '#!/usr/bin/env bash',
           'echo called >> "${REPLY_CHECK_CALLS:-/dev/null}"',
-          'if [ -n "${REPLY_CHECK_RECORD:-}" ]; then',
-          '  printf \'%s\\n\' "$REPLY_CHECK_RECORD"',
-          'else',
-          `  cat '${finding}'`,
-          'fi',
+          `cat "\${REPLY_CHECK_RECORD_FILE:-${finding}}"`,
           '',
         ].join('\n'),
       )

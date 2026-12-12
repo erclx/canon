@@ -183,6 +183,12 @@ describe('reply-check.sh firing conditions', () => {
       })
     }
 
+    const recordFile = (name: string, record: string): string => {
+      const file = join(ctx.fixture, `${name}.record.json`)
+      writeFileSync(file, `${record}\n`)
+      return file
+    }
+
     const runWith = (
       payload: string,
       name: string,
@@ -191,7 +197,7 @@ describe('reply-check.sh firing conditions', () => {
     ) =>
       run(hook, payload, runner, undefined, {
         REPLY_CHECK_CALLS: calls(name),
-        REPLY_CHECK_RECORD: record,
+        REPLY_CHECK_RECORD_FILE: record && recordFile(name, record),
       })
 
     it.concurrent(`should pass the continuation without a check on ${tree.label}`, async ({
