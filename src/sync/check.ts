@@ -459,10 +459,9 @@ export function countStates(entries: readonly ScanEntry[]): StateCounts {
 }
 
 /**
- * Whether the target has diverged from the toolkit in a way a command could close. Orphaned
- * files, superseded artifacts, seeds, tooling configs, the reverse report, `missing`, a held hook,
- * and a retired hook's wiring are excluded, since the project owns each or only a hand edit closes
- * it. A hook script the sync would write counts, since `canon sync` closes it.
+ * Whether a command could close the target's divergence. Orphaned files, superseded artifacts, seeds,
+ * tooling, the reverse report, `missing`, a held hook, and a retired hook's wiring are excluded, since
+ * the project owns each or only a hand edit closes it. A hook write counts, since `canon sync` makes it.
  */
 export function hasDrift(report: CheckReport): boolean {
   if (report.unmigrated.length > 0) return true

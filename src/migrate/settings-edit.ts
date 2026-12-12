@@ -12,10 +12,8 @@ import {
 } from 'jsonc-parser'
 
 /**
- * One edit. `append` adds `value` to the end of the list at `path`, and `set`
- * adds the property `path` names, which must be absent. Neither ever replaces
- * a value the file holds. `remove` cuts the list element or property `path`
- * names, which must be present, with the separator beside it.
+ * One edit. `append` adds `value` to the list at `path`, and `set` adds the absent property `path` names,
+ * so neither replaces a value. `remove` cuts the present element or property with its separator.
  */
 export type SettingsEdit =
   | {
