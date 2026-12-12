@@ -106,6 +106,22 @@ describe('checkPlan Context read', () => {
     expect(checkInContextProject(plan('None identified.'), inTree)).toEqual([])
   })
 
+  it('should report a section holding neither an entry nor None identified', () => {
+    const findings = checkInContextProject(plan('Read the take entry.'), inTree)
+
+    expect(kinds(findings)).toEqual(['section-missing'])
+    expect(findings[0].subject).toBe('## Context read')
+  })
+
+  it('should report a section whose bullets cite no entry', () => {
+    const findings = checkInContextProject(
+      plan('- the take entry settled the order'),
+      inTree,
+    )
+
+    expect(kinds(findings)).toEqual(['section-missing'])
+  })
+
   it('should report a cited entry that does not exist', () => {
     const findings = checkInContextProject(
       plan('- `canon/context/features/gone.md`: settled the refusal order'),

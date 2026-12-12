@@ -505,22 +505,29 @@ function checkContextRead(
   lines: readonly string[] | undefined,
   pathExists: PathExists,
 ): Finding[] {
-  if (!lines) {
+  const spans = (lines ?? [])
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- '))
+    .map((line) => /`([^`]+)`/.exec(splitAtColon(line)[0])?.[1])
+    .filter((span): span is string => span !== undefined)
+  const considered =
+    spans.length > 0 ||
+    (lines ?? []).some((line) => line.trim() === NONE_IDENTIFIED)
+
+  if (!considered) {
     return [
       finding(
         'section-missing',
         name,
         preferredMarker('Context read'),
-        'is required where the project carries context entries. List each entry read with what it settled, or write None identified.',
+        lines
+          ? 'cites no entry read and does not say None identified., so the lookup reads as skipped.'
+          : 'is required where the project carries context entries. List each entry read with what it settled, or write None identified.',
       ),
     ]
   }
 
-  return lines
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => /`([^`]+)`/.exec(splitAtColon(line)[0])?.[1])
-    .filter((span): span is string => span !== undefined)
+  return spans
     .map((span) => citedPath(span.replace(HEADING_ANCHOR, ''), pathExists))
     .filter((path): path is string => path !== undefined)
     .filter((path) => !pathExists(path))
