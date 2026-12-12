@@ -91,8 +91,12 @@ describe('shouldSync', () => {
 })
 
 describe('domainPaths', () => {
-  it('should watch .gitignore for the claude domain', () => {
-    expect(domainPaths('claude')).toEqual(['.gitignore'])
+  it('should watch .gitignore, the hooks, and settings for the claude domain', () => {
+    expect(domainPaths('claude')).toEqual([
+      '.gitignore',
+      '.claude/hooks/',
+      '.claude/settings.json',
+    ])
   })
 
   it('should watch the retired GOV.md alongside the rules tree', () => {
