@@ -5,10 +5,26 @@
  */
 
 import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { applySeeds } from '@/claude/seeds'
+import { writeSettings } from '@/claude/settings'
+import {
+  holdsHookScript,
+  planHookRemoval,
+  planHookWiring,
+  readSeededHooks,
+  type RemovedHook,
+  type UnwiredHook,
+} from '@/migrate/hook-wiring'
+import { readSessionDefaults } from '@/migrate/session-defaults'
+import { applySettingsEdits } from '@/migrate/settings-edit'
 import type { SeedsReport } from '@/sync/seeds-report'
-import { type DomainDispositions, toStampKey } from '@/sync/stamp'
+import {
+  type DomainDispositions,
+  readStamp,
+  stampedDispositions,
+  toStampKey,
+} from '@/sync/stamp'
 
 const HOOKS_PREFIX = '.claude/hooks/'
 const SEEDS_DIR = join('tooling', 'claude', 'seeds')
@@ -69,7 +85,7 @@ export function planHookSync(
 }
 
 /** Copies each added or updated hook with the executable bit, and deletes each retired one. */
-export async function applyHookSync(
+export async function applyHookWrites(
   toolkitRoot: string,
   target: string,
   writes: readonly HookWrite[],
@@ -88,5 +104,125 @@ export async function applyHookSync(
 
   for (const write of writes) {
     if (write.action === 'delete') await rm(join(target, write.rel))
+  }
+}
+
+/**
+ * The hook groups of `.claude/settings.json` once the sync's writes land. `absent` means no settings
+ * file, which `canon claude init` seeds, and `unreadable` one the merge refuses to write over.
+ */
+export type HookSettings =
+  | { readonly state: 'absent' }
+  | { readonly state: 'unreadable'; readonly reason: string }
+  | {
+      readonly state: 'read'
+      readonly path: string
+      /** The whole file after the merge, every byte outside the hook groups as the project wrote it. */
+      readonly text: string
+      readonly changed: boolean
+      /** Entries cut because the sync deletes the retired script they run. */
+      readonly removed: readonly RemovedHook[]
+      /** Seeded entries added for a script the target holds or the sync adds. */
+      readonly wired: readonly UnwiredHook[]
+    }
+
+export interface HookSync extends HookSyncPlan {
+  readonly settings: HookSettings
+}
+
+/**
+ * Plans every hook write for the target from a seeds report built with the retired hook list, being the
+ * scripts and the settings merge. Reads only, so `canon sync --check` and the sync share one plan.
+ */
+export async function readHookSync(
+  toolkitRoot: string,
+  target: string,
+  report: SeedsReport,
+): Promise<HookSync> {
+  const plan = planHookSync(
+    report,
+    stampedDispositions(readStamp(target), 'claude'),
+  )
+  const read = await readSessionDefaults(target, toolkitRoot)
+  if (read.kind === 'refused') {
+    return { ...plan, settings: { state: 'unreadable', reason: read.reason } }
+  }
+  if (read.kind === 'absent') return { ...plan, settings: { state: 'absent' } }
+
+  const scripts = (action: HookWrite['action']): Set<string> =>
+    new Set(
+      plan.writes
+        .filter((write) => write.action === action)
+        .map((write) => basename(write.rel)),
+    )
+  const adding = scripts('add')
+  const held = holdsHookScript(target)
+  const merged = mergeHookGroups(
+    read.source,
+    read.indent,
+    await readSeededHooks(toolkitRoot),
+    (script) => adding.has(script) || held(script),
+    scripts('delete'),
+  )
+  return {
+    ...plan,
+    settings: {
+      state: 'read',
+      path: read.path,
+      ...merged,
+      changed: merged.text !== read.source,
+    },
+  }
+}
+
+/**
+ * Cuts the deleted scripts' entries first and plans the wiring against what is left, so a seeded entry
+ * never lands in a group the cut then removes.
+ */
+function mergeHookGroups(
+  source: string,
+  indent: string,
+  seeded: Record<string, unknown>,
+  holds: (script: string) => boolean,
+  deleted: ReadonlySet<string>,
+): Pick<
+  Extract<HookSettings, { state: 'read' }>,
+  'text' | 'removed' | 'wired'
+> {
+  // An empty file reads as `{}`, so the edits start from one in the file's own line ending.
+  const start =
+    source.trim() === ''
+      ? `{}${source.includes('\r\n') ? '\r\n' : '\n'}`
+      : source
+  const removal = planHookRemoval(hooksOf(start), deleted)
+  const cut = applySettingsEdits(start, removal.edits, indent)
+  const wiring = planHookWiring(hooksOf(cut), seeded, holds)
+  const edits = wiring.events.flatMap((event) => event.edits)
+  return {
+    text:
+      removal.edits.length + edits.length === 0
+        ? source
+        : applySettingsEdits(cut, edits, indent),
+    removed: removal.removed,
+    wired: wiring.unwired,
+  }
+}
+
+function hooksOf(source: string): unknown {
+  const parsed: unknown = JSON.parse(source)
+  return typeof parsed === 'object' && parsed !== null && 'hooks' in parsed
+    ? parsed.hooks
+    : undefined
+}
+
+/** Writes the scripts, then the settings merge, so no entry runs a script that is not there yet. */
+export async function applyHookSync(
+  toolkitRoot: string,
+  target: string,
+  sync: HookSync,
+): Promise<void> {
+  await applyHookWrites(toolkitRoot, target, sync.writes)
+  if (sync.settings.state === 'read' && sync.settings.changed) {
+    await writeSettings(sync.settings.path, sync.settings.text)
   }
 }
