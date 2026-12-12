@@ -222,9 +222,9 @@ async function readUiMergeCarry(
 }
 
 /**
- * Which changed paths move a reel. A painted path always does, ahead of the
- * inert set, since a filmed fixture sits in a folder that set exempts. Declared
- * `reelInputs` name the rest, and with none every non-inert path moves it.
+ * Which changed paths move a reel. An evidence image never does, being output of
+ * a run as the UI carry reads it, and a painted path always does, since a filmed
+ * fixture sits in an inert folder. Declared `reelInputs` or else non-inert move the rest.
  */
 export function reelMoves(painted: PaintedPatterns): (path: string) => boolean {
   const { reelInputs } = painted
@@ -233,7 +233,8 @@ export function reelMoves(painted: PaintedPatterns): (path: string) => boolean {
       ? (path: string) => !isInert(path)
       : (path: string) =>
           reelInputs.some((glob) => new Bun.Glob(glob).match(path))
-  return (path) => isPainted(path, painted) || reads(path)
+  return (path) =>
+    !isEvidencePath(path) && (isPainted(path, painted) || reads(path))
 }
 
 /**

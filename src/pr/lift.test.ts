@@ -1239,6 +1239,33 @@ describe('lift', () => {
           expect(record.reason).toBe('painted-uncaptured')
         })
 
+        it('should carry across a push changing only evidence images, naming where it was filmed', async () => {
+          const { api } = makeApi({
+            evidence: filmedEarlier,
+            changed: {
+              isAncestor: true,
+              paths: [
+                'e2e/evidence/after/home-1280.png',
+                'e2e/evidence/before/home-1280.png',
+              ],
+            },
+          })
+
+          const record = await lift(api, {
+            isCheck: false,
+            waitSeconds: 60,
+            painted: {
+              ...TAKE,
+              reelInputs: ['src/browser/engine.ts', 'bun.lock', 'e2e/**'],
+            },
+          })
+
+          expect(record.reason).toBe('lifted')
+          expect(record.gates.find((gate) => gate.gate === 'evidence')).toEqual(
+            { gate: 'evidence', isOk: true, reelCarriedFrom: MOVED },
+          )
+        })
+
         it('should carry across a docs-only push when the project declares no reel inputs', async () => {
           const { api } = makeApi({
             evidence: filmedEarlier,
@@ -1403,10 +1430,37 @@ describe('lift', () => {
         })
       })
 
+      it('should carry a reel across a push changing only evidence images', async () => {
+        const { api } = makeApi({
+          evidence: { ...drivable, reels: REEL_AT_MOVED },
+          reviews: [CODE_CLOSED, UI_CLOSED],
+          changed: {
+            isAncestor: true,
+            paths: ['e2e/evidence/after/home-1280.png'],
+          },
+        })
+
+        const record = await lift(api, { isCheck: false, waitSeconds: 60 })
+
+        expect(record.reason).toBe('lifted')
+        expect(evidenceEntry(record)).toEqual({
+          gate: 'evidence',
+          isOk: true,
+          reelCarriedFrom: MOVED,
+        })
+      })
+
       it.each([
         [
           'a push a box can observe',
           { isAncestor: true, paths: ['src/App.tsx'] },
+        ],
+        [
+          'a push mixing an evidence image and a source a box can observe',
+          {
+            isAncestor: true,
+            paths: ['e2e/evidence/after/home-1280.png', 'src/App.tsx'],
+          },
         ],
         ['a rewritten reel commit', { isAncestor: false, paths: [] }],
         ['a failed read', null],
