@@ -96,9 +96,9 @@ The verb keeps each TOML comment beside its key and writes a JSON file out as TO
 
 ## Deny subagents and merges, and turn auto memory off, once
 
-The seeded `.claude/settings.json` denies `Agent`, `Task`, and the `gh` merge forms, and sets `autoMemoryEnabled` to `false`. `canon claude sync` never rewrites a settings file you hold, so it warns while the file holds no default or lacks a merge entry. Removing `Agent` and `Task` later draws no warning.
+The seeded `.claude/settings.json` denies `Agent`, `Task`, and the `gh` merge forms, and sets `autoMemoryEnabled` to `false`. `canon claude sync` rewrites only the hook groups of a settings file you hold, so it warns while the file holds no default or lacks a merge entry. Removing `Agent` and `Task` later draws no warning.
 
-A seeded hook takes two steps. `canon claude init` adds each absent script under `.claude/hooks/`, and the verb below wires it where the seeded settings put it. It skips a tool whose matcher already runs the script, and wires nothing for a script you deleted. Until then, `canon sync --check --exit-code` fails.
+`canon sync` adds each seeded hook under `.claude/hooks/` and wires it where the seeded settings put it, skipping a tool whose matcher already runs the script. A deleted script comes back on the next sync, so opt out of one with `canon claude decline <path>`, which the verb below honors too.
 
 ```bash
 canon migrate session-defaults --json

@@ -71,7 +71,7 @@ A project installed before the board became a folder still holds `.claude/TASKS.
 - Keep only what is project-specific in the project file, since project settings layer over user settings
 - Expect `permissions.deny` to hold `Agent` and `Task`, so no session spawns a subagent and parallel work runs as separate background sessions
 - Expect `autoMemoryEnabled` to be `false`. A person turns it back on for themselves in `settings.local.json`.
-- Run `canon migrate session-defaults` on a target seeded before those defaults, the merge entries, or a seeded hook, since sync never rewrites an existing settings file
+- Run `canon migrate session-defaults` on a target seeded before those defaults or the merge entries, since sync rewrites only the hook groups of an existing settings file
 
 The seed denies `Bash(gh pr merge:*)` and the REST form `Bash(gh api *pulls/*/merge*)`, so an agent merges only through `canon pr merge`. It carries no rule on that verb, since an ask prompts even in auto mode. A target gets both denies from `canon migrate session-defaults --write`, and sync warns while either is absent.
 
