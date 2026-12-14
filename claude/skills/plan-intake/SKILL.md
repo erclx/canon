@@ -125,7 +125,7 @@ This overrides the paths-only reporting the project states generally, which stay
 
 **Routing:** <N> ready to plan, <N> groundwork candidates, <N> already settled
 
-**Board:** <url>, drew for items <n>, <n>
+**Board:** item <n> at <page address>, item <n> at <page address>
 
 **Open questions:** <N> awaiting your call
 
