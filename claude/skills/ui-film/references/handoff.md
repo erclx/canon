@@ -55,6 +55,18 @@ The table reads a listed beat's record. A harness beat has no record, so its car
 | Route     | The beat's `route`, with `fallback` named when the record carries it                |
 | File      | The clip's path relative to the workspace                                           |
 | Flaw      | What Step 4's read of the still found, or nothing when it passed                    |
+| Contrast  | The ratio measured below for text the take adds or recolors, or nothing otherwise   |
+
+### Measuring recolored text
+
+A take that adds text or changes its color, such as a caption style or a theme switch, gets one measure at Step 4, since text that passes on a flat page can read poorly over a photo.
+
+- Read the text's color from the page's computed style and its box off the still
+- Sample what sits behind it from the same box on a clip frame before the text shows, or from the band around the box when the text is there throughout, since an antialiased edge blends toward the text
+- Take the background pixel nearest the text in luminance, the worst patch, since text reads only as well as its hardest stretch
+- Compute the WCAG contrast ratio, `(L1 + 0.05) / (L2 + 0.05)` over relative luminance, and write it on the card to one decimal, such as `5.7:1`
+
+Under 4.5:1 the take fails, per [WCAG 2.2](https://www.w3.org/TR/WCAG22/) criterion 1.4.3, so restyle the text or refilm. Under 7:1, the level of criterion 1.4.6, write the ratio with `flagged` for the operator's look.
 
 ### Building the page
 
@@ -85,7 +97,8 @@ The HyperFrames project sits in the same workspace as the takes, so one folder h
 
 - Prefix the path with the main worktree root when running from a linked worktree, as `ui-film`'s write scope states
 - Read each clip from `../takes/<dir>/clip.mp4`, relative to the project, rather than copying it in
-- Leave renders in the project's `renders/` folder, which `canon records push` skips along with `takes/`, `scratch/`, `snapshots/`, `node_modules/`, and any video file
+- Leave renders in the project's `renders/` folder, which `canon records push` skips along with `scratch/`, `snapshots/`, `node_modules/`, any video file, and each image under `takes/`
+- Expect the push to keep a take's `take.json`, `log.json`, `camera.json`, and `strings.json`, since a harness log cannot be remade, so a lost takes folder costs a refilm of the clips alone
 - An image the composition adds under `assets/`, such as a logo, is backed up with the project's source
 
 ### What the workspace keeps
@@ -127,11 +140,13 @@ The cursor stays outside the wrapper because a cursor inside it would scale with
 
 ### The cursor and ring look
 
-Every film and the pull request reel draw one look, the one Frameboard's launch film drew, so two films never disagree about the pointer.
+Every film and the pull request reel draw one look, the one Frameboard's launch film drew, so two films never disagree about the pointer. Only a composition fades it, since the reel reads the track and no event times.
 
 - The cursor is a `#111` arrow outlined 1.5 units in white, on a 24-unit box drawn 56 px at a 1920-wide stage with its tip on the point, under `drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35))`
 - The ring is a 72 px circle with a 4 px `#2f7bf0` border, centered on the point, scaled `0.4 + ring` as a whole at opacity `1 - ring`, so its line thickens only as it fades
-- One arrow holds on every frame, since the log records no page cursor and a hand or a text cursor would be a guess
+- One arrow draws wherever a cursor shows, since the log records no page cursor and a hand or a text cursor would be a guess
+- Fade the cursor out over about 300 ms once a pointer event and its ring have played and a `key` or `type` event comes next, so it never parks through a keyboard stretch
+- Fade it back in over the 300 ms before the next `move`, `click`, `drag`, or `scroll` begins, and hold it to the end when nothing follows the last pointer event
 
 The arrow's path in its 24-unit box is `M4 2 L4 19 L8.5 14.5 L11.5 21 L14 20 L11 13.5 L17.5 13.5 Z`, with its tip at 4, 2.
 

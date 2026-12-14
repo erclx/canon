@@ -112,6 +112,7 @@ A second refusal of the same kind stops the run and reports both records.
 Open each beat's `takes/<dir>/still.jpg` before handing off, since a clip can film the wrong state cleanly. The verb writes it from the clip's closing frame, where the action's result shows.
 
 - Say what each still shows beside the beat it belongs to
+- Measure the contrast of text a take adds or recolors, per `### Measuring recolored text` in `${CLAUDE_SKILL_DIR}/references/handoff.md`, and hold the ratio for its card
 - Report a beat the record marks with `fallback` as filmed in real time at its window, whose zoom stops near 1.35x rather than 1.8x, and offer to re-film it with the beat's input simplified
 
 ### Check each take's timing
@@ -159,11 +160,11 @@ Write the filming half of `.canon/video/<slug>/README.md`, so a later session ca
 
 ## Output
 
-Emit the takes folder, the footage page, one line per beat, and the next step.
+Emit the takes folder, the footage page as a `file://` link on the absolute path, one line per beat, and the next step.
 
 ```plaintext
 🎬 Filmed .canon/video/<slug>/takes/, re-film notes in .canon/video/<slug>/README.md
-📼 Watch every take in .canon/video/<slug>/footage.html before composing
+📼 Watch every take before composing, on a page that is not on the design board: file://<main-root>/.canon/video/<slug>/footage.html
 
 01-open-the-kit  step  4.2 s  the board's first page with its frames filled in
 02-search-for-color  screencast (fallback)  3.8 s  the page list narrowed to two results
