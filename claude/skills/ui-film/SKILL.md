@@ -138,7 +138,7 @@ Check that the `hyperframes` skill resolves before handing anything to it, as `h
 
 Read `${CLAUDE_SKILL_DIR}/references/handoff.md` on reaching this step, for what HyperFrames receives, where each composition lives, and how one applies the camera track and draws the cursor.
 
-- Read `${CLAUDE_SKILL_DIR}/references/compose-craft.md` beside it, for the footage rules the HyperFrames skills lack
+- Read `${CLAUDE_SKILL_DIR}/references/compose-craft.md` and `${CLAUDE_SKILL_DIR}/references/cut-camera.md` beside it, for footage rules HyperFrames lacks
 - Read `${CLAUDE_SKILL_DIR}/references/captions.md` with them, for where each beat's caption sits and the approval every on-screen line gets
 - Hold each cut to its motion review before the operator sees it, since a still at a beat's midpoint passes a cut whose motion is wrong
 

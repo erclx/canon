@@ -152,7 +152,7 @@ The arrow's path in its 24-unit box is `M4 2 L4 19 L8.5 14.5 L11.5 21 L14 20 L11
 
 ## What the composition still owns
 
-Read `${CLAUDE_SKILL_DIR}/references/compose-craft.md` for the other shapes, the loops, and a sped-up clip, and `${CLAUDE_SKILL_DIR}/references/captions.md` for the captions, where app footage changes what HyperFrames advises.
+Read `${CLAUDE_SKILL_DIR}/references/compose-craft.md` for other shapes, loops, and a sped-up clip, `${CLAUDE_SKILL_DIR}/references/captions.md` for captions, and `cut-camera.md` for the camera, where footage changes HyperFrames' advice.
 
 - The order and the cuts between takes, the captions, and any music or voice
 - Whether a take plays whole or trimmed. A trim keeps the track aligned only when it shifts the track by the same frames.
