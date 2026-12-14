@@ -103,6 +103,7 @@ When the capture refuses with `browser-not-found`, report it and name `bunx play
 Hand over the address rather than a description. Emit the board link first on its own line, naming the page, then each PNG path on its own line.
 
 - A still answers how a thing looks and none of a hover, a scroll-linked position, or a pace, which the live frame does
+- Run `references/before-handoff.md` on every round before the operator sees it
 - Never report a visual result you have not looked at, since a claim about appearance with no render behind it is a guess
 - Look to judge rather than to confirm. Name the weakest thing on the page in a sentence, fix it where that sentence would embarrass the work, and say what remains.
 
