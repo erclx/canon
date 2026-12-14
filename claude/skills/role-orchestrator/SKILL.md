@@ -31,7 +31,7 @@ Every runbook named here resolves under `${CLAUDE_SKILL_DIR}/references/`. On an
 | Offer, file, or place a finding          | `orchestrator-filing.md`          |
 | Report the state of play, or later       | `orchestrator-output.md`          |
 | Hand a plan to a worker                  | `orchestrator-dispatch.md`        |
-| Launch a drive or a sketch round         | `orchestrator-design-launch.md`   |
+| Launch a drive, sketch, or drawn intake  | `orchestrator-design-launch.md`   |
 | Catch a project up to the toolkit        | `orchestrator-toolkit-update.md`  |
 | Dispatch a pull request's review         | `orchestrator-review-dispatch.md` |
 | Learn that a pull request moved          | `orchestrator-poll.md`            |

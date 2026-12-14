@@ -7,12 +7,13 @@ description: Why the design session launch is a saved prompt, and the prompt-onl
 
 ## Gap
 
-Without this prompt, the operator retypes the ask for a design talk session with a judge, and has to say each time whether the topic takes an app drive or a sketch round.
+Without this prompt, the operator retypes the ask for a design talk session with a judge, and has to say each time whether the topic takes an app drive, a sketch round, or an intake pass.
 
 ## Must
 
 - The sent prompt asks the orchestrator for a design talk session with a judge beside it, on the topic in the argument
-- A topic naming the running app, a release, or feedback reads as an app drive, and a feature or an idea as a sketch round
+- A topic naming the running app, a release, or feedback to check reads as an app drive, and a feature or an idea as a sketch round
+- A feedback note to file whose items need options drawn reads as an intake pass
 
 ## Must not
 
@@ -21,4 +22,4 @@ Without this prompt, the operator retypes the ask for a design talk session with
 
 ## Out of scope
 
-- Running the drive or the sketch round, which `app-drive` and `design-pick` own
+- Running the drive, the sketch round, or the intake pass, which `app-drive`, `design-pick`, and `plan-intake` own
