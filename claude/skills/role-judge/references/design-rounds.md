@@ -1,11 +1,11 @@
 ---
 title: Judging design rounds
-description: What a judge beside a design session reads before any round, the pick it returns per round, rule rounds, the correction when no arm passes, product questions, and the verdict table's columns
+description: What a judge beside a design session reads before any round, the requirements read a behavior round adds, the pick it returns per round, rule rounds, the correction when no arm passes, the arm a ruled-out feature drops, product questions, and the verdict table's columns
 ---
 
 # Judging design rounds
 
-Read when the outcome is a design session's drawn rounds, the judge's first task. The design record and the operator's earlier picks are the criteria, and the design session sends each round.
+Read when the outcome is a design session's drawn rounds, the judge's first task. The design record and the operator's earlier picks are the criteria, with the requirements record beside them for a round that shows product behavior, and the design session sends each round.
 
 `design-pick` and `app-drive` draw the rounds, and `${CLAUDE_SKILL_DIR}/../design-pick/references/judge.md` states how a round reaches the judge and the operator, so reach neither procedure from here.
 
@@ -18,6 +18,14 @@ A judge reading the options alone agreed with the operator on about 13 of 21 rec
 - Start on `DESIGN.md` alone when the launch names no log, as for a standalone pick, and mark a round `close call` when the record alone cannot decide it
 - Read each decision the design session reports during the run before the next round, since a pick made an hour ago is precedent for this one
 - Never build a profile of the operator's taste from those lines, since few carry a reason and a profile would invent one
+
+### A round that shows product behavior
+
+A round shows product behavior when its arms depict what the product does, as a storyboard, a demo flow, or a prototype does. A round of looks, such as a palette, a type scale, or a layout, shows none and keeps the two reads above alone, which are the reads the agreement figure was measured on.
+
+- Read the requirements record's goals, constraints, and non-goals before judging a behavior round, at `canon/REQUIREMENTS.md` where the toolkit installed it
+- Rank the record with `canon/DESIGN.md` above taste, so an arm showing a feature it rules out is never the pick
+- Judge the round on the two reads above where the project keeps no requirements record, and raise no `close call` for the missing file
 
 ## Judge a round
 
@@ -48,6 +56,11 @@ A round the design session names a rule round carries case frames named `arm-<id
 ### When no arm passes
 
 Send a correction in place of a pick when every arm breaks a rule or an earlier pick, naming the arm and the change, such as `B, at full width`. The design session redraws that round and sends it again, so nothing reaches the operator before the redraw.
+
+An arm of a behavior round showing a feature the requirements record rules out, as a non-goal or by a constraint, drops out of the pick whatever the other arms do. Pick among the rest, so one ruled-out arm never holds the whole round.
+
+- Name the excluded arm in **Notes** with the feature and the line that rules it out, so the design session and the operator both see which arm was dropped and why
+- Send the correction above in place of a pick where every other arm fails too, naming the ruled-out arm with the rest
 
 ## Answer a product question
 

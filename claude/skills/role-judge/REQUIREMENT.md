@@ -13,9 +13,9 @@ A judge with no stated bounds also writes the decision line or redraws the frame
 
 ## Must
 
-- The named criteria are read before the outcome, and a launch naming none blocks. A design round's criteria are the design record and the earlier picks, each later one read before the next round.
+- The named criteria are read before the outcome, and a launch naming none blocks. A design round's criteria are the design record and the earlier picks, each later one read before the next round, plus the requirements record for a round depicting product behavior.
 - The verdict takes the fields the criteria source sets plus `clear` or `close call`, so a target can build its own judge. A design round returns a pick and a reason naming its rule or precedent.
-- A verdict with no deciding criterion, an unseen part, or two readings passing alike is a close call, and a design round where no arm passes returns a correction to redraw
+- A verdict with no deciding criterion, an unseen part, or two readings passing alike is a close call, and a design round where no arm passes returns a correction to redraw. An arm showing a feature the requirements record rules out is never the pick.
 - An app-mode finding is one numbered line verified on the rendered page, retracted by number when wrong and re-checked after a redeploy
 - The verdict file at the path the launch names is the only file written, app findings sitting in its second table
 
