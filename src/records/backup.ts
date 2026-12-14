@@ -62,9 +62,17 @@ export const EXCLUDED_ENTRIES = [
   RECORDS_GIT_NAME,
 ] as const
 
-/** Media under a video workspace, remade from its plan and composition, so never backed up. */
+/**
+ * Media under a video workspace, remade from its plan and composition, so never
+ * backed up. A take's JSON stays in, since a harness log cannot be remade, and
+ * the video patterns below catch its clip.
+ */
 export const MEDIA_PATHSPECS = [
-  ':(exclude,glob)video/*/takes/**',
+  ':(exclude,glob,icase)video/*/takes/**/*.jpg',
+  ':(exclude,glob,icase)video/*/takes/**/*.jpeg',
+  ':(exclude,glob,icase)video/*/takes/**/*.png',
+  ':(exclude,glob,icase)video/*/takes/**/*.webp',
+  ':(exclude,glob,icase)video/*/takes/**/*.gif',
   ':(exclude,glob)video/*/scratch/**',
   ':(exclude,glob)video/**/renders/**',
   ':(exclude,glob)video/**/snapshots/**',

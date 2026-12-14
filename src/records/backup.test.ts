@@ -453,7 +453,6 @@ describe('pushRecords', () => {
       'video/demo/plan.json': '{}\n',
       'video/demo/composition/index.html': '<html></html>\n',
       'video/demo/composition/assets/logo.png': 'png\n',
-      'video/demo/takes/01/take.json': '{}\n',
       'video/demo/composition/renders/final.txt': 'render\n',
       'video/demo/composition/snapshots/frame.png': 'png\n',
       'video/demo/composition/node_modules/pkg/index.js': 'js\n',
@@ -475,6 +474,56 @@ describe('pushRecords', () => {
       'video/demo/composition/index.html',
       'video/demo/plan.json',
     ])
+  })
+
+  it("should carry a take's records and skip its clip, its still, and every other image", async () => {
+    const canonRoot = await makeCanonProject({
+      'video/demo/takes/take.json': '{}\n',
+      'video/demo/takes/01-open/log.json': '{}\n',
+      'video/demo/takes/01-open/camera.json': '{}\n',
+      'video/demo/takes/01-open/clip.mp4': 'mp4\n',
+      'video/demo/takes/01-open/still.jpg': 'jpg\n',
+      'video/demo/takes/01-open/crop.PNG': 'png\n',
+      'video/demo/takes/reel.webp': 'webp\n',
+    })
+
+    const outcome = await pushRecords(canonRoot)
+
+    expect(outcome.ok).toBe(true)
+    expect((await trackedOnOrigin(canonRoot)).split('\n').sort()).toEqual([
+      'video/demo/takes/01-open/camera.json',
+      'video/demo/takes/01-open/log.json',
+      'video/demo/takes/take.json',
+    ])
+  })
+
+  it('should carry the log of a harness take that has no take.json', async () => {
+    const canonRoot = await makeCanonProject({
+      'video/demo/plan.json': '{}\n',
+      'video/demo/takes/02-harness/log.json': '{}\n',
+      'video/demo/takes/02-harness/clip.webm': 'webm\n',
+    })
+
+    const outcome = await pushRecords(canonRoot)
+
+    expect(outcome.ok).toBe(true)
+    expect((await trackedOnOrigin(canonRoot)).split('\n').sort()).toEqual([
+      'video/demo/plan.json',
+      'video/demo/takes/02-harness/log.json',
+    ])
+  })
+
+  it('should carry nothing from a take folder holding only media, and refuse nothing', async () => {
+    const canonRoot = await makeCanonProject({
+      'video/demo/plan.json': '{}\n',
+      'video/demo/takes/01-open/clip.mp4': 'mp4\n',
+      'video/demo/takes/01-open/still.jpeg': 'jpg\n',
+    })
+
+    const outcome = await pushRecords(canonRoot)
+
+    expect(outcome.ok).toBe(true)
+    expect(await trackedOnOrigin(canonRoot)).toBe('video/demo/plan.json')
   })
 
   it('should not refuse a push over a skipped video file past the size cap', async () => {
