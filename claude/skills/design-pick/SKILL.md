@@ -21,10 +21,10 @@ The candidates live on the Frameboard board at the main root, in the project the
 
 ## Step 1: name the decision and the arms
 
-Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a drive finding or an intake item, for where that pick draws and what it writes back.
+Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a drive finding or an intake item, for where that pick draws and what it writes back. A film or video decision reads `references/film.md` first.
 
 1. State the decision in one sentence, naming what changes between arms and what stays fixed. A rule decision reads `references/rule-rounds.md` first.
-2. Emit the design read in the run's output, in the form `design-taste` fixes, taking the layer from its ordered catalog. The arms differ at that layer, and a missing read is visible.
+2. Invoke `canon:design-taste` and emit the design read in the run's output in the form it fixes, taking the layer from its ordered catalog. The arms differ at that layer, and a missing read is visible.
 3. Derive a kebab slug from that sentence. A standalone pick's first round is page `<slug>`, and Step 5 names later rounds `<slug>-2`, `<slug>-3`, and so on.
 4. Gather references before writing any arm, as `### Gather references before drafting` below states.
 5. Write one arm per candidate, each carrying an id, a label, what the arm costs, and the reference it draws on. An arm with no stated cost is not an option.
@@ -103,6 +103,7 @@ When the capture refuses with `browser-not-found`, report it and name `bunx play
 Hand over the address rather than a description. Emit the board link first on its own line, naming the page, then each PNG path on its own line.
 
 - A still answers how a thing looks and none of a hover, a scroll-linked position, or a pace, which the live frame does
+- Run `references/before-handoff.md` on every round before the operator sees it
 - Never report a visual result you have not looked at, since a claim about appearance with no render behind it is a guess
 - Look to judge rather than to confirm. Name the weakest thing on the page in a sentence, fix it where that sentence would embarrass the work, and say what remains.
 
