@@ -60,6 +60,7 @@ type FramesCommandRefusal =
   | 'bad-reference'
   | 'bad-head'
   | 'bad-pass'
+  | 'bad-scope'
   | 'bad-theme'
   | 'bad-width'
   | 'bad-days'
@@ -86,6 +87,8 @@ const FRAMES_REFUSALS: Record<FramesCommandRefusal, string> = {
     '--head takes a commit sha, 7 to 40 lowercase hex characters. A branch name or a path would file the frame under a folder that names no commit.',
   'bad-pass':
     '--add and --reel take --pass <stamp>, the instant the pass started in compact UTC such as 20261002T154450Z, so a second pass never replaces an earlier one.',
+  'bad-scope':
+    '--drop takes --head <sha> to drop only the frames driven at that head, and --pass <stamp> with it to drop only that pass, a compact UTC stamp such as 20261002T154450Z. A --pass with no --head names no folder, so nothing is dropped.',
   'bad-width':
     '--width takes the positive whole number of pixels the reel was filmed at, such as 390 or 1280, so two reels of one pass land apart and the comment embeds each at its own size. It goes with --reel alone, which reads 1280 without it.',
   'bad-theme':
@@ -132,11 +135,11 @@ export function registerFrames(pr: Command): void {
     )
     .option(
       '--head <sha>',
-      "The head the frame was driven at, with --add, defaulting to the pull request's",
+      "The head the frame was driven at, with --add, defaulting to the pull request's, or the one head --drop removes",
     )
     .option(
       '--pass <stamp>',
-      'The instant the pass started, in compact UTC such as 20261002T154450Z, with --add',
+      'The instant the pass started, in compact UTC such as 20261002T154450Z, with --add, or the one pass --drop removes with --head',
     )
     .option(
       '--theme <theme>',
@@ -150,7 +153,10 @@ export function registerFrames(pr: Command): void {
       '--width <n>',
       'The viewport width the reel was filmed at, with --reel, defaulting to 1280',
     )
-    .option('--drop', "Rewrite the branch without this pull request's frames")
+    .option(
+      '--drop',
+      "Rewrite the branch without this pull request's frames, or with --head and --pass without one head's or one pass's",
+    )
     .option(
       '--prune <days>',
       'Drop the frames of every pull request closed more than this many days ago',
@@ -196,6 +202,14 @@ export function registerFrames(pr: Command): void {
         'request still open, reopened, closed exactly the given days ago, or one',
         'whose state could not be read, listing that last kind under `unread`.',
         '',
+        '--drop --head <sha> removes only the frames driven at that head, and',
+        '--drop --head <sha> --pass <stamp> only that pass, keeping every other',
+        "frame of the pull request, so one bad reel goes without the pass's",
+        'siblings. The record carries `paths`, the folders removed, and `removed`',
+        'lists the pull request only when its last frame went. A head or a pass',
+        'the branch does not hold removes nothing and rewrites nothing, with',
+        '`paths` empty. A --pass without a --head refuses as bad-scope.',
+        '',
         `Both also drain the ${LEGACY_FRAMES_BRANCH} branch a rename left behind,`,
         'removing only, and carry `legacy: true` when it changed. --prune empties',
         'it as its pull requests expire, and --drop clears one pull request at',
@@ -209,6 +223,7 @@ export function registerFrames(pr: Command): void {
         '  bad-reference     --reference is not <page>/<frame> or canon/design/<surface>/<name> in the safe name form, or the tracked path is no file',
         '  bad-head          --head is not 7 to 40 lowercase hex characters',
         '  bad-pass          --add or --reel without a compact UTC --pass stamp',
+        '  bad-scope         --drop with a --pass and no --head, or a --pass that is no compact UTC stamp',
         '  bad-theme         --theme is not dark or light, or no --add, or rides a --reference',
         '  bad-width         --width is not a positive whole number, or rides no --reel',
         '  bad-days          --prune without a positive number of days',
@@ -233,6 +248,7 @@ export function registerFrames(pr: Command): void {
         '  canon pr frames 1341 --add frames/3.png --box 3 --pass 20261002T154450Z --json',
         '  canon pr frames 1341 --reel reel.webp --width 390 --pass 20261002T154450Z --json',
         '  canon pr frames 1341 --drop --json',
+        '  canon pr frames 1341 --drop --head abc1234 --pass 20261002T154450Z --json',
         '  canon pr frames --prune 30 --json',
         '',
       ].join('\n'),
@@ -477,6 +493,13 @@ function framesArgumentRefusal(
   }
   if (opts.head !== undefined && !isFrameHead(opts.head)) return 'bad-head'
   if (
+    opts.drop === true &&
+    opts.pass !== undefined &&
+    (opts.head === undefined || !isFramePass(opts.pass))
+  ) {
+    return 'bad-scope'
+  }
+  if (
     (opts.add !== undefined || opts.reel !== undefined) &&
     (opts.pass === undefined || !isFramePass(opts.pass))
   ) {
@@ -600,9 +623,24 @@ async function runFrames(
 
   const pull = Number(number)
   if (opts.drop === true) {
-    const result = await dropFramesWithLegacy(api, legacyApi, [pull])
+    const scope =
+      opts.head === undefined
+        ? undefined
+        : {
+            head: opts.head,
+            ...(opts.pass !== undefined && { pass: opts.pass }),
+          }
+    const result = await dropFramesWithLegacy(api, legacyApi, [pull], scope)
     if (result.kind === 'refused') return refuseWrite(result.reason)
     const { kind: _kind, ...rest } = result
+    if (scope !== undefined) {
+      const paths = result.paths ?? []
+      return finish({ number: pull, ...scope, ...rest }, [
+        paths.length === 0
+          ? `#${pull} holds no such frames on ${FRAMES_BRANCH}, so nothing was rewritten`
+          : `dropped ${paths.join(', ')}`,
+      ])
+    }
     return finish({ number: pull, ...rest }, [
       result.removed.length === 0
         ? `#${pull} holds no frames on ${FRAMES_BRANCH}`

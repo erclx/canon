@@ -541,6 +541,144 @@ describe('dropFrames', () => {
   })
 })
 
+describe('dropFrames scoped to a head and a pass', () => {
+  const OTHER_PASS = '20261003T090000Z'
+  const SEEDED = [
+    `pr-12/abcdef0/${PASS}/box-1.png`,
+    `pr-12/abcdef0/${PASS}/reel-960.webp`,
+    `pr-12/abcdef0/${OTHER_PASS}/box-1.png`,
+    `pr-12/1234567/${PASS}/box-1.png`,
+    `pr-3/abcdef0/${PASS}/box-1.png`,
+  ]
+
+  it("should remove the one pass and keep the pull request's other passes and heads", async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: {
+        kind: 'dropped',
+        removed: [],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        commit: expect.any(String),
+      },
+      files: [
+        `pr-12/1234567/${PASS}/box-1.png`,
+        `pr-12/abcdef0/${OTHER_PASS}/box-1.png`,
+        `pr-3/abcdef0/${PASS}/box-1.png`,
+      ],
+    })
+  })
+
+  it('should leave the tip commit with no parent, so the dropped pass is unreachable', async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+    await pushFrame(fake.api, frame(3, 2))
+
+    await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect(fake.parentsAtTip()).toEqual([])
+  })
+
+  it('should remove every pass at the head when no pass is named', async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+
+    const result = await dropFrames(fake.api, [12], { head: 'abcdef0' })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [],
+        paths: ['pr-12/abcdef0'],
+      }),
+      files: [
+        `pr-12/1234567/${PASS}/box-1.png`,
+        `pr-3/abcdef0/${PASS}/box-1.png`,
+      ],
+    })
+  })
+
+  it("should remove the pull request's folder when the pass was its last", async () => {
+    const fake = fakeApi()
+    fake.seed([
+      `pr-12/abcdef0/${PASS}/box-1.png`,
+      `pr-3/abcdef0/${PASS}/box-1.png`,
+    ])
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+      }),
+      files: [`pr-3/abcdef0/${PASS}/box-1.png`],
+    })
+  })
+
+  it('should delete the branch when the pass was the last thing on it', async () => {
+    const fake = fakeApi()
+    fake.seed([`pr-12/abcdef0/${PASS}/box-1.png`])
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, ref: fake.state.ref }).toEqual({
+      result: {
+        kind: 'dropped',
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        deleted: true,
+      },
+      ref: undefined,
+    })
+  })
+
+  it.each([
+    ['a pass the head does not hold', { head: HEAD, pass: '20270101T000000Z' }],
+    ['a head the pull request does not hold', { head: 'fffffff', pass: PASS }],
+  ])(
+    'should remove nothing and leave the ref where it was for %s',
+    async (_label, scope) => {
+      const fake = fakeApi()
+      fake.seed(SEEDED)
+      const before = fake.state.ref
+
+      const result = await dropFrames(fake.api, [12], scope)
+
+      expect({ result, ref: fake.state.ref }).toEqual({
+        result: { kind: 'dropped', removed: [], paths: [] },
+        ref: before,
+      })
+    },
+  )
+
+  it('should drop the pass from the legacy ref too and list it once', async () => {
+    const current = fakeApi()
+    const legacy = fakeApi()
+    current.seed(SEEDED)
+    legacy.seed([
+      `pr-12/abcdef0/${PASS}/box-2.png`,
+      `pr-4/abcdef0/${PASS}/box-1.png`,
+    ])
+
+    const result = await dropFramesWithLegacy(current.api, legacy.api, [12], {
+      head: HEAD,
+      pass: PASS,
+    })
+
+    expect({ result, legacy: legacy.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        legacy: true,
+      }),
+      legacy: [`pr-4/abcdef0/${PASS}/box-1.png`],
+    })
+  })
+})
+
 describe('pruneFrames', () => {
   it('should drop a pull request closed 31 days ago and keep one closed 29 days ago and one open', async () => {
     const fake = fakeApi({

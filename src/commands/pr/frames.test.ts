@@ -211,6 +211,55 @@ describe('canon pr frames', () => {
     })
   })
 
+  it('should refuse as bad-scope without calling gh when --drop carries a pass and no head', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--pass',
+      '20261002T154450Z',
+    ])
+
+    expect({ reason: outcome.record.reason, calls: calls() }).toEqual({
+      reason: 'bad-scope',
+      calls: [],
+    })
+  })
+
+  it('should refuse as bad-scope when the pass a --drop names is not a compact UTC stamp', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--head',
+      'abc1234',
+      '--pass',
+      'latest',
+    ])
+
+    expect(outcome.record.reason).toBe('bad-scope')
+  })
+
+  it('should report no folder removed when a scoped --drop finds the branch missing', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--head',
+      'abc1234',
+      '--pass',
+      '20261002T154450Z',
+    ])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({
+        reason: 'ok',
+        head: 'abc1234',
+        pass: '20261002T154450Z',
+        removed: [],
+        paths: [],
+      }),
+      exit: 0,
+    })
+  })
+
   it('should address no ref but the canon/frames branch', async () => {
     await runFrames(addArgs('box-1.png'))
 
@@ -629,6 +678,7 @@ describe('canon pr frames', () => {
         'ref-conflict',
         'bad-head',
         'bad-pass',
+        'bad-scope',
         'bad-width',
       ].filter((reason) => !result.stdout.includes(reason)),
     ).toEqual([])
