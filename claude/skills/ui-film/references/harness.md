@@ -47,6 +47,15 @@ A harness runs the page and whatever acts on it in one script, so anything that 
 - Type one character at a time on a fixed clock rather than through `locator.pressSequentially`, which stalled 3.6 s mid-note on Frameboard's launch film while a fixed clock held at 7 ms or less a key
 - Hold a clip's last frame with FFmpeg's `tpad` when a long take ends before its scene needs it, since a held frame is invisible only while nothing on screen moves
 
+### Recording in real time
+
+A clip shorter than its beat draws the cursor ahead of the page, since log and frames then run on two clocks. Record as the verb's screencast route does.
+
+- Record through `page.screencast.start` with an `onFrame` callback and write each frame to disk as it arrives, rather than trusting a recorded file's frame timing
+- Stamp each frame with `performance.now()` on arrival, less its age, `Date.now()` minus the callback's `timestamp`, and never later than the arrival reading
+- Rebuild the clip after the stop at each frame's true duration, every 60 fps slot taking the newest frame stamped at or before it, so the clip runs as long as the beat
+- Read every mark and every log time as `performance.now()` minus the reading taken when recording started, never off `Date.now()` or a count of frames
+
 ## The page
 
 A headless browser answers some page requests in ways a take cannot film. `canon take` stubs fullscreen on both its routes, and a harness drives its own browser, so it installs that stub before the page loads and adds a pointer lock no-op the verb lacks.
@@ -122,6 +131,34 @@ The edit draws the cursor and aims the camera from the log alone, so a harness l
 - Read each time off the clip's clock as the position goes out, never from a hand estimate. Estimated drag times ran about 0.8 s ahead of the real drag on one app's film.
 - Pace a drag in small steps and wait on each, since a burst of moves lags the page. About 30 steps a second kept Frameboard's divider within 2 px of the cursor.
 
+### Top-level fields
+
+`canon take check` and `canon take camera` refuse a log missing a field below as `unreadable-log`, but for `version`, which is never checked. `clip`, `push: false`, and `hand: false` are optional.
+
+| Field      | Holds                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `version`  | `1`                                                                                      |
+| `viewport` | The window's `width` and `height` in CSS pixels, which every coordinate is measured in   |
+| `fps`      | `60`, the rate of the rebuilt clip                                                       |
+| `route`    | `step` or `screencast`, and a harness writes `screencast`, since it records in real time |
+| `frames`   | The clip's length in seconds times `fps`, as a whole number                              |
+| `events`   | The list below, in clip-time order                                                       |
+
+### Event fields
+
+Every event carries `t`, its clip time in milliseconds, and a `kind`. A point is an `x` and a `y`, and a box adds a `width` and a `height`.
+
+| `kind`   | Required                                           | May carry                             |
+| -------- | -------------------------------------------------- | ------------------------------------- |
+| `move`   | `from` and `to` points, `ms`                       | `points`, each with `t`, and `hold`   |
+| `click`  | `at` point                                         | `box`, `modifiers`, `count`, `button` |
+| `drag`   | `from` and `to` points, `ms` from press to release | `box`, `drop`, `modifiers`            |
+| `key`    | `keys` as text such as `Control+K`, `ms`           | `focus` box                           |
+| `type`   | `at` point, `box`, `chars`, `ms`                   | Nothing                               |
+| `scroll` | `at` point, `dx`, `dy`, `ms`                       | Nothing                               |
+
+The refusal names the first failing event by its index from 0, its kind, and the field, and counts the rest. A `kind` outside the six is refused by name.
+
 ### One drag helper
 
 Route every drag through one helper, so each logs the same way.
@@ -141,12 +178,16 @@ The route comes from the verb's help, and the script, server, and step rules fro
 | Restore, readiness, and helper | Frameboard's launch film, refilmed for a stray change notice, a missing control, and a crashed helper  |
 | Targets and re-checked steps   | Frameboard's launch film, whose recorded steps broke when a token list changed between versions        |
 | Holding a last frame           | FFmpeg's [`tpad` filter](https://ffmpeg.org/ffmpeg-filters.html#tpad), used on Frameboard's film       |
+| Recording in real time         | Playwright's [Screencast API](https://playwright.dev/docs/api/class-screencast), as the verb records   |
+
+### Page and log rules
 
 The page and log rules come from the verb's own behavior and from a second app's present mode.
 
 | Rule                           | Source                                                                                                    |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `ms` and `points` on the log   | The `type` and `move` events `canon take` writes, which the camera and the drawn cursor read              |
+| Top-level and event fields     | The log `canon take` writes and the reader behind `canon take check`, which refuses a log by field        |
 | Paced drags                    | Frameboard's split compare, whose divider lagged a burst of moves until each step was paced and logged    |
 | Measured times and drag helper | A launch film whose hand-timed drag log ran ahead of the drag, per the verb's own `move` events           |
 | Fullscreen and pointer lock    | A launch film whose present mode filmed a corner, matching the verb's fullscreen stub, and a closed scrub |

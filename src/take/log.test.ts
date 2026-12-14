@@ -61,6 +61,175 @@ describe('readTakeLog', () => {
   })
 })
 
+/** One event of each kind as `canon take` writes it, optional fields included. */
+const FULL_EVENTS: readonly LogEvent[] = [
+  {
+    t: 600,
+    kind: 'move',
+    from: { x: 960, y: 540 },
+    to: { x: 500, y: 320 },
+    ms: 600,
+    points: [{ t: 600, x: 960, y: 540 }],
+    hold: 400,
+  },
+  {
+    t: 1500,
+    kind: 'click',
+    at: { x: 500, y: 320 },
+    box: { x: 400, y: 300, width: 200, height: 40 },
+  },
+  {
+    t: 2400,
+    kind: 'type',
+    at: { x: 620, y: 360 },
+    box: { x: 400, y: 300, width: 200, height: 40 },
+    chars: 5,
+    ms: 450,
+  },
+  {
+    t: 3200,
+    kind: 'key',
+    keys: 'Control+K',
+    ms: 120,
+    focus: { x: 10, y: 10, width: 300, height: 40 },
+  },
+  { t: 3600, kind: 'scroll', at: { x: 500, y: 320 }, dx: 0, dy: 400, ms: 900 },
+  {
+    t: 5000,
+    kind: 'drag',
+    from: { x: 100, y: 100 },
+    to: { x: 300, y: 100 },
+    box: { x: 90, y: 90, width: 20, height: 20 },
+    drop: { x: 290, y: 90, width: 20, height: 20 },
+    ms: 800,
+  },
+]
+
+/** The same kinds as an older or harness log writes them, every optional field left off. */
+const BARE_EVENTS: readonly LogEvent[] = [
+  {
+    t: 600,
+    kind: 'move',
+    from: { x: 960, y: 540 },
+    to: { x: 500, y: 320 },
+    ms: 600,
+  },
+  { t: 1500, kind: 'click', at: { x: 500, y: 320 } },
+  { t: 3200, kind: 'key', keys: 'Tab', ms: 120 },
+  {
+    t: 5000,
+    kind: 'drag',
+    from: { x: 100, y: 100 },
+    to: { x: 300, y: 100 },
+    ms: 800,
+  },
+]
+
+const TYPE_WITHOUT_AT = {
+  t: 2400,
+  kind: 'type',
+  box: { x: 400, y: 300, width: 200, height: 40 },
+  chars: 5,
+  ms: 450,
+}
+
+describe('readTakeLog over the events', () => {
+  it('should read a stepped log carrying every kind with its optional fields', () => {
+    const read = readTakeLog(
+      logSource({
+        clip: { width: 3840, height: 2160 },
+        events: FULL_EVENTS,
+      }),
+    )
+
+    expect(read).toMatchObject({ kind: 'read', log: { events: FULL_EVENTS } })
+  })
+
+  it('should read a screencast log whose events leave every optional field off', () => {
+    const read = readTakeLog(
+      logSource({ route: 'screencast', lag: 41.7, events: BARE_EVENTS }),
+    )
+
+    expect(read).toMatchObject({ kind: 'read', log: { events: BARE_EVENTS } })
+  })
+
+  it('should refuse a type event with no at, naming the event, its kind, and the field', () => {
+    const read = readTakeLog(
+      logSource({ events: [BARE_EVENTS[0], TYPE_WITHOUT_AT] }),
+    )
+
+    expect(read).toEqual({
+      kind: 'refused',
+      detail: expect.stringMatching(/event 1\b.*\btype\b.*\bat\b/),
+    })
+  })
+
+  it.each(['hover', 'toString', 'constructor'])(
+    'should refuse an event of kind %s, which no take writes, naming it',
+    (kind) => {
+      const read = readTakeLog(
+        logSource({ events: [{ t: 0, kind, at: { x: 1, y: 1 } }] }),
+      )
+
+      expect(read).toEqual({
+        kind: 'refused',
+        detail: expect.stringContaining(`event 0 carries kind "${kind}"`),
+      })
+    },
+  )
+
+  it('should name the first bad event and count the rest on one line', () => {
+    const read = readTakeLog(
+      logSource({
+        events: [
+          BARE_EVENTS[0],
+          TYPE_WITHOUT_AT,
+          { t: 0, kind: 'click' },
+          { t: 0, kind: 'key', ms: 10 },
+        ],
+      }),
+    )
+
+    expect(read).toEqual({
+      kind: 'refused',
+      detail: expect.stringMatching(/^[^\n]*event 1\b[^\n]*\b2 more\b[^\n]*$/),
+    })
+  })
+
+  it.each([
+    ['a move whose points are not a list', { ...BARE_EVENTS[0], points: 3 }],
+    [
+      'a click whose box has no size',
+      { ...BARE_EVENTS[1], box: { x: 1, y: 1 } },
+    ],
+    ['an event with no time', { kind: 'click', at: { x: 1, y: 1 } }],
+    ['an event that is not an object', 'click'],
+    ['a point holding text', { t: 0, kind: 'click', at: { x: '1', y: 1 } }],
+  ])('should refuse %s', (_label, event) => {
+    const read = readTakeLog(logSource({ events: [event] }))
+
+    expect(read).toEqual({
+      kind: 'refused',
+      detail: expect.stringMatching(/event 0\b/),
+    })
+  })
+
+  it.each([
+    ['a route no take films by', { route: 'harness' }, 'route'],
+    ['no frame count', { frames: undefined }, 'frames'],
+  ])(
+    'should refuse a log carrying %s, naming the field',
+    (_label, extra, field) => {
+      const read = readTakeLog(logSource(extra))
+
+      expect(read).toEqual({
+        kind: 'refused',
+        detail: expect.stringContaining(field),
+      })
+    },
+  )
+})
+
 describe('cursorAt', () => {
   const FROM = { x: 100, y: 100 }
   const TO = { x: 400, y: 100 }
