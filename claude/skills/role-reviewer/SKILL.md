@@ -78,6 +78,15 @@ Send it to the worker holding the branch as `review-pr` Step 5 returns an open `
   - Say no worker resolved only for a `confirmed` roster of zero rows, and name the count and confidence for any other
   - Name the refusal and what the verb returned when `canon sessions list` refused, since a refusal has no roster to read
 
+### An unpinned UI pass
+
+A UI pass whose start record reads unpinned, per `${CLAUDE_SKILL_DIR}/../review-ui/references/drive-copy.md`, is lost to the worker's next push. Send the worker a start message before the browser opens, by the route the dispatch above takes, the controller included when no worker resolves.
+
+- Carry the pull request number, the head the pass drives, that the pass is unpinned and live, and the `[preview]` keys it is missing
+- Say that the verdict ends the hold, which the worker reads off the dispatch above or off the close
+- Name the worker's hold in the stop message when the pass stops with nothing posted, so the controller releases it
+- Send nothing on a pinned pass, a hosted rung, or a launch-named address, since a push reaches none of them
+
 ### The close
 
 Run `canon pr lift <number> --json` in the background after posting `## Review closed` or `## UI review closed`. Message the controller with the heading, the count line, and the reason the verb returned.
