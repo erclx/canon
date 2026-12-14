@@ -15,7 +15,7 @@ The preflight is the taste skill's own last filter, run here against the round a
 
 - Run `${CLAUDE_SKILL_DIR}/../design-taste/references/preflight.md` against the round
 - Tick a box on what the composite shows, never on what an arm was meant to show
-- Treat a box that cannot be ticked as unfinished work. Fix the arm and capture again before handing over.
+- Treat a box a drafted arm cannot tick as unfinished work. Fix the arm and capture again before handing over.
 
 ## The tells
 
@@ -23,9 +23,14 @@ A tell is a look a model reaches for by default, and one arm showing it spends a
 
 - Read each arm's composite against `${CLAUDE_SKILL_DIR}/../design-taste/references/tells.md`, the whole catalog and not the ten the taste skill's body lists
 - Name the tell and the arm in one line where an arm shows one, then redraw that arm and capture again
-- Leave arm `0` as it is where the shipping state shows a tell, and say so beside the link, since the baseline is what the operator compares against
+
+## The shipping state
+
+Arm `0` shows what ships, so neither check redraws it.
+
+- Leave arm `0` as it is where it fails a box or shows a tell, since the baseline is what the operator compares against
+- Name that box or tell beside the link, so the operator reads the fault as the shipping state's
 
 ## What the handoff says
 
-- Say in one line beside the link that the preflight ran and the catalog was read
-- Name any box left unticked and why, since a box nobody mentions reads as a pass
+Say in one line beside the link that the preflight ran and the catalog was read. Whatever arm `0` failed follows it, since a box nobody mentions reads as a pass.

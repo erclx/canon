@@ -23,6 +23,7 @@ A beat shows a subject in a world, so both are fixed before any beat is drawn.
 
 - Name the subject on camera in the run's output beside the design read, being the one viewer and the one real task the film follows
 - Draw the first round's arms as different worlds for that subject, each naming where the film happens and what it looks like
+- Name the world in the layer's place in that round's read, since a world sets surface, palette, and imagery together and no one catalog layer holds it
 - Hold the beats out of that round, since arms that differ in world and beats alike cannot say which one decided the pick
 - Draw beats only once the operator has picked a world, as a later round on its own page
 
