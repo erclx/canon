@@ -117,7 +117,7 @@ When the plan's `**Constraints:**` carry a `Fan-in member of` bullet, push the b
 
 ## Step 5: UI checklist (conditional)
 
-Run `canon design classes --changed --json`, the painted read the evidence check uses, and invoke `canon:ui-checklist` when its `painted` list is non-empty. A record with no `painted` key takes the fallback in `${CLAUDE_SKILL_DIR}/references/verb-absent.md`. Continue to Step 6 whatever comes back, since its draft mark holds the merge.
+Run `canon design classes --changed --json` from the worktree this chain is building in, and invoke `canon:ui-checklist` when its `painted` list is non-empty. A record with no `painted` key takes the fallback in `${CLAUDE_SKILL_DIR}/references/verb-absent.md`. Continue to Step 6 whatever comes back, since its draft mark holds the merge.
 
 When it produces a checklist, read `${CLAUDE_SKILL_DIR}/references/ui-checklist.md` for the counts to hold before `pr-evidence` removes the file. A diff passing this test also owes the preview server `role-worker` states, started before Step 6.
 
