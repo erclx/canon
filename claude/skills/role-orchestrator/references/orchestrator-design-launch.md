@@ -30,7 +30,7 @@ A judge picks each round the way the operator would and sends the operator only 
 Launch the judge first, since the design session's brief carries its id. The judge is not a talk session, as the operator talks only with the design session.
 
 ```bash
-claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run /canon:role-judge. Judge the rounds a design session sends you, reading canon/DESIGN.md and <log> first, and write your verdict table to <table>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json at the moment you send, and never resolve an addressee by name prefix. Message it if you stop on a question. Stay open until the design session sends its close, however long it goes between rounds, and end only on that close."
+claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run /canon:role-judge. Judge the rounds a design session sends you, reading canon/DESIGN.md and <log> first and canon/REQUIREMENTS.md before a round showing product behavior, and write your verdict table to <table>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json at the moment you send, and never resolve an addressee by name prefix. Message it if you stop on a question. Stay open until the design session sends its close, however long it goes between rounds, and end only on that close."
 ```
 
 - `<topic>` matches the design session's, so the pair reads together in the roster
