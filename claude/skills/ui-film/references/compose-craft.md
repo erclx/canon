@@ -35,6 +35,7 @@ Cut a square or vertical version only when the operator asks for one. A film wit
 - Frame the shape by cropping a window of the page at 1x, never by scaling the 16:9 frame into it, since a page shrunk into a square leaves the action too small to read
 - Pan the window along the camera track's view center, so it follows the action the zoom would have aimed at. Frameboard's square cut used a 1080x1080 window.
 - Expect a screencast take to hold at 1x from a softer 1080p source, while a stepped take gives the same window two clip pixels per page pixel
+- Compose a phone-width take inside one drawn device body sized with its border included, filmed with the app's own device frame off, since two frames double the bezel and none leaves a bare screen
 
 ## Loop clips
 
@@ -96,10 +97,7 @@ A clip the edit plays faster runs its zoom faster too, so a push that settled in
 
 ## Transitions
 
-HyperFrames owns transitions in general. App footage changes one thing, since only canon's camera zooms the footage under a dissolve.
-
-- Settle a zoomed scene back to the whole page before a dissolve into another shot of the same app, so the dissolve blends two matching wide shots rather than ghosting one app at two scales
-- Ease the camera wrapper out over the scene's last stretch rather than cutting its scale, as Frameboard's film did over about 0.8 s ahead of a 0.45 s dissolve
+The camera around a cut lives in `cut-camera.md`, being one added move per scene, the settle before a dissolve, where a cut replaces a dissolve, and the reversal count a review takes. Read it beside this file.
 
 ## Reviewing a cut
 
@@ -107,6 +105,7 @@ Stills at beat midpoints pass a cut whose motion is wrong, as they passed every 
 
 - Step a dense frame strip with `snapshot --range START,END --frames 8` around every take's action and every transition, rather than only the hero move `review.md` names
 - Check the drawn cursor against the element it acts on in each strip, since the cursor is drawn from the log and nothing but a look shows it leaving what the page moved
+- Take the reversal count `cut-camera.md` states beside the strips, since strips at the action passed a zoom that pumped
 
 ### The block a cut goes out with
 
@@ -162,12 +161,11 @@ Step 5 writes the filming half of `.canon/video/<slug>/README.md`. The composing
 
 The rules measured on Frameboard's launch film carry its case beside them.
 
-| Rule                      | Source                                                                                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------- |
-| The 1080x1080 window      | Frameboard's launch film, cut square from stepped takes                                             |
-| Rates, holds, and windows | Frameboard's launch film, cut at three paces before about 78 s landed                               |
-| Settling wide             | Frameboard's launch film, whose dissolves ghosted two boards at different scales until each settled |
-| Where music faults hide   | Frameboard's launch film, which opened silent and ended over near silence                           |
+| Rule                      | Source                                                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| The 1080x1080 window      | Frameboard's launch film, cut square from stepped takes                   |
+| Rates, holds, and windows | Frameboard's launch film, cut at three paces before about 78 s landed     |
+| Where music faults hide   | Frameboard's launch film, which opened silent and ended over near silence |
 
 ### Later films
 
@@ -179,6 +177,7 @@ Later films added these, each from a fault the operator caught.
 | The loop seam       | Grid loops a preview passed and the render failed |
 | The license record  | A library track left unchecked through two films  |
 | The review block    | Cuts sent as descriptions over generated scenes   |
+| One device body     | A phone take that composed as a bare screen       |
 
 ### HyperFrames, the verb, and other deliverables
 
