@@ -165,4 +165,41 @@ describe.skipIf(!available())('a take of a WebGL page', () => {
       ],
     })
   }, 180_000)
+
+  it('should fall back when the context is denied on a press the beat makes while recording', async () => {
+    const read = readTakePlan(
+      JSON.stringify({
+        beats: [
+          {
+            name: 'open the scene',
+            push: false,
+            steps: [
+              { kind: 'click', x: 960, y: 540 },
+              { kind: 'wait', ms: 300 },
+            ],
+          },
+        ],
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: `${server.url}?denied&late`,
+      plan: read.plan,
+      out: join(out, 'late'),
+      stallMs: LOADED_STALL_MS,
+      deviceScale: 1,
+    })
+
+    expect(result).not.toHaveProperty('message')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [
+        {
+          route: 'screencast',
+          fallback: expect.stringContaining('WebGL context'),
+        },
+      ],
+    })
+  }, 180_000)
 })

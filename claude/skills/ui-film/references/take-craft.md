@@ -81,10 +81,11 @@ A screencast beat films in real time at its window, 1920x1080 by default, so its
 
 ### WebGL and 3D canvases
 
-A WebGL or 3D canvas films by stepping, drawn by a software renderer where the machine has no GPU path. A page that asks for a WebGL context and gets none falls back to the screencast, and the record's `fallback` names the missing context.
+A WebGL or 3D canvas films by stepping, drawn by a software renderer where the machine has no GPU path. A page whose top frame asks for a WebGL context and gets none, before or during the beat's steps, falls back to the screencast, and the record's `fallback` names the missing context.
 
 - Set `"route": "screencast"` on a beat whose scene is heavy, such as a loaded model or a shader over the whole window, since a software frame past 2 s stalls into the fallback anyway
-- Expect a stepped take of a third-party site to run its WebGL under Chromium's software WebGL opt-in, which Chromium says is not for untrusted content
+- Expect a stepped take of a third-party site to run its WebGL under Chromium's software WebGL opt-in, which Chromium says is not for untrusted content, and set `"route": "screencast"` to film round it
+- Film a scene inside an iframe by screencast, since a context denied there is never read
 
 ## Window size
 

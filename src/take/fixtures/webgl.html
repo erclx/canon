@@ -26,13 +26,21 @@
       if (new URLSearchParams(location.search).has('denied')) {
         canvas.getContext('2d')
       }
-      const gl = canvas.getContext('webgl')
-      const draw = () => {
-        gl.clearColor(0, 0.6, 0.2, 1)
-        gl.clear(gl.COLOR_BUFFER_BIT)
-        requestAnimationFrame(draw)
+      const start = () => {
+        const gl = canvas.getContext('webgl')
+        const draw = () => {
+          gl.clearColor(0, 0.6, 0.2, 1)
+          gl.clear(gl.COLOR_BUFFER_BIT)
+          requestAnimationFrame(draw)
+        }
+        if (gl) requestAnimationFrame(draw)
       }
-      if (gl) requestAnimationFrame(draw)
+      // Under `?late` the scene asks for its context on the first press, as a viewer behind a tab does.
+      if (new URLSearchParams(location.search).has('late')) {
+        addEventListener('click', start, { once: true })
+      } else {
+        start()
+      }
     </script>
   </body>
 </html>

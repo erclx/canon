@@ -156,7 +156,7 @@ export async function filmStepped(
     await performSteps(live, request.beat.setup, { pointer: start })
     if (request.beat.setup.length > 0) await live.hold(1000)
     await live.pointer({ type: 'move', ...start })
-    if (await page.evaluate<boolean>(WEBGL_DENIED)) throw new ContextDenied()
+    await refuseDenied(page)
 
     await page.send('Emulation.setVirtualTimePolicy', { policy: 'pause' })
     // Ticks stay at or ahead of the page clock once virtual time pauses, or transitions start in the future.
@@ -222,6 +222,7 @@ export async function filmStepped(
       pointer: start,
       log: events,
     })
+    await refuseDenied(page)
     await recording.hold(HOLD_MS)
     await recordStrings(recording, shown)
 
@@ -241,6 +242,11 @@ export async function filmStepped(
   } finally {
     page.close()
   }
+}
+
+/** Read after setup and again after the steps, since a step can open the view that asks for a context. */
+async function refuseDenied(page: ShellPage): Promise<void> {
+  if (await page.evaluate<boolean>(WEBGL_DENIED)) throw new ContextDenied()
 }
 
 /**
