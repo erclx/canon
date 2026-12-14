@@ -102,7 +102,7 @@ const FRAMES_REFUSALS: Record<FramesCommandRefusal, string> = {
   'reel-unscanned':
     'No strings file sits beside the file named by --reel, or it is not one `canon take --reel` wrote, so nothing read what the reel shows. Film the reel again with this canon, which writes <reel>.strings.json beside it. No flag skips the scan. Nothing is pushed.',
   'reel-local-text':
-    'The reel shows text naming this machine, which a public pull request would publish. Film it again from a neutral root, a copy of the project outside the home folder with the app pointed there, so no local path or name reaches the page. No flag skips the scan. Nothing is pushed.',
+    'The reel shows text naming this machine, which a public pull request would publish. For a home or jobs folder, film it again from a neutral root, a copy of the project outside the home folder with the app pointed there. For a user name the page shows outside any path, a new root changes nothing, so film from an account whose name the app does not show. No flag skips the scan. Nothing is pushed.',
   'read-only': `GitHub refused the write to ${FRAMES_BRANCH}. The token cannot write this repository, which is what a fork pull request's workflow token gets, so describe the frame in words instead.`,
   'gh-missing':
     'gh is not on the path, so the branch could not be read or written.',
@@ -192,9 +192,15 @@ export function registerFrames(pr: Command): void {
         'kind it showed and never the text. A reel with no strings file, or one',
         'no take wrote, refuses as reel-unscanned, with `strings` reading',
         'missing or malformed. No flag skips the scan. Film from a neutral root',
-        'instead. The scan reads the text each beat showed at its open and its',
-        'close, so text shown only mid-beat or drawn on a canvas escapes it. An',
-        '--add is not scanned.',
+        'instead, a copy of the project outside the home folder. A user-name hit',
+        'on a word the page shows outside any path, as an account named admin',
+        'meets on a page reading Admin, clears only from an account whose name',
+        'the app does not show.',
+        '',
+        'The scan reads the text each beat showed at its open and its close,',
+        'across open shadow roots and same-origin frames. Text shown only',
+        'mid-beat, drawn on a canvas, inside a cross-origin frame, or inside a',
+        'closed shadow root escapes it. An --add is not scanned.',
         '',
         '--drop and --prune write one root commit and force-move the ref,',
         'since a delete commit would keep every image reachable through history.',

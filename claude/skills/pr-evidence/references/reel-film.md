@@ -59,8 +59,10 @@ An app that renders a file path, such as a project folder in a header or a saved
 
 The scan is a second check and never the first.
 
-- It reads what each beat showed at its open and its close, so a path shown only mid-beat, or drawn on a canvas, passes it
-- Look for a path or a user name on each still below too, since the stills are where a canvas shows one
+- It reads what each beat showed at its open and its close, so a path shown only mid-beat passes it
+- It reads open shadow roots and same-origin frames, so a path on a canvas, in a cross-origin frame, or in a closed shadow root passes it too
+- Look for a path or a user name on each still below too, since the stills are where each of those shows one
+- A `user-name` hit on a word the page shows outside any path needs an account whose name the app does not show, since a new root changes no such word
 
 ## Check each still
 
