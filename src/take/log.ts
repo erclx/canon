@@ -179,9 +179,9 @@ export type TakeLogRead =
   | { readonly kind: 'refused'; readonly detail: string }
 
 /**
- * Reads a log back off disk, checking the fields the camera builds on rather
- * than every event, since a take wrote the events and a reader only ever
- * points at the wrong file.
+ * Reads a log back off disk, refusing one a reader cannot build on. A harness
+ * writes logs by hand, so each event is held to the fields its kind requires,
+ * and the refusal names the first that fails rather than a reader crashing on it.
  */
 export function readTakeLog(source: string): TakeLogRead {
   let document: unknown
@@ -210,7 +210,98 @@ export function readTakeLog(source: string): TakeLogRead {
       detail: `the document carries no valid ${missing.join(', ')}, so it is not a take's log.json`,
     }
   }
+  const faults = (log.events as readonly unknown[]).flatMap((event, index) => {
+    const fault = eventFault(event)
+    return fault === undefined ? [] : [`event ${index}${fault}`]
+  })
+  const [first, ...rest] = faults
+  if (first !== undefined) {
+    const more =
+      rest.length === 0
+        ? ''
+        : `, and ${rest.length} more ${rest.length === 1 ? 'event is' : 'events are'} malformed`
+    return {
+      kind: 'refused',
+      detail: `${first}${more}. Events count from 0, and a harness log carries the fields a take writes for each kind.`,
+    }
+  }
   return { kind: 'read', log: document as TakeLog }
+}
+
+type Check = (value: unknown) => boolean
+
+/** The fields each kind of event cannot be read without, as `LogEvent` requires them. */
+const REQUIRED: Record<LogEvent['kind'], Readonly<Record<string, Check>>> = {
+  move: { from: isPoint, to: isPoint, ms: isNumber },
+  click: { at: isPoint },
+  drag: { from: isPoint, to: isPoint, ms: isNumber },
+  key: { keys: isText, ms: isNumber },
+  type: { at: isPoint, box: isBox, chars: isNumber, ms: isNumber },
+  scroll: { at: isPoint, dx: isNumber, dy: isNumber, ms: isNumber },
+}
+
+/** The fields a log may leave off, held to their shape only when present, since a reader walks them. */
+const OPTIONAL: Readonly<Record<string, Check>> = {
+  points: isSentPoints,
+  hold: isNumber,
+  box: isBox,
+  drop: isBox,
+  focus: isBox,
+}
+
+/** What is wrong with one event, worded to follow its index, or nothing when a reader can build on it. */
+function eventFault(event: unknown): string | undefined {
+  if (!isRecord(event)) return ' is not an object'
+  const { kind } = event
+  if (typeof kind !== 'string' || !(kind in REQUIRED)) {
+    return ` carries kind ${JSON.stringify(kind)}, which is none of ${Object.keys(REQUIRED).join(', ')}`
+  }
+  const required = { t: isNumber, ...REQUIRED[kind as LogEvent['kind']] }
+  const bad = [
+    ...Object.entries(required).filter(
+      ([field, holds]) => !holds(event[field]),
+    ),
+    ...Object.entries(OPTIONAL).filter(
+      ([field, holds]) => event[field] !== undefined && !holds(event[field]),
+    ),
+  ].map(([field]) => field)
+  return bad.length === 0
+    ? undefined
+    : `, a ${kind}, carries no valid ${bad.join(', ')}`
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isNumber(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isText(value: unknown): boolean {
+  return typeof value === 'string'
+}
+
+function isPoint(value: unknown): boolean {
+  return isRecord(value) && isNumber(value.x) && isNumber(value.y)
+}
+
+function isBox(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isPoint(value) &&
+    isNumber(value.width) &&
+    isNumber(value.height)
+  )
+}
+
+function isSentPoints(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (point) => isRecord(point) && isPoint(point) && isNumber(point.t),
+    )
+  )
 }
 
 function isCount(value: unknown): value is number {
