@@ -54,6 +54,23 @@ Branch on `reason` rather than on the exit code.
 - `no-config` means the project declares no preview writes, so drive as usual. The check below still runs.
 - `no-worktree` means no local worktree holds the branch. Drive, and say in the comment that the worktree check did not run.
 
+### Pinned or unpinned
+
+Read the same record for what a worker's push costs this pass, and say it in the turn before the browser opens.
+
+| The `--serve` record carries | The pass                         | Keys missing under `[preview]` |
+| ---------------------------- | -------------------------------- | ------------------------------ |
+| `checkout`                   | Pinned to the head               | None                           |
+| `url` and no `checkout`      | Unpinned, on its own server      | `install`                      |
+| Neither, on the local rung   | Unpinned, on the worker's server | `serve`, `port`, and `install` |
+
+An unpinned pass stops at the head checks below on a worker's push, and one on the worker's server is lost to a restart of that server too.
+
+- Say the row as one line, `pinned to <head>` or `unpinned, missing <keys>`, and add it to the comment under the copy line, or under the address line where there is none
+- Send the worker the start message `role-reviewer` states on an unpinned pass, before the browser opens
+- Send nothing on a pinned pass, which a push cannot reach
+- Send nothing and add no line on a hosted rung or a launch-named address, since neither reads the worktree or the worker's server
+
 ### A worktree off the head
 
 On the local rung, read `atHead` before the browser opens. The local server serves whatever the worktree holds, so a worktree ahead of or behind the pushed head would post readings no head carries.
