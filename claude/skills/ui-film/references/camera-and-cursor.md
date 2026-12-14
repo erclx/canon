@@ -107,14 +107,14 @@ The step-off keeps the cursor from covering the text it types. It stays inside t
 
 `canon take check` holds a finished take to the pace above, a frame under each constant, so an engine take passes and a harness take, a trimmed beat, or a sped-up track is held to the same. Refilm a beat on a breach, per the refilm order in `handoff.md`.
 
-| Record or `rule`                                           | Route                                                                                                      |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `glide-fast`, `no-rest`, `left-early`, `zoom-fast`, `pump` | Film the beat again with the current `canon`, whose pacing passes, or fix the pacing in its harness script |
-| `typed-under`                                              | Move the pointer off the field before the first key in the harness script, then film the beat again        |
-| `stall`                                                    | Film the beat again, and read `harness.md` when the same stall films twice                                 |
-| `no-track`                                                 | Rebuild the track with the `canon take camera` command the `message` names, then check again               |
-| `ffmpeg-missing`                                           | Report it to the operator and stop, since the stall rule refuses a beat it cannot read rather than pass it |
-| Any other `reason`                                         | Report the `reason`, `beat`, and `message` to the operator and stop                                        |
+| Record or `rule`                                           | Route                                                                                                          |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `glide-fast`, `no-rest`, `left-early`, `zoom-fast`, `pump` | Film it again with the current `canon`, or fix its harness pacing. A zoom the clip's end cuts off is no breach |
+| `typed-under`                                              | Move the pointer off the field before the first key in the harness script, then film the beat again            |
+| `stall`                                                    | Film the beat again, and read `harness.md` when the same stall films twice                                     |
+| `no-track`                                                 | Rebuild the track with the `canon take camera` command the `message` names, then check again                   |
+| `ffmpeg-missing`                                           | Report it to the operator and stop, since the stall rule refuses a beat it cannot read rather than pass it     |
+| Any other `reason`                                         | Report the `reason`, `beat`, and `message` to the operator and stop                                            |
 
 Check a sped-up track by passing its file as `--camera <name>`, since its zooms play on the faster clock a viewer sees.
 

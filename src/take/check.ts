@@ -55,6 +55,12 @@ export interface Breach {
 /** The per-frame scale change below which the camera reads as holding. */
 const STEADY = 0.0005
 
+/**
+ * The least total scale change that reads as a zoom, about a hundredth of the
+ * deepest one. Under it a ramp is a spring's settle or a one-frame flicker.
+ */
+const VISIBLE = 0.02
+
 /** Every rule but `stall`, which reads pixels, over one beat in clip-time order. */
 export function checkBeat(log: TakeLog, track: CameraTrack): Breach[] {
   const hand = log.hand !== false && track.hand !== false
@@ -152,14 +158,22 @@ interface Ramp {
   readonly start: number
   readonly end: number
   readonly way: 1 | -1
+  /** How far the scale moved over the whole ramp, as a magnitude. */
+  readonly change: number
+  /** Whether the scale was still moving at the track's last frame, so the clip's end cut the ramp off. */
+  readonly truncated: boolean
 }
 
+/**
+ * A ramp too small to see is no zoom, so neither rule reads it. A ramp the
+ * track's end cut off has no length to hold to `zoom-fast`, and still pumps.
+ */
 function zoomBreaches(frames: readonly CameraFrame[]): Breach[] {
-  const ramps = rampsOf(frames)
+  const ramps = rampsOf(frames).filter((ramp) => ramp.change >= VISIBLE)
   const breaches: Breach[] = []
   for (const ramp of ramps) {
     const ms = ramp.end - ramp.start
-    if (ms < LIMITS['zoom-fast']) {
+    if (!ramp.truncated && ms < LIMITS['zoom-fast']) {
       breaches.push(breach('zoom-fast', ramp.start, ms))
     }
   }
@@ -176,20 +190,27 @@ function zoomBreaches(frames: readonly CameraFrame[]): Breach[] {
 export function rampsOf(frames: readonly CameraFrame[]): Ramp[] {
   const ramps: Ramp[] = []
   let start = 0
+  let from = 0
   let way: 1 | -1 | 0 = 0
+  const close = (end: CameraFrame, truncated: boolean) => {
+    if (way === 0) return
+    const change = Math.abs(end.scale - from)
+    ramps.push({ start, end: end.ms, way, change, truncated })
+  }
   for (let index = 1; index < frames.length; index += 1) {
     const before = frames[index - 1]
     const frame = frames[index]
     if (!before || !frame) continue
-    const change = frame.scale - before.scale
-    const now = change > STEADY ? 1 : change < -STEADY ? -1 : 0
+    const step = frame.scale - before.scale
+    const now = step > STEADY ? 1 : step < -STEADY ? -1 : 0
     if (now === way) continue
-    if (way !== 0) ramps.push({ start, end: before.ms, way })
+    close(before, false)
     start = before.ms
+    from = before.scale
     way = now
   }
   const last = frames.at(-1)
-  if (way !== 0 && last) ramps.push({ start, end: last.ms, way })
+  if (last) close(last, true)
   return ramps
 }
 

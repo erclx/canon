@@ -73,6 +73,20 @@ function trackOf(
 
 const STILL = trackOf([])
 
+/** The track with one frame's scale replaced, as a spring's settle or a harness leaves it. */
+function withScale(
+  track: CameraTrack,
+  index: number,
+  scale: number,
+): CameraTrack {
+  return {
+    ...track,
+    frames: track.frames.map((frame, at) =>
+      at === index ? { ...frame, scale } : frame,
+    ),
+  }
+}
+
 describe('checkBeat cursor rules', () => {
   it('should pass a glide of 583 ms, the frame clock reading of 600 ms', () => {
     const log = logOf([move(600, 583), click(1483)])
@@ -175,6 +189,56 @@ describe('checkBeat zoom rules', () => {
       { from: 4600, ms: 600, to: 2 },
       { from: 7000, ms: 600, to: 1 },
     ])
+
+    expect(checkBeat(logOf([]), track)).toEqual([])
+  })
+})
+
+describe('checkBeat zoom rules at the edges of a ramp', () => {
+  it('should pass a zoom the end of the track cuts off 200 ms in', () => {
+    const track = trackOf([{ from: 9800, ms: 600, to: 1.8 }])
+
+    expect(checkBeat(logOf([]), track)).toEqual([])
+  })
+
+  it('should pass a track that is one ramp from its first frame to its last, which reads as cut off by design', () => {
+    const track = trackOf([{ from: 0, ms: 600, to: 1.8 }], 0.3)
+
+    expect(checkBeat(logOf([]), track)).toEqual([])
+  })
+
+  it('should pass a one-frame flicker of 0.01 in a held zoom, as neither a fast zoom nor a pump', () => {
+    const held = trackOf([{ from: 600, ms: 600, to: 1.8 }])
+    const track = withScale(held, 300, 1.79)
+
+    expect(checkBeat(logOf([]), track)).toEqual([])
+  })
+
+  it('should fail a 100 ms ramp just over the scale floor as zoom-fast', () => {
+    const track = trackOf([{ from: 600, ms: 100, to: 1.03 }])
+
+    expect(checkBeat(logOf([]), track)).toEqual([
+      { rule: 'zoom-fast', t: 600, measured: 100, limit: 500 },
+    ])
+  })
+
+  it('should still read a zoom back in that the end cuts off as a pump', () => {
+    const track = trackOf([
+      { from: 600, ms: 600, to: 2 },
+      { from: 8200, ms: 600, to: 1 },
+      { from: 9800, ms: 600, to: 2 },
+    ])
+
+    expect(checkBeat(logOf([]), track)).toEqual([
+      { rule: 'pump', t: 8800, measured: 1000, limit: 1500 },
+    ])
+  })
+
+  it.each([
+    ['an empty track', 0],
+    ['a one-frame track', 1],
+  ])('should find no ramp in %s', (_label, count) => {
+    const track = { ...STILL, frames: STILL.frames.slice(0, count) }
 
     expect(checkBeat(logOf([]), track)).toEqual([])
   })
