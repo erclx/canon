@@ -253,7 +253,7 @@ const OPTIONAL: Readonly<Record<string, Check>> = {
 function eventFault(event: unknown): string | undefined {
   if (!isRecord(event)) return ' is not an object'
   const { kind } = event
-  if (typeof kind !== 'string' || !(kind in REQUIRED)) {
+  if (typeof kind !== 'string' || !Object.hasOwn(REQUIRED, kind)) {
     return ` carries kind ${JSON.stringify(kind)}, which is none of ${Object.keys(REQUIRED).join(', ')}`
   }
   const required = { t: isNumber, ...REQUIRED[kind as LogEvent['kind']] }

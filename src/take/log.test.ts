@@ -164,16 +164,19 @@ describe('readTakeLog over the events', () => {
     })
   })
 
-  it('should refuse an event whose kind is not one a take writes, naming it', () => {
-    const read = readTakeLog(
-      logSource({ events: [{ t: 0, kind: 'hover', at: { x: 1, y: 1 } }] }),
-    )
+  it.each(['hover', 'toString', 'constructor'])(
+    'should refuse an event of kind %s, which no take writes, naming it',
+    (kind) => {
+      const read = readTakeLog(
+        logSource({ events: [{ t: 0, kind, at: { x: 1, y: 1 } }] }),
+      )
 
-    expect(read).toEqual({
-      kind: 'refused',
-      detail: expect.stringMatching(/event 0\b.*hover/),
-    })
-  })
+      expect(read).toEqual({
+        kind: 'refused',
+        detail: expect.stringContaining(`event 0 carries kind "${kind}"`),
+      })
+    },
+  )
 
   it('should name the first bad event and count the rest on one line', () => {
     const read = readTakeLog(
