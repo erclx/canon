@@ -30,6 +30,17 @@ The pick is measured rather than judged. Write the scorer as a script in the com
 
 Write caption text by the interface copy rules in `ui-craft`'s `copy.md`, so a caption ends with no period.
 
+### A film with no voice
+
+A film with music and no narration carries its whole story in its captions, so four more rules hold for it. A narrated film takes none of them and keeps HyperFrames' own caption advice.
+
+- Caption every beat, since a beat with no words is a stretch where the story stops
+- Write every caption in one narrator voice. Words a character says on screen, as in a message bubble, stay hers, and no caption restates them.
+- Land on screen the one line the story wants a viewer to keep, usually over the end card, and on the last beat's caption in a film with none
+- Say what the beat means in the story, never the feature on screen, as `Her answer in one click` over `Export menu`, since a list of features reads as a tour
+
+The `hyperframes` skill's story guide calls that line the one thing to remember, where the skill is installed.
+
 ## Key overlays
 
 A viewer sees a click land and cannot see a key press, so a beat about a shortcut shows the keys it presses. The take's `log.json` records each press as a `kind: 'key'` entry, holding `keys` as the plan wrote it, `t` in clip milliseconds, and `ms`. HyperFrames draws the overlay, and this section fixes only when and where.
@@ -54,6 +65,15 @@ Step 2 approves what each beat shows, and filming starts before anyone knows the
 - Build no cut until the operator approves the list, and read silence as no approval
 - Send a changed line back to the operator before the next cut, whoever proposed the change, never into the build alone
 
+### Counting coverage
+
+An approval read line by line checks wording and misses a beat with no line at all. So the list for a film with no voice opens on its coverage, where the operator reads it first.
+
+- Report the count as beats captioned of beats total, as `7 of 12 beats captioned`
+- Take the total from the beats `take.json` lists plus each folder under `takes/` holding a `clip.mp4` it does not list, since a harness beat never reaches that file
+- Name each uncaptioned beat under the count, so a beat left silent on purpose is a choice the operator sees
+- Build no cut on a list with an uncaptioned beat the operator has not accepted. Approving a list that shows the count and names the beat accepts it.
+
 ## Sources
 
 | Rule                          | Source                                                                                                                                                 |
@@ -65,3 +85,14 @@ Step 2 approves what each beat shows, and filming starts before anyone knows the
 | Key overlays on shortcuts     | Frameboard's launch film, whose shortcut beats showed no keys                                                                                          |
 | macOS key spelling            | [Apple's Human Interface Guidelines on keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards)                             |
 | Windows key spelling          | [Microsoft Style Guide on keys](https://learn.microsoft.com/en-us/style-guide/a-z-word-list-term-collections/term-collections/keys-keyboard-shortcuts) |
+
+### Sources for a film with no voice
+
+The four caption rules and the count come from one film, a launch film with music and captions and no voice.
+
+| Rule                     | Source                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Every beat, in one voice | Its approved list captioned 7 of 12 beats and mixed a character's words with a narrator's |
+| The line a viewer keeps  | Its story page named one line to remember, and no cut showed it                           |
+| Meaning over feature     | Its first cut, which the operator read as a list of features                              |
+| The coverage count       | Its list passed an approval that checked wording alone, with 43 s left bare               |
