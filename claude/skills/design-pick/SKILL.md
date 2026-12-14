@@ -21,7 +21,7 @@ The candidates live on the Frameboard board at the main root, in the project the
 
 ## Step 1: name the decision and the arms
 
-Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a drive finding or an intake item, for where that pick draws and what it writes back.
+Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a drive finding or an intake item, for where that pick draws and what it writes back. A film or video decision reads `references/film.md` first.
 
 1. State the decision in one sentence, naming what changes between arms and what stays fixed. A rule decision reads `references/rule-rounds.md` first.
 2. Invoke `canon:design-taste` and emit the design read in the run's output in the form it fixes, taking the layer from its ordered catalog. The arms differ at that layer, and a missing read is visible.
