@@ -502,9 +502,8 @@ async function withFolder(
 
 /**
  * Rewrites the branch without one head's folder under a pull request, or one
- * pass under that head, keeping the pull request's other frames. A scope that
- * names nothing on the branch writes nothing, and one that empties the pull
- * request's folder falls to the whole drop, which deletes a branch left empty.
+ * pass under it. A scope naming nothing writes nothing, and one emptying the
+ * folder falls to the whole drop, which deletes a branch left empty.
  */
 async function dropScoped(
   api: FramesApi,
