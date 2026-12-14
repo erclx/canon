@@ -63,7 +63,7 @@ A take that adds text or changes its color, such as a caption style or a theme s
 
 - Read the text's color from the page's computed style and its box off the still
 - Sample what sits behind it from the same box on a clip frame before the text shows, or from the band around the box when the text is there throughout, since an antialiased edge blends toward the text
-- Take the background pixel nearest the text in luminance, the worst patch, since text reads only as well as its hardest stretch
+- Average the sample in small blocks, such as 8 by 8 pixels, and take the block nearest the text in luminance, since text reads only as well as its hardest stretch and one compression speck is no stretch
 - Compute the WCAG contrast ratio, `(L1 + 0.05) / (L2 + 0.05)` over relative luminance, and write it on the card to one decimal, such as `5.7:1`
 
 Under 4.5:1 the take fails, per [WCAG 2.2](https://www.w3.org/TR/WCAG22/) criterion 1.4.3, so restyle the text or refilm. Under 7:1, the level of criterion 1.4.6, write the ratio with `flagged` for the operator's look.
