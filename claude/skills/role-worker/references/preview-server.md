@@ -16,3 +16,13 @@ Run `canon pr drive-copy --json` before starting `dev`. On `copied`, start it wi
 - Never seed by hand or into the worktree, where `--check` reads the write as a drive's
 
 A hand-run `git-ship` or `git-pr` starts no server, since only a worker has a lifetime to own one.
+
+## An unpinned UI pass
+
+A UI reviewer messages this session when its pass starts unpinned, naming the head it drives and the `[preview]` keys the project is missing. A push, a commit, or a tracked edit then stops that pass at its head checks with nothing ticked, so hold from that message on.
+
+- Push nothing and commit nothing, and edit no tracked file, whichever keys the message names
+- Leave the server running, since a message naming `serve` means the pass drives this session's own server and a restart loses it
+- Keep reading and drafting in scratch, which the pass never reads
+
+The hold ends when the reviewer's verdict arrives, as its address-review dispatch or as `canon pr review-state` reading the UI family closed at that head. The controller's word ends it too where the pass stopped with nothing posted.
