@@ -69,7 +69,8 @@ Step 2 approves what each beat shows, and filming starts before anyone knows the
 
 An approval read line by line checks wording and misses a beat with no line at all. So the list for a film with no voice opens on its coverage, where the operator reads it first.
 
-- Report the count as beats captioned of beats total, as `7 of 12 beats captioned`, taking the total from the take record's beats in order
+- Report the count as beats captioned of beats total, as `7 of 12 beats captioned`
+- Take the total from the beats `take.json` lists plus each folder under `takes/` holding a `clip.mp4` it does not list, since a harness beat never reaches that file
 - Name each uncaptioned beat under the count, so a beat left silent on purpose is a choice the operator sees
 - Build no cut on a list with an uncaptioned beat the operator has not accepted. Approving a list that shows the count and names the beat accepts it.
 
