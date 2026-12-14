@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.153.0](https://github.com/erclx/canon/compare/v5.152.0...v5.153.0) (2026-12-14)
+
+
+### Features
+
+* **design-pick:** invoke the taste skill first and route a film pick ([#3811](https://github.com/erclx/canon/issues/3811)) ([bacaaee](https://github.com/erclx/canon/commit/bacaaee47c43a37196c55896812f668534ab904d))
+* **film:** caption every beat of a voiceless film and count coverage ([#3809](https://github.com/erclx/canon/issues/3809)) ([7fdc331](https://github.com/erclx/canon/commit/7fdc33191b1d4ccef5b0351bd76c5a7fd85fc08d))
+* **governance:** load the electron rule on every script file ([#3813](https://github.com/erclx/canon/issues/3813)) ([58a2d47](https://github.com/erclx/canon/commit/58a2d47548972593c4c3f6a670fc7ff011195443))
+* **intake:** label a drawn item's page and give its page address ([#3812](https://github.com/erclx/canon/issues/3812)) ([cd091b9](https://github.com/erclx/canon/commit/cd091b91618125c86650cbefedb4181559a8cfff))
+* **review:** warn a worker when a UI pass starts unpinned ([#3814](https://github.com/erclx/canon/issues/3814)) ([cef0fe2](https://github.com/erclx/canon/commit/cef0fe2d9834fe065f5c52f58be388779473e0e3))
+
 ## [5.152.0](https://github.com/erclx/canon/compare/v5.151.0...v5.152.0) (2026-12-14)
 
 
