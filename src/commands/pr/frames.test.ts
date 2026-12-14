@@ -30,8 +30,8 @@ describe('canon pr frames', () => {
     )
   }
 
-  /** The home the command reads as this machine's, so a scan has a known folder to find. */
-  const HOME = '/home/casey'
+  /** The home the command reads as this machine's, a real folder since a missing one can stall a spawn. */
+  let home: string
 
   async function runFramesRaw(args: string[]) {
     return execa(
@@ -41,7 +41,11 @@ describe('canon pr frames', () => {
         cwd: tempDir,
         reject: false,
         timeout: RUN_TIMEOUT_MS,
-        env: { FAKE_LOG: callLog, HOME, PATH: `${bin}:${process.env.PATH}` },
+        env: {
+          FAKE_LOG: callLog,
+          HOME: home,
+          PATH: `${bin}:${process.env.PATH}`,
+        },
       },
     )
   }
@@ -77,6 +81,8 @@ describe('canon pr frames', () => {
     tempDir = mkdtempSync(join(tmpdir(), 'canon-pr-frames-'))
     bin = join(tempDir, 'bin')
     callLog = join(tempDir, 'gh.log')
+    home = join(tempDir, 'home', 'casey')
+    mkdirSync(home, { recursive: true })
     writeReadOnlyGh()
     writeFileSync(
       join(tempDir, 'box-1.png'),
@@ -507,7 +513,7 @@ describe('canon pr frames', () => {
     })
 
     it('should refuse as reel-local-text without calling gh, naming the beat and the kind', async () => {
-      writeReel('reel.webp', `Opened ${HOME}/projects/app/config.json`)
+      writeReel('reel.webp', `Opened ${home}/projects/app/config.json`)
 
       const outcome = await runFrames(reelArgs('reel.webp'))
 
@@ -524,11 +530,11 @@ describe('canon pr frames', () => {
     })
 
     it('should keep the matched text out of everything a refusal prints', async () => {
-      writeReel('reel.webp', `Opened ${HOME}/projects/app/config.json`)
+      writeReel('reel.webp', `Opened ${home}/projects/app/config.json`)
 
       const result = await runFramesRaw(reelArgs('reel.webp'))
 
-      expect(`${result.stdout}\n${result.stderr}`).not.toContain(HOME)
+      expect(`${result.stdout}\n${result.stderr}`).not.toContain(home)
     })
 
     it('should refuse as unreadable-reel without calling gh for a PNG or an MP4', async () => {
