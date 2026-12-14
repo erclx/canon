@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.152.0](https://github.com/erclx/canon/compare/v5.151.0...v5.152.0) (2026-12-14)
+
+
+### Features
+
+* **planner:** state the build boundary at a talk session's first ask ([#3807](https://github.com/erclx/canon/issues/3807)) ([730b923](https://github.com/erclx/canon/commit/730b9236fbb5de4ff2cc216f2a09d4f260a09fdd))
+
 ## [5.151.0](https://github.com/erclx/canon/compare/v5.150.0...v5.151.0) (2026-12-14)
 
 
