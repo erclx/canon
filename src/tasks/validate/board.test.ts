@@ -1556,7 +1556,7 @@ describe('validateBoard', () => {
         group: 'Needs a plan',
         subject: 'v9.0-a',
         message:
-          'names no row or class it is ranked against, so its position 1 of 2 in Needs a plan records only when it was filed.',
+          'names no row or class it is ranked against, so its position 1 of 2 in Needs a plan records only when it was filed. Its Waiting on cell clears this with one clause holding one of leads, heads, opens, closes, trails, precedes, follows, outranks, sits under, sits above, or sits below, and one of a phase label such as v1.0, the word group, or the word row.',
       },
       { kind: 'row-unranked', subject: 'v9.1-b' },
     ])
