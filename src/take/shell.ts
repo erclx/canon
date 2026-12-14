@@ -51,6 +51,8 @@ const FLAGS = [
   '--disable-checker-imaging',
   '--mute-audio',
   '--no-first-run',
+  // Chromium's opt-in to software WebGL, which it says is not for untrusted content, so a machine with no GPU path still gives a page a context.
+  '--enable-unsafe-swiftshader',
 ]
 
 /** Resolves the installed shell, throwing `ShellMissing` naming where it looked. */
