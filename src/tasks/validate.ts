@@ -404,11 +404,45 @@ function readOrdinal(cell: string): OrdinalWord | 'last' | undefined {
   return LAST_AT_END.test(cell) ? 'last' : undefined
 }
 
-const RANK_VERB =
-  /\b(?:leads|heads|opens|closes|trails|precedes|follows|outranks|sits\s+(?:under|above|below))\b/i
+/** The verbs that rank a row, as words, so the finding can print the list the pattern is built from. */
+const RANK_VERB_WORDS = [
+  'leads',
+  'heads',
+  'opens',
+  'closes',
+  'trails',
+  'precedes',
+  'follows',
+  'outranks',
+  'sits under',
+  'sits above',
+  'sits below',
+] as const
 
-/** A phase label, the group a row opens or closes, or the sibling rows it is ranked among. */
-const RANK_OBJECT = /\bv\d+\.\d+\b|\bgroups?\b|\brows?\b/i
+const RANK_VERB = new RegExp(
+  `\\b(?:${RANK_VERB_WORDS.map((verb) => verb.replace(' ', '\\s+')).join('|')})\\b`,
+  'i',
+)
+
+/** A phase label, the group a row opens or closes, or the sibling rows it is ranked among, each as the finding names it. */
+const RANK_OBJECT_FORMS = [
+  { named: 'a phase label such as v1.0', pattern: 'v\\d+\\.\\d+' },
+  { named: 'group', pattern: 'groups?' },
+  { named: 'row', pattern: 'rows?' },
+] as const
+
+const RANK_OBJECT = new RegExp(
+  RANK_OBJECT_FORMS.map(({ pattern }) => `\\b${pattern}\\b`).join('|'),
+  'i',
+)
+
+/** A list as prose, with `or` ahead of its last item. */
+function oneOf(items: readonly string[]): string {
+  return `${items.slice(0, -1).join(', ')}, or ${items.at(-1)}`
+}
+
+/** What clears a `row-unranked` finding, printed from the lists the check tests against. */
+const RANK_WORDING = `Its Waiting on cell clears this with one clause holding one of ${oneOf(RANK_VERB_WORDS)}, and one of ${oneOf(RANK_OBJECT_FORMS.map(({ named }) => named))}.`
 
 /**
  * A clause boundary: the three punctuation marks that end one plus the two
@@ -586,7 +620,7 @@ function checkOrdering(rows: readonly BoardRow[]): Finding[] {
         kind: 'row-unranked',
         group: row.group,
         subject: subjectOf(row),
-        message: `names no row or class it is ranked against, so its position ${position} of ${parked.length} in ${row.group} records only when it was filed.`,
+        message: `names no row or class it is ranked against, so its position ${position} of ${parked.length} in ${row.group} records only when it was filed. ${RANK_WORDING}`,
       })
 
       return
