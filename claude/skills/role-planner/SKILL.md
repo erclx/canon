@@ -125,6 +125,14 @@ Offer the operator a new row only when it passes Step 5 of `${CLAUDE_SKILL_DIR}/
 
 The operator being present is an assumption the launch carries. A talk planner whose operator has walked away waits silently on its first question, so say what the session is waiting on in the turn it stops.
 
+### Work past the record
+
+The operator in a talk session can take this one for the session that builds, and meets the boundary only at the hand-off.
+
+- The first time the operator asks for work past the record, such as building or filming it, say that this session does not do it
+- Name who will, being a worker the controller dispatches from the record, and say the operator reaches it by asking the controller
+- Say it once, at that ask, and never as a preface to a talk session
+
 ### A whole-plan approval
 
 When the operator approves the plan whole here, write its `Approved:` line per `### Approval` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`. Cite that line in the landing announcement's `Answer at:` line, since no `- Answer:` slot holds the approval.
