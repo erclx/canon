@@ -3,7 +3,7 @@
     {
       "name": "the scene drawn on every frame",
       "push": false,
-      "steps": [{ "kind": "wait", "ms": 600 }]
+      "steps": [{ "kind": "wait", "ms": 1800 }]
     }
   ]
 }

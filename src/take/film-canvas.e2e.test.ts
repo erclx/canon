@@ -132,7 +132,7 @@ describe.skipIf(!available())('a take of a WebGL page', () => {
       width: 3840,
       height: 2160,
     })
-    // A blank pane reads 235, and the green the scene clears to reads near 98.
+    // A blank pane reads 235, the dark field under 30, and the square turning over the window's center near 98.
     const [scene = 0] = bandLuma(
       join(result.out, result.beats[0].still),
       '8:8:960:540',
