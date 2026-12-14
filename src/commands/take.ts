@@ -165,7 +165,8 @@ export function register(program: Command): void {
         '3840x2160 by default and exactly 60 fps, with the page clock advancing',
         'one frame per step. A frame slower than 2 s falls back to a real-time',
         'screencast at 1920x1080 by default for that beat, in the same window,',
-        'and the record says so. A screencast beat skips the stepper.',
+        'and the record says so. A page that asked for a WebGL context and got',
+        'none falls back the same way. A screencast beat skips the stepper.',
         '',
         'No cursor is drawn in a clip. The edit draws it from the log at a',
         'constant size, and the camera track carries the cursor and click ring',
@@ -370,11 +371,12 @@ export function register(program: Command): void {
         'scale 1, before any fallback. A beat that fell back to the screencast',
         'before refusing carries fallback, the reason it fell back, and',
         'fallbackPhase, being settle, setup, or recording, where the stalled',
-        'frame was begun. A filmed beat that fell back carries both too. A',
-        'beat refused in the retry carries scale, the scale it retried at, and',
-        'a beat filmed by the retry carries it too. The retry and the',
-        'screencast each open the address again, so a single-use link is',
-        'spent by then: check the access before the selector.',
+        'frame was begun. A fallback over a missing WebGL context stalled no',
+        'frame, so it carries no fallbackPhase. A filmed beat that fell back',
+        'carries the same keys. A beat refused in the retry carries scale, the',
+        'scale it retried at, and a beat filmed by the retry carries it too.',
+        'The retry and the screencast each open the address again, so a',
+        'single-use link is spent by then: check the access before the selector.',
         '',
         'Exit codes:',
         '  0  every beat was filmed, and the reel written when asked for',
@@ -1208,7 +1210,7 @@ async function runTake(
     if (result.beat) logWarn(`in beat ${result.beat}`)
     if (result.fallback) {
       logWarn(
-        `after a stall in ${result.fallbackPhase ?? 'an unknown phase'} fell back to a screencast, which opened the address again: ${result.fallback}`,
+        `${fallbackLead(result.fallbackPhase)} fell back to a screencast, which opened the address again: ${result.fallback}`,
       )
     }
     if (result.scale) {
@@ -1250,7 +1252,7 @@ async function runTake(
     )
     if (beat.fallback) {
       logWarn(
-        `  filmed by screencast after a stall in ${beat.fallbackPhase ?? 'an unknown phase'}: ${beat.fallback}`,
+        `  filmed by screencast ${fallbackLead(beat.fallbackPhase)}: ${beat.fallback}`,
       )
     }
     if (beat.scale) {
@@ -1303,6 +1305,11 @@ async function runTake(
  * reading the terminal sees the reason rather than a command that appeared to
  * do nothing.
  */
+/** How a fallback's report line opens, a missing WebGL context having stalled no frame. */
+function fallbackLead(phase: string | undefined): string {
+  return phase ? `after a stall in ${phase}` : 'with no frame stalled'
+}
+
 function refuse(
   emitJson: boolean,
   subject: { readonly url: string } | { readonly window: string },
