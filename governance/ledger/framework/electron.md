@@ -7,7 +7,7 @@ description: Sources for governance/rules/framework/electron.md, one row per bul
 
 The field is desktop application engineering on Electron, and the authority is the Electron project's own documentation, read from the `docs/tutorial/` folder on the `main` branch of its repository, the source of electronjs.org. The rule holds the security checklist items a model gets wrong in main-process and preload code. A bullet restating a default stays as a floor against a project turning it off, and its row names the version that made it the default.
 
-The `paths` globs cover the common `main` and `preload` file names, an `electron/` folder, and the `src/main/` and `src/preload/` folders where [electron-vite](https://github.com/alex8088/electron-vite-docs/blob/master/packages/en-US/docs/guide/dev.md) looks for its entries: "Main process: `<root>/src/main/{index|main}.{js|ts|mjs|cjs}`", read 2026-12-10. Detection keys on the `electron` dependency, so a non-Electron `src/main/` never gets the rule offered.
+The `paths` globs cover every TypeScript and JavaScript source file, as `governance/rules/framework/nextjs.md` does for its own. A main-process entry sits wherever a project puts it, so a list of file and folder names leaves the window, IPC, and updater code of an entry outside it with no checklist loaded. Detection keys on the `electron` dependency, so only an Electron project gets the rule offered. The cost is that the rule also loads on renderer files, and on a web app kept beside the desktop app.
 
 ## Renderer settings
 

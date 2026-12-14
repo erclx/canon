@@ -1,11 +1,8 @@
 ---
 description: Enforce Electron's security checklist on main-process and preload code
 paths:
-  - '**/main.{ts,js,mjs,cjs}'
-  - '**/preload.{ts,js,mjs,cjs}'
-  - '**/electron/**'
-  - '**/src/main/**'
-  - '**/src/preload/**'
+  - '**/*.{ts,tsx,mts,cts}'
+  - '**/*.{js,jsx,mjs,cjs}'
 ---
 
 # Electron standards
