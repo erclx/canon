@@ -164,6 +164,12 @@ export function register(program: Command): void {
         'an input matching no scope, or no input at all, reaches the default. A',
         'project with no config supports all three classes.',
         '',
+        'With --changed, the record also carries `painted`, the painted paths',
+        'this branch changed that still exist, read the way `canon pr evidence`',
+        'reads `uncaptured`: the default rendered extensions plus `paths` under',
+        '[painted], less tests, stories, and fixtures. An empty list means the',
+        'branch paints nothing, and a run without --changed carries no list.',
+        '',
         'Exit codes:',
         '  0  the classes were read',
         '  1  the config is refused, or --changed could not read the branch',
@@ -233,7 +239,13 @@ export function register(program: Command): void {
           groups: opts.group,
         })
         if (opts.json ?? false) {
-          emit({ ok: true, ...match })
+          emit({
+            ok: true,
+            ...match,
+            ...((opts.changed ?? false) && {
+              painted: changed.filter((path) => existsSync(join(root, path))),
+            }),
+          })
           return
         }
         process.stdout.write(`${match.classes.join(',')}\n`)

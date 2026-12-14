@@ -152,7 +152,68 @@ describe('canon design classes', { timeout: RUN_TIMEOUT_MS }, () => {
       classes: ['phone', 'tablet', 'desktop'],
       scopes: ['landing'],
       defaulted: false,
+      painted: ['web/index.html'],
     })
+  })
+
+  /** A repository on a feature branch off `main`, with `config` and `tracked` files committed on the trunk. */
+  async function branchOff(
+    config: string,
+    tracked: readonly string[] = [],
+  ): Promise<void> {
+    await git(root, ['init', '--quiet', '--initial-branch', 'main'])
+    await git(root, ['config', 'user.email', 'test@example.com'])
+    await git(root, ['config', 'user.name', 'Test'])
+    await writeConfig(root, config)
+    await Promise.all(tracked.map((path) => writeTracked(path)))
+    await git(root, ['add', '.'])
+    await git(root, ['commit', '--quiet', '-m', 'init'])
+    await git(root, ['checkout', '--quiet', '-b', 'feat/change'])
+  }
+
+  async function writeTracked(path: string): Promise<void> {
+    await mkdir(join(root, path, '..'), { recursive: true })
+    await writeFile(join(root, path), 'content\n')
+  }
+
+  it("names a changed path only the project's own globs paint", async () => {
+    await branchOff(`[painted]\npaths = ["src/render/**"]\n\n${SCOPED}`)
+    await writeTracked('src/render/page.ts')
+    await writeTracked('src/server/route.ts')
+
+    const run = await runClasses(root, ['--changed', '--json'])
+
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      ok: true,
+      painted: ['src/render/page.ts'],
+    })
+  })
+
+  it('carries an empty painted list for a branch changing no painted path', async () => {
+    await branchOff(SCOPED)
+    await writeTracked('src/server/route.ts')
+
+    const run = await runClasses(root, ['--changed', '--json'])
+
+    expect(JSON.parse(run.stdout)).toMatchObject({ ok: true, painted: [] })
+  })
+
+  it('leaves a painted file the branch deleted out of the list, as the evidence check does', async () => {
+    await branchOff(SCOPED, ['web/old.html'])
+    await rm(join(root, 'web', 'old.html'))
+
+    const run = await runClasses(root, ['--changed', '--json'])
+
+    expect(JSON.parse(run.stdout)).toMatchObject({ ok: true, painted: [] })
+  })
+
+  it('carries no painted list without --changed, since nothing was read', async () => {
+    await branchOff(SCOPED)
+    await writeTracked('web/index.html')
+
+    const run = await runClasses(root, ['web/index.html', '--json'])
+
+    expect(JSON.parse(run.stdout)).not.toHaveProperty('painted')
   })
 
   it('refuses --changed where git cannot read the branch', async () => {
