@@ -51,9 +51,10 @@ Cut a loop only when the operator asks for one, such as a README hero or a set o
 
 A loop that jumps on restart reads as broken on every cycle. A dissolve ending on the clip's last frame leaves it mid-fade, which one grid clip's seam measured at 25.8 dB.
 
-- End the dissolve to the first frame at least two frames before the clip ends, and hold it, so the rendered last frames match the first
-- Check the seam on the rendered file with ffmpeg `psnr` between its first and last frames, since a preview snapshot just before the end passed a seam the render failed
-- Pass a seam that reads about as high as two neighboring frames of the held end, which is the encoder's own noise, and fail one well below that pair
+- End the dissolve two frames or more before the clip ends, then hold the encoded file's own first frame, since a copy drawn another way can sit a sub-pixel off
+- Measure the seam on the rendered file with ffmpeg `psnr`, last frame against first, since a preview snapshot passed a seam the render failed
+- Pass a seam near the loop's own first frame against the second, never a held pair, which is one coded frame repeated
+- Start the loop one frame in when a hover state settles on frame 0, since an outline appearing at frame 1 blinks on at every restart
 
 ## Pacing
 
@@ -171,13 +172,13 @@ The rules measured on Frameboard's launch film carry its case beside them.
 
 Later films added these, each from a fault the operator caught.
 
-| Rule                | Source                                            |
-| ------------------- | ------------------------------------------------- |
-| Length and reshoots | A reshoot that sped hand actions to 1.5x to 1.8x  |
-| The loop seam       | Grid loops a preview passed and the render failed |
-| The license record  | A library track left unchecked through two films  |
-| The review block    | Cuts sent as descriptions over generated scenes   |
-| One device body     | A phone take that composed as a bare screen       |
+| Rule                | Source                                           |
+| ------------------- | ------------------------------------------------ |
+| Length and reshoots | A reshoot that sped hand actions to 1.5x to 1.8x |
+| The loop seam       | Eight loops a held pair at 61 to 74 dB failed    |
+| The license record  | A library track left unchecked through two films |
+| The review block    | Cuts sent as descriptions over generated scenes  |
+| One device body     | A phone take that composed as a bare screen      |
 
 ### HyperFrames, the verb, and other deliverables
 
