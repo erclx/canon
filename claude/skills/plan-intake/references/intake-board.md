@@ -20,7 +20,7 @@ A measurement never draws, since a frame of a number settles nothing a table doe
 
 ## Where it draws
 
-A pass draws on the board when `.canon/board/` exists at the main root. Without it, it starts no board and says on the item that none exists, since a standalone mock is outside the folder and the write scope.
+Load `canon:design-taste` and `canon:ui-craft` before the first frame, as an app drive does. A pass draws on the board when `.canon/board/` exists at the main root. Without it, it starts no board and says on the item that none exists, since a standalone mock is outside the folder and the write scope.
 
 Reach and start the board per `board.md`, and pass `--root <board>` on every `frameboard` verb, since a verb sent with no root creates a `.frameboard/` folder wherever the session stands. The drawing skill's own start step names no root, so this file's rule decides.
 
@@ -48,9 +48,23 @@ Read `drawing.md` beside `board.md` before the first frame, for the widths, layo
 - Name an option frame as a drive's option, `<topic>-<arm>-<px>`
 - Never draw `00-current` or `00-next` in the pass itself. A later `design-pick` round on an item adds both, per `from-finding.md`.
 
+### Labeling an item's page
+
+Label each drawn item's page with the board's sections, by `### Label each round` in `judge.md` beside `board.md`. Those rules key every label on a judge's reply, and a pass with no judge has a current state and a suggestion and no pick.
+
+- Wrap the current state in a section named `current` with the `current` tone, or `suggested-current` where the suggestion is to keep it
+- Wrap the suggested arm in a section named `suggested-<arm>` with no tone, the form those rules give a lean
+- Never set the `picked` tone in the pass itself, since a pick is the operator's or a judge's and a session's own suggestion is neither
+- Label the fix as shipped beside the fix applied the same way, the shipped state as `current` and the applied fix as the suggestion
+- Let those rules take over from a judge's first reply when one joins the pass mid-run
+
+A Frameboard with no `section` verb draws unlabeled and says so once, as `### Without the verb` there states.
+
 ## The server after the pass
 
-Leave a server this pass started running, since the operator settles an item by looking after the pass has ended and `plan-intake-answer` reads no board. Put the board's `url` in the pass output beside each item drawn for, so the operator reaches the live frames. An ended server is the operator's to restart.
+Leave a server this pass started running, since the operator settles an item by looking after the pass has ended and `plan-intake-answer` reads no board. An ended server is the operator's to restart.
+
+Run `frameboard show <page>` on each drawn item's page and put the page address it returns in the pass output beside that item, never the board's root, so the operator lands on the item's frames.
 
 ## The write scope on the board
 
