@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.151.0](https://github.com/erclx/canon/compare/v5.150.0...v5.151.0) (2026-12-14)
+
+
+### Features
+
+* **design:** list a branch's painted paths for the ship chain to read ([#3806](https://github.com/erclx/canon/issues/3806)) ([2015a08](https://github.com/erclx/canon/commit/2015a081c4b08de8b9d081c2f1a3b8435a004937))
+* **pr:** scan a reel for local paths before the push and scope a drop ([#3800](https://github.com/erclx/canon/issues/3800)) ([8178976](https://github.com/erclx/canon/commit/81789768838230c05b11ab76cf5dfc9538ebb6d2))
+* **records:** keep a take's records in a push and fix handoff gaps ([#3804](https://github.com/erclx/canon/issues/3804)) ([2f4906a](https://github.com/erclx/canon/commit/2f4906a4ba0a7e99de97093262b9fa3116732c99))
+* **tasks:** name the ranking words that clear an unranked row ([#3805](https://github.com/erclx/canon/issues/3805)) ([77e18d7](https://github.com/erclx/canon/commit/77e18d752d5077e3830105c37c65fc7c9a7d4bc0))
+
+
+### Bug Fixes
+
+* **take:** pass a zoom the clip's end cut off and an unseen flicker ([#3802](https://github.com/erclx/canon/issues/3802)) ([92aa44b](https://github.com/erclx/canon/commit/92aa44b1c10b3be6586e7a559d0e41019034543a))
+* **take:** refuse a harness log by the event and field it lacks ([#3803](https://github.com/erclx/canon/issues/3803)) ([f176747](https://github.com/erclx/canon/commit/f17674709a270f4ba9628df5375cbbd7f09c2ccb))
+
 ## [5.150.0](https://github.com/erclx/canon/compare/v5.149.0...v5.150.0) (2026-12-12)
 
 
