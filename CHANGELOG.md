@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.154.0](https://github.com/erclx/canon/compare/v5.153.0...v5.154.0) (2026-12-14)
+
+
+### Features
+
+* **film:** add cut camera rules and fix the loop seam test ([#3815](https://github.com/erclx/canon/issues/3815)) ([8edb9fa](https://github.com/erclx/canon/commit/8edb9fad3955063edcedd889fc46bcde6a6d807f))
+* **judge:** test a behavior round against the requirements record ([#3816](https://github.com/erclx/canon/issues/3816)) ([ed52b28](https://github.com/erclx/canon/commit/ed52b28a75b8ca4fe84e46422c4416ccf75d468b))
+* **orchestrator:** launch a drawing intake pass as a design session ([#3818](https://github.com/erclx/canon/issues/3818)) ([467d434](https://github.com/erclx/canon/commit/467d4343fe419d336f4417c85128a9c22812cf19))
+* **take:** film a WebGL page stepped, or say why it cannot ([#3819](https://github.com/erclx/canon/issues/3819)) ([45b83f4](https://github.com/erclx/canon/commit/45b83f4cf9ae29db22918834fe4c5c1440dcdd8b))
+
 ## [5.153.0](https://github.com/erclx/canon/compare/v5.152.0...v5.153.0) (2026-12-14)
 
 
