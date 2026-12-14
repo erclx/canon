@@ -37,6 +37,7 @@ import {
   beatViewport,
 } from '@/take/plan'
 import { addressSource, filmScreencast } from '@/take/screencast'
+import { writeBeatStrings } from '@/take/strings'
 import { WindowFailed, binaryProblem, windowSource } from '@/take/window'
 import { ShellMissing, ShellSandboxBlocked, findShell } from '@/take/shell'
 import {
@@ -53,9 +54,6 @@ import {
  */
 
 export const TAKE_VERSION = 1
-
-/** The version of a beat's `strings.json` and of the file a reel carries them in. */
-export const STRINGS_VERSION = 1
 
 export type TakeRefusal =
   | 'ffmpeg-missing'
@@ -398,10 +396,7 @@ async function filmBeat(
   const stillPath = join(dir, 'still.jpg')
   writeFileSync(join(out, stillPath), filmed.still)
   const stringsPath = join(dir, 'strings.json')
-  writeFileSync(
-    join(out, stringsPath),
-    `${JSON.stringify({ version: STRINGS_VERSION, strings: filmed.strings }, null, 2)}\n`,
-  )
+  writeBeatStrings(join(out, stringsPath), filmed.strings)
 
   // Thrown once the files are written, so a reader can open what was filmed.
   const mismatch = clipMismatch(expected, measured)
