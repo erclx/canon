@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { type CameraTrack, cameraTrack } from '@/take/camera'
 import { finished } from '@/take/encode'
@@ -338,14 +338,20 @@ export async function renderReel(
     })),
   )
   if (mismatch) throw new Error(mismatch)
-  // Ahead of the encode, so a reel never sits beside the strings of an earlier one.
+  // Removed first and on a failed encode, so no earlier or partial reel sits beside these strings.
+  rmSync(file, { force: true })
   const strings = writeReelStrings(out, beats, file)
-  const lossless = await encode(out, beats, file, true, width)
-  if (lossless.bytes <= maxBytes) {
-    return { ...lossless, strings, lossless: true }
+  try {
+    const lossless = await encode(out, beats, file, true, width)
+    if (lossless.bytes <= maxBytes) {
+      return { ...lossless, strings, lossless: true }
+    }
+    const lossy = await encode(out, beats, file, false, width)
+    return { ...lossy, strings, lossless: false }
+  } catch (error) {
+    rmSync(file, { force: true })
+    throw error
   }
-  const lossy = await encode(out, beats, file, false, width)
-  return { ...lossy, strings, lossless: false }
 }
 
 async function encode(
