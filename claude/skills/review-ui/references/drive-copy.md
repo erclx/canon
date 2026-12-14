@@ -62,14 +62,14 @@ Read the same record for what a worker's push costs this pass, and say it in the
 | ---------------------------- | -------------------------------- | ------------------------------ |
 | `checkout`                   | Pinned to the head               | None                           |
 | `url` and no `checkout`      | Unpinned, on its own server      | `install`                      |
-| Neither, on the local rung   | Unpinned, on the worker's server | `serve` and `install`          |
+| Neither, on the local rung   | Unpinned, on the worker's server | `serve`, `port`, and `install` |
 
 An unpinned pass stops at the head checks below on a worker's push, and one on the worker's server is lost to a restart of that server too.
 
-- Say the row as one line, `pinned to <head>` or `unpinned, missing <keys>`, and add it to the comment as its own line under the copy line
+- Say the row as one line, `pinned to <head>` or `unpinned, missing <keys>`, and add it to the comment under the copy line, or under the address line where there is none
 - Send the worker the start message `role-reviewer` states on an unpinned pass, before the browser opens
 - Send nothing on a pinned pass, which a push cannot reach
-- Send nothing on a hosted rung or a launch-named address, since neither reads the worktree or the worker's server, and name that rung in the line
+- Send nothing and add no line on a hosted rung or a launch-named address, since neither reads the worktree or the worker's server
 
 ### A worktree off the head
 

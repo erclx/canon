@@ -25,4 +25,4 @@ A UI reviewer messages this session when its pass starts unpinned, naming the he
 - Leave the server running, since a message naming `serve` means the pass drives this session's own server and a restart loses it
 - Keep reading and drafting in scratch, which the pass never reads
 
-The hold ends when the reviewer's verdict arrives, as its address-review dispatch or as `canon pr review-state` reading the UI family closed at that head. The controller's word ends it too where the pass stopped with nothing posted.
+The hold ends when the reviewer's verdict arrives, as its address-review dispatch or as `canon pr review-state` reading the UI family closed at that head. The controller's word ends it too where the pass stopped with nothing posted, or posted having driven no box.

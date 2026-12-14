@@ -83,8 +83,9 @@ Send it to the worker holding the branch as `review-pr` Step 5 returns an open `
 A UI pass whose start record reads unpinned, per `${CLAUDE_SKILL_DIR}/../review-ui/references/drive-copy.md`, is lost to the worker's next push. Send the worker a start message before the browser opens, by the route the dispatch above takes, the controller included when no worker resolves.
 
 - Carry the pull request number, the head the pass drives, that the pass is unpinned and live, and the `[preview]` keys it is missing
+- Carry the hold itself, being no push, no commit, and no tracked edit, with the worker's server left running
 - Say that the verdict ends the hold, which the worker reads off the dispatch above or off the close
-- Name the worker's hold in the stop message when the pass stops with nothing posted, so the controller releases it
+- Name the worker's hold in the message that goes to the controller instead, on a pass that stops with nothing posted or posts having driven no box, so the controller releases it
 - Send nothing on a pinned pass, a hosted rung, or a launch-named address, since a push reaches none of them
 
 ### The close

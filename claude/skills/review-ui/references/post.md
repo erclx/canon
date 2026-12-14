@@ -131,9 +131,10 @@ A box in a section opens on its number and the box as written, in bold, with the
 
 The two `canon pr drive-copy` reads at the start of Steps 4 and 7 each leave a mark on the body, so the operator knows what the drives touched.
 
-- When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` as its own line directly under the address line, naming each path in backticks
+- When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` on its own line under the address line, each path in backticks
+- Add `drive-copy.md`'s pinned line under it, else under the address line
 - When Step 7's check read `changed`, list each path in `paths` under Changed in the worktree, in backticks with no reading. The heading opens and Step 8 ticks nothing, unless `--serve` gave `checkout`.
-- When either read refused, add `Worktree check did not run, <reason>.` on a line of its own under the address line, so a skipped check never reads as a clean one
+- When either read refused, add `Worktree check did not run, <reason>.` on its own line under the address line, so a skipped check never reads as clean
 
 ### A needs-eyes box
 
