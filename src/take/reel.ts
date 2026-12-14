@@ -7,6 +7,7 @@ import type { FilmedBeat } from '@/take/film'
 import { FPS, type Point, type TakeLog, readTakeLog } from '@/take/log'
 import type { Viewport } from '@/take/plan'
 import { type Frame, drawPointer } from '@/take/pointer'
+import { writeReelStrings } from '@/take/strings'
 
 /**
  * Joins a take's beats into one short reel for a pull request: each clip cropped
@@ -79,6 +80,8 @@ export interface Reel {
   /** The size the reel was written at, in pixels. */
   readonly width: number
   readonly height: number
+  /** The file holding what each beat showed, which a push scans before the reel goes public. */
+  readonly strings: string
   /** False when the reel passed the cap lossless and was encoded again lossy. */
   readonly lossless?: boolean
 }
@@ -335,9 +338,14 @@ export async function renderReel(
     })),
   )
   if (mismatch) throw new Error(mismatch)
+  // Ahead of the encode, so a reel never sits beside the strings of an earlier one.
+  const strings = writeReelStrings(out, beats, file)
   const lossless = await encode(out, beats, file, true, width)
-  if (lossless.bytes <= maxBytes) return { ...lossless, lossless: true }
-  return { ...(await encode(out, beats, file, false, width)), lossless: false }
+  if (lossless.bytes <= maxBytes) {
+    return { ...lossless, strings, lossless: true }
+  }
+  const lossy = await encode(out, beats, file, false, width)
+  return { ...lossy, strings, lossless: false }
 }
 
 async function encode(
@@ -346,7 +354,7 @@ async function encode(
   file: string,
   lossless: boolean,
   reelWidth: number,
-): Promise<Reel> {
+): Promise<Omit<Reel, 'strings'>> {
   const first = beats[0]
   if (!first) throw new Error('a reel needs at least one filmed beat')
   const { width, height } = reelSize(
