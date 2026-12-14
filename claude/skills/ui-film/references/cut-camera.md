@@ -30,7 +30,7 @@ HyperFrames owns transitions in general. App footage changes one thing, since on
 
 - Settle a zoomed scene back to the whole page before a dissolve into another shot of the same app, so the dissolve blends two matching wide shots rather than ghosting one app at two scales
 - Ease the camera wrapper out over the scene's last stretch rather than cutting its scale, as Frameboard's film did over about 0.8 s ahead of a 0.45 s dissolve
-- Never settle out right after a push in. Where a scene ends zoomed that soon after its push, cut to the next shot and leave the dissolve out.
+- Never settle out right after a push in, or anywhere in a scene the composition pushed. Where a scene ends zoomed on an added push, cut to the next shot and leave the dissolve out.
 
 ### Cut or dissolve
 
@@ -46,8 +46,9 @@ Frame strips around each action passed both pumps on one film, and the operator 
 1. Read each scene's camera scale and view center off the values the composition gives its camera wrapper, at an even step well under a second, since one pump ran its whole course in about one.
 2. Read on through each transition into the next scene's first second. One pump finished there, reading 1, 1.6, 1.0, then 1.35 as the next scene's own track zoomed back in.
 3. Count a reversal wherever the scale turns from rising to falling or back, and wherever the view center turns around on either axis.
-4. Flag a reversal that follows the move before it with no hold between them, and flag any move at all on a beat whose log sets `hand: false`.
-5. Fix each flagged scene by the rules above, then count again, and give the operator the count per scene beside the cut.
+4. Flag a reversal that follows the move before it with no hold between them, and any scene holding both an added push and a settle, however long the hold.
+5. Flag any move at all on a beat whose log sets `hand: false`.
+6. Fix each flagged scene by the rules above, then count again, and give the operator the count per scene beside the cut.
 
 A track's own zoom onto a control and back out is one reversal with the action held between its two halves, so it passes. The count runs beside the frame strips `compose-craft.md` names under its review section and replaces neither.
 

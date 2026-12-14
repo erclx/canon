@@ -29,7 +29,7 @@ Where each beat's caption sits, the scorer that picks the spot, caption text, an
 
 ## Other shapes
 
-Cut a square or vertical version only when the operator asks for one. A film with one shape needs nothing from this section, and the vertical caption band and safe boxes stay with HyperFrames' frame presets.
+Cut a square or vertical version only when the operator asks for one. A film with one shape needs only the phone take's device body from this section, and the vertical caption band and safe boxes stay with HyperFrames' frame presets.
 
 - Start each shape as its own HyperFrames project, in the workspace folder `handoff.md` names for it. The `hyperframes` skill's `types/vertical.md` recomposes a vertical film rather than squeezing one.
 - Frame the shape by cropping a window of the page at 1x, never by scaling the 16:9 frame into it, since a page shrunk into a square leaves the action too small to read
