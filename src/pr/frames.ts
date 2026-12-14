@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { relative, sep } from 'node:path'
 import { REEL_MAX_BYTES } from '@/take/reel'
+import { type BeatStrings, readReelStrings } from '@/take/strings'
 
 /** The branch holding review frames. It never merges into a branch anyone checks out. */
 export const FRAMES_BRANCH = 'canon/frames'
@@ -248,6 +250,93 @@ export async function readReel(path: string): Promise<ReelRead> {
     return { kind: 'too-large', size: bytes.length }
   }
   return { kind: 'read', bytes: new Uint8Array(bytes) }
+}
+
+/** What a string on screen gives away about the machine that filmed it. */
+export type LocalKind = 'home-folder' | 'user-name' | 'jobs-folder'
+
+/** The machine's own names, read at push time and passed in, never stored. */
+export interface LocalMachine {
+  readonly home: string
+  readonly user: string
+  /** Where background sessions keep their scratch, which an app can show under a `~`. */
+  readonly jobs: string
+}
+
+/** One kind of local text one beat showed. It names no value, since a refusal can itself be posted. */
+export interface LocalHit {
+  readonly beat: string
+  readonly kind: LocalKind
+}
+
+export type ReelScan =
+  | { readonly kind: 'clean' }
+  | { readonly kind: 'unscanned'; readonly strings: 'missing' | 'malformed' }
+  | { readonly kind: 'local-text'; readonly hits: readonly LocalHit[] }
+
+/** A folder shorter than this names the root, which every path would match. */
+const MIN_FOLDER_LENGTH = 2
+
+const WORD = '[A-Za-z0-9_]'
+
+function folderOf(path: string): string | undefined {
+  const folder = path.endsWith(sep) ? path.slice(0, -1) : path
+  return folder.length < MIN_FOLDER_LENGTH ? undefined : folder
+}
+
+/**
+ * Each kind of local text each beat showed, in beat order. The user name
+ * matches as a whole word outside the home folder, which has its own kind, and
+ * the jobs folder matches by its path under the home too, so a `~` still reads.
+ */
+export function localText(
+  beats: readonly BeatStrings[],
+  machine: LocalMachine,
+): LocalHit[] {
+  const home = folderOf(machine.home)
+  const jobs = folderOf(machine.jobs)
+  const underHome =
+    home !== undefined && jobs?.startsWith(`${home}${sep}`)
+      ? relative(home, jobs)
+      : undefined
+  const user =
+    machine.user === ''
+      ? undefined
+      : new RegExp(
+          `(?<!${WORD})${machine.user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${WORD})`,
+          'i',
+        )
+  const shows: Record<LocalKind, (text: string) => boolean> = {
+    'home-folder': (text) => home !== undefined && text.includes(home),
+    'user-name': (text) =>
+      user !== undefined &&
+      user.test(home === undefined ? text : text.replaceAll(home, '')),
+    'jobs-folder': (text) =>
+      jobs !== undefined &&
+      (text.includes(jobs) ||
+        (underHome !== undefined && text.includes(underHome))),
+  }
+  const kinds: readonly LocalKind[] = [
+    'home-folder',
+    'user-name',
+    'jobs-folder',
+  ]
+  return beats.flatMap((beat) =>
+    kinds
+      .filter((kind) => beat.strings.some(shows[kind]))
+      .map((kind) => ({ beat: beat.name, kind })),
+  )
+}
+
+/**
+ * Scans the strings filmed beside a reel before it goes public. A reel with no
+ * strings, or strings no reader trusts, is unscanned and never clean.
+ */
+export function scanReel(path: string, machine: LocalMachine): ReelScan {
+  const read = readReelStrings(path)
+  if (read.kind !== 'read') return { kind: 'unscanned', strings: read.kind }
+  const hits = localText(read.beats, machine)
+  return hits.length === 0 ? { kind: 'clean' } : { kind: 'local-text', hits }
 }
 
 /** The frame's bytes, or undefined when the file is absent, empty, or not a PNG. */

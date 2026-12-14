@@ -30,19 +30,26 @@ describe('canon pr frames', () => {
     )
   }
 
-  async function runFrames(
-    args: string[],
-  ): Promise<{ readonly record: { reason?: string }; readonly exit: number }> {
-    const result = await execa(
+  /** The home the command reads as this machine's, so a scan has a known folder to find. */
+  const HOME = '/home/casey'
+
+  async function runFramesRaw(args: string[]) {
+    return execa(
       process.execPath,
       [CLI, 'pr', 'frames', '--json', '--root', tempDir, ...args],
       {
         cwd: tempDir,
         reject: false,
         timeout: RUN_TIMEOUT_MS,
-        env: { FAKE_LOG: callLog, PATH: `${bin}:${process.env.PATH}` },
+        env: { FAKE_LOG: callLog, HOME, PATH: `${bin}:${process.env.PATH}` },
       },
     )
+  }
+
+  async function runFrames(
+    args: string[],
+  ): Promise<{ readonly record: { reason?: string }; readonly exit: number }> {
+    const result = await runFramesRaw(args)
     return { record: JSON.parse(result.stdout), exit: result.exitCode ?? -1 }
   }
 
@@ -415,13 +422,64 @@ describe('canon pr frames', () => {
       ]
     }
 
-    it('should reach the write for a WebP reel', async () => {
-      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+    /** A reel beside the strings a take would have filmed with it. */
+    function writeReel(file: string, ...strings: string[]): void {
+      writeFileSync(join(tempDir, file), WEBP)
+      writeFileSync(
+        join(tempDir, `${file}.strings.json`),
+        JSON.stringify({ version: 1, beats: [{ name: 'open', strings }] }),
+      )
+    }
+
+    it('should reach the write for a WebP reel whose strings show nothing local', async () => {
+      writeReel('reel.webp', 'Projects', '~/projects/app')
 
       const outcome = await runFrames(reelArgs('reel.webp'))
 
       // The fake gh refuses every write, so reaching it reads as read-only.
       expect(outcome.record.reason).toBe('read-only')
+    })
+
+    it('should refuse as reel-unscanned without calling gh for a reel with no strings file', async () => {
+      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+
+      const outcome = await runFrames(reelArgs('reel.webp'))
+
+      expect({ outcome, calls: calls() }).toEqual({
+        outcome: {
+          record: expect.objectContaining({
+            reason: 'reel-unscanned',
+            strings: 'missing',
+          }),
+          exit: 1,
+        },
+        calls: [],
+      })
+    })
+
+    it('should refuse as reel-local-text without calling gh, naming the beat and the kind', async () => {
+      writeReel('reel.webp', `Opened ${HOME}/projects/app/config.json`)
+
+      const outcome = await runFrames(reelArgs('reel.webp'))
+
+      expect({ outcome, calls: calls() }).toEqual({
+        outcome: {
+          record: expect.objectContaining({
+            reason: 'reel-local-text',
+            hits: [{ beat: 'open', kind: 'home-folder' }],
+          }),
+          exit: 1,
+        },
+        calls: [],
+      })
+    })
+
+    it('should keep the matched text out of everything a refusal prints', async () => {
+      writeReel('reel.webp', `Opened ${HOME}/projects/app/config.json`)
+
+      const result = await runFramesRaw(reelArgs('reel.webp'))
+
+      expect(`${result.stdout}\n${result.stderr}`).not.toContain(HOME)
     })
 
     it('should refuse as unreadable-reel without calling gh for a PNG or an MP4', async () => {
@@ -493,7 +551,7 @@ describe('canon pr frames', () => {
     })
 
     it('should reach the write with no --width, filing the reel at 1280', async () => {
-      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+      writeReel('reel.webp', 'Projects')
 
       const outcome = await runFrames([
         '7',
@@ -563,6 +621,8 @@ describe('canon pr frames', () => {
         'unreadable-frame',
         'unreadable-reel',
         'reel-too-large',
+        'reel-unscanned',
+        'reel-local-text',
         'read-only',
         'unreadable-tip',
         'push-failed',

@@ -13,6 +13,7 @@ import {
   isFrameHead,
   isFramePass,
   isFrameTheme,
+  localText,
   newestReelPath,
   type PullClosure,
   pruneFrames,
@@ -891,5 +892,96 @@ describe('readFrame', () => {
     const bytes = await readFrame(join(dir, 'box-1.png'))
 
     expect(bytes).toBeUndefined()
+  })
+})
+
+describe('localText', () => {
+  const machine = {
+    home: '/home/casey',
+    user: 'casey',
+    jobs: '/home/casey/.claude/jobs',
+  }
+
+  function beat(name: string, ...strings: string[]) {
+    return { name, strings }
+  }
+
+  it('should find nothing in a reel showing no local text', () => {
+    const hits = localText(
+      [beat('open', 'Projects', '~/projects/app', '/srv/app/config.json')],
+      machine,
+    )
+
+    expect(hits).toEqual([])
+  })
+
+  it('should name the home folder and the beat showing a path under it', () => {
+    const hits = localText(
+      [beat('open', 'Projects'), beat('save', 'Saved /home/casey/app/a.json')],
+      machine,
+    )
+
+    expect(hits).toEqual([{ beat: 'save', kind: 'home-folder' }])
+  })
+
+  it('should name the user name as a whole word in any case', () => {
+    const hits = localText([beat('open', 'Signed in as Casey.')], machine)
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+  })
+
+  it('should pass a longer word that only holds the user name', () => {
+    const hits = localText([beat('open', 'Staircasey', 'casey2')], machine)
+
+    expect(hits).toEqual([])
+  })
+
+  it('should name the jobs folder under a home the app wrote as a tilde', () => {
+    const hits = localText(
+      [beat('open', 'Wrote ~/.claude/jobs/631880bb/tmp/out.md')],
+      machine,
+    )
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'jobs-folder' }])
+  })
+
+  it('should name a jobs folder that sits outside the home folder', () => {
+    const hits = localText([beat('open', 'Wrote /var/jobs/631880bb/out.md')], {
+      ...machine,
+      jobs: '/var/jobs',
+    })
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'jobs-folder' }])
+  })
+
+  it('should name every kind a beat shows, once each', () => {
+    const hits = localText(
+      [
+        beat(
+          'open',
+          '/home/casey/a',
+          '/home/casey/b',
+          '~/.claude/jobs/1',
+          'casey',
+        ),
+      ],
+      machine,
+    )
+
+    expect(hits).toEqual([
+      { beat: 'open', kind: 'home-folder' },
+      { beat: 'open', kind: 'user-name' },
+      { beat: 'open', kind: 'jobs-folder' },
+    ])
+  })
+
+  it('should skip a term the machine does not give, rather than match everything', () => {
+    const hits = localText([beat('open', 'Open /srv/app')], {
+      home: '/',
+      user: '',
+      jobs: '',
+    })
+
+    expect(hits).toEqual([])
   })
 })
