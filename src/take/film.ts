@@ -42,6 +42,7 @@ import { WindowFailed, binaryProblem, windowSource } from '@/take/window'
 import { ShellMissing, ShellSandboxBlocked, findShell } from '@/take/shell'
 import {
   type StallPhase,
+  ContextDenied,
   StepperStalled,
   filmStepped,
   retryScale,
@@ -80,7 +81,7 @@ export interface FilmedBeat {
   readonly route: Route
   /** Why a `step` beat was filmed by screencast instead, when it was. */
   readonly fallback?: string
-  /** Where the stepped frame that caused `fallback` was begun. */
+  /** Where the stepped frame that caused `fallback` was begun, absent when no frame stalled. */
   readonly fallbackPhase?: StallPhase
   /**
    * The device scale a stepped clip filmed at, present only when it differs
@@ -331,7 +332,7 @@ async function filmBeats(request: {
       return {
         ...failed(classify(cause), cause, beat.name),
         ...(error instanceof FellBack
-          ? { fallback: error.fallback, fallbackPhase: error.phase }
+          ? { fallback: error.fallback, ...phaseOf(error) }
           : {}),
         ...(error instanceof Retried ? { scale: error.scale } : {}),
         ...(still ? { still } : {}),
@@ -416,9 +417,7 @@ async function filmBeat(
     dir,
     requested: beat.route,
     route,
-    ...(fallback
-      ? { fallback: fallback.message, fallbackPhase: fallback.phase }
-      : {}),
+    ...(fallback ? { fallback: fallback.message, ...phaseOf(fallback) } : {}),
     ...(scale ? { scale } : {}),
     frames: filmed.frames,
     seconds: Number((filmed.frames / FPS).toFixed(2)),
@@ -441,15 +440,22 @@ interface FilmedRoute {
     readonly network?: NetworkTally
   }
   readonly route: Route
-  readonly fallback?: { readonly message: string; readonly phase: StallPhase }
+  readonly fallback?: { readonly message: string; readonly phase?: StallPhase }
   /** The scale a retry filmed at, when it differs from the one asked for. */
   readonly scale?: 1 | 2
 }
 
+/** The record's phase key, left out when the fallback came from no stalled frame. */
+function phaseOf(fallback: { readonly phase?: StallPhase }): {
+  fallbackPhase?: StallPhase
+} {
+  return fallback.phase ? { fallbackPhase: fallback.phase } : {}
+}
+
 /**
  * Films a `step` beat stepped at the scale asked for, then once more at the
- * scale `retryScale` names after a stall in recording, then by screencast.
- * Each try opens the address again, so a refusal after one names it.
+ * scale `retryScale` names after a stall in recording, then by screencast. A
+ * page denied a WebGL context goes straight to the screencast, at any scale.
  */
 async function filmStep(
   url: string,
@@ -470,27 +476,33 @@ async function filmStep(
       stallMs,
       deviceScale: scale,
     })
-  let stall: StepperStalled
+  let blocked: StepperStalled | ContextDenied
   try {
     return { filmed: await stepped(deviceScale), route: 'step' }
   } catch (error) {
-    if (!(error instanceof StepperStalled)) throw error
-    stall = error
+    if (!fallsBack(error)) throw error
+    blocked = error
   }
 
-  const retry = retryScale(stall.phase, deviceScale)
-  let message = stall.message
+  const retry =
+    blocked instanceof StepperStalled
+      ? retryScale(blocked.phase, deviceScale)
+      : undefined
+  let message = blocked.message
   if (retry) {
     try {
       return { filmed: await stepped(retry), route: 'step', scale: retry }
     } catch (error) {
-      if (!(error instanceof StepperStalled)) throw new Retried(error, retry)
-      stall = error
+      if (!fallsBack(error)) throw new Retried(error, retry)
+      blocked = error
       message = `${error.message} on a retry at device scale ${retry}`
     }
   }
 
-  const fallback = { message, phase: stall.phase }
+  const fallback = {
+    message,
+    ...(blocked instanceof StepperStalled ? { phase: blocked.phase } : {}),
+  }
   try {
     return {
       filmed: await filmScreencast({
@@ -505,6 +517,10 @@ async function filmStep(
   } catch (cause) {
     throw new FellBack(cause, fallback.message, fallback.phase)
   }
+}
+
+function fallsBack(error: unknown): error is StepperStalled | ContextDenied {
+  return error instanceof StepperStalled || error instanceof ContextDenied
 }
 
 /**
@@ -530,7 +546,7 @@ class FellBack extends Error {
   constructor(
     readonly error: unknown,
     readonly fallback: string,
-    readonly phase: StallPhase,
+    readonly phase?: StallPhase,
   ) {
     super(error instanceof Error ? error.message : String(error))
   }

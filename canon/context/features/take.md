@@ -17,8 +17,8 @@ The `ui-film` plugin skill drafts the beats and calls the verb for a launch vide
 
 Films each beat of a plan from a fresh load, writing its clip, log, camera track, `still.jpg`, and the strings its page showed, listed in `take.json`. With `--reel`, `reel.ts` crops each frame to a camera at `REEL_DEPTH` 2, draws the cursor, and joins every third frame into a WebP 960 wide, lossy past `REEL_MAX_BYTES`, with those strings beside it.
 
-- The stepper drives chrome-headless-shell over raw CDP, since Playwright cannot ask for begin-frame control, and shoots frames at device scale 2, or 1 on `deviceScale` or after a recording stall
-- A `screencast` beat, or a stall past 2 s no stepped retry clears, films through Playwright at its window, naming the route, and `frame-clock.ts` moves each frame stamp onto the stage clock
+- The stepper drives chrome-headless-shell over raw CDP, since Playwright cannot ask for begin-frame control, with software WebGL opted in, at device scale 2, or 1 on `deviceScale` or a recording stall
+- A `screencast` beat, a stall past 2 s no stepped retry clears, or a page denied a WebGL context films through Playwright at its window, and `frame-clock.ts` moves each frame stamp onto the stage clock
 - One choreography runs each step on each route's stage and logs every glide point. A glide takes 600 ms to 1.2 s, and a fill rests, steps off its field, and settles before typing.
 - The camera zooms onto a press over the glide reaching it, and in the reel onto the box a key moved focus to, at a depth the clip's width over the output's caps, and pans only at a steady scale
 - Stepped frames stream into the system FFmpeg, screencast frames spool beside the clip until the stop, and FFmpeg's absence refuses before any browser or app launches
@@ -56,11 +56,11 @@ Owns the static pages the end to end takes film, four of which post each input t
 
 ### `src/take/film-*.e2e.test.ts`
 
-The film suite is eleven files, one per describe block, so vitest runs them in parallel.
+The film suite is eleven files, one describe block each bar `film-canvas`, which holds two, so vitest runs them in parallel.
 
 - A stepped case films at `deviceScale: 1` unless it asserts a 3840x2160 frame, stalls the page into a refusal, proves the scale 1 retry, or tests paint at scale 2. `canon take` and the reel keep 2.
 - `film-network` holds or aborts the data request `pending.html` makes on load, on both routes, and reads the state off the page color in each still
-- `film-canvas` films `canvas-board.html` at scale 2, since its canvas drawn at device resolution is the paint load under test, on each route and with one load of its one-use link
+- `film-canvas` films `canvas-board.html` at scale 2 on each route with one load of its one-use link, and `webgl.html` stepped, where `?denied` holds a 2D context to be refused a WebGL one
 - `bandLuma` takes its crop in CSS pixels and scales it to the clip it reads, so one crop reads the same element at either scale
 - `film-drag`, `film-glide`, `film-step`, and `film-window` run in the `timed` project of `vitest.e2e.config.ts`, after the parallel files, since their timing limits fail under load
 

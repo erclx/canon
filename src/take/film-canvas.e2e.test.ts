@@ -7,6 +7,7 @@ import {
   available,
   bandLuma,
   html,
+  probe,
 } from '@/take/fixtures/film-suite'
 import { type Route, readTakePlan } from '@/take/plan'
 import { take } from '@/take/film'
@@ -18,6 +19,16 @@ const BOARD = readFileSync(
 
 const PLAN = readFileSync(
   new URL('./fixtures/canvas-board.json', import.meta.url),
+  'utf8',
+)
+
+const SCENE = readFileSync(
+  new URL('./fixtures/webgl.html', import.meta.url),
+  'utf8',
+)
+
+const SCENE_PLAN = readFileSync(
+  new URL('./fixtures/webgl.json', import.meta.url),
   'utf8',
 )
 
@@ -79,4 +90,116 @@ describe.skipIf(!available())('a take of a canvas board', () => {
     },
     180_000,
   )
+})
+
+describe.skipIf(!available())('a take of a WebGL page', () => {
+  let server: { url: string; stop: () => void }
+  let out: string
+
+  beforeAll(() => {
+    const served = Bun.serve({ port: 0, fetch: () => html(SCENE) })
+    server = {
+      url: `http://127.0.0.1:${served.port}/scene`,
+      stop: () => served.stop(true),
+    }
+    out = mkdtempSync(join(tmpdir(), 'canon-take-webgl-e2e-'))
+  })
+
+  afterAll(() => {
+    server.stop()
+    rmSync(out, { recursive: true, force: true })
+  })
+
+  it('should film the scene stepped at 3840x2160 in the color it draws', async () => {
+    const read = readTakePlan(SCENE_PLAN)
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: server.url,
+      plan: read.plan,
+      out: join(out, 'drawn'),
+      stallMs: LOADED_STALL_MS,
+    })
+
+    expect(result).not.toHaveProperty('message')
+    expect(result).not.toHaveProperty('beats.0.fallback')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [{ route: 'step' }],
+    })
+    if (result.status !== 'filmed' || !result.beats[0]) return
+    expect(probe(join(result.out, result.beats[0].clip))).toMatchObject({
+      width: 3840,
+      height: 2160,
+    })
+    // A blank pane reads 235, the dark field under 30, and the square turning over the window's center near 98.
+    const [scene = 0] = bandLuma(
+      join(result.out, result.beats[0].still),
+      '8:8:960:540',
+    )
+    expect(scene).toBeGreaterThan(90)
+    expect(scene).toBeLessThan(140)
+  }, 180_000)
+
+  it('should fall back to the screencast naming the context when the page is denied one', async () => {
+    const read = readTakePlan(SCENE_PLAN)
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: `${server.url}?denied`,
+      plan: read.plan,
+      out: join(out, 'denied'),
+      stallMs: LOADED_STALL_MS,
+    })
+
+    expect(result).not.toHaveProperty('message')
+    expect(result).not.toHaveProperty('beats.0.fallbackPhase')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [
+        {
+          requested: 'step',
+          route: 'screencast',
+          fallback: expect.stringContaining('WebGL context'),
+        },
+      ],
+    })
+  }, 180_000)
+
+  it('should fall back when the context is denied on a press the beat makes while recording', async () => {
+    const read = readTakePlan(
+      JSON.stringify({
+        beats: [
+          {
+            name: 'open the scene',
+            push: false,
+            steps: [
+              { kind: 'click', x: 960, y: 540 },
+              { kind: 'wait', ms: 300 },
+            ],
+          },
+        ],
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: `${server.url}?denied&late`,
+      plan: read.plan,
+      out: join(out, 'late'),
+      stallMs: LOADED_STALL_MS,
+      deviceScale: 1,
+    })
+
+    expect(result).not.toHaveProperty('message')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [
+        {
+          route: 'screencast',
+          fallback: expect.stringContaining('WebGL context'),
+        },
+      ],
+    })
+  }, 180_000)
 })
