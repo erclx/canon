@@ -1,11 +1,11 @@
 ---
 title: Orchestrator design launch
-description: The launch for a design session, being an app drive or a sketch round run under the planner role, always as a talk session, the name it takes, the judge launched beside it or added mid-run on the operator's ask, and how a pick reaches a worker
+description: The launch for a design session, being an app drive, a sketch round, or an intake pass that will draw, run under the planner role, always as a talk session, the name it takes, the judge launched beside it or added mid-run on the operator's ask, and how a pick reaches a worker
 ---
 
 # Dispatch a design session
 
-A design session is a planner whose record is an app drive under `app-drive` or a sketch round under `design-pick`. It writes intake items and board frames, and never a tracked file. Like a planning launch, it takes no branch and no worktree, and none of the three checks in `orchestrator-dispatch.md` binds it.
+A design session is a planner whose record is an app drive under `app-drive`, a sketch round under `design-pick`, or an intake pass that will draw under `plan-intake`. It writes intake items and board frames, never a tracked file. Like a planning launch, it takes no branch or worktree, and no check in `orchestrator-dispatch.md` binds it.
 
 Launch it as a talk session every time, since the operator judges a design by looking and only the operator can make a round's pick. The talk sentence and the `-talk` suffix come from `orchestrator-talk-launch.md`.
 
@@ -15,10 +15,20 @@ claude --bg --model <model> --effort <effort> -n "planner-<project>-design-<topi
 
 A drive swaps the middle of the brief to `/canon:app-drive <target>` and asks for the ready list in place of the pick, which that skill's close sends.
 
+An intake pass swaps it to `/canon:plan-intake <note>` and asks for the filed folder's path in place of the pick.
+
+## An intake pass that will draw
+
+An intake pass takes this launch only when its note will draw, which the controller reads off the note before launching.
+
+- A note draws when it asks for a choice between visible options or names a rendered surface, the two cases `${CLAUDE_SKILL_DIR}/../plan-intake/references/intake-board.md` draws for
+- A note with nothing to draw, such as a list of code defects or a measurement, takes the ordinary talk planner launch in `orchestrator-talk-launch.md`
+- The judge section below applies to it unchanged, so the operator's ask for a judge is answered at this launch and never by a message mid-run
+
 ## What differs from a planning launch
 
 - `<topic>` names the surface or the build, such as a logo or a release tag, since neither record has a task row to take a slug from
-- `<ask>` is the decision the round settles and `<target>` the build the drive runs, each stated as the operator put it
+- `<ask>` is the decision the round settles, `<target>` the build the drive runs, and `<note>` the feedback the pass files, each stated as the operator put it
 - The name keeps the `planner-` prefix, since `orchestrator-handoff.md` and the skills that branch on a dispatched planner already read it, and the `design-` segment is what a reader tells it apart by
 - Never launch one cold. A drive asks the operator for missing config and closes only on their word, and both skills ask each pick through the question tool a cold launch denies.
 - Record no task, since the launch names none. The session's close hands back what its record produced.
@@ -34,8 +44,8 @@ claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run 
 ```
 
 - `<topic>` matches the design session's, so the pair reads together in the roster
-- `<log>` is the drive's `evidence/drive-log.md`, or `no drive log` for a standalone pick
-- `<table>` is `evidence/judge.md` in the drive's intake folder, or `.canon/tmp/<topic>/judge.md` for a pick keeping no `evidence/`
+- `<log>` is the drive's `evidence/drive-log.md`, or `no drive log` for a standalone pick or an intake pass
+- `<table>` is `evidence/judge.md` in the intake folder of the drive or the intake pass, or `.canon/tmp/<topic>/judge.md` for a pick keeping no `evidence/`
 
 Read the judge's sessionId from `canon sessions list --json`, then add one sentence to the design session's brief: `Your judge is the session whose sessionId is <judge-id> and its verdict table is <table>, so send it each round first and close on one batch review, as design-pick's judge.md states.`
 
