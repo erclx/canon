@@ -427,8 +427,8 @@ const RANK_VERB = new RegExp(
 /** A phase label, the group a row opens or closes, or the sibling rows it is ranked among, each as the finding names it. */
 const RANK_OBJECT_FORMS = [
   { named: 'a phase label such as v1.0', pattern: 'v\\d+\\.\\d+' },
-  { named: 'group', pattern: 'groups?' },
-  { named: 'row', pattern: 'rows?' },
+  { named: 'the word group', pattern: 'groups?' },
+  { named: 'the word row', pattern: 'rows?' },
 ] as const
 
 const RANK_OBJECT = new RegExp(
