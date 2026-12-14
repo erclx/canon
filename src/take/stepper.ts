@@ -1,5 +1,6 @@
 import { openFrameEncoder } from '@/take/encode'
 import { FULLSCREEN_SCRIPT } from '@/take/fullscreen'
+import { WEBGL_DENIED, WEBGL_SCRIPT } from '@/take/webgl'
 import { describeKey, modifierBits } from '@/take/keys'
 import { FPS, type LogEvent, startOf } from '@/take/log'
 import {
@@ -59,6 +60,15 @@ export class StepperStalled extends Error {
       wait === 'input'
         ? `the input after frame ${frame} took over ${limit} to acknowledge in ${phase} under frame stepping`
         : `frame ${frame} took over ${limit} in ${phase} under frame stepping`,
+    )
+  }
+}
+
+/** A page that asked for a WebGL context and got none, so the beat is filmed another way. */
+export class ContextDenied extends Error {
+  constructor() {
+    super(
+      'the page asked for a WebGL context and got none under frame stepping',
     )
   }
 }
@@ -146,6 +156,7 @@ export async function filmStepped(
     await performSteps(live, request.beat.setup, { pointer: start })
     if (request.beat.setup.length > 0) await live.hold(1000)
     await live.pointer({ type: 'move', ...start })
+    if (await page.evaluate<boolean>(WEBGL_DENIED)) throw new ContextDenied()
 
     await page.send('Emulation.setVirtualTimePolicy', { policy: 'pause' })
     // Ticks stay at or ahead of the page clock once virtual time pauses, or transitions start in the future.
@@ -283,9 +294,11 @@ async function intercept(
  * frame stamped on the wrong base freezes every animation.
  */
 async function load(page: ShellPage, url: string): Promise<number> {
-  await page.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: FULLSCREEN_SCRIPT,
-  })
+  await Promise.all(
+    [FULLSCREEN_SCRIPT, WEBGL_SCRIPT].map((source) =>
+      page.send('Page.addScriptToEvaluateOnNewDocument', { source }),
+    ),
+  )
   const loaded = new Promise<number>((done) =>
     page.on('Page.loadEventFired', ({ timestamp }) => {
       if (typeof timestamp === 'number') done(timestamp * 1000)

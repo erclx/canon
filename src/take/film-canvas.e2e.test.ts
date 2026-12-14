@@ -140,4 +140,29 @@ describe.skipIf(!available())('a take of a WebGL page', () => {
     expect(scene).toBeGreaterThan(90)
     expect(scene).toBeLessThan(140)
   }, 180_000)
+
+  it('should fall back to the screencast naming the context when the page is denied one', async () => {
+    const read = readTakePlan(SCENE_PLAN)
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: `${server.url}?denied`,
+      plan: read.plan,
+      out: join(out, 'denied'),
+      stallMs: LOADED_STALL_MS,
+    })
+
+    expect(result).not.toHaveProperty('message')
+    expect(result).not.toHaveProperty('beats.0.fallbackPhase')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [
+        {
+          requested: 'step',
+          route: 'screencast',
+          fallback: expect.stringContaining('WebGL context'),
+        },
+      ],
+    })
+  }, 180_000)
 })
