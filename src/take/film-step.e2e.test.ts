@@ -614,11 +614,15 @@ describe.skipIf(!available())('a frame-stepped take of a served page', () => {
       'Reveal /home/alex/notes',
       'Open ~alex/inbox',
       '/Users/alex/draft.txt',
+      '/home/alex/shadow.txt',
+      '/home/alex/vector.svg',
+      '/home/alex/framed.md',
     ]
     expect(recorded).toEqual([
       expect.arrayContaining(shown),
       expect.arrayContaining(shown),
     ])
+    expect(recorded.flat()).not.toContain('/home/alex/secret.key')
   }, 180_000)
 
   it('should click the visible text match behind a hidden duplicate', async () => {

@@ -661,9 +661,9 @@ export const FOCUS_MOVED = `(() => {
 })()`
 
 /**
- * Every string the page shows or names now, for a push to scan before a reel
- * goes public: rendered text, field values, and the label, title, alt, and
- * placeholder attributes, across the document and each open shadow root.
+ * Every string the page shows or names now, for a push to scan: rendered text,
+ * field values, and the label, title, alt, and placeholder attributes, across
+ * open shadow roots and same-origin frames. Other frames and closed roots stay unread.
  */
 const VISIBLE_STRINGS = `(() => {
   const seen = new Set()
@@ -680,6 +680,14 @@ const VISIBLE_STRINGS = `(() => {
       if (node.type !== 'password' && typeof node.value === 'string') keep(node.value)
       if (node instanceof SVGElement && node.children.length === 0) keep(node.textContent)
       if (node.shadowRoot) read(node.shadowRoot)
+      if (node.tagName === 'IFRAME' || node.tagName === 'FRAME') read(frameDocument(node))
+    }
+  }
+  const frameDocument = (frame) => {
+    try {
+      return frame.contentDocument ?? { children: [], querySelectorAll: () => [] }
+    } catch {
+      return { children: [], querySelectorAll: () => [] }
     }
   }
   read(document)
