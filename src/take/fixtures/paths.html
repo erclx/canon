@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paths</title>
+    <!--
+      A page that renders local file paths the way an app showing a project
+      folder does, so a take's recorded strings can be read for each place a
+      path reaches the screen: body text shown at the open, body text shown
+      only after the press, a title, an accessible name, and a field's value.
+    -->
+    <style>
+      body {
+        margin: 0;
+        font: 20px sans-serif;
+      }
+
+      #go {
+        position: absolute;
+        left: 100px;
+        top: 100px;
+        width: 200px;
+        height: 60px;
+      }
+
+      p,
+      input {
+        position: absolute;
+        left: 100px;
+      }
+
+      #opening,
+      #closing {
+        top: 200px;
+      }
+
+      #draft {
+        top: 300px;
+        width: 400px;
+      }
+    </style>
+  </head>
+  <body>
+    <button
+      id="go"
+      title="Reveal /home/alex/notes"
+      aria-label="Open ~alex/inbox"
+    >
+      Go
+    </button>
+    <p id="opening">/home/alex/projects/app/opening.json</p>
+    <p id="closing" hidden>/home/alex/projects/app/closing.log</p>
+    <input id="draft" value="/Users/alex/draft.txt" />
+    <script>
+      document.getElementById('go').addEventListener('click', () => {
+        document.getElementById('opening').hidden = true
+        document.getElementById('closing').hidden = false
+      })
+    </script>
+  </body>
+</html>

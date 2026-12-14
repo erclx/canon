@@ -54,6 +54,9 @@ import {
 
 export const TAKE_VERSION = 1
 
+/** The version of a beat's `strings.json` and of the file a reel carries them in. */
+export const STRINGS_VERSION = 1
+
 export type TakeRefusal =
   | 'ffmpeg-missing'
   | 'browser-missing'
@@ -93,6 +96,11 @@ export interface FilmedBeat {
   readonly camera: string
   /** The clip's closing frame, as a JPEG. */
   readonly still: string
+  /**
+   * Every string the page showed at the clip's open or close, which a push
+   * scans for local paths, since the push itself sees only pixels.
+   */
+  readonly strings: string
   /**
    * Each network pattern with how many requests it caught, absent when the
    * beat names no list. Never an address, which can carry a ticket.
@@ -389,6 +397,11 @@ async function filmBeat(
   writeFileSync(join(out, cameraPath), `${JSON.stringify(cameraTrack(log))}\n`)
   const stillPath = join(dir, 'still.jpg')
   writeFileSync(join(out, stillPath), filmed.still)
+  const stringsPath = join(dir, 'strings.json')
+  writeFileSync(
+    join(out, stringsPath),
+    `${JSON.stringify({ version: STRINGS_VERSION, strings: filmed.strings }, null, 2)}\n`,
+  )
 
   // Thrown once the files are written, so a reader can open what was filmed.
   const mismatch = clipMismatch(expected, measured)
@@ -418,6 +431,7 @@ async function filmBeat(
     log: logPath,
     camera: cameraPath,
     still: stillPath,
+    strings: stringsPath,
     ...(filmed.network ? { network: filmed.network.matched() } : {}),
   }
 }
@@ -428,6 +442,7 @@ interface FilmedRoute {
     readonly events: readonly LogEvent[]
     readonly lag?: number
     readonly still: Buffer
+    readonly strings: readonly string[]
     readonly network?: NetworkTally
   }
   readonly route: Route
