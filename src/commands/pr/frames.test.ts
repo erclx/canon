@@ -30,19 +30,30 @@ describe('canon pr frames', () => {
     )
   }
 
-  async function runFrames(
-    args: string[],
-  ): Promise<{ readonly record: { reason?: string }; readonly exit: number }> {
-    const result = await execa(
+  /** The home the command reads as this machine's, a real folder since a missing one can stall a spawn. */
+  let home: string
+
+  async function runFramesRaw(args: string[]) {
+    return execa(
       process.execPath,
       [CLI, 'pr', 'frames', '--json', '--root', tempDir, ...args],
       {
         cwd: tempDir,
         reject: false,
         timeout: RUN_TIMEOUT_MS,
-        env: { FAKE_LOG: callLog, PATH: `${bin}:${process.env.PATH}` },
+        env: {
+          FAKE_LOG: callLog,
+          HOME: home,
+          PATH: `${bin}:${process.env.PATH}`,
+        },
       },
     )
+  }
+
+  async function runFrames(
+    args: string[],
+  ): Promise<{ readonly record: { reason?: string }; readonly exit: number }> {
+    const result = await runFramesRaw(args)
     return { record: JSON.parse(result.stdout), exit: result.exitCode ?? -1 }
   }
 
@@ -70,6 +81,8 @@ describe('canon pr frames', () => {
     tempDir = mkdtempSync(join(tmpdir(), 'canon-pr-frames-'))
     bin = join(tempDir, 'bin')
     callLog = join(tempDir, 'gh.log')
+    home = join(tempDir, 'home', 'casey')
+    mkdirSync(home, { recursive: true })
     writeReadOnlyGh()
     writeFileSync(
       join(tempDir, 'box-1.png'),
@@ -200,6 +213,55 @@ describe('canon pr frames', () => {
 
     expect(outcome).toEqual({
       record: expect.objectContaining({ reason: 'ok', removed: [] }),
+      exit: 0,
+    })
+  })
+
+  it('should refuse as bad-scope without calling gh when --drop carries a pass and no head', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--pass',
+      '20261002T154450Z',
+    ])
+
+    expect({ reason: outcome.record.reason, calls: calls() }).toEqual({
+      reason: 'bad-scope',
+      calls: [],
+    })
+  })
+
+  it('should refuse as bad-scope when the pass a --drop names is not a compact UTC stamp', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--head',
+      'abc1234',
+      '--pass',
+      'latest',
+    ])
+
+    expect(outcome.record.reason).toBe('bad-scope')
+  })
+
+  it('should report no folder removed when a scoped --drop finds the branch missing', async () => {
+    const outcome = await runFrames([
+      '7',
+      '--drop',
+      '--head',
+      'abc1234',
+      '--pass',
+      '20261002T154450Z',
+    ])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({
+        reason: 'ok',
+        head: 'abc1234',
+        pass: '20261002T154450Z',
+        removed: [],
+        paths: [],
+      }),
       exit: 0,
     })
   })
@@ -415,13 +477,64 @@ describe('canon pr frames', () => {
       ]
     }
 
-    it('should reach the write for a WebP reel', async () => {
-      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+    /** A reel beside the strings a take would have filmed with it. */
+    function writeReel(file: string, ...strings: string[]): void {
+      writeFileSync(join(tempDir, file), WEBP)
+      writeFileSync(
+        join(tempDir, `${file}.strings.json`),
+        JSON.stringify({ version: 1, beats: [{ name: 'open', strings }] }),
+      )
+    }
+
+    it('should reach the write for a WebP reel whose strings show nothing local', async () => {
+      writeReel('reel.webp', 'Projects', '~/projects/app')
 
       const outcome = await runFrames(reelArgs('reel.webp'))
 
       // The fake gh refuses every write, so reaching it reads as read-only.
       expect(outcome.record.reason).toBe('read-only')
+    })
+
+    it('should refuse as reel-unscanned without calling gh for a reel with no strings file', async () => {
+      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+
+      const outcome = await runFrames(reelArgs('reel.webp'))
+
+      expect({ outcome, calls: calls() }).toEqual({
+        outcome: {
+          record: expect.objectContaining({
+            reason: 'reel-unscanned',
+            strings: 'missing',
+          }),
+          exit: 1,
+        },
+        calls: [],
+      })
+    })
+
+    it('should refuse as reel-local-text without calling gh, naming the beat and the kind', async () => {
+      writeReel('reel.webp', `Opened ${home}/projects/app/config.json`)
+
+      const outcome = await runFrames(reelArgs('reel.webp'))
+
+      expect({ outcome, calls: calls() }).toEqual({
+        outcome: {
+          record: expect.objectContaining({
+            reason: 'reel-local-text',
+            hits: [{ beat: 'open', kind: 'home-folder' }],
+          }),
+          exit: 1,
+        },
+        calls: [],
+      })
+    })
+
+    it('should keep the matched text out of everything a refusal prints', async () => {
+      writeReel('reel.webp', `Opened ${home}/projects/app/config.json`)
+
+      const result = await runFramesRaw(reelArgs('reel.webp'))
+
+      expect(`${result.stdout}\n${result.stderr}`).not.toContain(home)
     })
 
     it('should refuse as unreadable-reel without calling gh for a PNG or an MP4', async () => {
@@ -493,7 +606,7 @@ describe('canon pr frames', () => {
     })
 
     it('should reach the write with no --width, filing the reel at 1280', async () => {
-      writeFileSync(join(tempDir, 'reel.webp'), WEBP)
+      writeReel('reel.webp', 'Projects')
 
       const outcome = await runFrames([
         '7',
@@ -563,12 +676,15 @@ describe('canon pr frames', () => {
         'unreadable-frame',
         'unreadable-reel',
         'reel-too-large',
+        'reel-unscanned',
+        'reel-local-text',
         'read-only',
         'unreadable-tip',
         'push-failed',
         'ref-conflict',
         'bad-head',
         'bad-pass',
+        'bad-scope',
         'bad-width',
       ].filter((reason) => !result.stdout.includes(reason)),
     ).toEqual([])

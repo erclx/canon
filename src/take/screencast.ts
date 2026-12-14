@@ -12,6 +12,7 @@ import {
   type Stage,
   TargetRefused,
   performSteps,
+  recordStrings,
 } from '@/take/perform'
 import type { Beat, Viewport } from '@/take/plan'
 import { HOLD_MS, withinCap } from '@/take/stepper'
@@ -46,6 +47,8 @@ export interface ScreencastTake {
   readonly lag?: number
   /** The clip's closing frame as a JPEG. */
   readonly still: Buffer
+  /** Every string the page showed at the clip's open or close. */
+  readonly strings: readonly string[]
   /** What the beat's network list caught, absent when it names none. */
   readonly network?: NetworkTally
 }
@@ -161,6 +164,8 @@ export async function filmScreencast(request: {
     if (request.beat.setup.length > 0) await live.hold(1000)
     const lag = await calibrate(page, start)
 
+    const shown = new Set<string>()
+    await recordStrings(live, shown)
     const events: LogEvent[] = []
     const spool: SpooledFrame[] = []
     let spoolFailure: unknown
@@ -195,18 +200,22 @@ export async function filmScreencast(request: {
     const filmedMs = recording.now()
     await page.screencast.stop()
     if (spoolFailure !== undefined) throw spoolFailure
+    await recordStrings(live, shown)
 
     await encodeSpool(spool, request.clip, started, filmedMs)
     const frames = await probeFrames(request.clip)
     const closing = await lastFrame(request.clip, frames)
-    const caught = network ? { network } : {}
-    if (lag === undefined) return { frames, events, still: closing, ...caught }
-    return {
+    const kept = {
       frames,
+      still: closing,
+      strings: [...shown],
+      ...(network ? { network } : {}),
+    }
+    if (lag === undefined) return { ...kept, events }
+    return {
+      ...kept,
       events: events.map((event) => shifted(event, lag)),
       lag: Number(lag.toFixed(1)),
-      still: closing,
-      ...caught,
     }
   } catch (error) {
     if (error instanceof TargetRefused) error.still = await still()

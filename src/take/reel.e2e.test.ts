@@ -1,11 +1,18 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { CameraTrack } from '@/take/camera'
 import { type FilmedBeat, take } from '@/take/film'
 import { readTakePlan } from '@/take/plan'
+import { readReelStrings } from '@/take/strings'
 import {
   REEL_EVERY,
   REEL_FPS,
@@ -178,6 +185,31 @@ describe.skipIf(!available())('a reel joined from a two-route take', () => {
     expect(reel.bytes).toBeGreaterThan(0)
     // Printed rather than asserted, since it is the figure the plan estimated.
     console.info(`reel of ${expected} frames in ${Date.now() - started} ms`)
+  }, 120_000)
+
+  it('should leave no earlier reel beside new strings when the encode fails', async () => {
+    const file = join(out, 'stale.webp')
+    writeFileSync(file, 'an earlier reel')
+    const clipless = beats.map((beat) => ({ ...beat, clip: 'gone.mp4' }))
+
+    await expect(renderReel(out, clipless, file)).rejects.toThrow()
+
+    expect(existsSync(file)).toBe(false)
+  }, 120_000)
+
+  it('should carry what each beat showed into a file beside the reel', async () => {
+    const file = join(out, 'scanned.webp')
+
+    const reel = await renderReel(out, beats, file)
+
+    expect(reel.strings).toBe(`${file}.strings.json`)
+    expect(readReelStrings(file)).toEqual({
+      kind: 'read',
+      beats: [
+        { name: 'press', strings: ['Go'] },
+        { name: 'press again', strings: ['Go'] },
+      ],
+    })
   }, 120_000)
 })
 

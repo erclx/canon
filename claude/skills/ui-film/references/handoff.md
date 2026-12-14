@@ -9,14 +9,15 @@ Read at Step 5 of `ui-film`. Canon stops at the clip, and a HyperFrames composit
 
 ## What the takes folder holds
 
-`take.json` lists every beat in plan order, with the folder, the route that filmed it, and the frame count. Each beat's folder holds four files.
+`take.json` lists every beat in plan order, with the folder, the route that filmed it, and the frame count. Each beat's folder holds five files.
 
-| File          | Holds                                                                        |
-| ------------- | ---------------------------------------------------------------------------- |
-| `clip.mp4`    | H.264 at 60 fps, twice the window when frame stepped, the window when not    |
-| `log.json`    | Every move, click, drag, key press, typing burst, and scroll, with its boxes |
-| `camera.json` | One camera per frame of the clip, with the cursor and the click ring         |
-| `still.jpg`   | The clip's closing frame, the check on each take, which no composition needs |
+| File           | Holds                                                                         |
+| -------------- | ----------------------------------------------------------------------------- |
+| `clip.mp4`     | H.264 at 60 fps, twice the window when frame stepped, the window when not     |
+| `log.json`     | Every move, click, drag, key press, typing burst, and scroll, with its boxes  |
+| `camera.json`  | One camera per frame of the clip, with the cursor and the click ring          |
+| `still.jpg`    | The clip's closing frame, the check on each take, which no composition needs  |
+| `strings.json` | Every string the page showed at the clip's open and close, which a push scans |
 
 A press the plan aimed at a point logs `at` with no `box`, and a drag end aimed at a point logs no `box` or `drop`.
 
@@ -24,7 +25,7 @@ The window is the log's `viewport`, 1920x1080 unless the plan set a smaller one.
 
 ## After a refilm
 
-A refilm replaces the beat's folder whole, so every file in it is rebuilt or gone. `canon take` rebuilds all four. A harness take rebuilds only what its script writes, and a camera track lost that way leaves the cut drawing no cursor, with no warning from the build.
+A refilm replaces the beat's folder whole, so every file in it is rebuilt or gone. `canon take` rebuilds all five. A harness take rebuilds only what its script writes, and a camera track lost that way leaves the cut drawing no cursor, with no warning from the build.
 
 Regenerate a refilmed harness take in this order, since each step reads the one before it.
 

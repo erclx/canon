@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paths</title>
+    <!--
+      A page that renders local file paths the way an app showing a project
+      folder does, so a take's recorded strings can be read for each place a
+      path reaches the screen: body text shown at the open, body text shown
+      only after the press, a title, an accessible name, a field's value, an
+      open shadow root, SVG text, and a same-origin frame. The password field
+      holds one a take must not record.
+    -->
+    <style>
+      body {
+        margin: 0;
+        font: 20px sans-serif;
+      }
+
+      #go {
+        position: absolute;
+        left: 100px;
+        top: 100px;
+        width: 200px;
+        height: 60px;
+      }
+
+      p,
+      input {
+        position: absolute;
+        left: 100px;
+      }
+
+      #opening,
+      #closing {
+        top: 200px;
+      }
+
+      #draft {
+        top: 300px;
+        width: 400px;
+      }
+
+      #secret {
+        top: 360px;
+      }
+
+      #host,
+      #vector,
+      #frame {
+        position: absolute;
+        left: 100px;
+        width: 500px;
+        height: 60px;
+      }
+
+      #host {
+        top: 420px;
+      }
+
+      #vector {
+        top: 500px;
+      }
+
+      #frame {
+        top: 580px;
+      }
+    </style>
+  </head>
+  <body>
+    <button
+      id="go"
+      title="Reveal /home/alex/notes"
+      aria-label="Open ~alex/inbox"
+    >
+      Go
+    </button>
+    <p id="opening">/home/alex/projects/app/opening.json</p>
+    <p id="closing" hidden>/home/alex/projects/app/closing.log</p>
+    <input id="draft" value="/Users/alex/draft.txt" />
+    <input id="secret" type="password" value="/home/alex/secret.key" />
+    <div id="host"></div>
+    <svg id="vector" viewBox="0 0 500 60">
+      <text x="0" y="30">/home/alex/vector.svg</text>
+    </svg>
+    <iframe id="frame" srcdoc="<p>/home/alex/framed.md</p>"></iframe>
+    <script>
+      document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML =
+        '<p>/home/alex/shadow.txt</p>'
+      document.getElementById('go').addEventListener('click', () => {
+        document.getElementById('opening').hidden = true
+        document.getElementById('closing').hidden = false
+      })
+    </script>
+  </body>
+</html>

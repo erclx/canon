@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { relative, sep } from 'node:path'
 import { REEL_MAX_BYTES } from '@/take/reel'
+import { type BeatStrings, readReelStrings } from '@/take/strings'
 
 /** The branch holding review frames. It never merges into a branch anyone checks out. */
 export const FRAMES_BRANCH = 'canon/frames'
@@ -110,10 +112,19 @@ export type PushResult =
     }
   | { readonly kind: 'refused'; readonly reason: FramesRefusal }
 
+/** The part of one pull request's folder a drop removes, a head's passes or one of them. */
+export interface DropScope {
+  readonly head: string
+  readonly pass?: string
+}
+
 export type DropResult =
   | {
       readonly kind: 'dropped'
+      /** The pull requests whose whole folder went. */
       readonly removed: readonly number[]
+      /** The folders a scoped drop removed, empty when it found none, absent on a whole drop. */
+      readonly paths?: readonly string[]
       readonly commit?: string
       readonly deleted?: boolean
       readonly legacy?: true
@@ -250,6 +261,93 @@ export async function readReel(path: string): Promise<ReelRead> {
   return { kind: 'read', bytes: new Uint8Array(bytes) }
 }
 
+/** What a string on screen gives away about the machine that filmed it. */
+export type LocalKind = 'home-folder' | 'user-name' | 'jobs-folder'
+
+/** The machine's own names, read at push time and passed in, never stored. */
+export interface LocalMachine {
+  readonly home: string
+  readonly user: string
+  /** Where background sessions keep their scratch, which an app can show under a `~`. */
+  readonly jobs: string
+}
+
+/** One kind of local text one beat showed. It names no value, since a refusal can itself be posted. */
+export interface LocalHit {
+  readonly beat: string
+  readonly kind: LocalKind
+}
+
+export type ReelScan =
+  | { readonly kind: 'clean' }
+  | { readonly kind: 'unscanned'; readonly strings: 'missing' | 'malformed' }
+  | { readonly kind: 'local-text'; readonly hits: readonly LocalHit[] }
+
+/** A folder shorter than this names the root, which every path would match. */
+const MIN_FOLDER_LENGTH = 2
+
+const WORD = '[A-Za-z0-9_]'
+
+function folderOf(path: string): string | undefined {
+  const folder = path.endsWith(sep) ? path.slice(0, -1) : path
+  return folder.length < MIN_FOLDER_LENGTH ? undefined : folder
+}
+
+/**
+ * Each kind of local text each beat showed, in beat order. The user name
+ * matches as a whole word outside the home folder, which has its own kind, and
+ * the jobs folder matches by its path under the home too, so a `~` still reads.
+ */
+export function localText(
+  beats: readonly BeatStrings[],
+  machine: LocalMachine,
+): LocalHit[] {
+  const home = folderOf(machine.home)
+  const jobs = folderOf(machine.jobs)
+  const underHome =
+    home !== undefined && jobs?.startsWith(`${home}${sep}`)
+      ? relative(home, jobs)
+      : undefined
+  const user =
+    machine.user === ''
+      ? undefined
+      : new RegExp(
+          `(?<!${WORD})${machine.user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${WORD})`,
+          'i',
+        )
+  const shows: Record<LocalKind, (text: string) => boolean> = {
+    'home-folder': (text) => home !== undefined && text.includes(home),
+    'user-name': (text) =>
+      user !== undefined &&
+      user.test(home === undefined ? text : text.replaceAll(home, '')),
+    'jobs-folder': (text) =>
+      jobs !== undefined &&
+      (text.includes(jobs) ||
+        (underHome !== undefined && text.includes(underHome))),
+  }
+  const kinds: readonly LocalKind[] = [
+    'home-folder',
+    'user-name',
+    'jobs-folder',
+  ]
+  return beats.flatMap((beat) =>
+    kinds
+      .filter((kind) => beat.strings.some(shows[kind]))
+      .map((kind) => ({ beat: beat.name, kind })),
+  )
+}
+
+/**
+ * Scans the strings filmed beside a reel before it goes public. A reel with no
+ * strings, or strings no reader trusts, is unscanned and never clean.
+ */
+export function scanReel(path: string, machine: LocalMachine): ReelScan {
+  const read = readReelStrings(path)
+  if (read.kind !== 'read') return { kind: 'unscanned', strings: read.kind }
+  const hits = localText(read.beats, machine)
+  return hits.length === 0 ? { kind: 'clean' } : { kind: 'local-text', hits }
+}
+
 /** The frame's bytes, or undefined when the file is absent, empty, or not a PNG. */
 export async function readFrame(path: string): Promise<Uint8Array | undefined> {
   const bytes = await readFile(path).catch(() => undefined)
@@ -369,21 +467,106 @@ async function rewriteWithout(
       : { kind: 'refused', reason: 'push-failed' }
   }
 
-  const tree = await api.createTree(kept)
-  if (tree === undefined) return { kind: 'refused', reason: 'push-failed' }
   const message = `chore(frames): drop ${removed.map((n) => `#${n}`).join(', ')}`
-  const commit = await api.createCommit(message, tree, [])
-  if (commit === undefined) return { kind: 'refused', reason: 'push-failed' }
-  const write = await api.moveRef(commit, true)
-  return write === 'ok'
-    ? { kind: 'dropped', removed, commit }
-    : { kind: 'refused', reason: 'push-failed' }
+  const commit = await rewriteTo(api, kept, message)
+  return commit === undefined
+    ? { kind: 'refused', reason: 'push-failed' }
+    : { kind: 'dropped', removed, commit }
 }
 
+/** Force-moves the ref to one root commit holding `entries`, or returns undefined when a write failed. */
+async function rewriteTo(
+  api: FramesApi,
+  entries: readonly TreeEntry[],
+  message: string,
+): Promise<string | undefined> {
+  const tree = await api.createTree(entries)
+  if (tree === undefined) return undefined
+  const commit = await api.createCommit(message, tree, [])
+  if (commit === undefined) return undefined
+  return (await api.moveRef(commit, true)) === 'ok' ? commit : undefined
+}
+
+/** The entries with `old` swapped for a tree at the same path, or left out when nothing is kept under it. */
+async function withFolder(
+  api: FramesApi,
+  entries: readonly TreeEntry[],
+  old: TreeEntry,
+  kept: readonly TreeEntry[],
+): Promise<readonly TreeEntry[] | undefined> {
+  const others = entries.filter((entry) => entry !== old)
+  if (kept.length === 0) return others
+  const sha = await api.createTree(kept)
+  return sha === undefined ? undefined : [...others, { ...old, sha }]
+}
+
+/**
+ * Rewrites the branch without one head's folder under a pull request, or one
+ * pass under it. A scope naming nothing writes nothing, and one emptying the
+ * folder falls to the whole drop, which deletes a branch left empty.
+ */
+async function dropScoped(
+  api: FramesApi,
+  number: number,
+  scope: DropScope,
+): Promise<DropResult> {
+  const nothing: DropResult = { kind: 'dropped', removed: [], paths: [] }
+  const unreadable: DropResult = { kind: 'refused', reason: 'unreadable-tip' }
+  const failed: DropResult = { kind: 'refused', reason: 'push-failed' }
+  const folders = await readFolders(api)
+  if (folders.kind === 'missing') return nothing
+  if (folders.kind === 'refused') return folders
+
+  const pull = folders.entries.find((entry) => folderNumber(entry) === number)
+  if (pull === undefined) return nothing
+  const heads = await api.listTree(pull.sha)
+  if (heads === undefined) return unreadable
+  const short = scope.head.slice(0, SHORT_HEAD_LENGTH)
+  const head = heads.find((entry) => isFolder(entry, short))
+  if (head === undefined) return nothing
+
+  let path = `${pull.path}/${short}`
+  let keptPasses: readonly TreeEntry[] = []
+  if (scope.pass !== undefined) {
+    const passes = await api.listTree(head.sha)
+    if (passes === undefined) return unreadable
+    const pass = passes.find((entry) => isFolder(entry, scope.pass ?? ''))
+    if (pass === undefined) return nothing
+    path = `${path}/${pass.path}`
+    keptPasses = passes.filter((entry) => entry !== pass)
+  }
+
+  const keptHeads = await withFolder(api, heads, head, keptPasses)
+  if (keptHeads === undefined) return failed
+  if (keptHeads.length === 0) {
+    const whole = await rewriteWithout(api, folders.entries, new Set([number]))
+    return whole.kind === 'refused' ? whole : { ...whole, paths: [path] }
+  }
+  const kept = await withFolder(api, folders.entries, pull, keptHeads)
+  if (kept === undefined) return failed
+  const commit = await rewriteTo(api, kept, `chore(frames): drop ${path}`)
+  return commit === undefined
+    ? failed
+    : { kind: 'dropped', removed: [], paths: [path], commit }
+}
+
+function isFolder(entry: TreeEntry, name: string): boolean {
+  return entry.type === 'tree' && entry.path === name
+}
+
+/**
+ * Drops the named pull requests' frames, or with a `scope` the one head or
+ * pass of the first, which is the only number a scoped drop takes.
+ */
 export async function dropFrames(
   api: FramesApi,
   numbers: readonly number[],
+  scope?: DropScope,
 ): Promise<DropResult> {
+  const [first] = numbers
+  if (scope !== undefined && first !== undefined) {
+    return dropScoped(api, first, scope)
+  }
   const folders = await readFolders(api)
   if (folders.kind === 'missing') return { kind: 'dropped', removed: [] }
   if (folders.kind === 'refused') return folders
@@ -454,11 +637,13 @@ function mergeNumbers(
   return [...new Set([...first, ...second])].sort((a, b) => a - b)
 }
 
-/** Whether a drain pass changed the legacy ref, by removing a pull request or deleting it. */
+/** Whether a drain pass changed the legacy ref, by removing a folder or deleting it. */
 function touchedLegacy(result: DropResult): boolean {
   return (
     result.kind === 'dropped' &&
-    (result.removed.length > 0 || result.deleted === true)
+    (result.removed.length > 0 ||
+      (result.paths?.length ?? 0) > 0 ||
+      result.deleted === true)
   )
 }
 
@@ -471,14 +656,18 @@ export async function dropFramesWithLegacy(
   api: FramesApi,
   legacy: FramesApi,
   numbers: readonly number[],
+  scope?: DropScope,
 ): Promise<DropResult> {
-  const current = await dropFrames(api, numbers)
+  const current = await dropFrames(api, numbers, scope)
   if (current.kind === 'refused') return current
-  const drained = await dropFrames(legacy, numbers)
+  const drained = await dropFrames(legacy, numbers, scope)
   if (drained.kind === 'refused' || !touchedLegacy(drained)) return current
   return {
     ...current,
     removed: mergeNumbers(current.removed, drained.removed),
+    ...(scope !== undefined && {
+      paths: [...new Set([...(current.paths ?? []), ...(drained.paths ?? [])])],
+    }),
     legacy: true,
   }
 }

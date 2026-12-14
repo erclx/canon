@@ -8,6 +8,7 @@ import {
   type Stage,
   TargetRefused,
   performSteps,
+  recordStrings,
 } from '@/take/perform'
 import { NetworkTally, withHeld } from '@/take/network'
 import type { Beat, Viewport } from '@/take/plan'
@@ -79,6 +80,8 @@ export interface SteppedTake {
   readonly events: readonly LogEvent[]
   /** The last frame encoded, as the JPEG the shell returned. */
   readonly still: Buffer
+  /** Every string the page showed at the clip's open or close. */
+  readonly strings: readonly string[]
   /** What the beat's network list caught, absent when it names none. */
   readonly network?: NetworkTally
 }
@@ -201,16 +204,25 @@ export async function filmStepped(
       evaluate: (expression) => page.evaluate(expression),
     }
 
+    const shown = new Set<string>()
+    await recordStrings(recording, shown)
     await recording.hold(HOLD_MS)
     await performSteps(recording, request.beat.steps, {
       pointer: start,
       log: events,
     })
     await recording.hold(HOLD_MS)
+    await recordStrings(recording, shown)
 
     await encoder.close()
     if (!last) throw new Error('the take encoded no frame')
-    return { frames, events, still: last, ...(network ? { network } : {}) }
+    return {
+      frames,
+      events,
+      still: last,
+      strings: [...shown],
+      ...(network ? { network } : {}),
+    }
   } catch (error) {
     encoder.abort()
     if (error instanceof TargetRefused && still) error.still = await still()

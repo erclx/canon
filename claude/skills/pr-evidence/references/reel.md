@@ -109,6 +109,8 @@ Read `${CLAUDE_SKILL_DIR}/references/reel-film.md` for the filming steps, the sk
 
 ## Push the reel
 
+The push reads the text `canon take` recorded off each beat and refuses a reel showing this machine's home folder, user name, or jobs folder, since a public pull request would publish it. No flag skips that scan.
+
 Stamp the pass once with `date -u +%Y%m%dT%H%M%SZ`, and push each width's reel under that one stamp:
 
 ```bash
@@ -117,6 +119,8 @@ canon pr frames <number> --reel .canon/tmp/pr/reel/<number>/<width>/reel.webp --
 
 - `ok`: hold the record's `link`, whose `reel-<width>.webp` name carries the width to the comment
 - `reel-too-large`: skip as `reel-too-large`, since GitHub would not render it
+- `reel-local-text`: skip as `reel-local-text`, naming each beat and kind in the record's `hits`, per the neutral root section of `${CLAUDE_SKILL_DIR}/references/reel-film.md`
+- `reel-unscanned`: film once more with the `canon` that will push, then skip as `reel-unscanned` on a second refusal, since no strings file sat beside the reel
 - Any other `reason`: skip under it with the record's `message`
 
 ## What goes back to the reel step

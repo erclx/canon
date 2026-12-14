@@ -661,6 +661,53 @@ export const FOCUS_MOVED = `(() => {
 })()`
 
 /**
+ * Every string the page shows or names now, for a push to scan: rendered text,
+ * field values, and the label, title, alt, and placeholder attributes, across
+ * open shadow roots and same-origin frames. Other frames and closed roots stay unread.
+ */
+const VISIBLE_STRINGS = `(() => {
+  const seen = new Set()
+  const keep = (value) => {
+    for (const line of String(value ?? '').split('\\n')) {
+      const text = line.trim()
+      if (text) seen.add(text)
+    }
+  }
+  const read = (root) => {
+    for (const node of root.children) keep(node.innerText)
+    for (const node of root.querySelectorAll('*')) {
+      for (const name of ['aria-label', 'title', 'alt', 'placeholder']) keep(node.getAttribute(name))
+      if (node.type !== 'password' && typeof node.value === 'string') keep(node.value)
+      if (node instanceof SVGElement && node.children.length === 0) keep(node.textContent)
+      if (node.shadowRoot) read(node.shadowRoot)
+      if (node.tagName === 'IFRAME' || node.tagName === 'FRAME') read(frameDocument(node))
+    }
+  }
+  const frameDocument = (frame) => {
+    try {
+      return frame.contentDocument ?? { children: [], querySelectorAll: () => [] }
+    } catch {
+      return { children: [], querySelectorAll: () => [] }
+    }
+  }
+  read(document)
+  return [...seen]
+})()`
+
+/**
+ * Adds what the page shows now to `seen`. A route calls it at the clip's open
+ * and close, since the reel holds on both and a step can replace either.
+ */
+export async function recordStrings(
+  stage: Pick<Stage, 'evaluate'>,
+  seen: Set<string>,
+): Promise<void> {
+  for (const text of await stage.evaluate<string[]>(VISIBLE_STRINGS)) {
+    seen.add(text)
+  }
+}
+
+/**
  * Counts sized matches across the document and each open shadow root, `text=`
  * counting innermost ones, since taking the first filmed the wrong row. A frame
  * and a closed root stay uncounted, and `within` reads through shadow hosts.

@@ -46,6 +46,11 @@ const FETCH_PAGE = readFileSync(
   'utf8',
 )
 
+const PATHS_PAGE = readFileSync(
+  new URL('./fixtures/paths.html', import.meta.url),
+  'utf8',
+)
+
 /** The same page with a hidden copy of the button's text ahead of it. */
 const HIDDEN_PAGE = PAGE.replace(
   '<body>',
@@ -108,6 +113,7 @@ describe.skipIf(!available())('a frame-stepped take of a served page', () => {
           await Bun.sleep(HOLD_MS)
           return new Response('ok')
         }
+        if (pathname === '/paths') return html(PATHS_PAGE)
         if (pathname === '/hidden') return html(HIDDEN_PAGE)
         if (pathname === '/covered') return html(COVERED_PAGE)
         if (pathname === '/slow') {
@@ -566,6 +572,57 @@ describe.skipIf(!available())('a frame-stepped take of a served page', () => {
       width: 1920,
       height: 1080,
     })
+  }, 180_000)
+
+  it('should record every path the page shows on either route, for a push to scan', async () => {
+    const steps = [{ kind: 'click', target: '#go' }]
+    const read = readTakePlan(
+      JSON.stringify({
+        beats: [
+          { name: 'stepped', steps },
+          { name: 'screencast', route: 'screencast', steps },
+        ],
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.detail)
+
+    const result = await take({
+      url: `${server.url}paths`,
+      plan: read.plan,
+      out,
+      stallMs: LOADED_STALL_MS,
+      deviceScale: 1,
+    })
+
+    expect(result).not.toHaveProperty('beats.0.fallback')
+    expect(result).toMatchObject({
+      status: 'filmed',
+      beats: [{ route: 'step' }, { route: 'screencast' }],
+    })
+    if (result.status !== 'filmed') return
+    const recorded = result.beats.map(
+      (beat) =>
+        (
+          JSON.parse(readFileSync(join(out, beat.strings), 'utf8')) as {
+            strings: string[]
+          }
+        ).strings,
+    )
+    const shown = [
+      '/home/alex/projects/app/opening.json',
+      '/home/alex/projects/app/closing.log',
+      'Reveal /home/alex/notes',
+      'Open ~alex/inbox',
+      '/Users/alex/draft.txt',
+      '/home/alex/shadow.txt',
+      '/home/alex/vector.svg',
+      '/home/alex/framed.md',
+    ]
+    expect(recorded).toEqual([
+      expect.arrayContaining(shown),
+      expect.arrayContaining(shown),
+    ])
+    expect(recorded.flat()).not.toContain('/home/alex/secret.key')
   }, 180_000)
 
   it('should click the visible text match behind a hidden duplicate', async () => {

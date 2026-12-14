@@ -13,6 +13,7 @@ import {
   isFrameHead,
   isFramePass,
   isFrameTheme,
+  localText,
   newestReelPath,
   type PullClosure,
   pruneFrames,
@@ -540,6 +541,144 @@ describe('dropFrames', () => {
   })
 })
 
+describe('dropFrames scoped to a head and a pass', () => {
+  const OTHER_PASS = '20261003T090000Z'
+  const SEEDED = [
+    `pr-12/abcdef0/${PASS}/box-1.png`,
+    `pr-12/abcdef0/${PASS}/reel-960.webp`,
+    `pr-12/abcdef0/${OTHER_PASS}/box-1.png`,
+    `pr-12/1234567/${PASS}/box-1.png`,
+    `pr-3/abcdef0/${PASS}/box-1.png`,
+  ]
+
+  it("should remove the one pass and keep the pull request's other passes and heads", async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: {
+        kind: 'dropped',
+        removed: [],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        commit: expect.any(String),
+      },
+      files: [
+        `pr-12/1234567/${PASS}/box-1.png`,
+        `pr-12/abcdef0/${OTHER_PASS}/box-1.png`,
+        `pr-3/abcdef0/${PASS}/box-1.png`,
+      ],
+    })
+  })
+
+  it('should leave the tip commit with no parent, so the dropped pass is unreachable', async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+    await pushFrame(fake.api, frame(3, 2))
+
+    await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect(fake.parentsAtTip()).toEqual([])
+  })
+
+  it('should remove every pass at the head when no pass is named', async () => {
+    const fake = fakeApi()
+    fake.seed(SEEDED)
+
+    const result = await dropFrames(fake.api, [12], { head: 'abcdef0' })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [],
+        paths: ['pr-12/abcdef0'],
+      }),
+      files: [
+        `pr-12/1234567/${PASS}/box-1.png`,
+        `pr-3/abcdef0/${PASS}/box-1.png`,
+      ],
+    })
+  })
+
+  it("should remove the pull request's folder when the pass was its last", async () => {
+    const fake = fakeApi()
+    fake.seed([
+      `pr-12/abcdef0/${PASS}/box-1.png`,
+      `pr-3/abcdef0/${PASS}/box-1.png`,
+    ])
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, files: fake.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+      }),
+      files: [`pr-3/abcdef0/${PASS}/box-1.png`],
+    })
+  })
+
+  it('should delete the branch when the pass was the last thing on it', async () => {
+    const fake = fakeApi()
+    fake.seed([`pr-12/abcdef0/${PASS}/box-1.png`])
+
+    const result = await dropFrames(fake.api, [12], { head: HEAD, pass: PASS })
+
+    expect({ result, ref: fake.state.ref }).toEqual({
+      result: {
+        kind: 'dropped',
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        deleted: true,
+      },
+      ref: undefined,
+    })
+  })
+
+  it.each([
+    ['a pass the head does not hold', { head: HEAD, pass: '20270101T000000Z' }],
+    ['a head the pull request does not hold', { head: 'fffffff', pass: PASS }],
+  ])(
+    'should remove nothing and leave the ref where it was for %s',
+    async (_label, scope) => {
+      const fake = fakeApi()
+      fake.seed(SEEDED)
+      const before = fake.state.ref
+
+      const result = await dropFrames(fake.api, [12], scope)
+
+      expect({ result, ref: fake.state.ref }).toEqual({
+        result: { kind: 'dropped', removed: [], paths: [] },
+        ref: before,
+      })
+    },
+  )
+
+  it('should drop the pass from the legacy ref too and list it once', async () => {
+    const current = fakeApi()
+    const legacy = fakeApi()
+    current.seed(SEEDED)
+    legacy.seed([
+      `pr-12/abcdef0/${PASS}/box-2.png`,
+      `pr-4/abcdef0/${PASS}/box-1.png`,
+    ])
+
+    const result = await dropFramesWithLegacy(current.api, legacy.api, [12], {
+      head: HEAD,
+      pass: PASS,
+    })
+
+    expect({ result, legacy: legacy.filesAtTip() }).toEqual({
+      result: expect.objectContaining({
+        removed: [12],
+        paths: [`pr-12/abcdef0/${PASS}`],
+        legacy: true,
+      }),
+      legacy: [`pr-4/abcdef0/${PASS}/box-1.png`],
+    })
+  })
+})
+
 describe('pruneFrames', () => {
   it('should drop a pull request closed 31 days ago and keep one closed 29 days ago and one open', async () => {
     const fake = fakeApi({
@@ -891,5 +1030,96 @@ describe('readFrame', () => {
     const bytes = await readFrame(join(dir, 'box-1.png'))
 
     expect(bytes).toBeUndefined()
+  })
+})
+
+describe('localText', () => {
+  const machine = {
+    home: '/home/casey',
+    user: 'casey',
+    jobs: '/home/casey/.claude/jobs',
+  }
+
+  function beat(name: string, ...strings: string[]) {
+    return { name, strings }
+  }
+
+  it('should find nothing in a reel showing no local text', () => {
+    const hits = localText(
+      [beat('open', 'Projects', '~/projects/app', '/srv/app/config.json')],
+      machine,
+    )
+
+    expect(hits).toEqual([])
+  })
+
+  it('should name the home folder and the beat showing a path under it', () => {
+    const hits = localText(
+      [beat('open', 'Projects'), beat('save', 'Saved /home/casey/app/a.json')],
+      machine,
+    )
+
+    expect(hits).toEqual([{ beat: 'save', kind: 'home-folder' }])
+  })
+
+  it('should name the user name as a whole word in any case', () => {
+    const hits = localText([beat('open', 'Signed in as Casey.')], machine)
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+  })
+
+  it('should pass a longer word that only holds the user name', () => {
+    const hits = localText([beat('open', 'Staircasey', 'casey2')], machine)
+
+    expect(hits).toEqual([])
+  })
+
+  it('should name the jobs folder under a home the app wrote as a tilde', () => {
+    const hits = localText(
+      [beat('open', 'Wrote ~/.claude/jobs/631880bb/tmp/out.md')],
+      machine,
+    )
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'jobs-folder' }])
+  })
+
+  it('should name a jobs folder that sits outside the home folder', () => {
+    const hits = localText([beat('open', 'Wrote /var/jobs/631880bb/out.md')], {
+      ...machine,
+      jobs: '/var/jobs',
+    })
+
+    expect(hits).toEqual([{ beat: 'open', kind: 'jobs-folder' }])
+  })
+
+  it('should name every kind a beat shows, once each', () => {
+    const hits = localText(
+      [
+        beat(
+          'open',
+          '/home/casey/a',
+          '/home/casey/b',
+          '~/.claude/jobs/1',
+          'casey',
+        ),
+      ],
+      machine,
+    )
+
+    expect(hits).toEqual([
+      { beat: 'open', kind: 'home-folder' },
+      { beat: 'open', kind: 'user-name' },
+      { beat: 'open', kind: 'jobs-folder' },
+    ])
+  })
+
+  it('should skip a term the machine does not give, rather than match everything', () => {
+    const hits = localText([beat('open', 'Open /srv/app')], {
+      home: '/',
+      user: '',
+      jobs: '',
+    })
+
+    expect(hits).toEqual([])
   })
 })

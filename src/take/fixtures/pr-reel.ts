@@ -153,6 +153,7 @@ function rebased(stem: string, beat: FilmedBeat): FilmedBeat {
     log: join(stem, beat.log),
     camera: join(stem, beat.camera),
     still: join(stem, beat.still),
+    strings: join(stem, beat.strings),
   }
 }
 

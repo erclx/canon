@@ -16,6 +16,7 @@ Read at Step 3 of `ui-film`, before writing the first beat. `canon take --help` 
 - [The pointer](#the-pointer)
 - [The zoom](#the-zoom)
 - [Framing](#framing)
+- [A neutral root](#a-neutral-root)
 - [One source for on-camera content](#one-source-for-on-camera-content)
 - [The harness route](#the-harness-route)
 - [Sources](#sources)
@@ -132,6 +133,14 @@ A beat's view is part of what it shows, so set it before filming rather than let
 - Set `"scrollbars": true` on a beat whose change is a scrollbar, since every take hides them by default on both routes, and leave it off otherwise because the classic gutter takes 15 px of layout width
 
 Frameboard's launch film followed the board's own view in its first cut, which centered each frame as it landed and left a tall frame cut off below a short one.
+
+## A neutral root
+
+An app that renders file paths films them. Served from a checkout under the home folder, a project path in a header puts the home folder and the user name into the clip.
+
+- Serve the app from a copy outside the home folder whose path names no user, such as one under the system's temporary folder, before filming an app that shows a path
+- Read each beat's `strings.json` for what its page showed at the clip's open and close, and look at the still for anything a canvas drew
+- Expect `canon pr frames --reel` to refuse a reel whose strings hold the home folder, the user name, or the jobs folder, with no flag to skip it
 
 ## One source for on-camera content
 

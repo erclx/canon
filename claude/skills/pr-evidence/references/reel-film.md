@@ -48,6 +48,22 @@ A skip whose cause is a state the drive fixture lacks, such as `target-missing` 
 - Name the project's seed as where the state goes when the `[preview]` table declares a `seed` command, since a drive-only state laid there leaves the committed fixture alone
 - Read `canon pr drive-copy --help` for what the seed runs and when, rather than restating it on the comment
 
+## Film from a neutral root
+
+An app that renders a file path, such as a project folder in a header or a saved file's location, films that path into the reel. Served from a worktree under the home folder, the path carries the home folder and the user name onto a public pull request.
+
+- Expect the push to refuse such a reel as `reel-local-text`. Its `hits` name each beat and whether it showed the home folder, the user name, or the jobs folder, and never the text.
+- Treat the refusal as work the building session owes, the way a missing fixture state is. This procedure starts no server, so it cannot move the root.
+- Name the fix on the `--reel-skip` line and in the closing report, being a server run from a neutral root and a new push
+- A neutral root is a copy of the project outside the home folder whose path names no user, such as one under the system's temporary folder
+
+The scan is a second check and never the first.
+
+- It reads what each beat showed at its open and its close, so a path shown only mid-beat passes it
+- It reads open shadow roots and same-origin frames, so a path on a canvas, in a cross-origin frame, or in a closed shadow root passes it too
+- Look for a path or a user name on each still below too, since the stills are where each of those shows one
+- A `user-name` hit on a word the page shows outside any path needs an account whose name the app does not show, since a new root changes no such word
+
 ## Check each still
 
 Open each beat's `still.jpg`, the closing frame the record names in its `still` field, and confirm it shows the state the beat's box describes. This check replaces the operator's approval, so it runs on every reel.

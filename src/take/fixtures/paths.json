@@ -1,0 +1,8 @@
+{
+  "beats": [
+    {
+      "name": "swap the shown path",
+      "steps": [{ "kind": "click", "target": "#go" }]
+    }
+  ]
+}
