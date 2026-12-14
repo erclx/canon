@@ -27,10 +27,10 @@ An intake pass takes this launch only when its note will draw, which the control
 
 ## What differs from a planning launch
 
-- `<topic>` names the surface or the build, such as a logo or a release tag, since neither record has a task row to take a slug from
+- `<topic>` names the surface, the build, or the note's subject, such as a logo or a release tag, since none of the three records has a task row to take a slug from
 - `<ask>` is the decision the round settles, `<target>` the build the drive runs, and `<note>` the feedback the pass files, each stated as the operator put it
 - The name keeps the `planner-` prefix, since `orchestrator-handoff.md` and the skills that branch on a dispatched planner already read it, and the `design-` segment is what a reader tells it apart by
-- Never launch one cold. A drive asks the operator for missing config and closes only on their word, and both skills ask each pick through the question tool a cold launch denies.
+- Never launch one cold. `app-drive` and `design-pick` ask each pick through the question tool a cold launch denies, a drive closes only on the operator's word, and a drawn intake item waits on a look.
 - Record no task, since the launch names none. The session's close hands back what its record produced.
 
 ## Launch a judge beside it
