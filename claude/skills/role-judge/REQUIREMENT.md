@@ -19,6 +19,8 @@ A judge with no stated bounds also writes the decision line or redraws the frame
 - An app-mode finding is one numbered line verified on the rendered page, retracted by number when wrong and re-checked after a redeploy
 - The verdict file at the path the launch names is the only file written, app findings sitting in its second table
 
+A design round depicting product behavior is also read against the requirements record's goals, constraints, and non-goals, where the project keeps one. An arm showing a feature the record rules out is never the pick and is named in the verdict, with a pick among the rest still returned.
+
 ## Must not
 
 - Write a decision line, a board frame, an intake item, a plan, a board file, or a tracked file
