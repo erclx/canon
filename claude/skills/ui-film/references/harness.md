@@ -52,7 +52,7 @@ A harness runs the page and whatever acts on it in one script, so anything that 
 A clip shorter than its beat draws the cursor ahead of the page, since log and frames then run on two clocks. Record as the verb's screencast route does.
 
 - Record through `page.screencast.start` with an `onFrame` callback and write each frame to disk as it arrives, rather than trusting a recorded file's frame timing
-- Stamp each frame on arrival with `performance.now()`, less how long ago the browser presented it, being `Date.now()` minus the callback's `timestamp`
+- Stamp each frame with `performance.now()` on arrival, less its age, `Date.now()` minus the callback's `timestamp`, and never later than the arrival reading
 - Rebuild the clip after the stop at each frame's true duration, every 60 fps slot taking the newest frame stamped at or before it, so the clip runs as long as the beat
 - Read every mark and every log time as `performance.now()` minus the reading taken when recording started, never off `Date.now()` or a count of frames
 
@@ -133,7 +133,7 @@ The edit draws the cursor and aims the camera from the log alone, so a harness l
 
 ### Top-level fields
 
-`canon take check` and `canon take camera` refuse a log missing a field below as `unreadable-log`. It may also carry `clip`, `push: false`, and `hand: false`.
+`canon take check` and `canon take camera` refuse a log missing a field below as `unreadable-log`, but for `version`, which is never checked. `clip`, `push: false`, and `hand: false` are optional.
 
 | Field      | Holds                                                                                    |
 | ---------- | ---------------------------------------------------------------------------------------- |
