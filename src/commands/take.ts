@@ -1300,16 +1300,16 @@ async function runTake(
   }
 }
 
-/**
- * Frames a refusal on stderr and puts the record on stdout, so an operator
- * reading the terminal sees the reason rather than a command that appeared to
- * do nothing.
- */
 /** How a fallback's report line opens, a missing WebGL context having stalled no frame. */
 function fallbackLead(phase: string | undefined): string {
   return phase ? `after a stall in ${phase}` : 'with no frame stalled'
 }
 
+/**
+ * Frames a refusal on stderr and puts the record on stdout, so an operator
+ * reading the terminal sees the reason rather than a command that appeared to
+ * do nothing.
+ */
 function refuse(
   emitJson: boolean,
   subject: { readonly url: string } | { readonly window: string },
