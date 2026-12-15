@@ -18,16 +18,22 @@ Read `${CLAUDE_SKILL_DIR}/references/walk-file.md` before Step 1, for the step t
    - When it exists, read it and the log its `Questions kept at:` line points at, then open on the first step neither `done` nor `skipped`, writing nothing, since a fresh write erases every mark
    - Otherwise take the steps from the plan the session runs under, gathering every one its sections leave to the operator, or from the ask
    - Fetch the vendor's current page for each third-party console step through `search-craft` before writing it, recording the page and date on its `**Source:**` field
+   - Write each console step in the shape the reference fixes, with every value the session decides typed into its field table and each field no live screen confirmed marked
+   - Sort each step by who can run it. The session's share is a terminal step needing no secret value and no interactive login, state-changing ones included, and the rest is the operator's.
    - Write it at that path, which outlives the worktree and stays out of every records push, routed as `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states
    - Give the operator the file's path and the step count
    - Offer once to keep the questions they ask and your answers, at a path they name or in the file's own `## Questions` section when they name none
    - Write the pick, or `declined`, on the `Questions kept at:` line before going to Step 2
-   - Skip the offer on a resumed walk, whose line already holds the pick
+   - Offer once to run the session's share, naming those steps, and write the pick on the `Session steps:` line
+   - Skip both offers on a resumed walk, whose lines already hold the picks
 2. Walk one step per turn.
    - Set the step to `next` in the file, then say it in the shape the file holds it, with each command in its own fenced block
    - Wait for the operator's reply before the next step
+   - Run a `session` step yourself on its turn when the `Session steps:` line reads `yes`, then its read-only check, and say what ran and what the check read
+   - Hand a `session` step back when a permission refuses its command or it prompts for a credential, rewriting its `Where` to `terminal` and never typing the value or trying another route
    - Run the step's read-only check on the reply, and mark it `done` only when the check passes. Mark `done, by the operator's word` where the step has no check.
    - Re-read a console step's `**Source:**` page when the operator's screen differs, and rewrite the step and its read date from it before proposing a fix, the only time a resumed walk fetches again
+   - Ask for a screenshot only when the operator reports a mismatch or the source lists no fields for a form, then rewrite the step in the file from it before saying it again
    - Follow the step's `If it differs` path when the check fails or the operator reports something else, and mark it `blocked` with what it waits on when that path does not clear it
    - Go past a `blocked` step only to a later step that needs nothing it produces, and go to Step 3 when none is left
    - Mark a step `skipped` with its reason only on the operator's word
@@ -50,7 +56,7 @@ The file is the record, and the chat is only where it is read aloud.
 
 - Edit the file before saying a reordered, added, or changed step, so the chat never runs ahead of the record
 - Write into the file only what a later session needs to resume, never a secret value, per `walk-file.md`
-- Run nothing as a check that changes state. A check reads, and the operator acts.
+- Run nothing as a check that changes state. A check reads, and a change is a step the operator runs or handed over at Step 1.
 
 ### The question log
 
