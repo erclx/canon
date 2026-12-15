@@ -1,6 +1,11 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import type { ResolvedSession } from '@/sessions/resolve'
-import { locateTranscript, projectsDir } from '@/sessions/transcript'
+import {
+  entryMessage,
+  parseEntry,
+  readSessionTail,
+  type TranscriptTail,
+} from '@/sessions/tail'
+import { projectsDir } from '@/sessions/transcript'
 
 export interface StopReading {
   /**
@@ -14,49 +19,6 @@ export interface StopReading {
 
 const NOT_STOPPED: StopReading = { stopped: null, stopResets: null }
 const UNREADABLE: StopReading = { stopped: 'unknown', stopResets: null }
-
-/**
- * The largest measured distance from a final stop to the end of its file is
- * under 4 KiB, while a live transcript reaches hundreds of megabytes, so the
- * read stays positional and never loads the file.
- */
-const WINDOW_BYTES = 1024 * 1024
-
-function readTail(path: string): {
-  readonly text: string
-  readonly cut: boolean
-} {
-  const fd = openSync(path, 'r')
-  try {
-    const { size } = fstatSync(fd)
-    const length = Math.min(size, WINDOW_BYTES)
-    const start = size - length
-    const buffer = Buffer.alloc(length)
-    let filled = 0
-    while (filled < length) {
-      const read = readSync(fd, buffer, filled, length - filled, start + filled)
-      if (read === 0) break
-      filled += read
-    }
-    return {
-      text: buffer.subarray(0, filled).toString('utf8'),
-      cut: start > 0,
-    }
-  } finally {
-    closeSync(fd)
-  }
-}
-
-function parseEntry(line: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(line)
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null
-  } catch {
-    return null
-  }
-}
 
 function entryText(message: Record<string, unknown>): string {
   if (!Array.isArray(message.content)) return ''
@@ -81,10 +43,7 @@ function readEntries(text: string, cut: boolean): StopReading {
     const entry = parseEntry(lines[index] ?? '')
     if (entry === null || entry.isSidechain === true) continue
 
-    const message =
-      typeof entry.message === 'object' && entry.message !== null
-        ? (entry.message as Record<string, unknown>)
-        : {}
+    const message = entryMessage(entry)
     const synthetic = message.model === '<synthetic>'
     const generated = synthetic || entry.isApiErrorMessage === true
     const entryWords = generated ? entryText(message) : ''
@@ -112,26 +71,26 @@ function readEntries(text: string, cut: boolean): StopReading {
 }
 
 /**
- * Reads whether a usage limit stopped one roster row, from the tail of its
- * transcript. A `busy` row reads nothing, since a turn is running and a resume
- * may be in flight.
+ * Reads whether a usage limit stopped one roster row, from a tail the caller
+ * already read. A `busy` row reads nothing, since a turn is running and a
+ * resume may be in flight.
  */
+export function stopFromTail(
+  row: Pick<ResolvedSession, 'status'>,
+  tail: TranscriptTail | null,
+): StopReading {
+  if (row.status === 'busy') return NOT_STOPPED
+  if (tail === null) return UNREADABLE
+
+  return readEntries(tail.text, tail.cut)
+}
+
+/** Reads the same from the row's transcript, which a `busy` row never opens. */
 export function readStop(
   row: Pick<ResolvedSession, 'status' | 'sessionId'>,
   dir: string = projectsDir(),
 ): StopReading {
   if (row.status === 'busy') return NOT_STOPPED
-  if (row.sessionId === null) return UNREADABLE
 
-  const located = locateTranscript(row.sessionId, dir)
-  if (located === null) return UNREADABLE
-
-  let tail: ReturnType<typeof readTail>
-  try {
-    tail = readTail(located.transcript)
-  } catch {
-    return UNREADABLE
-  }
-
-  return readEntries(tail.text, tail.cut)
+  return stopFromTail(row, readSessionTail(row.sessionId, dir))
 }
