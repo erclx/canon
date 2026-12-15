@@ -20,4 +20,5 @@ Claude Code features and the adjacent Anthropic products, one page per subject A
 - [Claude Code sessions](sessions.md): Orientation and toolkit lessons for finding and messaging a peer session
 - [Claude Code skills](skills.md): Orientation and toolkit lessons for skills and plugins
 - [Claude Code subagents](subagents.md): Orientation and toolkit lessons for spawning a subagent from a skill
+- [Claude Code workflows](workflows.md): Orientation to dynamic workflows, with the opt-in, the save folders, the off switch, and the toolkit's position on them beside the subagent deny
 - [Claude Code and git worktrees](worktrees.md): Orientation and toolkit lessons for running parallel sessions in git worktrees
