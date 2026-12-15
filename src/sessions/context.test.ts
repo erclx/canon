@@ -153,6 +153,45 @@ describe('contextTokens over a whole transcript', () => {
   })
 })
 
+describe('contextTokens after a compaction', () => {
+  function boundary(compactMetadata: object): object {
+    return {
+      type: 'system',
+      subtype: 'compact_boundary',
+      isSidechain: false,
+      compactMetadata,
+    }
+  }
+
+  it('should read the tokens kept by a compaction no turn has followed', () => {
+    seed(lines(EARLIER, boundary({ preTokens: 2310, postTokens: 420 }), USER))
+
+    expect(read()).toBe(420)
+  })
+
+  it('should read the turn that follows a compaction', () => {
+    seed(lines(boundary({ preTokens: 900000, postTokens: 420 }), USER, EARLIER))
+
+    expect(read()).toBe(2310)
+  })
+
+  it('should read null when the boundary carries no kept count', () => {
+    seed(lines(EARLIER, boundary({ preTokens: 2310 })))
+
+    expect(read()).toBeNull()
+  })
+
+  it('should skip a boundary a subagent wrote', () => {
+    const sidechain = {
+      ...boundary({ preTokens: 2310, postTokens: 420 }),
+      isSidechain: true,
+    }
+    seed(lines(EARLIER, sidechain))
+
+    expect(read()).toBe(2310)
+  })
+})
+
 describe('contextTokens when the usage moved shape', () => {
   it.each([
     [

@@ -18,10 +18,18 @@ function usageTotal(usage: unknown): number | null {
   return total
 }
 
+function keptTokens(boundary: Record<string, unknown>): number | null {
+  const metadata = boundary.compactMetadata
+  if (typeof metadata !== 'object' || metadata === null) return null
+
+  const kept = (metadata as Record<string, unknown>).postTokens
+  return typeof kept === 'number' && Number.isFinite(kept) ? kept : null
+}
+
 /**
  * The tokens the session's last assistant turn held in context, being input
- * plus cache read plus cache creation. No contract describes the usage entry,
- * so a missing tail, entry, or key reads null and never zero.
+ * plus cache read plus cache creation, or what a later compaction kept. No
+ * contract describes either entry, so a missing one or key reads null.
  */
 export function contextTokens(tail: TranscriptTail | null): number | null {
   if (tail === null) return null
@@ -33,6 +41,8 @@ export function contextTokens(tail: TranscriptTail | null): number | null {
   for (let index = lines.length - 1; index >= first; index -= 1) {
     const entry = parseEntry(lines[index] ?? '')
     if (entry === null || entry.isSidechain === true) continue
+    // A compaction replaces the context and writes no assistant entry until the next turn.
+    if (entry.subtype === 'compact_boundary') return keptTokens(entry)
     if (entry.type !== 'assistant' || entry.isApiErrorMessage === true) continue
 
     const message = entryMessage(entry)
