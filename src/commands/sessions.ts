@@ -11,7 +11,9 @@ import {
   type SessionReport,
   selfOf,
 } from '@/sessions/resolve'
-import { readStop, type StopReading } from '@/sessions/stop'
+import { contextTokens } from '@/sessions/context'
+import { readStop, type StopReading, stopFromTail } from '@/sessions/stop'
+import { readSessionTail } from '@/sessions/tail'
 import { machineListenerReader } from '@/listeners/machine'
 import { type StopReport, stopListeners } from '@/listeners/stop'
 import {
@@ -66,7 +68,8 @@ interface ListCommandOptions {
   readonly stopped?: boolean
 }
 
-type ListedSession = ResolvedSession & StopReading
+type ListedSession = ResolvedSession &
+  StopReading & { readonly contextTokens: number | null }
 
 const REASONS: Record<string, string> = {
   'not-a-repository': 'working outside any git repository',
@@ -207,7 +210,15 @@ export function register(program: Command): void {
         '"stopped" is "unknown" when the transcript could not be read or a',
         'limit-worded entry has another shape, so the row may be stopped, and',
         'null otherwise. A "busy" row reads',
-        'null without opening its transcript, since a turn is running.',
+        'null, since a turn is running.',
+        '',
+        'Each row also carries "contextTokens", the tokens its last assistant',
+        'turn held in context, read from the same tail. It sums the input,',
+        'cache read, and cache creation counts of the last entry a model wrote,',
+        'passing over a subagent entry, a synthetic one, and an API error. It',
+        'is null when the transcript could not be read, holds no such entry in',
+        'its last 1 MiB, or the entry lacks one of the three counts, and a',
+        '"busy" row carries a count too. The framed listing does not print it.',
         '',
         '--stopped keeps the "usage-limit" rows after --branch and --self apply.',
         'It drops "unknown" rows, and "stopsUnread" counts them before it does,',
@@ -890,10 +901,14 @@ async function runList(opts: ListCommandOptions): Promise<number> {
     ? await checkClaim(opts.branch, { cwd: at, resolve: async () => claimed })
     : null
 
-  const read: readonly ListedSession[] = shown.map((session) => ({
-    ...session,
-    ...readStop(session),
-  }))
+  const read: readonly ListedSession[] = shown.map((session) => {
+    const tail = readSessionTail(session.sessionId)
+    return {
+      ...session,
+      ...stopFromTail(session, tail),
+      contextTokens: contextTokens(tail),
+    }
+  })
   const stopsUnread = read.filter(
     (session) => session.stopped === 'unknown',
   ).length

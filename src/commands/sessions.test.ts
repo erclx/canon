@@ -373,7 +373,12 @@ describe('canon sessions list and usage-limit stops', () => {
   const STOP_ID = 'id-stopped'
   const OTHER_ID = 'id-other'
 
-  function seedRow(pid: number, sessionId: string, name: string): void {
+  function seedRow(
+    pid: number,
+    sessionId: string,
+    name: string,
+    status = 'idle',
+  ): void {
     const registry = join(CONFIG, 'sessions')
     mkdirSync(registry, { recursive: true })
     writeFileSync(
@@ -384,7 +389,7 @@ describe('canon sessions list and usage-limit stops', () => {
         cwd: REPO,
         name,
         kind: 'interactive',
-        status: 'idle',
+        status,
         startedAt: 1,
       }),
     )
@@ -442,6 +447,61 @@ describe('canon sessions list and usage-limit stops', () => {
         }),
       ]),
     )
+  })
+
+  const TURN = {
+    type: 'assistant',
+    isSidechain: false,
+    message: {
+      model: 'claude-fable-5-2',
+      content: [{ type: 'text', text: 'Done.' }],
+      usage: {
+        input_tokens: 7,
+        cache_read_input_tokens: 180000,
+        cache_creation_input_tokens: 4200,
+        output_tokens: 900,
+      },
+    },
+  }
+
+  it('should add the context reading to every row beside the stop fields', async () => {
+    seedRow(process.pid, STOP_ID, 'read-row')
+    seedRow(process.ppid, OTHER_ID, 'unread-row')
+    seedTranscript(STOP_ID, TURN)
+
+    const record = JSON.parse((await runSessions(['list', '--json'])).stdout)
+
+    expect(record.sessions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'read-row',
+          contextTokens: 184207,
+          stopped: null,
+          stopResets: null,
+        }),
+        expect.objectContaining({
+          name: 'unread-row',
+          contextTokens: null,
+          stopped: 'unknown',
+        }),
+      ]),
+    )
+  })
+
+  it('should read the context of a busy row, whose stop is never read', async () => {
+    seedRow(process.pid, STOP_ID, 'busy-row', 'busy')
+    seedTranscript(STOP_ID, TURN)
+
+    const record = JSON.parse((await runSessions(['list', '--json'])).stdout)
+
+    expect(record.sessions).toEqual([
+      expect.objectContaining({
+        name: 'busy-row',
+        status: 'busy',
+        contextTokens: 184207,
+        stopped: null,
+      }),
+    ])
   })
 
   it('should keep only the usage-limit rows under --stopped and count the unread', async () => {
