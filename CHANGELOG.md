@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.155.0](https://github.com/erclx/canon/compare/v5.154.0...v5.155.0) (2026-12-15)
+
+
+### Features
+
+* **role-orchestrator:** add the wave pair runbook ([#3824](https://github.com/erclx/canon/issues/3824)) ([e767437](https://github.com/erclx/canon/commit/e767437083f9b21599c43eb87cb00c9408b01437))
+* **sessions:** report each roster row's context tokens ([#3823](https://github.com/erclx/canon/issues/3823)) ([20c50ba](https://github.com/erclx/canon/commit/20c50ba1bde97be72267e545d3641f01b72a5338))
+* **walk:** give a console step a field table and a session share ([#3822](https://github.com/erclx/canon/issues/3822)) ([76e894f](https://github.com/erclx/canon/commit/76e894fe98c71ec520b3f55944ff3720630be5ec))
+* **workflow:** add a skill for writing and saving a reusable workflow ([#3820](https://github.com/erclx/canon/issues/3820)) ([810da00](https://github.com/erclx/canon/commit/810da00a58b13d701a1c05e25111c623a0768391))
+
+
+### Bug Fixes
+
+* **upgrade:** retry an install npm has not served yet ([#3825](https://github.com/erclx/canon/issues/3825)) ([77a2066](https://github.com/erclx/canon/commit/77a20664d68fe1c34911271e6dc38dfd4d9ea3da))
+
 ## [5.154.0](https://github.com/erclx/canon/compare/v5.153.0...v5.154.0) (2026-12-14)
 
 
