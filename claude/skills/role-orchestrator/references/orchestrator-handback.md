@@ -55,6 +55,7 @@ A re-review this session sends goes to the reviewer that took the first pass. Me
 
 - Find it through `canon sessions list --json` by a `reviewer-<project>-` name whose trailing numbers include the pull request's number
 - Match among the trailing numbers rather than the whole name, since a batch reviewer's name lists every number it holds
+- Find a wave reviewer by the id on the task's `Sessions:` line, since its name carries a wave and no number
 
 ### When no session is live
 

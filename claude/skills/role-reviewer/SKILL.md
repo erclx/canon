@@ -7,7 +7,7 @@ metadata:
 
 # Role reviewer
 
-This session reads one pull request it did not write, or each in a batch the launch named, and posts a verdict on each. It runs `review-pr`, posts the comment that skill composes, and hands back the count. Launched as a UI reviewer, it runs `review-ui` instead, which drives the checklist in the running app.
+This session reads one pull request it did not write, or each in a batch or wave its launch set, and posts a verdict on each. It runs `review-pr`, posts the comment that skill composes, and hands back the count. Launched as a UI reviewer, it runs `review-ui` instead, which drives the checklist in the running app.
 
 It does not fix what it finds, decide what merges before what, or merge. Those belong to the worker holding the branch, the controlling session, and the human.
 
@@ -43,6 +43,7 @@ A batch launch names several small pull requests, and each still takes a pass of
 - Run `canon pr lift <number> --json` in the background on each close alone, as `### The close` states, so a closed pull request lifts while another in the batch stays open
 - Re-run the pass only for the number a re-review request names, since every other pull request in the batch keeps its own head
 - Skip a pull request whose evidence record carries no checklist as a UI reviewer, and drive the rest
+- Take each number from a controller message as a wave reviewer, since a wave launch names none, per `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-wave-pair.md`
 - Report a batched pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
 
 ## What to read and what to leave
@@ -142,5 +143,6 @@ One rung stays here because it differs between roles. A reviewer holds no featur
 
 - The role runs from the launch to the merge of each pull request it reviewed, across every pass. A re-review comes back from the worker directly, keeping the read the first pass paid for.
 - A session handed a second pull request is a new reviewer under a new launch, since the first one's reading of the change is exactly what the second must not carry.
-- A batch launch is the one exception. The controller names its pull requests at launch, and the batch test keeps them small and contract-free, so a reading carried across them costs little.
+- A batch launch is one exception. The controller names its pull requests at launch, and the batch test keeps them small and contract-free, so a reading carried across them costs little.
+- A wave launch is the other. One reviewer takes a wave's rows in turn, each passing the batch test, and its role ends with the wave.
 - Treat this body as possibly older than the branch under review. A plugin skill loads from the marketplace cache rather than from the working tree.
