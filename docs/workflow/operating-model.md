@@ -13,9 +13,9 @@ One warm session holds the cross-feature call and reviews. Cold worker sessions 
 | Role         | Session                                    | Owns                                                                                     | Does not                                                 |
 | ------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Orchestrator | One warm, long-lived session               | The cross-feature call, review dispatch, merge order                                     | Review in place, edit, merge without the operator's word |
-| Reviewer     | One cold session per PR or small batch     | Each PR's read through `review-pr`, the lift on close                                    | Fix findings, ready by hand, merge                       |
+| Reviewer     | One cold session per PR, batch, or wave    | Each PR's read through `review-pr`, the lift on close                                    | Fix findings, ready by hand, merge                       |
 | Planner      | One session per row or batch, warm or cold | Measure each row against the tree, write one plan per row, run a drive or a sketch round | Enter a worktree, write the board, land a design pick    |
-| Worker       | One cold worktree session per feature      | Implement, self-check, open PR, answer the reviewer                                      | Write the shared board, merge                            |
+| Worker       | One cold worktree session per row or wave  | Implement, self-check, open PR, answer the reviewer                                      | Write the shared board, merge                            |
 
 Each role keeps to its own writes, and five rules cover how the roles meet.
 
@@ -33,6 +33,7 @@ Each role keeps to its own writes, and five rules cover how the roles meet.
 4. The orchestrator reads `canon pr evidence --check` and sends a painted PR with no evidence comment back to its worker. The code reviewer waives an uncaptured path or files a finding on it.
 5. Dispatch a reviewer under `role-reviewer` for every PR but a release one, or one pair per batch of small contract-free PRs. It posts `review-pr` findings, and `review-ui` drives any non-taste box.
    - A PR an `OVERLAP` line names takes its UI pass and reel once it is next to merge
+   - On the operator's word, one worker builds a wave's small rows in turn and one reviewer takes each PR as it opens
 6. The reviewer tells the session holding the branch to run `review-address`, found with `canon sessions list --branch`, once a pass posts a finding at any severity.
 7. The worker addresses the findings, rebases onto `origin/main` if a sibling touched its files, and pushes. It asks each reviewer `canon pr review-state` reads behind the head to re-review, ahead of CI.
 8. A pass posts `## Review` while anything is open and `## Review closed` when nothing is. The reviewer then runs `canon pr lift`.

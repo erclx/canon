@@ -72,7 +72,7 @@ Owns the reclaim reading behind `canon worktrees list` and `reclaim`, over workt
 
 ### `claude/skills/role-orchestrator/references/`
 
-Holds the runbooks for moments the model cannot detect, shipped inside the skill so they resolve in a project running no install.
+Holds the runbooks for moments the model cannot detect, shipped inside the skill so they resolve in a project running no install. `orchestrator-wave-pair.md` runs a wave's rows through one worker and one reviewer on the operator's word, and a wave reviewer is found by the task's `Sessions:` line, since its name carries no pull request number.
 
 - `orchestrator-dispatch.md` launches a `## Up next` row through `claude --bg` after checking its branch, plan answers, claim, and conflicts, then promotes it to `## In flight`
 - A row holds behind a track in flight only on a dependency, a changed contract, a relocation, a sweep, or a stated reason, and a shared file is no hold

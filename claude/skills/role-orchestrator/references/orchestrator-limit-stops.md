@@ -42,6 +42,11 @@ Fill `<record>` by the row's role, read off its name. A row with a task and a fe
 | Planner  | Its task                                                                           |
 | No task  | Its branch, and list the row to the operator                                       |
 
+A session named for a wave holds several rows, so its record is the one in hand.
+
+- A wave worker takes the plan of the row under `## In flight`, since its id sits on every row it has built
+- A wave reviewer takes the pull request it was last handed, through the same `review-state` read, since its name carries no number
+
 Send each row the message once through `canon:session-relay`, then run the roster read again.
 
 Never send a row the message twice in one pass. A row still reading stopped on the second read either has not drained the message or stopped again, and a new stop can carry the same reset text as the one before. Report it with its reset to the operator and hold the rest of the wave.
