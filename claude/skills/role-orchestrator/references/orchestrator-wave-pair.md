@@ -48,7 +48,7 @@ Run the checks in `orchestrator-dispatch.md` on the first row before either laun
 The brief names no pull request, since none is open yet.
 
 ```bash
-claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-wave<n>" "Run /canon:role-reviewer. You are the wave reviewer for wave <n>. Wait for the controller to message you each pull request as it opens, with its number and the sessionId of the worker holding its branch, then run /canon:review-pr on that number. Review each pull request as a fresh change, and carry no reading of one into the next. Your controller is the session whose sessionId is <dispatcher-id>. Resolve each addressee's current name from its id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When a pass posts under ## Review, message the worker to run review-address, carrying your own sessionId and the number, and send it to the controller instead when the worker does not resolve. When a pass posts ## Review closed, run canon pr lift <that number> --json with run_in_background and, on its wake, message the controller with the number, the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open or missing. Message the controller again if you stop on a question."
+claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-wave<n>" "Run /canon:role-reviewer. You are the wave reviewer for wave <n>. Wait for the controller to message you each pull request as it opens, with its number and the sessionId of the worker holding its branch, then run /canon:review-pr on that number. Report a pull request touching a contract another track consumes to the controller and leave it unreviewed. Review each pull request as a fresh change, and carry no reading of one into the next. Your controller is the session whose sessionId is <dispatcher-id>. Resolve each addressee's current name from its id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When a pass posts under ## Review, message the worker to run review-address, carrying your own sessionId and the number, and send it to the controller instead when the worker does not resolve. When a pass posts ## Review closed, run canon pr lift <that number> --json with run_in_background and, on its wake, message the controller with the number, the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open or missing. Message the controller again if you stop on a question."
 ```
 
 ### The worker's launch
@@ -85,7 +85,7 @@ A pull request with a drivable box still takes its own UI reviewer per `## The U
 
 ## The merge
 
-The operator grants each merge. Merge with `canon pr merge <number>` once this read returns `already-ready`, which means the draft mark is lifted and every gate is clear at the head:
+The operator grants each merge. Gate it as `### Gate the line on CI at the tip` in `orchestrator-output.md` states, then merge with `canon pr merge <number>` once this read returns `already-ready` and names nothing under `running`:
 
 ```bash
 canon pr lift <number> --check --json
@@ -93,7 +93,8 @@ canon pr lift <number> --check --json
 
 - Never decide from `gh pr checks`, which reads neither the reviews nor the evidence
 - A `clear` reason is a draft whose lift has not run, so wait for the reviewer's close message
-- A commit pushed after a close leaves the pull request marked ready. Wait for the reviewer's close at that new head too, since the reviewer may still be reading when the checks pass.
+- An `already-ready` reason proves the reviewer's close covers the head or carried to it, so a carried rebase owes no new close
+- A `review-behind` reason is a push the close does not cover, so wait for the reviewer's close at the new head
 
 Then send the worker the merge message. On the last row, say the wave has no row left instead of naming one.
 
@@ -105,9 +106,9 @@ Run the checks in `orchestrator-dispatch.md` on the next row before sending, sin
 
 ## A failed job the branch fixes
 
-A job outside the required set holds no merge, with one exception. When that job failed on an earlier head and the branch exists to fix it, wait for it to pass at the current head. Merging sooner ships a fix nobody saw work.
+An advisory failure does not hold a merge, with one exception. When a job outside the required set failed on an earlier head and the branch exists to fix it, merge only once that job passes at the current head. Merging sooner ships a fix nobody saw work.
 
-Read the job's name in the `running` or `advisory` list of the same `--check` record. This reaches no other optional job, so the rule in `orchestrator-merge-order.md` that an informational suite never holds a merge still stands.
+Read the job's name in the same `--check` record. Under `running` it has not settled, and under `advisory` it failed again, so the fix goes back to the worker. `orchestrator-merge-order.md` names the same exception beside its rule on informational suites.
 
 ## The board
 
@@ -123,7 +124,7 @@ Both ids go on every row's task. The reviewer's name carries no pull request num
 
 ## A row that leaves
 
-A row found failing the test after launch leaves the wave's review and stays in its build.
+A row found failing the test after launch leaves the wave's review and stays in its build. The wave reviewer usually finds it, since it reads the diff and reports a pull request touching a contract another track consumes rather than reviewing it.
 
 - Launch a cold reviewer for its pull request from `orchestrator-reviewer-launch.md`
 - Tell the wave reviewer to leave that number, and send the worker the cold reviewer's `sessionId` for that row alone

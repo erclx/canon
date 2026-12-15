@@ -43,7 +43,7 @@ A batch launch names several small pull requests, and each still takes a pass of
 - Run `canon pr lift <number> --json` in the background on each close alone, as `### The close` states, so a closed pull request lifts while another in the batch stays open
 - Re-run the pass only for the number a re-review request names, since every other pull request in the batch keeps its own head
 - Skip a pull request whose evidence record carries no checklist as a UI reviewer, and drive the rest
-- Report a batched pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
+- Report a batch or wave pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
 
 ## What to read and what to leave
 

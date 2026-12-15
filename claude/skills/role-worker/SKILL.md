@@ -164,7 +164,7 @@ Never concede on the name alone or proceed as if the sets never collided. A work
 
 ## Lifetime
 
-- The role runs from worktree entry to its branch's merge, and a second row follows only on a wave launch listing it, per `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-wave-pair.md`
+- The role runs from worktree entry to its branch's merge, and takes a second row only off a wave's latest row list, per `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-wave-pair.md`
 - A fan-in member's role ends at its push, since the integrator merges the branch and fixes on its own branch whatever the merge surfaces
 - A talk session outlives the merge and ends when the operator says the conversation is over
 - Treat this body as possibly older than the branch under it. A plugin skill loads from the marketplace cache, so a session changing its own skills may hold the copy from before the last update.
