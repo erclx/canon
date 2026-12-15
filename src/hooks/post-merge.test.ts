@@ -1,5 +1,5 @@
 import { execaSync } from 'execa'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import {
   type StepResult,
   pullRequestNumbers,
   readMergedSubjects,
+  runCanon,
   runPostMerge,
 } from '@/hooks/post-merge'
 
@@ -632,6 +633,65 @@ describe('runPostMerge upgrade lines', () => {
     await h.go()
 
     expect(h.output()).toBe('')
+  })
+})
+
+describe('runPostMerge upgrade retries', () => {
+  it('should print a retry line as the child writes it and drop what the manager wrote', async () => {
+    let output = ''
+
+    await runPostMerge({
+      root: ROOT,
+      cwd: CWD,
+      subjects: [],
+      env: { CANON_SKIP_RECLAIM: '1', CANON_SKIP_PLUGIN_UPDATE: '1' },
+      run: async (call) => {
+        call.onStderrLine?.('error: 404 Not Found')
+        call.onStderrLine?.(
+          '! Install try 1 of 4 exited 1. npm may not serve the release yet, so trying again in 15 seconds.',
+        )
+        return { stdout: '', exitCode: 1 }
+      },
+      write: (text) => {
+        output += text
+      },
+    })
+
+    expect(output).toBe(
+      '⬆️  Install try 1 of 4 exited 1. npm may not serve the release yet, so trying again in 15 seconds.\n',
+    )
+  })
+})
+
+describe('runCanon', () => {
+  let bin: string
+
+  beforeEach(() => {
+    bin = mkdtempSync(join(tmpdir(), 'canon-run-'))
+    writeFileSync(
+      join(bin, 'canon'),
+      "#!/bin/sh\necho one >&2\necho two >&2\necho '{}'\nexit 3\n",
+    )
+    chmodSync(join(bin, 'canon'), 0o755)
+  })
+
+  afterEach(() => {
+    rmSync(bin, { recursive: true, force: true })
+  })
+
+  it('should hand over each stderr line beside the stdout and the exit', async () => {
+    vi.stubEnv('PATH', `${bin}:/usr/bin:/bin`)
+    const lines: string[] = []
+
+    const result = await runCanon({
+      args: ['upgrade'],
+      cwd: bin,
+      env: { PATH: `${bin}:/usr/bin:/bin` },
+      onStderrLine: (line) => lines.push(line),
+    })
+
+    expect(result).toEqual({ stdout: '{}', exitCode: 3 })
+    expect(lines).toEqual(['one', 'two'])
   })
 })
 

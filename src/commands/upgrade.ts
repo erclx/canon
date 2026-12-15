@@ -12,6 +12,7 @@ import {
   select,
 } from '@/cli/ui'
 import { compareVersions, parseVersion } from '@/version/compare'
+import { installWithRetry, type InstallResult } from '@/version/install-retry'
 import { readInstalled, UNKNOWN_LABEL } from '@/version/installed'
 import { detectManager, installCommand, type Manager } from '@/version/manager'
 import {
@@ -20,9 +21,6 @@ import {
   readSkew,
   type SkewReport,
 } from '@/version/skew'
-
-/** The waits between tries, since npm can list a release about a minute before its tarball answers. */
-const RETRY_WAITS_MS = [15_000, 30_000, 45_000]
 
 interface UpgradeOptions {
   readonly json?: boolean
@@ -204,6 +202,7 @@ async function applyUpgrade(
       return exitCode
     },
     wait: (ms) => sleep(ms),
+    notify: logWarn,
   })
 
   if (result.exitCode !== 0) {
@@ -244,39 +243,6 @@ async function applyUpgrade(
       .join(' '),
   })
   return 0
-}
-
-interface InstallResult {
-  /** Undefined when the manager never ran or a signal ended it. */
-  readonly exitCode: number | undefined
-  readonly tries: number
-}
-
-/**
- * Runs the install until it exits zero or the waits run out. The manager's output goes to the
- * terminal unread, so any failed exit retries, and only a version the registry listed can be
- * one it has yet to serve.
- */
-export async function installWithRetry(install: {
-  readonly isListed: boolean
-  readonly run: () => Promise<number | undefined>
-  readonly wait: (ms: number) => Promise<void>
-}): Promise<InstallResult> {
-  const waits = install.isListed ? RETRY_WAITS_MS : []
-  let exitCode = await install.run()
-  let tries = 1
-
-  for (const ms of waits) {
-    if (exitCode === 0) break
-    logWarn(
-      `Try ${tries} of ${waits.length + 1} exited ${exitCode}. npm may not serve the release yet, so trying again in ${ms / 1000} seconds.`,
-    )
-    await install.wait(ms)
-    exitCode = await install.run()
-    tries += 1
-  }
-
-  return { exitCode, tries }
 }
 
 /** A hook reads this line by pattern, so the try count follows the versions rather than leading. */

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   installFailure,
-  installWithRetry,
   pendingNote,
   readbackShortfall,
   singleLine,
@@ -89,57 +88,6 @@ describe('readbackShortfall', () => {
 
   it('should pass an unparseable readback rather than guess at it', () => {
     expect(readbackShortfall('5.146.0', '5.147.0', 'unknown')).toBeUndefined()
-  })
-})
-
-/** Answers each try with the next exit code, and counts the tries and waits it saw. */
-function scriptedInstall(exitCodes: readonly number[]) {
-  const seen = { tries: 0, waits: [] as number[] }
-  return {
-    seen,
-    run: () => Promise.resolve(exitCodes[seen.tries++]),
-    wait: (ms: number) => {
-      seen.waits.push(ms)
-      return Promise.resolve()
-    },
-  }
-}
-
-describe('installWithRetry', () => {
-  it('should succeed after one wait when the second try exits zero', async () => {
-    const { run, wait, seen } = scriptedInstall([1, 0])
-
-    const result = await installWithRetry({ isListed: true, run, wait })
-
-    expect(result).toEqual({ exitCode: 0, tries: 2 })
-    expect(seen.waits).toEqual([15_000])
-  })
-
-  it('should stop after four tries and ninety seconds of waits when every try fails', async () => {
-    const { run, wait, seen } = scriptedInstall([1, 1, 1, 7, 0])
-
-    const result = await installWithRetry({ isListed: true, run, wait })
-
-    expect(result).toEqual({ exitCode: 7, tries: 4 })
-    expect(seen.waits).toEqual([15_000, 30_000, 45_000])
-  })
-
-  it('should make one try and no wait when the registry listed no target', async () => {
-    const { run, wait, seen } = scriptedInstall([1, 0])
-
-    const result = await installWithRetry({ isListed: false, run, wait })
-
-    expect(result).toEqual({ exitCode: 1, tries: 1 })
-    expect(seen.waits).toEqual([])
-  })
-
-  it('should make no wait when the first try exits zero', async () => {
-    const { run, wait, seen } = scriptedInstall([0, 1])
-
-    const result = await installWithRetry({ isListed: true, run, wait })
-
-    expect(result).toEqual({ exitCode: 0, tries: 1 })
-    expect(seen.waits).toEqual([])
   })
 })
 

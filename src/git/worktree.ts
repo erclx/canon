@@ -2,6 +2,7 @@ import { $ } from 'bun'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { gitEnv } from '@/git/env'
+import { RETRY_WINDOW_MS } from '@/version/install-retry'
 
 /**
  * Resolves the root of the checkout the caller is standing in, the linked
@@ -139,7 +140,8 @@ export type MainPull =
       readonly reason: 'dirty-tree' | 'diverged' | 'pull-failed'
     }
 
-const PULL_TIMEOUT_MS = 120_000
+/** The merge fires `post-merge`, whose CLI upgrade can wait out the whole install retry window. */
+const PULL_TIMEOUT_MS = 120_000 + RETRY_WINDOW_MS
 
 async function gitRead(
   cwd: string,
