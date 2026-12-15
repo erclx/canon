@@ -35,7 +35,7 @@ Runs `🛡️ Static Checks` and `🐧 Linux Unit Tests` on Linux and `🍎 macO
 
 One check over a matrix that runs each group of `*.e2e.test.ts` suites on its own runner, skipped whole by a Markdown-only pull request. `scripts/ci/e2e-scope.ts` limits a pull request to the suites its imports reach, and a trigger file, a failed read, or a push runs all.
 
-- FFmpeg comes from apt with `Acquire::Retries=3` and a 5-minute step bound, since the runner image lists none, once `prefer-archive-mirror.sh` has run
+- FFmpeg comes from apt through `scripts/ci/apt-install.sh`, since the runner image lists none
 - `bunx playwright install chromium` lands the engine's browsers, and `canon browser install-browser chromium` the agent CLI's own revision, which the swipe suite launches
 - The browser cache keys on `bun.lock` and `src/browser/agent-cli.ts` under its own prefix, since a hit on the capture job's cache would skip the agent CLI install
 - `scripts/ci/check-browsers.sh` and `scripts/ci/check-e2e-tools.sh` run first, so a missing revision or `libwebp_anim` encoder, or a Chromium that cannot launch, reddens the job
@@ -93,15 +93,30 @@ Runs weekly and on dispatch, one matrix job per scaffoldable stack through `cano
 - `src/gate/workflow-timeouts.test.ts` fails a direct `install-deps` or `--with-deps` call and an unbounded script step, in `.github/workflows/` and every `tooling/*/configs/.github/workflows/`
 - The same file fails a shipped workflow that calls this script, since the seeded web workflows lean on the hosted image
 
+### `scripts/ci/apt-install.sh`
+
+Both Install Shell Tools steps and Install FFmpeg in `verify.yml` install through this script, since a slow mirror or an empty sources file failed them before any test ran. If a slow mirror fails one again, move FFmpeg to a pinned static build rather than patching apt a fourth time.
+
+- It rewrites an empty `/etc/apt/sources.list.d/ubuntu.sources` over the runner's mirror list
+- Some AWS runners boot with that file at 0 bytes, per `actions/runner-images#15501`, and a retry alone then fails the same way
+- It bounds the refresh and the install together at 90 seconds, and retries once with `--drop-first`, which leaves the Azure mirror for `archive.ubuntu.com`
+- `timeout` runs under `sudo`, since a signal from the runner user never reaches root's `apt-get`
+- The final `::error::` line names the mirror and lands before the 5-minute step bound
+
+### `src/gate/workflow-timeouts.test.ts`
+
+Holds how a workflow step reaches apt, in canon's root and every stack's.
+
+- It fails a canon step that runs `apt-get install` itself, or that calls `apt-install.sh` with no step bound
+- It fails a step in either root that installs before refreshing, or masks the refresh with `||`, since the image bakes its index and a superseded package leaves the mirrors
+
 ### `scripts/ci/prefer-archive-mirror.sh`
 
 An AWS-hosted runner lists `ec2.archive.ubuntu.com` first in `/etc/apt/apt-mirrors.txt`, and that mirror can degrade to a trickle that times an install out. Azure runners list `azure.archive.ubuntu.com` first and are left alone.
 
 - The script deletes the ec2 line, or with `--drop-first` every line above `archive.ubuntu.com`, and always exits 0
 - A list with no such line, only that line, or no file is left unchanged, so the list is never emptied
-- `src/gate/workflow-timeouts.test.ts` fails a step in `.github/workflows/` running `apt-get install` without it, and shipped workflows are out of reach
-- Each such step then runs `apt-get update` before the install, since the image bakes its index and a superseded package leaves the mirrors
-- The same test fails a step in either root that installs before refreshing, or masks the refresh with `||`
+- `apt-install.sh` and `install-playwright-deps.sh` both call it, and no workflow step does
 
 ### `release-please-config.json`
 

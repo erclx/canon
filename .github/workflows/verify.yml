@@ -48,10 +48,7 @@ jobs:
 
       - name: Install Shell Tools
         timeout-minutes: 5
-        run: |
-          bash scripts/ci/prefer-archive-mirror.sh
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y shfmt shellcheck
+        run: scripts/ci/apt-install.sh shfmt shellcheck
 
       - name: Install Plugin CLI
         # Pinned deliberately. Reason and revisit test in canon/context/development/ci.md
@@ -89,10 +86,7 @@ jobs:
 
       - name: Install Shell Tools
         timeout-minutes: 5
-        run: |
-          bash scripts/ci/prefer-archive-mirror.sh
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y shfmt shellcheck
+        run: scripts/ci/apt-install.sh shfmt shellcheck
 
       - name: Install Plugin CLI
         # Pinned with the static job's copy. Reason in canon/context/development/ci.md
@@ -229,15 +223,12 @@ jobs:
         if: steps.group.outputs.run != 'false'
         run: bun install --frozen-lockfile
 
-      # The runner image lists no FFmpeg. A stalled mirror connection hangs
-      # rather than fails, so the step bound turns a hang into a red step.
+      # The runner image lists no FFmpeg. The script bounds each attempt, so the
+      # step bound only catches a hang outside them.
       - name: Install FFmpeg
         if: steps.group.outputs.run != 'false'
         timeout-minutes: 5
-        run: |
-          bash scripts/ci/prefer-archive-mirror.sh
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 ffmpeg
+        run: scripts/ci/apt-install.sh ffmpeg
 
       # Its own key, since the capture job's cache holds no agent CLI revision
       # and a hit on it would skip the install below

@@ -24,7 +24,7 @@ const TOOLING_DIR = join(REPO_ROOT, 'tooling')
 // the basename is what names both
 const INSTALL_SCRIPT = 'install-playwright-deps.sh'
 
-const MIRROR_SCRIPT = 'prefer-archive-mirror.sh'
+const APT_SCRIPT = 'scripts/ci/apt-install.sh'
 
 // A stack's workflows reach every target that installs it, so the gate reads
 // them beside canon's own
@@ -115,15 +115,26 @@ describe('every workflow', () => {
     expect(calls).toEqual([])
   })
 
-  // An AWS-hosted runner lists a degraded ec2 mirror first, and a step reaching apt without the script waits on it. Shipped workflows lean on the hosted image and stay out.
-  it('should call the mirror script in every canon step that runs apt-get install', () => {
-    const bare = allSteps()
+  // A direct call meets a slow mirror with no retry and an empty sources file with no repair. Shipped workflows have no such script to call and stay out.
+  it('should install apt packages in canon only through the apt script', () => {
+    const direct = allSteps()
       .filter(({ file }) => file.startsWith('.github/'))
       .filter(({ step }) => /apt-get install/.test(step.run ?? ''))
-      .filter(({ step }) => !step.run?.includes(MIRROR_SCRIPT))
       .map(({ file, step }) => `${file}: ${step.name}`)
 
-    expect(bare).toEqual([])
+    expect(direct).toEqual([])
+  })
+
+  it('should bound every apt script step with a timeout', () => {
+    const steps = allSteps().filter(({ step }) =>
+      step.run?.includes(APT_SCRIPT),
+    )
+    const unbounded = steps
+      .filter(({ step }) => typeof step['timeout-minutes'] !== 'number')
+      .map(({ file, step }) => `${file}: ${step.name}`)
+
+    expect(steps).toHaveLength(3)
+    expect(unbounded).toEqual([])
   })
 
   // The runner image bakes its package index, and a package superseded since leaves the mirrors, so an install on it fails 404.
