@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { Command } from 'commander'
 import { execa } from 'execa'
 import { findCheckoutMismatch, PROJECT_ROOT } from '@/roots/project'
@@ -11,6 +12,7 @@ import {
   select,
 } from '@/cli/ui'
 import { compareVersions, parseVersion } from '@/version/compare'
+import { installWithRetry, type InstallResult } from '@/version/install-retry'
 import { readInstalled, UNKNOWN_LABEL } from '@/version/installed'
 import { detectManager, installCommand, type Manager } from '@/version/manager'
 import {
@@ -58,6 +60,10 @@ export function register(program: Command): void {
         'Exit codes:',
         '  0  the binary is current, the reinstall completed, or it was cancelled',
         '  1  refused or the reinstall failed, with the reason on stderr',
+        '',
+        'A failed reinstall of a version the registry lists is tried up to 4 times',
+        'over about 90 seconds, since npm can list a release before it serves it.',
+        'Each retry is reported on stderr.',
         '',
         'The package manager is read off the install path rather than guessed',
         'from PATH, and named before anything runs. A source checkout matches no',
@@ -184,19 +190,31 @@ async function applyUpgrade(
   logStep('Upgrading')
   const [bin, ...args] = command
   // The manager's progress goes to stderr, since stdout would precede and break the JSON record.
-  const result = await execa(bin, args, {
-    reject: false,
-    stdin: 'inherit',
-    stdout: process.stderr,
-    stderr: 'inherit',
+  const result = await installWithRetry({
+    isListed: latestOf(skew) !== undefined,
+    run: async () => {
+      const { exitCode } = await execa(bin, args, {
+        reject: false,
+        stdin: 'inherit',
+        stdout: process.stderr,
+        stderr: 'inherit',
+      })
+      return exitCode
+    },
+    wait: (ms) => sleep(ms),
+    notify: logWarn,
   })
 
   if (result.exitCode !== 0) {
-    const target = latestOf(skew) ?? UNKNOWN_LABEL
     return refuse(
       opts,
       before,
-      `\`${command.join(' ')}\` exited ${result.exitCode} moving from ${before} to ${target}. Run it yourself to read what it reported.`,
+      installFailure({
+        ...result,
+        command: command.join(' '),
+        before,
+        target: latestOf(skew) ?? UNKNOWN_LABEL,
+      }),
       manager,
     )
   }
@@ -225,6 +243,19 @@ async function applyUpgrade(
       .join(' '),
   })
   return 0
+}
+
+/** A hook reads this line by pattern, so the try count follows the versions rather than leading. */
+export function installFailure(
+  failure: InstallResult & {
+    readonly command: string
+    readonly before: string
+    readonly target: string
+  },
+): string {
+  const { command, exitCode, before, target, tries } = failure
+  const count = tries === 1 ? '' : ` after ${tries} tries`
+  return `\`${command}\` exited ${exitCode} moving from ${before} to ${target}${count}. Run it yourself to read what it reported.`
 }
 
 /**

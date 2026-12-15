@@ -1,6 +1,8 @@
+import { createInterface } from 'node:readline'
 import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import { formatBytes } from '@/records/size'
+import { readRetryNotice } from '@/version/install-retry'
 
 /**
  * One child `canon` call. Each step runs as its own process rather than
@@ -11,6 +13,8 @@ export interface StepCall {
   readonly args: readonly string[]
   readonly cwd: string
   readonly env: Record<string, string>
+  /** Called per stderr line while the child runs, for a step that can outlast a silent wait. */
+  readonly onStderrLine?: (line: string) => void
 }
 
 export interface StepResult {
@@ -92,12 +96,16 @@ export async function readMergedSubjects(cwd: string): Promise<string[]> {
 }
 
 export const runCanon: StepRunner = async (call) => {
-  const result = await execa('canon', [...call.args], {
+  const child = execa('canon', [...call.args], {
     cwd: call.cwd,
     env: call.env,
     extendEnv: false,
     reject: false,
   })
+  if (call.onStderrLine !== undefined) {
+    createInterface({ input: child.stderr }).on('line', call.onStderrLine)
+  }
+  const result = await child
   return { stdout: result.stdout, exitCode: result.exitCode ?? 1 }
 }
 
@@ -397,8 +405,17 @@ export async function runPostMerge(input: PostMergeInput): Promise<void> {
   }
 
   if (!isSkipped('CANON_SKIP_UPGRADE')) {
-    await step(input, at([...STEP_VERBS.upgrade, '--json']), (result, fields) =>
-      moveLines(result, fields, '⬆️  ', 'CLI not upgraded', []),
+    await step(
+      input,
+      {
+        ...at([...STEP_VERBS.upgrade, '--json']),
+        onStderrLine: (line) => {
+          const notice = readRetryNotice(line)
+          if (notice !== undefined) input.write(`⬆️  ${notice}\n`)
+        },
+      },
+      (result, fields) =>
+        moveLines(result, fields, '⬆️  ', 'CLI not upgraded', []),
     )
   }
 

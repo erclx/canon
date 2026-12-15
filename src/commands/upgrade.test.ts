@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  installFailure,
   pendingNote,
   readbackShortfall,
   singleLine,
@@ -87,5 +88,25 @@ describe('readbackShortfall', () => {
 
   it('should pass an unparseable readback rather than guess at it', () => {
     expect(readbackShortfall('5.146.0', '5.147.0', 'unknown')).toBeUndefined()
+  })
+})
+
+describe('installFailure', () => {
+  const move = {
+    command: 'bun add -g canon@5.153.0',
+    before: '5.152.0',
+    target: '5.153.0',
+  }
+
+  it('should name the try count after the versions when the install was retried', () => {
+    expect(installFailure({ ...move, exitCode: 1, tries: 4 })).toBe(
+      '`bun add -g canon@5.153.0` exited 1 moving from 5.152.0 to 5.153.0 after 4 tries. Run it yourself to read what it reported.',
+    )
+  })
+
+  it('should keep the plain refusal when the install ran once', () => {
+    expect(installFailure({ ...move, exitCode: 1, tries: 1 })).toBe(
+      '`bun add -g canon@5.153.0` exited 1 moving from 5.152.0 to 5.153.0. Run it yourself to read what it reported.',
+    )
   })
 })
