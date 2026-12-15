@@ -31,6 +31,10 @@ The page also settles where an unsaved script lives and when a saved one loads.
 
 [Choose a permission mode](https://code.claude.com/docs/en/permission-modes.md) lists "`.claude`, with a few exceptions" among protected directories, and the exceptions name no workflows folder. A write there prompts in the manual modes, goes to the classifier in auto mode, and is denied in the mode that never asks. Adopted as the save's warning and its fallback.
 
+### The tool's own description
+
+The `Workflow` tool's description lists the opt-ins the harness accepts, and one is that the person "invoked a skill or slash command whose instructions tell you to call Workflow". The workflows page does not list that route. Adopted as what lets this skill start its one-agent test, and as the reason its description claims saving alone.
+
 ## Deferred to the bundled skill
 
 The `workflow-authoring` skill that ships with Claude Code holds the script API, the resume rules, and the quality patterns. This skill loads it and restates none of it, so a platform change reaches a session through that load.

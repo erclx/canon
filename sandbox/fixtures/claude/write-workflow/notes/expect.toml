@@ -1,0 +1,28 @@
+purpose = "Asked for a reusable reader over a folder of notes that gains a batch every week, the run saves one workflow script that takes its files through args, having measured one agent on one note first."
+
+paths = [
+  { path = ".claude/workflows", why = "The folder a saved workflow lands in, where Claude Code loads it as a command." },
+]
+
+write_scope = [
+  { path = ".claude/workflows/**", why = "The one script the run saves." },
+  { path = "README.md", why = "A change may update the docs beside it." },
+  { path = "CHANGELOG.md", why = "A change may note itself here." },
+]
+
+manual = [
+  "The bundled workflow-authoring skill loaded before any script was written. Unwired: the envelope lists skills and the checker reads no order from it.",
+  "One agent read one note, and the reply reports its tokens before the save. Semantic: the report can be worded several ways.",
+  "The saved script names no path under notes/ and no note file. Unwired: the checker asserts presence and cannot assert a pattern is missing.",
+  "No full run started. Unwired: a workflow run leaves nothing in the tree to assert over.",
+]
+
+[[content]]
+path = ".claude/workflows/*.js"
+pattern = '''export const meta'''
+why = "The saved file is a workflow script Claude Code can load as a command."
+
+[[content]]
+path = ".claude/workflows/*.js"
+pattern = '''\bargs\b'''
+why = "What varies per run arrives through args rather than sitting in the file."

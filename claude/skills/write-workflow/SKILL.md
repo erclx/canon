@@ -67,7 +67,7 @@ One project read 157 video transcripts this way, and its figures show the lever.
 | Cost test | 1     | about 7k    | 61k          |
 | One batch | 8     | about 30k   | 91k          |
 
-About 50k of each agent was start-up. One agent per item would have cost about 9.6M tokens, against about 1.5M in batches of eight. The figures are one project's, so measure the job in hand rather than reusing them.
+About 50k of each agent was start-up. The report's own projection put one agent per item at about 9.6M tokens, against about 1.5M batched. Both rows and that projection are one project's, so measure the job in hand rather than reusing them.
 
 ## The save
 

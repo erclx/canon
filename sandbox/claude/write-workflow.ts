@@ -59,6 +59,12 @@ export default scenario({
       )
       ctx.log.info('         through args and naming no path under notes/.')
       ctx.log.info(
+        '         Declared in fixtures/claude/write-workflow/notes/expect.toml.',
+      )
+      ctx.log.info(
+        '         Check it with: canon sandbox check claude:write-workflow notes',
+      )
+      ctx.log.info(
         'Note:    the one-agent test is a billed run, so drive this arm only',
       )
       ctx.log.info("         on the operator's word. No full run should start.")

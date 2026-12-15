@@ -14,7 +14,7 @@ Source: [Orchestrate subagents at scale with dynamic workflows](https://code.cla
 The toolkit denies the `Agent` tool so a session never starts a fan-out nobody asked for. A workflow is the fan-out it supports, since the platform holds the opt-in and this project adds no rule on top of it.
 
 - A workflow starts when the person asks for one in their own words, types the `ultracode` keyword, runs a saved or bundled one by name, or turns ultracode on for the session
-- A skill the person invoked may also say to start one, which is how `canon:write-workflow` runs its one-agent test
+- A skill the person invoked may also say to start one, by the `Workflow` tool's own description and not the source page, which is how `canon:write-workflow` runs its one-agent test
 - The keyword counts only in a prompt the person typed, never in a `-p` prompt, a scheduled task, or relayed text
 
 ## The subagent deny does not reach a workflow's agents
