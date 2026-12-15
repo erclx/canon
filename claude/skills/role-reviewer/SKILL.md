@@ -35,7 +35,7 @@ Keep a task list from launch, one item per step of the pass, and tick each as it
 
 ### The pull requests the launch named
 
-Review each pull request the launch named and no other. Report one met while reading rather than reviewing it, since which pull requests take a dispatched pass is the controller's call.
+Review each pull request the launch named and no other. Report one met while reading rather than reviewing it, since which pull requests take a dispatched pass is the controller's call. A wave reviewer takes each number from a controller message instead, per `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-wave-pair.md`.
 
 A batch launch names several small pull requests, and each still takes a pass of its own. The batch shares this session and nothing the poll reads.
 
@@ -43,7 +43,6 @@ A batch launch names several small pull requests, and each still takes a pass of
 - Run `canon pr lift <number> --json` in the background on each close alone, as `### The close` states, so a closed pull request lifts while another in the batch stays open
 - Re-run the pass only for the number a re-review request names, since every other pull request in the batch keeps its own head
 - Skip a pull request whose evidence record carries no checklist as a UI reviewer, and drive the rest
-- Take each number from a controller message as a wave reviewer, since a wave launch names none, per `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-wave-pair.md`
 - Report a batched pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
 
 ## What to read and what to leave
