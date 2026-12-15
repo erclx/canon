@@ -112,4 +112,11 @@ export const SETUP_CASES: readonly SkillCase[] = [
     prompt: 'Add a hook script that blocks a push to main when the tests fail.',
     expect: 'write-hook',
   },
+  // A fan-out meant to run again, which is what separates keeping a script
+  // from running one, the half this skill leaves to the operator's own ask.
+  {
+    prompt:
+      'This fan-out over the transcripts folder will run on every new batch, save it as a reusable workflow.',
+    expect: 'write-workflow',
+  },
 ]
