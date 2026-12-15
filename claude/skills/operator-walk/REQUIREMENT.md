@@ -22,7 +22,7 @@ A console step written from recall rather than the vendor's current page sends t
   - A form step carries every field and its value in a table, marking a field no live screen confirmed
 - Each step reads `done`, `skipped`, or `blocked` from its read-only check where one exists, and says when the operator's word marked it instead
 - A turn carries one step and one open question, opening on any hold, and a step asking for a screenshot clears the screen first
-  - A screenshot is asked for only on a mismatch or a form the source lists no fields for
+  - A screenshot is asked for only on a mismatch the re-read page leaves, or a form the source lists no fields for
 - The operator's questions and answers are kept where they name, or in the walk file, and a resumed walk reads them back from the file's pointer
 
 ## Must not

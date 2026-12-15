@@ -50,6 +50,7 @@ Below that line, one table holds every step in the order the operator runs them.
 
 - Name each step with a short imperative, numbered from 1, matching its H2 below
 - Fill `Where` with `console`, `terminal`, or `session`, so the operator knows which window to open. `session` marks only a step the Step 1 sort gave the session.
+- Write `terminal` for a step the operator types at this session's own prompt, such as an interactive login, and name that prompt in its action
 - Order a step that needs a value after the step producing it, and a step that cannot be undone after every check that could stop it
 - Renumber the whole table when a step is added or moved, since a resumed session reads the numbers as the order
 
