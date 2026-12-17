@@ -540,6 +540,22 @@ describe('canon pr drive-copy', () => {
       expect(await answers(passPort)).toBe(false)
     })
 
+    it('should serve an empty copy when the worktree holds no writes path', async () => {
+      writeServe(200, { writes: ['gone'] })
+
+      const served = await runDriveCopy(['7', '--serve'])
+
+      expect(served).toEqual({
+        record: expect.objectContaining({
+          reason: 'copied',
+          copied: [],
+          missing: ['gone'],
+          url: `http://localhost:${passPort}`,
+        }),
+        exit: 0,
+      })
+    })
+
     describe('pinned by an install command', () => {
       const INSTALL = [
         process.execPath,
