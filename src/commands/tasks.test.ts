@@ -416,15 +416,21 @@ describe('canon tasks outcome --reword', () => {
     expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
   })
 
-  it.each([['1='], ['1=   '], ['1=one\ntwo'], ['=text'], ['x=text'], ['1']])(
-    'should refuse the malformed reword %j',
-    async (value) => {
-      const before = taskText()
+  it.each([
+    ['1='],
+    ['1=   '],
+    ['1=one\ntwo'],
+    ['=text'],
+    ['x=text'],
+    ['1'],
+    ['1=Outcome:'],
+    ['1=Operator check:  '],
+  ])('should refuse the malformed reword %j', async (value) => {
+    const before = taskText()
 
-      const record = await runReword(['--reword', value])
+    const record = await runReword(['--reword', value])
 
-      expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
-      expect(taskText()).toBe(before)
-    },
-  )
+    expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(taskText()).toBe(before)
+  })
 })

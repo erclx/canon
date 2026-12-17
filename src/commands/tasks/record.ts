@@ -7,6 +7,7 @@ import { type ClosureOutcome, readClosure } from '@/tasks/closes'
 import {
   type CloseOutcome,
   closeOutcomes,
+  OUTCOME_PREFIX_PATTERN,
   type PlanOutcome,
   type PullRequestOutcome,
   recordPlan,
@@ -122,8 +123,8 @@ function additionsFor(
 
 /**
  * Each reword is `<position>=<text>`, split at the first `=` so the text keeps
- * any it holds. A bad position, an empty text, or one spanning lines is refused
- * rather than written, the way an added text is.
+ * any it holds. A bad position, a text empty once a prefix is dropped, or one
+ * spanning lines is refused rather than written, the way an added text is.
  */
 function rewordsFor(
   values: readonly string[],
@@ -140,7 +141,9 @@ function rewordsFor(
   })
   const invalid = parsed.filter(
     ({ position, text }) =>
-      !/^\d+$/.test(position) || text.trim() === '' || /[\r\n]/.test(text),
+      !/^\d+$/.test(position) ||
+      text.trim().replace(OUTCOME_PREFIX_PATTERN, '') === '' ||
+      /[\r\n]/.test(text),
   )
 
   if (invalid.length > 0) {

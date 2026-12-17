@@ -368,7 +368,7 @@ export function writePlanLine(
 }
 
 /** The prefixes `--add` and `--add-check` write, which a reword keeps. */
-const OUTCOME_PREFIX_PATTERN = /^(Outcome:|Operator check:)\s*/
+export const OUTCOME_PREFIX_PATTERN = /^(Outcome:|Operator check:)\s*/
 
 /**
  * Rewrites an open outcome's text after the prefix its line carries, dropping a
