@@ -49,6 +49,8 @@ Check: the frame keeps its name after a reload
 - A path naming no file is recorded `not-driven` with the reason, and the drive goes on
 - `canon intake drive-check` reads the same key for the same target, so a script the config names and the drive skipped fails the check
 
+`scripts.md` holds how a drive runs a script past a failed step, the record it leaves, and what a script should repeat.
+
 ### The board key
 
 `board-project` is optional and defaults to `drive-<nn>`. A drive asks about it only when the board holds a versioned project of the stem, such as `landing-v2`, as `drive-board.md` states, so `drive-<nn>` never triggers it.
