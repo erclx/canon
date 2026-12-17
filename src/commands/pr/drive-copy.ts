@@ -96,10 +96,8 @@ async function dropCheckout(
 }
 
 /**
- * Ends the server and removes the checkout a pass left when it threw, warning on
- * a failure so the thrown error is the one that surfaces. `ownRoot` is absent when
- * the copy belongs to the worker, whose server is never stopped. A server that
- * survives keeps its checkout, which its record names for the next --stop.
+ * Cleans up after a throw, warning on its own failure so the thrown error surfaces. `ownRoot` is absent when the
+ * worker owns the server. A surviving server keeps its checkout, which its record names for the next --stop.
  */
 async function cleanUpThrow(
   repo: string,
