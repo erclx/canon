@@ -194,16 +194,20 @@ export function refusalText(
 
 /**
  * GitHub's answer off a refused gh call's stderr. gh prints `gh: <message> (HTTP <code>)`
- * for a JSON error and a bare `gh: HTTP <code>` for any other body, and may add hint
- * lines under it, so the first non-empty line alone is read.
+ * for a JSON error, with the tail on the last line of a multi-line message, and a bare
+ * `gh: HTTP <code>` for any other body. Hint lines after the status line are dropped.
  */
 export function ghAnswer(stderr: string): GhAnswer {
-  const line = stderr
+  const lines = stderr
     .split('\n')
     .map((text) => text.trim())
-    .find((text) => text !== '')
-  if (line === undefined) return {}
-  const text = line.replace(/^gh:\s*/, '')
+    .filter((text) => text !== '')
+  if (lines.length === 0) return {}
+  const at = lines.findIndex((text) =>
+    /\(HTTP \d{3}\)$|^gh: HTTP \d{3}$/.test(text),
+  )
+  const kept = at === -1 ? lines.slice(0, 1) : lines.slice(0, at + 1)
+  const text = kept.join(' ').replace(/^gh:\s*/, '')
   const tail = /^(.*?)\s*\(HTTP (\d{3})\)$/.exec(text)
   const bare = /^HTTP (\d{3})$/.exec(text)
   const status = tail?.[2] ?? bare?.[1]

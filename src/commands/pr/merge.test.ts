@@ -59,6 +59,34 @@ describe('ghAnswer', () => {
     })
   })
 
+  it('should read the status off the last line of a multi-line ruleset refusal and keep the whole message', () => {
+    const stderr = [
+      'gh: Repository rule violations found',
+      '',
+      'New changes require approval from someone other than the last pusher. (HTTP 405)',
+    ].join('\n')
+
+    expect(ghAnswer(stderr)).toEqual({
+      status: 405,
+      message:
+        'Repository rule violations found New changes require approval from someone other than the last pusher.',
+    })
+  })
+
+  it('should drop the hint lines after a multi-line message', () => {
+    const stderr = [
+      'gh: Repository rule violations found',
+      'Required status check "check" is expected. (HTTP 405)',
+      'This API operation needs the "repo" scope.',
+    ].join('\n')
+
+    expect(ghAnswer(stderr)).toEqual({
+      status: 405,
+      message:
+        'Repository rule violations found Required status check "check" is expected.',
+    })
+  })
+
   it('should keep a message with no status when gh names none', () => {
     expect(ghAnswer('error connecting to api.github.com\n')).toEqual({
       message: 'error connecting to api.github.com',

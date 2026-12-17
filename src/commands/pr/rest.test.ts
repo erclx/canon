@@ -1026,6 +1026,24 @@ describe('canon pr reads through REST alone', () => {
       })
     })
 
+    it('should refuse not-mergeable on a multi-line ruleset 405 with no landed warning', async () => {
+      stageReadyPull()
+      writeFixture(
+        'merge-stderr',
+        'gh: Repository rule violations found\n\nNew changes require approval from someone other than the last pusher. (HTTP 405)\n',
+      )
+
+      const { record } = await runMerge(['7'])
+      const stderr = await runMergeHuman(['7'])
+
+      expect(record).toMatchObject({
+        reason: 'not-mergeable',
+        failure: { step: 'merge', status: 405 },
+      })
+      expect(stderr).toContain('New changes require approval')
+      expect(stderr).not.toContain('may have landed')
+    })
+
     it('should refuse gh-failed on a bare 502 and say the merge may have landed', async () => {
       stageReadyPull()
       writeFixture('merge-stderr', 'gh: HTTP 502\n')
