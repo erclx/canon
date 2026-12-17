@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.156.0](https://github.com/erclx/canon/compare/v5.155.0...v5.156.0) (2026-12-17)
+
+
+### Features
+
+* **app-drive:** run a script past a failed step and name unrun ones ([#3833](https://github.com/erclx/canon/issues/3833)) ([1cebfac](https://github.com/erclx/canon/commit/1cebfac52855020dda89d384be656778de4c7a71))
+* **pr:** name the failed step and GitHub's answer on a merge refusal ([#3837](https://github.com/erclx/canon/issues/3837)) ([31f2f33](https://github.com/erclx/canon/commit/31f2f33ffacf8a42c6a8528d5aff8a5f8a5d4f80))
+* **records:** report since when a records push has been refused ([#3834](https://github.com/erclx/canon/issues/3834)) ([dc4be7d](https://github.com/erclx/canon/commit/dc4be7d20df71b828d66254a3087481e278658e6))
+* **tasks:** reword an open outcome in place with --reword ([#3836](https://github.com/erclx/canon/issues/3836)) ([4fac5f5](https://github.com/erclx/canon/commit/4fac5f584a1fec3a69955c40742e36518b48b28d))
+
+
+### Bug Fixes
+
+* **pr:** start a pass with no write path and clean up after a crash ([#3832](https://github.com/erclx/canon/issues/3832)) ([42f47c7](https://github.com/erclx/canon/commit/42f47c7fb3aa1107839c60b78d9e7c8f03bed516))
+
 ## [5.155.0](https://github.com/erclx/canon/compare/v5.154.0...v5.155.0) (2026-12-15)
 
 
