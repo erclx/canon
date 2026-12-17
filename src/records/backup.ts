@@ -558,10 +558,7 @@ export async function pushRecords(
  * Runs under the lock, so two pushes never race on the marker. A marker that
  * cannot be written leaves the age off rather than changing the outcome.
  */
-async function pushAged(
-  root: string,
-  now: () => Date,
-): Promise<PushOutcome> {
+async function pushAged(root: string, now: () => Date): Promise<PushOutcome> {
   const outcome = await pushUnlocked(root)
   const gitDir = recordsGitDir(root)
 
