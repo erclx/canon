@@ -340,8 +340,10 @@ function parseScripts(scripts: unknown): DriveScript[] | string {
 
   const runs: DriveScript[] = []
   for (const [index, entry] of scripts.entries()) {
-    const { script, persona, status, reason, unrun } = (entry ??
-      {}) as Record<string, unknown>
+    const { script, persona, status, reason, unrun } = (entry ?? {}) as Record<
+      string,
+      unknown
+    >
     if (typeof script !== 'string' || script.trim() === '') {
       return `${DRIVE_RECORD} scripts[${index}] carries no "script" path.`
     }
