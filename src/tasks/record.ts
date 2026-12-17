@@ -386,10 +386,9 @@ function rewordBody(body: string, text: string): string {
 }
 
 /**
- * Marks outcomes closed by their 1-based position in the task's outcome list,
- * since a caller reading the file already holds it. A cut strikes the body and
- * keeps its `[ ]`, and no write may make one line claim both shipped and cut.
- * A reword changes an open line's text and leaves its box and position alone.
+ * Closes, cuts, or rewords outcomes by 1-based position. A cut strikes the
+ * body and a reword replaces it, each keeping the `[ ]`, and no write may make
+ * one line claim both shipped and cut.
  */
 export function closeOutcomeLines(
   text: string,
@@ -923,10 +922,9 @@ export async function recordSession(
 }
 
 /**
- * Ticks, strikes, rewords, and then appends `additions`, so no position names an
- * added line. A `branch` ticking a new box goes on the `Pending branch:` line so
- * an earlier slice's merge cannot archive the task first, and a cut, reword, or
- * add writes none.
+ * Writes every position before appending `additions`, so none names an added
+ * line. Only a close names `branch` on the `Pending branch:` line, so an earlier
+ * slice's merge cannot archive the task first.
  */
 export async function closeOutcomes(
   root: string,
