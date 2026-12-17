@@ -27,7 +27,7 @@ A filed row carries what this seat saw and nothing it did not measure.
 - A finding placed in another task's `## Findings` is filing under a second name and takes the same rule
 - An unverified cause costs more than an unverified count. A count fails loudly at re-measurement, while an unchecked mechanism sends real work the wrong way.
 
-The controller replaces a filed row's placeholder outcome, taken from its title, with the outcomes its plan's landing message lists, since the planner writes no task file.
+The controller replaces a filed row's placeholder outcome, taken from its title, with the outcomes its plan's landing message lists, since the planner writes no task file. One call writes them, `canon tasks outcome <stem> --reword 1=<first> --add <next>`, with an `--add` for each outcome past the first.
 
 ## Filing a bundle
 
