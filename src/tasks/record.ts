@@ -46,6 +46,7 @@ export const RECORD_REFUSALS = [
   'no-outcomes',
   'out-of-range',
   'already-closed',
+  'already-cut',
   'no-plan',
   'several-plans',
   'bad-input',
@@ -119,6 +120,8 @@ export interface OutcomesClosed {
   readonly added: readonly string[]
   /** Added bodies already open in `## Outcomes`, which no write repeats. */
   readonly alreadyPresent: readonly string[]
+  /** Open outcomes whose text a reword changed, as each line now reads. */
+  readonly reworded: readonly string[]
   /** Branches on the `Pending branch:` line after this write. */
   readonly pending: readonly string[]
 }
@@ -364,16 +367,36 @@ export function writePlanLine(
   }
 }
 
+/** The prefixes `--add` and `--add-check` write, which a reword keeps. */
+const OUTCOME_PREFIX_PATTERN = /^(Outcome:|Operator check:)\s*/
+
+/**
+ * Rewrites an open outcome's text after the prefix its line carries, dropping a
+ * leading copy of that prefix from the text so a pasted plan line reads once.
+ */
+function rewordBody(body: string, text: string): string {
+  const prefix = OUTCOME_PREFIX_PATTERN.exec(body)?.[1]
+  const trimmed = text.trim()
+  if (!prefix) return trimmed
+
+  const bare = trimmed.startsWith(prefix)
+    ? trimmed.slice(prefix.length).trim()
+    : trimmed
+  return `${prefix} ${bare}`
+}
+
 /**
  * Marks outcomes closed by their 1-based position in the task's outcome list,
  * since a caller reading the file already holds it. A cut strikes the body and
  * keeps its `[ ]`, and no write may make one line claim both shipped and cut.
+ * A reword changes an open line's text and leaves its box and position alone.
  */
 export function closeOutcomeLines(
   text: string,
   positions: readonly number[],
   cutPositions: readonly number[] = [],
   reason = '',
+  rewords: ReadonlyMap<number, string> = new Map(),
 ): {
   readonly text: string
   readonly closed: readonly string[]
@@ -382,6 +405,11 @@ export function closeOutcomeLines(
   readonly cutClosed: readonly string[]
   readonly cut: readonly string[]
   readonly alreadyCut: readonly string[]
+  readonly reworded: readonly string[]
+  /** Ticked outcomes a reword named, which no write may change. */
+  readonly rewordClosed: readonly string[]
+  /** Struck outcomes a reword named, which no write may change. */
+  readonly rewordCut: readonly string[]
   readonly total: number
 } {
   const wanted = new Set(positions)
@@ -391,6 +419,9 @@ export function closeOutcomeLines(
   const cutClosed: string[] = []
   const cut: string[] = []
   const alreadyCut: string[] = []
+  const reworded: string[] = []
+  const rewordClosed: string[] = []
+  const rewordCut: string[] = []
   const lines = text.split('\n')
   const fenced = fenceMask(lines)
   let seen = 0
@@ -402,10 +433,25 @@ export function closeOutcomeLines(
     if (!match) return line
 
     seen += 1
-    if (!wanted.has(seen) && !cutting.has(seen)) return line
+    const rewording = rewords.get(seen)
+    if (!wanted.has(seen) && !cutting.has(seen) && rewording === undefined) {
+      return line
+    }
 
     const [, box, body] = match
     const trimmed = body.trim()
+
+    if (rewording !== undefined) {
+      if (STRUCK_BODY_PATTERN.test(trimmed)) rewordCut.push(trimmed)
+      else if (box !== ' ') rewordClosed.push(trimmed)
+      else {
+        const next = rewordBody(trimmed, rewording)
+        if (next === trimmed) return line
+        reworded.push(next)
+        return `- [ ] ${next}`
+      }
+      return line
+    }
 
     if (STRUCK_BODY_PATTERN.test(trimmed)) {
       alreadyCut.push(trimmed)
@@ -434,6 +480,9 @@ export function closeOutcomeLines(
     cutClosed,
     cut,
     alreadyCut,
+    reworded,
+    rewordClosed,
+    rewordCut,
     total: seen,
   }
 }
@@ -874,9 +923,10 @@ export async function recordSession(
 }
 
 /**
- * Ticks, strikes, and then appends `additions`, so no close names an added line.
- * A `branch` ticking a new box goes on the `Pending branch:` line so an earlier
- * slice's merge cannot archive the task first, and a cut or add writes none.
+ * Ticks, strikes, rewords, and then appends `additions`, so no position names an
+ * added line. A `branch` ticking a new box goes on the `Pending branch:` line so
+ * an earlier slice's merge cannot archive the task first, and a cut, reword, or
+ * add writes none.
  */
 export async function closeOutcomes(
   root: string,
@@ -886,6 +936,7 @@ export async function closeOutcomes(
   branchPulls: readonly number[] = [],
   cuts: OutcomeCuts = { positions: [], reason: '' },
   additions: readonly string[] = [],
+  rewords: ReadonlyMap<number, string> = new Map(),
 ): Promise<CloseOutcome> {
   const opened = await openTask(root, selector)
   if ('ok' in opened) return opened
@@ -896,9 +947,11 @@ export async function closeOutcomes(
     positions,
     cuts.positions,
     cuts.reason,
+    rewords,
   )
   const appended = appendOutcomeLines(result.text, additions)
-  const naming = positions.length > 0 || cuts.positions.length > 0
+  const naming =
+    positions.length > 0 || cuts.positions.length > 0 || rewords.size > 0
 
   if (additions.length > 0 && !appended.section) {
     return refuse(
@@ -911,7 +964,7 @@ export async function closeOutcomes(
     return refuse('no-outcomes', `${stem} carries no outcomes to close.`)
   }
 
-  const beyond = [...positions, ...cuts.positions].filter(
+  const beyond = [...positions, ...cuts.positions, ...rewords.keys()].filter(
     (position) => position < 1 || position > result.total,
   )
 
@@ -931,6 +984,22 @@ export async function closeOutcomes(
     )
   }
 
+  if (result.rewordClosed.length > 0) {
+    return refuse(
+      'already-closed',
+      `${stem} ticked ${result.rewordClosed.length} outcome(s) a reword names, and a shipped outcome keeps its text. Nothing was written.`,
+      result.rewordClosed,
+    )
+  }
+
+  if (result.rewordCut.length > 0) {
+    return refuse(
+      'already-cut',
+      `${stem} struck ${result.rewordCut.length} outcome(s) a reword names, and a cut outcome keeps its text. Nothing was written.`,
+      result.rewordCut,
+    )
+  }
+
   const recorded = readPullRequest(appended.text).some((number) =>
     branchPulls.includes(number),
   )
@@ -943,6 +1012,7 @@ export async function closeOutcomes(
   if (
     result.closed.length > 0 ||
     result.cut.length > 0 ||
+    result.reworded.length > 0 ||
     appended.added.length > 0
   ) {
     await writeFile(path, text)
@@ -958,6 +1028,7 @@ export async function closeOutcomes(
     alreadyCut: result.alreadyCut,
     added: appended.added,
     alreadyPresent: appended.alreadyPresent,
+    reworded: result.reworded,
     pending: readPendingBranches(text),
   }
 }

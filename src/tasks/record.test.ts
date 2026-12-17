@@ -510,6 +510,97 @@ describe('closeOutcomeLines', () => {
   })
 })
 
+describe('closeOutcomeLines rewords', () => {
+  const rewords = (entries: [number, string][]) => new Map(entries)
+
+  it('should reword one open line and keep its position, box, and prefix', () => {
+    const text =
+      '- [x] Outcome: one\n- [ ] Outcome: two\n- [ ] Operator check: three\n'
+
+    const result = closeOutcomeLines(text, [], [], '', rewords([[2, 'second']]))
+
+    expect(result.text).toBe(
+      '- [x] Outcome: one\n- [ ] Outcome: second\n- [ ] Operator check: three\n',
+    )
+    expect(result.reworded).toEqual(['Outcome: second'])
+    expect(result.total).toBe(3)
+  })
+
+  it('should keep the operator check prefix', () => {
+    const result = closeOutcomeLines(
+      '- [ ] Operator check: one\n',
+      [],
+      [],
+      '',
+      rewords([[1, 'the page reads right']]),
+    )
+
+    expect(result.text).toBe('- [ ] Operator check: the page reads right\n')
+  })
+
+  it('should drop a leading copy of the line prefix from the text', () => {
+    const result = closeOutcomeLines(
+      '- [ ] Outcome: one\n',
+      [],
+      [],
+      '',
+      rewords([[1, 'Outcome: the verb reports X']]),
+    )
+
+    expect(result.text).toBe('- [ ] Outcome: the verb reports X\n')
+  })
+
+  it('should write the text bare on a line with no prefix', () => {
+    const result = closeOutcomeLines(
+      '- [ ] an older outcome\n',
+      [],
+      [],
+      '',
+      rewords([[1, 'a newer outcome']]),
+    )
+
+    expect(result.text).toBe('- [ ] a newer outcome\n')
+  })
+
+  it('should write and list nothing when the text is already there', () => {
+    const text = '- [ ] Outcome: one\n'
+
+    const result = closeOutcomeLines(text, [], [], '', rewords([[1, 'one']]))
+
+    expect(result.text).toBe(text)
+    expect(result.reworded).toEqual([])
+  })
+
+  it('should report a ticked or struck line rather than rewording it', () => {
+    const text = '- [x] Outcome: one\n- [ ] ~~Outcome: two~~ why\n'
+
+    const result = closeOutcomeLines(
+      text,
+      [],
+      [],
+      '',
+      rewords([
+        [1, 'a'],
+        [2, 'b'],
+      ]),
+    )
+
+    expect(result.text).toBe(text)
+    expect(result.rewordClosed).toEqual(['Outcome: one'])
+    expect(result.rewordCut).toEqual(['~~Outcome: two~~ why'])
+  })
+
+  it('should not count a fenced checkbox as a position', () => {
+    const text = '```\n- [ ] Outcome: sample\n```\n- [ ] Outcome: one\n'
+
+    const result = closeOutcomeLines(text, [], [], '', rewords([[1, 'real']]))
+
+    expect(result.text).toBe(
+      '```\n- [ ] Outcome: sample\n```\n- [ ] Outcome: real\n',
+    )
+  })
+})
+
 describe('appendOutcomeLines', () => {
   const task = (outcomes: readonly string[]): string =>
     [
@@ -1317,6 +1408,99 @@ describe('closeOutcomes', () => {
 
     await expect(readTask(stem)).resolves.toContain(
       'Pending branch: feat/a, feat/b\n',
+    )
+  })
+})
+
+describe('closeOutcomes rewords', () => {
+  const reword = async (
+    stem: string,
+    entries: [number, string][],
+    additions: readonly string[] = [],
+  ) =>
+    closeOutcomes(
+      ROOT,
+      { kind: 'stem', stem },
+      [],
+      'feat/slice',
+      [],
+      undefined,
+      additions,
+      new Map(entries),
+    )
+
+  it('should reword the named line and write no pending branch', async () => {
+    const stem = await seedTask({
+      outcomes: ['- [ ] Outcome: one', '- [ ] Outcome: two'],
+    })
+
+    const outcome = await reword(stem, [[2, 'second']])
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      reworded: ['Outcome: second'],
+      pending: [],
+    })
+    await expect(readTask(stem)).resolves.toContain(
+      '- [ ] Outcome: one\n- [ ] Outcome: second\n',
+    )
+  })
+
+  it('should refuse a ticked outcome as already-closed and write nothing', async () => {
+    const stem = await seedTask({
+      outcomes: ['- [x] Outcome: one', '- [ ] Outcome: two'],
+    })
+    const before = await readTask(stem)
+
+    const outcome = await reword(stem, [
+      [1, 'a'],
+      [2, 'b'],
+    ])
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'already-closed' })
+    await expect(readTask(stem)).resolves.toBe(before)
+  })
+
+  it('should refuse a struck outcome as already-cut and write nothing', async () => {
+    const stem = await seedTask({
+      outcomes: ['- [ ] ~~Outcome: one~~ why', '- [ ] Outcome: two'],
+    })
+    const before = await readTask(stem)
+
+    const outcome = await reword(stem, [
+      [1, 'a'],
+      [2, 'b'],
+    ])
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'already-cut' })
+    await expect(readTask(stem)).resolves.toBe(before)
+  })
+
+  it('should refuse a batch with one position past the end', async () => {
+    const stem = await seedTask({ outcomes: ['- [ ] Outcome: one'] })
+    const before = await readTask(stem)
+
+    const outcome = await reword(stem, [
+      [1, 'a'],
+      [3, 'b'],
+    ])
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'out-of-range' })
+    await expect(readTask(stem)).resolves.toBe(before)
+  })
+
+  it('should write a reword and an add in one call', async () => {
+    const stem = await seedTask({ outcomes: ['- [ ] Outcome: placeholder'] })
+
+    const outcome = await reword(stem, [[1, 'first']], ['Outcome: second'])
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      reworded: ['Outcome: first'],
+      added: ['Outcome: second'],
+    })
+    await expect(readTask(stem)).resolves.toContain(
+      '- [ ] Outcome: first\n- [ ] Outcome: second\n',
     )
   })
 })
