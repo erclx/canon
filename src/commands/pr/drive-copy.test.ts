@@ -58,11 +58,8 @@ describe('canon pr drive-copy', () => {
     return join(repoRoot, '.canon/tmp/pr/review-ui/7/drive-baseline.json')
   }
 
-  async function runDriveCopy(args: string[]): Promise<{
-    readonly record: Record<string, unknown>
-    readonly exit: number
-  }> {
-    const result = await execa(
+  function execDriveCopy(args: string[]) {
+    return execa(
       process.execPath,
       [CLI, 'pr', 'drive-copy', ...args, '--json', '--root', repoRoot],
       {
@@ -75,6 +72,13 @@ describe('canon pr drive-copy', () => {
         },
       },
     )
+  }
+
+  async function runDriveCopy(args: string[]): Promise<{
+    readonly record: Record<string, unknown>
+    readonly exit: number
+  }> {
+    const result = await execDriveCopy(args)
     const record: Record<string, unknown> = JSON.parse(result.stdout)
     if (typeof record.pid === 'number') reportedPids.push(record.pid)
     if (typeof record.checkout === 'string') {
@@ -577,6 +581,12 @@ describe('canon pr drive-copy', () => {
         writePull('feat/x', git('rev-parse', 'HEAD'))
       })
 
+      /** A run that throws reports no checkout, so git names the one a failing test left. */
+      afterEach(() => {
+        const left = registered().match(/(?<=^worktree ).*canon-pass-.*$/gm)
+        reportedCheckouts.push(...(left ?? []))
+      })
+
       it('should serve the pull request head while the worktree holds a later commit', async () => {
         writePull('feat/x', git('rev-parse', 'HEAD'))
         writeRepoFile('board/frames.json', '{"x":"later"}')
@@ -673,6 +683,45 @@ describe('canon pr drive-copy', () => {
         const outcome = await runDriveCopy(['7', '--serve'])
 
         expect(outcome.record).toMatchObject({ reason: 'preview-stale' })
+        expect(registered()).toBe(before)
+      })
+
+      it('should remove the checkout and surface the error when the copy root cannot be made', async () => {
+        writeServe(200, { install: INSTALL })
+        const before = registered()
+        writeRepoFile(
+          '.canon/tmp/pr/review-ui/x',
+          'a file where the folder goes',
+        )
+
+        const result = await execDriveCopy(['7', '--serve'])
+
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain('ENOTDIR')
+        expect(registered()).toBe(before)
+      })
+
+      it('should stop the server and remove the checkout when the page check throws', async () => {
+        // The server turns the config into a folder, so reading the health paths after the start throws.
+        const config = join(repoRoot, 'canon/config/app.toml')
+        const pidFile = join(tempDir, 'server-pid')
+        writeServe(200, {
+          install: INSTALL,
+          serve: [
+            process.execPath,
+            '-e',
+            `${RUNNER_WATCH}\nconst fs = require('fs'); fs.mkdirSync(${JSON.stringify(config)}); fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); Bun.serve({ port: ${passPort}, fetch: () => new Response('<p>') })`,
+          ],
+        })
+        const before = registered()
+
+        const result = await execDriveCopy(['7', '--serve'])
+
+        const pid = Number(readFileSync(pidFile, 'utf8'))
+        reportedPids.push(pid)
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain('EISDIR')
+        expect(isGroupAlive(pid)).toBe(false)
         expect(registered()).toBe(before)
       })
     })
