@@ -4,6 +4,7 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,
@@ -288,9 +289,8 @@ function clearAround(
 }
 
 /**
- * Resets each declared path in the copy from the worktree, so a pass's drives
- * never reach the next, and leaves everything else as it is. A `keep` path inside
- * a declared one is neither cleared nor copied, and a path the worktree lacks is named.
+ * Resets each declared path in the copy, so a pass's drives never reach the next. A `keep` path is neither cleared
+ * nor copied, and a path the worktree lacks is named. The copy root always exists after, for the seed and server.
  */
 export function buildDriveCopy(
   worktree: string,
@@ -298,6 +298,7 @@ export function buildDriveCopy(
   writes: readonly string[],
   keep: readonly string[] = [],
 ): { readonly copied: readonly string[]; readonly missing: readonly string[] } {
+  mkdirSync(copyRoot, { recursive: true })
   const kept = keep.map((path) => relative(worktree, join(worktree, path)))
   const copied: string[] = []
   const missing: string[] = []

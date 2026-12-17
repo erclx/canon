@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -422,6 +423,13 @@ describe('buildDriveCopy', () => {
     const result = buildDriveCopy(worktree, copyRoot, ['board', 'gone'])
 
     expect(result).toEqual({ copied: ['board'], missing: ['gone'] })
+  })
+
+  it('should leave an empty copy root when the worktree holds no declared path', () => {
+    const result = buildDriveCopy(worktree, copyRoot, ['gone'], ['gone/.run'])
+
+    expect(result).toEqual({ copied: [], missing: ['gone'] })
+    expect(readdirSync(copyRoot)).toEqual([])
   })
 
   it('should leave a file at the copy root outside every declared path', () => {

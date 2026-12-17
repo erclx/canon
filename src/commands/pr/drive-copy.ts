@@ -95,6 +95,31 @@ async function dropCheckout(
     : { path, removed: false, detail: removal.detail }
 }
 
+/**
+ * Cleans up after a throw, warning on its own failure so the thrown error surfaces. `ownRoot` is absent when the
+ * worker owns the server. A surviving server keeps its checkout, which its record names for the next --stop.
+ */
+async function cleanUpThrow(
+  repo: string,
+  ownRoot: string | undefined,
+  checkout: string | undefined,
+): Promise<void> {
+  try {
+    if (ownRoot !== undefined) {
+      const ended = await stopPassPreview(ownRoot)
+      if (ended.kind === 'failed') {
+        logWarn(ended.detail)
+        return
+      }
+    }
+    if (checkout !== undefined) await dropCheckout(repo, checkout)
+  } catch (error) {
+    logWarn(
+      `The cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+}
+
 export function registerDriveCopy(pr: Command): void {
   pr.command('drive-copy')
     .description(
@@ -186,7 +211,8 @@ export function registerDriveCopy(pr: Command): void {
         'The port offset is still read from the worktree. `server.json` records',
         'the checkout, and --stop or the next --serve removes it once the',
         'server ends, a dead server included. A refusal after the checkout is',
-        'added removes it too. Without `install` the pass serves the worktree.',
+        'added removes it too, and so does a crash, after ending the server.',
+        'Without `install` the pass serves the worktree.',
         '',
         'The copy lives at `.canon/tmp/pr/review-ui/<slug>/board/` at the main',
         'worktree root, or under `pass/` beside it for a --serve run with a',
@@ -605,131 +631,136 @@ async function runDriveCopy(
     return exit
   }
 
-  let copy: Record<string, unknown>
-  if (config.kind === 'absent') {
-    logStep('No config')
-    logInfo('The project declares no preview writes, so nothing was copied.')
-    copy = { reason: 'no-config' }
-  } else {
-    const { copied, missing } = buildDriveCopy(
-      source,
-      copyRoot,
-      config.config.writes,
-      config.config.keep,
-    )
-    logStep('Copied')
-    logInfo(`${config.config.env}=${copyRoot}`)
-    for (const path of missing) logWarn(`${path} is not in ${source}`)
-    copy = {
-      reason: 'copied',
-      copyRoot,
-      env: config.config.env,
-      copied,
-      missing,
-    }
-
-    const seed = config.config.seed
-    if (seed !== undefined) {
-      const before = await readWorktreeStatus(source)
-      if (before === undefined) {
-        return release(
-          refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
-        )
-      }
-      logStep('Seed')
-      const run = await runSeed(source, copyRoot, seed, config.config.env)
-      const after = await readWorktreeStatus(source)
-      if (after === undefined) {
-        return release(
-          refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
-        )
-      }
-      const wrote = changedSince(before, after)
-      if (wrote.length > 0) {
-        for (const path of wrote) logWarn(path)
-        return release(
-          refuseWith(
-            'seed-wrote-worktree',
-            DRIVE_COPY_REFUSALS['seed-wrote-worktree'],
-            emitJson,
-            root,
-            { paths: wrote },
-          ),
-        )
-      }
-      if (run.kind === 'failed') {
-        for (const line of run.stderr) logWarn(line)
-        const message =
-          run.error !== undefined
-            ? `The seed command could not start: ${run.error}`
-            : run.timedOut
-              ? `The seed ran past ${SEED_TIMEOUT_MS / 1000} seconds and was stopped, so the copy holds no seeded state.`
-              : DRIVE_COPY_REFUSALS['seed-failed']
-        return release(
-          refuseWith('seed-failed', message, emitJson, root, {
-            seed: {
-              ran: run.error === undefined,
-              exit: run.exit,
-              timedOut: run.timedOut,
-              stderr: run.stderr,
-              ...(run.error === undefined ? {} : { error: run.error }),
-            },
-          }),
-        )
-      }
-      logInfo(`Seeded with ${seed.join(' ')}.`)
-      copy = { ...copy, seed: { ran: true, exit: run.exit } }
-    }
-  }
-
-  if (baseline && baselinePath !== undefined) {
-    const [status, head] = await Promise.all([
-      readWorktreeStatus(worktree),
-      readWorktreeHead(worktree),
-    ])
-    if (status === undefined || head === undefined) {
-      return release(
-        refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+  try {
+    let copy: Record<string, unknown>
+    if (config.kind === 'absent') {
+      logStep('No config')
+      logInfo('The project declares no preview writes, so nothing was copied.')
+      copy = { reason: 'no-config' }
+    } else {
+      const { copied, missing } = buildDriveCopy(
+        source,
+        copyRoot,
+        config.config.writes,
+        config.config.keep,
       )
+      logStep('Copied')
+      logInfo(`${config.config.env}=${copyRoot}`)
+      for (const path of missing) logWarn(`${path} is not in ${source}`)
+      copy = {
+        reason: 'copied',
+        copyRoot,
+        env: config.config.env,
+        copied,
+        missing,
+      }
+
+      const seed = config.config.seed
+      if (seed !== undefined) {
+        const before = await readWorktreeStatus(source)
+        if (before === undefined) {
+          return release(
+            refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+          )
+        }
+        logStep('Seed')
+        const run = await runSeed(source, copyRoot, seed, config.config.env)
+        const after = await readWorktreeStatus(source)
+        if (after === undefined) {
+          return release(
+            refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+          )
+        }
+        const wrote = changedSince(before, after)
+        if (wrote.length > 0) {
+          for (const path of wrote) logWarn(path)
+          return release(
+            refuseWith(
+              'seed-wrote-worktree',
+              DRIVE_COPY_REFUSALS['seed-wrote-worktree'],
+              emitJson,
+              root,
+              { paths: wrote },
+            ),
+          )
+        }
+        if (run.kind === 'failed') {
+          for (const line of run.stderr) logWarn(line)
+          const message =
+            run.error !== undefined
+              ? `The seed command could not start: ${run.error}`
+              : run.timedOut
+                ? `The seed ran past ${SEED_TIMEOUT_MS / 1000} seconds and was stopped, so the copy holds no seeded state.`
+                : DRIVE_COPY_REFUSALS['seed-failed']
+          return release(
+            refuseWith('seed-failed', message, emitJson, root, {
+              seed: {
+                ran: run.error === undefined,
+                exit: run.exit,
+                timedOut: run.timedOut,
+                stderr: run.stderr,
+                ...(run.error === undefined ? {} : { error: run.error }),
+              },
+            }),
+          )
+        }
+        logInfo(`Seeded with ${seed.join(' ')}.`)
+        copy = { ...copy, seed: { ran: true, exit: run.exit } }
+      }
     }
-    const record: Baseline = { head, status }
-    await mkdir(join(baselinePath, '..'), { recursive: true })
-    await writeFile(baselinePath, `${JSON.stringify(record)}\n`)
-    logStep('Baseline')
-    logInfo(`Recorded ${plural(status.length, 'status line')} at ${head}.`)
-    copy = { ...copy, baseline: baselinePath, worktreeHead: head }
-    const pullHead = target.pullHead
-    if (pullHead !== undefined) {
-      const atHead = pullHead === head
-      if (!atHead) {
-        logWarn(
-          `The worktree holds ${head}, but the pull request head is ${pullHead}.`,
+
+    if (baseline && baselinePath !== undefined) {
+      const [status, head] = await Promise.all([
+        readWorktreeStatus(worktree),
+        readWorktreeHead(worktree),
+      ])
+      if (status === undefined || head === undefined) {
+        return release(
+          refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
         )
       }
-      copy = { ...copy, pullHead, atHead }
+      const record: Baseline = { head, status }
+      await mkdir(join(baselinePath, '..'), { recursive: true })
+      await writeFile(baselinePath, `${JSON.stringify(record)}\n`)
+      logStep('Baseline')
+      logInfo(`Recorded ${plural(status.length, 'status line')} at ${head}.`)
+      copy = { ...copy, baseline: baselinePath, worktreeHead: head }
+      const pullHead = target.pullHead
+      if (pullHead !== undefined) {
+        const atHead = pullHead === head
+        if (!atHead) {
+          logWarn(
+            `The worktree holds ${head}, but the pull request head is ${pullHead}.`,
+          )
+        }
+        copy = { ...copy, pullHead, atHead }
+      }
     }
-  }
 
-  if (serve && config.kind === 'read' && config.config.serve !== undefined) {
-    const served = await servePass(
-      worktree,
-      copyRoot,
-      config.config,
-      emitJson,
-      root,
-      pinned,
-    )
-    if (served.kind === 'refused') return release(served.exit)
-    copy = {
-      ...copy,
-      ...served.server,
-      ...(pinned === undefined ? {} : { checkout: pinned }),
+    if (serve && config.kind === 'read' && config.config.serve !== undefined) {
+      const served = await servePass(
+        worktree,
+        copyRoot,
+        config.config,
+        emitJson,
+        root,
+        pinned,
+      )
+      if (served.kind === 'refused') return release(served.exit)
+      copy = {
+        ...copy,
+        ...served.server,
+        ...(pinned === undefined ? {} : { checkout: pinned }),
+      }
     }
-  }
 
-  outro()
-  emit(copy)
-  return 0
+    outro()
+    emit(copy)
+    return 0
+  } catch (error) {
+    await cleanUpThrow(target.main, ownsServer ? copyRoot : undefined, pinned)
+    throw error
+  }
 }
 
 type ServeOutcome =
