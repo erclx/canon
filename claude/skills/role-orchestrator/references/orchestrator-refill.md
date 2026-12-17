@@ -74,6 +74,12 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
 9. Under the attended run of `orchestrator-unattended.md`, fill each freed slot with the top row whose dependencies have merged, without asking, and print it on the `Launched:` line below.
    - Read the dependencies from `canon tasks waves --json`
    - A hold in that section stops the launch, and the row stays in the report
+10. Run `canon records push --json` in the main worktree and read the backup off its record, since the merge line that reports a refusal scrolls past unread.
+    - `ok: true` reads `current`
+    - A refusal carrying `overdue: true` goes among the decisions under `## Every later turn` in `orchestrator-output.md`, naming the `reason`, the `refusedSince` date, and each `blocked` path
+    - A refusal carrying `overdue: false` goes on the `Backup:` line alone
+    - Leave the line out on `no-repository`, on `busy`, and on a refusal carrying no `refusedSince`, which an older binary writes
+    - None of those says how long the backup has stopped, and none proves it healthy
 
 ```plaintext
 Findings placed: <finding> → <destination>
@@ -87,6 +93,7 @@ Promoted: <task>, touches <surfaces>, parallel with <task>, sharing <paths or no
 Serialized: <task> behind <task>, held on <dependency, contract, relocation, sweep, or reason>
 Backlogged: <task>, because <what stopped being near-term>
 Ready now: <tasks with plans, and what each waits on>
+Backup: current, or <reason> since <date>, overdue, blocked <paths>
 ```
 
 That block is the detail. Lead the reply with the three slots under `## Every later turn` in `orchestrator-output.md`, so the human reads what they own before the evidence for it.

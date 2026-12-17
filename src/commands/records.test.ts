@@ -68,6 +68,29 @@ describe('canon records push', () => {
     expect(result.stdout).toBe('')
     expect(result.stderr).toContain('design/shot.png (30M)')
   })
+
+  it('should carry since when the push has been refused on a credential', async () => {
+    await writeFile(
+      join(root, '.canon', 'design', '.env'),
+      `TOKEN=ghp_${'a'.repeat(36)}\n`,
+    )
+
+    const json = await runCli(['records', 'push', '--json', '--root', root])
+    const text = await runCli(['records', 'push', '--root', root])
+
+    expect(json.exitCode).toBe(1)
+    const record = JSON.parse(json.stdout)
+    expect(record).toMatchObject({
+      ok: false,
+      reason: 'unsafe-payload',
+      overdue: false,
+      blocked: [{ path: 'design/.env' }],
+    })
+    expect(Number.isNaN(Date.parse(record.refusedSince))).toBe(false)
+    expect(text.stderr).toContain(
+      `refused since ${record.refusedSince.slice(0, 10)}`,
+    )
+  })
 })
 
 describe('canon records stale', () => {

@@ -21,7 +21,8 @@ Resume as orchestrator after a compaction. Read the board and the groundwork beh
 6. Read `### Acts and their runbooks` in `${CLAUDE_SKILL_DIR}/SKILL.md`, then `orchestrator-filing.md` in full and `orchestrator-output.md`.
    - The summary keeps which act comes next and drops which runbook governs it, so the first act after this report reads the runbook rather than recall
    - The table names the rest, which load on their triggers
-7. Report in this shape and stop:
+7. Read the records backup the way step 10 of `orchestrator-refill.md` states, putting an overdue refusal among the decisions and leaving the line out where that step does.
+8. Report in this shape and stop:
 
 ```plaintext
 Read: <task files>, <groundwork folders>
@@ -29,6 +30,7 @@ Shipped since: <commits or PRs>
 Stale in the groundwork: <lean or number the shipped work overturned>
 Next: <the one or two tasks ready to hand a worker>
 Held open: <talk sessions from the map's `## Talk sessions held open`, or none>
+Backup: current, or <reason> since <date>, overdue, blocked <paths>
 ```
 
 Read `Held open:` off the newest session map's `## Talk sessions held open`, so a resumed session does not mistake a conversation for a finished delivery. `orchestrator-handoff.md` states what ends one.

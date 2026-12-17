@@ -9,6 +9,11 @@ import {
   type SkippedPath,
 } from '@/records/push-guard'
 import { type LockTiming, withLock } from '@/records/push-lock'
+import {
+  clearRefusal,
+  type RefusalAge,
+  recordRefusal,
+} from '@/records/push-refusal'
 
 /**
  * The legacy `.claude`-root allowlist. That root also tracks `skills/`,
@@ -192,6 +197,9 @@ export interface BackupRefused {
   readonly blocked?: readonly BlockedPath[]
 }
 
+/** A push refusal taken under the lock, carrying since when pushes have been refused. */
+export type PushRefused = BackupRefused & Partial<RefusalAge>
+
 export interface PushReport {
   readonly ok: true
   readonly root: string
@@ -217,7 +225,7 @@ export interface PullReport {
   readonly files: number
 }
 
-export type PushOutcome = PushReport | BackupRefused
+export type PushOutcome = PushReport | PushRefused
 export type PullOutcome = PullReport | BackupRefused
 
 interface GitResult {
@@ -539,10 +547,28 @@ async function undoCommit(
 export async function pushRecords(
   root: string,
   timing: LockTiming = PUSH_LOCK,
+  now: () => Date = () => new Date(),
 ): Promise<PushOutcome> {
   // No history means no folder for the lock, and the body refuses unwritten.
   if (!existsSync(recordsGitDir(root))) return pushUnlocked(root)
-  return withPushLock(root, timing, () => pushUnlocked(root))
+  return withPushLock(root, timing, () => pushAged(root, now))
+}
+
+/**
+ * Runs under the lock, so two pushes never race on the marker. A marker that
+ * cannot be written leaves the age off rather than changing the outcome.
+ */
+async function pushAged(root: string, now: () => Date): Promise<PushOutcome> {
+  const outcome = await pushUnlocked(root)
+  const gitDir = recordsGitDir(root)
+
+  if (outcome.ok) {
+    await clearRefusal(gitDir)
+    return outcome
+  }
+
+  const age = await recordRefusal(gitDir, now())
+  return age ? { ...outcome, ...age } : outcome
 }
 
 /**

@@ -38,6 +38,8 @@ printf '.canon/\n' >> .gitignore
 - A file `canon secrets scan` would report refuses the whole push, under `blocked`. Remove the credential, then push again.
 - A file over 25 MB stays behind while the rest is pushed, under `skipped` with its `path` and `bytes`. Move it out of the record folders or shrink it. A tracked one keeps its last pushed version.
 
+A `push` refusal taken once the records history exists carries `refusedSince`, the time of the first refusal since a push last landed, and `overdue`, true once that is three days old. A push that lands clears both, and a `busy` refusal carries neither.
+
 Every verb exits `0` when done and `1` when refused. `prune-tmp` exits `2` when candidates exist and `--write` was not passed.
 
 ## Refusals
