@@ -5,6 +5,7 @@ import { gitEnv } from '@/git/env'
 import { fastForwardMain } from '@/git/worktree'
 import { readBaseReading } from '@/pr/lift'
 import {
+  type GhAnswer,
   merge,
   type MergeApi,
   type MergeOutcome,
@@ -118,6 +119,16 @@ export function registerMerge(pr: Command): void {
         'A read or the merge GitHub refused for a spent quota reports',
         '`rate-limited` with `bucket` and `resetAt` rather than `gh-failed`.',
         '',
+        'A refusal a GitHub call made carries `failure` as',
+        '`{ step, status, message }`, with status and message present when',
+        'GitHub gave them, and prints it under the reason. It rides on',
+        'gh-failed, head-moved, not-mergeable, and rate-limited.',
+        '  pull:   the pull request read, with what GitHub answered it',
+        '  checks: the checks read, with the step alone',
+        '  merge:  the squash write. A timeout, a 5xx, or a reply naming no',
+        '          merged commit may have landed, so read the pull request',
+        '          before trying again. The verb retries nothing.',
+        '',
         'The merge is the REST `PUT pulls/<number>/merge` with',
         '`merge_method=squash`, never `gh pr merge`, which runs on GraphQL.',
         '',
@@ -182,8 +193,63 @@ export function refusalText(
 }
 
 /**
- * The REST merge, never `gh pr merge`. gh reports the status only as the `(HTTP <code>)`
- * tail of its stderr, so 409 and 405 are read off it.
+ * GitHub's answer off a refused gh call's stderr. gh prints `gh: <message> (HTTP <code>)`
+ * for a JSON error, with the tail on the last line of a multi-line message, and a bare
+ * `gh: HTTP <code>` for any other body. Hint lines after the status line are dropped.
+ */
+export function ghAnswer(stderr: string): GhAnswer {
+  const lines = stderr
+    .split('\n')
+    .map((text) => text.trim())
+    .filter((text) => text !== '')
+  if (lines.length === 0) return {}
+  const at = lines.findIndex((text) =>
+    /\(HTTP \d{3}\)$|^gh: HTTP \d{3}$/.test(text),
+  )
+  const kept = at === -1 ? lines.slice(0, 1) : lines.slice(0, at + 1)
+  const text = kept.join(' ').replace(/^gh:\s*/, '')
+  const tail = /^(.*?)\s*\(HTTP (\d{3})\)$/.exec(text)
+  const bare = /^HTTP (\d{3})$/.exec(text)
+  const status = tail?.[2] ?? bare?.[1]
+  const message = bare === null ? (tail?.[1] ?? text) : ''
+  return {
+    ...(status !== undefined && { status: Number(status) }),
+    ...(message !== '' && { message }),
+  }
+}
+
+const LANDED_WARNING =
+  'The merge may have landed behind this answer. Read the pull request before trying again.'
+
+/**
+ * The lines a refusal prints under its reason, naming the call that failed and what
+ * GitHub answered. A write with no answer or a server error may still have merged.
+ */
+export function failureLines(
+  record: Pick<MergeRecord, 'failure'> & { readonly reason: string },
+): string[] {
+  const { failure } = record
+  if (failure === undefined || record.reason === 'rate-limited') return []
+  const head =
+    failure.status === undefined
+      ? `${failure.step} call`
+      : `${failure.step} call answered HTTP ${failure.status}`
+  const line =
+    failure.message !== undefined
+      ? `${head}: ${failure.message}`
+      : failure.status === undefined
+        ? `${head} got no answer it could read`
+        : head
+  const unclear =
+    failure.step === 'merge' &&
+    record.reason === 'gh-failed' &&
+    (failure.status === undefined || failure.status >= 500)
+  return unclear ? [line, LANDED_WARNING] : [line]
+}
+
+/**
+ * The REST merge, never `gh pr merge`. The status is read off gh's stderr, so 409 and
+ * 405 are told apart from a merge, and every refusal keeps what GitHub answered.
  */
 async function putSquashMerge(
   root: string,
@@ -214,12 +280,20 @@ async function putSquashMerge(
       extendEnv: false,
     },
   )
+  if (result.timedOut) {
+    return {
+      kind: 'failed',
+      answer: {
+        message: `No answer came within ${GH_TIMEOUT_MS / 1000} seconds`,
+      },
+    }
+  }
   if (result.exitCode !== 0) {
     await noteRateLimit(root, String(result.stderr))
-    const status = /\(HTTP (\d{3})\)/.exec(String(result.stderr))?.[1]
-    if (status === '409') return { kind: 'head-moved' }
-    if (status === '405') return { kind: 'not-mergeable' }
-    return { kind: 'failed' }
+    const answer = ghAnswer(String(result.stderr))
+    if (answer.status === 409) return { kind: 'head-moved', answer }
+    if (answer.status === 405) return { kind: 'not-mergeable', answer }
+    return { kind: 'failed', answer }
   }
   try {
     const body = JSON.parse(String(result.stdout)) as {
@@ -228,18 +302,24 @@ async function putSquashMerge(
     }
     return body.merged === true && typeof body.sha === 'string'
       ? { kind: 'merged', sha: body.sha }
-      : { kind: 'failed' }
+      : { kind: 'failed', answer: { message: UNREAD_MERGE } }
   } catch {
-    return { kind: 'failed' }
+    return { kind: 'failed', answer: { message: UNREAD_MERGE } }
   }
 }
+
+const UNREAD_MERGE =
+  'GitHub answered the merge with a body that names no merged commit'
 
 function mergeApi(root: string, number: string): MergeApi {
   return {
     readPull: async () => {
       const read = await readPull(root, number)
       if (read.kind === 'refused') {
-        return read.reason === 'no-pull' ? 'absent' : undefined
+        if (read.reason === 'no-pull') return 'absent'
+        return read.stderr === undefined
+          ? { kind: 'failed' }
+          : { kind: 'failed', answer: ghAnswer(read.stderr) }
       }
       const { row } = read
       if (
@@ -247,7 +327,7 @@ function mergeApi(root: string, number: string): MergeApi {
         typeof row.title !== 'string' ||
         typeof row.number !== 'number'
       ) {
-        return undefined
+        return { kind: 'failed' }
       }
       return {
         isOpen: row.state === 'open',
@@ -322,6 +402,7 @@ async function runMerge(
           ? rateLimitMessage(record)
           : refusalText(record),
   )
+  for (const line of failureLines(record)) logInfo(line)
   warnAdvisory(record.advisory)
   warnFailed(record.failed)
   for (const row of record.pending ?? []) {

@@ -52,21 +52,41 @@ export interface MergeRequest {
   readonly sha: string
 }
 
+/** What GitHub answered a refused call, either part absent when it gave none. */
+export interface GhAnswer {
+  readonly status?: number
+  readonly message?: string
+}
+
+/** The GitHub call a refusal came from. */
+export type MergeStep = 'pull' | 'checks' | 'merge'
+
+/** Which call failed and what GitHub answered it, on a refusal a GitHub call made. */
+export interface MergeFailure extends GhAnswer {
+  readonly step: MergeStep
+}
+
+/** A read or write that failed, with GitHub's answer where one came. */
+export interface GhFailed {
+  readonly kind: 'failed'
+  readonly answer?: GhAnswer
+}
+
 /** What the merge endpoint answered, with 409 and 405 told apart from a merge. */
 export type MergeOutcome =
   | { readonly kind: 'merged'; readonly sha: string }
-  | { readonly kind: 'head-moved' }
-  | { readonly kind: 'not-mergeable' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'head-moved'; readonly answer?: GhAnswer }
+  | { readonly kind: 'not-mergeable'; readonly answer?: GhAnswer }
+  | GhFailed
 
 /**
  * Everything the verb reads or writes, injected so every refusal runs without
- * a network. A read that failed returns undefined, and the verb refuses
- * `gh-failed` rather than reading absence as a pass.
+ * a network. A read that failed refuses `gh-failed` rather than reading
+ * absence as a pass, naming the step in `failure`.
  */
 export interface MergeApi {
   /** `absent` when GitHub answered 404, which no retry changes. */
-  readPull(): Promise<MergePull | 'absent' | undefined>
+  readPull(): Promise<MergePull | 'absent' | GhFailed>
   readChecks(head: string): Promise<ChecksGate | undefined>
   /** The lift's own standing read, so the two verbs never disagree about one head. */
   readStanding(head: string, base: string): Promise<BaseReading>
@@ -107,6 +127,8 @@ export interface MergeRecord {
   readonly pending?: readonly PendingMeasurement[]
   /** The fast-forward of the main worktree, present only on a merge. */
   readonly pull?: MergePullRecord
+  /** The GitHub call that failed and what it answered, present only on a refusal a call made. */
+  readonly failure?: MergeFailure
 }
 
 export type Composed =
@@ -236,6 +258,7 @@ function refused(
     bot?: BotKind
     pending?: readonly PendingMeasurement[]
     failed?: readonly FailedCheck[]
+    failure?: MergeFailure
   } = {},
 ): MergeRecord {
   return { reason, isOk: false, number, ...message }
@@ -255,8 +278,13 @@ export async function merge(
   const pull = await api.readPull()
   // A read answering for another number would put that number in the subject.
   if (pull === 'absent') return refused('no-pull', number)
-  if (pull === undefined || pull.number !== number) {
-    return refused('gh-failed', number)
+  if ('kind' in pull) {
+    return refused('gh-failed', number, {
+      failure: { step: 'pull', ...pull.answer },
+    })
+  }
+  if (pull.number !== number) {
+    return refused('gh-failed', number, { failure: { step: 'pull' } })
   }
   if (!pull.isOpen) return refused('pull-closed', number)
   if (pull.isDraft) return refused('pull-draft', number)
@@ -279,7 +307,12 @@ export async function merge(
   }
 
   const checks = await api.readChecks(pull.head)
-  if (checks === undefined) return refused('gh-failed', number, message)
+  if (checks === undefined) {
+    return refused('gh-failed', number, {
+      ...message,
+      failure: { step: 'checks' },
+    })
+  }
   if (checks.state === 'failing') {
     const failed = checks.failed ?? []
     return refused('ci-failing', number, {
@@ -329,6 +362,6 @@ export async function merge(
   return refused(
     outcome.kind === 'failed' ? 'gh-failed' : outcome.kind,
     number,
-    message,
+    { ...message, failure: { step: 'merge', ...outcome.answer } },
   )
 }

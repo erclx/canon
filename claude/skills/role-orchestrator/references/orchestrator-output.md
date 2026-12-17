@@ -139,6 +139,15 @@ This grant is a standing authorization the operator gave knowing they would be a
 - `standing-conflict` takes the same route through a rebase
 - `standing-unknown` means the base could not be read, so report it and run the line again only once the remote answers
 
+### A refusal from a call
+
+A refusal that a GitHub call made carries `failure`, being the `step` that failed and the `status` and `message` GitHub gave. Report all three with the reason, since the record is the only evidence of what GitHub said.
+
+- `failure.step` reading `pull` or `checks` failed before any write, so the line can run again once the remote answers
+- On `gh-failed` with `failure.step: merge` and no status or a 5xx, the merge may have landed
+- Read the pull request with `gh pr view <number> --json state,mergeCommit` before writing that line again, and never write it on a merged one
+- `not-mergeable` carries GitHub's own message, which tells a moved base, a missing check, and a blocked branch apart
+
 ### Gate the line on CI at the tip
 
 Write the line only off `already-ready` or `clear` from `canon pr lift <number> --check --json`, read at the moment the line is written. A ready mark is not a merge-ready one, and `canon pr merge` refuses `ci-pending` on a pull request the mark alone vouched for.

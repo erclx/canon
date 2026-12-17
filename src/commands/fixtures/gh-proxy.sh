@@ -25,6 +25,11 @@ case "$*" in
     echo "gh: Head branch was modified. Review and try the merge again. (HTTP 409)" >&2
     exit 1
   }
+  # merge-stderr holds what gh prints for any other refused merge, such as a 405 or a bare 502.
+  [ -f "$fx/merge-stderr" ] && {
+    cat "$fx/merge-stderr" >&2
+    exit 1
+  }
   echo '{"sha":"c0ffee0000000000000000000000000000000000","merged":true,"message":"Pull Request successfully merged"}'
   ;;
 *markPullRequestReadyForReview*)

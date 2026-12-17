@@ -6,6 +6,7 @@ import {
   composeBotDescription,
   composeDescription,
   merge,
+  type GhAnswer,
   type MergeApi,
   type MergeOutcome,
   type MergePull,
@@ -352,7 +353,7 @@ describe('composeBotDescription for dependabot', () => {
 })
 
 interface Fixture {
-  pull?: Partial<MergePull> | null
+  pull?: Partial<MergePull> | null | { kind: 'failed'; answer?: GhAnswer }
   checks?: ChecksGate | null
   outcome?: MergeOutcome
   mainPull?: MainPull
@@ -370,6 +371,8 @@ function harness(fixture: Fixture = {}): Harness {
   const puts: Harness['puts'] = []
   const pulls = { count: 0 }
   const standings: Harness['standings'] = []
+  const failedPull =
+    fixture.pull != null && 'kind' in fixture.pull ? fixture.pull : undefined
   const pull: MergePull = {
     isOpen: true,
     isDraft: false,
@@ -380,10 +383,11 @@ function harness(fixture: Fixture = {}): Harness {
     base: 'main',
     isBotAuthor: false,
     number: 2544,
-    ...fixture.pull,
+    ...(failedPull === undefined && fixture.pull !== null ? fixture.pull : {}),
   }
   const api: MergeApi = {
-    readPull: async () => (fixture.pull === null ? undefined : pull),
+    readPull: async () =>
+      fixture.pull === null ? { kind: 'failed' } : (failedPull ?? pull),
     readChecks: async () =>
       fixture.checks === null
         ? undefined
@@ -834,6 +838,88 @@ describe('merge', () => {
     const record = await merge(api, { number: 2544, isDryRun: false })
 
     expect(record).toMatchObject({ reason: 'gh-failed', isOk: false })
+  })
+
+  it('should name the merge step, the status, and the message when the write was refused', async () => {
+    const answer = { status: 502, message: 'Bad gateway' }
+    const { api } = harness({ outcome: { kind: 'failed', answer } })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'gh-failed',
+      failure: { step: 'merge', status: 502, message: 'Bad gateway' },
+    })
+  })
+
+  it('should name the merge step alone when the write got no answer', async () => {
+    const { api } = harness({ outcome: { kind: 'failed' } })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.failure).toEqual({ step: 'merge' })
+  })
+
+  it.each([
+    ['head-moved', 409, 'Head branch was modified.'],
+    ['not-mergeable', 405, 'Required status check "check" is expected.'],
+  ] as const)(
+    "should keep GitHub's message on %s",
+    async (kind, status, message) => {
+      const { api } = harness({
+        outcome: { kind, answer: { status, message } },
+      })
+
+      const record = await merge(api, { number: 2544, isDryRun: false })
+
+      expect(record).toMatchObject({
+        reason: kind,
+        failure: { step: 'merge', status, message },
+      })
+    },
+  )
+
+  it('should name the pull step and what GitHub answered when the pull read failed, and write nothing', async () => {
+    const { api, puts } = harness({
+      pull: {
+        kind: 'failed',
+        answer: { status: 500, message: 'Server Error' },
+      },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'gh-failed',
+      failure: { step: 'pull', status: 500, message: 'Server Error' },
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should name the pull step when the read answered for another pull request', async () => {
+    const { api } = harness({ pull: { number: 9 } })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.failure).toEqual({ step: 'pull' })
+  })
+
+  it('should name the checks step alone when the checks read failed, and write nothing', async () => {
+    const { api, puts } = harness({ checks: null })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ reason: 'gh-failed' })
+    expect(record.failure).toEqual({ step: 'checks' })
+    expect(puts).toEqual([])
+  })
+
+  it('should carry no failure on a refusal no GitHub call made', async () => {
+    const { api } = harness({ pull: { isDraft: true } })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.failure).toBeUndefined()
   })
 })
 
