@@ -22,6 +22,7 @@ import {
   pushRecords,
 } from '@/records/backup'
 import { MAX_RECORD_BYTES } from '@/records/push-guard'
+import { OVERDUE_MS, REFUSAL_MARKER } from '@/records/push-refusal'
 
 let ROOT: string
 let ORIGIN: string
@@ -1180,5 +1181,73 @@ describe('the push lock', () => {
     if (outcome.ok) return
     expect(outcome.reason).toBe('git-failed')
     expect(existsSync(join(ROOT, LOCK))).toBe(false)
+  })
+})
+
+describe('the refusal age', () => {
+  const MARKER = join(RECORDS_GIT_DIR, REFUSAL_MARKER)
+  const FIRST = new Date('2026-12-01T09:00:00.000Z')
+  const at = (ms: number) => () => new Date(FIRST.getTime() + ms)
+
+  function plantCredential(root: string): void {
+    writeFileSync(
+      join(root, '.claude', 'plans', '.env'),
+      `TOKEN=ghp_${'a'.repeat(36)}\n`,
+    )
+  }
+
+  it('should keep the first refusal time across a second refusal', async () => {
+    await makeRecordsRepo(ROOT, ORIGIN)
+    plantCredential(ROOT)
+
+    const first = await pushRecords(ROOT, undefined, at(0))
+    const second = await pushRecords(ROOT, undefined, at(OVERDUE_MS))
+
+    expect(first).toMatchObject({
+      ok: false,
+      refusedSince: FIRST.toISOString(),
+      overdue: false,
+    })
+    expect(second).toMatchObject({
+      ok: false,
+      reason: 'unsafe-payload',
+      refusedSince: FIRST.toISOString(),
+      overdue: true,
+    })
+  })
+
+  it('should clear the age on a push that lands', async () => {
+    await makeRecordsRepo(ROOT, ORIGIN)
+    plantCredential(ROOT)
+    await pushRecords(ROOT, undefined, at(0))
+    rmSync(join(ROOT, '.claude', 'plans', '.env'))
+
+    const landed = await pushRecords(ROOT, undefined, at(OVERDUE_MS))
+    plantCredential(ROOT)
+    const refused = await pushRecords(ROOT, undefined, at(2 * OVERDUE_MS))
+
+    expect(landed.ok).toBe(true)
+    expect(refused).toMatchObject({
+      refusedSince: at(2 * OVERDUE_MS)().toISOString(),
+      overdue: false,
+    })
+  })
+
+  it('should write no marker on a busy refusal', async () => {
+    await makeRecordsRepo(ROOT, ORIGIN)
+    writeFileSync(join(ROOT, RECORDS_GIT_DIR, 'canon-push.lock'), '')
+
+    const outcome = await pushRecords(ROOT, { waitMs: 200, staleMs: 60_000 })
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' })
+    expect(outcome).not.toHaveProperty('refusedSince')
+    expect(existsSync(join(ROOT, MARKER))).toBe(false)
+  })
+
+  it('should carry no age on a project with no records history', async () => {
+    const outcome = await pushRecords(ROOT)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-repository' })
+    expect(outcome).not.toHaveProperty('refusedSince')
   })
 })
