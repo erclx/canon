@@ -362,3 +362,69 @@ describe('canon tasks plan-link --json', () => {
     expect(result.stderr).toContain('canon tasks place v1.0-one')
   })
 })
+
+describe('canon tasks outcome --reword', () => {
+  let root: string
+
+  function taskText(): string {
+    return readFileSync(join(root, '.canon', 'tasks', 'v1.0-one.md'), 'utf8')
+  }
+
+  async function runReword(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'outcome', 'v1.0-one', '--json', '--root', root, ...args],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    return JSON.parse(result.stdout || result.stderr) as Record<string, unknown>
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-outcome-reword-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'v1.0-one.md'),
+      '# v1.0: One\n\n## Outcomes\n\n- [ ] Outcome: placeholder\n- [ ] Outcome: two\n',
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should keep everything after the first equals sign as the text', async () => {
+    const record = await runReword(['--reword', '1=a=b reads true'])
+
+    expect(record).toMatchObject({
+      ok: true,
+      reworded: ['Outcome: a=b reads true'],
+    })
+    expect(taskText()).toContain('- [ ] Outcome: a=b reads true\n')
+  })
+
+  it('should refuse a position named by --reword and --close', async () => {
+    const before = taskText()
+
+    const record = await runReword(['--reword', '1=new', '--close', '1'])
+
+    expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(taskText()).toBe(before)
+  })
+
+  it('should refuse a position reworded twice', async () => {
+    const record = await runReword(['--reword', '2=a', '--reword', '2=b'])
+
+    expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+
+  it.each([['1='], ['1=   '], ['1=one\ntwo'], ['=text'], ['x=text'], ['1']])(
+    'should refuse the malformed reword %j',
+    async (value) => {
+      const before = taskText()
+
+      const record = await runReword(['--reword', value])
+
+      expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+      expect(taskText()).toBe(before)
+    },
+  )
+})

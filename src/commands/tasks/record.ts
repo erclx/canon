@@ -63,6 +63,7 @@ interface OutcomeCommandOptions {
   readonly cut?: readonly string[]
   readonly add?: readonly string[]
   readonly addCheck?: readonly string[]
+  readonly reword?: readonly string[]
   readonly reason?: string
   readonly json?: boolean
   readonly plan?: string
@@ -117,6 +118,42 @@ function additionsFor(
     ...outcomes.map((text) => `Outcome: ${text.trim()}`),
     ...checks.map((text) => `Operator check: ${text.trim()}`),
   ]
+}
+
+/**
+ * Each reword is `<position>=<text>`, split at the first `=` so the text keeps
+ * any it holds. A bad position, an empty text, or one spanning lines is refused
+ * rather than written, the way an added text is.
+ */
+function rewordsFor(
+  values: readonly string[],
+): ReadonlyMap<number, string> | RecordRefused {
+  const parsed = values.map((value) => {
+    const at = value.indexOf('=')
+    return at === -1
+      ? { value, position: '', text: '' }
+      : {
+          value,
+          position: value.slice(0, at).trim(),
+          text: value.slice(at + 1),
+        }
+  })
+  const invalid = parsed.filter(
+    ({ position, text }) =>
+      !/^\d+$/.test(position) || text.trim() === '' || /[\r\n]/.test(text),
+  )
+
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      reason: 'bad-input',
+      message:
+        'A reword is <position>=<text>, with the text on one non-empty line. Pass it to --reword.',
+      detail: invalid.map(({ value }) => value),
+    }
+  }
+
+  return new Map(parsed.map(({ position, text }) => [Number(position), text]))
 }
 
 /**
@@ -429,13 +466,14 @@ async function runPlanLink(
 
 /**
  * A cut carries one reason for every position it names, and a position named
- * twice, whether by both flags or by one flag repeated, is refused before any
+ * twice, whether by two flags or by one flag repeated, is refused before any
  * write, since the archive would read one line as both shipped and cut.
  */
 function cutRefusal(
   close: readonly string[],
   cut: readonly string[],
   reason: string | undefined,
+  reworded: readonly number[] = [],
 ): RecordRefused | undefined {
   const hasReason = (reason?.trim() ?? '') !== ''
 
@@ -457,7 +495,7 @@ function cutRefusal(
     }
   }
 
-  const named = [...close, ...cut].map(Number)
+  const named = [...close, ...cut].map(Number).concat(reworded)
   const twice = [...new Set(named.filter((n, i) => named.indexOf(n) !== i))]
 
   if (twice.length > 0) {
@@ -501,14 +539,26 @@ async function runOutcome(
     )
   }
 
-  if (raw.length === 0 && cuts.length === 0 && additions.length === 0) {
+  const rewordValues = opts.reword ?? []
+  const rewords = rewordsFor(rewordValues)
+
+  if ('ok' in rewords) {
+    return reportRecord('canon tasks outcome', rewords, emitJson, process.cwd())
+  }
+
+  if (
+    raw.length === 0 &&
+    cuts.length === 0 &&
+    additions.length === 0 &&
+    rewordValues.length === 0
+  ) {
     return reportRecord(
       'canon tasks outcome',
       {
         ok: false,
         reason: 'bad-input',
         message:
-          'No outcome named. Pass --close <position>, --cut <position>, --add <text>, or --add-check <text>.',
+          'No outcome named. Pass --close <position>, --cut <position>, --reword <position>=<text>, --add <text>, or --add-check <text>.',
         detail: [],
       },
       emitJson,
@@ -534,7 +584,10 @@ async function runOutcome(
     )
   }
 
-  const refusal = cutRefusal(raw, cuts, opts.reason)
+  const rewordPositions = rewordValues.map((value) =>
+    Number(value.slice(0, value.indexOf('=')).trim()),
+  )
+  const refusal = cutRefusal(raw, cuts, opts.reason, rewordPositions)
 
   if (refusal) {
     return reportRecord('canon tasks outcome', refusal, emitJson, process.cwd())
@@ -550,6 +603,7 @@ async function runOutcome(
     await branchPullNumbers(branch),
     { positions: cuts.map(Number), reason: opts.reason?.trim() ?? '' },
     additions,
+    rewords,
   )
 
   return reportOutcome(outcome, emitJson, root)
@@ -760,6 +814,7 @@ function reportOutcome(
         alreadyCut: outcome.alreadyCut,
         added: outcome.added,
         alreadyPresent: outcome.alreadyPresent,
+        reworded: outcome.reworded,
         pending: outcome.pending,
       })}\n`,
     )
@@ -769,6 +824,7 @@ function reportOutcome(
   const wrote =
     outcome.closed.length > 0 ||
     outcome.cut.length > 0 ||
+    outcome.reworded.length > 0 ||
     outcome.added.length > 0
 
   intro('canon tasks outcome')
@@ -776,6 +832,7 @@ function reportOutcome(
 
   for (const closed of outcome.closed) logAdd(`${closed} (closed)`)
   for (const cut of outcome.cut) logAdd(`${cut} (cut)`)
+  for (const reworded of outcome.reworded) logAdd(`${reworded} (reworded)`)
   for (const added of outcome.added) logAdd(`${added} (added)`)
   for (const present of outcome.alreadyPresent) {
     logInfo(`${present} (already present)`)
@@ -970,7 +1027,7 @@ export function registerRecord(tasks: Command): void {
   tasks
     .command('outcome')
     .description(
-      'Mark outcomes closed or cut on a task by their position, or add one',
+      'Mark outcomes closed, cut, or reworded on a task by their position, or add one',
     )
     .argument('[task]', 'Task filename stem, as in v28.1-trigger-escalation')
     .helpOption('-h, --help', 'Show this help message')
@@ -989,6 +1046,12 @@ export function registerRecord(tasks: Command): void {
     .option(
       '--reason <text>',
       'Why the --cut outcomes were dropped, one per call',
+    )
+    .option(
+      '--reword <position>=<text>',
+      'Open outcome whose text changes in place, 1-based, repeatable',
+      collectText,
+      [] as string[],
     )
     .option(
       '--add <text>',
@@ -1015,15 +1078,18 @@ export function registerRecord(tasks: Command): void {
         '  ambiguous     more than one task matches the selector',
         '  no-outcomes   the task carries no outcomes, or an add finds no',
         '                `## Outcomes` section',
-        '  out-of-range  a `--close` or `--cut` position past the end of the list',
-        '  already-closed  a `--cut` position whose outcome is already ticked, which',
-        '                  refuses the whole call and writes nothing',
+        '  out-of-range  a `--close`, `--cut`, or `--reword` position past the end',
+        '                of the list',
+        '  already-closed  a `--cut` or `--reword` position whose outcome is already',
+        '                  ticked, which refuses the whole call and writes nothing',
+        '  already-cut   a `--reword` position whose outcome is struck, which',
+        '                refuses the whole call and writes nothing',
         '  bad-input     a malformed position, a position named twice, a',
         '                `--cut` without `--reason`, or an empty or multi-line',
-        '                `--add` or `--add-check` text',
+        '                `--reword`, `--add`, or `--add-check` text',
         '',
         'Exit codes:',
-        '  0  every named outcome is closed, cut, or added',
+        '  0  every named outcome is closed, cut, reworded, or added',
         '  1  refused, with the reason on stderr or in the JSON record',
         '',
         'Positions count every outcome checkbox in file order, starting at 1.',
@@ -1037,12 +1103,20 @@ export function registerRecord(tasks: Command): void {
         'One `--reason` covers every `--cut` in the call. A cut alone writes no',
         'Pending branch: line, since it ships nothing.',
         '',
+        "`--reword <position>=<text>` replaces an open outcome's text and keeps",
+        'its position, its `[ ]`, and its `Outcome:` or `Operator check:`',
+        'prefix. The text runs from the first `=`, and a leading copy of the',
+        "line's own prefix is dropped. A line with no prefix takes the text",
+        'bare. A ticked or struck outcome is refused, and a reword to the text',
+        'the line already holds writes nothing. A reword writes no Pending',
+        'branch: line.',
+        '',
         '`--add` and `--add-check` append after the last checkbox in',
         '`## Outcomes`, so no existing position shifts. Each text is written as',
         'given on one line. An identical open line already in the section is',
         'reported as already present rather than added twice, so a rerun is',
-        'safe. In one call, closes and cuts read their positions before the',
-        'append, so a close cannot name a line the same call adds. An add alone',
+        'safe. In one call, closes, cuts, and rewords read their positions before',
+        'the append, so none can name a line the same call adds. An add alone',
         'writes no Pending branch: line.',
         '',
         'Run from a branch other than main or master, a close that ticks a new',
@@ -1059,6 +1133,7 @@ export function registerRecord(tasks: Command): void {
         "  canon tasks outcome v28.1-trigger-escalation --cut 2 --reason 'Superseded by v29.1'",
         "  canon tasks outcome --plan worktree-scratch-routing --add 'the verb reports X'",
         "  canon tasks outcome v28.1-trigger-escalation --add-check 'the page reads right'",
+        "  canon tasks outcome --plan worktree-scratch-routing --reword '1=the verb reports X' --add 'the help lists it'",
         '',
       ].join('\n'),
     )
