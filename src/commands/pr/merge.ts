@@ -239,7 +239,7 @@ function mergeApi(root: string, number: string): MergeApi {
     readPull: async () => {
       const read = await readPull(root, number)
       if (read.kind === 'refused') {
-        return read.reason === 'no-pull' ? 'absent' : undefined
+        return read.reason === 'no-pull' ? 'absent' : { kind: 'failed' }
       }
       const { row } = read
       if (
@@ -247,7 +247,7 @@ function mergeApi(root: string, number: string): MergeApi {
         typeof row.title !== 'string' ||
         typeof row.number !== 'number'
       ) {
-        return undefined
+        return { kind: 'failed' }
       }
       return {
         isOpen: row.state === 'open',
