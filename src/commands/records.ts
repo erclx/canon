@@ -380,6 +380,11 @@ function backupHelp(verb: 'push' | 'pull'): string {
           '',
           'A push the remote rejects undoes the commit this call made, so the records',
           'stay on disk and no later run sends that commit again.',
+          '',
+          'A refusal taken once the records history exists carries refusedSince, the',
+          'ISO time of the first refusal since a push last landed, and overdue, true',
+          'once that is three days old. A push that lands clears both. A busy refusal',
+          'and a project with no records history carry neither.',
         ]
       : [
           'It refuses rather than discarding local records that never reached the remote,',
@@ -749,6 +754,8 @@ function reportRefusal(
     readonly reason: string
     readonly message: string
     readonly blocked?: readonly unknown[]
+    readonly refusedSince?: string
+    readonly overdue?: boolean
   },
   emitJson: boolean,
 ): number {
@@ -760,6 +767,9 @@ function reportRefusal(
         reason: outcome.reason,
         message: outcome.message,
         ...(outcome.blocked ? { blocked: outcome.blocked } : {}),
+        ...(outcome.refusedSince
+          ? { refusedSince: outcome.refusedSince, overdue: outcome.overdue }
+          : {}),
       })}\n`,
     )
     return 1
@@ -771,6 +781,11 @@ function reportRefusal(
   intro(banner)
   logStep('Refused')
   logError(reason)
+  if (outcome.refusedSince) {
+    const since = `refused since ${outcome.refusedSince.slice(0, 10)}`
+    if (outcome.overdue) logWarn(`${since}, overdue: the backup has stopped`)
+    else logInfo(since)
+  }
   if (rest.length > 0) pipeOutput(rest.join('\n'))
   outro()
   return 1
