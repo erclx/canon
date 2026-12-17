@@ -17,6 +17,7 @@ import {
   type DriveFindings,
   type DriveRefused,
   recordBaseline,
+  type UnrunScenario,
 } from '@/intake/drive-check'
 import { isUnread } from '@/intake/items'
 import {
@@ -237,6 +238,10 @@ export function register(program: Command): void {
         'same way. A project with no design record or no Behavior section has',
         'no rows. A changed path is named and never reverted.',
         '',
+        'A driven scripts entry states an unrun list, empty when every',
+        'scenario ran, each scenario with a reason. The check lists each',
+        'one under unrun, on a clean or a failed check, and fails none.',
+        '',
         'Read `reason` off the record: `recorded` for a baseline, `clean` or',
         '`failed` for a check, and a refusal otherwise.',
         '',
@@ -247,7 +252,9 @@ export function register(program: Command): void {
         '  bad-input        the slug could leave the scratch folder',
         '  no-record        the folder carries no drive.json',
         '  bad-record       drive.json does not parse or breaks its shape,',
-        '                   or names a target the config does not hold',
+        '                   such as a driven script with no unrun list or',
+        '                   an unrun scenario with no reason, or names a',
+        '                   target the config does not hold',
         '  bad-config       the [drive] config does not parse, or its',
         '                   scripts or personas is not a list of strings',
         '  no-requirements  the project carries no requirements record',
@@ -622,6 +629,15 @@ const FINDING_LABELS: Record<keyof DriveFindings, string> = {
   behavior: 'Behavior rows not driven',
 }
 
+/** Names each scenario a script could not reach, which never fails the check. */
+function reportUnrun(unrun: readonly UnrunScenario[]): void {
+  if (unrun.length === 0) return
+  logStep('Scenarios not run')
+  for (const { script, persona, scenario, reason } of unrun) {
+    logWarn(`${script} (${persona}): ${scenario}. ${reason}`)
+  }
+}
+
 function reportDriveCheck(
   outcome: CheckOutcome,
   emitJson: boolean,
@@ -643,6 +659,7 @@ function reportDriveCheck(
         goals: outcome.goals,
         behaviors: outcome.behaviors,
         findings: outcome.findings,
+        unrun: outcome.unrun,
       })}\n`,
     )
     return code
@@ -655,6 +672,7 @@ function reportDriveCheck(
     logInfo(
       `${outcome.goals} goal(s) and ${outcome.behaviors} behavior row(s) mapped, the checkout untouched, the evidence in place, every finding drawn.`,
     )
+    reportUnrun(outcome.unrun)
     outro()
     return code
   }
@@ -665,6 +683,7 @@ function reportDriveCheck(
     logStep(label)
     for (const entry of list) logError(entry)
   }
+  reportUnrun(outcome.unrun)
   outro()
 
   return code

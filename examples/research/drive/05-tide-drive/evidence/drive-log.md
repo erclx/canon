@@ -33,7 +33,7 @@
 
 `minor` · script · harbor pilot on a phone
 
-- **Did:** ran step 3 of `canon/drive/week.md`, resizing to 320 pixels
+- **Did:** ran step 3 of the `Read the week on a phone` scenario in `canon/drive/week.md`, resizing to 320 pixels
 - **Saw:** scrollWidth 436 against clientWidth 320 on the chart container
 - **Cause:** read from code, the chart's minimum width is 436 pixels where the design record sets 20rem
 - **Evidence:** `evidence/week/03-chart-scroll.png`

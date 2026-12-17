@@ -99,9 +99,7 @@ A goal tried and passed takes a heading too, so the next drive can tell a goal c
 
 ### Passed scripts
 
-A script run and passed takes a heading per persona, as a passed goal does. Its meta line reads `pass` · script · persona, its `Did` names the script path and each numbered step that passed, and it carries `Evidence`.
-
-A step that fails ends the run of that script for that persona. It becomes a finding with source `script`, its `Did` naming the step number, and the steps after it go unrun.
+A script's heading, and what a failed step does to the scenarios after it, sit in `scripts.md`.
 
 ### Operator images
 
@@ -162,7 +160,8 @@ Write it to the intake folder root before the close. `canon intake drive-check` 
     {
       "script": "canon/drive/basics.md",
       "persona": "a designer laying out a board",
-      "status": "driven"
+      "status": "driven",
+      "unrun": []
     }
   ],
   "evidence": ["evidence/board/01-board.png"],
@@ -186,11 +185,7 @@ The design record's `## Behavior` table lists the interactions a design session 
 
 ### Target and scripts
 
-Two fields tie the record to the config, so the check reads the scripts the drive was meant to run.
-
-- `target` names the config target the drive ran, or `null` for the flat default, and the check reads that target's scripts and personas
-- `scripts` holds one entry per configured script and persona, with the path and the persona copied from the config verbatim, since the check matches both exactly
-- A script entry takes the `status` and `reason` a goal entry takes, and the list is empty or absent when the config names no scripts
+`target` and `scripts` tie the record to the config. Their fields, the `unrun` list a `driven` script entry states, and what the check does with it sit in `scripts.md`.
 
 ### What the check fails
 

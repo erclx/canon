@@ -111,6 +111,14 @@ export interface DriveFindings {
   readonly behavior: readonly string[]
 }
 
+/** A scenario a driven script could not reach, named with why. */
+export interface UnrunScenario {
+  readonly script: string
+  readonly persona: string
+  readonly scenario: string
+  readonly reason: string
+}
+
 export interface DriveChecked {
   readonly ok: true
   readonly slug: string
@@ -119,6 +127,11 @@ export interface DriveChecked {
   /** The Behavior rows the design record holds, zero with no record or section. */
   readonly behaviors: number
   readonly findings: DriveFindings
+  /**
+   * Every scenario a driven script recorded as unrun, in record order. Each
+   * carries a reason, so the list is reported and never fails the check.
+   */
+  readonly unrun: readonly UnrunScenario[]
 }
 
 export type BaselineOutcome = BaselineRecorded | DriveRefused
@@ -144,6 +157,8 @@ interface DriveScript {
   readonly persona: string
   readonly status: GoalStatus
   readonly reason?: string
+  /** Required on a `driven` entry, empty when every scenario ran. */
+  readonly unrun: readonly { scenario: string; reason: string }[]
 }
 
 interface DriveRecord {
@@ -325,7 +340,7 @@ function parseScripts(scripts: unknown): DriveScript[] | string {
 
   const runs: DriveScript[] = []
   for (const [index, entry] of scripts.entries()) {
-    const { script, persona, status, reason } = (entry ?? {}) as Record<
+    const { script, persona, status, reason, unrun } = (entry ?? {}) as Record<
       string,
       unknown
     >
@@ -338,14 +353,45 @@ function parseScripts(scripts: unknown): DriveScript[] | string {
     if (status !== 'driven' && status !== 'not-driven') {
       return `${DRIVE_RECORD} scripts[${index}] has a "status" other than "driven" or "not-driven".`
     }
+    const scenarios = parseUnrun(unrun, status, `scripts[${index}]`)
+    if (typeof scenarios === 'string') return scenarios
     runs.push({
       script,
       persona,
       status,
       ...(typeof reason === 'string' && { reason }),
+      unrun: scenarios,
     })
   }
   return runs
+}
+
+/**
+ * A script entry's `unrun` list, which a `driven` entry must state and a
+ * `not-driven` one may leave out. Each scenario needs a name and a reason.
+ */
+function parseUnrun(
+  unrun: unknown,
+  status: GoalStatus,
+  at: string,
+): { scenario: string; reason: string }[] | string {
+  if (unrun === undefined && status === 'not-driven') return []
+  if (!Array.isArray(unrun)) {
+    return `${DRIVE_RECORD} ${at} carries no "unrun" list. Add "unrun": [] when every scenario ran, or name each one that did not.`
+  }
+
+  const scenarios: { scenario: string; reason: string }[] = []
+  for (const [index, entry] of unrun.entries()) {
+    const { scenario, reason } = (entry ?? {}) as Record<string, unknown>
+    if (typeof scenario !== 'string' || scenario.trim() === '') {
+      return `${DRIVE_RECORD} ${at}.unrun[${index}] carries no "scenario".`
+    }
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      return `${DRIVE_RECORD} ${at}.unrun[${index}] carries no "reason".`
+    }
+    scenarios.push({ scenario, reason })
+  }
+  return scenarios
 }
 
 function behaviorKey(surface: string, behavior: string): string {
@@ -674,5 +720,13 @@ export async function checkDrive(
     goals: goals.length,
     behaviors: rows.length,
     findings,
+    unrun: record.scripts.flatMap((run) =>
+      run.unrun.map(({ scenario, reason }) => ({
+        script: run.script,
+        persona: run.persona,
+        scenario,
+        reason,
+      })),
+    ),
   }
 }
