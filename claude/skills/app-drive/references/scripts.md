@@ -15,7 +15,7 @@ Each script runs once per persona, its scenarios in file order. A step that fail
 - Go on to the next scenario the persona can reach, reloading or starting a fresh page inside the copy when the failure left the page stuck
 - Keep any workaround inside the copy or the drive's own page, and never edit the app, its data, or the checkout to get past a failure
 - Record a scenario the persona cannot reach in `unrun` with the reason, such as the failure that left the app unable to start it
-- Cite the first finding when a later scenario fails from a cause already logged, rather than opening a second finding for the same bug
+- Cite the first finding when a later scenario fails from a cause already logged, rather than opening a second finding for the same bug. The citation goes on the script heading's `Did`, below.
 
 One early bug can surface in several scenarios. The log folds each repeat onto the first finding through its citation, so the count of findings stays a count of causes.
 
@@ -23,7 +23,7 @@ One early bug can surface in several scenarios. The log folds each repeat onto t
 
 A script run and passed takes a heading per persona, as a passed goal does. Its meta line reads `pass` · script · persona, its `Did` names the script path and each scenario that passed, and it carries `Evidence`.
 
-A script that met a failure still takes that heading for the scenarios that passed, beside the finding for the one that failed. Its `Did` names each unrun scenario too, so a reader of the log alone sees what the run never reached.
+A script that met a failure still takes that heading for the scenarios that passed, beside the finding for the one that failed. Its `Did` names each unrun scenario too, and each scenario that failed from a cause already logged as `see <nn>`, so a reader of the log alone sees every scenario the run met.
 
 ## The record entry
 
@@ -52,9 +52,9 @@ Two fields of `drive.json` tie the record to the config, so the check reads the 
 
 ### What the check does with it
 
-`canon intake drive-check` refuses the record as `bad-record` when a `driven` entry carries no `unrun` list, or when an unrun scenario carries no reason. A session that stops at a failure and forgets the field is the case the refusal catches.
+`canon intake drive-check` refuses the record as `bad-record` when a `driven` entry carries no `unrun` list, or an unrun scenario carries no reason, which catches a session that stops at a failure and forgets the field.
 
-An unrun scenario with a reason never fails the check, the way a goal marked `not-driven` with a reason does not. The check lists each one under `unrun`, outside `findings`, with its script, persona, and reason, so the operator sees what the drive never reached.
+An unrun scenario with a reason never fails the check. The check lists each one under `unrun`, outside `findings`, with its script, persona, and reason, and a clean check reports nothing else. Name each one in the drive's closing report, or the operator never sees what the drive missed.
 
 ## What a good script repeats
 
