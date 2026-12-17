@@ -16,7 +16,8 @@
     {
       "script": "canon/drive/week.md",
       "persona": "harbor pilot on a phone",
-      "status": "driven"
+      "status": "driven",
+      "unrun": []
     }
   ],
   "evidence": [
