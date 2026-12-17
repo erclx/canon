@@ -995,9 +995,50 @@ describe('canon pr reads through REST alone', () => {
 
       const { record, exit } = await runMerge(['7'])
 
-      expect(record).toMatchObject({ reason: 'head-moved' })
+      expect(record).toMatchObject({
+        reason: 'head-moved',
+        failure: {
+          step: 'merge',
+          status: 409,
+          message: 'Head branch was modified. Review and try the merge again.',
+        },
+      })
       expect(record.sha).toBeUndefined()
       expect(exit).toBe(1)
+    })
+
+    it('should refuse not-mergeable on a 405 with the message GitHub gave', async () => {
+      stageReadyPull()
+      writeFixture(
+        'merge-stderr',
+        'gh: Required status check "check" is expected. (HTTP 405)\n',
+      )
+
+      const { record } = await runMerge(['7'])
+
+      expect(record).toMatchObject({
+        reason: 'not-mergeable',
+        failure: {
+          step: 'merge',
+          status: 405,
+          message: 'Required status check "check" is expected.',
+        },
+      })
+    })
+
+    it('should refuse gh-failed on a bare 502 and say the merge may have landed', async () => {
+      stageReadyPull()
+      writeFixture('merge-stderr', 'gh: HTTP 502\n')
+
+      const { record } = await runMerge(['7'])
+      const stderr = await runMergeHuman(['7'])
+
+      expect(record).toMatchObject({
+        reason: 'gh-failed',
+        failure: { step: 'merge', status: 502 },
+      })
+      expect(stderr).toContain('merge call answered HTTP 502')
+      expect(stderr).toContain('may have landed')
     })
 
     /** Forks the branch and a sibling on one file, so the base moved under a green head. */

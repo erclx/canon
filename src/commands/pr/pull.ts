@@ -402,6 +402,8 @@ type PullRead =
       readonly kind: 'refused'
       readonly reason: 'gh-failed' | 'ambiguous-pull' | 'bad-input' | 'no-pull'
       readonly number?: string
+      /** What gh printed on a refused read, for a caller that reports GitHub's answer. */
+      readonly stderr?: string
     }
 
 /** The pull request object off the REST pull endpoint. */
@@ -419,7 +421,7 @@ export async function readPull(
   if (read.kind === 'failed') {
     return isNotFound(read.stderr)
       ? { kind: 'refused', reason: 'no-pull', number: resolved.number }
-      : { kind: 'refused', reason: 'gh-failed' }
+      : { kind: 'refused', reason: 'gh-failed', stderr: read.stderr }
   }
   try {
     return { kind: 'read', row: JSON.parse(read.stdout) as RestPull }
