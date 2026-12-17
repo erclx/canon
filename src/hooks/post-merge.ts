@@ -212,13 +212,40 @@ function pushLines(result: StepResult, fields: Fields): string | undefined {
   // No records history, which is every checkout that never ran the setup.
   const reason = text(fields, 'reason') ?? 'unknown'
   if (reason === 'no-repository') return undefined
+  const since = text(fields, 'refusedSince')
+  const heading = since
+    ? `${reason}, refused since ${since.slice(0, 10)}`
+    : reason
+  const blocked = blockedLines(fields)
   const hint =
-    reason === 'unsafe-payload'
-      ? 'Run canon records push to see the blocked paths.'
-      : reason === 'busy'
-        ? 'Another session was pushing. Run canon records push once it finishes.'
-        : 'Run canon records push when the remote is reachable.'
-  return `\n🗄️  Records not backed up: ${reason}\n${hint}\n\n`
+    blocked.length > 0
+      ? blocked.join('\n')
+      : reason === 'unsafe-payload'
+        ? 'Run canon records push to see the blocked paths.'
+        : reason === 'busy'
+          ? 'Another session was pushing. Run canon records push once it finishes.'
+          : 'Run canon records push when the remote is reachable.'
+  return `\n🗄️  Records not backed up: ${heading}\n${hint}\n\n`
+}
+
+/**
+ * The path alone, never the finding's `detail`, which the verb's own output
+ * carries. A binary predating the list carries no `blocked`, read as empty.
+ */
+function blockedLines(fields: Fields): string[] {
+  const entries = Array.isArray(fields.blocked) ? fields.blocked : []
+  const named = entries.flatMap((entry: unknown) => {
+    if (entry === null || typeof entry !== 'object') return []
+    const { path } = entry as Fields
+    return typeof path === 'string' ? [`  ${path}`] : []
+  })
+  if (named.length === 0) return []
+
+  return [
+    `Blocked ${named.length} record(s) carrying a credential:`,
+    ...named,
+    'Remove the credential, or move each out of the record folders, such as into .canon/tmp/.',
+  ]
 }
 
 /**

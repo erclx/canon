@@ -380,6 +380,61 @@ describe('runPostMerge records push lines', () => {
     )
   })
 
+  it('should list each blocked path under an unsafe payload', async () => {
+    const h = harness({
+      push: record(
+        {
+          ok: false,
+          reason: 'unsafe-payload',
+          blocked: [
+            {
+              path: 'plans/.env',
+              cause: 'credential',
+              detail: 'GitHub token at line 1',
+            },
+            {
+              path: 'tasks/keys.md',
+              cause: 'credential',
+              detail: 'AWS key at line 4',
+            },
+          ],
+        },
+        1,
+      ),
+    })
+
+    await h.go()
+
+    expect(h.output()).toBe(
+      '\n🗄️  Records not backed up: unsafe-payload\n' +
+        'Blocked 2 record(s) carrying a credential:\n' +
+        '  plans/.env\n' +
+        '  tasks/keys.md\n' +
+        'Remove the credential, or move each out of the record folders, such as into .canon/tmp/.\n\n',
+    )
+  })
+
+  it('should say since when a push has been refused', async () => {
+    const h = harness({
+      push: record(
+        {
+          ok: false,
+          reason: 'unsafe-payload',
+          blocked: [{ path: 'plans/.env', cause: 'credential', detail: 'x' }],
+          refusedSince: '2026-12-01T09:00:00.000Z',
+          overdue: true,
+        },
+        1,
+      ),
+    })
+
+    await h.go()
+
+    expect(h.output()).toContain(
+      'Records not backed up: unsafe-payload, refused since 2026-12-01\n',
+    )
+  })
+
   it('should name a push another session held as the reason to retry', async () => {
     const h = harness({
       push: record({ ok: false, reason: 'busy' }, 1),
