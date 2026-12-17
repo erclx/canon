@@ -790,8 +790,8 @@ describe('checkDrive scripts', () => {
     writeRecord({
       goals: BOTH_DRIVEN,
       scripts: [
-        { script: BASICS, persona: DESIGNER, status: 'driven' },
-        { script: BASICS, persona: AGENT, status: 'driven' },
+        { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
+        { script: BASICS, persona: AGENT, status: 'driven', unrun: [] },
       ],
     })
 
@@ -806,7 +806,9 @@ describe('checkDrive scripts', () => {
     await recordBaseline(ROOT, 'app-drive-1-0')
     writeRecord({
       goals: BOTH_DRIVEN,
-      scripts: [{ script: BASICS, persona: DESIGNER, status: 'driven' }],
+      scripts: [
+        { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
+      ],
     })
 
     expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
@@ -822,7 +824,7 @@ describe('checkDrive scripts', () => {
     writeRecord({
       goals: BOTH_DRIVEN,
       scripts: [
-        { script: BASICS, persona: DESIGNER, status: 'driven' },
+        { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
         { script: BASICS, persona: AGENT, status: 'not-driven' },
       ],
     })
@@ -839,7 +841,7 @@ describe('checkDrive scripts', () => {
     writeRecord({
       goals: BOTH_DRIVEN,
       scripts: [
-        { script: BASICS, persona: DESIGNER, status: 'driven' },
+        { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
         {
           script: BASICS,
           persona: AGENT,
@@ -851,6 +853,128 @@ describe('checkDrive scripts', () => {
 
     expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
       reason: 'clean',
+    })
+  })
+
+  describe('unrun scenarios', () => {
+    const CORRUPT = 'the save failed at step 3, so the board stayed empty'
+
+    it('should check clean with an empty unrun list on every driven entry', async () => {
+      writeConfig(FLAT_CONFIG)
+      await recordBaseline(ROOT, 'app-drive-1-0')
+      writeRecord({
+        goals: BOTH_DRIVEN,
+        scripts: [
+          { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
+          { script: BASICS, persona: AGENT, status: 'driven', unrun: [] },
+        ],
+      })
+
+      expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
+        reason: 'clean',
+        unrun: [],
+      })
+    })
+
+    it('should stay clean and list each unrun scenario with its script, persona, and reason', async () => {
+      writeConfig(FLAT_CONFIG)
+      await recordBaseline(ROOT, 'app-drive-1-0')
+      writeRecord({
+        goals: BOTH_DRIVEN,
+        scripts: [
+          {
+            script: BASICS,
+            persona: DESIGNER,
+            status: 'driven',
+            unrun: [
+              { scenario: '4. Export the board', reason: CORRUPT },
+              { scenario: '5. Reopen the board', reason: CORRUPT },
+            ],
+          },
+          { script: BASICS, persona: AGENT, status: 'driven', unrun: [] },
+        ],
+      })
+
+      expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
+        reason: 'clean',
+        unrun: [
+          {
+            script: BASICS,
+            persona: DESIGNER,
+            scenario: '4. Export the board',
+            reason: CORRUPT,
+          },
+          {
+            script: BASICS,
+            persona: DESIGNER,
+            scenario: '5. Reopen the board',
+            reason: CORRUPT,
+          },
+        ],
+      })
+    })
+
+    it('should refuse a driven entry with no unrun list, naming the entry and the field', async () => {
+      writeConfig(FLAT_CONFIG)
+      await recordBaseline(ROOT, 'app-drive-1-0')
+      writeRecord({
+        goals: BOTH_DRIVEN,
+        scripts: [
+          { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
+          { script: BASICS, persona: AGENT, status: 'driven' },
+        ],
+      })
+
+      expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
+        ok: false,
+        reason: 'bad-record',
+        message: expect.stringMatching(/scripts\[1\].*"unrun"/),
+      })
+    })
+
+    it('should refuse an unrun scenario with no reason', async () => {
+      writeConfig(FLAT_CONFIG)
+      await recordBaseline(ROOT, 'app-drive-1-0')
+      writeRecord({
+        goals: BOTH_DRIVEN,
+        scripts: [
+          {
+            script: BASICS,
+            persona: DESIGNER,
+            status: 'driven',
+            unrun: [{ scenario: '4. Export the board', reason: ' ' }],
+          },
+          { script: BASICS, persona: AGENT, status: 'driven', unrun: [] },
+        ],
+      })
+
+      expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
+        ok: false,
+        reason: 'bad-record',
+        message: expect.stringContaining('scripts[0].unrun[0]'),
+      })
+    })
+
+    it('should need no unrun list on a not-driven entry', async () => {
+      writeConfig(FLAT_CONFIG)
+      await recordBaseline(ROOT, 'app-drive-1-0')
+      writeRecord({
+        goals: BOTH_DRIVEN,
+        scripts: [
+          { script: BASICS, persona: DESIGNER, status: 'driven', unrun: [] },
+          {
+            script: BASICS,
+            persona: AGENT,
+            status: 'not-driven',
+            reason: 'the CLI was not built',
+          },
+        ],
+      })
+
+      expect(await checkDrive(ROOT, 'app-drive-1-0')).toMatchObject({
+        reason: 'clean',
+        unrun: [],
+      })
     })
   })
 
