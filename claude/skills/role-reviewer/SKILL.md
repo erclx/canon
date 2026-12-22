@@ -96,6 +96,7 @@ Run `canon pr lift <number> --json` in the background after posting `## Review c
 - Skip that message when the reason names the other review as open or missing, since the other reviewer's close runs the verb again
 - On a ready pull request the verb waits on CI too. A standing or CI reason beside `isReady: true` holds the merge line rather than the ready mark, so relay it that way.
 - Relay `measurement-pending` like any other refusal, naming each run under `pending`, since the worker's result message asks the controller to lift once the row is filled
+- Relay each `Retried outside the change` line to the controller, in the close message or, on an open pass, in one of its own, once per test. It holds nothing on this pull request.
 
 ### A carried rebase or merge
 
