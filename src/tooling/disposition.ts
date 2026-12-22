@@ -17,10 +17,8 @@ import { configFiles, type Manifest, seedFiles } from '@/tooling/manifest'
 import { resolveScript } from '@/tooling/package'
 
 /**
- * A golden file or script as the chain ships it: the stack that wins, and the
- * hash of what it ships. `rel` is the key the record holds, and `dest` the path
- * the project holds the file at. A script's `rel` is its `package.json:<key>`
- * address, and it has no `dest`.
+ * What the chain ships at a path: the stack that wins and its hash. `rel` is the recorded key and `dest` the
+ * path in the project. A script's `rel` is its `package.json:<key>` address, with no `dest`.
  */
 export interface GoldenPath {
   readonly rel: string
