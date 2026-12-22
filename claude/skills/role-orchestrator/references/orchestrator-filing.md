@@ -41,7 +41,7 @@ A ready list can name a bundle row, items whose fixes share a file. File an agre
 
 A row already on the board joins a bundle by two calls, in this order, since no verb folds one row into another.
 
-1. Add each of its open outcomes to the lead row with `canon tasks outcome <lead> --add "<outcome>"`.
+1. Add each of its open outcomes to the lead row with `canon tasks outcome <lead> --add "<outcome>"`, sending an `Operator check:` line through `--add-check "<check>"` so it stays one.
 2. Clear the row with `canon tasks decline <row> --reason "Folded into <lead> on the operator's word"`.
 
 Neither call moves the row's `Issue:` number or its findings, so copy both onto the lead before the second one. An issue left behind never closes with the pull request.
