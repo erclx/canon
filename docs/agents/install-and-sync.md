@@ -64,10 +64,13 @@ After a rename the new name shows as `missing` when the stamp records a stack, a
 
 - `canon tooling diff <stack> [target]` is the read-only comparison, exiting 1 on any difference, and it reads a dependency on a later major than the stack pins as `ahead`, which counts as no change
 - A `--json` refusal answers `{ ok: false, reason, message }`, so branch on the record
-- Every file row carries `rel`, the golden path its record is keyed by, and `dest`, the path the project holds it at
 - `withheld` entries are `{ rel, dest, stack, present }`, hold every `.github/` file below the git root, and count toward no exit
 - `present` marks a copy an earlier sync left, which is reported and never deleted
 - `canon tooling sync <stack> [target]` writes only under `--write`. `--check` reports and exits 0, and a headless run with neither flag exits 1. It never installs over an `ahead` dependency.
+
+### File rows
+
+Every file row carries `rel`, the golden path its record is keyed by, and `dest`, the path the project holds it at. The two differ only under an app root other than `src`.
 
 ### Warnings
 
@@ -89,12 +92,10 @@ A held path stays drifted, so the next headless run still exits 1. Pass `--repla
 
 ### Dispositions
 
-`decline <path> [target] [--reason <text>]`, `customize <path> [target]`, and `lift <path> [target]` set or clear one path's disposition, each with `--json`. The path is relative to the target, or `package.json:<key>` for a script, and resolves against the recorded chain, never a stack argument.
+`decline <path> [target] [--reason <text>]`, `customize <path> [target]`, and `lift <path> [target]` set or clear one path's disposition, each with `--json`. The path is relative to the target, or `package.json:<key>` for a script, and resolves against the recorded chain, never a stack argument. The golden key `rel` resolves too.
 
-The golden key `rel` resolves too. A bare script name is not read as a script, so it refuses with `not-golden` and a message naming the address.
+A success answers `{ ok: true, action, path, dest?, entry? }`. Here `path` is the golden key, and `entry` is the recorded `{ disposition, base?, reason? }`, absent after a lift.
 
-- A success answers `{ ok: true, action, path, dest?, entry? }`, where `path` is the golden key
-- `entry` is the recorded `{ disposition, base?, reason? }`, absent after a lift
 - A declined or customized path leaves `configs`, `seeds`, and `withheld` for `dispositions`, as `{ rel, dest?, stack, kind, disposition, present, moved? }`
 - A held script leaves `scripts` the same way, with `kind: 'script'`, `rel` its address, no `dest`, and `present` true when the target defines the key
 - `moved` is set on a customized config or script alone, and counts toward the exit once the golden copy no longer matches `base`
@@ -102,17 +103,17 @@ The golden key `rel` resolves too. A bare script name is not read as a script, s
 
 A refusal answers `{ ok: false, reason, message }` with exit 1:
 
-| `reason`                | Meaning                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `no-chain`              | No tooling chain is recorded, so run `tooling sync` first |
-| `bad-path`              | The path leaves the target                                |
-| `not-golden`            | No stack in the recorded chain ships the path             |
-| `already-held`          | The path is already declined or customized, so lift it    |
-| `seed-not-customizable` | The path is a seed, which sync never overwrites           |
-| `missing-file`          | `customize` named a config the target does not hold       |
-| `missing-script`        | `customize` named a script the target does not define     |
-| `not-held`              | `lift` named a path with no disposition                   |
-| `toolkit-root`          | The target is the toolkit checkout, the source of truth   |
+| `reason`                | Meaning                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `no-chain`              | No tooling chain is recorded, so run `tooling sync` first                                |
+| `bad-path`              | The path leaves the target                                                               |
+| `not-golden`            | No stack in the recorded chain ships the path, or a script was named without its address |
+| `already-held`          | The path is already declined or customized, so lift it                                   |
+| `seed-not-customizable` | The path is a seed, which sync never overwrites                                          |
+| `missing-file`          | `customize` named a config the target does not hold                                      |
+| `missing-script`        | `customize` named a script the target does not define                                    |
+| `not-held`              | `lift` named a path with no disposition                                                  |
+| `toolkit-root`          | The target is the toolkit checkout, the source of truth                                  |
 
 `canon tooling inject` and `prune-gitignore` apply one stack with no scan or prompt, and the latter prints the number removed on stdout. Use `sync` unless scripting provisioning, and pass `--nested` inside an open frame.
 
