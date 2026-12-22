@@ -24,7 +24,7 @@ A constraint naming a surface to leave alone forbids two acts at once, conformin
 - Implement, or edit any file the plan describes
 - Read directories speculatively, since context spent on files the feature does not touch is context the plan does not get
 - Run a form that writes to the tree being planned against, since a planner writes its plan and nothing else
-- Bundle independent concerns into one plan
+- Bundle independent concerns into one plan, outside a bundle row the operator agreed to
 - Restate the plan in chat during follow-up rounds, since the file is the source of truth
 
 ## Out of scope
