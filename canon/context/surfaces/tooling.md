@@ -98,7 +98,7 @@ Warns when a root config registers `@tailwindcss/vite` and no `.css` file in the
 
 ### `src/tooling/disposition.ts`
 
-Holds the decline, customize, and lift transitions over `domains.tooling.dispositions` in the stamp. `scan` and both injectors read that record, so a held path is never written.
+Holds the decline, customize, and lift transitions over `domains.tooling.dispositions` in the stamp. `scan` and both injectors read that record, so a held path is never written. Records key a file by its golden path, so print a row's `dest` and match typed input through `matchGoldenKey` in `app-root.ts`.
 
 - `recordToolingChain` hashes each config the target matches, and `scan` reads a drifted config against that hash as `stale`, `edited`, or `unattributed`
 - `sync --write` replaces only a stale config and holds the rest until `--replace` names them, while `canon tooling inject` holds nothing

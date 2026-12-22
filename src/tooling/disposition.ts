@@ -6,16 +6,23 @@ import {
   readStamp,
   stampedDispositions,
 } from '@/sync/stamp'
-import { DEFAULT_APP_ROOT, hashGolden } from '@/tooling/app-root'
+import {
+  appRootPath,
+  DEFAULT_APP_ROOT,
+  goldenKey,
+  hashGolden,
+  matchGoldenKey,
+} from '@/tooling/app-root'
 import { configFiles, type Manifest, seedFiles } from '@/tooling/manifest'
 import { resolveScript } from '@/tooling/package'
 
 /**
- * A golden file or script as the chain ships it: the stack that wins, and the
- * hash of what it ships. A script's `rel` is its `package.json:<key>` address.
+ * What the chain ships at a path: the stack that wins and its hash. `rel` is the recorded key and `dest` the
+ * path in the project. A script's `rel` is its `package.json:<key>` address, with no `dest`.
  */
 export interface GoldenPath {
   readonly rel: string
+  readonly dest?: string
   readonly stack: string
   readonly kind: 'config' | 'seed' | 'script'
   readonly hash: string
@@ -68,31 +75,57 @@ export function normalizeGoldenPath(input: string): string | undefined {
 }
 
 /**
+ * The recorded key a typed path names, looked up in the record alone so a path the chain stopped shipping
+ * still resolves. A path nothing holds comes back as the key it would be held under.
+ */
+export function heldKey(
+  dispositions: DomainDispositions,
+  input: string,
+  appRoot: string,
+): string {
+  return (
+    matchGoldenKey(input, appRoot, (key) => dispositions[key] !== undefined) ??
+    goldenKey(input, appRoot)
+  )
+}
+
+/**
  * Resolves a path the way `scan` and the injectors do: nearest stack first, and a config shadows a seed
  * at the same path. The hash is of the copy `injectConfigs` writes last, rendered for the target's app root,
- * and a script's is its written value.
+ * and a script's is its written value. The input is the project path or the golden key.
  */
 export function resolveGolden(
   chain: readonly Manifest[],
-  rel: string,
+  input: string,
   appRoot: string = DEFAULT_APP_ROOT,
 ): GoldenPath | undefined {
-  const key = parseScriptAddress(rel)
+  const key = parseScriptAddress(input)
   if (key !== undefined) {
     const script = resolveScript(chain, key)
     if (script === undefined) return undefined
     return {
-      rel,
+      rel: input,
       stack: script.stack,
       kind: 'script',
       hash: hashContent(script.value),
     }
   }
 
+  const rel = matchGoldenKey(input, appRoot, (candidate) =>
+    chain.some(
+      (manifest) =>
+        configFiles(manifest).includes(candidate) ||
+        seedFiles(manifest).includes(candidate),
+    ),
+  )
+  if (rel === undefined) return undefined
+  const dest = appRootPath(rel, appRoot)
+
   for (const manifest of chain) {
     if (configFiles(manifest).includes(rel)) {
       return {
         rel,
+        dest,
         stack: manifest.name,
         kind: 'config',
         hash: hashGolden(join(manifest.configsDir, rel), appRoot),
@@ -103,6 +136,7 @@ export function resolveGolden(
     if (seedFiles(manifest).includes(rel)) {
       return {
         rel,
+        dest,
         stack: manifest.name,
         kind: 'seed',
         hash: hashFile(join(manifest.seedsDir, rel)),
@@ -118,8 +152,8 @@ export function decline(
   reason?: string,
 ): Transition {
   if (path === undefined) return NOT_GOLDEN
-  const { rel } = path
-  const held = refuseHeld(dispositions, rel)
+  const { rel, dest = rel } = path
+  const held = refuseHeld(dispositions, rel, dest)
   if (held !== undefined) return held
 
   return {
@@ -144,29 +178,29 @@ export function customize(
   present: boolean,
 ): Transition {
   if (path === undefined) return NOT_GOLDEN
-  const { rel, kind, hash } = path
-  const held = refuseHeld(dispositions, rel)
+  const { rel, dest = rel, kind, hash } = path
+  const held = refuseHeld(dispositions, rel, dest)
   if (held !== undefined) return held
 
   if (kind === 'seed') {
     return {
       ok: false,
       reason: 'seed-not-customizable',
-      message: `${rel} is a seed, which sync never overwrites. Decline it instead to keep sync from restoring it.`,
+      message: `${dest} is a seed, which sync never overwrites. Decline it instead to keep sync from restoring it.`,
     }
   }
   if (!present && kind === 'script') {
     return {
       ok: false,
       reason: 'missing-script',
-      message: `${rel} is not in the target's scripts, so there is no value to keep. Decline it instead.`,
+      message: `${dest} is not in the target's scripts, so there is no value to keep. Decline it instead.`,
     }
   }
   if (!present) {
     return {
       ok: false,
       reason: 'missing-file',
-      message: `${rel} is not in the target, so there is no copy to keep. Decline it instead.`,
+      message: `${dest} is not in the target, so there is no copy to keep. Decline it instead.`,
     }
   }
 
@@ -181,17 +215,18 @@ export function customize(
 
 /**
  * Lifts by key alone, so a path the chain stopped shipping can still be
- * cleared from the record.
+ * cleared from the record. `dest` is the name a refusal gives the path.
  */
 export function lift(
   dispositions: DomainDispositions,
   rel: string,
+  dest: string = rel,
 ): Transition {
   if (dispositions[rel] === undefined) {
     return {
       ok: false,
       reason: 'not-held',
-      message: `${rel} is neither declined nor customized.`,
+      message: `${dest} is neither declined nor customized.`,
     }
   }
 
@@ -209,6 +244,7 @@ const NOT_GOLDEN: Transition = {
 function refuseHeld(
   dispositions: DomainDispositions,
   rel: string,
+  dest: string,
 ): Transition | undefined {
   const held = dispositions[rel]
   if (held === undefined) return undefined
@@ -216,6 +252,6 @@ function refuseHeld(
   return {
     ok: false,
     reason: 'already-held',
-    message: `${rel} is already ${held.disposition}. Run \`canon tooling lift ${rel}\` first to change it.`,
+    message: `${dest} is already ${held.disposition}. Run \`canon tooling lift ${dest}\` first to change it.`,
   }
 }

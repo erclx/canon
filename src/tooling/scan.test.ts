@@ -55,7 +55,12 @@ describe('scan', () => {
     const result = scan([manifest], target())
 
     expect(result.configs).toEqual([
-      { rel: '.editorconfig', stack: 'base', state: 'new' },
+      {
+        rel: '.editorconfig',
+        dest: '.editorconfig',
+        stack: 'base',
+        state: 'new',
+      },
     ])
   })
 
@@ -101,7 +106,7 @@ describe('scan', () => {
     const result = scan([child, parent], target())
 
     expect(result.configs).toEqual([
-      { rel: 'shared.json', stack: 'web', state: 'new' },
+      { rel: 'shared.json', dest: 'shared.json', stack: 'web', state: 'new' },
     ])
   })
 
@@ -370,7 +375,7 @@ describe('scan in a subfolder', () => {
     const result = scan([webManifest()], repoWithSubfolder())
 
     expect(result.withheld).toEqual([
-      { rel: WORKFLOW, stack: 'web', present: false },
+      { rel: WORKFLOW, dest: WORKFLOW, stack: 'web', present: false },
     ])
   })
 
@@ -397,7 +402,7 @@ describe('scan in a subfolder', () => {
 
     expect(result.seeds).toEqual([])
     expect(result.withheld).toEqual([
-      { rel: WORKFLOW, stack: 'base', present: false },
+      { rel: WORKFLOW, dest: WORKFLOW, stack: 'base', present: false },
     ])
   })
 
@@ -408,7 +413,7 @@ describe('scan in a subfolder', () => {
     const result = scan([webManifest(), base], repoWithSubfolder())
 
     expect(result.withheld).toEqual([
-      { rel: WORKFLOW, stack: 'web', present: false },
+      { rel: WORKFLOW, dest: WORKFLOW, stack: 'web', present: false },
     ])
   })
 
@@ -514,6 +519,7 @@ describe('scan with dispositions', () => {
     expect(result.dispositions).toEqual([
       {
         rel: WORKFLOW,
+        dest: WORKFLOW,
         stack: 'web',
         kind: 'config',
         disposition: 'declined',
@@ -599,6 +605,96 @@ describe('scan with dispositions', () => {
 
   it('should list nothing held when the target has no stamp', () => {
     expect(scan([webManifest()], target()).dispositions).toEqual([])
+  })
+})
+
+describe('scan under a moved app root', () => {
+  const SETUP = 'src/test/setup.ts'
+
+  function moveRoot(dir: string, record: Record<string, unknown>): void {
+    seedFile(
+      stampPath(dir),
+      JSON.stringify({
+        covers: ['tooling'],
+        domains: {
+          tooling: {
+            syncedAt: 'then',
+            files: {},
+            chain: ['web'],
+            ...record,
+          },
+        },
+      }),
+    )
+  }
+
+  function webManifest(): Manifest {
+    const manifest = makeManifest('web')
+    seedFile(join(manifest.configsDir, SETUP), 'setup\n')
+    seedFile(join(manifest.configsDir, 'vite.config.ts'), 'vite\n')
+    seedFile(join(manifest.seedsDir, 'src/site.ts'), 'site\n')
+    return manifest
+  }
+
+  it('should carry the project path of a relocated config beside its golden key', () => {
+    const dir = target()
+    moveRoot(dir, { appRoot: 'apps/web' })
+    seedFile(join(dir, 'apps/web/test/setup.ts'), 'setup\n')
+
+    expect(scan([webManifest()], dir).configs).toContainEqual({
+      rel: SETUP,
+      dest: 'apps/web/test/setup.ts',
+      stack: 'web',
+      state: 'matching',
+    })
+  })
+
+  it('should carry an unmoved path as its own project path', () => {
+    const dir = target()
+    moveRoot(dir, { appRoot: 'web' })
+
+    expect(scan([webManifest()], dir).configs).toContainEqual({
+      rel: 'vite.config.ts',
+      dest: 'vite.config.ts',
+      stack: 'web',
+      state: 'new',
+    })
+  })
+
+  it('should carry the project path of a relocated seed', () => {
+    const dir = target()
+    moveRoot(dir, { appRoot: 'web' })
+
+    expect(scan([webManifest()], dir).seeds).toEqual([
+      { rel: 'src/site.ts', dest: 'web/site.ts', state: 'missing' },
+    ])
+  })
+
+  it('should honor a disposition recorded by golden key and carry its project path', () => {
+    const dir = target()
+    moveRoot(dir, {
+      appRoot: 'web',
+      dispositions: {
+        [SETUP]: { disposition: 'declined' },
+        'src/site.ts': { disposition: 'declined' },
+      },
+    })
+
+    expect(scan([webManifest()], dir).dispositions).toMatchObject([
+      { rel: SETUP, dest: 'web/test/setup.ts', kind: 'config' },
+      { rel: 'src/site.ts', dest: 'web/site.ts', kind: 'seed' },
+    ])
+  })
+
+  it('should carry the golden path as the project path on the default root', () => {
+    const dir = target()
+
+    expect(scan([webManifest()], dir).configs).toContainEqual({
+      rel: SETUP,
+      dest: SETUP,
+      stack: 'web',
+      state: 'new',
+    })
   })
 })
 

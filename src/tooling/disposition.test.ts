@@ -6,6 +6,7 @@ import { hashContent } from '@/sync/stamp'
 import {
   customize,
   decline,
+  heldKey,
   heldScriptKeys,
   lift,
   normalizeGoldenPath,
@@ -67,6 +68,7 @@ describe('resolveGolden', () => {
 
     expect(resolveGolden([web, base], '.editorconfig')).toEqual({
       rel: '.editorconfig',
+      dest: '.editorconfig',
       stack: 'web',
       kind: 'config',
       hash: hashContent('web\n'),
@@ -105,14 +107,97 @@ describe('resolveGolden', () => {
   })
 })
 
+describe('resolveGolden under a moved app root', () => {
+  function webManifest(): Manifest {
+    const web = makeManifest('web')
+    writeAt(join(web.configsDir, 'src/test/setup.ts'), 'setup\n')
+    writeAt(join(web.configsDir, 'e2e/screenshot.ts'), 'shot\n')
+    writeAt(join(web.seedsDir, 'src/site.ts'), 'site\n')
+    return web
+  }
+
+  it.each(['web/test/setup.ts', 'src/test/setup.ts'])(
+    'should resolve %s to the golden key and the project path',
+    (input) => {
+      expect(resolveGolden([webManifest()], input, 'web')).toMatchObject({
+        rel: 'src/test/setup.ts',
+        dest: 'web/test/setup.ts',
+        kind: 'config',
+      })
+    },
+  )
+
+  it('should resolve a relocated seed by its project path', () => {
+    expect(
+      resolveGolden([webManifest()], 'apps/web/site.ts', 'apps/web'),
+    ).toMatchObject({
+      rel: 'src/site.ts',
+      dest: 'apps/web/site.ts',
+      kind: 'seed',
+    })
+  })
+
+  it('should resolve a golden folder sharing the app root name to itself', () => {
+    expect(
+      resolveGolden([webManifest()], 'e2e/screenshot.ts', 'e2e'),
+    ).toMatchObject({ rel: 'e2e/screenshot.ts', dest: 'e2e/screenshot.ts' })
+  })
+
+  it('should return undefined for a path sharing only the root prefix', () => {
+    expect(
+      resolveGolden([webManifest()], 'website/test/setup.ts', 'web'),
+    ).toBeUndefined()
+  })
+})
+
 const CONFIG = {
   rel: 'ci.yml',
+  dest: 'ci.yml',
   stack: 'web',
   kind: 'config',
   hash: 'sha256:golden',
 } as const
 
-const SEED = { ...CONFIG, rel: 'docs/intro.md', kind: 'seed' } as const
+const SEED = {
+  ...CONFIG,
+  rel: 'docs/intro.md',
+  dest: 'docs/intro.md',
+  kind: 'seed',
+} as const
+
+const MOVED = {
+  ...CONFIG,
+  rel: 'src/test/setup.ts',
+  dest: 'web/test/setup.ts',
+} as const
+
+describe('refusals on a relocated golden', () => {
+  it('should name the project path when the target lacks the file', () => {
+    const result = customize({}, MOVED, false)
+
+    expect(result).toMatchObject({ reason: 'missing-file' })
+    expect(result).toHaveProperty(
+      'message',
+      expect.stringContaining('web/test/setup.ts'),
+    )
+  })
+
+  it('should name the project path in the lift command of a held refusal', () => {
+    const held = { 'src/test/setup.ts': { disposition: 'declined' as const } }
+
+    expect(decline(held, MOVED)).toHaveProperty(
+      'message',
+      expect.stringContaining('canon tooling lift web/test/setup.ts'),
+    )
+  })
+
+  it('should record the golden key', () => {
+    expect(decline({}, MOVED)).toEqual({
+      ok: true,
+      dispositions: { 'src/test/setup.ts': { disposition: 'declined' } },
+    })
+  })
+})
 
 describe('decline', () => {
   it('should record a declined config with its reason', () => {
@@ -217,6 +302,25 @@ describe('lift', () => {
     const held = { 'gone.yml': { disposition: 'declined' as const } }
 
     expect(lift(held, 'gone.yml')).toEqual({ ok: true, dispositions: {} })
+  })
+
+  it.each(['web/gone.ts', 'src/gone.ts'])(
+    'should clear a relocated entry the chain dropped by %s',
+    (input) => {
+      const held = { 'src/gone.ts': { disposition: 'declined' as const } }
+
+      expect(lift(held, heldKey(held, input, 'web'))).toEqual({
+        ok: true,
+        dispositions: {},
+      })
+    },
+  )
+
+  it('should name the project path when a relocated path is not held', () => {
+    expect(lift({}, 'src/a.ts', 'web/a.ts')).toHaveProperty(
+      'message',
+      expect.stringContaining('web/a.ts'),
+    )
   })
 
   it('should refuse a path not held', () => {
