@@ -10,12 +10,12 @@ Part of Step 3 of `review-pr`, run on every pass. A check stays green when a tes
 ## Read the logs
 
 ```bash
-gh api --paginate "repos/{owner}/{repo}/commits/<headRefOid>/check-runs?per_page=100" --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion != "skipped") | [.id, .status, .name] | @tsv' | { n=0; while IFS=$'\t' read -r id state name; do n=$((n+1)); if [ "$state" != completed ]; then echo "pending: $name"; continue; fi; log=$(gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null) || { echo "unread: $name"; continue; }; found=$(printf '%s\n' "$log" | grep -aE -A 50 ' [0-9]+ flaky$' | grep -a '›') && printf 'in: %s\n%s\n' "$name" "$found"; done; echo "checks read: $n"; }
+gh api --paginate "repos/{owner}/{repo}/commits/<headRefOid>/check-runs?per_page=100" --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion != "skipped") | [.id, .status, .name] | @tsv' | { n=0; while IFS=$'\t' read -r id state name; do n=$((n+1)); if [ "$state" != completed ]; then echo "pending: $name"; continue; fi; log=$(gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null) || { echo "unread: $name"; continue; }; found=$(printf '%s\n' "$log" | LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' | grep -aE -A 50 ' [0-9]+ flaky$' | grep -a '›') && printf 'in: %s\n%s\n' "$name" "$found"; done; echo "checks read: $n"; }
 ```
 
 - Each test sits under its `in:` line as project, file, line, and title. A runner that annotates prints it twice, which is one test.
 - The pattern is the summary Playwright writes. Vitest prints nothing for a retried pass, so an empty answer says nothing about unit tests.
-- Never read `checks read: 0`, an `unread:` line, or a failed command as clean. Write `Retried tests unread: <names>` in the Step 5 output.
+- Never read `checks read: 0`, an `unread:` line, a `pending:` line on a pass that posts, or a failed command as clean. Write `Retried tests unread: <names>` in the Step 5 output.
 
 ## Wait before a close
 
