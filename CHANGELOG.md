@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.157.0](https://github.com/erclx/canon/compare/v5.156.0...v5.157.0) (2026-12-22)
+
+
+### Features
+
+* **plan-change:** bundle light rows with no shared file on request ([#3842](https://github.com/erclx/canon/issues/3842)) ([b240d25](https://github.com/erclx/canon/commit/b240d2585e0be7eef394d5be26168fd7021a5ee7))
+* **review-pr:** name tests that passed only on a retry ([#3844](https://github.com/erclx/canon/issues/3844)) ([568861b](https://github.com/erclx/canon/commit/568861b147c8790436c6b5ca738e7e62da9de640))
+* **skills:** try a visual backlog row in the app before its verdict ([#3843](https://github.com/erclx/canon/issues/3843)) ([bb091ef](https://github.com/erclx/canon/commit/bb091ef4c957671c558b070d244dcfaa4e20ee85))
+* **tooling:** name relocated goldens by project path ([#3846](https://github.com/erclx/canon/issues/3846)) ([0895317](https://github.com/erclx/canon/commit/089531755a6e29e9cf5f922b2103705d891e904a))
+
 ## [5.156.0](https://github.com/erclx/canon/compare/v5.155.0...v5.156.0) (2026-12-17)
 
 
