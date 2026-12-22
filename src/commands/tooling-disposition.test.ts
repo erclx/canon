@@ -104,6 +104,7 @@ describe('tooling decline', () => {
     expect(record.dispositions).toEqual([
       {
         rel: WORKFLOW,
+        dest: WORKFLOW,
         stack: 'web',
         kind: 'config',
         disposition: 'declined',
@@ -294,6 +295,15 @@ describe('tooling dispositions under a moved app root', () => {
       dest: PROJECT_PATH,
     })
     expect(dispositions()).toEqual({})
+  })
+
+  it('should list a held path as the project holds it', () => {
+    tooling(['decline', KEY, target])
+
+    const run = tooling(['diff', 'web', target])
+
+    expect(run.stderr).toContain(`${PROJECT_PATH} (still here)`)
+    expect(run.stderr).not.toContain(KEY)
   })
 
   it('should name the project path to a person', () => {

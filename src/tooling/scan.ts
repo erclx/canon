@@ -44,9 +44,13 @@ import {
 
 export type DriftCause = 'stale' | 'edited' | 'unattributed'
 
-/** `cause` is set on a drifted config alone. */
+/**
+ * On every file row, `rel` is the golden path the record is keyed by and `dest` the path the project holds
+ * it at. `cause` is set on a drifted config alone.
+ */
 export interface ConfigState {
   readonly rel: string
+  readonly dest: string
   readonly stack: string
   readonly state: 'new' | 'drifted' | 'matching'
   readonly cause?: DriftCause
@@ -54,6 +58,7 @@ export interface ConfigState {
 
 export interface SeedState {
   readonly rel: string
+  readonly dest: string
   readonly state: 'missing' | 'present'
 }
 
@@ -64,6 +69,7 @@ export interface EntryState {
 
 export interface WithheldState {
   readonly rel: string
+  readonly dest: string
   readonly stack: string
   readonly present: boolean
 }
@@ -71,9 +77,11 @@ export interface WithheldState {
 /**
  * A golden file or script the project declined or customized, which every write skips. `moved` is set on a customized
  * config or script alone, true once the golden copy no longer hashes to the one the project took.
+ * `dest` is absent on a script, whose `rel` is an address rather than a path.
  */
 export interface DispositionState {
   readonly rel: string
+  readonly dest?: string
   readonly stack: string
   readonly kind: 'config' | 'seed' | 'script'
   readonly disposition: Disposition
@@ -133,16 +141,18 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
       seenConfigs.add(rel)
 
       const source = join(manifest.configsDir, rel)
-      const dest = join(target, appRootPath(rel, appRoot))
+      const dest = appRootPath(rel, appRoot)
+      const path = join(target, dest)
 
       const entry = held[rel]
       if (entry !== undefined) {
         dispositions.push({
           rel,
+          dest,
           stack: manifest.name,
           kind: 'config',
           disposition: entry.disposition,
-          present: existsSync(dest),
+          present: existsSync(path),
           ...(entry.disposition === 'customized'
             ? { moved: hashGolden(source, appRoot) !== entry.base }
             : {}),
@@ -151,20 +161,26 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
       }
 
       if (isSubfolder && isWithheldInSubfolder(rel)) {
-        withheld.push({ rel, stack: manifest.name, present: existsSync(dest) })
+        withheld.push({
+          rel,
+          dest,
+          stack: manifest.name,
+          present: existsSync(path),
+        })
         continue
       }
 
-      if (!existsSync(dest)) {
-        configs.push({ rel, stack: manifest.name, state: 'new' })
-      } else if (isIdentical(renderGolden(source, appRoot), dest)) {
-        configs.push({ rel, stack: manifest.name, state: 'matching' })
+      if (!existsSync(path)) {
+        configs.push({ rel, dest, stack: manifest.name, state: 'new' })
+      } else if (isIdentical(renderGolden(source, appRoot), path)) {
+        configs.push({ rel, dest, stack: manifest.name, state: 'matching' })
       } else {
         configs.push({
           rel,
+          dest,
           stack: manifest.name,
           state: 'drifted',
-          cause: driftCause(recorded[rel], dest),
+          cause: driftCause(recorded[rel], path),
         })
       }
     }
@@ -183,6 +199,7 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
       if (entry !== undefined) {
         dispositions.push({
           rel,
+          dest,
           stack: manifest.name,
           kind: 'seed',
           disposition: entry.disposition,
@@ -194,6 +211,7 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
       if (isSubfolder && isWithheldInSubfolder(rel)) {
         withheld.push({
           rel,
+          dest,
           stack: manifest.name,
           present: existsSync(join(target, dest)),
         })
@@ -202,6 +220,7 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
 
       seeds.push({
         rel,
+        dest,
         state: existsSync(resolveSurfacePath(target, dest))
           ? 'present'
           : 'missing',

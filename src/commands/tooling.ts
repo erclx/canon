@@ -43,9 +43,9 @@ import {
   resolveGolden,
   scriptAddress,
 } from '@/tooling/disposition'
-import { appRootPath, readAppRoot } from '@/tooling/app-root'
+import { appRootPath, matchGoldenKey, readAppRoot } from '@/tooling/app-root'
 import { readPackage, resolveScript } from '@/tooling/package'
-import { scan, type ScanResult } from '@/tooling/scan'
+import { type ConfigState, scan, type ScanResult } from '@/tooling/scan'
 import { recordToolingChain } from '@/tooling/stamp'
 import { subfolderPath } from '@/tooling/subfolder'
 import { scaffoldStack } from '@/tooling/scaffold'
@@ -691,12 +691,16 @@ async function runSync(
 
   const result = scan(prepared.chain, prepared.target)
 
-  const replace = (opts.replace ?? []).map(
-    (input) => normalizeGoldenPath(input) ?? input,
-  )
-  const unknown = replace.filter(
-    (rel) => !result.configs.some((entry) => entry.rel === rel),
-  )
+  const appRoot = readAppRoot(prepared.target)
+  const configKeys = new Set(result.configs.map((entry) => entry.rel))
+  const requested = (opts.replace ?? []).map((input) => {
+    const typed = normalizeGoldenPath(input) ?? input
+    const rel = matchGoldenKey(typed, appRoot, (key) => configKeys.has(key))
+    return { typed, rel }
+  })
+  const unknown = requested
+    .filter(({ rel }) => rel === undefined)
+    .map(({ typed }) => typed)
   if (unknown.length > 0) {
     return refuse(
       opts.diff?.json,
@@ -741,9 +745,14 @@ async function runSync(
     return decision === 'unauthorized' ? 1 : 0
   }
 
+  const replace = new Set(requested.flatMap(({ rel }) => rel ?? []))
   const held = heldConfigs(result, replace, prepared.chain, prepared.target)
   if (result.configs.some((entry) => entry.state !== 'matching')) {
-    await injectConfigs(prepared.chain, prepared.target, new Set(held))
+    await injectConfigs(
+      prepared.chain,
+      prepared.target,
+      new Set(held.map((entry) => entry.rel)),
+    )
   }
 
   await injectSeeds(prepared.chain, prepared.target)
@@ -759,7 +768,12 @@ async function runSync(
   await stampChain(prepared.chain, prepared.target)
 
   if (held.length > 0) {
-    reportHeld(held, selected, target, opts.skip)
+    reportHeld(
+      held.map((entry) => entry.dest),
+      selected,
+      target,
+      opts.skip,
+    )
   }
 
   outroSuccess('Tooling sync complete')
@@ -773,10 +787,10 @@ async function runSync(
  */
 function heldConfigs(
   result: ScanResult,
-  replace: readonly string[],
+  replace: ReadonlySet<string>,
   chain: readonly Manifest[],
   target: string,
-): string[] {
+): ConfigState[] {
   const recorded = new Set(stampedChain(readStamp(target), 'tooling'))
   const installed = new Set(
     chain
@@ -784,15 +798,13 @@ function heldConfigs(
       .flatMap(configFiles),
   )
 
-  return result.configs
-    .filter(
-      (entry) =>
-        entry.state === 'drifted' &&
-        entry.cause !== 'stale' &&
-        installed.has(entry.rel) &&
-        !replace.includes(entry.rel),
-    )
-    .map((entry) => entry.rel)
+  return result.configs.filter(
+    (entry) =>
+      entry.state === 'drifted' &&
+      entry.cause !== 'stale' &&
+      installed.has(entry.rel) &&
+      !replace.has(entry.rel),
+  )
 }
 
 /**
@@ -806,7 +818,7 @@ function reportHeld(
   skip: string | undefined,
 ): void {
   logStep('Held')
-  for (const rel of held) logWarn(rel)
+  for (const path of held) logWarn(path)
   logInfo(
     'The project changed these, or no earlier write recorded them, so --write left them as they are. Keep one with `canon tooling customize <path>`, or take the golden copies with:',
   )
@@ -816,7 +828,7 @@ function reportHeld(
     target,
     ...(skip === undefined ? [] : ['--skip', skip]),
     '--write',
-    ...held.flatMap((rel) => ['--replace', rel]),
+    ...held.flatMap((path) => ['--replace', path]),
   ]
   logInfo(command.join(' '))
 }
@@ -1108,17 +1120,17 @@ async function promptForStack(): Promise<string | undefined> {
 function report(result: ScanResult, target: string): void {
   logStep('Scanning configs')
   for (const entry of result.configs) {
-    if (entry.state === 'matching') logInfo(entry.rel)
+    if (entry.state === 'matching') logInfo(entry.dest)
   }
   for (const entry of result.configs) {
     if (entry.state === 'drifted') {
       logWarn(
-        entry.cause === 'stale' ? entry.rel : `${entry.rel} (${entry.cause})`,
+        entry.cause === 'stale' ? entry.dest : `${entry.dest} (${entry.cause})`,
       )
     }
   }
   for (const entry of result.configs) {
-    if (entry.state === 'new') logAdd(entry.rel)
+    if (entry.state === 'new') logAdd(entry.dest)
   }
 
   if (result.withheld.length > 0) reportWithheld(result, target)
@@ -1126,10 +1138,10 @@ function report(result: ScanResult, target: string): void {
 
   logStep('Scanning seeds')
   for (const entry of result.seeds) {
-    if (entry.state === 'present') logInfo(entry.rel)
+    if (entry.state === 'present') logInfo(entry.dest)
   }
   for (const entry of result.seeds) {
-    if (entry.state === 'missing') logAdd(entry.rel)
+    if (entry.state === 'missing') logAdd(entry.dest)
   }
 
   if (result.newManifest) {
@@ -1174,10 +1186,10 @@ function reportWarnings(result: ScanResult): void {
 
 function reportWithheld(result: ScanResult, target: string): void {
   logStep('Withheld from a subfolder')
-  for (const entry of result.withheld) logWarn(entry.rel)
+  for (const entry of result.withheld) logWarn(entry.dest)
   for (const entry of result.withheld) {
     if (entry.present) {
-      logWarn(`${entry.rel} is already here, and GitHub never reads this copy`)
+      logWarn(`${entry.dest} is already here, and GitHub never reads this copy`)
     }
   }
   logInfo(
@@ -1197,19 +1209,21 @@ function reportDispositions(result: ScanResult): void {
   if (declined.length > 0) {
     logStep('Declined')
     for (const entry of declined) {
-      logInfo(entry.present ? `${entry.rel} (still here)` : entry.rel)
+      const path = entry.dest ?? entry.rel
+      logInfo(entry.present ? `${path} (still here)` : path)
     }
   }
 
   if (customized.length > 0) {
     logStep('Customized')
     for (const entry of customized) {
+      const path = entry.dest ?? entry.rel
       if (entry.moved === true) {
         logWarn(
-          `${entry.rel}: the ${entry.stack} golden changed since it was customized. Run \`canon tooling lift ${entry.rel}\` to take the new copy on the next write, or lift and customize again to keep this one.`,
+          `${path}: the ${entry.stack} golden changed since it was customized. Run \`canon tooling lift ${path}\` to take the new copy on the next write, or lift and customize again to keep this one.`,
         )
       } else {
-        logInfo(entry.rel)
+        logInfo(path)
       }
     }
   }

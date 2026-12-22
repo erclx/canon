@@ -647,6 +647,7 @@ describe('tooling sync --write hold', () => {
 
     expect(record.configs).toContainEqual({
       rel: GOLDEN,
+      dest: GOLDEN,
       stack: 'base',
       state: 'drifted',
       cause: 'unattributed',
@@ -675,6 +676,66 @@ describe('tooling sync --write hold', () => {
 
     expect(run.status).toBe(1)
     expect(run.stderr).toContain('nope.json')
+  })
+})
+
+describe('tooling sync --write hold under a moved app root', () => {
+  const PROJECT_PATH = 'web/test/setup.ts'
+  const KEY = 'src/test/setup.ts'
+  const SETUP_EDIT = '// a project owns this setup\n'
+
+  const syncWeb = (args: readonly string[]): Run =>
+    spawnSync('bun', [CLI, 'tooling', 'sync', 'web', target, ...args], {
+      encoding: 'utf8',
+      env: buildEnv(),
+    })
+
+  const setup = (): string => readFileSync(join(target, PROJECT_PATH), 'utf8')
+
+  beforeEach(() => {
+    seedPackage(target, 'web')
+    mkdirSync(join(target, 'canon', 'config'), { recursive: true })
+    mkdirSync(join(target, 'web', 'test'), { recursive: true })
+    writeFileSync(join(target, PROJECT_PATH), SETUP_EDIT)
+    writeFileSync(
+      stampPath(target),
+      JSON.stringify({
+        covers: ['tooling'],
+        domains: {
+          tooling: {
+            syncedAt: 'then',
+            files: {},
+            chain: ['web', 'base'],
+            appRoot: 'web',
+          },
+        },
+      }),
+    )
+  })
+
+  it('should list and suggest the held path as the project holds it', () => {
+    const run = syncWeb(['--write'])
+
+    expect(setup()).toBe(SETUP_EDIT)
+    expect(run.stderr).toContain(`--replace ${PROJECT_PATH}`)
+    expect(run.stderr).not.toContain(KEY)
+  })
+
+  it.each([PROJECT_PATH, KEY])(
+    'should take the golden copy once --replace names %s',
+    (path) => {
+      syncWeb(['--write', '--replace', path])
+
+      expect(setup()).not.toBe(SETUP_EDIT)
+      expect(existsSync(join(target, KEY))).toBe(false)
+    },
+  )
+
+  it('should refuse a --replace path sharing only the root prefix', () => {
+    const run = syncWeb(['--write', '--replace', 'website/test/setup.ts'])
+
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('website/test/setup.ts')
   })
 })
 
