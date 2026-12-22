@@ -71,11 +71,12 @@ For each row that reproduces, gather the evidence Step 5 reads, and record each 
 
 ### A row about something a person sees
 
-Code cannot show a flash, a weak contrast, or a misplaced element, so try such a row once in the running app before its verdict. A test, CI, or process row stays on code, logs, and run history.
+Code cannot show a flash, a weak contrast, or a misplaced element, so try such a row once in the running app before its verdict. A claim about a test, CI, or a process stays on code, logs, and run history, so a row naming both has only its visual claim tried.
 
-- Build one copy for the whole pass, at the commit the overview names, per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`. Skip its lines about `drive.json` and the drive log.
+- Build one copy for the whole pass, at the commit the overview names, per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`. Skip its `drive.json`, drive log, and `drive-check` lines.
+  - Drive it through `canon browser`, run from the temp folder holding the copy so its snapshots go with it, and close the browser before removing the copy
 - Take `launch` and `data` from the `[drive]` table of `canon/config/app.toml`. With no table, ask the operator once, before the first such row.
-- Read every such row from code alone when nobody can answer, the project has no interface, or the copy does not build, and name which on the item
+- Read every such row from code alone when nobody can answer, the project has no interface, or the copy does not build, serve, or open in the browser, and name which on the item
 - Follow the row's own steps once and record what the screen showed. This is no app drive, so chase no fault the row does not name.
 - Move a frame or reading an item cites into the folder's `evidence/`, then stop the server and remove the copy
 
