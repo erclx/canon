@@ -34,8 +34,17 @@ The controller replaces a filed row's placeholder outcome, taken from its title,
 A ready list can name a bundle row, items whose fixes share a file. File an agreed bundle as one task with an outcome per item, one plan, and one branch.
 
 - Ask the operator before filing one when a ready list reaches this seat with no bundle agreed, since a bundle drops per-item revert and that is the operator's call
-- Leave a small fix with no shared file as its own row
+- Leave a small fix with no shared file as its own row unless the operator asks for the bundle, per `### Bundle rows` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`
 - Cut a dropped item with the strike form, and the rest close as one pull request
+
+### Folding a filed row
+
+A row already on the board joins a bundle by two calls, in this order, since no verb folds one row into another.
+
+1. Add each of its open outcomes to the lead row with `canon tasks outcome <lead> --add "<outcome>"`.
+2. Clear the row with `canon tasks decline <row> --reason "Folded into <lead> on the operator's word"`.
+
+Neither call moves the row's `Issue:` number or its findings, so copy both onto the lead before the second one. An issue left behind never closes with the pull request.
 
 ## Which measurements stay here
 
