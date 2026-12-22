@@ -100,6 +100,7 @@ Read each test file the branch added or changed against the final filter in `can
 
 - A fixed-pause wait is a `should-fix`, since the end to end rules already forbid it
 - A test at a higher layer than it needs is `minor`, unless it is flaky or slows the gate measurably
+- On every pass, read `${CLAUDE_SKILL_DIR}/references/retried-tests.md` and run its log read, since a test that passed only on a retry leaves the check green
 
 ### The testing section
 
