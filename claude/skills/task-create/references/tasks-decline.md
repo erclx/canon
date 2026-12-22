@@ -32,6 +32,7 @@ A task decided against moves to `.canon/tasks/declined/` rather than `.canon/tas
 - A merely unscheduled task fits neither. It stays on `backlog.md`, since nobody decided against it and it may still rise.
 - `canon tasks decline` carries no outcome-state gate, so a task can be declined at any outcome state, open outcomes included
 - The move clears whichever of `priority.md` or `backlog.md` holds the task's row
+- A row folded into another lands here too, its reason opening `Folded into <stem>`. Read that as work the named task carries, never as work refused.
 
 ### The `Declined:` line
 
