@@ -43,7 +43,7 @@ Test each item rather than trusting a count, since a run can stop partway. An it
 
 ## File phase
 
-Writes only inside `.canon/intake/<nn>-backlog-triage/`, so it runs under any role, including a planner session.
+Writes only inside `.canon/intake/<nn>-backlog-triage/`, so it runs under any role, including a planner session. The one exception is the throwaway copy Step 4 can build outside the repository, which the pass removes before it writes the overview.
 
 ### Step 2: claim the folder
 
@@ -69,13 +69,26 @@ For each row that reproduces, gather the evidence Step 5 reads, and record each 
 - A commit or pull request that worked around it rather than fixing it
 - The shipped path a defect sits on, being a route or page users call, or a rule, seed, scaffold, or verb other repositories copy or run
 
+### A row about something a person sees
+
+Code cannot show a flash, a weak contrast, or a misplaced element, so try such a row once in the running app before its verdict. A claim about a test, CI, or a process stays on code, logs, and run history, so a row naming both has only its visual claim tried.
+
+- Build one copy for the whole pass, at the commit the overview names, per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`. Skip its `drive.json`, drive log, and `drive-check` lines.
+  - Drive it through `canon browser`, run from the temp folder holding the copy so its snapshots go with it, and close the browser before removing the copy
+- Take `launch` and `data` from the `[drive]` table of `canon/config/app.toml`. With no table, ask the operator once, before the first such row.
+- Read every such row from code alone when nobody can answer, the project has no interface, or the copy does not build, serve, or open in the browser, and name which on the item
+- Follow the row's own steps once and record what the screen showed. This is no app drive, so chase no fault the row does not name.
+- Move a frame or reading an item cites into the folder's `evidence/`, then stop the server and remove the copy
+
+This try stands in place of the one-command limit the intake standard sets under `## Repro versus groundwork`, for these rows alone.
+
 ### Step 5: pick the verdict
 
 Keep and promote carry the burden of proof, and a defect that still exists does not meet it. A row filed against the tree nearly always reproduces, so a reproduction test alone keeps almost every row. A row earns keep or promote only by naming a cost or a reach from Step 4's evidence.
 
 The two grounds, and what each takes:
 
-- Cost. A wrong result this pass observed by running the verb or reading committed output, or an issue, run, person, or workaround commit it hit, not measured fixed.
+- Cost. A wrong result this pass observed by running the verb, trying the app, or reading committed output, or an issue, run, person, or workaround commit it hit, not measured fixed.
 - Reach. The defect sits on a shipped path, so everyone reaching it receives a wrong instruction, a broken or unbounded behavior, or a wrong output, hit or not.
 
 A plausible cost names nothing. A row arguing what could go wrong off a shipped path, with no observed output and no hit, is declined however likely it sounds.
@@ -108,6 +121,7 @@ Each verdict takes one condition:
 Write one item per row in the intake item format, one cluster file per domain the task touches, numbered in read order. Head each item `### N. <task stem>` so apply can find the task from the heading alone.
 
 - **`Problem:`** states what this pass measured, with the count, path, or commit behind it
+  - On a visual row that line opens on `reproduced in the app`, `tried in the app and not reproduced`, or `read from code alone`, and a failed try lists its steps so the operator can overrule the verdict
 - **`Fix:`** states what applying the verdict does to the board
 - **`Worth it:`** names the cost or reach the verdict rests on in one clause, or says the row names neither. A `yes` or `later` alone carries no verdict.
 - **`Open:`** reads `decline, archive, keep, or promote?` on every item
