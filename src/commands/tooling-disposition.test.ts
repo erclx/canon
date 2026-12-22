@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   unlinkSync,
   writeFileSync,
@@ -128,6 +129,7 @@ describe('tooling decline', () => {
       ok: true,
       action: 'decline',
       path: WORKFLOW,
+      dest: WORKFLOW,
       entry: { disposition: 'declined' },
     })
   })
@@ -240,6 +242,64 @@ describe('tooling disposition refusals', () => {
     expect(run.status).toBe(1)
     expect(json(run)).toMatchObject({ ok: false, reason: 'not-golden' })
     expect(String(json(run).message)).toContain('package.json:test:run')
+  })
+})
+
+describe('tooling dispositions under a moved app root', () => {
+  const PROJECT_PATH = 'web/test/setup.ts'
+  const KEY = 'src/test/setup.ts'
+
+  const dispositions = (): Record<string, unknown> =>
+    JSON.parse(readFileSync(stampPath(target), 'utf8')).domains.tooling
+      .dispositions ?? {}
+
+  beforeEach(() => {
+    const path = stampPath(target)
+    const stamp = JSON.parse(readFileSync(path, 'utf8'))
+    stamp.domains.tooling.appRoot = 'web'
+    writeFileSync(path, JSON.stringify(stamp))
+    renameSync(join(target, 'src'), join(target, 'web'))
+  })
+
+  it('should decline a project path under the golden key', () => {
+    const record = json(tooling(['decline', PROJECT_PATH, target, '--json']))
+
+    expect(record).toEqual({
+      ok: true,
+      action: 'decline',
+      path: KEY,
+      dest: PROJECT_PATH,
+      entry: { disposition: 'declined' },
+    })
+    expect(dispositions()).toEqual({ [KEY]: { disposition: 'declined' } })
+  })
+
+  it('should customize a project path under the golden key', () => {
+    tooling(['customize', PROJECT_PATH, target])
+
+    expect(dispositions()).toMatchObject({
+      [KEY]: { disposition: 'customized' },
+    })
+  })
+
+  it('should lift by project path an entry recorded by golden key', () => {
+    tooling(['decline', KEY, target])
+
+    const record = json(tooling(['lift', PROJECT_PATH, target, '--json']))
+
+    expect(record).toEqual({
+      ok: true,
+      action: 'lift',
+      path: KEY,
+      dest: PROJECT_PATH,
+    })
+    expect(dispositions()).toEqual({})
+  })
+
+  it('should name the project path to a person', () => {
+    expect(tooling(['decline', KEY, target]).stderr).toContain(
+      `Recorded ${PROJECT_PATH} as declined`,
+    )
   })
 })
 

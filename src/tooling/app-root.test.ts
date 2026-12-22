@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readStamp, stampPath } from '@/sync/stamp'
-import { appRootPath, parseAppRoot, readAppRoot } from '@/tooling/app-root'
+import {
+  appRootPath,
+  goldenKey,
+  matchGoldenKey,
+  parseAppRoot,
+  readAppRoot,
+} from '@/tooling/app-root'
 
 describe('parseAppRoot', () => {
   it.each([
@@ -33,6 +39,57 @@ describe('appRootPath', () => {
 
   it('should leave a root-level path', () => {
     expect(appRootPath('vite.config.ts', 'web')).toBe('vite.config.ts')
+  })
+})
+
+describe('goldenKey', () => {
+  it.each([
+    ['web/test/setup.ts', 'web', 'src/test/setup.ts'],
+    ['apps/web/test/setup.ts', 'apps/web', 'src/test/setup.ts'],
+    ['src/test/setup.ts', 'src', 'src/test/setup.ts'],
+    ['web', 'web', 'src'],
+  ])('should read %s under the %s root as %s', (path, appRoot, key) => {
+    expect(goldenKey(path, appRoot)).toBe(key)
+  })
+
+  it.each([
+    ['website/a.ts', 'web'],
+    ['apps/a.ts', 'apps/web'],
+    ['vite.config.ts', 'web'],
+    ['package.json:web/test', 'web'],
+  ])('should leave %s alone under the %s root', (path, appRoot) => {
+    expect(goldenKey(path, appRoot)).toBe(path)
+  })
+
+  it.each(['src', 'web', 'apps/web', 'src/app'])(
+    'should undo appRootPath under the %s root',
+    (appRoot) => {
+      const key = 'src/test/setup.ts'
+
+      expect(goldenKey(appRootPath(key, appRoot), appRoot)).toBe(key)
+    },
+  )
+})
+
+describe('matchGoldenKey', () => {
+  it('should prefer the mapped key when both keys are known', () => {
+    const known = new Set(['src/a.ts', 'web/a.ts'])
+
+    expect(matchGoldenKey('web/a.ts', 'web', (key) => known.has(key))).toBe(
+      'src/a.ts',
+    )
+  })
+
+  it('should fall back to the path as typed when the mapped key is unknown', () => {
+    const known = new Set(['e2e/screenshot.ts'])
+
+    expect(
+      matchGoldenKey('e2e/screenshot.ts', 'e2e', (key) => known.has(key)),
+    ).toBe('e2e/screenshot.ts')
+  })
+
+  it('should return undefined when neither key is known', () => {
+    expect(matchGoldenKey('web/a.ts', 'web', () => false)).toBeUndefined()
   })
 })
 

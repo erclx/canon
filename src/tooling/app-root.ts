@@ -43,6 +43,27 @@ export function appRootPath(rel: string, appRoot: string): string {
   return rel.startsWith(prefix) ? `${appRoot}/${rel.slice(prefix.length)}` : rel
 }
 
+/** The golden path a project path came from, undoing `appRootPath`. */
+export function goldenKey(path: string, appRoot: string): string {
+  if (path === appRoot) return DEFAULT_APP_ROOT
+  const prefix = `${appRoot}/`
+  return path.startsWith(prefix)
+    ? `${DEFAULT_APP_ROOT}/${path.slice(prefix.length)}`
+    : path
+}
+
+/**
+ * The key a typed path names among the known ones. The project path wins, and the path as typed answers
+ * otherwise, which covers a golden key and a golden folder sharing the app root's name.
+ */
+export function matchGoldenKey(
+  input: string,
+  appRoot: string,
+  isKnown: (key: string) => boolean,
+): string | undefined {
+  return [goldenKey(input, appRoot), input].find(isKnown)
+}
+
 /** A file carrying no token comes back byte for byte, so a binary golden file is never decoded. */
 export function renderGolden(source: string, appRoot: string): Buffer {
   const bytes = readFileSync(source)

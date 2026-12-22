@@ -34,6 +34,7 @@ import { readStamp, stampedChain, writeDispositions } from '@/sync/stamp'
 import {
   customize,
   decline,
+  heldKey,
   lift,
   type GoldenPath,
   normalizeGoldenPath,
@@ -861,8 +862,8 @@ async function runDisposition(
   }
 
   const scriptKey = parseScriptAddress(input)
-  const rel = scriptKey === undefined ? normalizeGoldenPath(input) : input
-  if (rel === undefined) {
+  const typed = scriptKey === undefined ? normalizeGoldenPath(input) : input
+  if (typed === undefined) {
     return refuse(
       opts.json,
       'bad-path',
@@ -884,13 +885,18 @@ async function runDisposition(
 
   const current = readDispositions(resolved)
   const appRoot = readAppRoot(resolved)
-  const golden = resolveGolden(chain, rel, appRoot)
+  const golden = resolveGolden(chain, typed, appRoot)
+  const rel =
+    action === 'lift'
+      ? heldKey(current, typed, appRoot)
+      : (golden?.rel ?? typed)
+  const dest = appRootPath(rel, appRoot)
   const transition =
     action === 'decline'
       ? decline(current, golden, opts.reason)
       : action === 'customize'
         ? customize(current, golden, isPresent(resolved, golden, appRoot))
-        : lift(current, rel)
+        : lift(current, rel, dest)
 
   if (!transition.ok) {
     return refuse(
@@ -912,14 +918,20 @@ async function runDisposition(
   const entry = transition.dispositions[rel]
   if (opts.json === true) {
     process.stdout.write(
-      `${JSON.stringify({ ok: true, action, path: rel, ...(entry === undefined ? {} : { entry }) })}\n`,
+      `${JSON.stringify({
+        ok: true,
+        action,
+        path: rel,
+        ...(scriptKey === undefined ? { dest } : {}),
+        ...(entry === undefined ? {} : { entry }),
+      })}\n`,
     )
   }
 
   outroSuccess(
     entry === undefined
-      ? `Lifted ${rel}. The next sync writes it again.`
-      : `Recorded ${rel} as ${entry.disposition}. Sync and inject skip it.`,
+      ? `Lifted ${dest}. The next sync writes it again.`
+      : `Recorded ${dest} as ${entry.disposition}. Sync and inject skip it.`,
   )
   return 0
 }
