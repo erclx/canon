@@ -64,7 +64,8 @@ After a rename the new name shows as `missing` when the stamp records a stack, a
 
 - `canon tooling diff <stack> [target]` is the read-only comparison, exiting 1 on any difference, and it reads a dependency on a later major than the stack pins as `ahead`, which counts as no change
 - A `--json` refusal answers `{ ok: false, reason, message }`, so branch on the record
-- `withheld` entries are `{ rel, stack, present }`, hold every `.github/` file below the git root, and count toward no exit
+- Every file row carries `rel`, the golden path its record is keyed by, and `dest`, the path the project holds it at
+- `withheld` entries are `{ rel, dest, stack, present }`, hold every `.github/` file below the git root, and count toward no exit
 - `present` marks a copy an earlier sync left, which is reported and never deleted
 - `canon tooling sync <stack> [target]` writes only under `--write`. `--check` reports and exits 0, and a headless run with neither flag exits 1. It never installs over an `ahead` dependency.
 
@@ -90,11 +91,12 @@ A held path stays drifted, so the next headless run still exits 1. Pass `--repla
 
 `decline <path> [target] [--reason <text>]`, `customize <path> [target]`, and `lift <path> [target]` set or clear one path's disposition, each with `--json`. The path is relative to the target, or `package.json:<key>` for a script, and resolves against the recorded chain, never a stack argument.
 
-A bare script name is not read as a script, so it refuses with `not-golden` and a message naming the address.
+The golden key `rel` resolves too. A bare script name is not read as a script, so it refuses with `not-golden` and a message naming the address.
 
-- A success answers `{ ok: true, action, path, entry? }`, where `entry` is the recorded `{ disposition, base?, reason? }` and is absent after a lift
-- A declined or customized path leaves `configs`, `seeds`, and `withheld` for `dispositions`, as `{ rel, stack, kind, disposition, present, moved? }`
-- A held script leaves `scripts` the same way, with `kind: 'script'`, `rel` its address, and `present` true when the target defines the key
+- A success answers `{ ok: true, action, path, dest?, entry? }`, where `path` is the golden key
+- `entry` is the recorded `{ disposition, base?, reason? }`, absent after a lift
+- A declined or customized path leaves `configs`, `seeds`, and `withheld` for `dispositions`, as `{ rel, dest?, stack, kind, disposition, present, moved? }`
+- A held script leaves `scripts` the same way, with `kind: 'script'`, `rel` its address, no `dest`, and `present` true when the target defines the key
 - `moved` is set on a customized config or script alone, and counts toward the exit once the golden copy no longer matches `base`
 - Sync and inject never write a path in `dispositions`, and nothing deletes one the project still holds
 
