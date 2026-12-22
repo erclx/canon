@@ -19,6 +19,12 @@ A finding also stops being true by argument rather than by a fix, and dropping i
 - A withdrawal or regrade is stated on the thread with the fact that settled it, and a `## For the reviewer` bullet and each `**Review focus:**` item are answered
 - The body file is keyed on the number, the head, and the response it answers, and the comment is scanned for banned characters and phase labels before posting
 
+### On a retried test
+
+A test that fails and then passes on a retry leaves the check green, so only the job log shows it.
+
+- Every pass names each test that passed only on a retry at the head it read, or says which job logs went unread
+
 ## Must not
 
 - Merge, which stays the human's decision
