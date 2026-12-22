@@ -14,6 +14,7 @@ Judged by its own task file, every row reads live and stays. Applied without the
 ## Must
 
 - Every row is measured against the tree and the log, carrying a count, a path, or a commit rather than the task file's claim
+  - A row about something a person sees is tried once in the running app where one can be built, and its item says whether it reproduced there, did not, or was read from code alone
 - Keep or promote is suggested only for a row naming a cost someone hit or a reach into what the project ships, and decline for a row whose defect merely still exists
 - Verdicts are filed into an ordinary intake folder, in the suggestion line and item heading, so the intake verbs read them unchanged
 - Applying writes only what the operator approved, through the existing decline, outcome, and archive verbs, and archive names the commit or pull request per outcome position
