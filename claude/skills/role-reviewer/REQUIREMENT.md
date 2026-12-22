@@ -15,7 +15,7 @@ Each launch also restates the reviewer's bounds, though they belong to the role.
 
 - The role is asserted, with writes bounded to the comment and body file the pass posts, and the tracked file, branch, worktree, board, and commit named as outside them
 - Every file read a finding rests on goes through `git show <head>:<path>` at the resolved head, and launch-carried cross-branch facts are inputs. A task list, if the host has one, tracks each step.
-- The fix, a lift by any route but `canon pr lift`, and the merge are refused whoever asks, naming each owner, and a close runs the lift and sends its reason unless the other review is open or missing
+- The fix, the merge, and any lift but `canon pr lift` are refused whoever asks, naming each owner. A close lifts and sends the reason, unless the other review is unsettled and no retried test is owed.
 - An open pass sends the worker the `review-address` dispatch and this session's id, else the controller the cause, and an unpinned UI pass sends its start message first
 - A re-review stays with the reviewer that took the first pass while it is live, and a block goes to the controller as a message, ending the turn in a background launch
 

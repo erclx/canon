@@ -90,10 +90,10 @@ A UI pass whose start record reads unpinned, per `${CLAUDE_SKILL_DIR}/../review-
 
 ### The close
 
-Run `canon pr lift <number> --json` in the background after posting `## Review closed` or `## UI review closed`. Message the controller with the heading, the count line, and the reason the verb returned.
+Run `canon pr lift <number> --json` in the background after posting `## Review closed` or `## UI review closed`. Message the controller with the heading, the count line, the reason the verb returned, and any `Retried tests unread` line.
 
 - Run the lift with `run_in_background` and send the message on its wake, since the verb waits up to 1200 seconds on a pending CI run and a foreground call outlasts the tool's limit
-- Skip that message when the reason names the other review as open or missing, since the other reviewer's close runs the verb again
+- Skip that message when the reason names the other review as open or missing and no `Retried` line is owed, since the other reviewer's close runs the verb again
 - On a ready pull request the verb waits on CI too. A standing or CI reason beside `isReady: true` holds the merge line rather than the ready mark, so relay it that way.
 - Relay `measurement-pending` like any other refusal, naming each run under `pending`, since the worker's result message asks the controller to lift once the row is filled
 - Relay each `Retried outside the change` line to the controller, in the close message or, on an open pass, in one of its own, once per test. It holds nothing on this pull request.
