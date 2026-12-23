@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.158.0](https://github.com/erclx/canon/compare/v5.157.0...v5.158.0) (2026-12-23)
+
+
+### Features
+
+* **design-pick:** keep a question's rounds on one sectioned page ([#3881](https://github.com/erclx/canon/issues/3881)) ([1592b82](https://github.com/erclx/canon/commit/1592b824caf488776d935f2b4fb7846f2a576ecb))
+* **skills:** add ui-craft rules for lost focus, drafts, managed lists ([#3880](https://github.com/erclx/canon/issues/3880)) ([7b18d63](https://github.com/erclx/canon/commit/7b18d630db8f6b64030771a5c111b86808de8370))
+* **skills:** guard late saves and ask before closing a talk track ([#3879](https://github.com/erclx/canon/issues/3879)) ([ca79523](https://github.com/erclx/canon/commit/ca795231409a6015175183fd1b4a4fb58d619918))
+
 ## [5.157.0](https://github.com/erclx/canon/compare/v5.156.0...v5.157.0) (2026-12-22)
 
 
