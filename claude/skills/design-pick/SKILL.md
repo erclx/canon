@@ -53,7 +53,7 @@ Every arm of a round sits as one group of frames on one board page, the groups s
 
 A pick on a drive finding or an intake item joins that finding's or item's page instead, each round a row on it, with the page and frame names `references/drawing.md` gives in place of items 3 and 4's.
 
-A frame renders at its own layout width on the board and in a capture alike, so a layout decision needs no device toolbar. Read `${CLAUDE_SKILL_DIR}/references/widths.md` before the first add, for the phone, tablet, and desktop widths the round draws, the 320 check, and the form a tablet frame takes.
+A frame renders at its own layout width on the board and in a capture alike, so a layout decision needs no device toolbar. Read `${CLAUDE_SKILL_DIR}/references/widths.md` before the first add, for the phone, tablet, and desktop widths the round draws, the operator's window, the 320 check, and the form a tablet frame takes.
 
 ### What every frame carries
 

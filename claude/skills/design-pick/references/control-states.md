@@ -9,7 +9,7 @@ Read in Step 2 when an arm adds or changes a control, such as a switch, a button
 
 ## The states
 
-Draw each state the control has, in this order. [Nielsen Norman Group](https://www.nngroup.com/articles/button-states-communicate-interaction/) names enabled, disabled, hover, loading, and selected as states a control must tell apart, and the last two outcomes come from work a person can stop or that can fail.
+Draw each state the control has, in this order. [Nielsen Norman Group](https://www.nngroup.com/articles/button-states-communicate-interaction/) names enabled, disabled, hover, loading, and selected as states a control must tell apart, and cancelled and failed come from work a person can stop or that can break.
 
 | State                      | What it shows                                                       |
 | -------------------------- | ------------------------------------------------------------------- |
