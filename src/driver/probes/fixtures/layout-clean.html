@@ -49,6 +49,17 @@
       #spacer span {
         flex: 1;
       }
+      #divided div {
+        width: 1px;
+        background: #999;
+      }
+      #ruled span {
+        border-left: 2px solid #999;
+      }
+      #prose {
+        width: 220px;
+        margin-bottom: 20px;
+      }
       #wrapped {
         flex-wrap: wrap;
         width: 210px;
@@ -107,6 +118,17 @@
     <div class="row" id="spacer">
       <button>A</button><button>B</button><span></span><button>C</button>
     </div>
+    <div class="row" id="divided">
+      <button>A</button><button>B</button>
+      <div></div>
+      <button>C</button>
+    </div>
+    <div class="row" id="ruled">
+      <button>A</button><button>B</button><span></span><button>C</button>
+    </div>
+    <p id="prose">
+      Read <a href="#">the guide to keeping rounds apart</a> <button>Go</button>
+    </p>
     <div class="row" id="wrapped" dir="rtl">
       <button>A</button><button>B</button><button>C</button><button>D</button>
     </div>

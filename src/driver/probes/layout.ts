@@ -50,8 +50,8 @@ interface Row {
 
 interface Control {
   readonly selector: string
-  /** What its clipping ancestors leave on screen. */
-  readonly box: Box
+  /** What its clipping ancestors leave on screen, one box a line for a wrapped link. */
+  readonly boxes: readonly Box[]
   /** Its label, absent on a control holding none. */
   readonly content?: Box
   readonly kind: 'field' | 'range' | 'inline' | 'other'
@@ -141,25 +141,32 @@ function judgeCut(control: Control): Finding[] {
 /** Walks the controls from left to right, so a page of them is not compared pair by pair. */
 function judgeOverlaps(controls: readonly Control[]): Finding[] {
   const order = controls
-    .map((control, index) => ({ control, index }))
-    .sort((a, b) => a.control.box.left - b.control.box.left)
+    .map((control, index) => ({
+      control,
+      index,
+      left: Math.min(...control.boxes.map((box) => box.left)),
+      right: Math.max(...control.boxes.map((box) => box.right)),
+    }))
+    .sort((a, b) => a.left - b.left)
 
   const found: Finding[] = []
   for (const [at, first] of order.entries()) {
     for (let next = at + 1; next < order.length; next += 1) {
       const second = order[next]
-      if (!second || second.control.box.left >= first.control.box.right) break
+      if (!second || second.left >= first.right) break
       const nested =
         first.control.hosts.includes(second.index) ||
         second.control.hosts.includes(first.index)
-      if (nested || !collides(first.control, second.control)) continue
+      const shared = nested
+        ? undefined
+        : collision(first.control, second.control)
+      if (!shared) continue
 
       // Document order names the later control, which paints over the earlier one.
       const [under, over] =
         first.index < second.index
           ? [first.control, second.control]
           : [second.control, first.control]
-      const shared = intersection(under.box, over.box)
       found.push(
         finding(
           over.selector,
@@ -172,25 +179,42 @@ function judgeOverlaps(controls: readonly Control[]): Finding[] {
   return found
 }
 
-function collides(a: Control, b: Control): boolean {
-  if (a.layer !== b.layer) return false
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/** What two controls share where they collide, and nothing where they do not or are meant to. */
+function collision(a: Control, b: Control): Size | undefined {
+  if (a.layer !== b.layer) return undefined
   // Two links in one paragraph share a line box, and two stacked sliders make one range.
   if (a.kind === b.kind && (a.kind === 'inline' || a.kind === 'range')) {
-    return false
+    return undefined
   }
 
-  const shared = intersection(a.box, b.box)
+  for (const boxA of a.boxes) {
+    for (const boxB of b.boxes) {
+      const collides =
+        area(boxA) < area(boxB) ? sitsOn(boxA, boxB, b) : sitsOn(boxB, boxA, a)
+      if (collides) return intersection(boxA, boxB)
+    }
+  }
+  return undefined
+}
+
+/** Whether the smaller box covers part of a control rather than being placed inside it. */
+function sitsOn(small: Box, large: Box, host: Control): boolean {
+  const shared = intersection(small, large)
   if (Math.min(shared.width, shared.height) <= OVERLAP_PX) return false
 
-  const [small, large] = area(a.box) < area(b.box) ? [a, b] : [b, a]
-  const inside = shared.width * shared.height >= area(small.box) - 1
+  const inside = shared.width * shared.height >= area(small) - 1
   if (!inside) return true
-  if (large.kind === 'field') return false
-  if (area(large.box) < area(small.box) * HOST_RATIO) return true
+  if (host.kind === 'field') return false
+  if (area(large) < area(small) * HOST_RATIO) return true
 
   // A host leaves room for the control inside it, so covering its label is still a fault.
-  if (!large.content) return false
-  const covered = intersection(small.box, large.content)
+  if (!host.content) return false
+  const covered = intersection(small, host.content)
   return Math.min(covered.width, covered.height) > OVERLAP_PX
 }
 
@@ -198,7 +222,7 @@ function area(box: Box): number {
   return (box.right - box.left) * (box.bottom - box.top)
 }
 
-function intersection(a: Box, b: Box): { width: number; height: number } {
+function intersection(a: Box, b: Box): Size {
   return {
     width: Math.min(a.right, b.right) - Math.max(a.left, b.left),
     height: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
@@ -241,15 +265,16 @@ function readLayout(controlQuery: string): Layout {
     return className ? `${tag}.${className}` : tag
   }
 
-  const visible = (element: Element): boolean => {
+  const isPast = (element: Element, size: number): boolean => {
     const rect = element.getBoundingClientRect()
-    // One pixel is how a page hides text from sight and keeps it for a screen reader.
-    if (rect.width <= 1 || rect.height <= 1) return false
+    if (rect.width <= size || rect.height <= size) return false
     return element.checkVisibility({
       opacityProperty: true,
       visibilityProperty: true,
     })
   }
+  // One pixel is how a page hides text from sight and keeps it for a screen reader.
+  const visible = (element: Element): boolean => isPast(element, 1)
 
   const clear = (color: string): boolean =>
     color === 'transparent' || /[,/]\s*0\)$/.test(color)
@@ -257,6 +282,8 @@ function readLayout(controlQuery: string): Layout {
   // Every element's backdrop, filled parent first, so a fill matching what is behind it is not an edge.
   const backdrops = new Map<Element, string>()
   const surfaces = new Set<Element>()
+  // An element painting anything of its own, which a one-sided border is enough for.
+  const painted = new Set<Element>()
   const body = document.body
   const rootFill = [body, document.documentElement]
     .map((element) => styleOf(element).backgroundColor)
@@ -274,17 +301,13 @@ function readLayout(controlQuery: string): Layout {
     const filled = !clear(fill) && fill !== behind
     backdrops.set(element, clear(fill) ? behind : fill)
 
-    const bordered = (['Top', 'Right', 'Bottom', 'Left'] as const).every(
+    const borders = (['Top', 'Right', 'Bottom', 'Left'] as const).filter(
       (side) => parseFloat(style[`border${side}Width`]) > 0,
-    )
-    if (
-      filled ||
-      bordered ||
-      style.backgroundImage !== 'none' ||
-      style.boxShadow !== 'none'
-    ) {
-      surfaces.add(element)
-    }
+    ).length
+    const covered =
+      filled || style.backgroundImage !== 'none' || style.boxShadow !== 'none'
+    if (covered || borders === 4) surfaces.add(element)
+    if (covered || borders > 0) painted.add(element)
   }
 
   const ownText = (element: Element): boolean =>
@@ -414,9 +437,11 @@ function readLayout(controlQuery: string): Layout {
         const empty =
           child.childNodes.length === 0 &&
           child.matches('div, span') &&
-          !surfaces.has(child)
+          !painted.has(child)
         const spacer = empty && parseFloat(styleOf(child).flexGrow) > 0
-        if (!spacer && (empty || !visible(child))) return []
+        // A painted divider is a neighbor at any width, or the gaps on both its sides read as one.
+        const shown = isPast(child, painted.has(child) ? 0 : 1)
+        if (!spacer && (empty || !shown)) return []
         return [{ element: child, rect, spacer }]
       })
       if (items.length < 3) return []
@@ -445,9 +470,9 @@ function readLayout(controlQuery: string): Layout {
   ).filter(visible)
 
   /** What the ancestors leave of a control, and how far its bottom sits past one that never scrolls. */
-  const clip = (element: Element): { box: Box; cut: number } => {
+  const clip = (element: Element): { boxes: Box[]; cut: number } => {
     const rect = element.getBoundingClientRect()
-    let { left, top, right, bottom } = rect
+    let [left, top, right, bottom] = [-Infinity, -Infinity, Infinity, Infinity]
     let scrolled = 0
     let cut = 0
     let { position } = styleOf(element)
@@ -485,20 +510,31 @@ function readLayout(controlQuery: string): Layout {
     const inUse =
       modal.length === 0 || modal.some((dialog) => dialog.contains(element))
     if (position === 'fixed' || (locked && inUse)) past(window.innerHeight)
-    return { box: { left, top, right, bottom }, cut }
+
+    // A link wrapped over two lines has a bounding box covering words it does not hold.
+    const inline = styleOf(element).display === 'inline'
+    const boxes = (inline ? Array.from(element.getClientRects()) : [rect]).map(
+      (line) => ({
+        left: Math.max(left, line.left),
+        top: Math.max(top, line.top),
+        right: Math.min(right, line.right),
+        bottom: Math.min(bottom, line.bottom),
+      }),
+    )
+    return { boxes, cut }
   }
 
   const layers = new Map<Element, number>()
   const layerOf = (control: Element): number => {
-    let painted = false
+    let backed = false
     for (
       let element = control.parentElement;
       element && element !== body;
       element = element.parentElement
     ) {
-      painted ||= surfaces.has(element)
+      backed ||= surfaces.has(element)
       const lifted = /fixed|absolute|sticky/.test(styleOf(element).position)
-      if (!painted || !lifted) continue
+      if (!backed || !lifted) continue
       const layer = layers.get(element) ?? layers.size + 1
       layers.set(element, layer)
       return layer
