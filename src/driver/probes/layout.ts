@@ -1,0 +1,552 @@
+import type { Page } from 'playwright-core'
+import type { Finding } from '@/driver/steps'
+
+/**
+ * Reports uneven opposite padding, uneven gaps in a row, controls sitting on
+ * each other, and a control cut at the bottom. `readLayout` returns geometry
+ * alone and the judges below decide on it here, so no tolerance crosses into
+ * the page. It reads the space the stylesheet sets rather than the space left
+ * over, since a stretched card or a pushed item is free space nobody chose.
+ */
+
+/** The difference between two spaces a person starts to see. */
+const UNEVEN_PX = 4
+
+/** What the bottom may carry over the top, since equal padding reads bottom-heavy. */
+const OPTICAL_BOTTOM_PX = 8
+
+/** The overlap two bordered neighbors share by design. */
+const OVERLAP_PX = 2
+
+/** How much larger a control is than one deliberately placed inside it, as a remove button on a chip. */
+const HOST_RATIO = 4
+
+const CONTROLS = [
+  'a[href]',
+  'button',
+  'input:not([type="hidden"])',
+  'select',
+  'textarea',
+  'summary',
+  ...['button', 'link', 'menuitem', 'tab', 'switch', 'checkbox', 'radio'].map(
+    (role) => `[role="${role}"]`,
+  ),
+].join(', ')
+
+interface Box {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}
+
+/** The space inside each edge of a container that paints one. */
+interface Surface extends Box {
+  readonly selector: string
+}
+
+interface Row {
+  readonly selector: string
+  readonly gaps: readonly number[]
+}
+
+interface Control {
+  readonly selector: string
+  /** What its clipping ancestors leave on screen. */
+  readonly box: Box
+  /** Its label, absent on a control holding none. */
+  readonly content?: Box
+  readonly kind: 'field' | 'range' | 'inline' | 'other'
+  /** The painted, positioned surface it sits on, so a menu hides what is behind it. */
+  readonly layer: number
+  /** Every control it is nested in, as indexes into the same list. */
+  readonly hosts: readonly number[]
+  readonly cut: number
+}
+
+interface Layout {
+  readonly surfaces: readonly Surface[]
+  readonly rows: readonly Row[]
+  readonly controls: readonly Control[]
+}
+
+export async function probeLayout(page: Page): Promise<Finding[]> {
+  const layout = await page.evaluate(readLayout, CONTROLS)
+
+  return grouped([
+    ...layout.surfaces.flatMap(judgeSurface),
+    ...layout.rows.flatMap(judgeRow),
+    ...judgeOverlaps(layout.controls),
+    ...layout.controls.flatMap(judgeCut),
+  ])
+}
+
+function px(value: number): string {
+  return `${Math.round(value)}px`
+}
+
+function finding(selector: string, detail: string, measured: string): Finding {
+  return { probe: 'layout', selector, detail, measured }
+}
+
+function judgeSurface(side: Surface): Finding[] {
+  const found: Finding[] = []
+  // A side at zero is flush on purpose, as a picture filling the top of a card.
+  const across = Math.min(side.left, side.right) >= 1
+  const down = Math.min(side.top, side.bottom) >= 1
+
+  if (across && Math.abs(side.left - side.right) > UNEVEN_PX) {
+    found.push(
+      finding(
+        side.selector,
+        'has uneven space inside its left and right edges',
+        `left ${px(side.left)}, right ${px(side.right)}`,
+      ),
+    )
+  }
+
+  const extra = side.bottom - side.top
+  if (down && (extra > OPTICAL_BOTTOM_PX || -extra > UNEVEN_PX)) {
+    found.push(
+      finding(
+        side.selector,
+        'has uneven space inside its top and bottom edges',
+        `top ${px(side.top)}, bottom ${px(side.bottom)}`,
+      ),
+    )
+  }
+  return found
+}
+
+function judgeRow(row: Row): Finding[] {
+  if (Math.max(...row.gaps) - Math.min(...row.gaps) <= UNEVEN_PX) return []
+  return [
+    finding(
+      row.selector,
+      'has uneven gaps between neighbors in one row',
+      `gaps left to right of ${row.gaps.map(px).join(', ')}`,
+    ),
+  ]
+}
+
+function judgeCut(control: Control): Finding[] {
+  if (control.cut === 0) return []
+  return [
+    finding(
+      control.selector,
+      'is cut at the bottom, where nothing scrolls to show the rest',
+      `${px(control.cut)} of it is past the edge`,
+    ),
+  ]
+}
+
+/** Walks the controls from left to right, so a page of them is not compared pair by pair. */
+function judgeOverlaps(controls: readonly Control[]): Finding[] {
+  const order = controls
+    .map((control, index) => ({ control, index }))
+    .sort((a, b) => a.control.box.left - b.control.box.left)
+
+  const found: Finding[] = []
+  for (const [at, first] of order.entries()) {
+    for (let next = at + 1; next < order.length; next += 1) {
+      const second = order[next]
+      if (!second || second.control.box.left >= first.control.box.right) break
+      const nested =
+        first.control.hosts.includes(second.index) ||
+        second.control.hosts.includes(first.index)
+      if (nested || !collides(first.control, second.control)) continue
+
+      // Document order names the later control, which paints over the earlier one.
+      const [under, over] =
+        first.index < second.index
+          ? [first.control, second.control]
+          : [second.control, first.control]
+      const shared = intersection(under.box, over.box)
+      found.push(
+        finding(
+          over.selector,
+          `overlaps ${under.selector}`,
+          `they share ${Math.round(shared.width)}x${Math.round(shared.height)}px`,
+        ),
+      )
+    }
+  }
+  return found
+}
+
+function collides(a: Control, b: Control): boolean {
+  if (a.layer !== b.layer) return false
+  // Two links in one paragraph share a line box, and two stacked sliders make one range.
+  if (a.kind === b.kind && (a.kind === 'inline' || a.kind === 'range')) {
+    return false
+  }
+
+  const shared = intersection(a.box, b.box)
+  if (Math.min(shared.width, shared.height) <= OVERLAP_PX) return false
+
+  const [small, large] = area(a.box) < area(b.box) ? [a, b] : [b, a]
+  const inside = shared.width * shared.height >= area(small.box) - 1
+  if (!inside) return true
+  if (large.kind === 'field') return false
+  if (area(large.box) < area(small.box) * HOST_RATIO) return true
+
+  // A host leaves room for the control inside it, so covering its label is still a fault.
+  if (!large.content) return false
+  const covered = intersection(small.box, large.content)
+  return Math.min(covered.width, covered.height) > OVERLAP_PX
+}
+
+function area(box: Box): number {
+  return (box.right - box.left) * (box.bottom - box.top)
+}
+
+function intersection(a: Box, b: Box): { width: number; height: number } {
+  return {
+    width: Math.min(a.right, b.right) - Math.max(a.left, b.left),
+    height: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
+  }
+}
+
+/** Folds the repeats of one container into one finding carrying their count. */
+function grouped(findings: readonly Finding[]): Finding[] {
+  const groups = new Map<string, { first: Finding; count: number }>()
+  for (const entry of findings) {
+    const key = `${entry.selector}\n${entry.detail}\n${entry.measured}`
+    const group = groups.get(key)
+    if (group) group.count += 1
+    else groups.set(key, { first: entry, count: 1 })
+  }
+  return [...groups.values()].map(({ first, count }) =>
+    count === 1
+      ? first
+      : { ...first, measured: `${first.measured}, on ${count} alike` },
+  )
+}
+
+/** Serialized to source and run in the page, so every helper is declared inside it. */
+function readLayout(controlQuery: string): Layout {
+  type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
+
+  const styles = new Map<Element, CSSStyleDeclaration>()
+  const styleOf = (element: Element): CSSStyleDeclaration => {
+    const known = styles.get(element)
+    if (known) return known
+    const read = getComputedStyle(element)
+    styles.set(element, read)
+    return read
+  }
+
+  const describe = (element: Element): string => {
+    const tag = element.tagName.toLowerCase()
+    if (element.id) return `${tag}#${element.id}`
+    const className = element.getAttribute('class')?.trim().split(/\s+/)[0]
+    return className ? `${tag}.${className}` : tag
+  }
+
+  const visible = (element: Element): boolean => {
+    const rect = element.getBoundingClientRect()
+    // One pixel is how a page hides text from sight and keeps it for a screen reader.
+    if (rect.width <= 1 || rect.height <= 1) return false
+    return element.checkVisibility({
+      opacityProperty: true,
+      visibilityProperty: true,
+    })
+  }
+
+  const clear = (color: string): boolean =>
+    color === 'transparent' || /[,/]\s*0\)$/.test(color)
+
+  // Every element's backdrop, filled parent first, so a fill matching what is behind it is not an edge.
+  const backdrops = new Map<Element, string>()
+  const surfaces = new Set<Element>()
+  const body = document.body
+  const rootFill = [body, document.documentElement]
+    .map((element) => styleOf(element).backgroundColor)
+    .find((color) => !clear(color))
+  backdrops.set(body, rootFill ?? 'rgb(255, 255, 255)')
+
+  const elements = Array.from(body.querySelectorAll('*')).filter(
+    (element): element is HTMLElement => element instanceof HTMLElement,
+  )
+  for (const element of elements) {
+    const style = styleOf(element)
+    const behind =
+      backdrops.get(element.parentElement ?? body) ?? 'rgb(255, 255, 255)'
+    const fill = style.backgroundColor
+    const filled = !clear(fill) && fill !== behind
+    backdrops.set(element, clear(fill) ? behind : fill)
+
+    const bordered = (['Top', 'Right', 'Bottom', 'Left'] as const).every(
+      (side) => parseFloat(style[`border${side}Width`]) > 0,
+    )
+    if (
+      filled ||
+      bordered ||
+      style.backgroundImage !== 'none' ||
+      style.boxShadow !== 'none'
+    ) {
+      surfaces.add(element)
+    }
+  }
+
+  const ownText = (element: Element): boolean =>
+    Array.from(element.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    )
+
+  const inFlow = (element: Element): boolean => {
+    const { position, float } = styleOf(element)
+    return position !== 'absolute' && position !== 'fixed' && float === 'none'
+  }
+
+  /** The children laid out in this element, reading through `display: contents`. */
+  const childrenOf = (element: Element): Element[] =>
+    Array.from(element.children).flatMap((child) => {
+      if (styleOf(child).display === 'contents') return childrenOf(child)
+      return inFlow(child) ? [child] : []
+    })
+
+  /** `auto` reads as zero, since the space it takes is left over rather than set. */
+  const marginOf = (element: Element, side: Side): number => {
+    const used = parseFloat(styleOf(element)[`margin${side}`])
+    if (!used) return 0
+    const set = element.computedStyleMap().get(`margin-${side.toLowerCase()}`)
+    return String(set) === 'auto' ? 0 : used
+  }
+
+  const paddingOf = (element: Element, side: Side): number => {
+    const style = styleOf(element)
+    const marked =
+      element.matches('ul, ol') &&
+      style.listStyleType !== 'none' &&
+      (side === 'Left' || side === 'Right')
+    return marked ? 0 : parseFloat(style[`padding${side}`])
+  }
+
+  /** The set space between an element's edge and the first thing drawn inside it. */
+  const spaceInside = (element: Element, side: Side): number => {
+    const padding = paddingOf(element, side)
+    if (ownText(element)) return padding
+    const children = childrenOf(element).filter(visible)
+    if (children.length === 0) return padding
+
+    const beyond = (child: Element): number => {
+      const margin = marginOf(child, side)
+      const drawn =
+        surfaces.has(child) ||
+        child.matches(controlQuery) ||
+        parseFloat(styleOf(child)[`border${side}Width`]) > 0
+      if (drawn) return margin
+      const inner = spaceInside(child, side)
+      // A block's vertical margin collapses through a wrapper that has no padding of its own.
+      const collapses =
+        (side === 'Top' || side === 'Bottom') && paddingOf(child, side) === 0
+      return collapses ? Math.max(margin, inner) : margin + inner
+    }
+
+    if (side === 'Left' || side === 'Right') {
+      return padding + Math.min(...children.map(beyond))
+    }
+    const reach = (child: Element): number => {
+      const rect = child.getBoundingClientRect()
+      return side === 'Top' ? -rect.top : rect.bottom
+    }
+    const outermost = children.reduce((best, child) =>
+      reach(child) > reach(best) ? child : best,
+    )
+    return padding + beyond(outermost)
+  }
+
+  const readSurfaces = (): Surface[] =>
+    elements
+      .filter(
+        (element) =>
+          surfaces.has(element) &&
+          styleOf(element).display !== 'inline' &&
+          // A control balances its own icon and arrow, and `pre` keeps its text's own spacing.
+          !element.closest(`${controlQuery}, pre`) &&
+          (ownText(element) || childrenOf(element).some(visible)) &&
+          visible(element),
+      )
+      .map((element) => ({
+        selector: describe(element),
+        top: spaceInside(element, 'Top'),
+        right: spaceInside(element, 'Right'),
+        bottom: spaceInside(element, 'Bottom'),
+        left: spaceInside(element, 'Left'),
+      }))
+
+  interface Item {
+    readonly element: Element
+    readonly rect: DOMRect
+    readonly spacer: boolean
+  }
+
+  /** The items sharing one line, found by overlap so a wrapped or mirrored row reads as it paints. */
+  const linesOf = (items: readonly Item[]): Item[][] => {
+    const lines: Item[][] = []
+    const downward = [...items].sort((a, b) => a.rect.top - b.rect.top)
+    for (const item of downward) {
+      const first = lines.at(-1)?.[0]
+      const shared = first
+        ? Math.min(first.rect.bottom, item.rect.bottom) - item.rect.top
+        : 0
+      const least = first ? Math.min(first.rect.height, item.rect.height) : 0
+      if (first && shared >= least / 2) lines.at(-1)?.push(item)
+      else lines.push([item])
+    }
+    return lines.map((line) => line.sort((a, b) => a.rect.left - b.rect.left))
+  }
+
+  const pushedApart = (left: Item, right: Item): boolean => {
+    if (left.spacer || right.spacer) return true
+    const auto = (element: Element, side: 'left' | 'right') =>
+      String(element.computedStyleMap().get(`margin-${side}`)) === 'auto'
+    return auto(left.element, 'right') || auto(right.element, 'left')
+  }
+
+  const readRows = (): Row[] =>
+    [body, ...elements].flatMap((element) => {
+      const { display } = styleOf(element)
+      // A grid sets one gap and its tracks set the rest, so a wide one there is the column's width.
+      if (/grid|table|^inline$/.test(display) || ownText(element)) return []
+
+      const items = childrenOf(element).flatMap((child): Item[] => {
+        const rect = child.getBoundingClientRect()
+        const empty =
+          child.childNodes.length === 0 &&
+          child.matches('div, span') &&
+          !surfaces.has(child)
+        const spacer = empty && parseFloat(styleOf(child).flexGrow) > 0
+        if (!spacer && (empty || !visible(child))) return []
+        return [{ element: child, rect, spacer }]
+      })
+      if (items.length < 3) return []
+      // A run of text wrapping over two lines has a box no neighbor sits beside.
+      if (items.some((item) => item.element.getClientRects().length > 1)) {
+        return []
+      }
+
+      return linesOf(items).flatMap((line) => {
+        const gaps = line.slice(1).flatMap((right, index) => {
+          const left = line[index]
+          if (!left || pushedApart(left, right)) return []
+          return [right.rect.left - left.rect.right]
+        })
+        return gaps.length > 1 ? [{ selector: describe(element), gaps }] : []
+      })
+    })
+
+  const root = document.documentElement
+  const shut = (value: string): boolean => /hidden|clip/.test(value)
+  // The viewport takes the body's overflow when the root sets none.
+  const bodyIsViewport = styleOf(root).overflowY === 'visible'
+  const locked = shut(styleOf(bodyIsViewport ? body : root).overflowY)
+  const modal = Array.from(
+    document.querySelectorAll('dialog[open], [aria-modal="true"]'),
+  ).filter(visible)
+
+  /** What the ancestors leave of a control, and how far its bottom sits past one that never scrolls. */
+  const clip = (element: Element): { box: Box; cut: number } => {
+    const rect = element.getBoundingClientRect()
+    let { left, top, right, bottom } = rect
+    let scrolled = 0
+    let cut = 0
+    let { position } = styleOf(element)
+
+    const past = (edge: number): void => {
+      const over = rect.bottom - scrolled - edge
+      if (over > 1 && rect.top - scrolled < edge - 1) cut = Math.max(cut, over)
+    }
+
+    for (
+      let parent = element.parentElement;
+      parent && parent !== root && position !== 'fixed';
+      parent = parent.parentElement
+    ) {
+      const style = styleOf(parent)
+      // An absolute box is clipped only from its containing block outward.
+      if (position === 'absolute' && style.position === 'static') continue
+      position = style.position
+      if (parent === body && bodyIsViewport) continue
+      if (style.display === 'inline' || style.overflowY === 'visible') continue
+
+      const edge = parent.getBoundingClientRect()
+      const floor = edge.bottom - parseFloat(style.borderBottomWidth)
+      left = Math.max(left, edge.left)
+      right = Math.min(right, edge.right)
+      top = Math.max(top, edge.top)
+      bottom = Math.min(bottom, floor)
+
+      if (shut(style.overflowY)) past(floor)
+      else
+        scrolled += parent.scrollHeight - parent.clientHeight - parent.scrollTop
+    }
+
+    // An open dialog locks the page behind it, and what the fold cuts there is not in use.
+    const inUse =
+      modal.length === 0 || modal.some((dialog) => dialog.contains(element))
+    if (position === 'fixed' || (locked && inUse)) past(window.innerHeight)
+    return { box: { left, top, right, bottom }, cut }
+  }
+
+  const layers = new Map<Element, number>()
+  const layerOf = (control: Element): number => {
+    let painted = false
+    for (
+      let element = control.parentElement;
+      element && element !== body;
+      element = element.parentElement
+    ) {
+      painted ||= surfaces.has(element)
+      const lifted = /fixed|absolute|sticky/.test(styleOf(element).position)
+      if (!painted || !lifted) continue
+      const layer = layers.get(element) ?? layers.size + 1
+      layers.set(element, layer)
+      return layer
+    }
+    return 0
+  }
+
+  const kindOf = (element: Element): Control['kind'] => {
+    if (element.matches('input[type="range"]')) return 'range'
+    if (element.matches('input, select, textarea')) return 'field'
+    return styleOf(element).display === 'inline' ? 'inline' : 'other'
+  }
+
+  const labelOf = (element: Element): { content?: Box } => {
+    if (element.childNodes.length === 0) return {}
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const { left, top, right, bottom, width } = range.getBoundingClientRect()
+    return width > 0 ? { content: { left, top, right, bottom } } : {}
+  }
+
+  const readControls = (): Control[] => {
+    const shown = Array.from(body.querySelectorAll(controlQuery)).filter(
+      visible,
+    )
+    const indexes = new Map(shown.map((element, index) => [element, index]))
+    const hostsOf = (element: Element): number[] => {
+      const host = element.parentElement?.closest(controlQuery)
+      if (!host) return []
+      const index = indexes.get(host)
+      return [...(index === undefined ? [] : [index]), ...hostsOf(host)]
+    }
+
+    return shown.map((element) => ({
+      selector: describe(element),
+      ...clip(element),
+      ...labelOf(element),
+      kind: kindOf(element),
+      layer: layerOf(element),
+      hosts: hostsOf(element),
+    }))
+  }
+
+  return {
+    surfaces: readSurfaces(),
+    rows: readRows(),
+    controls: readControls(),
+  }
+}

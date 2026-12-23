@@ -68,6 +68,8 @@ const PROBE_NOTES: Record<ProbeName, string> = {
     'an SVG label outside its frame, covered by a fill, or on another label',
   'diagram-strokes': 'an SVG label a stroke crosses, in either paint order',
   axe: 'axe-core on WCAG 2.2 A and AA, frames excluded, run only when named',
+  layout:
+    'uneven padding or gaps, overlap, or a cut control, run only when named',
 }
 
 export function register(program: Command): void {
@@ -96,9 +98,9 @@ export function register(program: Command): void {
         '',
         'The run file carries the viewport, the default probe list, and the',
         'steps. A step names its own probes to override the default, and a run',
-        'naming no list gets every probe but axe. Viewport heights are never',
-        'defaulted: the heights a defect hides at are a property of the layout',
-        'rather than of this command.',
+        'naming no list gets every probe but axe and layout. Viewport heights',
+        'are never defaulted: the heights a defect hides at are a property of',
+        'the layout rather than of this command.',
         '',
         'colorScheme takes light, dark, or a list of both, and drives every',
         'viewport once per scheme through an emulated prefers-color-scheme. A run',

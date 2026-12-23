@@ -25,17 +25,18 @@ export const PROBE_NAMES = [
   'diagram-geometry',
   'diagram-strokes',
   'axe',
+  'layout',
 ] as const
 
 export type ProbeName = (typeof PROBE_NAMES)[number]
 
 /**
  * What a run that names no list measures. `axe` is left out because it loads a
- * third-party script into the page under test, which a run opts into by name
- * rather than inheriting.
+ * third-party script into the page under test, and `layout` because uneven
+ * spacing is sometimes meant, so a run opts into either by name.
  */
 export const DEFAULT_PROBES: readonly ProbeName[] = PROBE_NAMES.filter(
-  (name) => name !== 'axe',
+  (name) => name !== 'axe' && name !== 'layout',
 )
 
 /**
