@@ -21,7 +21,9 @@ Each field below names the source its references cite, and a house choice covers
 - **Web performance.** Google's [web.dev](https://web.dev/) guidance on layout shift backs the held-size bullet in `motion.md`.
 - **Web architecture.** The W3C [Technical Architecture Group](https://www.w3.org/2001/tag/)'s Identifying Application State finding backs the state held in the address in `states.md`.
 - **Menus.** Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and the Nielsen Norman Group's research on contextual menus back `menus.md`, with the ARIA Authoring Practices Guide for its keys.
-- **Apple's guidelines.** The same guidelines back the modal, navigation, and permission bullets in `controls.md`, and the search and safe area bullets in `states.md`.
+- **Managed lists.** Apple's guidelines on lists and on undo back `lists.md`, with the ARIA Authoring Practices Guide for its keys.
+- **Browser storage.** [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API)'s storage pages back the draft bullets in `states.md`.
+- **Apple's guidelines.** The same guidelines back the modal, navigation, permission, and undo bullets in `controls.md`, and the search and safe area bullets in `states.md`.
 - **Apple's guidelines, continued.** They also back the edge gesture bullet in `pointer.md` and the in-place picker bullet in `forms.md`.
 - **Usability research.** The [Nielsen Norman Group](https://www.nngroup.com/articles/) backs most of `states.md`, part of `controls.md`, and the link sections of `copy.md`.
 

@@ -20,9 +20,11 @@ Read every reference on the always row for any rendered change, then each row th
 | Any rendered change                                                                                                    | `a11y.md`, `keyboard.md`, `states.md` |
 | A click, press, drag, gesture, or popover dismissal                                                                    | `pointer.md`                          |
 | A context menu, a right-click, or a touch and hold                                                                     | `menus.md`                            |
+| A list a person adds to, renames, or removes from                                                                      | `lists.md`                            |
 | A form, a field, validation, or a sign-in step                                                                         | `forms.md`                            |
 | An animation, transition, autoplay, carousel, or scroll-driven or dragged motion                                       | `motion.md`                           |
 | A destructive action, modal, tab bar, permission request, edit cancel, hover or disabled state, or control-like chrome | `controls.md`                         |
+| An undo, an unsaved-text handover, an icon-only control, a read-only field, or an action repeated often                | `controls.md`                         |
 | A rendered string, heading, label, or link                                                                             | `copy.md`                             |
 | A headline, supporting line, or section copy on a page a stranger reads to decide                                      | `page-copy.md`                        |
 | A rendered surface has changed and is about to be handed over, or a change scrolls or snaps                            | `capture.md`                          |
