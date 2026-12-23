@@ -14,7 +14,8 @@ Read `${CLAUDE_SKILL_DIR}/references/groundwork.md` before writing any file in t
 ## Guards
 
 - If the argument resolves to a task file, take it as the named task and its title as the topic, and record its path in the folder's `README.md` for close
-- Record a controller `sessionId`, an intake item, or `Talk: yes` for a talk launch in `README.md` the same way, since close reads them there after a compaction drops the launch
+- Record a controller `sessionId` or an intake item the launch named in `README.md` the same way, since close reads its route from there after a compaction drops the launch
+- At each launch, a resume included, set `Talk: yes` there when the brief says it is a talk session, and remove the line when it does not
 - If no topic is given, stop: `❌ No topic. Name what needs measuring.`
 - Do not pause for approval between steps, bar the one close question on a talk launch. The write scope below is what makes that safe.
 

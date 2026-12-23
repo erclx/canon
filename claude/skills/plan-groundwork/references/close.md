@@ -9,7 +9,7 @@ Applies to close mode of `plan-groundwork`, ahead of Step 1 and at Steps 4 and 7
 
 ## Ask before closing on a talk launch
 
-A talk launch is one whose brief says it is a talk session, which the `## Origin` section of `README.md` records as `Talk: yes`. The operator is still working in it, so a close the session decides alone gets reverted.
+A talk launch is one whose own brief says it is a talk session. Each launch sets or removes the `Talk: yes` line under `## Origin` in `README.md` to match its brief, so an earlier session's line never holds a later close. The operator is still working in a talk launch, so a close the session decides alone gets reverted.
 
 - Ask the operator once whether the track is done, through the structured question surface, before writing `06-decision.md`
 - Skip the question when the operator already said so in the session, which includes asking for the close. A brief chaining the close or a plan after it does not count.
