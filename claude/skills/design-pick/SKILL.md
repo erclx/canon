@@ -114,17 +114,18 @@ Put the choice to the operator through the structured question surface, since a 
 - Emit the link ahead of the question call and again in the question's text, since some surfaces render the card alone
 - One option per arm, labeled by its id, with its cost as the description
 - Rank the recommendation first and mark it `(Recommended)`
+- With a judge on the run, wait for its verdict, or say in the question that none came
 - Author the real arms only. The surface appends its own free-text and reopen escapes, and a duplicate is rejected.
 
 ### Taking the answer
 
-Read `${CLAUDE_SKILL_DIR}/references/answering.md` before the question goes out, for whose call a pick is, how an answer is read, and what holds one.
+Read `${CLAUDE_SKILL_DIR}/references/answering.md` before the question goes out, for whose call a pick is, how a reworded answer is confirmed, and what holds a pick.
 
 ## Step 5: loop on the pick
 
 1. Add each iteration as the next row on the question's page, muting the rounds above it. An overwritten row cannot be reopened, and the losing round stops a correction re-proposing a rejected arm.
 2. Write fresh arms off the pick and return to Step 2 where the correction opens a new question. Revise the one arm's frame where it does not.
-3. Re-render, hand off again, and take the next answer.
+3. Re-render, hand off again, and take the next answer per `references/answering.md`.
 4. Repeat until the operator says it is right. A run stopping because the arms stopped differing has stopped early.
 5. Hold the real surface untouched across every iteration. Nothing outside the run's own board pages changes until the pick is final.
 
