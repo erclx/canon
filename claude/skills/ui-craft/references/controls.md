@@ -5,7 +5,7 @@
 - Confirm a destructive action, such as a delete, disconnect, or discard, before it runs, unless it can be undone afterward.
 - Restore the value from before an edit when the edit is cancelled. Never discard typed work on Escape or an outside click unasked, but confirm first when the person has typed something.
 - Keep an undo until the person leaves the surface, through opening other items and saving, so a toast that times out is never its only home. Undo several removals newest first.
-- Save unsaved text before a removal or a handover to another app, and hold the action if the save fails, since an undo restores only the words that reached storage.
+- Save unsaved text into the item's saved copy before a removal or a handover to another app, and hold the action if that fails, since an undo restores that copy and never a kept draft.
 
 ## Modals
 

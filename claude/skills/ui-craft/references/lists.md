@@ -12,7 +12,8 @@ This covers a list a person adds to, renames, or removes from. A fixed set, such
 - **Make.** Give the new item its row at once and take its name there. Leaving with nothing typed removes the row and returns to the item before.
 - **Rename.** Edit the name in place, with F2 as the quick key and a visible control as the way in.
 - **Remove.** Offer a control on the item and the Delete key, with an undo rather than a question, kept as `controls.md` states.
-- **Open.** Open an item on one click, and by the arrow keys and Enter.
-- **Choose several.** Take Ctrl or Cmd with a click, Shift with a click for a range, and select all. Escape drops the choice before it closes anything, and one undo covers the group.
+- **Open.** Move between items by the arrow keys, and open one on a click or Enter.
+- **Choose several.** Toggle by Space, Ctrl or Cmd with a click, or a visible control on touch. Take a range by Shift with Space or a click, and offer select all.
+- **Drop or undo the choice.** Escape drops the choice before it closes anything, and one undo covers the whole group.
 - **Menu.** Give every item the same menu, by the rules in `menus.md`.
 - **Sizes.** Check the list empty, with one item, with about 15, with a long name, and on the narrowest screen.

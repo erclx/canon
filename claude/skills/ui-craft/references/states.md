@@ -29,7 +29,7 @@
 - Hold the route, the selected tab, filters and sort, search text, pagination, and the selected item in the address, so a reload, a bookmark, and the back button reach the same view.
 - Keep an unsent draft and panel sizes in storage that outlives the window, such as `localStorage` and never `sessionStorage` alone, and restore them on return. Leave a password or payment field out.
 - Write only what changed in this window, and take in another window's edits through the `storage` event. When both changed one field, keep both texts and let the person choose.
-- End a draft once its words are saved or sent, and only after that succeeds. Clear it in every window, so old text never greets the person.
+- End a draft only once its words are in the item's saved copy or sent. Clear it in each window whose text matches those words, and keep text that differs as a draft.
 - Reset an open confirm or destructive dialog, a one-time message, hover and focus, an in-flight drag, and a selection whose item is gone, since restoring one repeats an act or points at nothing.
 
 ## Search

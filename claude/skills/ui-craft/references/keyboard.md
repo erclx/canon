@@ -22,7 +22,7 @@
 - Never trap keyboard focus. A person who tabs into a component can leave it by keyboard alone, and a modal dialog leaves on Escape (WCAG 2.1.2).
 - Bind no single printable character as a shortcut unless a person can turn it off or remap it, or it fires only while its control has focus (WCAG 2.1.4).
 - Close one layer per Escape press, innermost first, and return focus to the control that opened it.
-- Keep app shortcuts working while focus sits in a toast, panel, or other surface that takes no text, and stop them only inside text entry.
+- Keep app shortcuts working while focus sits in a toast, panel, or other surface that takes no text, and stop them inside text entry or behind an open dialog or menu.
 
 ## Composite widgets
 
