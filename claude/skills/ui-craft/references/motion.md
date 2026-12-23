@@ -11,6 +11,7 @@
 - When the reader sets the pace, as with a scroll, a drag, or a swipe, move by the input rather than a timer, so stopping halfway leaves the motion halfway and reversing the input reverses it.
 - Never blend two texts mid-transition. Swap them at a threshold so every moment shows one readable state, with no blank frame between them.
 - Keep a component's outer size fixed while it animates, or swaps instantly under reduced motion, letting its contents give and take room inside it, so the page around it never moves.
+- Hold no empty space for a component that is off, since the fixed size covers it only while it shows. Place it where appearing moves no control.
 
 ## Reduced motion
 

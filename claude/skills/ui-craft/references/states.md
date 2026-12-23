@@ -8,6 +8,10 @@
 - Show no optimistic status, such as a green dot or "connected", while unsaved edits are pending.
 - Place a toast, hint, or docked card clear of fixed chrome and of the label of the target it annotates.
 
+## Live signals
+
+- Make off, on with nothing happening, and working look different on any live signal, such as a recording, an upload, a sync, or a connection. "Not started" never reads as "nothing coming in".
+
 ## Empty states
 
 - Give every list, table, or collection an explicit empty state carrying a next action, such as a button or link.
@@ -23,7 +27,9 @@
 ## State across a reload
 
 - Hold the route, the selected tab, filters and sort, search text, pagination, and the selected item in the address, so a reload, a bookmark, and the back button reach the same view.
-- Keep an unsent draft and panel sizes in browser storage, and restore them on reload. Leave a password or payment field out of the kept draft.
+- Keep an unsent draft and panel sizes in storage that outlives the window, such as `localStorage` and never `sessionStorage` alone, and restore them on return. Leave a password or payment field out.
+- Write only what changed in this window, and take in another window's edits through the `storage` event. When both changed one field, keep both texts and let the person choose.
+- End a draft only once its words are in the item's saved copy or sent. Clear it in each window whose text matches those words, and keep text that differs as a draft.
 - Reset an open confirm or destructive dialog, a one-time message, hover and focus, an in-flight drag, and a selection whose item is gone, since restoring one repeats an act or points at nothing.
 
 ## Search
