@@ -45,9 +45,8 @@ A pick drafts on `.canon/board/` at the main root, in a project its origin decid
 
 A standalone pick draws what won on `00-next`, and a second question on the same topic adds a page to the same project. A drive keeps `00-picks`, one page holding only what you picked, updated as each pick lands.
 
-Name a project in the ask to place a round elsewhere, and name sites in a `canon:design-gather` ask to replace the default list it captures.
-
-Use `canon:app-drive` when there is a built app to try and `canon:design-pick` when there is something to sketch. Answer an intake item `sketch` to leave it for a pick, which fills the slot once you make it.
+- Name a project in the ask to place a round elsewhere, and name sites in a `canon:design-gather` ask to replace the default list it captures.
+- Use `canon:app-drive` when there is a built app to try and `canon:design-pick` when there is something to sketch. Answer an intake item `sketch` to leave it for a pick, which fills the slot once you make it.
 
 ## When a graphical tool fits
 
