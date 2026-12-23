@@ -13,7 +13,7 @@ A round naming both frames and a live address takes a pick and a drive, since a 
 
 - Take the pick from the frames alone, per `design-rounds.md`, and send it without waiting on the drive
 - Take the findings from the page, and send them as `## Send findings` states
-- Say in the pick's **Notes** when the page went undriven and why, so the live behavior never reads as judged
+- Say in the pick's **Notes** that the drive is still owed, and send `Undriven: <reason>` as a follow-up when it never happens, so the live behavior never reads as judged
 
 ## Before the first click
 
