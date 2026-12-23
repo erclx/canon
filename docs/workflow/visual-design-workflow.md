@@ -39,11 +39,11 @@ Before the pull request opens, the worker runs two checks.
 - `canon:ui-checklist` writes the boxes a reviewer reads beside the captures. Each box is one observable behavior, and a box that needs eyes carries a `(taste)` mark.
 - `canon:pr-evidence` posts the captures and the checklist on the pull request as one comment, which the reviews read.
 
-`canon drive <url> <run>` covers states a first render cannot reach. A run file walks a page through named interactions and measures each state, with three probes:
+`canon drive <url> <run>` covers states a first render cannot reach. A run file walks a page through named interactions and measures each state, with probes such as these:
 
 - `focus` reads where keyboard focus lands and whether it shows
 - `details` reads disclosure state
-- `axe` runs the accessibility engine
+- `axe` runs the accessibility engine, and `layout` reads uneven spacing, overlapping controls, and a cut one, each only when named
 
 Run `canon drive --help` for the step kinds and the run file shape. A run file naming `"colorScheme": ["light", "dark"]` drives every viewport once per theme, and each pass and finding then carries its `colorScheme`. A run naming none renders the page's default theme alone.
 

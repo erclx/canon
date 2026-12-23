@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 20px;
+        background: #fff;
+      }
+      p {
+        margin: 0;
+      }
+      button {
+        width: 60px;
+        height: 32px;
+      }
+      section {
+        width: 300px;
+        margin-bottom: 20px;
+        border: 1px solid #999;
+      }
+      /* Slightly more space at the bottom is an optical correction. */
+      #optical {
+        padding: 24px 24px 30px;
+      }
+      #stretched {
+        height: 200px;
+        padding: 24px;
+      }
+      #media img {
+        display: block;
+        width: 100%;
+        height: 60px;
+      }
+      #media p {
+        padding: 16px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+      #pushed :last-child {
+        margin-left: auto;
+      }
+      #spacer span {
+        flex: 1;
+      }
+      #divided div {
+        width: 1px;
+        background: #999;
+      }
+      #ruled span {
+        border-left: 2px solid #999;
+      }
+      #prose {
+        width: 220px;
+        margin-bottom: 20px;
+      }
+      #wrapped {
+        flex-wrap: wrap;
+        width: 210px;
+      }
+      #search {
+        position: relative;
+        width: 200px;
+        margin-bottom: 20px;
+      }
+      #search input {
+        width: 200px;
+        height: 32px;
+      }
+      #search button {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 24px;
+        height: 24px;
+      }
+      #inbox {
+        position: relative;
+      }
+      #inbox span {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        width: 16px;
+        height: 16px;
+        background: red;
+      }
+      #scroller {
+        height: 50px;
+        overflow: auto;
+      }
+      #scroller button {
+        display: block;
+        margin-top: 30px;
+      }
+      #below {
+        margin-top: 2000px;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="optical"><p>Slightly deeper at the foot</p></section>
+    <section id="stretched"><p>Taller than its text</p></section>
+    <section id="media">
+      <img alt="" />
+      <p>Flush picture</p>
+    </section>
+    <div class="row" id="only"><button>One</button></div>
+    <div class="row" id="pushed">
+      <button>A</button><button>B</button><button>C</button>
+    </div>
+    <div class="row" id="spacer">
+      <button>A</button><button>B</button><span></span><button>C</button>
+    </div>
+    <div class="row" id="divided">
+      <button>A</button><button>B</button>
+      <div></div>
+      <button>C</button>
+    </div>
+    <div class="row" id="ruled">
+      <button>A</button><button>B</button><span></span><button>C</button>
+    </div>
+    <p id="prose">
+      Read <a href="#">the guide to keeping rounds apart</a> <button>Go</button>
+    </p>
+    <div class="row" id="wrapped" dir="rtl">
+      <button>A</button><button>B</button><button>C</button><button>D</button>
+    </div>
+    <div id="search"><input /><button aria-label="Clear">x</button></div>
+    <button id="inbox">Inbox<span></span></button>
+    <div id="scroller"><button>A</button><button>B</button></div>
+    <button id="below">Below the first screen</button>
+  </body>
+</html>

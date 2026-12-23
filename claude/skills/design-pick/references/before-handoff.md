@@ -1,6 +1,6 @@
 ---
 title: Before the handoff
-description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the design-taste preflight, a read of every arm against that skill's catalog of tells, and a test of a behavior round's arms against the requirements record's non-goals
+description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, and stray-value measures, and a test of a behavior round's arms against the requirements record's non-goals
 ---
 
 # Before the handoff
@@ -24,6 +24,57 @@ A tell is a look a model reaches for by default, and one arm showing it spends a
 - Read each arm's composite against `${CLAUDE_SKILL_DIR}/../design-taste/references/tells.md`, the whole catalog and not the ten the taste skill's body lists
 - Name the tell and the arm in one line where an arm shows one, then redraw that arm and capture again
 
+## The measures
+
+A capture shows uneven spacing to an eye already looking for it. These two commands read it off every frame of the round, and neither holds the round.
+
+### Spacing and overlap
+
+Point `canon drive` at each frame's own address, `<url>/frames/<project>/<page>/<frame>.html`, with the run's `width` and `heights` set to the size the frame was drawn at. A taller window shows a control the drawn screen cuts.
+
+```bash
+canon drive <frame-address> <run.json> --json
+```
+
+```json
+{
+  "viewport": { "width": 390, "heights": [844] },
+  "probes": ["layout"],
+  "steps": [{ "name": "on arrival", "kind": "wait", "ms": 250 }]
+}
+```
+
+- Confirm the address first with `curl -sL -o /dev/null -w '%{http_code}' <frame-address>`, since a frame the server does not hold answers 404 and the probe reads that page as clean
+- Answer every finding with a fix or a reason. Uneven space is sometimes meant, so the reason can be one clause.
+- Capture again after a fix, since the operator reads the composite
+- Skip a finding on the arm's own label, which never ships
+
+### Values off the record
+
+Run the three value subjects over the same frames, and read `scale.offRecord` from each record:
+
+```bash
+canon inventory run font-size --json --frames <frame.html...>
+canon inventory run radius --json --frames <frame.html...>
+canon inventory run color --json --frames <frame.html...>
+```
+
+- Drop each value the accepted list already holds, then swap a stray one for the nearest recorded value
+- Name each new value the arm keeps in the round's question, with its arm and what it is for, so the pick accepts it knowingly
+- Where `scale.kind` reads `no-values`, compare `treatments` with the stylesheet the record's lead names, by reading that file
+- Where the project keeps no record or stylesheet, list the values the arms do not share and call none of them stray
+
+### Accepted values
+
+The operator accepts a value by picking an arm whose question named it. Keep each one so no later round raises it again.
+
+- Append it to `accepted-values.md` in the folder each composite's `path` sits in, which belongs to this project alone, as one line carrying the subject, the value, and the page
+- Hand the list to `canon:design-record` with the winning frames when the pick lands, and clear the lines it wrote into the record or the stylesheet
+
+### A measure that did not run
+
+Name a refusal from either command beside the link with its reason, since a frame nobody measured is not a clean one.
+
 ## The non-goals
 
 A round whose arms show what the product does, such as a storyboard or a demo flow, can draw a feature the project ruled out. One storyboard arm showed such a feature through two judged rounds and an operator approval before anyone caught it.
@@ -36,9 +87,11 @@ A round whose arms show what the product does, such as a storyboard or a demo fl
 
 Arm `0` shows what ships, so none of these checks redraws it.
 
-- Leave arm `0` as it is where it fails a box, shows a tell, or shows a ruled-out feature, since the baseline is what the operator compares against
-- Name that box, tell, or feature beside the link, so the operator reads the fault as the shipping state's
+- Leave arm `0` as it is where it fails a box, shows a tell, draws a finding, or shows a ruled-out feature, since the baseline is what the operator compares against
+- Name that box, tell, finding, or feature beside the link, so the operator reads the fault as the shipping state's
 
 ## What the handoff says
 
 Say in one line beside the link that the preflight ran and the catalog was read, and on a behavior round that each arm was read against the non-goals. Whatever arm `0` failed follows it, since a box nobody mentions reads as a pass.
+
+List each finding the measures left standing under that line with its reason, and each new value with its arm. Say the measures found nothing when they did.

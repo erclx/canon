@@ -37,7 +37,7 @@ describe('readDriverPlan', () => {
     })
   })
 
-  it('should run every probe but axe when the document names no list', () => {
+  it('should leave axe and layout out when the document names no list', () => {
     const read = readDriverPlan(planSource({ steps: ONE_STEP }))
 
     expect(read.kind).toBe('read')
@@ -50,13 +50,16 @@ describe('readDriverPlan', () => {
     ])
   })
 
-  it('should run axe when the document names it', () => {
-    const read = readDriverPlan(
-      planSource({ probes: ['axe'], steps: ONE_STEP }),
-    )
+  it.each(['axe', 'layout'])(
+    'should run %s when the document names it',
+    (name) => {
+      const read = readDriverPlan(
+        planSource({ probes: [name], steps: ONE_STEP }),
+      )
 
-    expect(read).toMatchObject({ kind: 'read', plan: { probes: ['axe'] } })
-  })
+      expect(read).toMatchObject({ kind: 'read', plan: { probes: [name] } })
+    },
+  )
 
   it('should refuse text that is not JSON', () => {
     const read = readDriverPlan('{ not json')

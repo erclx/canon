@@ -14,6 +14,7 @@ import {
   probeDiagramStrokes,
 } from '@/driver/probes/diagram'
 import { probeFocus } from '@/driver/probes/focus'
+import { probeLayout } from '@/driver/probes/layout'
 import { describeViewport } from '@/driver/probes/viewport'
 import type { Viewport } from '@/driver/probes/viewport'
 import { runStep, stepProbes } from '@/driver/steps'
@@ -38,6 +39,7 @@ const PROBES: Record<ProbeName, (page: Page) => Promise<Finding[]>> = {
   'diagram-geometry': probeDiagramGeometry,
   'diagram-strokes': probeDiagramStrokes,
   axe: probeAxe,
+  layout: probeLayout,
 }
 
 /**
