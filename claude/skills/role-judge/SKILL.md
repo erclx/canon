@@ -20,7 +20,7 @@ This body states the role, the reads before any verdict, the verdict's shape, th
 Take the outcome and the criteria path from the launch, or from the sending session's message. Route by the outcome before reading anything else.
 
 - A design session's drawn rounds, or a launch naming `DESIGN.md`, read `${CLAUDE_SKILL_DIR}/references/design-rounds.md`, whose reads are the criteria
-- A running app or prototype in place of rounds reads `${CLAUDE_SKILL_DIR}/references/app-mode.md`, after the design reads it names
+- A running app or prototype reads `${CLAUDE_SKILL_DIR}/references/app-mode.md`, after the design reads it names, whether it comes alone or a round names its live address beside the frames
 - Any other outcome, such as a filmed reel or a page of prose, reads the criteria path the launch or sending session names, and neither reference
 
 The two rules below hold the third route to its criteria.
@@ -32,6 +32,7 @@ The two rules below hold the third route to its criteria.
 
 - Read the criteria source in full before opening the outcome, since a judge reading the outcome first grades it by taste and then finds a rule to fit
 - Treat a criteria line as outranking taste, and a precedent the source records as binding as a rule
+- Read the criteria source, the outcome's reference, and the verdict file again after a compaction, before the next verdict, since a summary keeps the verdicts and drops the criteria behind them
 - Read every part of the outcome before the verdict, such as every frame at every width or the whole reel, since a verdict on part of it is a guess about the rest
 - Never build a profile of the operator's taste from recorded decisions, since few carry a reason and a profile would invent one
 
@@ -68,7 +69,8 @@ Address the sending session by the sessionId its outcome carries, and the contro
 - Send a block to the controller, such as a capture that will not open or a launch naming no criteria, and end the turn
 - End when the sending session sends its close, since the role holds no state past the outcomes it judged
 - Stay open through a stretch with no outcome or redeploy to judge, since only the close ends the role
+- Open the role again when a round or a numbered change arrives after the close, answering every number with `agree`, or `disagree` and its reason
 
 ## Lifetime
 
-The role runs from the launch to the sending session's close and carries nothing to a second session. A later run takes a new judge, which reads the criteria afresh, including the verdicts this one returned.
+The role runs from the launch to the sending session's last close and carries nothing to a second session. A later run takes a new judge, which reads the criteria afresh, including the verdicts this one returned.

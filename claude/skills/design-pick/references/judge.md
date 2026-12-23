@@ -78,12 +78,19 @@ The judge never decides a product question, and nothing about it is held for the
 
 ## App findings
 
-A judge in app mode sends findings on the running app or prototype in place of picks. Each finding is the judge's report, never yet a finding of this run.
+A judge in app mode sends findings on the running app or prototype, beside the pick when the round also has frames. Name the page's live address in the round when it has one. Each finding is the judge's report, never yet a finding of this run.
 
-- Reproduce each finding on the live app before logging it, the way an operator ask is reproduced, and log it with source `judge`
+- Reproduce each finding the way an operator ask is, on the copy when one was made and on the served app only when it writes and shares nothing, then log it with source `judge`
 - Reply to the judge with what this session saw when a finding does not reproduce, and log nothing
 - Drop an unlogged finding the judge retracts, and reply to a retract of a logged one with the reproduction, since the log holds what this session saw
 - Send the judge each redeploy as it goes out, so it re-checks every open finding against the new build
+
+Before it drives, the judge asks what the page writes and who else is connected. Answer both, and make it a throwaway copy where the page writes or shares state.
+
+- Make the copy per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`, with its own data and a stand-in for each write that lands outside it, and send the judge its address
+- Copy the page's folder outside the repository instead when git does not track it, such as a board prototype, since a worktree leaves it out
+- Remake the copy from the build being judged before sending a redeploy or a numbered change, and send its new address, since an old copy reads a shipped fix as still open
+- Stop the copy's server and remove the copy once the judge has its close, making a new one if a later change opens the judge again
 
 ## The batch review
 
@@ -107,4 +114,16 @@ Then mute each answered round that has a later round below it on its page, renam
 
 ## The close
 
-Send the judge the close once the batch review is written and the run's own close is sent, since the judge stays open until it arrives. A run that ends on a block sends the judge the close too, so no judge waits on a session that has stopped.
+Send the judge the close once the operator ends the session and the run's own close is sent. An operator calling the design locked, or finishing the batch review, has not ended the session, since changes keep arriving after both. A run that ends on a block sends the judge the close too, so no judge waits on a session that has stopped.
+
+### A change after the lock
+
+A change made once the design is called locked goes to the judge like any round, whether or not the close already went out. A judge that has its close opens again on that message.
+
+1. Number each change, counting on from the last one sent, and send the list with where each shows, being its frames or a live address.
+2. Ask for `agree` or `disagree` on every number. Never ask the judge to write only on a fault, since its silence would then read as approval.
+3. Read a number with no reply as unjudged, and ask for it again by number.
+4. Take a `disagree` to the operator with its reason, since the change was their ask, and send a reworked change under a new number.
+5. Send the close again when the operator ends the session, if a change opened the judge after the last one.
+
+Tell the operator which changes are judged and which are not, by number, in every reply that hands over a change and again before the session ends. Report each change as unjudged when the judge session is gone or silent, and never as passed.
