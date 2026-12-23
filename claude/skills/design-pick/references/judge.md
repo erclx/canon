@@ -78,12 +78,18 @@ The judge never decides a product question, and nothing about it is held for the
 
 ## App findings
 
-A judge in app mode sends findings on the running app or prototype in place of picks. Each finding is the judge's report, never yet a finding of this run.
+A judge in app mode sends findings on the running app or prototype, beside the pick when the round also has frames. Name the page's live address in the round when it has one. Each finding is the judge's report, never yet a finding of this run.
 
 - Reproduce each finding on the live app before logging it, the way an operator ask is reproduced, and log it with source `judge`
 - Reply to the judge with what this session saw when a finding does not reproduce, and log nothing
 - Drop an unlogged finding the judge retracts, and reply to a retract of a logged one with the reproduction, since the log holds what this session saw
 - Send the judge each redeploy as it goes out, so it re-checks every open finding against the new build
+
+Before it drives, the judge asks what the page writes and who else is connected. Answer both, and make it a throwaway copy where the page writes or shares state.
+
+- Make the copy per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`, with its own data and a stand-in for each write that lands outside it, and send the judge its address
+- Copy the page's folder outside the repository instead when git does not track it, such as a board prototype, since a worktree leaves it out
+- Stop the copy's server and remove the copy once the judge has its close
 
 ## The batch review
 

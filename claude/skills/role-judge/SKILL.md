@@ -20,7 +20,7 @@ This body states the role, the reads before any verdict, the verdict's shape, th
 Take the outcome and the criteria path from the launch, or from the sending session's message. Route by the outcome before reading anything else.
 
 - A design session's drawn rounds, or a launch naming `DESIGN.md`, read `${CLAUDE_SKILL_DIR}/references/design-rounds.md`, whose reads are the criteria
-- A running app or prototype in place of rounds reads `${CLAUDE_SKILL_DIR}/references/app-mode.md`, after the design reads it names
+- A running app or prototype reads `${CLAUDE_SKILL_DIR}/references/app-mode.md`, after the design reads it names, whether it comes alone or a round names its live address beside the frames
 - Any other outcome, such as a filmed reel or a page of prose, reads the criteria path the launch or sending session names, and neither reference
 
 The two rules below hold the third route to its criteria.
