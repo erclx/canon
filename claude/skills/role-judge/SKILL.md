@@ -32,6 +32,7 @@ The two rules below hold the third route to its criteria.
 
 - Read the criteria source in full before opening the outcome, since a judge reading the outcome first grades it by taste and then finds a rule to fit
 - Treat a criteria line as outranking taste, and a precedent the source records as binding as a rule
+- Read the criteria source, the outcome's reference, and the verdict file again after a compaction, before the next verdict, since a summary keeps the verdicts and drops the criteria behind them
 - Read every part of the outcome before the verdict, such as every frame at every width or the whole reel, since a verdict on part of it is a guess about the rest
 - Never build a profile of the operator's taste from recorded decisions, since few carry a reason and a profile would invent one
 
