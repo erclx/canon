@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.159.0](https://github.com/erclx/canon/compare/v5.158.0...v5.159.0) (2026-12-23)
+
+
+### Features
+
+* **design-pick:** draw control states and confirm a reworded pick ([#3885](https://github.com/erclx/canon/issues/3885)) ([d5c7ec6](https://github.com/erclx/canon/commit/d5c7ec6dcfb0b71d0362622e3a421cb8960b752b))
+* **driver:** measure spacing, overlap, and cut controls at handoff ([#3883](https://github.com/erclx/canon/issues/3883)) ([f31ec9b](https://github.com/erclx/canon/commit/f31ec9b66b6e59edbce57acc6d1e73012432ace4))
+* **skills:** judge late changes and live pages on a safe copy ([#3884](https://github.com/erclx/canon/issues/3884)) ([bc63d96](https://github.com/erclx/canon/commit/bc63d96afd97f053256c32510262b1e7e4981cad))
+
 ## [5.158.0](https://github.com/erclx/canon/compare/v5.157.0...v5.158.0) (2026-12-23)
 
 
