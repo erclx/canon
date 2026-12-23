@@ -118,10 +118,7 @@ Put the choice to the operator through the structured question surface, since a 
 
 ### Taking the answer
 
-Take no pick on the operator's behalf when two arms are both defensible and the difference is taste. That call is theirs, and a silent one is the failure this skill exists to prevent.
-
-- Read the selection when the answer points at the board, such as "the selected one", which `references/board.md` maps to a pick, a revert, a correction, or no answer
-- Hold a pick while any of its frames scrolls sideways, measured before Step 6 as `${CLAUDE_SKILL_DIR}/references/widths.md` states, and carry it into Step 5 naming each width that failed
+Read `${CLAUDE_SKILL_DIR}/references/answering.md` before the question goes out, for whose call a pick is, how an answer is read, and what holds one.
 
 ## Step 5: loop on the pick
 
