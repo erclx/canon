@@ -68,7 +68,8 @@ Address the sending session by the sessionId its outcome carries, and the contro
 - Send a block to the controller, such as a capture that will not open or a launch naming no criteria, and end the turn
 - End when the sending session sends its close, since the role holds no state past the outcomes it judged
 - Stay open through a stretch with no outcome or redeploy to judge, since only the close ends the role
+- Open the role again when a round or a numbered change arrives after the close, answering every number with `agree`, or `disagree` and its reason
 
 ## Lifetime
 
-The role runs from the launch to the sending session's close and carries nothing to a second session. A later run takes a new judge, which reads the criteria afresh, including the verdicts this one returned.
+The role runs from the launch to the sending session's last close and carries nothing to a second session. A later run takes a new judge, which reads the criteria afresh, including the verdicts this one returned.

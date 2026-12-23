@@ -107,4 +107,16 @@ Then mute each answered round that has a later round below it on its page, renam
 
 ## The close
 
-Send the judge the close once the batch review is written and the run's own close is sent, since the judge stays open until it arrives. A run that ends on a block sends the judge the close too, so no judge waits on a session that has stopped.
+Send the judge the close once the operator ends the session and the run's own close is sent. An operator calling the design locked, or finishing the batch review, has not ended the session, since changes keep arriving after both. A run that ends on a block sends the judge the close too, so no judge waits on a session that has stopped.
+
+### A change after the lock
+
+A change made once the design is called locked goes to the judge like any round, whether or not the close already went out. A judge that has its close opens again on that message.
+
+1. Number each change, counting on from the last one sent, and send the list with where each shows, being its frames or a live address.
+2. Ask for `agree` or `disagree` on every number. Never ask the judge to write only on a fault, since its silence would then read as approval.
+3. Read a number with no reply as unjudged, and ask for it again by number.
+4. Take a `disagree` to the operator with its reason, since the change was their ask, and send a reworked change under a new number.
+5. Send the close again when the operator ends the session, if a change opened the judge after the last one.
+
+Tell the operator which changes are judged and which are not, by number, in every reply that hands over a change and again before the session ends. Report each change as unjudged when the judge session is gone or silent, and never as passed.
