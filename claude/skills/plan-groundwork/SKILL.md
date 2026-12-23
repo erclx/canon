@@ -14,9 +14,9 @@ Read `${CLAUDE_SKILL_DIR}/references/groundwork.md` before writing any file in t
 ## Guards
 
 - If the argument resolves to a task file, take it as the named task and its title as the topic, and record its path in the folder's `README.md` for close
-- Record a controller `sessionId` or an intake item the launch named in `README.md` the same way, since close reads its route from there after a compaction drops the launch
+- Record a controller `sessionId`, an intake item, or `Talk: yes` for a talk launch in `README.md` the same way, since close reads them there after a compaction drops the launch
 - If no topic is given, stop: `❌ No topic. Name what needs measuring.`
-- Do not pause for approval between steps. The write scope below is what makes that safe.
+- Do not pause for approval between steps, bar the one close question on a talk launch. The write scope below is what makes that safe.
 
 ### The qualifying test
 
@@ -137,7 +137,7 @@ The standard sets the open question format inside a topic file and in `00-scope.
 
 ## Close mode
 
-1. Write `06-decision.md`, stating the problem once, the goal, what to do, and what was dropped. Carry each adopted lean's "Overturned by" line into `## Revisit when`.
+1. Settle the question `close.md` opens on, then write `06-decision.md`, with the problem, goal, what to do, and what was dropped. Carry each adopted lean's "Overturned by" line into `## Revisit when`.
 2. Delete `99-next-session.md` when present, since `06-decision.md` alone closes the track and a pause note beside it is a stale second account.
 3. Update the file map in `README.md`, naming the board project when the track drew one. Keep that project, and confirm every capture the folder cites sits under `evidence/`, per `groundwork-board.md`.
 4. Record the conclusion, even when it is to do nothing, by the route `### Close routes` below picks.
@@ -151,7 +151,7 @@ Name `proposal-critique` in the close report when the decision is a one-way chan
 
 ### Close routes
 
-Read `${CLAUDE_SKILL_DIR}/references/close.md` on reaching Step 4. It holds the three routes Step 4 picks from the origin record in `README.md`, never from the launch string, and how Step 7 plans the conclusion by that route or names the handoff.
+Read `${CLAUDE_SKILL_DIR}/references/close.md` before Step 1. It holds the question a talk launch asks first, the three routes Step 4 picks from the origin record in `README.md`, and how Step 7 plans the conclusion or names the handoff.
 
 ## Check the folder
 
