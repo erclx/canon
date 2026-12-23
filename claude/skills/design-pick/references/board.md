@@ -78,6 +78,7 @@ A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the 
 | Several entries in `frames`                                      | Ask which one rather than taking the first               |
 | Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                |
 | A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick       |
+| A frame named `states-<k>-<px>`                                  | No answer, since the round's shared strip is no arm      |
 | `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand the address over and ask again |
 
 Every round of a question shares its page, so tell the rows apart by the arm.

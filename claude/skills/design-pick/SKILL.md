@@ -53,11 +53,11 @@ Every arm of a round sits as one group of frames on one board page, the groups s
 
 A pick on a drive finding or an intake item joins that finding's or item's page instead, each round a row on it, with the page and frame names `references/drawing.md` gives in place of items 3 and 4's.
 
-A frame renders at its own layout width on the board and in a capture alike, so a layout decision needs no device toolbar. Read `${CLAUDE_SKILL_DIR}/references/widths.md` before the first add, for the phone, tablet, and desktop widths the round draws, the 320 check, and the form a tablet frame takes.
+A frame renders at its own layout width on the board and in a capture alike, so a layout decision needs no device toolbar. Read `${CLAUDE_SKILL_DIR}/references/widths.md` before the first add, for the phone, tablet, and desktop widths the round draws, the operator's window, the 320 check, and the form a tablet frame takes.
 
 ### What every frame carries
 
-Each frame carries its own label and follows the board theme, so the set reads as one comparison.
+Each frame carries its own label and follows the board theme, so the set reads as one comparison. An arm that adds or changes a control also draws its states side by side, per `${CLAUDE_SKILL_DIR}/references/control-states.md`.
 
 - Label each arm inside its frame with its id, its cost, and its reference, since the composite capture draws no captions
 - Theme every arm off the `data-theme` attribute the board sets on each frame's root, so the theme toggle sets the whole set at once. A set spanning both themes cannot be compared.
@@ -114,20 +114,18 @@ Put the choice to the operator through the structured question surface, since a 
 - Emit the link ahead of the question call and again in the question's text, since some surfaces render the card alone
 - One option per arm, labeled by its id, with its cost as the description
 - Rank the recommendation first and mark it `(Recommended)`
+- With a judge on the run, wait for its verdict, or say in the question that none came
 - Author the real arms only. The surface appends its own free-text and reopen escapes, and a duplicate is rejected.
 
 ### Taking the answer
 
-Take no pick on the operator's behalf when two arms are both defensible and the difference is taste. That call is theirs, and a silent one is the failure this skill exists to prevent.
-
-- Read the selection when the answer points at the board, such as "the selected one", which `references/board.md` maps to a pick, a revert, a correction, or no answer
-- Hold a pick while any of its frames scrolls sideways, measured before Step 6 as `${CLAUDE_SKILL_DIR}/references/widths.md` states, and carry it into Step 5 naming each width that failed
+Read `${CLAUDE_SKILL_DIR}/references/answering.md` before the question goes out, for whose call a pick is, how a reworded answer is confirmed, and what holds a pick.
 
 ## Step 5: loop on the pick
 
 1. Add each iteration as the next row on the question's page, muting the rounds above it. An overwritten row cannot be reopened, and the losing round stops a correction re-proposing a rejected arm.
 2. Write fresh arms off the pick and return to Step 2 where the correction opens a new question. Revise the one arm's frame where it does not.
-3. Re-render, hand off again, and take the next answer.
+3. Re-render, hand off again, and take the next answer per `references/answering.md`.
 4. Repeat until the operator says it is right. A run stopping because the arms stopped differing has stopped early.
 5. Hold the real surface untouched across every iteration. Nothing outside the run's own board pages changes until the pick is final.
 

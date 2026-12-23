@@ -29,6 +29,14 @@ Every round puts real candidates in front of the operator at every width the sur
 
 Every frame is measured before handover for uneven spacing, overlapping or cut controls, and values off the design record. Each finding is fixed or reported with a reason, none holds the round, and a value the operator accepted is not raised again.
 
+### Controls and windows
+
+A round that adds or changes a control draws every state it can reach side by side before the pick. Two states that need a caption to tell apart hold the round, and each state left out is named.
+
+A layout round on an app the operator uses themself also draws each arm at their own window, asked for once per app and kept on the `Draw widths:` line. A public page is never asked about.
+
+### Rule rounds
+
 A rule round, whose answer many surfaces follow, also draws each arm at its smallest case, its largest case, and a short window, and the judge reads and names every case before it picks.
 
 ### The pick and the close
@@ -37,6 +45,8 @@ The pick lands only once it holds at every width, and the run leaves a record of
 
 - No pick folds into the surface while any of its frames scrolls sideways at the width it was drawn at or at 320, and the hold names that width
 - The pick comes through the structured question surface with the recommendation first and every option's cost, and the winner lands in one change
+- With a judge live, the question waits for its verdict or says it is missing, and a silent judge never holds it for good
+- A pick given in the operator's own words is restated in one sentence before a redraw, and a reopened question names the earlier arms that already meet the new wish
 - Rounds sit on `.canon/board/` and every one stays there after the close, with no copy made elsewhere
 
 ### Where a pick lives
