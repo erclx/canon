@@ -1,11 +1,21 @@
 ---
 title: Groundwork close routes
-description: The route close Step 4 takes to record a track's conclusion, read from the origin record, and how close Step 7 plans that conclusion in the closing session or names the handoff
+description: The question a talk launch asks before close Step 1, the route close Step 4 takes to record a track's conclusion, read from the origin record, and how close Step 7 plans that conclusion in the closing session or names the handoff
 ---
 
 # Groundwork close routes
 
-Applies to close mode Steps 4 and 7 of `plan-groundwork`. Read it on reaching Step 4, since Step 7 keys on the route Step 4 took.
+Applies to close mode of `plan-groundwork`, ahead of Step 1 and at Steps 4 and 7. Read it before Step 1, since a talk launch asks a question there and Step 7 keys on the route Step 4 took.
+
+## Ask before closing on a talk launch
+
+A talk launch is one whose own brief says it is a talk session. Each launch sets or removes the `Talk: yes` line under `## Origin` in `README.md` to match its brief, so an earlier session's line never holds a later close. The operator is still working in a talk launch, so a close the session decides alone gets reverted.
+
+- Ask the operator once whether the track is done, through the structured question surface, before writing `06-decision.md`
+- Skip the question when the operator already said so in the session, which includes asking for the close. A brief chaining the close or a plan after it does not count.
+- Until they say yes, keep working notes in a topic file at `02` through `05`, never in `06-decision.md`
+- After a no, go on with the track and wait for the operator to call it done, rather than asking again
+- Close without asking on any other launch, since nobody may be there to answer
 
 ## Close routes
 

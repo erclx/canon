@@ -57,6 +57,16 @@ A caller retries whenever it does not hear back, so a write that can be retried 
 - Fail loudly on a reused key carrying a different body. Returning the stored result there hides a caller bug as a success.
 - Keep a key for longer than the longest retry window any caller uses, or a late retry lands as a second write.
 
+## Keep a save from erasing newer work
+
+A save built on an old copy erases whatever landed after that copy was read, and neither side gets an error. A retry key does nothing here, since each write arrives once.
+
+- Name everything that can write the stored value first, counting a second window, another program, and a person's editor. When only one writer can ever exist, skip the version below.
+- Give every read a version, such as a counter or a hash of the content, and have the save carry the version it was built on.
+- Compare versions at the moment of writing, in one atomic step where the store offers one. When the stored version has moved, refuse in the error shape above or merge.
+- Merge only edits to separate parts. Two edits to the same line are refused or put to the person, since picking one silently is the loss this section prevents.
+- Write nothing when nothing changed, since an idle save can still replace newer work and moves the version under every other writer.
+
 Read `${CLAUDE_SKILL_DIR}/references/adopted.md` only when extending this guidance or arguing against a rule in it. It records which external sources were adopted, which declined, and why.
 
 ## Excuses and rebuttals
@@ -83,6 +93,7 @@ Changes to an existing surface carry their own signs.
 
 - An existing field is changing type or meaning under the same name.
 - A write that a client could retry carries no key, or checks for one with a read before the insert.
+- A save replaces a whole file or record without checking whether it moved since it was read, and something else can write it.
 - Output order follows whatever the underlying data returned, and nothing states whether it is sorted.
 
 ## Before handing over
@@ -100,6 +111,7 @@ Check the input and the contract the same way.
 
 - Input is checked once, at the boundary, and nowhere deeper.
 - Every write a caller could retry takes a key, claims it atomically, and refuses a reused key with a different body.
+- Every save to a value with more than one writer carries the version it read, and refuses or merges when the stored one moved.
 - The contract states what the surface returns and what it refuses.
 
 ## What this delegates
