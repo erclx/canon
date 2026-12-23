@@ -30,7 +30,7 @@ A capture shows uneven spacing to an eye already looking for it. These two comma
 
 ### Spacing and overlap
 
-Point `canon drive` at each frame's own address, `<url>/frames/<project>/<page>/<frame>.html`, at the width the frame was drawn at:
+Point `canon drive` at each frame's own address, `<url>/frames/<project>/<page>/<frame>.html`, with the run's `width` and `heights` set to the size the frame was drawn at. A taller window shows a control the drawn screen cuts.
 
 ```bash
 canon drive <frame-address> <run.json> --json
@@ -38,7 +38,7 @@ canon drive <frame-address> <run.json> --json
 
 ```json
 {
-  "viewport": { "width": 390, "heights": [900] },
+  "viewport": { "width": 390, "heights": [844] },
   "probes": ["layout"],
   "steps": [{ "name": "on arrival", "kind": "wait", "ms": 250 }]
 }
@@ -68,7 +68,7 @@ canon inventory run color --json --frames <frame.html...>
 
 The operator accepts a value by picking an arm whose question named it. Keep each one so no later round raises it again.
 
-- Append it to `accepted-values.md` in the project's capture folder, the parent of the folder each composite's `path` sits in, as one line carrying the subject, the value, and the page
+- Append it to `accepted-values.md` in the folder each composite's `path` sits in, which belongs to this project alone, as one line carrying the subject, the value, and the page
 - Hand the list to `canon:design-record` with the winning frames when the pick lands, and clear the lines it wrote into the record or the stylesheet
 
 ### A measure that did not run
