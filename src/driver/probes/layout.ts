@@ -2,11 +2,9 @@ import type { Page } from 'playwright-core'
 import type { Finding } from '@/driver/steps'
 
 /**
- * Reports uneven opposite padding, uneven gaps in a row, controls sitting on
- * each other, and a control cut at the bottom. `readLayout` returns geometry
- * alone and the judges below decide on it here, so no tolerance crosses into
- * the page. It reads the space the stylesheet sets rather than the space left
- * over, since a stretched card or a pushed item is free space nobody chose.
+ * Reports uneven padding, uneven row gaps, overlapping controls, and a control
+ * cut at the bottom. It reads the space a stylesheet sets, never what is left
+ * over, since a stretched card or a pushed item is space nobody chose.
  */
 
 /** The difference between two spaces a person starts to see. */
