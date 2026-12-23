@@ -41,7 +41,7 @@ The strip has to show on a still what a live control shows in use.
 Draw one strip where every arm carries the same new control, since a copy per arm shows nothing more. It belongs to no arm, so it takes a name and a place of its own.
 
 - Name it `states-<k>-<px>`, `<k>` being the round's number, and wrap it in a section named `states-<k>`
-- Place it at the first arm's x, 80px below the lowest bottom edge of the round's row
+- Place it at the first arm's x, below the round's arms, spaced as a later round is per `## Spacing from section boxes` in `sections.md`, so its box clears theirs
 - Read a selection on it as no answer, since it stands for no arm
 
 ## Telling them apart
