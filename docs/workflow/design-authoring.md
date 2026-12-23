@@ -20,10 +20,16 @@ A project declaring fewer classes under `[device-classes]` in `canon/config/app.
 - Before drafting, a round reuses the board's `references` page or runs `canon:design-gather` to fill one, with the sites you name or bare.
 - That page holds section shots at each width, a filmed scroll, and a few hovers, each frame naming its source. Each arm names the frame it draws on and takes structure alone.
 
+### One page per question
+
+Every question keeps one page. Each round is a row on it, every arm sits in a named section, and older rounds are dimmed so the newest is the bright one. The board shows this, and a captured image does not.
+
+### Taste, the close, and prototypes
+
 The round also asks for your taste at its start and keeps its work at its close, and an app pick can end in a prototype.
 
 - Before the first look round, `canon:design-pick` asks once for taste words and images. Pasted images join the references page.
-- The close keeps every round and the references page on the board and copies nothing out of it, so deleting a project deletes the rounds it held.
+- The close keeps every round, the losing ones included, and the references page on the board and copies nothing out of it, so deleting a project deletes the rounds it held.
 
 An app pick with several screens is offered a clickable prototype built to flows you confirm. It then owns behavior and copy, and each handover lists static frames it no longer matches.
 
@@ -37,9 +43,11 @@ A pick drafts on `.canon/board/` at the main root, in a project its origin decid
 | A drive finding or an intake item | That drive's project, with the decision written back |
 | A question in a groundwork track  | The track's `groundwork-<nn>` project                |
 
-A standalone pick draws what won on `00-next`, and a second pick on the same topic adds pages to the same project. Name a project in the ask to place a round elsewhere, and name sites in a `canon:design-gather` ask to replace the default list it captures.
+A standalone pick draws what won on `00-next`, and a second question on the same topic adds a page to the same project. A drive keeps `00-picks`, one page holding only what you picked, updated as each pick lands.
 
-Use `canon:app-drive` when there is a built app to try and `canon:design-pick` when there is something to sketch. Answer an intake item `sketch` to leave it for a pick, which fills the slot once you make it.
+- Name a project in the ask to place a round elsewhere, and name sites in a `canon:design-gather` ask to replace the default list it captures
+- Use `canon:app-drive` when there is a built app to try and `canon:design-pick` when there is something to sketch
+- Answer an intake item `sketch` to leave it for a pick, which fills the slot once you make it
 
 ## When a graphical tool fits
 

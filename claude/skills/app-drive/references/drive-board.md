@@ -1,6 +1,6 @@
 ---
 title: Drive board
-description: How app-drive draws on its own board project, from the start at the first visible finding through the whole page, the page order, the caption on each row, the frame lift with every earlier pick applied, the capture, the served copy, and the refusals that end the board
+description: How app-drive draws on its own board project, from the start at the first visible finding through the whole page, the picks page, the page order, the caption on each row, the frame lift with every earlier pick applied, the capture, the served copy, and the refusals that end the board
 ---
 
 # Drive board
@@ -42,9 +42,21 @@ A drive draws the shipped surface whole on `00-current` before the first finding
 
 Copy both pages' captures into the drive's `evidence/baseline/` as its whole-page comparison.
 
+## The picks page
+
+A topic page holds every option drawn, so a reader opening it has to work out what won. `00-picks` holds what won and nothing else, one row per decided finding. Add the page when the first pick lands, and update it in the turn any pick lands or changes.
+
+- Copy the picked arm's frames there at each width, device and all, with one set for each state the pick settled, named `<nn>-<state>-<px>`
+- Stack a finding's states as rows in its group, and start each finding's group at x 0 below the last, spaced per `sections.md` beside `drawing.md`
+- Wrap each finding's group in a section named `<nn>-<section>-<arm>` with the `picked` tone, `<arm>` reading `current` where the pick kept the surface as shipped
+- On a changed pick, rewrite that finding's frames in place and rename its section, and wrap the group again when it gained or lost a state
+- Leave out a finding nobody has decided and a pick held for a judge's batch review, since neither is settled yet
+
+Move the page behind `00-current` once added, and continue it on `00-picks-2` past the height limit `drawing.md` states.
+
 ## Drawing on the board
 
-The drive's project holds `00-current`, a page per topic, and `00-next`, as `drawing.md` states. A topic's section is the drive's `<surface>`, the name `evidence/<surface>/` takes. Read `frameboard list --root <board> --json` with no `--project`, which refuses before the project exists, and run `project add` when it lacks it.
+The drive's project holds `00-current`, `00-picks`, a page per topic, and `00-next`, as `drawing.md` states. A topic's section is the drive's `<surface>`, the name `evidence/<surface>/` takes. Read `frameboard list --root <board> --json` with no `--project`, which refuses before the project exists, and run `project add` when it lacks it.
 
 - Add each page and frame by the name, place, and height `drawing.md` gives, each row's caption first, and take theming and font from `design-pick`'s Step 2
 - Lift the copy's rendered markup per `${CLAUDE_SKILL_DIR}/../design-pick/references/live-arms.md`, since the board cannot reach a stylesheet inside the copy

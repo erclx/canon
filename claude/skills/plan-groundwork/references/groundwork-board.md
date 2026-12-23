@@ -12,7 +12,7 @@ Read before the first frame a groundwork track draws. Most tracks measure and ne
 Draw only when an open question is a judgment the operator settles by looking, such as a choice between visible options. A measurement never draws, since a frame of a number settles nothing a table does not.
 
 - Write the question in its topic file first, with its lean, and draw the options that lean weighs
-- A `design-pick` round started inside the track draws in this project too, on the question's `q<n>-<topic>` page and its `-2` and on, and stays there after its close
+- A `design-pick` round started inside the track draws in this project too, each round a row on the question's `q<n>-<topic>` page, and stays there after its close
 
 ## Where it draws
 
@@ -42,7 +42,8 @@ The track writes into the project its README names alone. It never writes a fram
 A project holds a `concept` page for the track's current lean, then one page per question it draws, named `q<n>-<topic>` after the question's number and its topic file's slug. This is a default rather than a rule.
 
 - A track drawing one question may draw on one page, named for that question
-- Take widths, layout, frame names, and heights from `drawing.md`, naming an option frame as a drive's option, `<topic>-<arm>-<px>`
+- Continue a question on `q<n>-<topic>-2` only past the height limit `drawing.md` states, never for a new round
+- Take widths, layout, sections, frame names, and heights from `drawing.md`, naming an option frame as a drive's option, `<topic>-<arm>-<px>`
 - Delete the empty page `project add` leaves once the first page holds a frame, as `drawing.md` states
 
 ## Asking

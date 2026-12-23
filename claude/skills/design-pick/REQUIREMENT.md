@@ -19,10 +19,10 @@ Nothing of a round lasts either. Renders land in scratch and each round overwrit
 
 ### The round
 
-Every round puts real candidates in front of the operator at every width the surface ships at.
+Every round puts real candidates in front of the operator at every width the surface ships at. Each group of frames sits in a named section from the moment it is drawn, with a judge or without one, and older rounds read muted.
 
 - Three to five arms, the shipping state among them, each carry an id, a label, and a cost, and vary only at a layer named from the `design-taste` catalog, invoked before the first arm
-- Each round is one Frameboard page, themed by the board toggle and captured once as a composite, with the link ahead of the first pick question
+- Each round is a row on its question's one Frameboard page, themed by the board toggle and captured once as a composite, with the link ahead of the first pick question
 - Every arm is drawn at the record's `Draw widths:` line, falling back to 390, 768, and 1280, for each device class `canon design classes` reports for the surface
 - References are gathered before drafting, and each arm names the kept reference it draws on and what it takes, or says none backs it
 - Every arm is rendered, passes the `design-taste` preflight, and is judged against a stated bar before handover, and a missing browser or a board that will not start is reported as a refusal

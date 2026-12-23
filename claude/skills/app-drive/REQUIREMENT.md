@@ -30,7 +30,7 @@ A project with a board gets its frames there, and a project with none draws as i
 - A drive draws in a board project of its own, and the operator holds the board's address before the first frame drawn, each page's address as it is drawn, and the address inside every pick question
 - `evidence/mocks/` stays the record a finding cites, wherever its frames were drawn
 - Every frame follows the drawing guide `design-pick` shares, so the operator never restates a width, a name, or a page order
-- The board starts at the first visible finding, while the copy still runs. The drive draws the shipped page before that finding, and the page with every pick applied once the picks settle.
+- The board starts at the first visible finding, while the copy still runs. The drive draws the shipped page before that finding, and the page with every pick applied once the picks settle. A picks page shows what won alone, current from the turn each pick lands.
 - A drive that drew no finding passes its check with no picture of the page
 
 ### On a repository with several apps

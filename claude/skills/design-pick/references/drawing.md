@@ -18,21 +18,28 @@ Draw every frame at the widths `widths.md` beside this file resolves, one per de
 
 A page is what the operator opens, so its name and its place in the order say what it holds.
 
-| Run               | Pages                                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, with `<slug>-2` and on                              |
-| A drive           | `00-current`, one `<nn>-<section>` page per topic and `<nn>-<section>-2` past the height limit, then `00-next` |
-| A track's pick    | The question's `q<n>-<topic>` page, then `q<n>-<topic>-2` and on                                               |
+| Run               | Pages                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, and `<slug>-2` past the height limit                  |
+| A drive           | `00-current`, `00-picks`, one `<nn>-<section>` page per topic and its `-2` past the height limit, then `00-next` |
+| A track's pick    | The question's `q<n>-<topic>` page, and `q<n>-<topic>-2` past the height limit                                   |
 
-Every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
+Every round of a question is a row on its one page, and every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
 
 A drive numbers and orders its pages by the findings they serve.
 
 - `<nn>` in a drive's page name is the number of the first finding the page serves, such as `01-craft`
 - A second finding on a section adds a row to its page rather than a page of its own
-- Run `frameboard page move <page> --index <n>` after each `page add`, so `00-current` and `00-next` lead and the topic pages follow by number
+- Run `frameboard page move <page> --index <n>` after each `page add`, so `00-current`, `00-picks`, and `00-next` lead and the topic pages follow by number
 
-`00-current` belongs to a drive's project alone, since a standalone pick has no shipped page to hold.
+`00-current` and `00-picks` belong to a drive's project alone, since a standalone pick has no shipped page to hold and its `00-next` already shows each winner.
+
+### Which page is current
+
+A question on more than one page is current on its highest suffix, so say which page that is in the turn that hands the link over.
+
+- Draw the next round of a question on that page, below its last row
+- Leave a `-2` page an earlier release drew for one round as it stands, never renamed or merged, and read its arms as earlier rounds
 
 ### The empty page a project starts with
 
@@ -43,7 +50,9 @@ A drive numbers and orders its pages by the findings they serve.
 
 ## A drive's whole page
 
-A drive draws its shipped surface whole on `00-current` and the page with every pick applied on `00-next`, one fitted frame per section at each width, as `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states.
+A drive draws its shipped surface whole on `00-current` and the page with every pick applied on `00-next`, one fitted frame per section at each width.
+
+It keeps `00-picks` beside them for what was picked alone, and a later `design-pick` round on one of its findings updates that page too. `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states all three.
 
 ## A standalone pick's next page
 
@@ -56,7 +65,7 @@ A standalone pick draws `00-next` once its pick settles, so the operator opens o
 
 ## Layout
 
-Down is page order and across is what is compared. Each design on a page is one group, being a pick round's arm, a drive's current set or option, or a reference site, and the groups sit side by side, left to right.
+Down is page order and across is what is compared. Each design on a page is one group, being a pick round's arm, a drive's current set or option, or a reference site, and the groups sit side by side, left to right. Wrap each in its named section as it is drawn, as `sections.md` beside this file states.
 
 Place every frame with `--width <px>`, `--x`, `--y`, and `--device on` on its add, the width being its column's and the device being the phone, tablet, or laptop that width names. A frame added without them hugs its content and lands past the rest. Add `--scroll` beside `--device on`, and skip both without a device, per `## Heights`.
 
@@ -72,7 +81,7 @@ A group runs its widths as columns and its sections as rows, so one row reads as
 
 The desktop to tablet gap is the laptop body's reach, `20 + round((width + 40) * 0.06)` past the desktop frame, plus 44px for the tablet body, and never under 160px. That is 143px at 1280, which the floor raises to 160, and 182px at 1920. The phone gap stays 80px, since tablet to phone needs 64px.
 
-A page set on `00-current` or `00-next` is one group at x 0, in a drive and a standalone pick alike.
+A drive's page set on `00-current` or `00-next` is one group at x 0. A standalone pick's `00-next` holds one group per question, each at x 0 below the last.
 
 ### A row that outgrows the page
 
@@ -88,7 +97,14 @@ A composite capture accepts 16,384px on both axes, so a row of groups wraps befo
 A round draws each arm as one group, in arm order from the left, so the operator reads across for the comparison and down for the page.
 
 - Start every arm's group at the same y, so a section reads across all the arms on one line
-- Give a later round its own page, as `## Pages` states, rather than a row on this one
+- Put a later round in a row of its own below the last, at the x the first round starts from, spaced per `## Spacing from section boxes` in `sections.md`
+- Count arm ids on from the last round's highest, so a second round after arms `0` to `4` opens at `5`, and draw arm `0` once per page
+- Start the next round on `<page>-2` when it would push the page past 16,000px tall, opening it on arm `0` again so its capture stands alone
+
+A composite shoots every visible frame, so on any page holding earlier rounds hide them before the capture and bring them back after it.
+
+- Run `frameboard frame hide <page>/<frame>` on each frame of the earlier rounds, and leave the shipped state visible
+- Run the same command with `--off` on each once the capture lands, and before the link goes out
 
 ### A drive's topic page
 
@@ -96,7 +112,7 @@ A topic page opens with the section as shipped and puts each round of options to
 
 - Put the section's current set as the first group, 400px past the caption's right edge
 - Put each arm of a round in a group of its own to the right of the current set, in arm order
-- Start each later round at the first round's first arm x, its section top 80px below the lowest section box of the round before, per `### Spacing from section boxes`
+- Start each later round at the first round's first arm x, its section top 80px below the lowest section box of the round before, per `## Spacing from section boxes` in `sections.md`
 - Keep the current group where it is while the rounds stack down beside it
 - Start the next round on `<page>-2` when it would push the page past 16,000px tall, opening that page on its caption and the current set, so its capture stands alone
 
@@ -106,28 +122,26 @@ Every round's row opens on a caption, so the operator reads what the round asks 
 - State in it the topic, how it is today, what the fix changes for the persona, and the question the round asks
 - Count the caption and the current set in the row's width for the wrap above, since the row is measured from x 0 and not from its first arm
 
-### Spacing from section boxes
-
-The sections `judge.md` beside this file labels reach past their frames, 200px above and 40px below on Frameboard 0.69.0. A round spaced from frames alone puts its own section top inside the box above. Read the page's `sections` from `frameboard list --json`, each carrying a `box` and the `frames` it wraps.
-
-- Take the lowest edge of the round before as the lowest of its section box bottoms and its frame bottoms, so an unlabeled group still counts
-- Take the top padding as the lowest `y` among a section's wrapped frames minus its box `y`, read off the page, since Frameboard does not document it
-- Start the next round's frames at that lowest edge plus 80px plus the top padding, so its own section top lands 80px below the box above
-- Reserve the 200px above on a page holding no section yet when `section --help` lists `add`, since the next round is labeled once drawn
-- Keep the 80px gap below the lowest frame on a Frameboard without the `section` verb, where the padding reads zero
-
 ## Names
 
 A frame's name carries its width in pixels, so a reader finds the phone frame by name on the board and in a capture alike.
 
+| Frame                     | Name                   |
+| ------------------------- | ---------------------- |
+| A pick round's arm        | `arm-<id>-<px>`        |
+| A rule round's case frame | `arm-<id>-<case>-<px>` |
+| A pick's winner           | `<slug>-next-<px>`     |
+
+### Drive and intake names
+
+A drive and an intake pass name theirs after the page section or item each serves.
+
 | Frame                     | Name                     |
 | ------------------------- | ------------------------ |
-| A pick round's arm        | `arm-<id>-<px>`          |
-| A rule round's case frame | `arm-<id>-<case>-<px>`   |
-| A pick's winner           | `<slug>-next-<px>`       |
 | A drive's shipped section | `<section>-current-<px>` |
 | A drive's section, picked | `<section>-next-<px>`    |
 | A drive's option          | `<section>-<arm>-<px>`   |
+| A drive's settled pick    | `<nn>-<state>-<px>`      |
 | A drive's round caption   | `<section>-caption-<nn>` |
 | An intake item's option   | `<topic>-<arm>-<px>`     |
 | An intake item's caption  | `<topic>-caption-<nn>`   |
@@ -136,6 +150,7 @@ The parts of a drive's names come from the drive itself.
 
 - `<section>` is the kebab name of the page section, the same one the drive's `evidence/<section>/` and `evidence/mocks/<section>/` take
 - `<arm>` is a short kebab name for what the option does, such as `pill-row`, unique on its page across every round, and never `caption`, which a caption frame takes
+- `<nn>` on a settled pick is its finding's number, and `<state>` is the state the frame shows, such as `default`, `open`, or `empty`
 - `<nn>` on a caption is the number of the finding or item its round asks, with `-<k>` added from the second round on one finding, so every caption on a page keeps a name of its own
 - Write the label drawn inside a frame from the frame's name when the frame is written, and rewrite it in the same step as any `frame rename`, since the label is content the rename leaves alone
 

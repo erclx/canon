@@ -26,6 +26,7 @@ A drive draws every visible finding inside its own project while its copy runs, 
 - With neither filled, name the project the `board-project` of the `[drive]` table gives a drive, or `drive-<nn>` for a pass, and file it under `board-folder`
 - Draw on the finding's topic page, or the item's, as `${CLAUDE_SKILL_DIR}/../design-pick/references/drawing.md` lays one out, the section as shipped first and one group per arm
 - Add the section to `00-current` as shipped when that page lacks it, and write it to `00-next` as picked at every pick
+- Update `00-picks` at every pick too, as `## The picks page` in `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states, only where the intake folder holds a drive log
 
 ## What the pick writes back
 
