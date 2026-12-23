@@ -49,7 +49,7 @@ Every arm of a round sits as one group of frames on one board page, the groups s
 2. Resolve `<project>` per `references/project-name.md`. Run `frameboard list --root <board> --json` with no `--project`, and `frameboard project add <project> --root <board> --json` if absent.
 3. Add the round's page with `frameboard page add <page>` and record its `ref` on the run's list of pages. A `name-taken` refusal means the name is somebody else's, so take the next free suffix.
 4. Add each arm at each round width as `frameboard frame add <page>/arm-<id>-<px> --device on --scroll`, laid out per `${CLAUDE_SKILL_DIR}/references/drawing.md`. Step 4's selection reads the names.
-5. Write each frame's whole document to the `path` the add verb reported. From a linked worktree, take the heredoc route `session-worktree` gives for a main-root write.
+5. Write each frame's whole document to the `path` the add verb reported, by `session-worktree`'s heredoc route from a linked worktree, then wrap each arm in its section per `references/sections.md`.
 
 A pick on a drive finding or an intake item joins that finding's or item's page instead, each round a row on it, with the page and frame names `references/drawing.md` gives in place of items 3 and 4's.
 

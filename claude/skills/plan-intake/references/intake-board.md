@@ -50,15 +50,15 @@ Read `drawing.md` beside `board.md` before the first frame, for the widths, layo
 
 ### Labeling an item's page
 
-Label each drawn item's page with the board's sections, by `### Label each round` in `judge.md` beside `board.md`. Those rules key every label on a judge's reply, and a pass with no judge has a current state and a suggestion and no pick.
+Wrap each group of a drawn item's page in its section by `sections.md` beside `board.md`. A pass with no judge has a current state and a suggestion and no pick, so the names below carry the suggestion.
 
 - Wrap the current state in a section named `current` with the `current` tone, or `suggested-current` where the suggestion is to keep it
-- Wrap the suggested arm in a section named `suggested-<arm>` with no tone, the form those rules give a lean
+- Wrap the suggested arm in a section named `suggested-<arm>` with no tone
 - Never set the `picked` tone in the pass itself, since a pick is the operator's or a judge's and a session's own suggestion is neither
 - Label the fix as shipped beside the fix applied the same way, the shipped state as `current` and the applied fix as the suggestion
-- Let those rules take over from a judge's first reply when one joins the pass mid-run
+- Follow `### Label each round` in `judge.md` beside `board.md` from a judge's first reply when one joins the pass mid-run
 
-A Frameboard with no `section` verb draws unlabeled and says so once, as `### Without the verb` there states.
+A Frameboard with no `section` verb draws unlabeled and says so once, as `## Without the verb` in `sections.md` states.
 
 ## The server after the pass
 
