@@ -87,7 +87,7 @@ A judge in app mode sends findings on the running app or prototype in place of p
 
 ## The batch review
 
-End the run on one review of every held pick, ahead of the close. Each held round's page already carries the labels `### Label each round` drew, so read them there rather than labeling again, and touch a tone only where `### Ask by outcome` moves one.
+End the run on one review of every held pick, ahead of the close. Each held round's page already carries the labels `### Label each round` drew, so read them there rather than labeling again, and change one only where `### Ask by outcome` says to.
 
 ### Ask by outcome
 
@@ -102,6 +102,8 @@ The question names what ships, round by round, rather than a list to accept.
 7. Fill the `Operator` column of the judge's verdict table with `agreed` or the arm the operator named.
 
 On an overruled round, move the `picked` tone so the page shows the decision. Clear it with `frameboard section tone <page> <section> none`, or `current` where the judge picked the current set, then set `picked` on the section holding the operator's arm.
+
+Then mute each answered round that has a later round below it on its page, renaming its winner to end on `-picked` first, as `## Tones` in `sections.md` states. The hold kept it bright past the draw that would have muted it.
 
 ## The close
 

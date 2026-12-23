@@ -18,7 +18,8 @@ frameboard section add <page> --name <name> --around <frames...>
 - Pass every frame of the group in `--around`, being each width, each stacked shot, and a rule round's case frames
 - Wrap once the frames are written and any fit has run, since no verb moves or resizes a box once added
 - Where a later frame lands outside its group's box, run `frameboard section delete`, which leaves the frames, and wrap the group again under the same name and tone
-- Leave a caption frame out, since it belongs to its row and not to a group
+- Leave a round's caption frame out, since it belongs to its row and not to a group
+- Pass a reference site's notes and films with its shots, and start the next site 400px past the last film, so no box reaches the site beside it
 
 ## Names
 
@@ -33,6 +34,7 @@ A section's name is unique on its page, so it is built from the name the group's
 | The whole page on a drive's `00-next`      | `next`                 |
 | A question's row on a standalone `00-next` | `<slug>`               |
 | A decided finding on a drive's `00-picks`  | `<nn>-<section>-<arm>` |
+| A site on the `references` page            | `<site>`               |
 
 Frameboard takes letters, digits, dots, dashes, and underscores, opening with a letter or digit, at most 64 characters, and refuses any other as `invalid-name`. Shorten a stem that would run past 64 once a `lean-` lead or a `-picked` ending joins it.
 
@@ -54,7 +56,7 @@ A few cases bend those moments.
 - Rename the section that won to end on `-picked` before muting it, since a section holds one tone and the mute drops the mark
 - Never mute the shipped state, since each later round is still judged against it. Return it to the name `current` or `arm-0` and the `current` tone before the next round.
 - Give a `00-picks` section the `picked` tone as it is drawn, since that page holds nothing undecided
-- Leave a round held for a judge's batch review unmuted until the operator has answered it, since its pick is still open
+- Leave a round held for a judge's batch review unmuted until the operator has answered it, since its pick is still open. Rename its winner and mute it on that answer when a later round sits below it.
 - Name the earlier arm back to the operator before changing a tone or redrawing anything on a revert
 
 A composite capture draws neither a section nor a tone, so only the live board shows them.
