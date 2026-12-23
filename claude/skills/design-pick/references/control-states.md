@@ -29,13 +29,20 @@ Put the states side by side in one frame per arm, so the operator compares them 
 
 - Draw it at the widest width the round draws, and at another only where the states look different there
 - Name it `arm-<id>-states-<px>`, with no device, fitted per `drawing.md` beside this file, and give each changed control a row of its own
-- Stack it 80px below the last frame in the arm's widest column, and pass it in the arm's section
+- Start it at the arm's widest column, 80px below the lowest bottom edge of the arm's group, and pass it in the arm's section
 
 The strip has to show on a still what a live control shows in use.
 
 - Caption each state outside the control, and write the pointer's look into the markup, since a still cannot hover
 - Draw the strip for arm `0` too where the control ships already
-- Draw one strip for the round where every arm carries the same new control
+
+### One strip for the round
+
+Draw one strip where every arm carries the same new control, since a copy per arm shows nothing more. It belongs to no arm, so it takes a name and a place of its own.
+
+- Name it `states-<k>-<px>`, `<k>` being the round's number, and wrap it in a section named `states-<k>`
+- Place it at the first arm's x, 80px below the lowest bottom edge of the round's row
+- Read a selection on it as no answer, since it stands for no arm
 
 ## Telling them apart
 
