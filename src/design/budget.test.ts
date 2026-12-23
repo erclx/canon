@@ -64,6 +64,17 @@ describe('measureDesignProse', () => {
     expect(measureDesignProse(source)).toEqual([])
   })
 
+  it('counts no Draw widths line carrying an operator window as a rule', () => {
+    const source = record({
+      Layout: [
+        rules(DESIGN_BUDGET.rules),
+        '- Draw widths: 390, 768, 1280, operator window 1600x1200',
+      ].join('\n'),
+    })
+
+    expect(measureDesignProse(source)).toEqual([])
+  })
+
   it('still counts a Draw widths line outside Layout as a rule', () => {
     const source = record({
       Shapes: [rules(DESIGN_BUDGET.rules), '- Draw widths: 1280'].join('\n'),

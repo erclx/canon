@@ -1,6 +1,6 @@
 ---
 title: Round widths
-description: The widths a design-pick round draws every arm at, read from the design record's Layout section with a fallback set, the sideways-scroll check that holds a pick before it folds into the surface, and how to read any measurement of a frame
+description: The widths a design-pick round draws every arm at, read from the design record's Layout section with a fallback set, the operator's own window on a layout round, the sideways-scroll check that holds a pick before it folds into the surface, and how to read any measurement of a frame
 ---
 
 # Round widths
@@ -28,7 +28,7 @@ The fallback is the set the screenshot harness every target syncs commits as evi
 
 A `--widths` linked width draws no device, so each class takes its own frame, added with its own `--device on`. See `${CLAUDE_SKILL_DIR}/references/drawing.md` for the add.
 
-One width per class keeps the round's width frames at most three times its arms, and a rule round adds three case frames per arm, per `rule-rounds.md` beside this file. A width between two classes rarely changes a pick, and drawing it grows the board and the composite for no new answer.
+One width per class keeps the round's width frames at most three times its arms. A rule round adds three case frames per arm, per `rule-rounds.md` beside this file, and a layout round adds one window frame. A width between two classes rarely changes a pick, and drawing it grows the board and the composite for no new answer.
 
 ### Where the fallback comes from
 
@@ -41,6 +41,33 @@ Each width is the narrow end of its class in a ranked usage table, since a frame
 ### The 320 check
 
 A round draws no 320 frame, and every pick is still measured at 320 for sideways scroll, as the hold below states. 320 is the reflow floor, so a phone frame drawn at 390 that scrolls at 320 fails. A surface whose classes leave phone out skips the 320 measure, since it draws no phone frame.
+
+## The operator's window
+
+A layout judged at 1280 can fall apart in the larger window the operator works in. On a round at layout or space, for an app the operator uses themself, draw one more frame per arm at that window.
+
+- Read it from the `operator window <w>x<h>` tail, which sits last on the `Draw widths:` line so the three widths keep their place
+- Ask the operator for the size, once per app, where the line carries no tail for it. Ask directly even with a judge on the run, since only the operator knows it.
+- Never ask about a surface the operator does not use, such as a public page, since it has no single window
+- Ask nothing where nobody can answer, such as an auto-run round. Draw the class widths alone and say the window was skipped.
+
+### Keeping the size
+
+Write the tail through `canon:design-record` at the close, in the change that lands the pick, so the next run never asks. Carry it in the handoff to the controller under `role-planner`, which lands no record.
+
+Name the app after its size where the project has more than one, as `operator window 1600x1200 board, 1280x800 admin`, and ask only for the app the line leaves out.
+
+### Drawing the window frame
+
+Add the frame as `arm-<id>-window-<w>` with `--device on --scroll --width <w> --height <h>`, 80px below the last frame in the arm's desktop column, inside the arm's section.
+
+- Start the next group 400px past the window frame's right edge where it runs wider than the group's last column
+- Skip the frame where a class frame already draws that width and height
+- Measure it for sideways scroll with the arm's other frames before the close
+
+### A size the operator rarely uses
+
+Say in the question when a round is about a size far from the operator's window, such as a narrow bar on an app they run wide. They can then skip a round they would never see.
 
 ## Drawing the tablet frame
 
