@@ -59,7 +59,7 @@ Name the app after its size where the project has more than one, as `operator wi
 
 ### Drawing the window frame
 
-Add the frame as `arm-<id>-window-<w>` with `--device on --scroll --width <w> --height <h>`, 80px below the last frame in the arm's desktop column, inside the arm's section.
+Add the frame as `arm-<id>-window-<w>` with `--device on --scroll --width <w> --height <h>`, at the arm's desktop x and inside the arm's section. Start it 80px below the lowest bottom edge of the arm's whole group, since a wide window reaches under the tablet column.
 
 - Start the next group 400px past the window frame's right edge where it runs wider than the group's last column
 - Skip the frame where a class frame already draws that width and height
