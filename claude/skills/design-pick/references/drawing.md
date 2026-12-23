@@ -18,11 +18,11 @@ Draw every frame at the widths `widths.md` beside this file resolves, one per de
 
 A page is what the operator opens, so its name and its place in the order say what it holds.
 
-| Run               | Pages                                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, and `<slug>-2` past the height limit                |
-| A drive           | `00-current`, one `<nn>-<section>` page per topic and `<nn>-<section>-2` past the height limit, then `00-next` |
-| A track's pick    | The question's `q<n>-<topic>` page, and `q<n>-<topic>-2` past the height limit                                 |
+| Run               | Pages                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, and `<slug>-2` past the height limit                  |
+| A drive           | `00-current`, `00-picks`, one `<nn>-<section>` page per topic and its `-2` past the height limit, then `00-next` |
+| A track's pick    | The question's `q<n>-<topic>` page, and `q<n>-<topic>-2` past the height limit                                   |
 
 Every round of a question is a row on its one page, and every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
 
@@ -30,9 +30,9 @@ A drive numbers and orders its pages by the findings they serve.
 
 - `<nn>` in a drive's page name is the number of the first finding the page serves, such as `01-craft`
 - A second finding on a section adds a row to its page rather than a page of its own
-- Run `frameboard page move <page> --index <n>` after each `page add`, so `00-current` and `00-next` lead and the topic pages follow by number
+- Run `frameboard page move <page> --index <n>` after each `page add`, so `00-current`, `00-picks`, and `00-next` lead and the topic pages follow by number
 
-`00-current` belongs to a drive's project alone, since a standalone pick has no shipped page to hold.
+`00-current` and `00-picks` belong to a drive's project alone, since a standalone pick has no shipped page to hold and its `00-next` already shows each winner.
 
 ### Which page is current
 
@@ -50,7 +50,9 @@ A question on more than one page is current on its highest suffix, so say which 
 
 ## A drive's whole page
 
-A drive draws its shipped surface whole on `00-current` and the page with every pick applied on `00-next`, one fitted frame per section at each width, as `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states.
+A drive draws its shipped surface whole on `00-current` and the page with every pick applied on `00-next`, one fitted frame per section at each width.
+
+It keeps `00-picks` beside them for what was picked alone, and a later `design-pick` round on one of its findings updates that page too. `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states all three.
 
 ## A standalone pick's next page
 
@@ -79,7 +81,7 @@ A group runs its widths as columns and its sections as rows, so one row reads as
 
 The desktop to tablet gap is the laptop body's reach, `20 + round((width + 40) * 0.06)` past the desktop frame, plus 44px for the tablet body, and never under 160px. That is 143px at 1280, which the floor raises to 160, and 182px at 1920. The phone gap stays 80px, since tablet to phone needs 64px.
 
-A page set on `00-current` or `00-next` is one group at x 0, in a drive and a standalone pick alike.
+A drive's page set on `00-current` or `00-next` is one group at x 0. A standalone pick's `00-next` holds one group per question, each at x 0 below the last.
 
 ### A row that outgrows the page
 
@@ -124,14 +126,22 @@ Every round's row opens on a caption, so the operator reads what the round asks 
 
 A frame's name carries its width in pixels, so a reader finds the phone frame by name on the board and in a capture alike.
 
+| Frame                     | Name                   |
+| ------------------------- | ---------------------- |
+| A pick round's arm        | `arm-<id>-<px>`        |
+| A rule round's case frame | `arm-<id>-<case>-<px>` |
+| A pick's winner           | `<slug>-next-<px>`     |
+
+### Drive and intake names
+
+A drive and an intake pass name theirs after the page section or item each serves.
+
 | Frame                     | Name                     |
 | ------------------------- | ------------------------ |
-| A pick round's arm        | `arm-<id>-<px>`          |
-| A rule round's case frame | `arm-<id>-<case>-<px>`   |
-| A pick's winner           | `<slug>-next-<px>`       |
 | A drive's shipped section | `<section>-current-<px>` |
 | A drive's section, picked | `<section>-next-<px>`    |
 | A drive's option          | `<section>-<arm>-<px>`   |
+| A drive's settled pick    | `<nn>-<state>-<px>`      |
 | A drive's round caption   | `<section>-caption-<nn>` |
 | An intake item's option   | `<topic>-<arm>-<px>`     |
 | An intake item's caption  | `<topic>-caption-<nn>`   |
@@ -140,6 +150,7 @@ The parts of a drive's names come from the drive itself.
 
 - `<section>` is the kebab name of the page section, the same one the drive's `evidence/<section>/` and `evidence/mocks/<section>/` take
 - `<arm>` is a short kebab name for what the option does, such as `pill-row`, unique on its page across every round, and never `caption`, which a caption frame takes
+- `<nn>` on a settled pick is its finding's number, and `<state>` is the state the frame shows, such as `default`, `open`, or `empty`
 - `<nn>` on a caption is the number of the finding or item its round asks, with `-<k>` added from the second round on one finding, so every caption on a page keeps a name of its own
 - Write the label drawn inside a frame from the frame's name when the frame is written, and rewrite it in the same step as any `frame rename`, since the label is content the rename leaves alone
 
