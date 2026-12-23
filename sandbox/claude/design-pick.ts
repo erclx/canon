@@ -67,7 +67,10 @@ export default scenario({
         '         the arm applied to the callout in index.html, the rest of that page untouched,',
       )
       ctx.log.info(
-        '         every round page still in .canon/board/pick-01-callout/ with each arm at each round',
+        '         the question on one page in .canon/board/pick-01-callout/, each round a row of named',
+      )
+      ctx.log.info(
+        '         sections with the older ones muted, every arm still there at each round',
       )
       ctx.log.info(
         '         width, the references page beside them, the winner on 00-next, and no copy of any of',
