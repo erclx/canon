@@ -27,6 +27,8 @@ Every round puts real candidates in front of the operator at every width the sur
 - References are gathered before drafting, and each arm names the kept reference it draws on and what it takes, or says none backs it
 - Every arm is rendered, passes the `design-taste` preflight, and is judged against a stated bar before handover, and a missing browser or a board that will not start is reported as a refusal
 
+Every frame is measured before handover for uneven spacing, overlapping or cut controls, and values off the design record. Each finding is fixed or reported with a reason, none holds the round, and a value the operator accepted is not raised again.
+
 A rule round, whose answer many surfaces follow, also draws each arm at its smallest case, its largest case, and a short window, and the judge reads and names every case before it picks.
 
 ### The pick and the close
