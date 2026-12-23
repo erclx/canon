@@ -19,6 +19,8 @@ Each project invents its own grouping, and its index restates the file tree rath
 - The run looks at each landed picture in both themes before reporting it landed
 - A picked value lands in the stylesheet and its intent in the design document under the design document standard, and a generated record changes through its module alone
 
+An operator's window handed over with a pick lands on the record's `Draw widths:` line, a layout pick's included.
+
 ## Must not
 
 - Write, copy, or delete a reference file by hand, or capture frames in place of a missing sync

@@ -73,13 +73,23 @@ Retire a reference in the change that removes its surface from the app.
 
 ## Step 6: carry a pick into the design document
 
-A pick that settles color, type, spacing, radius, or an interaction changes the design document as well as the folder. Skip this step when the pick changed layout or structure alone, since the reference carries that.
+A pick that settles color, type, spacing, radius, or an interaction changes the design document as well as the folder. Skip this step when the pick changed layout or structure alone, since the reference carries that, and write only the operator's window where the pick hands one over.
 
 - Carry each value into the stylesheet the document's lead names, and its intent into the document's sections under `design.md`
 - A project with no stylesheet yet writes one of its own for the values, and the lead names its path
 - A values record names in its lead the module it renders from and the command that renders it. Edit that module and run that command, never the document.
 - A pick settling an interaction, such as a drag range or what a tap opens, writes one row to `## Behavior` under `design.md`, naming the surface's group
 - A pick taken on the live prototype writes its row too, since no frame carries the interaction
+
+### The operator's window
+
+`design-pick` asks for the window once per app and hands it over with the pick, a layout pick included. Write it as the `operator window` tail on the `Draw widths:` line in `## Layout`, under `design.md`.
+
+- Add the line where the record has none, naming the fallbacks first, as `Draw widths: 390, 768, 1280, operator window <w>x<h>`
+- Add `## Layout` for it where the record has no such section
+- Keep each other app's size already on the line
+
+### Board paths
 
 Never cite a board frame path from the document or the index. The board folder is gitignored, so the citation resolves on one machine alone.
 
