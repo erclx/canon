@@ -57,7 +57,7 @@ A frame renders at its own layout width on the board and in a capture alike, so 
 
 ### What every frame carries
 
-Each frame carries its own label and follows the board theme, so the set reads as one comparison.
+Each frame carries its own label and follows the board theme, so the set reads as one comparison. An arm that adds or changes a control also draws its states side by side, per `${CLAUDE_SKILL_DIR}/references/control-states.md`.
 
 - Label each arm inside its frame with its id, its cost, and its reference, since the composite capture draws no captions
 - Theme every arm off the `data-theme` attribute the board sets on each frame's root, so the theme toggle sets the whole set at once. A set spanning both themes cannot be compared.
