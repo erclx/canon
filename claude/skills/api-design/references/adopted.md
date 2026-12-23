@@ -45,6 +45,17 @@ A stored key honored on retry, an atomic claim under a unique constraint, a reus
 
 The same source's skill anatomy supplies the excuses, red flags, and closing checklist, adopted toolkit-wide through `${CLAUDE_SKILL_DIR}/../write-skill/references/skill-practice.md`. Each excuse row here rebuts a reason a session gives when about to break a caller, such as "nobody depends on that field".
 
+## Adopted from published specifications
+
+### A save over newer work
+
+RFC 9110 calls this the lost update problem and makes a write conditional on the version its sender read. Fowler's Optimistic Offline Lock runs the same check outside any one protocol, and AIP-154 has the server hand out the version. Adopted in plain words, since a file on disk loses work the same way an endpoint does.
+
+- The protocol's header names and status codes stay in the ledger, for the reason under `### Protocol-specific guidance`
+- The merge limit comes from Git, which stops when both sides changed the same area, and the skipped write from PostgreSQL's advice on redundant updates
+- Naming every writer first keeps a value with one writer from carrying a version for nothing
+- Holding a lock while someone edits was left out, since it blocks every other writer and an outside editor never takes it
+
 ## Declined
 
 Each item below was read and left out, with the reason it changes nothing a session does here.
