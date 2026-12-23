@@ -20,11 +20,11 @@ A page is what the operator opens, so its name and its place in the order say wh
 
 | Run               | Pages                                                                                                          |
 | ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, with `<slug>-2` and on                              |
+| A standalone pick | `00-next` once a pick settles, then `<slug>` per question, and `<slug>-2` past the height limit                |
 | A drive           | `00-current`, one `<nn>-<section>` page per topic and `<nn>-<section>-2` past the height limit, then `00-next` |
-| A track's pick    | The question's `q<n>-<topic>` page, then `q<n>-<topic>-2` and on                                               |
+| A track's pick    | The question's `q<n>-<topic>` page, and `q<n>-<topic>-2` past the height limit                                 |
 
-Every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
+Every round of a question is a row on its one page, and every page stays on the board after the run closes, so a losing round is still there to reopen. A pick on a drive finding joins that drive's topic page, and one on an intake item joins the item's `<cluster nn>-<item n>-<topic>` page, as `from-finding.md` beside this file states.
 
 A drive numbers and orders its pages by the findings they serve.
 
@@ -33,6 +33,13 @@ A drive numbers and orders its pages by the findings they serve.
 - Run `frameboard page move <page> --index <n>` after each `page add`, so `00-current` and `00-next` lead and the topic pages follow by number
 
 `00-current` belongs to a drive's project alone, since a standalone pick has no shipped page to hold.
+
+### Which page is current
+
+A question on more than one page is current on its highest suffix, so say which page that is in the turn that hands the link over.
+
+- Draw the next round of a question on that page, below its last row
+- Leave a `-2` page an earlier release drew for one round as it stands, never renamed or merged, and read its arms as earlier rounds
 
 ### The empty page a project starts with
 
@@ -88,7 +95,14 @@ A composite capture accepts 16,384px on both axes, so a row of groups wraps befo
 A round draws each arm as one group, in arm order from the left, so the operator reads across for the comparison and down for the page.
 
 - Start every arm's group at the same y, so a section reads across all the arms on one line
-- Give a later round its own page, as `## Pages` states, rather than a row on this one
+- Put a later round in a row of its own below the last, at the x the first round starts from, spaced per `## Spacing from section boxes` in `sections.md`
+- Count arm ids on from the last round's highest, so a second round after arms `0` to `4` opens at `5`, and draw arm `0` once per page
+- Start the next round on `<page>-2` when it would push the page past 16,000px tall, opening it on arm `0` again so its capture stands alone
+
+A composite shoots every visible frame, so on any page holding earlier rounds hide them before the capture and bring them back after it.
+
+- Run `frameboard frame hide <page>/<frame>` on each frame of the earlier rounds, and leave the shipped state visible
+- Run the same command with `--off` on each once the capture lands, and before the link goes out
 
 ### A drive's topic page
 

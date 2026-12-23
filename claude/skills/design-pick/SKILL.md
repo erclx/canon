@@ -25,7 +25,7 @@ Read `${CLAUDE_SKILL_DIR}/references/from-finding.md` first when the ask names a
 
 1. State the decision in one sentence, naming what changes between arms and what stays fixed. A rule decision reads `references/rule-rounds.md` first.
 2. Invoke `canon:design-taste` and emit the design read in the run's output in the form it fixes, taking the layer from its ordered catalog. The arms differ at that layer, and a missing read is visible.
-3. Derive a kebab slug from that sentence. A standalone pick's first round is page `<slug>`, and Step 5 names later rounds `<slug>-2`, `<slug>-3`, and so on.
+3. Derive a kebab slug from that sentence. A standalone pick draws on page `<slug>`, and every round of the question is a row on it.
 4. Gather references before writing any arm, as `### Gather references before drafting` below states.
 5. Write one arm per candidate, each carrying an id, a label, what the arm costs, and the reference it draws on. An arm with no stated cost is not an option.
 6. Make the current state arm `0`, so the baseline is a candidate rather than an absence. A decision with nothing shipped yet says so and starts at arm `1`.
@@ -47,7 +47,7 @@ Every arm of a round sits as one group of frames on one board page, the groups s
 
 1. Start the board the way `references/board.md` states, unless this run already has. Note whether this run started the server, read off `reused`, since Step 6 ends only a server this run started.
 2. Resolve `<project>` per `references/project-name.md`. Run `frameboard list --root <board> --json` with no `--project`, and `frameboard project add <project> --root <board> --json` if absent.
-3. Add the round's page with `frameboard page add <page>` and record its `ref` on the run's list of pages. A `name-taken` refusal means the name is somebody else's, so take the next free suffix.
+3. On the first round, run `frameboard page add <page>` and record its `ref` on the run's list of pages. On `name-taken`, add a row if that page asks this question, else take the next free suffix.
 4. Add each arm at each round width as `frameboard frame add <page>/arm-<id>-<px> --device on --scroll`, laid out per `${CLAUDE_SKILL_DIR}/references/drawing.md`. Step 4's selection reads the names.
 5. Write each frame's whole document to the `path` the add verb reported, by `session-worktree`'s heredoc route from a linked worktree, then wrap each arm in its section per `references/sections.md`.
 
@@ -92,7 +92,7 @@ Render the page and look at what came back before handing anything over:
 frameboard capture --page <page> --composite --root <board> --project <project> --json
 ```
 
-- Point `--out` at `evidence/<slug>/renders/` inside a live track, and leave the board's default elsewhere
+- Hide earlier rounds first, per `references/drawing.md`, and point `--out` at `evidence/<slug>/renders/` only inside a live track
 - Read each image's `path` off the record's `images`. The composite lands once per theme, so look at both.
 - A `font-missing` refusal names the family it read. Set that text's `font-family` to a named family the board serves or the machine has, never a generic keyword, and capture again.
 
@@ -125,7 +125,7 @@ Take no pick on the operator's behalf when two arms are both defensible and the 
 
 ## Step 5: loop on the pick
 
-1. Add each iteration as its own page on the run's list, or as a row on a joined page. An overwritten page cannot be reopened, and the losing round stops a correction re-proposing a rejected arm.
+1. Add each iteration as the next row on the question's page, muting the rounds above it. An overwritten row cannot be reopened, and the losing round stops a correction re-proposing a rejected arm.
 2. Write fresh arms off the pick and return to Step 2 where the correction opens a new question. Revise the one arm's frame where it does not.
 3. Re-render, hand off again, and take the next answer.
 4. Repeat until the operator says it is right. A run stopping because the arms stopped differing has stopped early.
@@ -149,12 +149,12 @@ Offer one prototype once the pick settles on an app or product surface with more
 2. Close out any document stating the decision as open, in the same change, naming the winner and the arms that stayed defensible. Skip this where nothing stated the decision.
 3. Hand the winning arm's frame refs to `canon:design-record`, which lands them in the project's design record. Report it rather than proceeding silently when that skill does not resolve.
 4. Draw a standalone pick's `00-next` as `references/drawing.md` states. A pick from a finding or an item writes back per `references/from-finding.md` instead, and a track's pick does neither.
-5. Keep every page on the board, the losing rounds among them, since they are the revert record and no copy is made. Delete no page that holds a frame.
+5. Keep every row and page on the board, the losing rounds among them, since they are the revert record and no copy is made. Delete no page that holds a frame.
 6. End the serve command if this run started it, since Frameboard carries no stop verb. Leave a server the operator started running.
 7. Leave renders in a live track's `evidence/<slug>/renders/`, which `plan-groundwork` keeps. Under `role-planner`, offer a record per `references/record.md`.
 8. Report every surface that changed, each on its own line, name the winning arm by its id and its cost, and report the picked page's ref and `00-next`'s.
 
-The picked round is the final one unless Step 4 resolved a revert, so `00-next` takes its arm from that page.
+The picked round is the final one unless Step 4 resolved a revert, so `00-next` takes its arm from that row.
 
 The prototype page stays on the board, since later changes land on it first.
 

@@ -66,20 +66,24 @@ A round draws on the `references` page in `<project>`, which the `design-gather`
 
 ## Reading the selection
 
-Read `frameboard selection --root <board> --json` when the operator's answer points at the board, such as "the selected one". Resolve it against the record's `project` and `page` as well as its `frames`, since every round reuses the `arm-<id>-<px>` names. Read a frame of any width as a pick of its arm.
+Read `frameboard selection --root <board> --json` when the operator's answer points at the board, such as "the selected one". Resolve it against the record's `project` and `page` as well as its `frames`, since every question reuses the `arm-<id>-<px>` names. Read a frame of any width as a pick of its arm.
 
 A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the same way, per `rule-rounds.md` beside this file.
 
-| Selection                                                         | Reading                                                  |
-| ----------------------------------------------------------------- | -------------------------------------------------------- |
-| One frame in `frames`, on the current round's page in `<project>` | The pick                                                 |
-| One frame in `frames`, on an earlier round's page                 | A revert, so name the round back before acting           |
-| An `element` inside a picked frame                                | A correction the loop carries by its `index` and `hash`  |
-| Several entries in `frames`                                       | Ask which one rather than taking the first               |
-| Empty `frames`, another project, or a page the run never used     | No answer, so ask again rather than guess                |
-| A frame whose name carries `-caption-`                            | No answer, since a caption holds no option to pick       |
-| `tabs: 0`, or a `server-not-running` refusal                      | No board is open, so hand the address over and ask again |
+| Selection                                                        | Reading                                                  |
+| ---------------------------------------------------------------- | -------------------------------------------------------- |
+| One frame in `frames`, in the current round's row in `<project>` | The pick                                                 |
+| One frame in `frames`, in an earlier round's row or page         | A revert, so name the round back before acting           |
+| An `element` inside a picked frame                               | A correction the loop carries by its `index` and `hash`  |
+| Several entries in `frames`                                      | Ask which one rather than taking the first               |
+| Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                |
+| A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick       |
+| `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand the address over and ask again |
 
-A joined page, being a drive's topic page or an intake item's, counts as one the run used. Every round shares it, so read a frame's `<arm>` as the arm, and one in an earlier round's row as a revert.
+Every round of a question shares its page, so tell the rows apart by the arm.
+
+- Read an arm the current round did not draw as an earlier round's, whichever page of the question holds it
+- Read the shipped state, arm `0` or a topic page's current set, as a pick to keep the surface as it is, never as a revert
+- Count a joined page, being a drive's topic page or an intake item's, as one the run used, and read a frame's `<arm>` as the arm
 
 Pass the element's `hash` to `frameboard edit --hash` with its `index`. A frame rewritten since the operator picked refuses with `stale-address` rather than landing on another element, so ask for the pick again on that refusal.

@@ -25,6 +25,6 @@ A beat shows a subject in a world, so both are fixed before any beat is drawn.
 - Draw the first round's arms as different worlds for that subject, each naming where the film happens and what it looks like
 - Name the world in the layer's place in that round's read, since a world sets surface, palette, and imagery together and no one catalog layer holds it
 - Hold the beats out of that round, since arms that differ in world and beats alike cannot say which one decided the pick
-- Draw beats only once the operator has picked a world, as a later round on its own page
+- Draw beats only once the operator has picked a world, as a later round in a row of its own
 
 Where the story guide is installed, take each world from one of its three storylines, which differ in world, device, and form.
