@@ -4,6 +4,8 @@
 
 - Confirm a destructive action, such as a delete, disconnect, or discard, before it runs, unless it can be undone afterward.
 - Restore the value from before an edit when the edit is cancelled. Never discard typed work on Escape or an outside click unasked, but confirm first when the person has typed something.
+- Keep an undo until the person leaves the surface, through opening other items and saving, so a toast that times out is never its only home. Undo several removals newest first.
+- Save unsaved text before a removal or a handover to another app, and hold the action if the save fails, since an undo restores only the words that reached storage.
 
 ## Modals
 
@@ -21,6 +23,12 @@
 ## Primary actions
 
 - Give each state of a view one primary action and draw every other action as secondary, since a second primary weakens both.
+- Give the action a person repeats most the fewest steps, such as a control on the surface rather than one behind a dialog.
+
+## Icons
+
+- Show words beside an icon at all times, never on hover alone, unless nearly everyone knows it, as with home, print, and search.
+- Never put two look-alike icons on one surface, such as two made of three lines. Change one or give both words.
 
 ## Permissions
 
@@ -37,6 +45,7 @@
 
 - Give nothing a control's look, such as a button fill or a tab underline, unless it acts, since the look promises a response.
 - Keep the default cursor on decorative chrome, such as a mock tab bar, a status pill, or an address bar.
+- Show no text cursor on a field or name that takes no typing on that click, such as a read-only field. Selectable body text keeps the browser's own cursor.
 
 ## Hover and focus effects
 
