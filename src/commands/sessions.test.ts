@@ -29,7 +29,10 @@ let CONFIG: string
  * record sees, and points `CLAUDE_CONFIG_DIR` at a scratch folder so nothing
  * reads or writes the operator's real configuration.
  */
-async function runSessions(args: string[]): Promise<{
+async function runSessions(
+  args: string[],
+  input?: string,
+): Promise<{
   readonly exitCode: number
   readonly stdout: string
   readonly stderr: string
@@ -42,6 +45,7 @@ async function runSessions(args: string[]): Promise<{
     },
     reject: false,
     timeout: RUN_TIMEOUT_MS,
+    ...(input === undefined ? {} : { input }),
   })
   return {
     exitCode: result.exitCode ?? 1,
@@ -140,9 +144,6 @@ describe('canon sessions import', () => {
   })
 })
 
-// Carries no `pidDomain` and no start time, so the row takes the pid probe on
-// any platform and only an accepting socket can confirm it. The namespace cases
-// below skip without `/proc`, leaving the listener row unproven off Linux.
 describe('canon sessions said', () => {
   function seedLog(entries: readonly object[], cwd = REPO): void {
     const lines = entries.map((entry) => JSON.stringify({ cwd, ...entry }))
@@ -183,6 +184,7 @@ describe('canon sessions said', () => {
           answered: null,
         },
       ],
+      later: [],
     })
   })
 
@@ -197,6 +199,7 @@ describe('canon sessions said', () => {
       sessionId: ID,
       state: 'none',
       turns: [],
+      later: [],
     })
   })
 
@@ -268,6 +271,20 @@ describe('canon sessions said', () => {
     })
   })
 
+  it('should read the words on stdin for a dash', async () => {
+    seedLog([
+      BRIEF,
+      typed('ship `parser` and "$HOME"', '2026-12-23T10:02:00.000Z'),
+    ])
+
+    const result = await runSessions(
+      ['said', ID, '-', '--json'],
+      'ship `parser` and "$HOME"\n',
+    )
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ state: 'matched' })
+  })
+
   it('should refuse words that hold nothing to match', async () => {
     const result = await runSessions(['said', ID, '  ', '--json'])
 
@@ -276,6 +293,16 @@ describe('canon sessions said', () => {
       ok: false,
       state: 'refused',
       reason: 'bad-input',
+    })
+  })
+
+  it('should report what the operator sent after the match', async () => {
+    seedLog([BRIEF, GO, typed('hold off', '2026-12-23T10:03:00.000Z')])
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      later: [{ text: 'hold off' }],
     })
   })
 
@@ -289,6 +316,9 @@ describe('canon sessions said', () => {
   })
 })
 
+// Carries no `pidDomain` and no start time, so the row takes the pid probe on
+// any platform and only an accepting socket can confirm it. The namespace cases
+// below skip without `/proc`, leaving the listener row unproven off Linux.
 describe('canon sessions list on a machine without a pid namespace', () => {
   it('should confirm a row whose socket accepts and say the listener decided it', async () => {
     const socket = join(DIR, 'local.sock')

@@ -29,12 +29,21 @@ export type SaidUnread =
   | 'read-failed'
   | 'no-mark'
   | 'unmarked'
+  | 'slash-command'
   | 'broken-entry'
   | 'window'
 
 export type SaidReading =
-  /** Newest first, since a later turn can take back an earlier one. */
-  | { readonly state: 'matched'; readonly turns: readonly OperatorTurn[] }
+  | {
+      readonly state: 'matched'
+      /** Newest first, since a later turn can take back an earlier one. */
+      readonly turns: readonly OperatorTurn[]
+      /**
+       * Every operator turn after the newest match, newest first, since the
+       * operator can take a go back in words the quote does not hold.
+       */
+      readonly later: readonly OperatorTurn[]
+    }
   | { readonly state: 'none' }
   | { readonly state: 'unread'; readonly reason: SaidUnread }
 
@@ -47,12 +56,28 @@ const WINDOW_BYTES = 64 * 1024 * 1024
 /** The marks a turn carries when something other than the operator sent it. */
 const OTHER_SENDERS = new Set(['peer', 'task-notification'])
 
-const PASTED = /<pasted_content\b[^>]*>[\s\S]*?(?:<\/pasted_content\b[^>]*>|$)/g
+/**
+ * A pasted block closes on the tag repeating its own id, since pasted text can
+ * quote a closing tag of its own. A block with no such tag runs to the end.
+ */
+const PASTED =
+  /<pasted_content\b(?:\s+id="([^"]+)")?[^>]*>[\s\S]*?(?:<\/pasted_content\s+id="\1"[^>]*>|$)/g
 
-/** A turn the operator sent, or an entry whose sender the log does not say. */
+/** A shell command the operator ran, and what it printed. */
+const SHELL = /<bash-(input|stdout|stderr)>[\s\S]*?(?:<\/bash-\1>|$)/g
+
+/** A command as the client expands it, or as typed while a turn ran. */
+const SLASH_COMMAND =
+  /^\s*(?:<command-(?:message|name)>|\/[a-z][\w:-]*(?:\s|$))/i
+
+/**
+ * One entry the search weighs. A slash command is the operator's own act, and
+ * its arguments are often a brief another session wrote for them to paste.
+ */
 type Candidate =
-  | { readonly kind: 'turn'; readonly turn: OperatorTurn }
+  | { readonly kind: 'turn' | 'slash-command'; readonly turn: OperatorTurn }
   | { readonly kind: 'unmarked'; readonly text: string }
+  | { readonly kind: 'broken-entry' }
 
 interface Prompt {
   readonly route: SaidRoute
@@ -81,6 +106,14 @@ function textOf(content: unknown): string | null {
   return texts.length === 0 ? null : texts.join('\n')
 }
 
+function isImageOnly(content: unknown): boolean {
+  return (
+    Array.isArray(content) &&
+    content.length > 0 &&
+    content.every((block: unknown) => isRecord(block) && block.type === 'image')
+  )
+}
+
 function isToolResult(content: unknown): boolean {
   return (
     Array.isArray(content) &&
@@ -103,12 +136,15 @@ function isFromProgram(entry: Entry): boolean {
 class OperatorLog {
   readonly candidates: Candidate[] = []
   isMarked = false
-  isBroken = false
 
   private hasSkippedFirst = false
   private readonly replies: { readonly at: number; readonly text: string }[] =
     []
   private readonly queuedAt = new Map<string, string>()
+
+  addBroken(): void {
+    this.candidates.push({ kind: 'broken-entry' })
+  }
 
   add(entry: Entry): void {
     if (entry.isSidechain === true || entry.isCompactSummary === true) return
@@ -192,15 +228,15 @@ class OperatorLog {
       this.hasSkippedFirst = true
       return
     }
-    if (isProgram) return
+    if (isProgram || isImageOnly(prompt.content)) return
     if (text === null) {
-      this.isBroken = true
+      this.addBroken()
       return
     }
 
     const at = stringOf(prompt.timestamp)
     this.candidates.push({
-      kind: 'turn',
+      kind: SLASH_COMMAND.test(text) ? 'slash-command' : 'turn',
       turn: { at, route: prompt.route, text, answered: this.replyBefore(at) },
     })
   }
@@ -216,7 +252,7 @@ class OperatorLog {
     const notes = isRecord(result.annotations) ? result.annotations : {}
     for (const [question, answer] of Object.entries(result.answers)) {
       if (typeof answer !== 'string') {
-        this.isBroken = true
+        this.addBroken()
         continue
       }
       const beside = notes[question]
@@ -243,7 +279,8 @@ class OperatorLog {
 /**
  * Tests a turn for the words as an exact quote, ignoring case and spacing. The
  * words never match inside a longer one, so "go" misses "good", nor inside a
- * block the operator pasted, which is text somebody else wrote.
+ * block the operator pasted or a shell command they ran, neither of
+ * which is their word.
  */
 function matcher(words: string): (text: string) => boolean {
   const quote = words.trim()
@@ -253,7 +290,7 @@ function matcher(words: string): (text: string) => boolean {
   const before = /^[\p{L}\p{N}]/u.test(quote) ? '(?<![\\p{L}\\p{N}])' : ''
   const after = /[\p{L}\p{N}]$/u.test(quote) ? '(?![\\p{L}\\p{N}])' : ''
   const pattern = new RegExp(`${before}${literal}${after}`, 'iu')
-  return (text) => pattern.test(text.replace(PASTED, '\0'))
+  return (text) => pattern.test(text.replace(PASTED, '\0').replace(SHELL, '\0'))
 }
 
 function readLog(tail: TranscriptTail): OperatorLog {
@@ -264,7 +301,7 @@ function readLog(tail: TranscriptTail): OperatorLog {
   for (const line of lines) {
     if (line === '') continue
     const entry = parseEntry(line)
-    if (entry === null) log.isBroken = true
+    if (entry === null) log.addBroken()
     else log.add(entry)
   }
   return log
@@ -274,6 +311,9 @@ function readLog(tail: TranscriptTail): OperatorLog {
  * Finds the operator turns in one session's log that hold the quoted words. A
  * log that cannot settle it reads `unread` with a reason and never `none`,
  * which claims the operator did not say it.
+ *
+ * The newest entry that holds the words, or may, decides the state. One this
+ * reader cannot vouch for there may be the operator taking an older go back.
  */
 export function readSaid(
   path: string,
@@ -287,25 +327,35 @@ export function readSaid(
     return { state: 'unread', reason: 'read-failed' }
   }
 
-  const log = readLog(tail)
+  const { candidates, isMarked } = readLog(tail)
   const holds = matcher(words)
-  const found = log.candidates.filter((candidate) =>
-    holds(candidate.kind === 'turn' ? candidate.turn.text : candidate.text),
-  )
-
-  // An unmarked entry after the newest match may be the operator taking it back.
-  if (found.at(-1)?.kind === 'unmarked') {
-    return { state: 'unread', reason: 'unmarked' }
+  const mayHold = (candidate: Candidate): boolean => {
+    if (candidate.kind === 'broken-entry') return true
+    if (candidate.kind === 'unmarked') return holds(candidate.text)
+    return holds(candidate.turn.text)
   }
 
-  const turns = found.flatMap((candidate) =>
-    candidate.kind === 'turn' ? [candidate.turn] : [],
-  )
-  if (turns.length > 0) return { state: 'matched', turns: turns.toReversed() }
-  if (tail.cut) return { state: 'unread', reason: 'window' }
-  if (!log.isMarked) return { state: 'unread', reason: 'no-mark' }
-  if (log.isBroken) return { state: 'unread', reason: 'broken-entry' }
-  return { state: 'none' }
+  const newest = candidates.findLastIndex(mayHold)
+  const decider = candidates[newest]
+  if (decider === undefined) {
+    if (tail.cut) return { state: 'unread', reason: 'window' }
+    if (!isMarked) return { state: 'unread', reason: 'no-mark' }
+    return { state: 'none' }
+  }
+  if (decider.kind !== 'turn') return { state: 'unread', reason: decider.kind }
+
+  return {
+    state: 'matched',
+    turns: candidates
+      .flatMap((candidate) =>
+        candidate.kind === 'turn' && mayHold(candidate) ? [candidate.turn] : [],
+      )
+      .toReversed(),
+    later: candidates
+      .slice(newest + 1)
+      .flatMap((candidate) => ('turn' in candidate ? [candidate.turn] : []))
+      .toReversed(),
+  }
 }
 
 /**

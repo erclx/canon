@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { checkClaim, type ClaimReport } from '@/sessions/claim'
@@ -305,7 +305,10 @@ export function register(program: Command): void {
     )
     .helpOption('-h, --help', 'Show this help message')
     .argument('<id>', 'The sessionId whose log to read, live or ended')
-    .argument('<words>', 'The words to find, quoted as one argument')
+    .argument(
+      '<words>',
+      'The words to find, quoted as one argument, or - to read them on stdin',
+    )
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
       'after',
@@ -313,11 +316,16 @@ export function register(program: Command): void {
         '',
         'Reads a turn the operator typed, a message they sent mid-turn, and an',
         'answer they picked. It matches the words as an exact quote, ignoring',
-        'case and spacing, and never inside a longer word or a pasted block.',
+        'case and spacing, and never inside a longer word, a pasted block, or',
+        'a shell command the operator ran.',
         "A session's first human turn is skipped, since a launch writes it.",
         '',
+        'Pass - and a quoted heredoc for words another session relayed, since a',
+        'shell expands a backtick or a $ inside double quotes.',
+        '',
         'States, read off "state":',
-        '  matched  "turns" holds each turn, newest first',
+        '  matched  "turns" holds each turn and "later" every operator turn after',
+        '           the newest one, both newest first',
         '  none     the log was read, and no operator turn holds the words',
         '  unread   the log settles nothing, so never read it as "none"',
         '  refused  nothing was read, with the reason in the record',
@@ -328,7 +336,8 @@ export function register(program: Command): void {
         '',
         'Unread reasons: "read-failed", "no-mark" (no entry says a person sent',
         'it), "unmarked" (the newest entry holding the words does not say who',
-        'sent it), "broken-entry" (an entry did not parse), and "window" (the',
+        'sent it), "slash-command" (the newest is a command, whose arguments may',
+        'be a brief), "broken-entry" (an entry did not parse), and "window" (the',
         'log runs past the 64 MiB read from its end).',
         'Refusal reasons: "not-found", "bad-input" (no words), "no-repository"',
         '(one side resolves none), and "other-repository" (the session',
@@ -341,6 +350,9 @@ export function register(program: Command): void {
         'Examples:',
         '  canon sessions said <id> "ship the parser row"',
         '  canon sessions said <id> "ship the parser row" --json',
+        "  canon sessions said <id> - --json <<'WORDS'",
+        '  ship the parser row',
+        '  WORDS',
         '',
       ].join('\n'),
     )
@@ -769,6 +781,8 @@ const UNREAD_MESSAGES: Record<SaidUnread, string> = {
     'No entry in the log says a person sent it, so its format may have changed.',
   unmarked:
     'The newest entry holding the words does not say who sent it, so its format may have changed.',
+  'slash-command':
+    'The newest entry holding the words is a slash command, whose arguments may be a brief another session wrote.',
   'broken-entry':
     'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again.',
   window:
@@ -795,7 +809,8 @@ async function placeSaid(id: string, words: string): Promise<SaidPlace> {
     return {
       ok: false,
       reason: 'bad-input',
-      message: 'No words to find. Quote what the operator typed.',
+      message:
+        'No words to find. Quote what the operator typed, or pass - and pipe it on stdin.',
     }
   }
 
@@ -834,11 +849,18 @@ async function placeSaid(id: string, words: string): Promise<SaidPlace> {
   return { ok: true, transcript }
 }
 
+/** A `-` with a terminal on stdin reads as no words rather than waiting. */
+function saidWords(argument: string): string {
+  if (argument !== '-') return argument
+  return process.stdin.isTTY ? '' : readFileSync(0, 'utf8')
+}
+
 async function runSaid(
   id: string,
-  words: string,
+  argument: string,
   opts: SaidCommandOptions,
 ): Promise<number> {
+  const words = saidWords(argument)
   intro('canon sessions said')
 
   const place = await placeSaid(id, words)
@@ -851,6 +873,7 @@ async function runSaid(
       sessionId: id,
       state: 'refused',
       turns: [],
+      later: [],
     })
     return 1
   }
@@ -868,11 +891,13 @@ async function runSaid(
       reason: reading.reason,
       message,
       turns: [],
+      later: [],
     })
     return 1
   }
 
-  const turns = reading.state === 'matched' ? reading.turns : []
+  const { turns, later } =
+    reading.state === 'matched' ? reading : { turns: [], later: [] }
   logStep('Turns')
   if (turns.length === 0) {
     logInfo('No turn the operator sent holds these words.')
@@ -880,12 +905,17 @@ async function runSaid(
     logInfo(`${plural(turns.length, 'turn')}, newest first`)
     pipeOutput(turns.map(saidLines).join('\n\n'))
   }
+  if (later.length > 0) {
+    logStep('Sent after the newest one')
+    pipeOutput(later.map(saidLines).join('\n\n'))
+  }
   outro()
   writeRecord(opts.json, {
     ok: true,
     sessionId: id,
     state: reading.state,
     turns,
+    later,
   })
   return 0
 }

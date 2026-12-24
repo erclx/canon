@@ -93,6 +93,7 @@ describe('readSaid routes', () => {
           answered: 'Dispatch the parser row?',
         },
       ],
+      later: [],
     })
   })
 
@@ -113,6 +114,7 @@ describe('readSaid routes', () => {
           answered: 'Reading the board.',
         },
       ],
+      later: [],
     })
   })
 
@@ -132,6 +134,7 @@ describe('readSaid routes', () => {
           answered: 'Promote the parser row?',
         },
       ],
+      later: [],
     })
   })
 
@@ -274,6 +277,58 @@ describe('readSaid and what a turn answered', () => {
   })
 })
 
+describe('readSaid and what the operator sent after a match', () => {
+  it('should return a later turn that takes the go back in other words', () => {
+    const path = seed([
+      BRIEF,
+      typed('ship the parser row', 1),
+      reply('Shipping it.', 2),
+      typed('wait, hold off on that', 3),
+    ])
+
+    expect(readSaid(path, 'ship the parser row')).toMatchObject({
+      turns: [{ at: at(1) }],
+      later: [
+        {
+          at: at(3),
+          route: 'typed',
+          text: 'wait, hold off on that',
+          answered: 'Shipping it.',
+        },
+      ],
+    })
+  })
+
+  it('should put the newest later turn first and leave out earlier ones', () => {
+    const path = seed([
+      BRIEF,
+      typed('looks fine', 1),
+      typed('ship it', 2),
+      midTurn('one more thing', 3),
+      picked({ 'Stop the ship?': 'Yes' }, 4),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      later: [
+        { route: 'picked', text: 'Yes', answered: 'Stop the ship?' },
+        { route: 'mid-turn', text: 'one more thing' },
+      ],
+    })
+  })
+
+  it('should return a slash command sent after a match', () => {
+    const path = seed([
+      BRIEF,
+      typed('ship it', 1),
+      typed('<command-name>/clear</command-name>', 2),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      later: [{ text: '<command-name>/clear</command-name>' }],
+    })
+  })
+})
+
 describe('readSaid on words the operator did not type', () => {
   it('should skip the first human turn, which a launch wrote', () => {
     const path = seed([
@@ -326,6 +381,69 @@ describe('readSaid on words the operator did not type', () => {
       BRIEF,
       typed(
         'why does it say <pasted_content id="a1">ship it</pasted_content id="a1"> here',
+        1,
+      ),
+    ])
+
+    expect(readSaid(path, 'ship it')).toEqual({ state: 'none' })
+  })
+
+  it('should close a pasted block on the tag carrying its own id', () => {
+    const path = seed([
+      BRIEF,
+      typed(
+        '<pasted_content id="a1">see </pasted_content> then ship it</pasted_content id="a1"> ok?',
+        1,
+      ),
+    ])
+
+    expect(readSaid(path, 'ship it')).toEqual({ state: 'none' })
+  })
+
+  it('should match words typed after a pasted block', () => {
+    const path = seed([
+      BRIEF,
+      typed(
+        '<pasted_content id="a1">the plan</pasted_content id="a1"> ship it',
+        1,
+      ),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({ state: 'matched' })
+  })
+
+  it.each([
+    [
+      'expanded',
+      '<command-message>canon:auto-ship</command-message>\n<command-name>/canon:auto-ship</command-name>\n<command-args>plan.md The operator said ship it.</command-args>',
+    ],
+    ['raw', '/canon:auto-ship plan.md The operator said ship it.'],
+  ])(
+    'should read unread on a brief sent as a later %s slash command',
+    (_, text) => {
+      const path = seed([BRIEF, typed(text, 1)])
+
+      expect(readSaid(path, 'ship it')).toEqual({
+        state: 'unread',
+        reason: 'slash-command',
+      })
+    },
+  )
+
+  it('should match a turn opening on a file path', () => {
+    const path = seed([
+      BRIEF,
+      typed('/home/me/plan.md looks right, ship it', 1),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({ state: 'matched' })
+  })
+
+  it('should not match a shell command or its output', () => {
+    const path = seed([
+      BRIEF,
+      typed(
+        '<bash-input>echo ship it</bash-input><bash-stdout>ship it</bash-stdout><bash-stderr>ship it</bash-stderr>',
         1,
       ),
     ])
@@ -421,10 +539,31 @@ describe('readSaid on a log it cannot vouch for', () => {
     })
   })
 
-  it('should still return a match from a log cut mid-line', () => {
+  it('should read unread when a broken line follows the newest match', () => {
     const path = seed([BRIEF, typed('ship it', 1)], '{"type":"user","mess')
 
+    expect(readSaid(path, 'ship it')).toEqual({
+      state: 'unread',
+      reason: 'broken-entry',
+    })
+  })
+
+  it('should return a match that follows a broken line', () => {
+    const path = seed(
+      [BRIEF],
+      `{"type":"us\n${JSON.stringify(typed('ship it', 1))}\n`,
+    )
+
     expect(readSaid(path, 'ship it')).toMatchObject({ state: 'matched' })
+  })
+
+  it('should pass over a turn holding only an image', () => {
+    const path = seed([
+      BRIEF,
+      typed('', 1, { message: { content: [{ type: 'image' }] } }),
+    ])
+
+    expect(readSaid(path, 'ship it')).toEqual({ state: 'none' })
   })
 
   it('should read unread when the log cannot be opened', () => {
