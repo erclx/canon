@@ -49,7 +49,7 @@ Draw a state here only when it could change which arm wins, such as `many` betwe
 
 ## After the pick
 
-Draw every other state the winner can reach, on the winner alone, before the pick is final. A pick that joins a page of other sections takes the restyle check in Step 5 of `design-pick` first, so the states are drawn once. Offer a prototype after them, since it leaves these states to still frames.
+Draw every other state the winner can reach, on the winner alone, before the pick is final. A pick that joins a page of other sections takes the restyle check in Step 5 of `design-pick` first, so the states are drawn once. A prototype leaves these states to still frames, so its offer, made once at the first layout pick, never waits for them.
 
 1. Draw the states, and run `before-handoff.md` beside this file and the sideways scroll check in `widths.md` on their frames.
 2. Fix a fault that leaves what won the pick unchanged, and capture again.

@@ -139,7 +139,7 @@ A round never sees its neighbors, so run this before Step 6 item 1 where the pic
 
 ### A clickable prototype
 
-Offer one prototype once the pick settles on an app or product surface with more than one screen, and read `${CLAUDE_SKILL_DIR}/references/prototype.md` before building it. Skip it for a section, a logo, or a palette, which hold no flow to click.
+Offer one prototype, once, after the first layout pick on an app or product surface a person types, speaks, drags, or uses shortcuts on. Skip it for a logo, a palette, or a static section. Read `${CLAUDE_SKILL_DIR}/references/prototype.md` before the offer, and ask the pick again after use, before Step 6.
 
 ## Step 6: close
 
