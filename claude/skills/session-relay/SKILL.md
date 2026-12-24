@@ -91,7 +91,20 @@ The slot is one of these:
 
 The calling role decides whether a message relays an answer, and one relaying none, such as a landing announcement, carries no such line.
 
-An answer given in chat and never written back has no slot to cite. Write `Answer at: none` for it rather than leaving the line off, so the receiver sees the gap and confirms with the operator.
+### An answer with no slot
+
+An answer the operator gave in this session that fits none of those slots cites their own words instead, which the receiver finds in this session's log:
+
+```plaintext
+Answer at: session <sessionId>, "<words>"
+```
+
+- Write a slot wherever one fits, since a slot outlasts the log and says what was decided
+- Take `<sessionId>` from the Step 1 row, being the session the operator typed in and never the addressee
+- Copy the words exactly as typed, typos and all, since the receiver matches them as an exact quote and a tidied one is not found
+- Quote enough to name the act, such as "ship the parser row" over "go", and the option's text for a picked answer
+
+Write `Answer at: none` when there are no such words to quote, rather than leaving the line off, so the receiver sees the gap and confirms with the operator. The session's first message counts as none, since the receiver cannot tell it from a launch brief.
 
 ## Output
 

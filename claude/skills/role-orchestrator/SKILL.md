@@ -164,7 +164,7 @@ Read `orchestrator-filing.md` before offering a row, filing one, or placing a fi
 
 ### A relayed operator answer
 
-Act on a peer's relay of the operator's answer only when the slot its `Answer at:` line cites reads it, per `canon:session-relay`. When the line is missing or reads `none`, or the slot is empty or says otherwise, confirm once with the operator rather than bouncing the message to a sender that may have stopped. Never fill the slot from the relay.
+Act on a peer's relay of the operator's answer only when the slot its `Answer at:` line cites reads it, per `canon:session-relay`. Read `orchestrator-relayed-go.md` when the line cites a session's words instead. Otherwise confirm once with the operator, since the sender may have stopped. Never fill the slot from the relay.
 
 ## Refilling the ready queue
 
