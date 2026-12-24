@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.160.0](https://github.com/erclx/canon/compare/v5.159.0...v5.160.0) (2026-12-24)
+
+
+### Features
+
+* **design-pick:** draw a surface's content states before a pick closes ([#3887](https://github.com/erclx/canon/issues/3887)) ([9a85457](https://github.com/erclx/canon/commit/9a85457c2a18dcf4c3d5c888d376059ee48ce3fc))
+* **design-pick:** offer a prototype after the first layout pick ([#3888](https://github.com/erclx/canon/issues/3888)) ([f0a9b30](https://github.com/erclx/canon/commit/f0a9b30c31b8562641271e74a1e317011efa47d1))
+* **driver:** refuse a page that did not load ([#3889](https://github.com/erclx/canon/issues/3889)) ([316546f](https://github.com/erclx/canon/commit/316546f495b247aea9f85131ad2ea021482cb4b9))
+* **sessions:** check an operator's go typed in another session ([#3890](https://github.com/erclx/canon/issues/3890)) ([0630dc1](https://github.com/erclx/canon/commit/0630dc190e0b93f4897c84de4e19eda8ec2c0e3b))
+
 ## [5.159.0](https://github.com/erclx/canon/compare/v5.158.0...v5.159.0) (2026-12-23)
 
 
