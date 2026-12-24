@@ -35,12 +35,16 @@ Every question keeps one page. Each round is a row on it, every arm sits in a na
 
 ### Taste, the close, and prototypes
 
-The round also asks for your taste at its start and keeps its work at its close, and an app pick can end in a prototype.
+The round also asks for your taste at its start and keeps its work at its close, and an app surface can get a prototype early.
 
 - Before the first look round, `canon:design-pick` asks once for taste words and images. Pasted images join the references page.
 - The close keeps every round, the losing ones included, and the references page on the board and copies nothing out of it, so deleting a project deletes the rounds it held.
 
-An app pick with several screens is offered a clickable prototype built to flows you confirm. It then owns behavior and copy, and each handover lists static frames it no longer matches.
+After the first layout pick, an app surface you type, speak, drag, or use shortcuts on is offered a clickable prototype, built to flows you confirm. The offer comes once, and later rounds can still change the layout.
+
+- The prototype owns behavior and copy, and each handover lists static frames it no longer matches.
+- It saves for real only where saving is what you are judging, in a throwaway place it names on screen.
+- You are asked for the pick again once you have used it, since using a layout can change your mind.
 
 ## Where a round drafts
 
