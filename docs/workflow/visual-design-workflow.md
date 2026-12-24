@@ -47,6 +47,8 @@ Before the pull request opens, the worker runs two checks.
 
 Run `canon drive --help` for the step kinds and the run file shape. A run file naming `"colorScheme": ["light", "dark"]` drives every viewport once per theme, and each pass and finding then carries its `colorScheme`. A run naming none renders the page's default theme alone.
 
+An answer of 400 or above is refused unless the run sets `expectStatus`.
+
 ## The evidence reel
 
 A reel is a short animated clip of the change working, posted on the pull request beside the stills. A still shows a state and a reel shows the path to it, so a reviewer sees what a press did rather than inferring it from two frames.
