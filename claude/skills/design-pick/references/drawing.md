@@ -71,7 +71,7 @@ Place every frame with `--width <px>`, `--x`, `--y`, and `--device on` on its ad
 
 ### Inside a group
 
-A group runs its widths as columns and its sections as rows, so one row reads as one section at every width.
+A group runs its widths as columns and its sections as rows, so one row reads as one section at every width. A surface that holds content, such as a list, a dialog, or a form, also draws its states, per `content-states.md` beside this file.
 
 - Put desktop at the group's x, tablet one desktop to tablet gap past the desktop's right edge, and phone 80px past the tablet's, so at the fallback widths at the group's x plus 0, 1440, and 2288
 - Stack the sections down in page order, one row per section, each row starting 80px below the lowest bottom edge in the row above
@@ -126,11 +126,11 @@ Every round's row opens on a caption, so the operator reads what the round asks 
 
 A frame's name carries its width in pixels, so a reader finds the phone frame by name on the board and in a capture alike.
 
-| Frame                     | Name                   |
-| ------------------------- | ---------------------- |
-| A pick round's arm        | `arm-<id>-<px>`        |
-| A rule round's case frame | `arm-<id>-<case>-<px>` |
-| A pick's winner           | `<slug>-next-<px>`     |
+| Frame                   | Name                   |
+| ----------------------- | ---------------------- |
+| A pick round's arm      | `arm-<id>-<px>`        |
+| A case or a state frame | `arm-<id>-<case>-<px>` |
+| A pick's winner         | `<slug>-next-<px>`     |
 
 ### Drive and intake names
 
@@ -154,7 +154,7 @@ The parts of a drive's names come from the drive itself.
 - `<nn>` on a caption is the number of the finding or item its round asks, with `-<k>` added from the second round on one finding, so every caption on a page keeps a name of its own
 - Write the label drawn inside a frame from the frame's name when the frame is written, and rewrite it in the same step as any `frame rename`, since the label is content the rename leaves alone
 
-`design-pick` reads its selection on the `arm-<id>` lead, `arm-<id>-<px>` and a rule round's case frames alike, so a pick round keeps that form on every page but a joined one, where it takes the option's name above.
+`design-pick` reads its selection on the `arm-<id>` lead, `arm-<id>-<px>` and a case or state frame alike, so a pick round keeps that form on every page but a joined one, where it takes the option's name above.
 
 ## Heights
 

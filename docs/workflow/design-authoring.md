@@ -16,8 +16,12 @@ A project declaring fewer classes under `[device-classes]` in `canon/config/app.
 
 - A record still carrying the earlier `Device classes:` line fails the gate's Device classes stage until those classes move into `default` with a `why` and the line goes.
 - A pick that scrolls sideways at any of those widths, or at 320, is held until it reflows.
+
+Some rounds draw more than the normal look at each width.
+
 - A round deciding a rule many surfaces follow, such as where every dialog rests, also draws each arm at its smallest case, its largest case, and a short window at the widest width.
 - A round that adds or changes a control, such as a switch, draws its states side by side, being off, just turned off, busy, cancelled, failed, on, and unavailable where each applies.
+- A screen that holds content, such as a list or a form, is drawn empty, overfull, loading, or failed where that can happen. Arms show only what could change your pick, and the winner shows the rest.
 - A layout round on an app you use yourself also draws each arm at your own window. You are asked for its size once per app, and it stays on the `Draw widths:` line as `operator window <w>x<h>`.
 
 References come from real sites and are gathered before the first arm.
