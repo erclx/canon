@@ -44,7 +44,6 @@ canon drive <frame-address> <run.json> --json
 }
 ```
 
-- Confirm the address first with `curl -sL -o /dev/null -w '%{http_code}' <frame-address>`, since a frame the server does not hold answers 404 and the probe reads that page as clean
 - Answer every finding with a fix or a reason. Uneven space is sometimes meant, so the reason can be one clause.
 - Capture again after a fix, since the operator reads the composite
 - Skip a finding on the arm's own label, which never ships
