@@ -14,23 +14,38 @@ export interface TranscriptTail {
  */
 const WINDOW_BYTES = 1024 * 1024
 
-function readTail(path: string): TranscriptTail {
+function readSpan(fd: number, start: number, length: number): string {
+  const buffer = Buffer.alloc(length)
+  let filled = 0
+  while (filled < length) {
+    const read = readSync(fd, buffer, filled, length - filled, start + filled)
+    if (read === 0) break
+    filled += read
+  }
+  return buffer.subarray(0, filled).toString('utf8')
+}
+
+/** Reads the last `windowBytes` of a transcript, and throws where it cannot. */
+export function readTail(
+  path: string,
+  windowBytes: number = WINDOW_BYTES,
+): TranscriptTail {
   const fd = openSync(path, 'r')
   try {
     const { size } = fstatSync(fd)
-    const length = Math.min(size, WINDOW_BYTES)
+    const length = Math.min(size, windowBytes)
     const start = size - length
-    const buffer = Buffer.alloc(length)
-    let filled = 0
-    while (filled < length) {
-      const read = readSync(fd, buffer, filled, length - filled, start + filled)
-      if (read === 0) break
-      filled += read
-    }
-    return {
-      text: buffer.subarray(0, filled).toString('utf8'),
-      cut: start > 0,
-    }
+    return { text: readSpan(fd, start, length), cut: start > 0 }
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/** Reads the first 1 MiB of a transcript, and throws where it cannot. */
+export function readHead(path: string): string {
+  const fd = openSync(path, 'r')
+  try {
+    return readSpan(fd, 0, Math.min(fstatSync(fd).size, WINDOW_BYTES))
   } finally {
     closeSync(fd)
   }
