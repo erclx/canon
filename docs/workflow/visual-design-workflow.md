@@ -107,7 +107,7 @@ After the boxes, `review-ui` sweeps every route they reached:
 A UI review stays open while the branch owes a fix. Four things owe one:
 
 - a failed box
-- a sweep finding, being a console error, an overflow, or an axe violation of a gated class
+- a sweep finding, being a console error, an overflow, a page that did not load, or an axe violation of a gated class
 - a box the page kept the pass from driving
 - an evidence reel that shows the wrong state or fails to show a box it films, read off stills of the posted reel
 
