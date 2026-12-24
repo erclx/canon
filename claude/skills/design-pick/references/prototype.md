@@ -149,7 +149,8 @@ Before every handover, the first and each one after an edit, list each static fr
 1. Collect the visible text of every screen in the prototype at each width the round drew, walking each confirmed flow.
 2. Collect the visible text of each static frame of the pick from its HTML file on the board.
 3. Compare each frame with the prototype at that frame's own width, never across all widths at once, since a line hidden at the phone width alone would pass.
-4. Report each string a static frame carries and the prototype does not, grouped by frame, such as a removed button or a renamed screen.
+4. In a state frame, per `content-states.md` beside this file, skip the copy that belongs to a state the prototype never shows, such as an empty or a failed screen, and compare the rest.
+5. Report each remaining string a static frame carries and the prototype does not, grouped by frame, such as a removed button or a renamed screen.
 
 The close keeps the picked page, so its static frames stay readable at every later handover. The design record holds images, which a text scan cannot read. Report each frame no board page holds any more as unread by name, never as clean.
 
