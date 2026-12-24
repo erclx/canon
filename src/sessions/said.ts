@@ -277,10 +277,9 @@ class OperatorLog {
 }
 
 /**
- * Tests a turn for the words as an exact quote, ignoring case and spacing. The
- * words never match inside a longer one, so "go" misses "good", nor inside a
- * block the operator pasted or a shell command they ran, neither of
- * which is their word.
+ * Tests a turn for the words as an exact quote, ignoring case and spacing. They
+ * never match inside a longer word, so "go" misses "good", nor in a pasted block
+ * or a shell command, neither of which is the operator's word.
  */
 function matcher(words: string): (text: string) => boolean {
   const quote = words.trim()
@@ -308,12 +307,9 @@ function readLog(tail: TranscriptTail): OperatorLog {
 }
 
 /**
- * Finds the operator turns in one session's log that hold the quoted words. A
- * log that cannot settle it reads `unread` with a reason and never `none`,
- * which claims the operator did not say it.
- *
- * The newest entry that holds the words, or may, decides the state. One this
- * reader cannot vouch for there may be the operator taking an older go back.
+ * Finds the operator turns holding the quoted words. The newest entry that
+ * holds them, or may, decides the state, since one this reader cannot vouch for
+ * may take an older go back. Only a log read whole and clean answers `none`.
  */
 export function readSaid(
   path: string,
