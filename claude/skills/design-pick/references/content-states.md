@@ -66,13 +66,14 @@ A state the arm cannot hold without losing what won it reopens the pick, whoever
 - Draw that state on every arm of the new round, since it now decides the pick
 - Offer each earlier arm that already holds the state, as `answering.md` beside this file states
 
-### With a judge, or with no operator
+### With a judge, or with no pick yet
 
 A judged pick is held for one batch review, so its states are settled before that review rather than after it.
 
 - Draw them once the judge's `clear` pick lands, or its `close call` on hold-all, and show them in the batch review in place of a question of their own
 - Draw them after the operator's answer on a close call asked mid-run
 - Draw them for the arm the operator names when the batch review overrules the judge, before that arm ships
+- Draw them on the suggested arm, before the hand-over, where a run ends with no pick, such as an intake pass or a deferred drive finding. Say the other arms' states are undrawn.
 - Draw them, look at each, and close as the run does today where no operator can answer
 
 ## How they are drawn
@@ -94,6 +95,8 @@ The state sits before the width, so the frame still reads as its arm.
 | A drive's option            | `<section>-<arm>-<state>-<px>` |
 | A track's or item's option  | `<topic>-<arm>-<state>-<px>`   |
 | A drive's row on `00-picks` | `<nn>-<state>-<px>`            |
+
+Copy the winner's normal look alone onto a `00-next` page, under the name `drawing.md` gives it. The state frames stay on the question's page.
 
 Never name a state `smallest`, `largest`, or `short`, which a rule round takes, `states`, which a control's strip takes, or `window`, which the operator's own window takes. Tell the judge that a state frame names its arm, so a pick reads `arm-2` and never `arm-2-empty`.
 
