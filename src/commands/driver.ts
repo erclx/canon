@@ -57,6 +57,8 @@ const DRIVE_REFUSALS: Record<DriverRefusal, string> = {
   'axe-missing':
     'The axe engine did not resolve from canon, so no page was read with it.',
   'server-unreachable': 'Nothing answered at the URL, so no state was reached.',
+  'wrong-status':
+    'The page answered with a status the run did not allow, so nothing was measured.',
   'drive-failed': 'The drive failed against a reachable page.',
 }
 
@@ -110,6 +112,14 @@ export function register(program: Command): void {
         'same background mean the page themes by something other than the media',
         'query, so the second scheme was not driven.',
         '',
+        'A page answering 400 or above is refused as wrong-status, with the',
+        'status in httpStatus, since an error page measures as clean.',
+        'expectStatus names the one status the page must answer with, such as',
+        "404 for the app's own not found screen, and any other answer is then",
+        'refused. The check reads the final answer on arrival alone, after any',
+        'redirect, so a missing page the server answers with 200, as many',
+        'single-page apps do, is still measured.',
+        '',
         '  {',
         '    "viewport": { "width": 1440, "heights": [900, 1200, 1500] },',
         '    "colorScheme": ["light", "dark"],',
@@ -142,7 +152,8 @@ export function register(program: Command): void {
         'Reasons:',
         '  no-run-file         nothing readable at the run path',
         '  unreadable-plan     the run file is not valid JSON, or colorScheme names',
-        '                      something other than light, dark, or a list of both',
+        '                      something other than light, dark, or a list of both,',
+        '                      or expectStatus is not a whole number from 100 to 599',
         '  no-steps            the run names no step',
         '  no-probes           the run names an empty probe list',
         '  unknown-probe       the run names a probe this build does not ship',
@@ -156,6 +167,8 @@ export function register(program: Command): void {
         '                      or as root, carrying fix when that setting reads 1',
         '  axe-missing         the run names axe and its engine did not resolve',
         '  server-unreachable  nothing answered at the URL, so no state was reached',
+        '  wrong-status        the page answered 400 or above, or not the status',
+        '                      expectStatus names, carrying httpStatus',
         '  drive-failed        the drive failed against a reachable page',
         '',
         'Step kinds:',
@@ -260,6 +273,11 @@ async function runDriver(
     if (result.reason === 'browser-missing') {
       logWarn(`Install the browser binary with: ${INSTALL_BROWSER}`)
     }
+    if (result.reason === 'wrong-status') {
+      logWarn(
+        'Where that answer is meant, name it as expectStatus in the run file.',
+      )
+    }
     if (result.fix) logWarn(`Allow it for this boot with: ${result.fix}`)
     logWarn(result.message.split('\n')[0] ?? '')
     outro()
@@ -272,6 +290,9 @@ async function runDriver(
         ? { install: INSTALL_BROWSER }
         : {}),
       ...(result.fix ? { fix: result.fix } : {}),
+      ...(result.httpStatus === undefined
+        ? {}
+        : { httpStatus: result.httpStatus }),
     })
     return 1
   }

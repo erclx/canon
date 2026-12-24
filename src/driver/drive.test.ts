@@ -175,6 +175,37 @@ describe('readDriverPlan', () => {
     expect(read).toMatchObject({ kind: 'refused', reason: 'unreadable-plan' })
   })
 
+  it('should leave the expected status unset when the document names none', () => {
+    const read = readDriverPlan(planSource({ steps: ONE_STEP }))
+
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') return
+    expect(read.plan).not.toHaveProperty('expectStatus')
+  })
+
+  it.each([100, 404, 599])('should read %i as an expected status', (status) => {
+    const read = readDriverPlan(
+      planSource({ expectStatus: status, steps: ONE_STEP }),
+    )
+
+    expect(read).toMatchObject({ kind: 'read', plan: { expectStatus: status } })
+  })
+
+  it.each([
+    ['a status written as text', '404'],
+    ['a fraction', 404.5],
+    ['a number below the status range', 99],
+    ['a number above the status range', 600],
+    ['a list of statuses', [404]],
+    ['null', null],
+  ])('should refuse %s as an unreadable plan', (_case, expectStatus) => {
+    const read = readDriverPlan(planSource({ expectStatus, steps: ONE_STEP }))
+
+    expect(read).toMatchObject({ kind: 'refused', reason: 'unreadable-plan' })
+    if (read.kind !== 'refused') return
+    expect(read.detail).toContain('expectStatus')
+  })
+
   it('should default a tab step to one press', () => {
     const read = readDriverPlan(
       planSource({ steps: [{ name: 'advance focus', kind: 'tab' }] }),

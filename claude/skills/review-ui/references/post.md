@@ -87,7 +87,7 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
 **Sweep**
 
-- <route>, <width>, <theme>: <console error, overflow, axe gate finding with its rule, probe reading to confirm, or a theme not driven since both painted one background>
+- <route>, <width>, <theme>: <console error, overflow, refused `httpStatus`, axe gate rule, probe reading to confirm, or a theme not driven since both painted one background>
 
 **Guessed wording**
 

@@ -25,7 +25,7 @@ A model asked to drive a checklist also drifts:
 - An unreachable address reports not driven rather than fail, a box no commit can settle leaves the review closed under a waiver counting it, and a pass that drove no box never reads as closed
   - A box not driven for a state the drive fixture lacks is the exception, since the building session can add that state, so it opens the review. A state no fixture file can hold stays closed.
 - The review posts as its own pull request review under `## UI review` while anything is owed and `## UI review closed` once nothing is, ending on a marker naming the head it drove
-- The pass drives a pinned browser under its own named session and sweeps only console errors, overflow, and the focus, details, and axe probes, opening on an axe finding the CLI marks as gating
+- The pass drives a pinned browser under its own named session and sweeps only console errors, overflow, and focus, details, and axe probes, opening on a page that did not load or a gating axe finding
   - Each pass drives from its own scratch folder, kept per pass so a re-drive starts empty
 
 ## Must not
