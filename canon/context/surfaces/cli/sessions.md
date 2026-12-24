@@ -36,7 +36,7 @@ Holds the live-session roster and the branch claim, split by what a stub has to 
 - `live.ts` matches a record to its stamped start time, and marks it unverified where it can only probe a signal or, across pid namespaces, a socket file. `liveness()` stays synchronous for the gate
 - `resolve.ts` joins a session to its branch, scoping `--branch` to the shared directory, and confirms a row `via: 'listener'` when its socket accepts, since macOS has no process filesystem
 - `claim.ts` composes `claimed` from the roster, worktrees, and `branchRefs()`, which misses a branch pushed since the last fetch. Two readable flags stay apart so a failed read never reads unclaimed
-- `tail.ts` reads a transcript's last 1 MiB once per row. No contract describes an entry, so `stop.ts` reads an unknown limit shape as `unknown` and `context.ts` a missing usage count as `null`
+- `tail.ts` reads a transcript's last 1 MiB per row. No contract describes an entry, so `stop.ts` reads an unknown one as `unknown`, `context.ts` as `null`, and `said.ts`, over 64 MiB, as `unread`
 
 ## Gotchas
 
