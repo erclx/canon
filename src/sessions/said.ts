@@ -172,6 +172,11 @@ class OperatorLog {
     })
   }
 
+  /**
+   * Skips the first human turn seen, since a launch writes its session's first
+   * one and the log marks it human. A read starting mid-log cannot place that
+   * turn, so it skips one there too.
+   */
   private addPrompt(prompt: Prompt, isProgram = false): void {
     const sender = isRecord(prompt.origin) ? prompt.origin.kind : undefined
     const text = textOf(prompt.content)
@@ -182,8 +187,6 @@ class OperatorLog {
       return
     }
 
-    // A launch writes its session's first turn, and the log marks it human. A
-    // read starting mid-log cannot place that turn, so it skips the first seen.
     this.isMarked = true
     if (!this.hasSkippedFirst) {
       this.hasSkippedFirst = true
