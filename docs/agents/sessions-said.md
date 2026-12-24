@@ -10,23 +10,27 @@ kind: reference
 
 ```bash
 canon sessions said <id> "ship the parser row"
-canon sessions said <id> "ship the parser row" --json
+canon sessions said <id> - --json <<'WORDS'
+ship the parser row
+WORDS
 ```
 
 The id is a full sessionId, live or ended. The words match as an exact quote, ignoring case and spacing, and never inside a longer word, so `go` does not find `good`.
+
+Pass `-` to read the words on stdin. Use it with a quoted heredoc for words that came from another session, since a shell runs a backtick or a `$(...)` inside double quotes.
 
 ## Output
 
 Branch on `state` in the record.
 
-| State     | Meaning                                           | Exit |
-| --------- | ------------------------------------------------- | ---- |
-| `matched` | `turns` holds each operator turn with the words   | 0    |
-| `none`    | The log was read, and no operator turn holds them | 0    |
-| `unread`  | The log settles nothing, so it is never a `none`  | 1    |
-| `refused` | Nothing was read, with the cause in `reason`      | 1    |
+| State     | Meaning                                                                      | Exit |
+| --------- | ---------------------------------------------------------------------------- | ---- |
+| `matched` | `turns` holds each operator turn with the words, and `later` every one since | 0    |
+| `none`    | The log was read, and no operator turn holds them                            | 0    |
+| `unread`  | The log settles nothing, so it is never a `none`                             | 1    |
+| `refused` | Nothing was read, with the cause in `reason`                                 | 1    |
 
-`turns` runs newest first, since a later turn can take back an earlier one. Each carries four fields:
+`turns` and `later` run newest first. Read `later` before acting, since the operator can take a go back in words the quote does not hold. Each turn carries four fields:
 
 - `at`: when the operator typed it, or null where the log cannot date it
 - `route`: how it arrived, one of the three below
@@ -48,20 +52,21 @@ A message can wait in the queue while the session writes more. `answered` goes b
 - The first message of a session, since a launch writes that one and the log marks it as typed. A person who opens a session by hand and gives the go in its first message reads as `none`.
 - A message from another session, a task notification, a scheduled prompt, or a turn inside a subagent
 - A prompt a script sent through `claude -p`
-- Text inside a block the operator pasted, which somebody else wrote
+- Text inside a block the operator pasted, or a shell command they ran with `!` and its output
 - The question a picked answer replied to
 
 **Unread**
 
 The log format belongs to Claude Code, which calls it internal and [changes it between versions](https://code.claude.com/docs/en/sessions.md). A log this verb cannot vouch for reads `unread`, so a format change never passes for the operator staying silent.
 
-| Reason         | Meaning                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `read-failed`  | The log could not be opened                                                             |
-| `no-mark`      | No entry says a person sent it                                                          |
-| `unmarked`     | The newest entry holding the words does not say who sent it                             |
-| `broken-entry` | An entry did not parse, often a live session caught mid-write, so run it again          |
-| `window`       | The log is longer than the 64 MiB read from its end, and the words are not in that part |
+| Reason          | Meaning                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `read-failed`   | The log could not be opened                                                                         |
+| `no-mark`       | No entry says a person sent it                                                                      |
+| `unmarked`      | The newest entry holding the words does not say who sent it                                         |
+| `slash-command` | The newest entry holding the words is a slash command, whose arguments are often a brief            |
+| `broken-entry`  | An entry since the last match did not parse, often a live session caught mid-write, so run it again |
+| `window`        | The log is longer than the 64 MiB read from its end, and the words are not in that part             |
 
 ## Refusals
 
@@ -78,7 +83,8 @@ A match says the operator sent those words. It leaves the points below to the re
 
 - What they approved. A bare `go` means whatever `answered` proposed, and nothing when that proposes no act.
 - That they agreed. A quote can sit inside a refusal, such as `don't ship it`, so read the whole `text`.
-- That it still holds. The operator may have changed their mind in other words, or rewound the turn, and the thing approved may have changed since `at`.
+- That it still holds. The operator may have taken it back in `later`, in another session, or by rewinding the turn, and the thing approved may have changed since `at`.
+- That the operator composed them. Claude Code marks a pasted block, but a paste it left unmarked reads as typed.
 - That nobody faked it. A local process can edit a log, and `claude --resume <id> "<text>"` sends a session its next turn. The check catches a mistaken relay and not a deliberate one.
 
 That is why a merge or a paid run still waits for the operator's own word in the session that performs it.

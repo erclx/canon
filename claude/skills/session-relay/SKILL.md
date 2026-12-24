@@ -102,6 +102,7 @@ Answer at: session <sessionId>, "<words>"
 - Write a slot wherever one fits, since a slot outlasts the log and says what was decided
 - Take `<sessionId>` from the Step 1 row, being the session the operator typed in and never the addressee
 - Copy the words exactly as typed, typos and all, since the receiver matches them as an exact quote and a tidied one is not found
+- Keep the quote on one line, joining a line break with a space, which the match ignores
 - Quote enough to name the act, such as "ship the parser row" over "go", and the option's text for a picked answer
 
 Write `Answer at: none` when there are no such words to quote, rather than leaving the line off, so the receiver sees the gap and confirms with the operator. The session's first message counts as none, since the receiver cannot tell it from a launch brief.
