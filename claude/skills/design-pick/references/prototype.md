@@ -72,10 +72,19 @@ Every record is invented, and none comes from a real product, account, or person
 A flow may save for real when saving is what the operator is judging, such as reopening a draft or undoing across a reload. Every other flow keeps the memory rule above.
 
 - Write to a throwaway place made for this prototype, and never to the operator's own files, accounts, or app data
-- Use a `localStorage` key named after the page and the frame where the browser is enough, since frames share an origin. Say that a board restart loses it, since the frame's port changes.
+- Use a `localStorage` key named `<project>/<page>/<frame>` where the browser is enough, since every project's frames share one origin. Say that a board restart loses it, since the port changes.
 - Use a new folder from `mktemp -d`, outside the repository, where the flow needs files on disk
 - Make the copy as `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md` states where the flow needs the real app running
 - Name the place on screen beside the flow note, with a control that clears it back to the starting rows
+
+### Removing the place
+
+Nothing else removes a folder or an app copy, so this run does at its close, after the pick is asked again and before Step 6 of `SKILL.md` ends.
+
+- Stop any server started for a saving flow, then delete the `mktemp -d` folder, or remove the copy as `## Close` in `isolate.md` states
+- Write the prototype so a saving flow that cannot reach its place falls back to memory and says so on screen, since the page stays on the board without it
+- Reload the kept page once the place is gone, and check that it opens on its starting rows with that line showing
+- Name the folder or copy in any handoff note while it still exists, so a later session can remove it
 
 ## Behavior
 
@@ -151,6 +160,7 @@ Redraw or retire each listed frame through `design-record` before handover, or n
 The operator approves a picture and a sentence, so a caption the prototype breaks goes unseen until someone uses it. Read the caption of each picked frame, and of the round it was picked in, as a claim about behavior.
 
 - Test each claim by doing it on the prototype at every width the round drew, such as whether recording starts only once the caption says it does
-- Fix the prototype where it breaks a claim, before handover
+- Fix the prototype where it breaks a claim, before handover, unless the operator asked for that change after the pick
+- Treat the caption as stale where they did, and list its frame with the drifted ones above. Never undo the change to match it.
 - Ask the operator about any behavior kept from older code that a caption contradicts, giving both versions, and never keep it silently
 - Skip a caption that states no behavior, such as one naming a color, since it has nothing to test
