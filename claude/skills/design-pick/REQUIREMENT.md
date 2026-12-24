@@ -35,6 +35,14 @@ A round that adds or changes a control draws every state it can reach side by si
 
 A layout round on an app the operator uses themself also draws each arm at their own window, asked for once per app and kept on the `Draw widths:` line. A public page is never asked about.
 
+### Content states
+
+A surface that holds content, such as a list or a form, is drawn in every state it can reach before its pick is final.
+
+- During the round, every arm draws only a state that could change the pick, and the winner alone draws the rest
+- A judge sees those states before the operator, and a state that breaks the winner reopens the pick
+- A component with one look gains no frame and no list of absences
+
 ### Rule rounds
 
 A rule round, whose answer many surfaces follow, also draws each arm at its smallest case, its largest case, and a short window, and the judge reads and names every case before it picks.
