@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import type { Browser, Page } from 'playwright-core'
+import type { Browser, Page, Response } from 'playwright-core'
 import {
   SANDBOXED,
   isBrowserMissing,
@@ -85,6 +85,7 @@ export type DriverRefusal =
   | 'sandbox-blocked'
   | 'axe-missing'
   | 'server-unreachable'
+  | 'wrong-status'
   | 'drive-failed'
 
 export type DriverResult =
@@ -100,7 +101,19 @@ export type DriverResult =
       readonly message: string
       /** The command that clears a `sandbox-blocked` refusal, when one does. */
       readonly fix?: string
+      /** What the arrival page answered, set only on `wrong-status`. */
+      readonly httpStatus?: number
     }
+
+/** Raised on arrival, so a sweep stops at its first pass and reports none of it. */
+class WrongStatus extends Error {
+  constructor(
+    readonly httpStatus: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
 
 function failed(reason: DriverRefusal, error: unknown): DriverResult {
   return {
@@ -150,6 +163,14 @@ export async function drive(options: DriveOptions): Promise<DriverResult> {
     }
   } catch (error) {
     if (error instanceof AxeEngineMissing) return failed('axe-missing', error)
+    if (error instanceof WrongStatus) {
+      return {
+        status: 'failed',
+        reason: 'wrong-status',
+        message: error.message,
+        httpStatus: error.httpStatus,
+      }
+    }
     return failed(
       isServerUnreachable(error) ? 'server-unreachable' : 'drive-failed',
       error,
@@ -192,7 +213,10 @@ async function driveViewport(
 
   try {
     const page = await context.newPage()
-    await page.goto(options.url, { waitUntil: 'domcontentloaded' })
+    const response = await page.goto(options.url, {
+      waitUntil: 'domcontentloaded',
+    })
+    checkArrival(response, options.plan.expectStatus)
 
     for (const step of options.plan.steps) {
       await runStep(page, step)
@@ -227,6 +251,24 @@ async function driveViewport(
   }
 
   return { findings, passes }
+}
+
+/**
+ * Refuses a page that did not load, since an error page measures as clean. An
+ * address such as `about:blank` answers with no response, which is not a failure.
+ */
+function checkArrival(
+  response: Response | null,
+  expected: number | undefined,
+): void {
+  if (!response) return
+
+  const status = response.status()
+  if (expected === undefined ? status < 400 : status === expected) return
+
+  const wanted =
+    expected === undefined ? '' : `, and the run expects ${expected}`
+  throw new WrongStatus(status, `${response.url()} answered ${status}${wanted}`)
 }
 
 /**

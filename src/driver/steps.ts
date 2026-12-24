@@ -102,6 +102,11 @@ export interface DriverPlan {
    * default theme alone, the way every run did before the field existed.
    */
   readonly colorSchemes?: readonly ColorScheme[]
+  /**
+   * The one status the arrival page may answer with. Absent when the run names
+   * none, which measures any answer below 400.
+   */
+  readonly expectStatus?: number
 }
 
 export type PlanRefusal =
@@ -158,6 +163,14 @@ export function readDriverPlan(source: string): PlanRead {
     return refused('unreadable-plan', colorSchemes)
   }
 
+  const { expectStatus } = record
+  if (expectStatus !== undefined && !isHttpStatus(expectStatus)) {
+    return refused(
+      'unreadable-plan',
+      `expectStatus is ${JSON.stringify(expectStatus)}, and it takes a whole number from 100 to 599`,
+    )
+  }
+
   const probes = readProbeList(record.probes)
   if (typeof probes === 'string') return refused('unknown-probe', probes)
   if (probes.length === 0) {
@@ -196,6 +209,7 @@ export function readDriverPlan(source: string): PlanRead {
       viewports: viewports.viewports,
       steps,
       ...(colorSchemes ? { colorSchemes } : {}),
+      ...(expectStatus === undefined ? {} : { expectStatus }),
     },
   }
 }
@@ -228,6 +242,15 @@ function readColorSchemes(value: unknown): ColorScheme[] | undefined | string {
 function isColorScheme(value: unknown): value is ColorScheme {
   return (
     typeof value === 'string' && COLOR_SCHEMES.includes(value as ColorScheme)
+  )
+}
+
+function isHttpStatus(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 100 &&
+    value <= 599
   )
 }
 

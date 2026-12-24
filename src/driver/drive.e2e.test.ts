@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { drive } from '@/driver/drive'
+import type { DriverResult } from '@/driver/drive'
 import { readDriverPlan } from '@/driver/steps'
 
 /**
@@ -208,5 +209,121 @@ describe.skipIf(!hasBrowser)('drive against a served application', () => {
       status: 'failed',
       reason: 'server-unreachable',
     })
+  }, 120_000)
+})
+
+/**
+ * Answers a status per path, so a page that did not load is told apart from
+ * one that did by what the server said rather than by what the browser drew.
+ */
+describe.skipIf(!hasBrowser)('drive against a page that did not load', () => {
+  let server: { port: number; stop: () => void }
+  let requested: string[]
+
+  beforeAll(() => {
+    const statuses: Record<string, number> = { '/missing': 404, '/broken': 500 }
+    const served = Bun.serve({
+      port: 0,
+      fetch: (request) => {
+        const { pathname } = new URL(request.url)
+        requested.push(pathname)
+        if (pathname === '/moved') {
+          return new Response(null, {
+            status: 302,
+            headers: { location: '/missing' },
+          })
+        }
+        return new Response(PAGE, {
+          status: statuses[pathname] ?? 200,
+          headers: { 'content-type': 'text/html' },
+        })
+      },
+    })
+    server = { port: Number(served.port), stop: () => served.stop(true) }
+  })
+
+  beforeEach(() => {
+    requested = []
+  })
+
+  afterAll(() => {
+    server.stop()
+  })
+
+  function arrive(
+    path: string,
+    run: Record<string, unknown> = {},
+  ): Promise<DriverResult> {
+    return driveUrl(`http://127.0.0.1:${server.port}${path}`, run)
+  }
+
+  function driveUrl(
+    url: string,
+    run: Record<string, unknown> = {},
+  ): Promise<DriverResult> {
+    const read = readDriverPlan(
+      JSON.stringify({
+        viewport: { width: 390, heights: [900] },
+        probes: ['details'],
+        steps: [{ name: 'arrive', kind: 'wait', ms: 0 }],
+        ...run,
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.detail)
+    return drive({ url, plan: read.plan })
+  }
+
+  it.each([
+    ['a missing page', '/missing', 404],
+    ['a server error', '/broken', 500],
+    ['a redirect ending on a missing page', '/moved', 404],
+  ])(
+    'should refuse %s with the status it answered',
+    async (_case, path, httpStatus) => {
+      expect(await arrive(path)).toMatchObject({
+        status: 'failed',
+        reason: 'wrong-status',
+        httpStatus,
+      })
+    },
+    120_000,
+  )
+
+  it('should refuse a sweep on its first pass rather than report part of it', async () => {
+    const result = await arrive('/missing', {
+      viewport: { width: 390, heights: [900, 1200, 1500] },
+      colorScheme: ['light', 'dark'],
+    })
+
+    expect(result).toMatchObject({ status: 'failed', reason: 'wrong-status' })
+    expect(requested.filter((path) => path === '/missing')).toHaveLength(1)
+  }, 120_000)
+
+  it('should measure an error page whose status the run names', async () => {
+    const result = await arrive('/missing', { expectStatus: 404 })
+
+    expect(result).toMatchObject({
+      status: 'driven',
+      passes: [{ step: 'arrive', probes: 1 }],
+    })
+  }, 120_000)
+
+  it.each([
+    ['a page that loads where the run names 404', '/', 404, 200],
+    ['a 500 where the run names 404', '/broken', 404, 500],
+  ])(
+    'should refuse %s',
+    async (_case, path, expectStatus, httpStatus) => {
+      expect(await arrive(path, { expectStatus })).toMatchObject({
+        status: 'failed',
+        reason: 'wrong-status',
+        httpStatus,
+      })
+    },
+    120_000,
+  )
+
+  it('should measure an address that answers with no response at all', async () => {
+    expect(await driveUrl('about:blank')).toMatchObject({ status: 'driven' })
   }, 120_000)
 })
