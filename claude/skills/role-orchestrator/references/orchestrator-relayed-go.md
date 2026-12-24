@@ -36,7 +36,8 @@ A match proves the operator sent the words and says nothing about what they appr
 - The act and its row are named in `text`, or in `answered` when `text` is a bare "go"
 - `answered` proposes one act. Several proposals and a bare "go" leave the choice unsaid, and a null `answered` names nothing.
 - What the operator approved stands as it did at `at`. A plan, a branch, or a row edited since then takes a fresh word.
-- Nothing in `later`, the operator's turns since that one, withdraws, narrows, or changes the go, whatever words it uses
+- Nothing in `later`, the turns since that one, withdraws, narrows, or changes the go, whatever words it uses
+  - A `route` of `unknown` may be the operator too, such as an interrupt after the go, so ask when it might be one of those
 
 Two more lines cover which turn is read and who wrote it.
 

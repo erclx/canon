@@ -30,20 +30,23 @@ Branch on `state` in the record.
 | `unread`  | The log settles nothing, so it is never a `none`                             | 1    |
 | `refused` | Nothing was read, with the cause in `reason`                                 | 1    |
 
-`turns` and `later` run newest first. Read `later` before acting, since the operator can take a go back in words the quote does not hold. Each turn carries four fields:
+`turns` and `later` run newest first. Read `later` before acting, since the operator can take a go back in other words. Each turn carries four fields:
 
 - `at`: when the operator typed it, or null where the log cannot date it
-- `route`: how it arrived, one of the three below
+- `route`: how it arrived, one of the four below
 - `text`: the whole turn, so you read the sentence around the quote
 - `answered`: what the operator was replying to, or null where the log cannot say
 
 **Routes**
 
-| Route      | The operator                                 | `answered` holds                         |
-| ---------- | -------------------------------------------- | ---------------------------------------- |
-| `typed`    | Sent a message as its own turn               | The last reply written before they typed |
-| `mid-turn` | Sent a message while the session was working | The last reply written before they typed |
-| `picked`   | Chose an option in a question dialog         | The question                             |
+| Route      | The operator                                    | `answered` holds                         |
+| ---------- | ----------------------------------------------- | ---------------------------------------- |
+| `typed`    | Sent a message as its own turn                  | The last reply written before they typed |
+| `mid-turn` | Sent a message while the session was working    | The last reply written before they typed |
+| `picked`   | Chose an option in a question dialog            | The question                             |
+| `unknown`  | May have sent it, since the log names no sender | The last reply written before it         |
+
+`later` alone carries `unknown`, so a withdrawal survives a format change and an interrupt after the go stays visible. Treat one as the operator's until its text says otherwise.
 
 A message can wait in the queue while the session writes more. `answered` goes by when the operator typed, so it never shows a reply they had not seen.
 
