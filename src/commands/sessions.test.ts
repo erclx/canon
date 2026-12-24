@@ -143,6 +143,152 @@ describe('canon sessions import', () => {
 // Carries no `pidDomain` and no start time, so the row takes the pid probe on
 // any platform and only an accepting socket can confirm it. The namespace cases
 // below skip without `/proc`, leaving the listener row unproven off Linux.
+describe('canon sessions said', () => {
+  function seedLog(entries: readonly object[], cwd = REPO): void {
+    const lines = entries.map((entry) => JSON.stringify({ cwd, ...entry }))
+    writeFileSync(
+      join(CONFIG, 'projects', '-machine-a-repo', `${ID}.jsonl`),
+      `${lines.join('\n')}\n`,
+    )
+  }
+
+  function typed(content: string, timestamp: string): object {
+    return {
+      type: 'user',
+      origin: { kind: 'human' },
+      promptSource: 'typed',
+      message: { role: 'user', content },
+      timestamp,
+    }
+  }
+
+  const BRIEF = typed('Build the parser row.', '2026-12-23T10:00:00.000Z')
+  const GO = typed('Go, ship it', '2026-12-23T10:02:00.000Z')
+
+  it('should write the matching turns alone on stdout', async () => {
+    seedLog([BRIEF, GO])
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true,
+      sessionId: ID,
+      state: 'matched',
+      turns: [
+        {
+          at: '2026-12-23T10:02:00.000Z',
+          route: 'typed',
+          text: 'Go, ship it',
+          answered: null,
+        },
+      ],
+    })
+  })
+
+  it('should exit 0 with no turns when the operator never said it', async () => {
+    seedLog([BRIEF, GO])
+
+    const result = await runSessions(['said', ID, 'merge it', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true,
+      sessionId: ID,
+      state: 'none',
+      turns: [],
+    })
+  })
+
+  it('should exit 1 and name the reason when the log settles nothing', async () => {
+    seedLog([{ type: 'user' }])
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'unread',
+      reason: 'no-mark',
+      turns: [],
+    })
+  })
+
+  it('should read a session whose worktree is gone', async () => {
+    seedLog([BRIEF, GO], join(REPO, '.claude', 'worktrees', 'parser'))
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ state: 'matched' })
+  })
+
+  it('should refuse a session launched in another repository', async () => {
+    const other = join(DIR, 'other')
+    mkdirSync(other)
+    await $`git -C ${other} init -q -b main`.env(gitEnv()).quiet()
+    seedLog([BRIEF, GO], other)
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'other-repository',
+      turns: [],
+    })
+  })
+
+  it('should refuse a session whose repository cannot be read', async () => {
+    seedLog([BRIEF, GO], join(DIR, 'gone'))
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'no-repository',
+    })
+  })
+
+  it('should refuse an unknown id', async () => {
+    const result = await runSessions([
+      'said',
+      '00000000-0000-0000-0000-000000000000',
+      'ship it',
+      '--json',
+    ])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'not-found',
+    })
+  })
+
+  it('should refuse words that hold nothing to match', async () => {
+    const result = await runSessions(['said', ID, '  ', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'bad-input',
+    })
+  })
+
+  it('should keep the framed report off stdout without --json', async () => {
+    seedLog([BRIEF, GO])
+
+    const result = await runSessions(['said', ID, 'ship it'])
+
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('Go, ship it')
+  })
+})
+
 describe('canon sessions list on a machine without a pid namespace', () => {
   it('should confirm a row whose socket accepts and say the listener decided it', async () => {
     const socket = join(DIR, 'local.sock')

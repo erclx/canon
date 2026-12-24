@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { checkClaim, type ClaimReport } from '@/sessions/claim'
@@ -12,8 +13,15 @@ import {
   selfOf,
 } from '@/sessions/resolve'
 import { contextTokens } from '@/sessions/context'
+import {
+  launchCwd,
+  type OperatorTurn,
+  readSaid,
+  type SaidUnread,
+} from '@/sessions/said'
 import { readStop, type StopReading, stopFromTail } from '@/sessions/stop'
 import { readSessionTail } from '@/sessions/tail'
+import { locateTranscript } from '@/sessions/transcript'
 import { machineListenerReader } from '@/listeners/machine'
 import { type StopReport, stopListeners } from '@/listeners/stop'
 import {
@@ -66,6 +74,10 @@ interface ListCommandOptions {
   readonly repository?: string
   readonly self?: boolean
   readonly stopped?: boolean
+}
+
+interface SaidCommandOptions {
+  readonly json?: boolean
 }
 
 type ListedSession = ResolvedSession &
@@ -284,6 +296,56 @@ export function register(program: Command): void {
     )
     .action(async () => {
       process.exitCode = await runWatchCommand()
+    })
+
+  sessions
+    .command('said')
+    .description(
+      "Find the operator's own words in a session's log, with what each turn answered",
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .argument('<id>', 'The sessionId whose log to read, live or ended')
+    .argument('<words>', 'The words to find, quoted as one argument')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads a turn the operator typed, a message they sent mid-turn, and an',
+        'answer they picked. It matches the words as an exact quote, ignoring',
+        'case and spacing, and never inside a longer word or a pasted block.',
+        "A session's first human turn is skipped, since a launch writes it.",
+        '',
+        'States, read off "state":',
+        '  matched  "turns" holds each turn, newest first',
+        '  none     the log was read, and no operator turn holds the words',
+        '  unread   the log settles nothing, so never read it as "none"',
+        '  refused  nothing was read, with the reason in the record',
+        '',
+        'Each turn carries "at", "route" (typed, mid-turn, or picked), "text"',
+        '(the whole turn), and "answered" (what the operator was replying to,',
+        'or null where the log cannot say).',
+        '',
+        'Unread reasons: "read-failed", "no-mark" (no entry says a person sent',
+        'it), "unmarked" (the newest entry holding the words does not say who',
+        'sent it), "broken-entry" (an entry did not parse), and "window" (the',
+        'log runs past the 64 MiB read from its end).',
+        'Refusal reasons: "not-found", "bad-input" (no words), "no-repository"',
+        '(one side resolves none), and "other-repository" (the session',
+        'launched in another project).',
+        '',
+        'Exit codes:',
+        '  0  the log was read, whether or not a turn matched',
+        '  1  unread or refused, with the reason on stderr and in the record',
+        '',
+        'Examples:',
+        '  canon sessions said <id> "ship the parser row"',
+        '  canon sessions said <id> "ship the parser row" --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (id: string, words: string, opts: SaidCommandOptions) => {
+      process.exitCode = await runSaid(id, words, opts)
     })
 
   sessions
@@ -699,6 +761,141 @@ async function isLiveHere(id: string): Promise<boolean> {
 
 function writeRecord(json: boolean | undefined, record: object): void {
   if (json) process.stdout.write(`${JSON.stringify(record)}\n`)
+}
+
+const UNREAD_MESSAGES: Record<SaidUnread, string> = {
+  'read-failed': 'The log could not be opened.',
+  'no-mark':
+    'No entry in the log says a person sent it, so its format may have changed.',
+  unmarked:
+    'The newest entry holding the words does not say who sent it, so its format may have changed.',
+  'broken-entry':
+    'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again.',
+  window:
+    'The log is longer than the part this reads, and the words are not in that part.',
+}
+
+/**
+ * A log outlives the worktree its session ran in, and git answers nothing for a
+ * directory that is gone, so the nearest one still standing speaks for it.
+ */
+function nearestExisting(path: string): string {
+  let at = resolve(path)
+  while (!existsSync(at) && dirname(at) !== at) at = dirname(at)
+  return at
+}
+
+type SaidPlace =
+  | { readonly ok: true; readonly transcript: string }
+  | { readonly ok: false; readonly reason: string; readonly message: string }
+
+/** Finds the log, and refuses one whose session launched in another project. */
+async function placeSaid(id: string, words: string): Promise<SaidPlace> {
+  if (words.trim() === '') {
+    return {
+      ok: false,
+      reason: 'bad-input',
+      message: 'No words to find. Quote what the operator typed.',
+    }
+  }
+
+  const located = locateTranscript(id)
+  if (located === null) {
+    return {
+      ok: false,
+      reason: 'not-found',
+      message: `No log on this machine carries the session ${id}.`,
+    }
+  }
+
+  const { transcript } = located
+  const cwd = launchCwd(transcript)
+  const [here, there] = await Promise.all([
+    repositoryOf(process.cwd()),
+    cwd === null ? null : repositoryOf(nearestExisting(cwd)),
+  ])
+  if (here === null || there === null) {
+    return {
+      ok: false,
+      reason: 'no-repository',
+      message:
+        here === null
+          ? 'Not inside a git repository, so the session cannot be matched to this project.'
+          : `The session launched in ${cwd ?? 'a directory its log does not name'}, which resolves to no repository here.`,
+    }
+  }
+  if (here !== there) {
+    return {
+      ok: false,
+      reason: 'other-repository',
+      message: `The session launched in ${there}, and this is ${here}. A go in one project never approves work in another.`,
+    }
+  }
+  return { ok: true, transcript }
+}
+
+async function runSaid(
+  id: string,
+  words: string,
+  opts: SaidCommandOptions,
+): Promise<number> {
+  intro('canon sessions said')
+
+  const place = await placeSaid(id, words)
+  if (!place.ok) {
+    logStep('Refused')
+    logWarn(place.message)
+    outro()
+    writeRecord(opts.json, {
+      ...place,
+      sessionId: id,
+      state: 'refused',
+      turns: [],
+    })
+    return 1
+  }
+
+  const reading = readSaid(place.transcript, words)
+  if (reading.state === 'unread') {
+    const message = UNREAD_MESSAGES[reading.reason]
+    logStep('Unread')
+    logWarn(`${message} This does not say the operator never said it.`)
+    outro()
+    writeRecord(opts.json, {
+      ok: false,
+      sessionId: id,
+      state: reading.state,
+      reason: reading.reason,
+      message,
+      turns: [],
+    })
+    return 1
+  }
+
+  const turns = reading.state === 'matched' ? reading.turns : []
+  logStep('Turns')
+  if (turns.length === 0) {
+    logInfo('No turn the operator sent holds these words.')
+  } else {
+    logInfo(`${plural(turns.length, 'turn')}, newest first`)
+    pipeOutput(turns.map(saidLines).join('\n\n'))
+  }
+  outro()
+  writeRecord(opts.json, {
+    ok: true,
+    sessionId: id,
+    state: reading.state,
+    turns,
+  })
+  return 0
+}
+
+function saidLines(turn: OperatorTurn): string {
+  return [
+    `${turn.at ?? 'time unknown'}  ${turn.route}`,
+    `said: ${turn.text}`,
+    `answering: ${turn.answered ?? 'unknown'}`,
+  ].join('\n')
 }
 
 async function runExport(
