@@ -204,7 +204,7 @@ describe('canon sessions said', () => {
   })
 
   it('should exit 1 and name the reason when the log settles nothing', async () => {
-    seedLog([{ type: 'user' }])
+    seedLog([{ type: 'user', message: { content: 'hello' } }])
 
     const result = await runSessions(['said', ID, 'ship it', '--json'])
 

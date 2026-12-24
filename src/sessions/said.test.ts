@@ -316,6 +316,67 @@ describe('readSaid and what the operator sent after a match', () => {
     })
   })
 
+  it.each([
+    [
+      'an unmarked turn',
+      typed('wait, hold off', 2, { origin: undefined }),
+      'wait, hold off',
+    ],
+    [
+      'an interrupt',
+      {
+        type: 'user',
+        message: {
+          role: 'user',
+          content: [{ type: 'text', text: '[Request interrupted by user]' }],
+        },
+        timestamp: at(2),
+      },
+      '[Request interrupted by user]',
+    ],
+  ])(
+    'should return %s after a match with an unknown route',
+    (_, entry, text) => {
+      const path = seed([
+        BRIEF,
+        reply('Ship it?', 0),
+        typed('ship it', 1),
+        entry,
+      ])
+
+      expect(readSaid(path, 'ship it')).toMatchObject({
+        state: 'matched',
+        later: [{ at: at(2), route: 'unknown', text, answered: 'Ship it?' }],
+      })
+    },
+  )
+
+  it('should return a picked answer whose shape moved after a match', () => {
+    const path = seed([
+      BRIEF,
+      typed('ship it', 1),
+      picked({}, 2, { answers: undefined, replies: { 'Go on?': 'Stop' } }),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      state: 'matched',
+      later: [{ route: 'unknown', text: expect.stringContaining('Stop') }],
+    })
+  })
+
+  it('should read unread when an unmarked turn after a match holds no text', () => {
+    const path = seed([
+      BRIEF,
+      typed('ship it', 1),
+      typed('', 2, { origin: undefined, message: { body: 'hold off' } }),
+    ])
+
+    expect(readSaid(path, 'ship it')).toEqual({
+      state: 'unread',
+      reason: 'broken-entry',
+    })
+  })
+
   it('should return a slash command sent after a match', () => {
     const path = seed([
       BRIEF,

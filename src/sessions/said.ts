@@ -8,8 +8,8 @@ import {
 
 type Entry = Record<string, unknown>
 
-/** How the operator's words reached the session. */
-export type SaidRoute = 'typed' | 'mid-turn' | 'picked'
+/** How a turn reached the session, `unknown` where the log names no sender. */
+export type SaidRoute = 'typed' | 'mid-turn' | 'picked' | 'unknown'
 
 export interface OperatorTurn {
   /** When the operator typed or picked it, or null where the log dates none. */
@@ -39,8 +39,8 @@ export type SaidReading =
       /** Newest first, since a later turn can take back an earlier one. */
       readonly turns: readonly OperatorTurn[]
       /**
-       * Every operator turn after the newest match, newest first, since the
-       * operator can take a go back in words the quote does not hold.
+       * Every turn after the newest match that is or may be the operator's,
+       * newest first, since they can take a go back in other words.
        */
       readonly later: readonly OperatorTurn[]
     }
@@ -75,8 +75,10 @@ const SLASH_COMMAND =
  * its arguments are often a brief another session wrote for them to paste.
  */
 type Candidate =
-  | { readonly kind: 'turn' | 'slash-command'; readonly turn: OperatorTurn }
-  | { readonly kind: 'unmarked'; readonly text: string }
+  | {
+      readonly kind: 'turn' | 'slash-command' | 'unmarked'
+      readonly turn: OperatorTurn
+    }
   | { readonly kind: 'broken-entry' }
 
 interface Prompt {
@@ -215,36 +217,46 @@ class OperatorLog {
    */
   private addPrompt(prompt: Prompt, isProgram = false): void {
     const sender = isRecord(prompt.origin) ? prompt.origin.kind : undefined
-    const text = textOf(prompt.content)
+    if (typeof sender === 'string' && OTHER_SENDERS.has(sender)) return
 
-    if (sender !== 'human') {
-      if (typeof sender === 'string' && OTHER_SENDERS.has(sender)) return
-      this.candidates.push({ kind: 'unmarked', text: text ?? '' })
-      return
-    }
-
-    this.isMarked = true
-    if (!this.hasSkippedFirst) {
-      this.hasSkippedFirst = true
-      return
+    const isOperator = sender === 'human'
+    if (isOperator) {
+      this.isMarked = true
+      if (!this.hasSkippedFirst) {
+        this.hasSkippedFirst = true
+        return
+      }
     }
     if (isProgram || isImageOnly(prompt.content)) return
+
+    const text = textOf(prompt.content)
     if (text === null) {
       this.addBroken()
       return
     }
 
     const at = stringOf(prompt.timestamp)
+    if (!isOperator) {
+      this.addUnmarked(text, at)
+      return
+    }
     this.candidates.push({
       kind: SLASH_COMMAND.test(text) ? 'slash-command' : 'turn',
       turn: { at, route: prompt.route, text, answered: this.replyBefore(at) },
     })
   }
 
+  private addUnmarked(text: string, at: string | null): void {
+    this.candidates.push({
+      kind: 'unmarked',
+      turn: { at, route: 'unknown', text, answered: this.replyBefore(at) },
+    })
+  }
+
   /** No launch can answer a question dialog, so the first pick counts too. */
   private addPicked(result: Entry, at: string | null): void {
     if (!isRecord(result.answers)) {
-      this.candidates.push({ kind: 'unmarked', text: JSON.stringify(result) })
+      this.addUnmarked(JSON.stringify(result), at)
       return
     }
 
@@ -326,9 +338,7 @@ export function readSaid(
   const { candidates, isMarked } = readLog(tail)
   const holds = matcher(words)
   const mayHold = (candidate: Candidate): boolean => {
-    if (candidate.kind === 'broken-entry') return true
-    if (candidate.kind === 'unmarked') return holds(candidate.text)
-    return holds(candidate.turn.text)
+    return candidate.kind === 'broken-entry' || holds(candidate.turn.text)
   }
 
   const newest = candidates.findLastIndex(mayHold)
