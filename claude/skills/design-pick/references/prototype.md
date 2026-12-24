@@ -111,6 +111,14 @@ A flow under `### Saving for real` is meant to survive the reload, so it takes i
 - Assert after the reload that it kept its records, then use its clear control, reload, and assert the starting rows are back
 - List what it wrote, and fail the check on any write outside the place named on screen
 
+### A shared bar
+
+A top bar or button row that several features share can pass the scroll check while small edits crowd it, and no single edit looks like the one that broke it. After any edit to such a bar, look at the whole of it.
+
+- Capture the bar in every device frame, with each switch turned on in turn, and look at each capture
+- Judge the whole bar rather than the new control, for a row that broke in two, a control away from its group, or a control with no room around it
+- Draw a round of its own once the bar outgrows a width, on what stays there and what moves into a menu, and never shrink it to fit
+
 ### Native controls
 
 List every native `select` and picker `input` in each frame, such as a date, time, or color field. The browser draws its open state, so the prototype's styling stops at the closed field.
