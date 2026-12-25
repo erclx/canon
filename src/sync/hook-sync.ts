@@ -63,8 +63,8 @@ export interface HookWrite {
 
 /**
  * A hook the sync leaves in place. The project edited a `drifted` or `retired` one, which matches no
- * shipped version, so a write could lose that edit. A `waiting` one, edited or not, stays until the canon
- * plugin runs its check, since deleting it sooner would drop the check with nobody told.
+ * shipped version, so a write could lose that edit. A `waiting` one stays until the canon plugin runs its
+ * check, or until the settings file running it can be read, since a delete sooner would leave either broken.
  */
 export interface HeldHook {
   readonly rel: string
@@ -224,7 +224,10 @@ export async function readHookSync(
   )
   const read = await readSessionDefaults(target, toolkitRoot)
   if (read.kind === 'refused') {
-    return { ...plan, settings: { state: 'unreadable', reason: read.reason } }
+    return {
+      ...holdDeletes(plan),
+      settings: { state: 'unreadable', reason: read.reason },
+    }
   }
   if (read.kind === 'absent') return { ...plan, settings: { state: 'absent' } }
 
@@ -251,6 +254,19 @@ export async function readHookSync(
       ...merged,
       changed: merged.text !== read.source,
     },
+  }
+}
+
+/** Keeps each script the plan would delete, for a settings file whose entries running it cannot be cut. */
+function holdDeletes(plan: HookSyncPlan): HookSyncPlan {
+  const deletes = plan.writes.filter((write) => write.action === 'delete')
+  return {
+    ...plan,
+    writes: plan.writes.filter((write) => write.action !== 'delete'),
+    held: [
+      ...plan.held,
+      ...deletes.map(({ rel }) => ({ rel, state: 'waiting' as const })),
+    ],
   }
 }
 

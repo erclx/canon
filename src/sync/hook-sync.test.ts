@@ -443,6 +443,20 @@ describe('a project holding the scripts the plugin took over', () => {
     expect(readFileSync(settingsPath(), 'utf8')).toBe(SETTINGS)
   })
 
+  it('should keep every script while the settings running them cannot be read', async () => {
+    const broken = SETTINGS.replace(/"deny": \[[^\]]*\]/, '"deny": "Agent"')
+    writeFileSync(settingsPath(), broken)
+
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.settings.state).toBe('unreadable')
+    expect(sync.held.map((hook) => hook.state)).toEqual(
+      SCRIPTS.map(() => 'waiting'),
+    )
+    expect(held()).toEqual(SCRIPTS)
+  })
+
   it('should hold the scripts of a project the plugin stays quiet in', async () => {
     const sync = await readHookSync(toolkit, target, seedsReport())
 

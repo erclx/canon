@@ -54,7 +54,7 @@ The Exit column marks what counts toward `--exit-code`, which for `hooks` is a w
 
 ### Waiting hooks
 
-A `hooks.held` entry in state `waiting` is a script the canon plugin will take over and cannot yet. `hooks.pluginGap` carries the `reason` and a `message` naming the fix, and neither counts toward `--exit-code`.
+A `hooks.held` entry in state `waiting` is a script the sync will delete and cannot yet. `hooks.pluginGap` carries the `reason` and a `message` with the fix where the canon plugin cannot take over, and an `unreadable` state holds each script too. A held script never counts toward `--exit-code`.
 
 ### Leftover permissions
 

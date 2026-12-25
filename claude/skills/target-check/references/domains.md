@@ -136,7 +136,7 @@ Read `seeds.entries` off the report. Each entry is `matching`, `stale`, `drifted
 - Retired: a hook script the toolkit no longer ships that the target still holds. One carrying `since` matches a shipped version, and one without it holds the project's edit.
 - Unread: `historyUnavailable` set on `seeds`, which leaves every difference unattributed. Say so rather than reporting a file as untouched.
 
-Report a `stale` seed as safe to take whole and a `drifted` one as a hand merge against the toolkit copy. A hook is the exception, since `canon sync` writes it: read `hooks.writes` for each delete and `hooks.held` for each it leaves, edited or `waiting` on the fix `hooks.pluginGap` names.
+Report a `stale` seed as safe to take whole and a `drifted` one as a hand merge against the toolkit copy. A hook is the exception, since `canon sync` writes it: read `hooks.writes` for each delete and `hooks.held` for each it leaves, edited or `waiting` on the fix `hooks.pluginGap` or `hooks.reason` names.
 
 A seed entry matching says the file's bytes match the shipped seed. It says nothing about whether the harness those files configure is wired, which is the next domain.
 
