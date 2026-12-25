@@ -44,7 +44,7 @@ When `cut` is true, say the oldest turns were dropped. Use the record's `session
 
 Run `echo "$CLAUDE_CODE_ENTRYPOINT"`. When it prints `cli` and `app` is `desktop`, give the operator the better route first and stop there:
 
-- `claude --resume <name>` in a terminal continues the session itself, with every file and tool result it held
+- `claude --resume <id>` in a terminal continues the session itself, with every file and tool result it held
 - Quit and reopen the desktop app before typing in that session there again, since the open window does not show what the terminal added
 
 Carry on only once the operator says they still want a transfer.
