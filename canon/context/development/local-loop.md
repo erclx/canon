@@ -83,8 +83,7 @@ Holds this repository's Claude Code hooks, wired through `.claude/settings.json`
 
 Holds the git hooks, which run as POSIX sh under `sh -e`, so each `grep` that may match nothing sits in an `if` or behind `||`.
 
-- `pre-commit` runs `canon hooks pre-commit` from source and then `lint-staged`. The verb refuses a staged rule or skill the commit takes past a counted limit, and `git commit --no-verify` skips both.
-- `commit-msg` runs `commitlint`, and `pre-push` runs `bun run check`. `post-rewrite` delegates to `post-merge` on `rebase`.
+- `pre-commit` runs `canon hooks pre-commit` then `lint-staged`, `commit-msg` runs `commitlint`, `pre-push` `bun run check`, and `--no-verify` skips each. `post-rewrite` runs `post-merge` on `rebase`.
 - `post-merge` prints a changed lockfile's frozen install, returns without `.canon/tasks` or `canon`, then runs `canon hooks post-merge`, whose verb in `src/hooks/post-merge.ts` owns the six steps
 - Each step is a child verb, being the task archive, `records push`, `worktrees retire-members`, `worktrees reclaim`, `upgrade`, and `claude plugin-update`, and a `CANON_SKIP_*` switch skips one
 - The two worktree children carry no `--root` and share `CANON_SKIP_RECLAIM`. `reclaimReport` reads `process.cwd()` and refuses the worktree the pull ran in, and every other step passes the main root.
@@ -124,7 +123,7 @@ Smaller folders the loop touches.
 
 - `scripts/` owns every shell script except the Claude Code hooks, grouped by domain
 - `scripts/core/` owns the checks that stay scripts, such as the skill-path and seed-independence walks
-- `src/hooks/` owns `canon hooks`, whose `post-merge` verb the `.husky/` hook hands off to, and the guard tests the shell hooks answer to
+- `src/hooks/` owns `canon hooks`, whose `post-merge` and `pre-commit` verbs the `.husky/` hooks hand off to, and the guard tests the shell hooks answer to
 
 ## Gotchas
 
