@@ -263,8 +263,12 @@ describe('readConversation picked answers', () => {
     })
   })
 
-  it('should read an answer in an unknown shape as unread', () => {
-    const path = seed([user('Go', 1), picked({ 'Which?': { id: 4 } }, 2)])
+  it.each([
+    ['an answer in an unknown shape', { id: 4 }],
+    ['a list holding a number', ['Empty', 4]],
+    ['a list holding an object', ['Empty', { label: 'Long' }]],
+  ])('should read %s as unread', (_, answer) => {
+    const path = seed([user('Go', 1), picked({ 'Which?': answer }, 2)])
 
     expect(readConversation(path)).toEqual({
       state: 'unread',
