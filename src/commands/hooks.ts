@@ -1,13 +1,27 @@
 import type { Command } from 'commander'
 import { existsSync, readFileSync } from 'node:fs'
 import {
+  type Check,
+  type CheckAnswer,
+  PASS,
+  runCanonOnPath,
+  runCheck,
+} from '@/hooks/check'
+import {
   checkReply,
   parseStopPayload,
+  readStopPayload,
   readTurnLines,
+  type ReplyCheck,
   type RosterSession,
+  type StopPayload,
   writtenPaths,
 } from '@/hooks/reply-check'
-import { judgePlanWrite, readTranscriptLines } from '@/hooks/plan-guard'
+import {
+  judgePlanWrite,
+  type PlanGuardVerdict,
+  readTranscriptLines,
+} from '@/hooks/plan-guard'
 import { checkStaged } from '@/hooks/pre-commit'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
 import { resolveSessions } from '@/sessions/resolve'
@@ -52,6 +66,77 @@ async function readLiveRoster(): Promise<RosterSession[] | undefined> {
       ? []
       : [{ name: session.name, sessionId: session.sessionId }],
   )
+}
+
+/** Runs the reply checks on the turn a Stop payload closes, resolving links against `root`. */
+function checkStopPayload(
+  payload: StopPayload,
+  root: string,
+): Promise<ReplyCheck> {
+  const turn =
+    payload.transcriptPath === undefined || payload.promptId === undefined
+      ? undefined
+      : readTurnLines(payload.transcriptPath, payload.promptId)
+  return checkReply(payload.reply, {
+    root,
+    written: turn === undefined ? [] : writtenPaths(turn),
+    exists: existsSync,
+    roster: readLiveRoster,
+  })
+}
+
+/** Judges a plan write against the main worktree root its payload's directory belongs to. */
+async function judgePlanPayload(payload: unknown): Promise<PlanGuardVerdict> {
+  const named =
+    typeof payload === 'object' &&
+    payload !== null &&
+    'cwd' in payload &&
+    typeof payload.cwd === 'string'
+      ? payload.cwd
+      : ''
+  const cwd = named || process.env.CLAUDE_PROJECT_DIR || process.cwd()
+  return judgePlanWrite(payload, {
+    cwd,
+    now: () => new Date(),
+    readTranscript: readTranscriptLines,
+    root: await mainWorktreeRoot(cwd),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  })
+}
+
+const planGuard: Check = async ({ payload }) => {
+  const verdict = await judgePlanPayload(payload)
+  return verdict.code === 2
+    ? { kind: 'block', reason: verdict.message ?? '' }
+    : PASS
+}
+
+const uncheckedReply = (why: string): CheckAnswer => ({
+  kind: 'unjudged',
+  reason: `Reply-check: the final reply was not checked. ${why}`,
+})
+
+const replyCheck: Check = async ({ payload }) => {
+  const stop = readStopPayload(payload)
+  if (stop.event !== 'Stop' || stop.active) return PASS
+  if (stop.cwd === undefined || !existsSync(stop.cwd)) {
+    return uncheckedReply(
+      'The payload carried no working directory that exists.',
+    )
+  }
+
+  const check = await checkStopPayload(stop, await mainWorktreeRoot(stop.cwd))
+  if (!check.ok) return { kind: 'block', reason: check.message ?? '' }
+  if (check.unchecked === undefined) return PASS
+  return uncheckedReply(
+    `The ${check.unchecked.join(', ')} check could not run. ${check.message ?? ''}`,
+  )
+}
+
+/** Keyed by the project script each one replaces, which a decline names. */
+const CHECKS: Readonly<Record<string, Check>> = {
+  'plan-guard': planGuard,
+  'reply-check': replyCheck,
 }
 
 function writeRecord(json: boolean | undefined, record: object): void {
@@ -285,16 +370,10 @@ export function register(program: Command): void {
         return
       }
 
-      const turn =
-        payload.transcriptPath === undefined || payload.promptId === undefined
-          ? undefined
-          : readTurnLines(payload.transcriptPath, payload.promptId)
-      const check = await checkReply(payload.reply, {
-        root: opts.root ?? (await mainWorktreeRoot()),
-        written: turn === undefined ? [] : writtenPaths(turn),
-        exists: existsSync,
-        roster: readLiveRoster,
-      })
+      const check = await checkStopPayload(
+        payload,
+        opts.root ?? (await mainWorktreeRoot()),
+      )
 
       writeRecord(opts.json, check)
       if (check.message !== undefined) {
@@ -352,22 +431,53 @@ export function register(program: Command): void {
         return
       }
 
-      const named =
-        typeof payload === 'object' &&
-        payload !== null &&
-        'cwd' in payload &&
-        typeof payload.cwd === 'string'
-          ? payload.cwd
-          : ''
-      const cwd = named || process.env.CLAUDE_PROJECT_DIR || process.cwd()
-      const verdict = await judgePlanWrite(payload, {
-        cwd,
-        now: () => new Date(),
-        readTranscript: readTranscriptLines,
-        root: await mainWorktreeRoot(cwd),
-        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      })
+      const verdict = await judgePlanPayload(payload)
       if (verdict.message) process.stderr.write(`${verdict.message}\n`)
       process.exitCode = verdict.code
+    })
+
+  hooks
+    .command('check')
+    .description('Judge a Claude Code hook payload on stdin by one named check')
+    .argument('<name>', `One of ${Object.keys(CHECKS).sort().join(', ')}`)
+    .helpOption('-h, --help', 'Show this help message')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'The canon plugin runs each check through this verb. A name is the one',
+        'the project script .claude/hooks/<name>.sh carries, and a check the',
+        'project declined with `canon claude decline` gives no output.',
+        '',
+        'The answer follows the hook protocol. A note is one JSON object on',
+        'stdout, and every other line goes to stderr. The project is',
+        'CLAUDE_PROJECT_DIR, or the working directory without it.',
+        '',
+        'Exit codes:',
+        '  0  the check passed, left a note, or was declined',
+        '  1  nothing was judged, being an unknown name, a terminal on stdin, a',
+        '     payload that did not parse, or an input the check could not read',
+        '  2  the call is refused, with the reason on stderr',
+        '',
+        'Examples:',
+        '  printf "%s" "$payload" | canon hooks check plan-guard',
+        '',
+      ].join('\n'),
+    )
+    .action(async (name: string) => {
+      if (process.stdin.isTTY) {
+        process.stderr.write('Pipe a Claude Code hook payload on stdin.\n')
+        process.exitCode = 1
+        return
+      }
+
+      const output = await runCheck(name, readFileSync(0, 'utf8'), {
+        canon: runCanonOnPath,
+        checks: CHECKS,
+        project: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+      })
+      process.stdout.write(output.stdout)
+      process.stderr.write(output.stderr)
+      process.exitCode = output.code
     })
 }
