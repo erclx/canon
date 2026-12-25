@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  applyHookSync,
   applyHookWrites,
   planHookSync,
   readHookSync,
@@ -110,6 +112,55 @@ describe('planHookSync', () => {
   })
 })
 
+describe('planHookSync against the plugin', () => {
+  const MERGED = '.claude/hooks/silent-turn.sh'
+  const gap = { reason: 'disabled', message: 'Off.' } as const
+
+  it.each([undefined, 'c0ffee'])(
+    'should hold a script the plugin cannot take over yet, attributed to %s',
+    (since) => {
+      const plan = planHookSync(
+        report({ state: 'retired', rel: MERGED, since }),
+        {},
+        gap,
+      )
+
+      expect(plan).toEqual({
+        writes: [],
+        held: [{ rel: MERGED, state: 'waiting' }],
+        pluginGap: gap,
+      })
+    },
+  )
+
+  it('should delete a retired script nothing took over whatever the plugin does', () => {
+    const plan = planHookSync(
+      report({
+        state: 'retired',
+        rel: '.claude/hooks/index-reminder.sh',
+        since: 'c0ffee',
+      }),
+      {},
+      gap,
+    )
+
+    expect(plan).toEqual({
+      writes: [{ action: 'delete', rel: '.claude/hooks/index-reminder.sh' }],
+      held: [],
+    })
+  })
+
+  it('should leave a customized script out of the hold', () => {
+    const plan = planHookSync(
+      report({ state: 'retired', rel: MERGED }),
+      { [MERGED]: { disposition: 'customized' } },
+      gap,
+    )
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+})
+
 describe('applyHookWrites', () => {
   let toolkit: string
   let target: string
@@ -154,6 +205,25 @@ describe('applyHookWrites', () => {
     await applyHookWrites(toolkit, target, [{ action: 'delete', rel: retired }])
 
     expect(existsSync(join(target, retired))).toBe(false)
+  })
+
+  it('should leave no empty hooks folder behind', async () => {
+    write(target, HOOK, 'old body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: HOOK }])
+
+    expect(existsSync(join(target, '.claude/hooks'))).toBe(false)
+  })
+
+  it("should keep the project's own hook beside a deleted one", async () => {
+    write(target, HOOK, 'old body\n')
+    write(target, '.claude/hooks/own.sh', 'own body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: HOOK }])
+
+    expect(readFileSync(join(target, '.claude/hooks/own.sh'), 'utf8')).toBe(
+      'own body\n',
+    )
   })
 })
 
@@ -265,6 +335,136 @@ describe('readHookSync', () => {
   })
 })
 
+describe('a project holding the scripts the plugin took over', () => {
+  const SCRIPTS = [
+    'board-validate.sh',
+    'plan-guard.sh',
+    'pr-create-log.sh',
+    'records-index.sh',
+    'records-push.sh',
+    'reply-check.sh',
+    'review-post-scan.sh',
+    'scratch-guard.sh',
+    'search-reminder.sh',
+    'standards-audit.sh',
+  ]
+  /** The settings file canon seeded while it still shipped the scripts. */
+  const SETTINGS = readFileSync(
+    join(
+      import.meta.dirname,
+      '../migrate/fixtures/seeded-hooks/tooling/claude/seeds/.claude/settings.json',
+    ),
+    'utf8',
+  )
+  const toolkit = join(import.meta.dirname, '../..')
+  const live = () => Promise.resolve(undefined)
+  let target: string
+
+  const seedsReport = (edited: readonly string[] = []): SeedsReport =>
+    report(
+      ...SCRIPTS.map((script) => ({
+        state: 'retired' as const,
+        rel: `.claude/hooks/${script}`,
+        ...(edited.includes(script) ? {} : { since: 'c0ffee' }),
+      })),
+    )
+  const settingsPath = () => join(target, '.claude/settings.json')
+  const held = () => readdirSync(join(target, '.claude/hooks')).sort()
+
+  beforeEach(() => {
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-retire-'))
+    mkdirSync(join(target, '.claude/hooks'), { recursive: true })
+    for (const script of SCRIPTS) {
+      writeFileSync(join(target, '.claude/hooks', script), 'body\n')
+    }
+    writeFileSync(settingsPath(), SETTINGS)
+  })
+
+  afterEach(() => {
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  it('should lose every script and entry and keep the rest of its settings', async () => {
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(existsSync(join(target, '.claude/hooks'))).toBe(false)
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(
+      `${SETTINGS.slice(0, SETTINGS.indexOf(',\n  "hooks"'))}\n}\n`,
+    )
+  })
+
+  it('should keep an edited script with its entry and name it', async () => {
+    const edited = ['reply-check.sh']
+
+    const sync = await readHookSync(toolkit, target, seedsReport(edited), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.held).toEqual([
+      { rel: '.claude/hooks/reply-check.sh', state: 'retired' },
+    ])
+    expect(held()).toEqual(edited)
+    const { hooks } = JSON.parse(readFileSync(settingsPath(), 'utf8'))
+    expect(Object.keys(hooks)).toEqual(['Stop'])
+  })
+
+  it("should keep the project's own hook in a group it shared with a removed one", async () => {
+    const own = { type: 'command', command: '.claude/hooks/own.sh' }
+    const settings = JSON.parse(SETTINGS)
+    settings.hooks.PreToolUse[1].hooks.push(own)
+    writeFileSync(settingsPath(), JSON.stringify(settings, null, 2))
+    writeFileSync(join(target, '.claude/hooks/own.sh'), 'own\n')
+
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(held()).toEqual(['own.sh'])
+    expect(JSON.parse(readFileSync(settingsPath(), 'utf8')).hooks).toEqual({
+      PreToolUse: [{ matcher: 'Write|Edit', hooks: [own] }],
+    })
+  })
+
+  it('should change nothing while the plugin cannot run the checks', async () => {
+    const gap = { reason: 'outdated', message: 'Too old.' } as const
+
+    const sync = await readHookSync(
+      toolkit,
+      target,
+      seedsReport(['reply-check.sh']),
+      () => Promise.resolve(gap),
+    )
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.pluginGap).toEqual(gap)
+    expect(sync.held.map((hook) => hook.state)).toEqual(
+      SCRIPTS.map(() => 'waiting'),
+    )
+    expect(held()).toEqual(SCRIPTS)
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(SETTINGS)
+  })
+
+  it('should keep every script while the settings running them cannot be read', async () => {
+    const broken = SETTINGS.replace(/"deny": \[[^\]]*\]/, '"deny": "Agent"')
+    writeFileSync(settingsPath(), broken)
+
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.settings.state).toBe('unreadable')
+    expect(sync.held.map((hook) => hook.state)).toEqual(
+      SCRIPTS.map(() => 'waiting'),
+    )
+    expect(held()).toEqual(SCRIPTS)
+  })
+
+  it('should hold the scripts of a project the plugin stays quiet in', async () => {
+    const sync = await readHookSync(toolkit, target, seedsReport())
+
+    expect(sync.writes).toEqual([])
+    expect(sync.pluginGap?.reason).toBe('unstamped')
+  })
+})
+
 describe('resolveHook', () => {
   let toolkit: string
 
@@ -290,6 +490,20 @@ describe('resolveHook', () => {
     expect(resolveHook(toolkit, '.claude/hooks/old.sh', ['old.sh'])).toEqual({
       rel: '.claude/hooks/old.sh',
     })
+  })
+
+  it('should resolve a check by its bare name to the key its old path records', () => {
+    const retired = ['scratch-guard.sh']
+    const key = { rel: '.claude/hooks/scratch-guard.sh' }
+
+    expect(resolveHook(toolkit, 'scratch-guard', retired)).toEqual(key)
+    expect(
+      resolveHook(toolkit, '.claude/hooks/scratch-guard.sh', retired),
+    ).toEqual(key)
+  })
+
+  it('should not resolve a bare name that is no check', () => {
+    expect(resolveHook(toolkit, 'own', ['scratch-guard.sh'])).toBeUndefined()
   })
 
   it('should not resolve a path outside the hooks folder', () => {

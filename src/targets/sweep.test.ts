@@ -60,6 +60,18 @@ describe('sweepTargets', () => {
     expect(report.targets.map((target) => target.paths)).toEqual([[birch]])
   })
 
+  it('should leave out a checkout of canon itself, which is no target', async () => {
+    const own = stamp('canon')
+    writeFileSync(
+      join(own, 'package.json'),
+      JSON.stringify({ name: '@erclx/canon' }),
+    )
+
+    const report = await sweepTargets([ROOT], { originOf: noOrigin })
+
+    expect(report.targets).toEqual([])
+  })
+
   it('should find a target still stamped at the retired path and mark it', async () => {
     const delta = stampLegacy('delta')
 

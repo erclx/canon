@@ -70,12 +70,12 @@ Spawns `src/cli.ts` as a real process against a temporary directory, so a case a
 
 ### `.claude/hooks/`
 
-Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. Each seeded hook has a twin in `tooling/claude/seeds/.claude/hooks/` maintained by hand, and seven of the eleven shared names stay byte-identical.
+Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. The five here serve this repository alone, each with a `canon-no-seed:` reason, and the canon plugin runs the session checks every project shares. They exit in a project with no stamp, so `canon/config/config.json` is an empty one.
 
-- `standards-audit.sh`, `reply-check.sh`, `records-push.sh`, and `plan-guard.sh` differ on purpose, as the seed runs an installed `canon` and this copy prefers `src/cli.ts`
-- Every hook reading a payload opens with `IFS= read -r -d '' -t 2 input`, never `cat`, as `src/hooks/guard/` tests hold. `write-hook` carries why, and `scratch-guard.sh` fails open on it
-- `memory-guard.sh` and `review-post-scan.sh` cut a `Bash` command with one `awk` pass that drops heredoc bodies, and an arithmetic or `let` shift is text rather than an opener
-- `precompact-handoff.sh` blocks the first manual `/compact` once and instructs on `auto`, where a block reaches nobody. `reply-check.sh` blocks once on `Stop`.
+- Those checks run the installed plugin and `canon`, so a change under `src/hooks/` or `claude/hooks/` reaches a session here only after a release
+- Every hook reading a payload opens with `IFS= read -r -d '' -t 2 input`, never `cat`, as `src/hooks/guard/` tests hold. `write-hook` carries why
+- `memory-guard.sh` cuts a `Bash` command with one `awk` pass that drops heredoc bodies, and an arithmetic or `let` shift is text rather than an opener
+- `precompact-handoff.sh` blocks the first manual `/compact` once and instructs on `auto`, where a block reaches nobody
 - Auto memory is off and `Agent` and `Task` are denied, as in the seed, though Workflow agents still run. Compaction, usage-limit, and inbound settings stay per-operator.
 
 ### `.husky/`
@@ -93,8 +93,8 @@ Holds the git hooks, which run as POSIX sh under `sh -e`, so each `grep` that ma
 Holds the gitignored record folders, where `canon/context/context-model.md` fixes the rule that every gitignored record lives here and nothing tracked does.
 
 - A linked worktree resolves `plans/`, `review/`, and `tasks/` at the main root. `Edit` and `Write` refuse a main-root path, so write through the routes `session-worktree` states.
-- `records-index.sh` regenerates the task board index, since the index walk skips gitignored folders. A shell write fires no `PostToolUse` hook, so `task-create` regenerates positionally.
-- `board-validate.sh` runs `canon tasks validate` after an edit to `priority.md` and hands back its findings without blocking, so a hand edit is named in the turn that made it
+- The `records-index` check regenerates the task board index, since the index walk skips gitignored folders. A shell write fires no `PostToolUse` hook, so `task-create` regenerates positionally.
+- The `board-validate` check runs `canon tasks validate` after an edit to `priority.md` and hands back its findings without blocking, so a hand edit is named in the turn that made it
 - `canon tasks archive` moves a shipped task and its plan into `archive/` inside their own folders, and the `Pull request:` line is what lets a merge close the task
 - `canon records push` backs every folder but `tmp`, `ordinal-locks`, and `.records.git` to a private remote through `.canon/.records.git`, skipping the media `MEDIA_PATHSPECS` names under `video/`
 

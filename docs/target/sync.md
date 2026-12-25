@@ -35,7 +35,7 @@ Attribution reads `canon/config/config.json`, falling back to `.claude/canon/con
 - `unattributed` means the toolkit shipped the path, but the content matches no published version
 - `project` means it only shares a retired name
 
-`--json` prints a machine-readable report. Use `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded files, seed drift, tooling, `permissions`, `reverse`, and an edited hook never count toward that code. An unmigrated domain does, and so does a hook script `canon sync` would add, replace, delete, or wire.
+`--json` prints a machine-readable report. Use `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded files, seed drift, tooling, `permissions`, `reverse`, and an edited hook never count toward that code. An unmigrated domain does, and so does a hook script `canon sync` would delete.
 
 ## Update canon itself
 
@@ -59,9 +59,16 @@ To stop doing this by hand, turn auto-update on once under `/plugin` in the Mark
 
 ## Catch-all
 
-`canon sync <path>` runs every installed domain's sync and touches no seed but the hook scripts under `.claude/hooks/`. It adds a missing hook, replaces or deletes one history proves untouched, and merges only the hook groups of `.claude/settings.json`. A hook the project edited is held and listed.
+`canon sync <path>` runs every installed domain's sync and touches no seed but the hook scripts older releases put under `.claude/hooks/`. The canon plugin runs those checks now, so sync deletes each script history proves untouched, with its entries in `.claude/settings.json`. A script the project edited is held and listed.
 
-Deleting a hook's script no longer opts out. The canon plugin runs a check whose script is gone, and the next sync writes the script back. Run `canon claude decline <path>` to keep sync from writing a hook and the plugin from running it, or `canon claude customize <path>` to keep an edited copy, each taking the path as `.claude/hooks/<script>`.
+### Hook scripts and the plugin
+
+Sync deletes no script while the plugin cannot take over, and names the reason and the command that fixes it. A session opened without the plugin runs no checks.
+
+- It waits on a plugin that is missing, off in the project, too old, or unreadable, and on a project with no canon stamp
+- Deleting a script does not turn its check off, since the plugin then runs it
+- `canon claude decline <check>` turns one off, such as `canon claude decline scratch-guard`
+- `canon claude customize <check>` keeps an edited script running in the plugin's place, and both verbs also take the old path
 
 ## Targeted
 

@@ -71,34 +71,35 @@ A project installed before the board became a folder still holds `.claude/TASKS.
 - Keep only what is project-specific in the project file, since project settings layer over user settings
 - Expect `permissions.deny` to hold `Agent` and `Task`, so no session spawns a subagent and parallel work runs as separate background sessions
 - Expect `autoMemoryEnabled` to be `false`. A person turns it back on for themselves in `settings.local.json`.
-- Run `canon migrate session-defaults` on a target seeded before those defaults or the merge entries, since sync rewrites only the hook groups of an existing settings file
+- Run `canon migrate session-defaults` on a target seeded before those defaults or the merge entries, since sync cuts only retired hook entries from an existing settings file
 
 The seed denies `Bash(gh pr merge:*)` and the REST form `Bash(gh api *pulls/*/merge*)`, so an agent merges only through `canon pr merge`. It carries no rule on that verb, since an ask prompts even in auto mode. A target gets both denies from `canon migrate session-defaults --write`, and sync warns while either is absent.
 
 Neither covers more than the form an agent writes by default. A target migrated earlier can still ask before `canon pr merge`, and one seeded before the ask can still deny it. The migration never removes an entry, so `canon claude sync` names each with the hand removal until the operator deletes it.
 
-### Seeded hooks
+### Session checks
 
-The seed wires each script under `.claude/hooks/` to one event.
+The seed carries no hook, since the canon plugin runs each check in every project canon has stamped.
 
-| Event       | Scripts                                                                           |
-| ----------- | --------------------------------------------------------------------------------- |
-| PreToolUse  | `search-reminder.sh`, `scratch-guard.sh`, `review-post-scan.sh`, `plan-guard.sh`  |
-| PostToolUse | `standards-audit.sh`, `records-index.sh`, `board-validate.sh`, `pr-create-log.sh` |
-| Stop        | `reply-check.sh`                                                                  |
+| Event       | Checks                                                                |
+| ----------- | --------------------------------------------------------------------- |
+| PreToolUse  | `search-reminder`, `scratch-guard`, `review-post-scan`, `plan-guard`  |
+| PostToolUse | `standards-audit`, `records-index`, `board-validate`, `pr-create-log` |
+| Stop        | `reply-check`                                                         |
+| SessionEnd  | `records-push`                                                        |
 
-`canon sync` keeps each script current and wires it, merging only the hook groups of `.claude/settings.json`, and `canon sync --check --exit-code` fails while one is missing, stale, or unwired. A script the project edited is held rather than overwritten.
+Older releases seeded each check as a script under `.claude/hooks/`. `canon sync` deletes an untouched script with its settings entries, holds one the project edited, and holds them all while the plugin cannot run the checks.
 
-- Run `canon claude decline <path>` to opt out of a hook, since a deleted script comes back on the next sync
-- Run `canon claude customize <path>` to keep an edited copy through every sync
+- Run `canon claude decline <check>` to turn a check off, since deleting its script hands the check to the plugin
+- Run `canon claude customize <check>` to keep an edited script running in place of the plugin's check
 
 ### The reply check
 
-`reply-check.sh` runs `canon hooks reply-check` and sends the reply back at most once, naming every unnamed write, missing link, and bare session id together.
+The `reply-check` check sends the reply back at most once, naming every unnamed write, missing link, and bare session id together.
 
 - A write under a linked worktree must appear by its absolute path, and any other by its basename
 - A turn with no write, link, or 8-hex token exits before `canon` starts
-- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which `canon sync` deletes with their settings entries once history proves a target's copy untouched
+- It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which `canon sync` deletes under the same rules
 - `canon sync --check` names each retired script still wired under `hooks.retired`, and an edited one stays with its hand removal
 
 ### The UI pass entries
@@ -120,7 +121,7 @@ A pass still prompts for `gh api`, `curl`, and `canon pr preview --check` under 
 
 ### The plan guard
 
-`plan-guard.sh` hands a plan write to `canon hooks plan-guard`, which blocks a new plan until `plan-change` is invoked for it, as a heredoc loads no plan rule. It passes when no assistant tool call in the transcript parses, though a format change in the Skill call alone still blocks. It logs each decision under `.canon/tmp/hooks/plan-guard/`.
+The `plan-guard` check blocks a new plan until `plan-change` is invoked for it, as a heredoc loads no plan rule. It passes when no assistant tool call in the transcript parses, though a format change in the Skill call alone still blocks. It logs each decision under `.canon/tmp/hooks/plan-guard/`.
 
 That log also names each plan's owner, the session on the last `pass` line for it, and guards a write onto an existing plan.
 

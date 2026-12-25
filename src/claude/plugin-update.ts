@@ -2,6 +2,8 @@
 export interface PluginInstall {
   readonly id: string
   readonly version: string
+  /** Whether the plugin runs in the folder the list was read from. */
+  readonly enabled?: boolean
 }
 
 /**

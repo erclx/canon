@@ -89,11 +89,10 @@ A run without `--json` that measures ends on one closing line on stderr. A faili
 
 Rewrite the sentence on a ban hit rather than swapping the token. A code span clears the report only where the token is an identifier under discussion, while a character reference such as `&lt;` or `&amp;` is never a hit, since the semicolon ends the reference rather than a clause.
 
-The audit runs in three places:
+The audit runs in two places:
 
-- `.claude/hooks/standards-audit.sh` after each markdown edit, handing back every finding
+- The canon plugin's `standards-audit` check after each markdown edit, handing back every finding
 - The `Markdown` stage of `canon gate run`, over the whole corpus except `CHANGELOG.md`, which a scaffolded project reaches through `scripts/verify.ts`
-- The same check in a target, from its seeded hook or from the canon plugin where the script is gone
 
 With no `canon` on `PATH`, a local `scripts/verify.ts` run skips its canon checks with an install hint. Under `CI=true` it runs the release the project's stamp records through `bunx`, and fails when the stamp holds no version or the gate prints no record.
 

@@ -617,11 +617,12 @@ function isPluginHooksManifest(path: string): boolean {
 
 /**
  * Whether a path's stem repeats its parent folder, whole or as a `<folder>-`
- * prefix. Exempt are the context model, replay snapshots, and a plugin's
- * `hooks/hooks.json`.
+ * prefix. Exempt are the context model, the stamp, replay snapshots, and a
+ * plugin's `hooks/hooks.json`.
  */
 export function isFolderEchoedName(path: string): boolean {
   if (path === 'canon/context/context-model.md') return false
+  if (path === 'canon/config/config.json') return false
   if (isPluginHooksManifest(path)) return false
   if (path.startsWith('sandbox/fixtures/replay/')) return false
   const segments = path.split('/')

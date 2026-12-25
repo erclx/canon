@@ -12,7 +12,8 @@ import {
 import { applySettingsEdits } from '@/migrate/settings-edit'
 import { writeDispositions } from '@/sync/stamp'
 
-const TOOLKIT_ROOT = join(import.meta.dirname, '../..')
+/** A toolkit whose settings seed wires hooks, which the real one no longer does. */
+const TOOLKIT_ROOT = join(import.meta.dirname, 'fixtures/seeded-hooks')
 
 const command = (script: string): string =>
   `"$CLAUDE_PROJECT_DIR"/.claude/hooks/${script}`
@@ -224,6 +225,32 @@ describe('planHookRemoval', () => {
 
     expect(JSON.parse(removed(source, 'old.sh', 'older.sh')).hooks).toEqual({
       PreToolUse: [{ matcher: 'Bash', hooks: [hook('plan-guard.sh')] }],
+    })
+  })
+
+  it('should remove the hooks key once no event is left, keeping the rest as written', () => {
+    const source = [
+      '{',
+      '  "env": { "FOO": "1" },',
+      '  "hooks": {',
+      `    "Stop": [{ "hooks": [${JSON.stringify(hook('old.sh'))}] }]`,
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+
+    expect(removed(source, 'old.sh')).toBe('{\n  "env": { "FOO": "1" }\n}\n')
+  })
+
+  it('should keep an event the project left empty itself', () => {
+    const source = JSON.stringify(
+      { hooks: { Notification: [], Stop: [{ hooks: [hook('old.sh')] }] } },
+      null,
+      2,
+    )
+
+    expect(JSON.parse(removed(source, 'old.sh'))).toEqual({
+      hooks: { Notification: [] },
     })
   })
 

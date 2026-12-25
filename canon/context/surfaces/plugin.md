@@ -9,7 +9,7 @@ description: The plugin skills and session checks shipped to target projects, th
 
 Owns everything the toolkit ships outward under the Claude domain, being the plugin skills in `claude/skills/`, the manifest and marketplace entry that deliver them, and the `canon claude` verbs that seed a target.
 
-A skill loads live from the plugin root and stays toolkit-owned, while a seed is copied once and then belongs to the project, save the hook scripts `canon claude sync` keeps current. Skills call the CLI and never reimplement it, and the toolkit's internal skills sit outside the boundary.
+A skill loads live from the plugin root and stays toolkit-owned, while a seed is copied once and then belongs to the project. Skills call the CLI and never reimplement it, and the toolkit's internal skills sit outside the boundary.
 
 ## Layout
 
@@ -33,10 +33,10 @@ Holds the plugin's hooks at the default path, which Claude Code merges into ever
 
 ### `claude/hooks/check.sh`
 
-Runs the ten session checks on the events and tools the seeded settings give them, one `hooks.json` entry each, so a check that fails never takes another with it. It starts `canon hooks check <name>` only on a payload that check could act on.
+Runs the ten session checks a project once held as scripts, one `hooks.json` entry each, so a check that fails never takes another with it. It starts `canon hooks check <name>` only on a payload that check could act on.
 
-- It exits in a project with no stamp up to its repository root, and while the project holds `.claude/hooks/<name>.sh`, so no check runs twice
-- `src/hooks/` holds each decision, declines included, and `src/hooks/guard/` runs each case through the scripts and the command, so an edit to one fails until the other matches
+- It exits in a project with no stamp up to its repository root, and while the project holds `.claude/hooks/<name>.sh`, so no check runs twice in a project that has not synced
+- `src/hooks/` holds each decision, declines included, and `src/hooks/guard/` runs each acting case through the command
 - A missing or older canon reports that the check did not run and exits 1, which blocks nothing
 - No entry carries an `if` filter, since `Bash(*.canon/plans/*)` never fired for `cat > .canon/plans/x.md` and would let that plan past the guard
 - A plugin's `SessionEnd` hooks share 1.5 seconds whatever `timeout` they set, so the records backup runs detached and its failure line is lost
@@ -72,16 +72,16 @@ Holds the opt-in bundle, a manifest with no skills that depends on `canon`, `hyp
 Owns the logic behind `canon claude`, with its verbs registered in `src/commands/claude.ts`.
 
 - `seeds.ts` plans and applies the `init` copy, `seeds-list.ts` reads the same plan, and `settings.ts` merges the user-level config `setup` writes
-- `gitignore.ts` reconciles a target's `.gitignore` against `tooling/claude/manifest.toml`, the only file `sync` writes
+- `gitignore.ts` reconciles a target's `.gitignore` against `tooling/claude/manifest.toml`
 - The `skills-*.ts` modules read the shipped catalog for the `skills` verbs, being list, audit, families, headings, drift, reach, callers, and rank
-- `routing.ts` counts the bullets per `CLAUDE.md` section that name a path, and `plugin-update.ts` backs `plugin-update`
+- `routing.ts` counts `CLAUDE.md` bullets naming a path, `plugin-update.ts` backs `plugin-update`, and `plugin-installed.ts` reads whether the plugin runs the checks in a folder
 - `cases/` holds the routing corpus `skills rank` scores against, and `all.test.ts` fails until every shipped skill has a case
 
 ### `tooling/claude/`
 
 Holds what `canon claude init` lands, and `claude` is excluded from `canon tooling` discovery.
 
-- `seeds/` carries the `CLAUDE.md` seed, `.claude/settings.json`, its hook scripts, and the `canon/DESIGN.md` and `canon/REQUIREMENTS.md` starters
+- `seeds/` carries the `CLAUDE.md` seed, `.claude/settings.json`, and the `canon/DESIGN.md` and `canon/REQUIREMENTS.md` starters
 - `manifest.toml` declares the `.gitignore` section `sync` reconciles, one `.canon/` root entry plus two `.claude/` carve-outs
 - `user/` holds what `setup` installs into `~/.claude/`, being the statusline script and the settings template
 - `setup` is the only verb writing outside a target, and it refuses this repository's own `.claude/`

@@ -7,9 +7,9 @@ import { execa } from 'execa'
 import { singleLine } from '@/commands/upgrade'
 import { gitEnv } from '@/git/env'
 import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
+import { listPluginInstalls } from '@/claude/plugin-installed'
 import {
   matchInstall,
-  type PluginInstall,
   readPluginName,
   updatedMessage,
 } from '@/claude/plugin-update'
@@ -251,9 +251,6 @@ const USER_DIR = join('tooling', 'claude', 'user')
 const STATUSLINE = 'statusline-command.sh'
 const PLUGIN_MANIFEST = join('claude', '.claude-plugin', 'plugin.json')
 
-/** A local cache read, not a network round trip, matching reclaim.ts's own bound for `claude agents --json`. */
-const PLUGIN_LIST_TIMEOUT_MS = 10_000
-
 /**
  * `claude plugin update` fetches a marketplace archive over the network, so a
  * stalled fetch should not hang the caller, which is a git hook on the
@@ -306,7 +303,7 @@ export function register(program: Command): void {
   claude
     .command('sync')
     .description(
-      'Reconcile .gitignore and the seeded hooks against the toolkit',
+      'Reconcile .gitignore and the retired hook scripts against the toolkit',
     )
     .argument('[target]', 'Target directory', '.')
     .helpOption('-h, --help', 'Show this help message')
@@ -317,12 +314,13 @@ export function register(program: Command): void {
         'Writes .gitignore: adds the entries the claude manifest lists and',
         'drops ones under its headers that the manifest no longer lists.',
         '',
-        'Writes the seeded hooks under .claude/hooks/: adds a missing one,',
-        'replaces one history proves untouched, and deletes a retired one',
-        'history proves untouched. A hook the project edited is held and',
-        'reported, and one recorded by `canon claude customize` or',
-        '`canon claude decline` is left alone. Then merges the hook groups',
-        'of .claude/settings.json, leaving every other key as written.',
+        'Deletes each hook script under .claude/hooks/ whose check the canon',
+        'plugin now runs, with its entries in .claude/settings.json, leaving',
+        'every other key as written. The scripts stay, with the reason and the',
+        'command that fixes it, while the plugin is missing, off, too old, or',
+        'unreadable. A script the project edited is held and reported, and one',
+        'recorded by `canon claude customize` or `canon claude decline` is',
+        'left alone.',
         '',
         'Any other seeded file is reported, never rewritten, and a missing',
         'one points at `canon claude init`. A CLAUDE.md Key paths running',
@@ -1262,42 +1260,6 @@ async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
     message: updatedMessage(install.version, afterVersion),
   })
   return 0
-}
-
-type ListInstallsResult =
-  | { readonly kind: 'ok'; readonly installs: readonly PluginInstall[] }
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'failed'; readonly detail: string }
-
-/**
- * `missing` separates a `claude` absent from PATH, the one failure permanent
- * enough for the hook to silence. With `reject: false`, execa reports it as
- * `ENOENT` on the result rather than by throwing.
- */
-async function listPluginInstalls(): Promise<ListInstallsResult> {
-  const result = await execa('claude', ['plugin', 'list', '--json'], {
-    reject: false,
-    timeout: PLUGIN_LIST_TIMEOUT_MS,
-    env: gitEnv(),
-    extendEnv: false,
-  })
-
-  if (result.code === 'ENOENT') return { kind: 'missing' }
-  if (result.exitCode !== 0) {
-    return { kind: 'failed', detail: (result.stderr || result.stdout).trim() }
-  }
-
-  try {
-    return {
-      kind: 'ok',
-      installs: JSON.parse(result.stdout) as readonly PluginInstall[],
-    }
-  } catch {
-    return {
-      kind: 'failed',
-      detail: '`claude plugin list --json` did not print valid JSON.',
-    }
-  }
 }
 
 function refusePluginUpdate(

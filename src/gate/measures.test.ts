@@ -1662,6 +1662,10 @@ describe('isFolderEchoedName', () => {
     expect(isFolderEchoedName('canon/context/context-model.md')).toBe(false)
   })
 
+  it('should pass the stamp, whose path every canon release reads', () => {
+    expect(isFolderEchoedName('canon/config/config.json')).toBe(false)
+  })
+
   it('should still flag another entry prefixed with the context folder', () => {
     expect(isFolderEchoedName('canon/context/context-notes.md')).toBe(true)
   })

@@ -1,12 +1,17 @@
 /**
- * Plans and applies the seeded hook writes `canon claude sync` makes, read off the seeds report. Hooks
- * are the one seed kept current, since a stale guard misbehaves where a stale document only reads old.
- * A hook the project edited is held, and one it declined or customized is never touched.
+ * Plans and applies the hook script writes `canon claude sync` makes, off the seeds report. Most are
+ * deletes, since the canon plugin runs the checks projects once held as scripts. A hook the project
+ * edited is held, and one it declined or customized is never touched.
  */
 
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { readdir, rm, rmdir } from 'node:fs/promises'
 import { basename, join, posix } from 'node:path'
+import {
+  findPluginGap,
+  listPluginInstalls,
+  type PluginGap,
+} from '@/claude/plugin-installed'
 import { applySeeds } from '@/claude/seeds'
 import { writeSettings } from '@/claude/settings'
 import {
@@ -19,7 +24,7 @@ import {
 } from '@/migrate/hook-wiring'
 import { readSessionDefaults } from '@/migrate/session-defaults'
 import { applySettingsEdits } from '@/migrate/settings-edit'
-import type { SeedsReport } from '@/sync/seeds-report'
+import type { SeedReportEntry, SeedsReport } from '@/sync/seeds-report'
 import {
   type DomainDispositions,
   hashFile,
@@ -32,6 +37,24 @@ import { normalizeGoldenPath, type Transition } from '@/tooling/disposition'
 const HOOKS_PREFIX = '.claude/hooks/'
 const SEEDS_DIR = join('tooling', 'claude', 'seeds')
 
+/** Each retired script whose check the canon plugin runs, mapped to that check's name. */
+export const PLUGIN_RUN_HOOKS: Readonly<Record<string, string>> = {
+  'board-validate.sh': 'board-validate',
+  'path-form.sh': 'reply-check',
+  'plan-guard.sh': 'plan-guard',
+  'pr-create-log.sh': 'pr-create-log',
+  'records-index.sh': 'records-index',
+  'records-push.sh': 'records-push',
+  'reply-check.sh': 'reply-check',
+  'reply-links.sh': 'reply-check',
+  'review-post-scan.sh': 'review-post-scan',
+  'scratch-guard.sh': 'scratch-guard',
+  'search-reminder.sh': 'search-reminder',
+  'session-name.sh': 'reply-check',
+  'silent-turn.sh': 'reply-check',
+  'standards-audit.sh': 'standards-audit',
+}
+
 /** One file the sync writes, by its target-relative posix path. */
 export interface HookWrite {
   readonly action: 'add' | 'update' | 'delete'
@@ -39,23 +62,40 @@ export interface HookWrite {
 }
 
 /**
- * A hook the sync leaves in place because the project edited it: a `drifted` one differs from every
- * shipped version, and a `retired` one matches none, so deleting it could lose that edit.
+ * A hook the sync leaves in place. The project edited a `drifted` or `retired` one, which matches no
+ * shipped version, so a write could lose that edit. A `waiting` one stays until the canon plugin runs its
+ * check, or until the settings file running it can be read, since a delete sooner would leave either broken.
  */
 export interface HeldHook {
   readonly rel: string
-  readonly state: 'drifted' | 'retired'
+  readonly state: 'drifted' | 'retired' | 'waiting'
 }
 
 export interface HookSyncPlan {
   /** In seeds report order, shipped hooks first and retired ones after. */
   readonly writes: readonly HookWrite[]
   readonly held: readonly HeldHook[]
+  /** Why the plugin does not run the checks of the `waiting` hooks, present only when one is held. */
+  readonly pluginGap?: PluginGap
+}
+
+/** Whether a seeds report entry is a script only the plugin can take over from. */
+function needsPlugin(
+  entry: SeedReportEntry,
+  dispositions: DomainDispositions,
+): boolean {
+  const rel = toStampKey(entry.rel)
+  return (
+    entry.state === 'retired' &&
+    dispositions[rel] === undefined &&
+    Object.hasOwn(PLUGIN_RUN_HOOKS, basename(rel))
+  )
 }
 
 export function planHookSync(
   report: SeedsReport,
   dispositions: DomainDispositions,
+  pluginGap?: PluginGap,
 ): HookSyncPlan {
   const writes: HookWrite[] = []
   const held: HeldHook[] = []
@@ -76,7 +116,10 @@ export function planHookSync(
         held.push({ rel, state: 'drifted' })
         break
       case 'retired':
-        if (entry.since === undefined) held.push({ rel, state: 'retired' })
+        if (pluginGap !== undefined && needsPlugin(entry, dispositions)) {
+          held.push({ rel, state: 'waiting' })
+        } else if (entry.since === undefined)
+          held.push({ rel, state: 'retired' })
         else writes.push({ action: 'delete', rel })
         break
       case 'matching':
@@ -84,10 +127,34 @@ export function planHookSync(
     }
   }
 
-  return { writes, held }
+  return {
+    writes,
+    held,
+    ...(pluginGap !== undefined && held.some((hook) => hook.state === 'waiting')
+      ? { pluginGap }
+      : {}),
+  }
 }
 
-/** Copies each added or updated hook with the executable bit, and deletes each retired one. */
+/** Reads why the plugin runs no check in a target, or `undefined` where it runs them. */
+export type PluginGapReader = (target: string) => Promise<PluginGap | undefined>
+
+/** The plugin stays quiet in a project with no stamp, so that is a gap whatever is installed. */
+const readPluginGap: PluginGapReader = async (target) =>
+  readStamp(target) === undefined
+    ? {
+        reason: 'unstamped',
+        message:
+          'The canon plugin runs its checks only in a project canon has stamped. Run `canon gov install <stack>` or `canon tooling sync <stack> --write` to stamp this one.',
+      }
+    : findPluginGap(await listPluginInstalls(target))
+
+/** What settles the hooks held for want of the plugin, naming the command that closes the gap. */
+export function pluginGapNote(gap: PluginGap): string {
+  return `The canon plugin takes over a waiting hook's check, so sync keeps the script until it can. ${gap.message} Then run \`canon sync\` again.`
+}
+
+/** Copies each added or updated hook with the executable bit, and deletes each retired one, with the folder once empty. */
 export async function applyHookWrites(
   toolkitRoot: string,
   target: string,
@@ -105,9 +172,12 @@ export async function applyHookWrites(
     })),
   )
 
-  for (const write of writes) {
-    if (write.action === 'delete') await rm(join(target, write.rel))
-  }
+  const deletes = writes.filter((write) => write.action === 'delete')
+  for (const write of deletes) await rm(join(target, write.rel))
+  if (deletes.length === 0) return
+
+  const folder = join(target, HOOKS_PREFIX)
+  if ((await readdir(folder)).length === 0) await rmdir(folder)
 }
 
 /**
@@ -135,20 +205,29 @@ export interface HookSync extends HookSyncPlan {
 
 /**
  * Plans every hook write for the target from a seeds report built with the retired hook list, being the
- * scripts and the settings merge. Reads only, so `canon sync --check` and the sync share one plan.
+ * scripts and the settings merge. Reads only, so `canon sync --check` and the sync share one plan. The
+ * plugin is read only where a script would go to it, since the read starts `claude`.
  */
 export async function readHookSync(
   toolkitRoot: string,
   target: string,
   report: SeedsReport,
+  readGap: PluginGapReader = readPluginGap,
 ): Promise<HookSync> {
+  const dispositions = stampedDispositions(readStamp(target), 'claude')
   const plan = planHookSync(
     report,
-    stampedDispositions(readStamp(target), 'claude'),
+    dispositions,
+    report.entries.some((entry) => needsPlugin(entry, dispositions))
+      ? await readGap(target)
+      : undefined,
   )
   const read = await readSessionDefaults(target, toolkitRoot)
   if (read.kind === 'refused') {
-    return { ...plan, settings: { state: 'unreadable', reason: read.reason } }
+    return {
+      ...holdDeletes(plan),
+      settings: { state: 'unreadable', reason: read.reason },
+    }
   }
   if (read.kind === 'absent') return { ...plan, settings: { state: 'absent' } }
 
@@ -175,6 +254,19 @@ export async function readHookSync(
       ...merged,
       changed: merged.text !== read.source,
     },
+  }
+}
+
+/** Keeps each script the plan would delete, for a settings file whose entries running it cannot be cut. */
+function holdDeletes(plan: HookSyncPlan): HookSyncPlan {
+  const deletes = plan.writes.filter((write) => write.action === 'delete')
+  return {
+    ...plan,
+    writes: plan.writes.filter((write) => write.action !== 'delete'),
+    held: [
+      ...plan.held,
+      ...deletes.map(({ rel }) => ({ rel, state: 'waiting' as const })),
+    ],
   }
 }
 
@@ -237,15 +329,17 @@ export interface ResolvedHook {
 }
 
 /**
- * Resolves a target-relative path to a seeded hook the toolkit ships or retired, or `undefined` for any
- * other path, since a disposition on a file the sync never writes would record nothing.
+ * Resolves a target-relative path, or a check's bare name, to a seeded hook the toolkit ships or retired,
+ * or `undefined` for anything else, since a disposition on a file the sync never writes would record nothing.
  */
 export function resolveHook(
   toolkitRoot: string,
   input: string,
   retired: readonly string[],
 ): ResolvedHook | undefined {
-  const rel = normalizeGoldenPath(input)
+  const rel = normalizeGoldenPath(
+    /^[\w-]+$/.test(input) ? `${HOOKS_PREFIX}${input}.sh` : input,
+  )
   if (rel === undefined || !rel.startsWith(HOOKS_PREFIX)) return undefined
   const name = rel.slice(HOOKS_PREFIX.length)
   if (name === '' || name.includes(posix.sep)) return undefined
@@ -271,7 +365,7 @@ export function transitionHook(
       ok: false,
       reason: 'not-hook',
       message:
-        'The toolkit ships no hook at that path. Pass it relative to the target, as `.claude/hooks/<script>`.',
+        'No canon check or hook goes by that name. Pass a check such as `scratch-guard`, or a hook as `.claude/hooks/<script>`.',
     }
   }
   const { rel, hash } = hook

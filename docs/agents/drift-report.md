@@ -52,6 +52,10 @@ The Exit column marks what counts toward `--exit-code`, which for `hooks` is a w
 
 `newRules` and `newSkills` come back empty on a shallow clone or registry install, which is unmeasured rather than clean.
 
+### Waiting hooks
+
+A `hooks.held` entry in state `waiting` is a script the sync will delete and cannot yet. `hooks.pluginGap` carries the `reason` and a `message` with the fix where the canon plugin cannot take over, and an `unreadable` state holds each script too. A held script never counts toward `--exit-code`.
+
 ### Leftover permissions
 
 Each `permissions.leftovers` entry carries its `list`, the `entry`, and a `removal` naming the hand edit and what it changes. No command removes one, since a project may have typed the same entry on purpose. An `unreadable` state means the lists were never read, so it says nothing about leftovers.

@@ -196,7 +196,7 @@ export const guardrails = {
     {
       name: 'Hooks',
       when: 'As each action runs',
-      real: 'plan-guard.sh, standards-audit.sh',
+      real: 'plan-guard, standards-audit',
       verdict: 'Blocked',
       act: 'Write .canon/plans/feature-export-json.md',
       res: 'PreToolUse:Write hook blocked the write',
