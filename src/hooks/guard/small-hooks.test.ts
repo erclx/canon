@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -9,15 +10,17 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  type ActingCase,
   BASH_DIAGNOSTIC,
   FORMS,
   INERT_PAYLOAD,
   payloadFor,
   REFUSAL_TIMEOUT_MS,
   ROOT,
+  type Run,
   run,
   stopPayload,
   TREES,
@@ -82,33 +85,174 @@ for (const tree of TREES) {
   })
 }
 
+/** A markdown file under one of the project's folders, on disk so only the folder can excuse it. */
+function markdownIn(folder: string): string {
+  const file = join(ctx.fixture, 'project', folder, 'note.md')
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, '# Note\n')
+  return file
+}
+
 // The scripts and the command carry each decision twice until the scripts retire, so one payload has
 // to give one exit and one message through both.
 describe('canon hooks check against the seeded scripts', () => {
   const seeds = join(ROOT, 'tooling/claude/seeds/.claude/hooks')
+
+  const answerBoth = (name: string, acting: ActingCase): Promise<Run[]> =>
+    Promise.all(
+      [seeds, 'canon hooks check'].map((dir) =>
+        run(
+          join(dir, name),
+          acting.payload(`${dir}-${name}-${acting.expect}`),
+          acting.path,
+          undefined,
+          acting.env,
+        ),
+      ),
+    )
 
   it.concurrent.each(readdirSync(seeds))(
     'should answer as %s does',
     async (name) => {
       const acting = ctx.acting[name]
       expect(acting, `no acting case defined for ${name}`).toBeDefined()
-      const answer = (dir: string, nonce: string) =>
-        run(
-          join(dir, name),
-          acting.payload(nonce),
-          acting.path,
-          undefined,
-          acting.env,
-        )
 
-      const [script, command] = await Promise.all([
-        answer(seeds, `agree-script-${name}`),
-        answer('canon hooks check', `agree-command-${name}`),
-      ])
+      const [script, command] = await answerBoth(name, acting)
 
       expect(command).toEqual(script)
       expect(command.code).toBe(acting.code ?? 0)
       expect(command[acting.stream ?? 'stdout']).toContain(acting.expect)
+    },
+  )
+
+  // One row per branch the acting case leaves out. An empty expectation is a payload both forms ignore.
+  const TEMP_NOTE = 'This write targets system temp'
+  const branches: readonly (readonly [
+    name: string,
+    label: string,
+    expected: string,
+    bin: string,
+    payload: () => Record<string, unknown>,
+  ])[] = [
+    ...[
+      ['/tmp', '/tmp/a.txt', TEMP_NOTE],
+      ['macOS temp', '/var/folders/x/a.txt', TEMP_NOTE],
+      ['a mounted Windows Temp', '/mnt/c/Temp/a.txt', TEMP_NOTE],
+      ['a Windows Temp path', 'C:\\Users\\x\\Temp\\a.txt', TEMP_NOTE],
+      ['a Windows tmp path', 'C:\\tmp\\a.txt', TEMP_NOTE],
+      ['the project scratch folder', '/tmp/r/.canon/tmp/x/a.md', ''],
+      ['a job temp folder', '/home/x/.claude/jobs/1/tmp/a.md', ''],
+    ].map(
+      ([label = '', file_path, expected = '']) =>
+        [
+          'scratch-guard.sh',
+          label,
+          expected,
+          'bin',
+          () => ({ tool_input: { file_path }, tool_name: 'Write' }),
+        ] as const,
+    ),
+    [
+      'scratch-guard.sh',
+      'a tmp folder inside the project',
+      TEMP_NOTE,
+      'bin',
+      () => ({
+        tool_input: { file_path: join(ctx.fixture, 'project/tmp/a.txt') },
+        tool_name: 'Edit',
+      }),
+    ],
+    [
+      'scratch-guard.sh',
+      'a project that itself sits under temp',
+      '',
+      'bin',
+      () => ({
+        tool_input: { file_path: join(ctx.fixture, 'project/src/a.ts') },
+        tool_name: 'Edit',
+      }),
+    ],
+    // canon-keep-record-root: the audit skips the old folders too
+    ...['.claude/review', '.claude/plans', '.canon/tmp', '.canon/review']
+      .concat('.canon/plans')
+      .map(
+        (folder) =>
+          [
+            'standards-audit.sh',
+            `a document under ${folder}`,
+            '',
+            'bin',
+            () => ({
+              tool_input: { file_path: markdownIn(folder) },
+              tool_name: 'Write',
+            }),
+          ] as const,
+      ),
+    [
+      'standards-audit.sh',
+      'a path named by the response alone',
+      'via-canon',
+      'bin',
+      () => ({
+        tool_input: {},
+        tool_name: 'Write',
+        tool_response: { filePath: join(ctx.fixture, 'project/doc.md') },
+      }),
+    ],
+    [
+      'standards-audit.sh',
+      'a document that is not there',
+      '',
+      'bin',
+      () => ({
+        tool_input: { file_path: join(ctx.fixture, 'project/gone.md') },
+        tool_name: 'Write',
+      }),
+    ],
+    [
+      'records-index.sh',
+      'a regen that failed',
+      'The tasks index regen failed',
+      'bin-no-record',
+      () => ({
+        tool_input: { file_path: '/r/.canon/tasks/a.md' },
+        tool_name: 'Edit',
+      }),
+    ],
+    [
+      'board-validate.sh',
+      'a validation with no record',
+      'wrote no record',
+      'bin-no-record',
+      () => ({
+        tool_input: { file_path: '/r/.canon/tasks/priority.md' },
+        tool_name: 'Edit',
+      }),
+    ],
+    [
+      'pr-create-log.sh',
+      'a refused creation',
+      '',
+      'bin',
+      () => ({
+        tool_input: { command: 'gh pr create' },
+        tool_response: { stdout: 'could not create' },
+      }),
+    ],
+  ]
+
+  it.concurrent.each(branches)(
+    'should answer as %s does on %s',
+    async (name, label, expected, bin, payload) => {
+      const [script, command] = await answerBoth(name, {
+        expect: label,
+        path: [join(ctx.fixture, bin), ctx.hookPath].join(delimiter),
+        payload: (session_id) => payloadFor({ session_id, ...payload() }),
+      })
+
+      expect(command).toEqual(script)
+      expect(command.stdout === '').toBe(expected === '')
+      expect(command.stdout).toContain(expected)
     },
   )
 })

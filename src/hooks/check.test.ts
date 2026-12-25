@@ -53,10 +53,14 @@ interface CliRun {
   readonly stdout: string
 }
 
-const runCli = (name: string, payload: string): Promise<CliRun> =>
+const runCli = (
+  name: string,
+  payload: string,
+  env: Record<string, string> = {},
+): Promise<CliRun> =>
   new Promise((resolve) => {
     const child = spawn('bun', [CLI, 'hooks', 'check', name], {
-      env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project, ...env },
     })
     let stdout = ''
     let stderr = ''
@@ -242,6 +246,22 @@ describe('canon hooks check', () => {
     )
 
     expect(result).toEqual({ code: 0, stderr: '', stdout: '' })
+  })
+
+  it('should report a reply whose session ids it could not look up', async () => {
+    const result = await runCli(
+      'reply-check',
+      JSON.stringify({
+        cwd: project,
+        hook_event_name: 'Stop',
+        last_assistant_message: 'Launched 631880bb.',
+      }),
+      { CLAUDE_CONFIG_DIR: join(project, 'no-registry') },
+    )
+
+    expect(result.stderr).toContain('The sessions check could not run')
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(1)
   })
 
   it('should report a reply it has no folder to check links against', async () => {
