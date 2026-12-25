@@ -23,6 +23,7 @@ interface AddOptions extends RootOptions {
   readonly effort: string
   readonly controller: string
   readonly pr?: string
+  readonly plan?: string
   readonly planFirst?: boolean
   readonly anySize?: boolean
   readonly line?: readonly string[]
@@ -31,15 +32,18 @@ interface AddOptions extends RootOptions {
 
 interface RemoveOptions extends RootOptions {
   readonly role?: string
+  readonly plan?: string
 }
 
 const REFUSALS_HELP = [
   'Refusals:',
   '  bad-input  a flag carries a value the queue cannot hold, --plan-first or',
   '             --any-size off a worker row, --any-size without --plan-first,',
-  '             or --plan-first on a task that already links a plan',
+  '             --plan-first on a task that already links a plan, or --plan',
+  '             off a plain worker row',
   '  no-task    no live task under .canon/tasks/ matches the argument',
-  '  no-plan    a plain worker row whose task links no single plan file',
+  '  no-plan    a plain worker row whose task links no plan file, links several',
+  '             with no --plan naming one, or does not link the one named',
   '  claimed    a worker row whose branch a session, worktree, or ref holds',
   '  malformed  a hand edit broke the prompts file, which is left as it is',
 ]
@@ -103,6 +107,7 @@ async function runAdd(task: string, opts: AddOptions): Promise<number> {
     effort: opts.effort,
     controller: opts.controller,
     pr: opts.pr,
+    plan: opts.plan,
     planFirst: opts.planFirst,
     anySize: opts.anySize,
     lines: opts.line,
@@ -142,7 +147,7 @@ async function runAdd(task: string, opts: AddOptions): Promise<number> {
 
 async function runRemove(task: string, opts: RemoveOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
-  const outcome = await removePrompts(root, task, opts.role)
+  const outcome = await removePrompts(root, task, opts.role, opts.plan)
 
   return report(
     'canon dispatch prompts rm',
@@ -152,10 +157,12 @@ async function runRemove(task: string, opts: RemoveOptions): Promise<number> {
       if (!outcome.ok) return
       logStep(outcome.path)
       if (outcome.removed.length === 0) {
-        logInfo(`Nothing queued for ${task}, so nothing was removed.`)
+        const plan = opts.plan === undefined ? '' : ` on ${opts.plan}`
+        logInfo(`Nothing queued for ${task}${plan}, so nothing was removed.`)
       }
       for (const entry of outcome.removed) {
-        logInfo(`Removed the ${entry.role} prompt for ${entry.label}.`)
+        const plan = entry.plan === undefined ? '' : ` on ${entry.plan}`
+        logInfo(`Removed the ${entry.role} prompt for ${entry.label}${plan}.`)
       }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
     },
@@ -223,6 +230,10 @@ export function register(program: Command): void {
       'Pull request a reviewer row reviews, required for that role',
     )
     .option(
+      '--plan <path>',
+      'Linked plan a worker row builds, by path or slug, required when a task links several',
+    )
+    .option(
       '--plan-first',
       'Worker row that writes the task plan, then builds it, for a task with no plan',
     )
@@ -252,7 +263,8 @@ export function register(program: Command): void {
         'once that session writes one, naming the row by label under claimUnread',
         'until then. Each fence carries the command, then Controller:, then each',
         '--line. A task and role already queued is replaced, so a retried call',
-        'lands once.',
+        'lands once. A task split into several plans takes one worker row per',
+        'plan, each queued with --plan, and a repeat replaces that plan alone.',
         'Each row carries a Name: line and a name field, <role>-<project>-<slug>,',
         'the name a background launch passes to -n. The project is the root',
         'basename, the slug the plan slug for a worker, the task stem past its',
@@ -270,6 +282,8 @@ export function register(program: Command): void {
         '  canon dispatch prompts add v199.6 --role worker --model opus \\',
         '    --effort high --controller <sessionId> --json',
         '  canon dispatch prompts add v199.7 --role worker --plan-first \\',
+        '    --model opus --effort high --controller <sessionId> --json',
+        '  canon dispatch prompts add v199.8 --role worker --plan second-slice \\',
         '    --model opus --effort high --controller <sessionId> --json',
         '  canon dispatch prompts add v199.6 --role reviewer --pr 3230 \\',
         '    --model opus --effort high --controller <sessionId>',
@@ -292,6 +306,10 @@ export function register(program: Command): void {
       '--role <role>',
       `Drop one role alone, one of ${PROMPT_ROLES.join(', ')}`,
     )
+    .option(
+      '--plan <path>',
+      'Drop the worker row on one plan alone, by path or slug, for a split task',
+    )
     .option('--json', 'Emit a machine-readable record on stdout')
     .option('--root <path>', 'Repository root, defaulting to the main worktree')
     .addHelpText(
@@ -299,16 +317,19 @@ export function register(program: Command): void {
       [
         '',
         'A task with nothing queued answers ok with an empty removed list. An',
-        'emptied queue reads "No prompts waiting." with no lead line.',
+        'emptied queue reads "No prompts waiting." with no lead line. Without',
+        '--plan every worker row of a split task goes, so name the plan that',
+        'launched to leave the other rows queued.',
         '',
         'Refusals:',
-        '  bad-input  --role names no role',
+        '  bad-input  --role names no role, or --plan off a worker row',
         '  malformed  a hand edit broke the prompts file, which is left as it is',
         '',
         ...EXIT_HELP,
         '',
         'Examples:',
         '  canon dispatch prompts rm v199.6 --role worker',
+        '  canon dispatch prompts rm v199.8 --role worker --plan second-slice',
         '  canon dispatch prompts rm v199.6 --json',
         '',
       ].join('\n'),

@@ -8,6 +8,7 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import { checkClaim } from '@/sessions/claim'
+import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
 import { LABEL_PATTERN } from '@/tasks/label'
 import { readDeclarations } from '@/tasks/reach'
@@ -105,7 +106,12 @@ export interface AddOptions {
 export interface PromptsRemoved {
   readonly ok: true
   readonly path: string
-  readonly removed: readonly { label: string; role: PromptRole }[]
+  /** `plan` tells a split task's worker rows apart, absent on every other row. */
+  readonly removed: readonly {
+    label: string
+    role: PromptRole
+    plan?: string
+  }[]
   readonly mergeOrder: string | null
   readonly mergeOrderDropped: boolean
 }
@@ -121,6 +127,8 @@ export interface AddInput {
   readonly effort: string
   readonly controller: string
   readonly pr?: string
+  /** Which linked plan a worker row builds, needed once a task links several. */
+  readonly plan?: string
   /** A worker row that writes its task's plan, then builds it. */
   readonly planFirst?: boolean
   /** Passed through to a plan-first build, past its file bound and weight stop. */
@@ -452,26 +460,52 @@ function titleOf(task: TaskFile, label: string): string {
     : text
 }
 
-function planOf(root: string, task: TaskFile): string | PromptRefused {
-  const targets = readPlanTargets(task.text)
-  if (targets.length !== 1) {
+/** Every plan the task links, spelled from the root as a worker row spells it. */
+function linkedPlans(root: string, task: TaskFile): string[] {
+  return readPlanTargets(task.text).map((target) =>
+    relative(root, resolve(dirname(task.path), target)),
+  )
+}
+
+function planSpellings(root: string, reference: string): string[] {
+  return planCandidates(root, reference).map((path) => relative(root, path))
+}
+
+function planOf(
+  root: string,
+  task: TaskFile,
+  wanted?: string,
+): string | PromptRefused {
+  const linked = linkedPlans(root, task)
+  if (linked.length === 0) {
     return refuse(
       'no-plan',
-      targets.length === 0
-        ? `${task.stem} links no plan, so a worker has nothing to build. Plan it first.`
-        : `${task.stem} links ${targets.length} plans, so no one plan is the worker's.`,
+      `${task.stem} links no plan, so a worker has nothing to build. Plan it first.`,
+    )
+  }
+  if (wanted === undefined && linked.length > 1) {
+    return refuse(
+      'no-plan',
+      `${task.stem} links ${linked.length} plans (${linked.join(', ')}). Pass --plan <path> to name the one this worker builds.`,
     )
   }
 
-  const path = resolve(dirname(task.path), targets[0])
-  if (!existsSync(path)) {
+  const spellings = wanted === undefined ? linked : planSpellings(root, wanted)
+  const plan = linked.find((entry) => spellings.includes(entry))
+  if (plan === undefined) {
     return refuse(
       'no-plan',
-      `${task.stem} links ${targets[0]}, which resolves to no file.`,
+      `${task.stem} does not link ${wanted}. It links ${linked.join(', ')}.`,
+    )
+  }
+  if (!existsSync(join(root, plan))) {
+    return refuse(
+      'no-plan',
+      `${task.stem} links ${plan}, which resolves to no file.`,
     )
   }
 
-  return relative(root, path)
+  return plan
 }
 
 const SINGLE_TOKEN = /^\S+$/
@@ -503,6 +537,15 @@ function checkInput(input: AddInput): PromptRefused | null {
   }
   if (input.planFirst === true && input.role !== 'worker') {
     return refuse('bad-input', '--plan-first belongs to a worker row alone.')
+  }
+  if (
+    input.plan !== undefined &&
+    (input.role !== 'worker' || input.planFirst === true)
+  ) {
+    return refuse(
+      'bad-input',
+      '--plan names the linked plan a worker row builds, so it takes --role worker without --plan-first.',
+    )
   }
   if (input.anySize === true && input.planFirst !== true) {
     return refuse(
@@ -569,8 +612,27 @@ function sessionName(
 }
 
 /**
- * Queues one prompt. A task and role already queued is replaced in place, so a
- * retried call lands once.
+ * Whether a new row takes a queued one's place. A split task keeps one worker
+ * row per plan it links, so a worker row gives way only to its own plan's, or
+ * once the task links its plan no more.
+ */
+async function isSuperseded(
+  root: string,
+  queued: Prompt,
+  next: Prompt,
+  plan: string | null,
+  linked: readonly string[],
+): Promise<boolean> {
+  if (queued.label !== next.label || queued.role !== next.role) return false
+  if (queued.role !== 'worker') return true
+  const held = (await describe(root, queued)).plan
+
+  return held === undefined || held === plan || !linked.includes(held)
+}
+
+/**
+ * Queues one prompt. A row already queued for the task, the role, and a
+ * worker's plan is replaced in place, so a retried call lands once.
  */
 export async function addPrompt(
   root: string,
@@ -597,7 +659,7 @@ export async function addPrompt(
       )
     }
   } else if (role === 'worker') {
-    const resolved = planOf(root, task)
+    const resolved = planOf(root, task, input.plan)
     if (typeof resolved !== 'string') return resolved
     plan = resolved
   }
@@ -633,13 +695,20 @@ export async function addPrompt(
   }
 
   const pruned = await pruneClaimed(root, queue.prompts, readClaim)
-  const index = pruned.kept.findIndex(
-    (queued) => queued.label === label && queued.role === role,
+  const linked = linkedPlans(root, task)
+  const superseded = await Promise.all(
+    pruned.kept.map((queued) =>
+      isSuperseded(root, queued, prompt, plan, linked),
+    ),
   )
+  const index = superseded.indexOf(true)
   const prompts =
     index === -1
       ? [...pruned.kept, prompt]
-      : pruned.kept.map((queued, at) => (at === index ? prompt : queued))
+      : pruned.kept.flatMap((queued, at) => {
+          if (at === index) return [prompt]
+          return superseded[at] ? [] : [queued]
+        })
 
   const settled = await settleMergeOrder(
     root,
@@ -710,13 +779,15 @@ async function pruneClaimed(
 }
 
 /**
- * Drops a task's prompts, or one role's. A row that is not queued answers with
- * nothing removed, since the launch it records may already have been cleared.
+ * Drops a task's prompts, one role's, or one plan's worker row. A row that is
+ * not queued answers with nothing removed, since the launch it records may
+ * already have been cleared.
  */
 export async function removePrompts(
   root: string,
   task: string,
   role?: string,
+  plan?: string,
 ): Promise<RemoveOutcome> {
   if (role !== undefined && !isRole(role)) {
     return refuse(
@@ -724,16 +795,33 @@ export async function removePrompts(
       `--role takes ${PROMPT_ROLES.join(', ')}, not ${role}.`,
     )
   }
+  if (plan !== undefined && role !== undefined && role !== 'worker') {
+    return refuse('bad-input', '--plan belongs to a worker row alone.')
+  }
 
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
 
   const label = labelOf(task)
-  const matches = (prompt: Prompt): boolean =>
-    prompt.label === label && (role === undefined || prompt.role === role)
-  const removed = queue.prompts
-    .filter(matches)
-    .map((prompt) => ({ label: prompt.label, role: prompt.role }))
+  const spellings = plan === undefined ? null : planSpellings(root, plan)
+  const rows = await Promise.all(
+    queue.prompts.map(async (prompt) => {
+      const held = (await describe(root, prompt)).plan
+      const isMatch =
+        prompt.label === label &&
+        (role === undefined || prompt.role === role) &&
+        (spellings === null || (held !== undefined && spellings.includes(held)))
+
+      return { prompt, held, isMatch }
+    }),
+  )
+  const removed = rows
+    .filter((row) => row.isMatch)
+    .map(({ prompt, held }) => ({
+      label: prompt.label,
+      role: prompt.role,
+      ...(held === undefined ? {} : { plan: held }),
+    }))
   const path = relative(root, promptsPath(root))
 
   if (removed.length === 0) {
@@ -746,7 +834,7 @@ export async function removePrompts(
     }
   }
 
-  const prompts = queue.prompts.filter((prompt) => !matches(prompt))
+  const prompts = rows.filter((row) => !row.isMatch).map((row) => row.prompt)
   const settled = await settleMergeOrder(root, prompts, queue.mergeOrder)
   await writeQueue(root, { mergeOrder: settled.mergeOrder, prompts })
 
