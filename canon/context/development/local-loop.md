@@ -122,7 +122,7 @@ Smaller folders the loop touches.
 
 - `scripts/` owns every shell script except the Claude Code hooks, grouped by domain
 - `scripts/core/` owns the checks that stay scripts, such as the skill-path and seed-independence walks
-- `src/hooks/` owns `canon hooks`, whose `post-merge` and `pre-commit` verbs the `.husky/` hooks hand off to, and the guard tests the shell hooks answer to
+- `src/hooks/` owns `canon hooks`, whose `post-merge` and `pre-commit` verbs the `.husky/` hooks hand off to, the checks the plugin runs, and the guard tests for both
 
 ## Gotchas
 

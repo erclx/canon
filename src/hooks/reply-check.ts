@@ -83,7 +83,13 @@ export function parseStopPayload(input: string): StopPayload | undefined {
   } catch {
     return undefined
   }
-  if (!isRecord(parsed)) return undefined
+  return isRecord(parsed) ? readStopPayload(parsed) : undefined
+}
+
+/** The fields the check reads, off a payload already parsed. */
+export function readStopPayload(
+  parsed: Readonly<Record<string, unknown>>,
+): StopPayload {
   return {
     event: text(parsed.hook_event_name),
     active: parsed.stop_hook_active === true,

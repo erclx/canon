@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { afterAll, beforeAll } from 'vitest'
 
 export const ROOT = join(import.meta.dirname, '../../..')
@@ -23,6 +23,23 @@ export const TREES = [
     label: 'tooling/claude/seeds/.claude/hooks',
   },
 ]
+
+// Stands where a tree's folder does, so a case joins a script name onto it and `run` starts the check
+// the plugin runs in that script's place.
+const COMMAND = 'canon hooks check'
+
+/** Every form one decision ships in, the two script trees and the command. */
+export const FORMS = [...TREES, { dir: COMMAND, label: COMMAND }]
+
+const CLI = join(ROOT, 'src/cli.ts')
+
+const argvFor = (hook: string): [string, string[]] =>
+  hook.startsWith(`${COMMAND}/`)
+    ? [
+        findOnPath('bun') ?? 'bun',
+        [CLI, 'hooks', 'check', basename(hook, '.sh')],
+      ]
+    : ['bash', [hook]]
 
 // The hooks that read no payload, and so carry no guard to assert on.
 export const UNGUARDED = new Set(['bare-flag-repair.sh'])
@@ -123,7 +140,7 @@ export const run = (
       if (value === undefined) delete childEnv[key]
       else childEnv[key] = value
     }
-    const child = spawn('bash', [hook], {
+    const child = spawn(...argvFor(hook), {
       env: childEnv,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
@@ -217,6 +234,7 @@ export function useFixture(): Context {
       join(ctx.fixture, 'bin-no-runner'),
       join(ctx.fixture, 'bin-reply-check'),
       join(ctx.fixture, 'bin-plan-guard'),
+      join(ctx.fixture, 'bin-source'),
       join(ctx.fixture, 'bin-jq-trap'),
       join(ctx.fixture, 'bin-empty-set'),
       join(ctx.fixture, 'bin-advisory'),
@@ -381,6 +399,33 @@ export function useFixture(): Context {
       chmodSync(stub, 0o755)
     }
 
+    // Hand both runners to this checkout's CLI, for a script whose judgment the verb holds whole.
+    for (const [name, skip] of [
+      ['canon', ''],
+      ['bun', 'shift\n'],
+    ] as const) {
+      const shim = join(ctx.fixture, 'bin-source', name)
+      writeFileSync(
+        shim,
+        `#!/usr/bin/env bash\n${skip}exec '${findOnPath('bun') ?? 'bun'}' '${CLI}' "$@"\n`,
+      )
+      chmodSync(shim, 0o755)
+    }
+
+    // One tool call and no plan-change invocation, which the plan guard refuses on.
+    const transcript = join(ctx.fixture, 'transcript.jsonl')
+    writeFileSync(
+      transcript,
+      `${JSON.stringify({
+        message: {
+          content: [
+            { input: { command: 'ls' }, name: 'Bash', type: 'tool_use' },
+          ],
+        },
+        type: 'assistant',
+      })}\n`,
+    )
+
     // Without this the root takes the fallback and the preferred branch goes untested.
     writeFileSync(join(project, 'src/cli.ts'), '')
 
@@ -439,9 +484,7 @@ export function useFixture(): Context {
       'plan-guard.sh': {
         code: 2,
         expect: 'Invoke the canon:plan-change skill',
-        path: [join(ctx.fixture, 'bin-plan-guard'), ctx.hookPath].join(
-          delimiter,
-        ),
+        path: [join(ctx.fixture, 'bin-source'), ctx.hookPath].join(delimiter),
         payload: (nonce) =>
           payloadFor({
             cwd: project,
@@ -450,6 +493,7 @@ export function useFixture(): Context {
               command: `cat > .canon/plans/feature-new.md <<'EOF'\n# Plan\nEOF`,
             },
             tool_name: 'Bash',
+            transcript_path: transcript,
           }),
         stream: 'stderr',
       },
@@ -477,9 +521,7 @@ export function useFixture(): Context {
       'reply-check.sh': {
         code: 2,
         expect: 'src/gone.ts',
-        path: [join(ctx.fixture, 'bin-reply-check'), ctx.hookPath].join(
-          delimiter,
-        ),
+        path: [join(ctx.fixture, 'bin-source'), ctx.hookPath].join(delimiter),
         payload: () => stopPayload('See [it](src/gone.ts).'),
         stream: 'stderr',
       },
