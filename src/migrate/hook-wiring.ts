@@ -230,8 +230,8 @@ export interface HookRemovalPlan {
 
 /**
  * Cuts every entry running one of `scripts`, the group holding it once no other entry is left, and
- * the event once no group is. Indices descend within an event, so an earlier cut never moves a later
- * one. Expects a shape `hooksShapeError` passed.
+ * the event once no group is, and `hooks` itself once no event is. Indices descend within an event, so
+ * an earlier cut never moves a later one. Expects a shape `hooksShapeError` passed.
  */
 export function planHookRemoval(
   hooks: unknown,
@@ -241,6 +241,7 @@ export function planHookRemoval(
   const edits: SettingsEdit[] = []
   if (!isRecord(hooks)) return { removed: [], edits }
 
+  let emptiedEvents = 0
   for (const [event, groups] of Object.entries(hooks)) {
     if (!Array.isArray(groups)) continue
     const cuts: SettingsEdit[] = []
@@ -274,11 +275,12 @@ export function planHookRemoval(
       }
     }
 
-    edits.push(
-      ...(emptied === groups.length && emptied > 0
-        ? [{ kind: 'remove', path: ['hooks', event] } satisfies SettingsEdit]
-        : cuts),
-    )
+    if (emptied === groups.length && emptied > 0) {
+      edits.push({ kind: 'remove', path: ['hooks', event] })
+      emptiedEvents++
+    } else {
+      edits.push(...cuts)
+    }
   }
 
   return {
@@ -287,6 +289,9 @@ export function planHookRemoval(
         left.event.localeCompare(right.event) ||
         left.script.localeCompare(right.script),
     ),
-    edits,
+    edits:
+      emptiedEvents > 0 && emptiedEvents === Object.keys(hooks).length
+        ? [{ kind: 'remove', path: ['hooks'] }]
+        : edits,
   }
 }

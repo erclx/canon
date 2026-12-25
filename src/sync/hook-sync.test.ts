@@ -204,6 +204,25 @@ describe('applyHookWrites', () => {
 
     expect(existsSync(join(target, retired))).toBe(false)
   })
+
+  it('should leave no empty hooks folder behind', async () => {
+    write(target, HOOK, 'old body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: HOOK }])
+
+    expect(existsSync(join(target, '.claude/hooks'))).toBe(false)
+  })
+
+  it("should keep the project's own hook beside a deleted one", async () => {
+    write(target, HOOK, 'old body\n')
+    write(target, '.claude/hooks/own.sh', 'own body\n')
+
+    await applyHookWrites(toolkit, target, [{ action: 'delete', rel: HOOK }])
+
+    expect(readFileSync(join(target, '.claude/hooks/own.sh'), 'utf8')).toBe(
+      'own body\n',
+    )
+  })
 })
 
 describe('readHookSync', () => {

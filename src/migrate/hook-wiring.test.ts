@@ -227,6 +227,32 @@ describe('planHookRemoval', () => {
     })
   })
 
+  it('should remove the hooks key once no event is left, keeping the rest as written', () => {
+    const source = [
+      '{',
+      '  "env": { "FOO": "1" },',
+      '  "hooks": {',
+      `    "Stop": [{ "hooks": [${JSON.stringify(hook('old.sh'))}] }]`,
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+
+    expect(removed(source, 'old.sh')).toBe('{\n  "env": { "FOO": "1" }\n}\n')
+  })
+
+  it('should keep an event the project left empty itself', () => {
+    const source = JSON.stringify(
+      { hooks: { Notification: [], Stop: [{ hooks: [hook('old.sh')] }] } },
+      null,
+      2,
+    )
+
+    expect(JSON.parse(removed(source, 'old.sh'))).toEqual({
+      hooks: { Notification: [] },
+    })
+  })
+
   it('should name each removed script once per event', () => {
     const plan = planHookRemoval(
       {

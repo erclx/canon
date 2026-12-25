@@ -5,7 +5,7 @@
  */
 
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { readdir, rm, rmdir } from 'node:fs/promises'
 import { basename, join, posix } from 'node:path'
 import {
   findPluginGap,
@@ -144,7 +144,7 @@ export function pluginGapNote(gap: PluginGap): string {
   return `The canon plugin takes over a waiting hook's check, so sync keeps the script until it can. ${gap.message} Then run \`canon sync\` again.`
 }
 
-/** Copies each added or updated hook with the executable bit, and deletes each retired one. */
+/** Copies each added or updated hook with the executable bit, and deletes each retired one, with the folder once empty. */
 export async function applyHookWrites(
   toolkitRoot: string,
   target: string,
@@ -162,9 +162,12 @@ export async function applyHookWrites(
     })),
   )
 
-  for (const write of writes) {
-    if (write.action === 'delete') await rm(join(target, write.rel))
-  }
+  const deletes = writes.filter((write) => write.action === 'delete')
+  for (const write of deletes) await rm(join(target, write.rel))
+  if (deletes.length === 0) return
+
+  const folder = join(target, HOOKS_PREFIX)
+  if ((await readdir(folder)).length === 0) await rmdir(folder)
 }
 
 /**
