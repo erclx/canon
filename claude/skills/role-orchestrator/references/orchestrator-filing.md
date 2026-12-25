@@ -33,7 +33,7 @@ The controller replaces a filed row's placeholder outcome, taken from its title,
 
 A ready list can name a bundle row, items that share a file or that the operator agreed to ship together. File an agreed bundle as one task with an outcome per item, one plan, and one branch.
 
-- File a row reading `agreed by the operator on <date>` without asking again
+- File a `Bundle` row reading `agreed by the operator on <date>` without asking again. A `Kept apart` row carries the same date and leaves its items as separate rows.
 - Ask the operator before filing a bundle row carrying no such date, since a bundle drops per-item revert and that is the operator's call
 - Leave a small fix with no shared file as its own row unless the operator agreed to the bundle, per `### Bundle rows` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`
 - Cut a dropped item with the strike form, and the rest close as one pull request
