@@ -6,7 +6,7 @@ category: Agent surface
 
 # Keep or delete
 
-Each section is a file a project still holds after the toolkit retired or changed it. Sync deletes no retired file and leaves a customized one as you edited it, so keeping it or changing it is your call. The moves every project makes by hand are in [target migrations by hand](by-hand.md).
+Each section is a file a project still holds after the toolkit retired or changed it. Sync leaves these as they are, so keeping or changing each one is your call. A retired rule under `.claude/rules/canon/` is the exception, and goes whether you edited it or not. The moves every project makes by hand are in [target migrations by hand](by-hand.md).
 
 ## Keep or delete the wireframes folder, your call
 
@@ -52,6 +52,21 @@ A pick no longer copies its arms out of the board. Earlier picks left a folder o
 - Keep a folder that may hold the only copy of a losing arm, since the round's board pages were deleted when the pick closed
 - Delete it once nothing cites it, and leave the record folders beside it alone, such as `.canon/intake/` and `.canon/board/`
 - `canon migrate record-layout` still files an older archive under `.canon/picks/`, where the same call is yours
+
+## Keep or delete the design folder, your call
+
+A picked design now stays on the board as a locked frame, and the toolkit reads no copy of it under `canon/design/`. Nothing deletes a file you hold there.
+
+- Check that `.canon/board/` holds every frame and has a backup before deleting the folder, since the folder may be the only copy outside one machine
+- Delete the seeded `canon/design/index.md` with it, or on its own if you keep the pictures. It still sends a session to `design-record`, which now covers `canon/DESIGN.md` alone.
+- Delete a sync script of your own, such as `design:sync` in `package.json`, and the folder's formatter, linter, and label entries
+- Delete the `canon/design/**` line in `.gitattributes`, since `canon tooling sync` removes nothing there
+
+The rule and the plans that name the folder change too.
+
+- Move any bullet you added to `.claude/rules/canon/ui/design-reference.md` into `.claude/rules/project/` before you sync, since `canon gov sync` and `canon sync` delete that rule even when edited
+- Cite the board frame in any open plan that names the folder, since `canon records validate plans` reports the old form as `design-folder-cited`
+- Changing or deleting the old pictures owes no screenshot on a pull request
 
 ## Delete the retired Playwright deps script, your call
 
