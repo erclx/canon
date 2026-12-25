@@ -98,8 +98,8 @@ export interface DeviceClassesMatch {
 }
 
 /**
- * The union of the classes every input reaches. A path matches a scope by a prefix or by sitting under
- * `canon/design/<group>/` for one of its groups, a group matches by name, and an input matching none reaches the default.
+ * The union of the classes every input reaches. A path matches a scope by a prefix, a group matches by name and never
+ * a path, and an input matching none reaches the default.
  */
 export function classesFor(
   config: DeviceConfig,
@@ -133,10 +133,7 @@ export function classesFor(
 }
 
 function scopeHoldsPath(scope: DeviceScope, path: string): boolean {
-  return (
-    scope.paths.some((prefix) => path.startsWith(prefix)) ||
-    scope.groups.some((group) => path.startsWith(`canon/design/${group}/`))
-  )
+  return scope.paths.some((prefix) => path.startsWith(prefix))
 }
 
 function refuse(
