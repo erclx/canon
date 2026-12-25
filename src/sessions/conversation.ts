@@ -1,5 +1,6 @@
 import { closeSync, openSync, readSync } from 'node:fs'
 import {
+  answerText,
   isFromProgram,
   isRecord,
   isToolResult,
@@ -201,7 +202,7 @@ function pickedTurns(result: Entry, at: unknown): ConversationTurn[] | null {
   const notes = isRecord(result.annotations) ? result.annotations : {}
   const turns: ConversationTurn[] = []
   for (const [question, answer] of Object.entries(result.answers)) {
-    const picked = stringOf(Array.isArray(answer) ? answer.join(', ') : answer)
+    const picked = answerText(answer)
     if (picked === null) return null
     const beside = notes[question]
     const note = isRecord(beside) ? (stringOf(beside.notes) ?? '') : ''

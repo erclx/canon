@@ -170,6 +170,96 @@ describe('readSaid routes', () => {
   })
 })
 
+describe('readSaid on a pick of several choices', () => {
+  const LAYERS = { 'Which layers?': ['Unit tests', 'Component tests'] }
+
+  it('should find words said before one, and return it as a later turn', () => {
+    const path = seed([BRIEF, typed('ship it', 1), picked(LAYERS, 2)])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      state: 'matched',
+      turns: [{ at: at(1), text: 'ship it' }],
+      later: [
+        {
+          at: at(2),
+          route: 'picked',
+          text: 'Unit tests, Component tests',
+          answered: 'Which layers?',
+        },
+      ],
+    })
+  })
+
+  it('should find one choice and return the whole pick as one turn', () => {
+    const path = seed([BRIEF, picked(LAYERS, 1)])
+
+    expect(readSaid(path, 'component tests')).toEqual({
+      state: 'matched',
+      turns: [
+        {
+          at: at(1),
+          route: 'picked',
+          text: 'Unit tests, Component tests',
+          answered: 'Which layers?',
+        },
+      ],
+      later: [],
+    })
+  })
+
+  it('should keep the note typed beside one', () => {
+    const path = seed([
+      BRIEF,
+      picked(LAYERS, 1, {
+        annotations: { 'Which layers?': { notes: 'after the release' } },
+      }),
+    ])
+
+    expect(readSaid(path, 'after the release')).toMatchObject({
+      turns: [{ text: 'Unit tests, Component tests\nafter the release' }],
+    })
+  })
+
+  it('should read one beside a single answer in the same dialog', () => {
+    const path = seed([BRIEF, picked({ 'Ship it?': 'Yes', ...LAYERS }, 1)])
+
+    expect(readSaid(path, 'yes')).toMatchObject({
+      state: 'matched',
+      turns: [{ text: 'Yes', answered: 'Ship it?' }],
+      later: [{ text: 'Unit tests, Component tests' }],
+    })
+  })
+
+  it('should read an empty one as an answer with no choice', () => {
+    const path = seed([
+      BRIEF,
+      typed('ship it', 1),
+      picked({ 'Which to keep?': [] }, 2),
+    ])
+
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      state: 'matched',
+      later: [{ route: 'picked', text: '', answered: 'Which to keep?' }],
+    })
+  })
+
+  it.each([
+    ['a number', ['Unit tests', 4]],
+    ['an object', ['Unit tests', { label: 'Component tests' }]],
+  ])('should read unread when one holds %s', (_, answer) => {
+    const path = seed([
+      BRIEF,
+      typed('ship it', 1),
+      picked({ 'Which layers?': answer }, 2),
+    ])
+
+    expect(readSaid(path, 'ship it')).toEqual({
+      state: 'unread',
+      reason: 'broken-entry',
+    })
+  })
+})
+
 describe('readSaid matching', () => {
   it('should ignore case and spacing', () => {
     const path = seed([BRIEF, typed('Ship  the\nparser', 1)])
