@@ -25,8 +25,11 @@ Holds the one engine `gov` installs and syncs through, the workflow `canon sync`
 
 `hook-sync.ts` is the one seed write, planned from the seeds report built with check's retired hook list and from `domains.claude.dispositions`.
 
-- It merges only the hook groups of `.claude/settings.json`, cutting a deleted retired script's entries before it wires the rest
+- It touches only the hook groups of `.claude/settings.json`, cutting a deleted script's entries and the `hooks` key once nothing is left in it
 - A hook the report reads as `drifted`, or as `retired` with no `since`, is held, since only a history match proves the copy untouched
+- `PLUGIN_RUN_HOOKS` maps each script the canon plugin took over to its check. Each is held as `waiting` while `pluginGap` names why the plugin runs none, since a check that stops says nothing.
+- The plugin list is read from the target's root, as its own settings can turn the plugin off, and an unstamped target is a gap too, since `claude/hooks/check.sh` exits there
+- The seed wires no hook now, so the add, update, and wire paths have no work until one is seeded again
 
 ### `src/sync/retired-permissions.ts`
 

@@ -6,7 +6,7 @@ kind: reference
 
 # Records
 
-`canon records` backs the record folders under `.canon/` to a private remote and reports on them. `canon hooks post-merge` runs `push` after every merge, and the seeded `records-push.sh` hook runs it when a Claude Code session ends.
+`canon records` backs the record folders under `.canon/` to a private remote and reports on them. `canon hooks post-merge` runs `push` after every merge, and the canon plugin's `records-push` check runs it when a Claude Code session ends.
 
 ```bash
 canon records push

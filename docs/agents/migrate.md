@@ -24,7 +24,7 @@ kind: reference
 
 `record-tree` follows citations in `diagrams`, `memory`, `plans`, `proposals`, `review`, `tasks`, and `teach`.
 
-`session-defaults` denies subagents and both merge commands, allows the two lease push forms workers run and the canon verbs a UI pass runs, denies a browser install and a frames rewrite, turns auto memory off, and wires each seeded hook whose script sits in `.claude/hooks/`. The bullets below add detail per verb.
+`session-defaults` denies subagents and both merge commands, allows the two lease push forms workers run and the canon verbs a UI pass runs, denies a browser install and a frames rewrite, and turns auto memory off. The bullets below add detail per verb.
 
 - `skill-names` takes no `--scope`, and skips the changelog, eval transcripts, replay fixtures, and the pointer each renamed `draft-` skill leaves at its old name
 - `surface-roots` moves `context/`, `wireframes/`, `ARCHITECTURE.md`, `REQUIREMENTS.md`, `DESIGN.md`, and the stamp folder, and leaves `rules/`, `skills/`, `hooks/`, and `settings.json` in place

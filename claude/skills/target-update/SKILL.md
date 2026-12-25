@@ -155,8 +155,8 @@ Treat each governance drift cause the way the preview stated:
 | `stranded`                  | Names where the file sits and where the toolkit now installs, and moves it only on the word      |
 | `seeds` drifted             | Merges by hand against `canon claude seeds list --json`, keeping the project's edits             |
 | `seeds` stale or missing    | Takes the toolkit's copy whole                                                                   |
-| `hooks.writes`              | Takes the sync's write. A hook the operator wants gone takes `canon claude decline <path>`       |
-| `hooks.held`                | Merges by hand against the toolkit copy, or keeps it with `canon claude customize <path>`        |
+| `hooks.writes`              | Takes the sync's delete, and the plugin runs the check. `canon claude decline <check>` stops it  |
+| `hooks.held`                | Runs the fix `hooks.pluginGap` names, or keeps an edit with `canon claude customize <check>`     |
 | `newRules`                  | Lists them, and installs only the ones the operator picks, with `canon gov install --add`        |
 
 A `customized` rule is the file `canon sync` replaces, so read it back after the sync rather than trusting the report from Step 2. Report each kept file with the toolkit's change summarized in a line, so the operator can take it later.

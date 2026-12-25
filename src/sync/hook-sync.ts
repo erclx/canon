@@ -1,7 +1,8 @@
 /**
- * Plans and applies the seeded hook writes `canon claude sync` makes, read off the seeds report. Hooks
- * are the one seed kept current, since a stale guard misbehaves where a stale document only reads old.
- * A hook the project edited is held, and one it declined or customized is never touched.
+ * Plans and applies the hook script writes `canon claude sync` makes, read off the seeds report. The canon
+ * plugin runs the checks projects once held as scripts, so the work left is deleting those, and only once
+ * the plugin can take over. A hook the project edited is held, and one it declined or customized is never
+ * touched.
  */
 
 import { existsSync } from 'node:fs'
