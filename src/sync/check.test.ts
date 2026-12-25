@@ -31,6 +31,7 @@ import {
 } from '@/sync/check'
 import type { ScanEntry } from '@/sync/engine'
 import { emptyReverseReport } from '@/sync/reverse'
+import { findRetiredPermissions } from '@/sync/retired-permissions'
 import { buildSeedsReport } from '@/sync/seeds-report'
 import { readStamp, type Stamp, stampPath } from '@/sync/stamp'
 
@@ -63,6 +64,7 @@ function buildReport(
     newRules: [],
     reverse: emptyReverseReport(),
     hooks: { state: 'read', unwired: [] },
+    permissions: { state: 'read', leftovers: [] },
     skew: {
       state: 'current',
       name: '@erclx/canon',
@@ -577,6 +579,18 @@ describe('hasDrift', () => {
     })
 
     expect(hasDrift(report)).toBe(true)
+  })
+
+  it('should not report drift for a leftover permission entry', () => {
+    const report = buildReport([], {
+      permissions: {
+        state: 'read',
+        leftovers: findRetiredPermissions({ deny: ['Bash(canon pr merge:*)'] }),
+      },
+    })
+
+    expect(report.permissions.leftovers).toHaveLength(1)
+    expect(hasDrift(report)).toBe(false)
   })
 
   it('should not report drift for a seed the project edited', () => {

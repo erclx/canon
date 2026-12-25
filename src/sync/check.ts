@@ -24,6 +24,10 @@ import {
   type ReverseReport,
 } from '@/sync/reverse'
 import { type HeldHook, type HookWrite, readHookSync } from '@/sync/hook-sync'
+import {
+  buildPermissionsReport,
+  type PermissionsReport,
+} from '@/sync/retired-permissions'
 import { buildSeedsReport, type SeedsReport } from '@/sync/seeds-report'
 import {
   isLegacyStamped,
@@ -321,6 +325,8 @@ export interface CheckReport {
    */
   readonly reverse: ReverseReport
   readonly hooks: HooksReport
+  /** Leftovers of an older settings seed, report-only since the project may want one and only a hand edit removes it. */
+  readonly permissions: PermissionsReport
   /**
    * The binary running the check, not the target, reported on an unmanaged target too. `hasDrift`
    * ignores it, since a registry lookup in a gating check would fail CI offline.
@@ -463,8 +469,8 @@ export function countStates(entries: readonly ScanEntry[]): StateCounts {
 
 /**
  * Whether a command could close the target's divergence. Orphaned files, superseded artifacts, seeds,
- * tooling, the reverse report, `missing`, a held hook, and a retired hook's wiring are excluded, since
- * the project owns each or only a hand edit closes it. A hook write counts, since `canon sync` makes it.
+ * tooling, the reverse report, `missing`, a held hook, a retired hook's wiring, and a leftover permission
+ * are excluded, since the project owns each or only a hand edit closes it. A hook write counts.
  */
 export function hasDrift(report: CheckReport): boolean {
   if (report.unmigrated.length > 0) return true
@@ -527,6 +533,7 @@ export async function buildCheckReport(
       newRules: [],
       reverse: emptyReverseReport(),
       hooks: SKIPPED_HOOKS,
+      permissions: { state: 'skipped', leftovers: [] },
       skew: await skewRead,
     }
   }
@@ -551,6 +558,7 @@ export async function buildCheckReport(
     newRules: await readNewRules(toolkitRoot, target, stamp),
     reverse: buildReverseReport(toolkitRoot, target),
     hooks: await buildHooksReport(toolkitRoot, target, seeds),
+    permissions: await buildPermissionsReport(toolkitRoot, target),
     skew: await skewRead,
   }
 }
