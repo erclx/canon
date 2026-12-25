@@ -59,8 +59,8 @@ A picked design now stays on the board as a locked frame, and the toolkit reads 
 
 - Check that `.canon/board/` holds every frame and has a backup before deleting the folder, since the folder may be the only copy outside one machine
 - Delete the seeded `canon/design/index.md` with it, or on its own if you keep the pictures. It still sends a session to `design-record`, which now covers `canon/DESIGN.md` alone.
-- Delete a sync script of your own, such as `design:sync` in `package.json`, and the folder's formatter, linter, and label entries
-- Delete the `canon/design/**` line in `.gitattributes`, since `canon tooling sync` removes nothing there
+- If you delete the folder, delete its sync script too, such as `design:sync` in `package.json`, and its formatter, linter, label, and `.gitattributes` entries
+- If you keep the pictures, keep those, since a synced picture still needs them
 
 The rule and the plans that name the folder change too.
 
