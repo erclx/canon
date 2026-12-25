@@ -7,22 +7,22 @@ description: What a building session is, the shared surfaces it may not write, a
 
 ## Gap
 
-Without this skill, a building session is told what to do and never what it is. It writes shared surfaces, hand-writing the board from a stale copy, filing a task with no row, or re-drafting a readied pull request. From a linked worktree it finds no plan folder and reports the task has no plan.
+Without this skill, a building session is never told what it is. It writes shared surfaces, hand-writing the board from a stale copy, filing a task with no row, or re-drafting a readied pull request. From a linked worktree it finds no plan folder and reports the task has no plan.
 
-The channel fails on the worker's side. Blocks open prompts nobody is attached to, and a finished pull request goes idle unannounced or stalls silently on its reviews. Painted ones ship with no address for the UI reviewer. Late asks widen the reviewed scope, and a worker told only to report upward never argues back.
+The channel fails on the worker's side. Blocks open prompts nobody is attached to, and a finished pull request goes unannounced or stalls on its reviews. Painted ones ship with no address for the UI reviewer. Late asks widen the reviewed scope, a relayed go is asked for twice, and a worker told only to report upward never argues back.
 
 ## Must
 
-- Session scratch resolves at the main worktree root, and a plan that fails to resolve is reported unreadable from there rather than absent. A task list, where the host has one, tracks each slice.
+- Session scratch resolves at the main worktree root, and a plan that fails to resolve is reported unreadable there rather than absent. A task list, where the host has one, tracks each slice.
 - The announcement carries the number, branch, task, reach, any uncleared spend, and any row the build turned up, and a painted diff has its preview server running before the pull request opens
-- A block reaches the controller, ending the turn in a background launch, a fan-in member's done message carries its branch and head commit, and a review wait that times out reaches the controller
-- The plan's scope freezes at dispatch, and a late ask is sorted into a defect, a follow-up row, or an addition on the operator's word. Once the reviews close, the worker rebases its own stale branch.
-- A refusal of an instruction the tree contradicts carries its evidence, and a talk launch puts its judgment calls to the operator in the session
+- A block reaches the controller, ending the turn in a background launch, as does a review wait that times out, and a fan-in member's done message carries its branch and head commit
+- The plan's scope freezes at dispatch, a late ask is sorted into a defect, a follow-up row, or an addition on the operator's word, and a go passed on is checked before the operator is asked again
+- A refusal of an instruction the tree contradicts carries its evidence, a talk launch puts judgment calls to the operator, and the worker rebases its own stale branch after review
 
 ## Must not
 
-- Write the priority board or the backlog at any size, or create a task file for work the build turns up
-- Ready the pull request directly, or re-draft one someone readied
+- Write the priority board or backlog, or create a task file for work the build turns up
+- Ready the pull request directly, re-draft a readied one, or start a paid run or merge on a checked go
 - Report progress through the channel
 - Leave a design reference its build made untrue unreported, or redraw a board frame with content the diff does not decide
 - Restate a procedure `session-worktree`, `auto-ship`, or `review-address` carries
@@ -31,6 +31,6 @@ The channel fails on the worker's side. Blocks open prompts nobody is attached t
 
 - Entering the worktree, which `session-worktree` owns
 - The chain from implement through pull request, which `auto-ship` owns
-- Moving through the plan slice by slice, which `build-in-slices` owns
+- Building slice by slice, which `build-in-slices` owns
 - Answering a posted review, which `review-address` owns
 - The controlling session's half of the channel and the review poll, which `role-orchestrator` owns
