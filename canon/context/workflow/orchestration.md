@@ -121,6 +121,7 @@ The remaining surfaces each own one slice.
 - `.canon/ready/` holds only archived folders under `archive/`, which `canon tasks archive` still moves and retargets for an older task's `Ready:` line
 - A posted finding reaches the worker as a message from the reviewer, who receives the re-review request directly, so the controller hears only a close, a refusal, or a block
 - The controller falls back as sender for an unreachable side, as `orchestrator-handback.md` states, and the poll's after-finding rule skips a pass a live reviewer sent on
+- A go passed between sessions is checked on both sides through `claude/skills/session-relay/references/relayed-go.md`, and each role's own reference says what a match starts, never a merge or paid run
 - `crossSessionInbound` stays unset, since `hold` and `refuse` break the worker handback and `accept` bounds nothing
 
 ## Gotchas
