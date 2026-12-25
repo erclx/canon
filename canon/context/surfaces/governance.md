@@ -79,6 +79,7 @@ Holds `governance.toml`, which names the one stack and extras this repository co
 - A new rule must be named in a stack, the record's `add` list, or `internal/rules/`, since the drift assertion passes on a rule nothing names
 - Nothing mirrors `internal/` into a path this repository resolves, and `internal/rules/claude/authoring-layout.md` states the root each carrier resolves against
 - A target's own rules go to `.claude/rules/project/<subdir>/` through `write-rule`, and `canon gov sync` never reads them
+- `canon hooks pre-commit` counts each staged copy of those rules against `RULE_LIMITS`, and refuses only what the commit makes worse
 - A file under `.claude/rules/canon/` that no source names is `orphaned` with no destination offered
 
 ### Other folders

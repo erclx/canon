@@ -27,7 +27,7 @@ The synced stacks add more scripts, such as a test runner, a build, or a dev ser
 
 Holds the git hooks that run the checks before a commit or a push leaves.
 
-- `pre-commit` runs `lint-staged` (oxfmt on staged files)
+- `pre-commit` runs `canon hooks pre-commit`, which refuses a staged rule or skill the commit takes past a limit, then `lint-staged` (oxfmt on staged files)
 - `commit-msg` runs `commitlint` against the conventional commit format
 - `pre-push` runs `bun run check:changed`, and also gates on banned characters across every tracked markdown file except `CHANGELOG.md` when a markdown-bans audit tool is on PATH
 
