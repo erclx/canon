@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { shellQuote } from '@/sandbox/headless/dispatch'
+import { shellQuote } from '@/cli/shell-quote'
 import {
   archiveDir,
   type ArchiveRefusal,

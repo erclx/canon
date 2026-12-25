@@ -9,6 +9,7 @@ import {
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { shellQuote } from '@/cli/shell-quote'
 
 const DISPATCH_SHIM = fileURLToPath(
   new URL('dispatch-shim.sh', import.meta.url),
@@ -34,10 +35,6 @@ export function installDispatchShim(dir: string, real: string): void {
 
   writeFileSync(join(dir, 'claude'), wrapper, 'utf8')
   chmodSync(join(dir, 'claude'), 0o755)
-}
-
-export function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`
 }
 
 /** The process group `pid` belongs to, or undefined once it has exited. */
