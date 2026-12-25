@@ -14,7 +14,7 @@ Its quizzes leak the answer through option length or position, and nothing tests
 ## Must
 
 - Carry retrieval, spacing, interleaving, and placement as rules a session applies before picking what to teach next
-- Carry planning, explaining, and presenting as rules for any surface, land on a board, on a page without one, or in a markdown file when asked, and ship one kit folder, holding no lesson, for the first two
+- Carry planning, explaining, and presenting as rules for any surface, land on a board, a page without one, or a markdown file when asked, and ship a lesson-free kit folder for the first two
 - Ask the learner's starting point and read the subject from sources, saying which claims rest on recall
 - State quiz design that leaks no answer, pair a quiz with a teach-back that stays on the page for a learner who declines chat retrieval, and place the next session from the wrong answer
 - Cite an opened source in the ledger for every kept rule, or label it house judgment with the reason it stays, then close on excuses, red flags, and a checklist
