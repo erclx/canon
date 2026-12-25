@@ -24,6 +24,7 @@ import {
   planReach,
   type ReachOutcome,
 } from '@/tasks/reach'
+import { type EvenSplit, listSizes, type SplitStop } from '@/tasks/even-waves'
 import { planWaves, type WavesOutcome } from '@/tasks/waves'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
@@ -45,6 +46,7 @@ interface LaunchableCommandOptions {
 }
 
 interface WavesCommandOptions {
+  readonly waves?: string
   readonly json?: boolean
   readonly root?: string
 }
@@ -452,7 +454,51 @@ function reportReach(
 
 async function runWaves(opts: WavesCommandOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
-  return reportWaves(await planWaves(root), opts.json ?? false)
+  const waves = opts.waves === undefined ? undefined : Number(opts.waves)
+  return reportWaves(await planWaves(root, { waves }), opts.json ?? false)
+}
+
+function describeStop(stop: SplitStop): string {
+  return stop.source === 'waiting'
+    ? `${stop.stem} waits on ${stop.to}`
+    : `${stop.stems.join(' and ')} both name ${stop.paths.join(', ')}`
+}
+
+function reportSplit(split: EvenSplit): void {
+  const count = split.waves.length
+  logStep('Suggested split')
+  if (count === 0) {
+    logInfo('no planned row to split')
+  } else {
+    logInfo(
+      `${listSizes(split.waves.map((wave) => wave.rows.length))} row(s), held rows counted`,
+    )
+  }
+  if (split.asked !== null && split.asked < count) {
+    logWarn(
+      `the waits and shared files need ${count} waves, not ${split.asked}`,
+    )
+  }
+  for (const { wave, rows } of split.waves) {
+    logInfo(`wave ${wave}: ${rows.map((row) => row.stem).join(', ')}`)
+  }
+  if (split.stops.length > 0) {
+    logWarn('no even split unless all of these go:')
+    for (const stop of split.stops) logWarn(`  ${describeStop(stop)}`)
+  }
+  if (split.stopped) {
+    logWarn(
+      'the search stopped at its limit, so a better split or a cause may be missing',
+    )
+  }
+  for (const { path, stems } of split.folders) {
+    logInfo(`${path} is a folder over ${stems.join(', ')}, and splits nothing`)
+  }
+  for (const { stem, reason } of split.left) {
+    logInfo(
+      `${stem} left out, ${reason === 'unplanned' ? 'with no live plan' : 'in a wait cycle'}`,
+    )
+  }
 }
 
 function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
@@ -491,6 +537,8 @@ function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
       }
     }
   }
+
+  reportSplit(outcome.suggested)
 
   if (outcome.shared.length > 0) {
     logStep('Shared')
@@ -763,6 +811,10 @@ export function registerPlans(tasks: Command): void {
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Emit a machine-readable record on stdout')
     .option('--root <path>', 'Board root, defaulting to the main worktree')
+    .option(
+      '--waves <n>',
+      'Waves in the suggested split, defaulting to as many as the board numbers',
+    )
     .addHelpText(
       'after',
       [
@@ -780,12 +832,31 @@ export function registerPlans(tasks: Command): void {
         '  cycles     each cyclic row with its edges, a stem it waits on and the',
         '             source, waiting for its cell or shared with the path, and',
         '             the parse of its cell',
+        '  suggested  the evenest split of every planned row, held ones',
+        '             included, as `waves`, the count `asked` for, whether it is',
+        '             `even`, the `stops` that keep it uneven, `folders` over',
+        '             another row, rows `left` out, and whether it `stopped`',
+        '',
+        'The suggested split:',
+        '  uses as many waves as the board numbers, read only from a Waiting on',
+        '  cell opening `Wave <n>.`, or the fewest the next two rules allow. More',
+        '  open when those rules need them, and never more than there are rows',
+        '  puts a row in a later wave than any row in the split its cell waits on',
+        '  keeps two rows apart when both plans name one file, and lists a folder',
+        "  over another row's file without keeping it apart",
+        '  takes the least difference between the largest and smallest wave, then',
+        '  the fewest rows moved out of board order',
+        '  names in `stops` waits and shared files that, all gone, would let the',
+        '  sizes come within one of each other',
+        '  stops at a fixed number of tries and says so in `stopped`',
+        '  launches nothing, so a held row still waits for the word',
         '',
         'Exit codes:',
         '  0  the board was read, with an empty Up next included',
-        '  1  refused as no-board, with the reason on stderr or in the JSON record',
+        '  1  refused as no-board, or as bad-input on a malformed --waves, with',
+        '     the reason on stderr or in the JSON record',
         '',
-        'Rows in one wave declare no common path. A row waiting on another, or',
+        'Rows in one of `waves` declare no common path. A row waiting on another, or',
         'sharing a path with an earlier row, lands in a later wave. A shared path',
         'is a rebase and never a hold, so the orchestrator still decides what',
         'dispatches. A declared set predicts what a branch writes and does not',
@@ -796,6 +867,7 @@ export function registerPlans(tasks: Command): void {
         'Examples:',
         '  canon tasks waves',
         '  canon tasks waves --json',
+        '  canon tasks waves --waves 3',
         '',
       ].join('\n'),
     )

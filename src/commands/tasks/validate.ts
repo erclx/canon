@@ -113,6 +113,14 @@ function reportValidation(
       for (const task of outcome.unplaced) logWarn(describeUnplaced(task))
     }
 
+    // An uneven split can be the operator's choice, so it moves no exit code.
+    logStep('Waves')
+    if (outcome.uneven.length === 0) {
+      logInfo('no fairer split of the numbered waves was found')
+    } else {
+      for (const uneven of outcome.uneven) logWarn(uneven.message)
+    }
+
     if (outcome.live.sessions !== 'not-asked') {
       logStep('Held rows')
       if (
@@ -153,6 +161,7 @@ function reportValidation(
           shared: outcome.shared,
           wide: outcome.wide,
           unplaced: outcome.unplaced,
+          uneven: outcome.uneven,
           live: outcome.live,
         },
         groupTokens,
@@ -219,6 +228,9 @@ export function registerValidate(tasks: Command): void {
         `  no Waiting on cell renders past ${WAITING_LIMIT} characters`,
         '  a blocker citing a bare vNNN.N label settles like a linked one',
         '  a file two In flight rows share is listed, never failed',
+        '  waves numbered `Wave <n>.` that differ by more than one row are listed',
+        '  when a fairer split exists, never failed, leaving out the lowest wave',
+        '  while a row is in flight unless it is the largest',
         '  with --live, no Up next or Needs a plan row is held by a live session',
         "  or an open pull request on its plan's branch",
         '',
