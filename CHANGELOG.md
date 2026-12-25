@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.161.0](https://github.com/erclx/canon/compare/v5.160.0...v5.161.0) (2026-12-25)
+
+
+### Features
+
+* **dispatch:** queue and undo a task split into several plans ([#3901](https://github.com/erclx/canon/issues/3901)) ([ab58d81](https://github.com/erclx/canon/commit/ab58d81f1dfb9ce407166655c9988ed61eb9989a))
+* **sessions:** pick up a named session in either app ([#3903](https://github.com/erclx/canon/issues/3903)) ([7a87ff9](https://github.com/erclx/canon/commit/7a87ff964c33f32a48d9bef09efbcf79aba717f2))
+* **skills:** let a worker check a go the orchestrator passes on ([#3900](https://github.com/erclx/canon/issues/3900)) ([38d036a](https://github.com/erclx/canon/commit/38d036a55d4e43fdce32a521b39807dd301f0134))
+* **sync:** name leftover permissions, old starters, and label drift ([#3902](https://github.com/erclx/canon/issues/3902)) ([d00d76f](https://github.com/erclx/canon/commit/d00d76f98f1c5077f4c5fe9cea308dd8f1a1ba3d))
+
 ## [5.160.0](https://github.com/erclx/canon/compare/v5.159.0...v5.160.0) (2026-12-24)
 
 
