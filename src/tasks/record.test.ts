@@ -245,6 +245,7 @@ describe('writePlanLine', () => {
       text: '# A task\n\nPlan: [feature-x](../plans/feature-x.md)\n\n## Outcomes\n',
       action: 'added',
       replaced: undefined,
+      dropped: [],
     })
   })
 
@@ -256,6 +257,7 @@ describe('writePlanLine', () => {
       text: '# A task\n\nPlan: [feature-new](../plans/feature-new.md)\n',
       action: 'corrected',
       replaced: '../plans/feature-old.md',
+      dropped: ['../plans/feature-old.md'],
     })
   })
 
@@ -267,6 +269,7 @@ describe('writePlanLine', () => {
       text,
       action: 'unchanged',
       replaced: undefined,
+      dropped: [],
     })
   })
 
@@ -282,41 +285,44 @@ describe('writePlanLine', () => {
   describe('with add', () => {
     it('should add the line when the task carries none', () => {
       expect(
-        writePlanLine('# A task\n\n## Outcomes\n', '../plans/b.md', true),
+        writePlanLine('# A task\n\n## Outcomes\n', '../plans/b.md', 'add'),
       ).toEqual({
         ok: true,
         text: '# A task\n\nPlan: [b](../plans/b.md)\n\n## Outcomes\n',
         action: 'added',
         replaced: undefined,
+        dropped: [],
       })
     })
 
     it('should append to a line holding one link', () => {
       const text = '# A task\n\nPlan: [a](../plans/a.md)\n'
 
-      expect(writePlanLine(text, '../plans/b.md', true)).toEqual({
+      expect(writePlanLine(text, '../plans/b.md', 'add')).toEqual({
         ok: true,
         text: '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md)\n',
         action: 'appended',
         replaced: undefined,
+        dropped: [],
       })
     })
 
     it('should append to a line holding several links and keep their order', () => {
       const text = '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md)\n'
 
-      expect(writePlanLine(text, '../plans/c.md', true)).toEqual({
+      expect(writePlanLine(text, '../plans/c.md', 'add')).toEqual({
         ok: true,
         text: '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md), [c](../plans/c.md)\n',
         action: 'appended',
         replaced: undefined,
+        dropped: [],
       })
     })
 
     it('should keep a bare-path link readable when it appends', () => {
       const text = '# A task\n\nPlan: ../plans/a.md\n'
 
-      expect(writePlanLine(text, '../plans/b.md', true)).toMatchObject({
+      expect(writePlanLine(text, '../plans/b.md', 'add')).toMatchObject({
         text: '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md)\n',
         action: 'appended',
       })
@@ -325,7 +331,7 @@ describe('writePlanLine', () => {
     it('should append ahead of trailing prose on the line', () => {
       const text = '# A task\n\nPlan: [a](../plans/a.md) (first slice)\n'
 
-      expect(writePlanLine(text, '../plans/b.md', true)).toMatchObject({
+      expect(writePlanLine(text, '../plans/b.md', 'add')).toMatchObject({
         text: '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md) (first slice)\n',
       })
     })
@@ -333,7 +339,7 @@ describe('writePlanLine', () => {
     it('should keep a CRLF line ending when it appends', () => {
       const text = '# A task\r\n\r\nPlan: [a](../plans/a.md)\r\n'
 
-      expect(writePlanLine(text, '../plans/b.md', true)).toMatchObject({
+      expect(writePlanLine(text, '../plans/b.md', 'add')).toMatchObject({
         text: '# A task\r\n\r\nPlan: [a](../plans/a.md), [b](../plans/b.md)\r\n',
       })
     })
@@ -341,11 +347,48 @@ describe('writePlanLine', () => {
     it('should report no change when the plan is already listed', () => {
       const text = '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md)\n'
 
-      expect(writePlanLine(text, '../plans/a.md', true)).toEqual({
+      expect(writePlanLine(text, '../plans/a.md', 'add')).toEqual({
         ok: true,
         text,
         action: 'unchanged',
         replaced: undefined,
+        dropped: [],
+      })
+    })
+  })
+
+  describe('with replace', () => {
+    const split = '# A task\n\nPlan: [a](../plans/a.md), [b](../plans/b.md)\n'
+
+    it('should keep the named link alone and list each one it dropped', () => {
+      expect(writePlanLine(split, '../plans/b.md', 'replace')).toEqual({
+        ok: true,
+        text: '# A task\n\nPlan: [b](../plans/b.md)\n',
+        action: 'corrected',
+        replaced: undefined,
+        dropped: ['../plans/a.md'],
+      })
+    })
+
+    it('should land a plan the line does not hold and drop the rest', () => {
+      expect(writePlanLine(split, '../plans/c.md', 'replace')).toEqual({
+        ok: true,
+        text: '# A task\n\nPlan: [c](../plans/c.md)\n',
+        action: 'corrected',
+        replaced: undefined,
+        dropped: ['../plans/a.md', '../plans/b.md'],
+      })
+    })
+
+    it('should report no change when the line already links that plan alone', () => {
+      const text = '# A task\n\nPlan: [a](../plans/a.md)\n'
+
+      expect(writePlanLine(text, '../plans/a.md', 'replace')).toEqual({
+        ok: true,
+        text,
+        action: 'unchanged',
+        replaced: undefined,
+        dropped: [],
       })
     })
   })
@@ -888,13 +931,31 @@ describe('recordPlan', () => {
     await expect(readTask(stem)).resolves.toBe(text)
   })
 
+  it('should set a split task back to one plan and name what it dropped', async () => {
+    const stem = await seedTask()
+    await seedPlan('slice-one')
+    await seedPlan('slice-two')
+    await recordPlan(ROOT, stem, 'slice-one')
+    await recordPlan(ROOT, stem, 'slice-two', 'add')
+
+    const outcome = await recordPlan(ROOT, stem, 'slice-one', 'replace')
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      dropped: ['../plans/feature-slice-two.md'],
+    })
+    await expect(readTask(stem)).resolves.toContain(
+      '\nPlan: [feature-slice-one](../plans/feature-slice-one.md)\n',
+    )
+  })
+
   it('should append a second slice and keep the first matchable by pull-request', async () => {
     const stem = await seedTask()
     await seedPlan('slice-one')
     await seedPlan('slice-two')
     await recordPlan(ROOT, stem, 'slice-one')
 
-    const outcome = await recordPlan(ROOT, stem, 'slice-two', true)
+    const outcome = await recordPlan(ROOT, stem, 'slice-two', 'add')
 
     expect(outcome).toMatchObject({ ok: true, action: 'appended' })
     await expect(readTask(stem)).resolves.toContain(
@@ -961,7 +1022,7 @@ describe('recordPlan', () => {
         ROOT,
         stem,
         'worktree-scratch-routing',
-        false,
+        'correct',
         'The gate merging first',
       )
 
@@ -1031,7 +1092,7 @@ describe('recordPlan', () => {
         ROOT,
         stem,
         'worktree-scratch-routing',
-        false,
+        'correct',
         'x'.repeat(121),
       )
 

@@ -339,6 +339,34 @@ describe('canon tasks plan-link --json', () => {
     expect(record.board).toMatchObject({ moved: false, from: 'Run now' })
   })
 
+  it('should refuse --replace beside --add and leave the line unwritten', async () => {
+    const task = join(root, '.canon', 'tasks', 'v1.0-one.md')
+    const before = readFileSync(task, 'utf8')
+
+    const result = await execa(
+      process.execPath,
+      [
+        CLI,
+        'tasks',
+        'plan-link',
+        'v1.0-one',
+        'one',
+        '--add',
+        '--replace',
+        '--json',
+        '--root',
+        root,
+      ],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      reason: 'bad-input',
+    })
+    expect(readFileSync(task, 'utf8')).toBe(before)
+  })
+
   it('should warn on stderr and keep stdout pure JSON for a task with no row', async () => {
     writeFileSync(
       join(root, '.canon', 'tasks', 'priority.md'),

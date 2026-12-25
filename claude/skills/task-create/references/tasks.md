@@ -158,7 +158,7 @@ A task with no origin is lost context or work nobody decided to do. The reverse 
 Three rules cover the line itself:
 
 - One plan per task, or one per slice as distinct plans on one line. A plan cited by two tasks is a misfile.
-- `canon tasks plan-link <task> <plan>` writes or corrects the line, and `--add` appends a slice's plan, so it is never hand-edited
+- `canon tasks plan-link <task> <plan>` writes the line, never by hand. `--add` appends a slice's plan, and `--replace` keeps only the plan named.
 - Leave an older `../plans-archive/` or `../.tmp/plans-archive/` pointer alone, since it resolves and retargeting without moving the plan leads nowhere
 
 ### The `Groundwork:` and `Intake:` lines

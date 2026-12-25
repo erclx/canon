@@ -133,6 +133,25 @@ describe('addPrompt', () => {
     })
   })
 
+  it.each([
+    ['an unpadded title', 'v3.9: Low row', 'Low row'],
+    ['a padded title', 'v03.9: Low row', 'Low row'],
+    ['a title opening on another version', 'v4.9: Low row', 'v4.9: Low row'],
+  ])(
+    'should carry the version once in the heading for %s',
+    async (_, heading, title) => {
+      await writeFile(
+        join(ROOT, '.canon', 'tasks', 'v03.9-low.md'),
+        `# ${heading}\n\nPlan: [feature-alpha](../plans/feature-alpha.md)\n`,
+        'utf8',
+      )
+
+      await add(buildInput({ task: 'v03.9' }))
+
+      expect(await readQueueFile()).toContain(`\n## v03.9: ${title}\n`)
+    },
+  )
+
   it('should refuse a worker row for a task that links no plan and write nothing', async () => {
     const outcome = await add(buildInput({ task: 'v1.4' }))
 
@@ -577,6 +596,135 @@ describe('removePrompts', () => {
     expect(await readQueueFile()).toBe(
       '# Dispatch prompts\n\nNo prompts waiting.\n',
     )
+  })
+})
+
+describe('a task split into several plans', () => {
+  const ALPHA = '.canon/plans/feature-alpha.md'
+  const GAMMA = '.canon/plans/feature-gamma.md'
+
+  const linkPlans = (slugs: string[]): Promise<void> =>
+    writeFile(
+      join(ROOT, '.canon', 'tasks', 'v1.6-split.md'),
+      `# v1.6: Split row\n\nPlan: ${slugs
+        .map((slug) => `[feature-${slug}](../plans/feature-${slug}.md)`)
+        .join(', ')}\n`,
+      'utf8',
+    )
+
+  const splitInput = (overrides: Partial<AddInput> = {}): AddInput =>
+    buildInput({ task: 'v1.6', ...overrides })
+
+  beforeEach(() => linkPlans(['alpha', 'gamma']))
+
+  it('should queue one worker row per plan and read both back', async () => {
+    await add(splitInput({ plan: ALPHA }))
+
+    const outcome = await add(splitInput({ plan: GAMMA }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'added' })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { label: 'v1.6', role: 'worker', plan: ALPHA, branch: 'feat/alpha' },
+        { label: 'v1.6', role: 'worker', plan: GAMMA, branch: 'feat/gamma' },
+      ],
+    })
+  })
+
+  it('should replace only the row of the plan it names', async () => {
+    await add(splitInput({ plan: ALPHA }))
+    await add(splitInput({ plan: GAMMA }))
+
+    const outcome = await add(splitInput({ plan: ALPHA, effort: 'low' }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+    const listed = await listPrompts(ROOT)
+    expect(listed.ok && listed.prompts).toHaveLength(2)
+    expect(listed).toMatchObject({
+      prompts: [
+        { plan: ALPHA, effort: 'low' },
+        { plan: GAMMA, effort: 'high' },
+      ],
+    })
+  })
+
+  it.each([
+    ['a bare slug', 'gamma'],
+    ['a task-relative link', '../plans/feature-gamma.md'],
+  ])('should take the plan as %s', async (_, plan) => {
+    const outcome = await add(splitInput({ plan }))
+
+    expect(outcome).toMatchObject({ ok: true, prompt: { plan: GAMMA } })
+  })
+
+  it('should refuse a worker row naming no plan and list the linked ones', async () => {
+    const outcome = await add(splitInput())
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-plan' })
+    const message = outcome.ok ? '' : outcome.message
+    expect(message).toContain(ALPHA)
+    expect(message).toContain(GAMMA)
+    expect(message).toContain('--plan')
+  })
+
+  it('should refuse a plan the task does not link and write nothing', async () => {
+    const outcome = await add(splitInput({ plan: 'beta' }))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-plan' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it.each([
+    ['a planner row', { role: 'planner' }],
+    ['a reviewer row', { role: 'reviewer', pr: '7' }],
+    ['a plan-first row', { task: 'v1.4', planFirst: true }],
+  ])('should refuse --plan on %s', async (_, overrides) => {
+    const outcome = await add(splitInput({ plan: ALPHA, ...overrides }))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+
+  it('should replace a queued row whose plan the task no longer links', async () => {
+    await linkPlans(['alpha'])
+    await add(splitInput())
+    await linkPlans(['gamma'])
+
+    const outcome = await add(splitInput())
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+    const listed = await listPrompts(ROOT)
+    expect(listed.ok && listed.prompts).toHaveLength(1)
+    expect(listed).toMatchObject({ prompts: [{ plan: GAMMA }] })
+  })
+
+  it('should remove one plan’s row and leave the other queued', async () => {
+    await add(splitInput({ plan: ALPHA }))
+    await add(splitInput({ plan: GAMMA }))
+
+    const outcome = await removePrompts(ROOT, 'v1.6', 'worker', 'alpha')
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'v1.6', role: 'worker', plan: ALPHA }],
+    })
+    const listed = await listPrompts(ROOT)
+    expect(listed.ok && listed.prompts).toHaveLength(1)
+    expect(listed).toMatchObject({ prompts: [{ plan: GAMMA }] })
+  })
+
+  it('should remove every plan’s row when none is named', async () => {
+    await add(splitInput({ plan: ALPHA }))
+    await add(splitInput({ plan: GAMMA }))
+
+    await removePrompts(ROOT, 'v1.6', 'worker')
+
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it('should refuse to remove a planner row by plan', async () => {
+    const outcome = await removePrompts(ROOT, 'v1.6', 'planner', ALPHA)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
   })
 })
 

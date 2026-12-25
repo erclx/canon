@@ -54,6 +54,7 @@ interface SessionCommandOptions {
 
 interface PlanLinkCommandOptions {
   readonly add?: boolean
+  readonly replace?: boolean
   readonly waiting?: string
   readonly json?: boolean
   readonly root?: string
@@ -456,11 +457,27 @@ async function runPlanLink(
 ): Promise<number> {
   const emitJson = opts.json ?? false
   const root = opts.root ?? (await mainWorktreeRoot())
+
+  if (opts.add && opts.replace) {
+    return reportRecord(
+      'canon tasks plan-link',
+      {
+        ok: false,
+        reason: 'bad-input',
+        message:
+          '--add keeps every link and --replace drops them, so pass one or the other.',
+        detail: [],
+      },
+      emitJson,
+      root,
+    )
+  }
+
   const outcome = await recordPlan(
     root,
     task,
     plan,
-    opts.add ?? false,
+    opts.replace ? 'replace' : opts.add ? 'add' : 'correct',
     opts.waiting,
   )
 
@@ -702,6 +719,7 @@ function reportPlanLink(
         plan: outcome.plan,
         action: outcome.action,
         replaced: outcome.replaced,
+        dropped: outcome.dropped,
         board: {
           ...outcome.board,
           from:
@@ -718,6 +736,7 @@ function reportPlanLink(
   logStep(outcome.action === 'unchanged' ? 'Already recorded' : 'Recorded')
   logInfo(`${outcome.stem} names plan ${outcome.plan}`)
   if (outcome.replaced) logInfo(`replaced ${outcome.replaced}`)
+  else for (const link of outcome.dropped) logInfo(`dropped ${link}`)
   if (outcome.action !== 'unchanged') logAdd(relative(root, outcome.path))
   logInfo(
     `board row ${outcome.board.moved ? '' : 'not moved, '}${outcome.board.note}`,
@@ -977,6 +996,10 @@ export function registerRecord(tasks: Command): void {
       'Append the plan to the line, for a task sliced over plans',
     )
     .option(
+      '--replace',
+      'Keep only this plan on the line, taking a sliced task back to one plan',
+    )
+    .option(
       '--waiting <text>',
       `The Waiting on cell a promoted row carries, "${PLANNED_WAITING}" when omitted`,
     )
@@ -990,8 +1013,9 @@ export function registerRecord(tasks: Command): void {
         '  no-board       the repository holds no `.canon/tasks/` board',
         '  no-match       no task matches the selector',
         '  no-plan        the plan named does not exist',
-        '  several-plans  the task line links more than one plan',
-        '  bad-input      a malformed argument',
+        '  several-plans  the task line links more than one plan, and neither',
+        '                 --add nor --replace was passed',
+        '  bad-input      a malformed argument, or --add beside --replace',
         '',
         'Exit codes:',
         '  0  the line was added, appended to, corrected, or already correct',
@@ -1008,6 +1032,10 @@ export function registerRecord(tasks: Command): void {
         'sliced task links one plan per slice. It reports unchanged when the',
         'plan is already listed and is allowed on a line holding several.',
         '',
+        'With --replace it leaves the named plan as the only link, whether or',
+        'not the line held it. `dropped` in the record lists every link the',
+        'write removed, and `replaced` names the one a single-link line held.',
+        '',
         'A row under Needs a plan moves to the bottom of Up next through the',
         'board verbs, and `board` in the record says whether it moved and why',
         'not. A row elsewhere stays where it is. A task with no row stays',
@@ -1017,6 +1045,7 @@ export function registerRecord(tasks: Command): void {
         'Examples:',
         '  canon tasks plan-link v28.1-trigger-escalation dispatch-answer-gate',
         '  canon tasks plan-link v28.1-trigger-escalation second-slice --add',
+        '  canon tasks plan-link v28.1-trigger-escalation second-slice --replace',
         '  canon tasks plan-link v28.1-trigger-escalation .canon/plans/feature-dispatch-answer-gate.md --json',
         '',
       ].join('\n'),
