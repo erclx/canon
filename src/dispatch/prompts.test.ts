@@ -133,6 +133,25 @@ describe('addPrompt', () => {
     })
   })
 
+  it.each([
+    ['an unpadded title', 'v3.9: Low row', 'Low row'],
+    ['a padded title', 'v03.9: Low row', 'Low row'],
+    ['a title opening on another version', 'v4.9: Low row', 'v4.9: Low row'],
+  ])(
+    'should carry the version once in the heading for %s',
+    async (_, heading, title) => {
+      await writeFile(
+        join(ROOT, '.canon', 'tasks', 'v03.9-low.md'),
+        `# ${heading}\n\nPlan: [feature-alpha](../plans/feature-alpha.md)\n`,
+        'utf8',
+      )
+
+      await add(buildInput({ task: 'v03.9' }))
+
+      expect(await readQueueFile()).toContain(`\n## v03.9: ${title}\n`)
+    },
+  )
+
   it('should refuse a worker row for a task that links no plan and write nothing', async () => {
     const outcome = await add(buildInput({ task: 'v1.4' }))
 

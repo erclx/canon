@@ -424,12 +424,32 @@ async function findTask(
   return { stem: matched[0], path, text: await readFile(path, 'utf8') }
 }
 
+const VERSION_PATTERN = /^v(\d+)\.(\d+)$/
+
+/** Reads versions as numbers, since a filename pads what a title may not. */
+function isSameLabel(left: string, right: string): boolean {
+  if (left === right) return true
+  const a = VERSION_PATTERN.exec(left)
+  const b = VERSION_PATTERN.exec(right)
+
+  return (
+    a !== null &&
+    b !== null &&
+    Number(a[1]) === Number(b[1]) &&
+    Number(a[2]) === Number(b[2])
+  )
+}
+
 function titleOf(task: TaskFile, label: string): string {
   const heading = task.text.split('\n').find((line) => line.startsWith('# '))
   if (heading === undefined) return task.stem
   const text = heading.slice(2).trim()
 
-  return text.startsWith(`${label}: `) ? text.slice(label.length + 2) : text
+  const split = text.indexOf(': ')
+
+  return split !== -1 && isSameLabel(text.slice(0, split), label)
+    ? text.slice(split + 2)
+    : text
 }
 
 function planOf(root: string, task: TaskFile): string | PromptRefused {
