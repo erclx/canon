@@ -6,7 +6,7 @@ import { compareVersions, parseVersion } from '@/version/compare'
 const PLUGIN_NAME = 'canon'
 
 /** The first canon plugin release that runs the session checks a project once held as scripts. */
-const CHECKS_SINCE = '5.163.0'
+export const CHECKS_SINCE = '5.163.0'
 
 /** A local cache read, not a network round trip, matching reclaim.ts's own bound for `claude agents --json`. */
 const PLUGIN_LIST_TIMEOUT_MS = 10_000
@@ -95,7 +95,7 @@ export function findPluginGap(list: ListInstallsResult): PluginGap | undefined {
   if (list.kind === 'failed') {
     return {
       reason: 'list-failed',
-      message: `\`claude plugin list --json\` failed, so the canon plugin could not be read. ${list.detail}`,
+      message: `\`claude plugin list --json\` failed, so the canon plugin could not be read. ${list.detail || 'It gave no reason.'}`,
     }
   }
 

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -9,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { delimiter, dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gitEnv } from '@/git/env'
 import { PROJECT_ROOT } from '@/roots/project'
 import {
@@ -22,6 +23,11 @@ import {
   replaySource,
 } from '@/sandbox/replay/run'
 
+const STAMP = JSON.stringify({
+  covers: ['claude'],
+  domains: { claude: { files: {}, syncedAt: '2026-12-25T00:00:00.000Z' } },
+})
+
 let scratch: string
 
 beforeEach(() => {
@@ -29,6 +35,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -218,5 +225,26 @@ describe('replaySource', () => {
     ])
     expect(result.steps.filter((s) => s.verdict !== 'ok')).toEqual([])
     expect(readdirSync(tempRoot)).toEqual([])
+  }, 120_000)
+
+  it('should hand a retired hook to the plugin whatever the machine has installed', () => {
+    const snapshot = join(scratch, 'snap')
+    write(snapshot, 'CLAUDE.md.fixture', '# Minimal\n')
+    write(snapshot, 'canon/config/config.json.fixture', STAMP)
+    write(snapshot, '.claude/hooks/reply-check.sh.fixture', 'edited\n')
+    write(scratch, 'bin/claude', '#!/bin/sh\nexit 1\n')
+    chmodSync(join(scratch, 'bin/claude'), 0o755)
+    vi.stubEnv(
+      'PATH',
+      [join(scratch, 'bin'), process.env.PATH ?? ''].join(delimiter),
+    )
+
+    const result = replaySource(
+      { name: 'minimal', path: snapshot, kind: 'snapshot' },
+      { checkoutRoot: PROJECT_ROOT, tempRoot: join(scratch, 'trees') },
+    )
+
+    const sync = result.steps[0]?.findings.join('\n')
+    expect(sync).toContain('.claude/hooks/reply-check.sh (retired, held)')
   }, 120_000)
 })

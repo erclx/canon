@@ -8,8 +8,10 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { delimiter, dirname, join, relative } from 'node:path'
+import { CHECKS_SINCE } from '@/claude/plugin-installed'
 import { gitEnv } from '@/git/env'
 import { EXPECTED_FILE } from '@/sandbox/replay/expected'
 import {
@@ -144,15 +146,30 @@ function childEnv(): NodeJS.ProcessEnv {
   return { ...gitEnv(), CANON_NON_INTERACTIVE: '1', NO_COLOR: '1' }
 }
 
+/**
+ * Writes a `claude` listing a canon plugin new enough to take over the hook scripts. A sync reads the
+ * installed plugin before it deletes one, so without this a replay would answer for the machine running
+ * it, and differ between a contributor's and one with no `claude` at all.
+ */
+function writePluginStub(dir: string): void {
+  const plugins = [{ id: 'canon@canon', version: CHECKS_SINCE, enabled: true }]
+  writeFileSync(
+    join(dir, 'claude'),
+    `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(plugins)}'\n`,
+    { mode: 0o755 },
+  )
+}
+
 function spawn(
   command: string,
   argv: readonly string[],
   cwd: string,
   json: boolean,
+  env = childEnv(),
 ): StepOutput {
   const result = spawnSync(command, argv, {
     cwd,
-    env: childEnv(),
+    env,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: STEP_TIMEOUT_MS,
@@ -268,10 +285,14 @@ export function replaySource(
 ): ReplayResult {
   mkdirSync(context.tempRoot, { recursive: true })
   const tree = mkdtempSync(join(context.tempRoot, `${source.name}-`))
+  const bin = mkdtempSync(join(context.tempRoot, 'bin-'))
   const cli = join(context.checkoutRoot, 'src', 'cli.ts')
   const steps: StepResult[] = []
 
   try {
+    writePluginStub(bin)
+    const env = childEnv()
+    env.PATH = [bin, env.PATH ?? ''].join(delimiter)
     copySource(source, tree)
     if (source.kind === 'snapshot') {
       git(tree, 'init', '-q', '-b', 'main')
@@ -280,7 +301,13 @@ export function replaySource(
     }
 
     for (const { step, args } of CLI_STEPS) {
-      const output = spawn('bun', [cli, ...args], tree, args.includes('--json'))
+      const output = spawn(
+        'bun',
+        [cli, ...args],
+        tree,
+        args.includes('--json'),
+        env,
+      )
       steps.push({
         step,
         argv: ['canon', ...args],
@@ -296,6 +323,7 @@ export function replaySource(
     return { name: source.name, kind: source.kind, steps, written }
   } finally {
     rmSync(tree, { recursive: true, force: true })
+    rmSync(bin, { recursive: true, force: true })
   }
 }
 
