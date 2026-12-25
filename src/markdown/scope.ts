@@ -44,17 +44,6 @@ const KEY_PATHS_SCOPE = /^(?:tooling\/claude\/seeds\/)?CLAUDE\.md$/
 const KEY_PATHS_HEADING = /^## Key paths\s*$/
 const KEY_PATHS_KINDS: readonly DensityKind[] = ['bullet-run', 'h3-opening']
 
-/**
- * Measured for table cells alone, which only an index kept as one table
- * carries, and never gated, since the fix is the move to group files.
- */
-const DESIGN_INDEX_SCOPE = /^canon\/design\/index\.md$/
-
-/** Whether a path is the design reference index, whose fix is a group split. */
-export function isDesignIndex(rel: string): boolean {
-  return DESIGN_INDEX_SCOPE.test(rel)
-}
-
 /** The lines under `## Key paths` up to the next H1 or H2, keeping their numbers. */
 function keyPathsSection(lines: readonly BodyLine[]): readonly BodyLine[] {
   const start = lines.findIndex(
@@ -78,11 +67,6 @@ export function scopedDensityFindings(
 ): DensityFinding[] {
   if (inDensityScope(rel)) {
     return [...densityFindings(lines), ...tableDensityFindings(lines)]
-  }
-  if (isDesignIndex(rel)) {
-    return tableDensityFindings(lines).filter(
-      (finding) => finding.kind === 'table-cell',
-    )
   }
   if (!KEY_PATHS_SCOPE.test(rel)) return []
   return densityFindings(keyPathsSection(lines)).filter((finding) =>
