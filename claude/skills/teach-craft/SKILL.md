@@ -9,7 +9,7 @@ metadata:
 
 A session asked to teach explains, and a smooth explanation reads as a lesson learned. It is fluency, which does not survive a delay. This skill carries what turns teaching into retention: test before telling, space the returns, and grade only what the learner produced unaided.
 
-Its rules hold on any surface. A lesson lands on the project's board when it has one and as a standalone page otherwise, per `## Where the lesson lands` below.
+Its rules hold on any surface. A lesson lands on the project's board when it has one, as a standalone page otherwise, and as one markdown file when the learner asks for that, per `## Where the lesson lands` below.
 
 ## References
 
@@ -44,6 +44,15 @@ A board frame runs a quiz and cannot save what the learner picked, so the surfac
 - Keep the learning record on the board as a frame the session writes from what the learner reports, beside the lesson it records
 - Keep the record as a file beside the standalone lessons when the project has no board
 
+### One markdown file
+
+Write the lesson as one markdown file only when the learner asks for a markdown file or a note, board or no board. A learner who asks for a page, or names no format, gets the landing above.
+
+- Write it at the path the learner names, and ask for one when they name none
+- Hold the goal, the explanation, a worked example, the sources, the quiz, and a teach-back, in that order
+- Fold each quiz answer and the teach-back's self-check in a `<details>` block, with no blank line or markdown inside, since Obsidian breaks the block on the first and shows the second raw
+- Add no kit, no course map, and no separate learning record
+
 ## Reading mode
 
 A learner who says they do not want to be quizzed in chat gets the remaining lessons in reading mode. Switch on that statement alone, never on short replies or a guess about what they would prefer.
@@ -55,7 +64,7 @@ A learner who says they do not want to be quizzed in chat gets the remaining les
 
 ## The lesson kit
 
-Every lesson takes one look, shipped as the Frameboard kit folder `${CLAUDE_SKILL_DIR}/assets/lesson/`. Read its `kit.md` before writing a lesson page, for the page a lesson writes, the course map, and the classes to reach for.
+Every lesson but a markdown file takes one look, shipped as the Frameboard kit folder `${CLAUDE_SKILL_DIR}/assets/lesson/`. Read its `kit.md` before writing a lesson page, for the page a lesson writes, the course map, and the classes to reach for.
 
 - On a board, run `frameboard kit add <project> --from ${CLAUDE_SKILL_DIR}/assets/lesson --json`, then `frameboard frame kit <page>/<frame> lesson --json` on each lesson frame
 - Without a board, copy the folder to `assets/kits/lesson/` in the lessons' folder, the path a board project holds it at, so one lesson page loads on both
@@ -100,7 +109,7 @@ Check each line against the lesson and the record the session produced.
 Check what the lesson cites and what it leaves for the next session.
 
 - Every claim names the source it was read from, or says it rests on recall.
-- The learning record names each wrong answer and the next revisit from the ladder.
+- The learning record names each wrong answer and the next revisit from the ladder, except for a markdown file, which keeps none.
 
 ## What this delegates
 

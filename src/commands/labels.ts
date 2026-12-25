@@ -373,9 +373,13 @@ export function register(program: Command): void {
         'When --head or --event names the pull request, it warns on a feat, fix,',
         'perf, or breaking title whose changed files, read off the checkout against',
         'the trunk, all sit in e2e/, test/, tests/, scripts/, a *.test.* file, or',
-        "release-please-config.json's exclude-paths, since that release ships",
-        'nothing users receive. Reported under `releaseType`, it never moves the',
-        'exit, and a checkout off the --head branch or with no trunk is skipped.',
+        "release-please-config.json's exclude-paths. With every file under",
+        'exclude-paths, the release tool skips the change and a retype is right.',
+        'With any file outside, it lists the change, and the title stays with the',
+        'author. The record under `releaseType` carries `excluded` and `dev`, the',
+        'files in each group, and `counted`, whether the tool lists the change.',
+        'It never moves the exit, and a checkout off the --head branch or with no',
+        'trunk is skipped.',
         '',
         'Exit codes:',
         '  0  none of the ten found',
@@ -1140,10 +1144,22 @@ async function runScan(opts: ScanOptions): Promise<number> {
   )
   if (!releaseType.checked) {
     logInfo(RELEASE_TYPE_SKIPS[releaseType.skipped])
+  } else if (releaseType.warned && !releaseType.counted) {
+    logWarn(
+      `the release tool skips every changed file under exclude-paths, so ${releaseType.type} cuts nothing here. Retype the title as ci, test, build, or chore.`,
+    )
   } else if (releaseType.warned) {
     logWarn(
-      `${releaseType.type} cuts a release, but every changed file sits in a dev folder or under the release config's exclude-paths, so users receive nothing. Retype the title as ci, test, build, or chore unless the change ships.`,
+      `the release lists this ${releaseType.type}, though no changed file sits where users receive it. Keep the title if the change is worth a changelog line.`,
     )
+    logWarn(
+      `${plural(releaseType.excluded.length, 'file')} skipped under exclude-paths`,
+    )
+    for (const path of releaseType.excluded) logWarn(path)
+    logWarn(
+      `${plural(releaseType.dev.length, 'file')} counted by the release tool, in a dev folder or a test`,
+    )
+    for (const path of releaseType.dev) logWarn(path)
   } else {
     logInfo(
       releaseType.bumping

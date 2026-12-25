@@ -43,6 +43,10 @@ The closing sections and `## What this delegates` restate these rules or route, 
 | Standalone HTML otherwise                  | House choice: a session refusing for want of a board teaches nothing in most projects, which keep no board                                                             | 2026-11-20 |
 | The record as a board frame                | House choice: a board frame runs a quiz and cannot save the learner's pick, so a record left to the frame is lost when the page reloads                                | 2026-11-20 |
 | The record as a file with no board         | House choice: a record kept only in the conversation is gone when it ends, so the next session places the learner from nothing                                         | 2026-11-20 |
+| Write the file at the learner's path       | House choice: a note saved where the session chose never reaches the vault the learner reads it in                                                                     | 2026-12-25 |
+| Hold the six parts in order                | House choice: a note that is explanation alone drops the quiz and the teach-back, so the learner reads fluency as a lesson learned                                     | 2026-12-25 |
+| Fold each answer with no blank line        | [Obsidian Help, HTML content](https://obsidian.md/help/html): "HTML blocks must be complete and cannot contain blank lines within them."                               | 2026-12-25 |
+| No kit, map, or record beside the file     | House choice: a learner who asked for one file and gets a folder has to sort out which part is the lesson                                                              | 2026-12-25 |
 
 ## Reading mode
 

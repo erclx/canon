@@ -482,6 +482,9 @@ describe('canon labels scan release type', { timeout: RUN_TIMEOUT_MS }, () => {
       type: 'feat',
       bumping: true,
       warned: true,
+      excluded: [],
+      dev: ['e2e/x.spec.ts'],
+      counted: true,
     })
     expect(exitCode).toBe(0)
   })

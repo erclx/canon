@@ -123,7 +123,7 @@ Branch on the JSON record rather than the exit code, since a shell function wrap
 
 Leave `cutsRelease` and `semverTags` alone, since a release-please pull request legitimately carries version references its own fixed shape explains.
 
-Read `releaseType` as a warning that never stops the run. When `warned` is true, the title's type cuts a release over files users never receive, so retype it as `ci`, `test`, `build`, or `chore` per `${CLAUDE_SKILL_DIR}/../git-commit/references/commit.md`, unless the change ships a tool the project releases.
+Read `releaseType` as a warning, never a stop. When `warned` is true, retype the title as `ci`, `test`, `build`, or `chore` per `${CLAUDE_SKILL_DIR}/../git-commit/references/commit.md`. Keep it only when `counted` is true and the change is worth a changelog line, or `counted` is absent and it ships a released tool.
 
 ### Resolving the pull request
 
