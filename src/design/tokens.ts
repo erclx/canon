@@ -1,8 +1,7 @@
 /**
- * The design system's one source of values. `canon/DESIGN.md` and the CSS
- * from `@/design/css` are views of it, and only the `design` gate stage
- * compares them. The values were picked on the board's `system` project, in its
- * `palette`, `type`, `shape`, and `motion` pages.
+ * The design system's one source of values, picked on the board's `system`
+ * project. `canon/DESIGN.md` and the CSS from `@/design/css` are views of it,
+ * and only the `design` gate stage compares them.
  */
 
 /** A color role, its purpose, and the value every surface renders it at. */
