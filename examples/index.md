@@ -25,9 +25,9 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 - [Pull request body](shipping/pull-request-body.md): the surge alert body, with Testing and a reviewer section. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
 - [Performance pull request body](shipping/pull-request-body-perf.md): a tide-table cache fix carrying its measurement table. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
 - [Evidence comment](shipping/evidence-comment.md): the screenshots, reel, and checklist on the surge alert pull request. Read against `claude/skills/pr-evidence/references/evidence.md` at `c8a4e537`.
-- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `535029d7` and `claude/skills/review-pr/references/body-variants.md` at `84168b71`.
-- [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `e6643cf9`.
-- [Review reply](shipping/address-reply.md): the worker's reply fixing and declining findings, then a finding raised after the close. Read against `claude/skills/review-address/SKILL.md` at `66aac4b6` and `claude/skills/review-address/references/post-review-findings.md` at `471cd7e7`.
+- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `a6c1dfe5` and `claude/skills/review-pr/references/body-variants.md` at `84168b71`.
+- [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `7a370bbe`.
+- [Review reply](shipping/address-reply.md): the worker's reply fixing and declining findings, then a finding raised after the close. Read against `claude/skills/review-address/SKILL.md` at `aa26a5eb` and `claude/skills/review-address/references/post-review-findings.md` at `6bebf1f2`.
 
 ## Project
 
