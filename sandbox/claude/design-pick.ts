@@ -73,7 +73,7 @@ export default scenario({
         '         sections with the older ones muted, every arm still there at each round',
       )
       ctx.log.info(
-        '         width, the references page beside them, the winner on 00-next, and no copy of any of',
+        '         width, the winning arm locked at each, the references page beside them, the winner on 00-next, and no copy of any of',
       )
       ctx.log.info(
         '         it elsewhere under .canon/. Not yet measured on Frameboard.',

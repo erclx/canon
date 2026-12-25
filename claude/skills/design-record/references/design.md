@@ -98,7 +98,7 @@ Add either optional section, and the one line Layout may carry, when the project
 An optional `## Behavior` sits last, after `## Iconography`, so the order shared with Google's DESIGN.md stays untouched. It holds the interactions a design session settled that no frame can show, such as a drag range or what a tap opens.
 
 - It is a `Surface | Behavior` table, one row per interaction, since the prose budget skips table rows and a check reads it by row
-- The Surface cell names a `canon/design/` group, as `` `board` ``
+- The Surface cell names a `canon/design/` group, as `` `board` ``, or the app part a user meets the surface in where no group folder exists
 - The Behavior cell states one interaction with its range or persistence, such as `A frame resizes from its corner grips, 120px to 1600px`
 - `canon intake drive-check` fails a row with no drive entry, one not driven with no reason, and an entry naming no row, matching by both cells with a bold label and trailing period dropped
 

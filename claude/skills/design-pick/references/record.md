@@ -9,7 +9,7 @@ Applies to Step 6 of `design-pick`, only when the run is under `role-planner`.
 
 ## Why the offer
 
-A run under `role-planner` lands no pick through `design-record`, so nothing else keeps which arm won and what it beat. The offer is a closed `plan-groundwork` track, which holds that record at no cost to the design record.
+A run under `role-planner` locks the winning frames and carries nothing through `design-record`, so nothing else keeps what the pick beat or why. The offer is a closed `plan-groundwork` track, which holds that record at no cost to the design record.
 
 ## What the offer carries
 
@@ -20,8 +20,8 @@ Make the offer before the close report. On a yes, this same planning session run
 - The measurements behind each pick, such as the width checks and the capture paths
 - The operator's reason when they gave one
 
-Name the track's path in the handoff to the controller, beside the frame refs and the page ref.
+Name the track's path in the handoff to the controller, beside the frame refs and the page ref. When a picked frame later goes stale, draw a new one beside it and name both in the track, and never rewrite the picked one.
 
 ## Outside `role-planner`
 
-The close applies the pick and offers no record, since `design-record` already keeps it.
+The close applies the pick and offers no record, since the locked frames and the design document already keep it.

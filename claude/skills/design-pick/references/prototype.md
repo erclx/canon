@@ -152,9 +152,13 @@ Before every handover, the first and each one after an edit, list each static fr
 4. In a state frame, per `content-states.md` beside this file, skip the copy that belongs to a state the prototype never shows, such as an empty or a failed screen, and compare the rest.
 5. Report each remaining string a static frame carries and the prototype does not, grouped by frame, such as a removed button or a renamed screen.
 
-The close keeps the picked page, so its static frames stay readable at every later handover. The design record holds images, which a text scan cannot read. Report each frame no board page holds any more as unread by name, never as clean.
+The close keeps the picked page, so its static frames stay readable at every later handover. A `canon/design/` folder holds images, which a text scan cannot read. Report each frame no board page holds any more as unread by name, never as clean.
 
-Redraw or retire each listed frame through `design-record` before handover, or name it to the operator as stale. A list that comes back empty with no frame unread says only that no text drifted. The scan cannot see a moved control or a changed layout, so a clean scan is a floor and never proof the frames agree.
+Draw a new frame beside each listed one before handover, matching the prototype, or name the listed one to the operator as stale. Never rewrite a picked frame, since a plan may cite it. At the close, lock the new frame and hand its ref on in place of the stale one's, so a plan never cites the stale frame.
+
+### What a clean scan proves
+
+A list that comes back empty with no frame unread says only that no text drifted. The scan cannot see a moved control or a changed layout, so a clean scan is a floor and never proof the frames agree.
 
 ### The caption as a claim
 
