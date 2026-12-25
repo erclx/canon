@@ -868,7 +868,7 @@ export async function listTaskStems(dir: string): Promise<string[]> {
     .sort()
 }
 
-async function matchByPullRequest(
+export async function matchByPullRequest(
   dir: string,
   stems: readonly string[],
   number: number,
