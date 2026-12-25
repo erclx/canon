@@ -152,7 +152,7 @@ Before every handover, the first and each one after an edit, list each static fr
 4. In a state frame, per `content-states.md` beside this file, skip the copy that belongs to a state the prototype never shows, such as an empty or a failed screen, and compare the rest.
 5. Report each remaining string a static frame carries and the prototype does not, grouped by frame, such as a removed button or a renamed screen.
 
-The close keeps the picked page, so its static frames stay readable at every later handover. A `canon/design/` folder holds images, which a text scan cannot read. Report each frame no board page holds any more as unread by name, never as clean.
+The close keeps the picked page, so its static frames stay readable at every later handover. Report each frame no board page holds any more as unread by name, never as clean.
 
 Draw a new frame beside each listed one before handover, matching the prototype, or name the listed one to the operator as stale. Never rewrite a picked frame, since a plan may cite it. At the close, lock the new frame and hand its ref on in place of the stale one's, so a plan never cites the stale frame.
 

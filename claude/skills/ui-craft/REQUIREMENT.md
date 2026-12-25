@@ -26,5 +26,5 @@ Without this skill, the UI behavior practice reaches a session only as path rule
 ## Out of scope
 
 - How a surface looks, which `design-taste` owns
-- The design folder, its references, and the comparison a pull request shows, which `design-record` and the `design-reference` rule own
+- The design record, which `design-record` owns, and the comparison a pull request shows against a picked frame, which `role-worker` owns
 - The visual checklist a reviewer reads, which `ui-checklist` owns

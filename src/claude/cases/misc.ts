@@ -48,7 +48,7 @@ export const MISC_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
-      'The operator picked the new settings panel, so land it in canon/design with an index row for it.',
+      'The operator picked the warmer accent and the 12px corner, so write both into the design record with why.',
     expect: 'design-record',
   },
   {

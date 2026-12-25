@@ -68,9 +68,9 @@ Waive the reel instead when the diff shows no reel is needed, such as a change w
 - Write one `- **Waived reel:** <reason>` line per pull request, in the form `${CLAUDE_SKILL_DIR}/../review-pr/references/post.md` gives
 - Keep the waiver outside any code fence and restate it in every later pass, as with a capture waiver
 
-### A recapture of the design
+### A tracked design picture
 
-A recapture under `canon/design/` redraws the accepted design rather than the built app, so it never stands in for an evidence capture. The verb leaves those paths out of `uncaptured`, and a pass clears a painted change on the evidence comment alone, however many design references beside it were redrawn.
+An older project can still track pictures of its accepted designs. One shows the design rather than the built app, so changing or deleting it never stands in for an evidence capture. The verb leaves those paths out of `uncaptured`, and a pass clears a painted change on the evidence comment alone.
 
 Stop reading this reference once the flag is raised, since there is nothing to open. Otherwise continue with the comment in hand.
 
@@ -113,7 +113,7 @@ Check each opened image against the layout its checklist box claims. A finding n
 - Check the visible tokens, being color, type scale, and spacing, against the stylesheet `canon/DESIGN.md`'s lead names
 - Check its component rules against the record itself, and skip the design file comparison silently when the project has none
 - Read the width and theme from whatever the image path carries, and fix no width list, since which widths matter belongs to the project
-- Open the design the change's plan cites, being a `.canon/board/` frame at the main worktree root or a `canon/design/` folder, and file a departure the description gives no reason for as a finding
+- Open the design the change's plan cites, being a `.canon/board/` frame at the main worktree root, and file a departure the description gives no reason for as a finding
 - Say on one line that the comparison was not made when a cited frame is not on this machine
 
 ## The checklist

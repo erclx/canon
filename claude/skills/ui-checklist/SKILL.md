@@ -49,7 +49,7 @@ Write each box so a session driving the running app can run it without guessing,
 - **Fixture.** End with `(needs fixture)` when the drive fixture lacks the state. The builder adds it, or with no `[drive]` table or `app-drive.toml` writes the setup inline and drops the marker.
   - Where `[preview]` in `canon/config/app.toml`, or `preview.json` before it, declares a `seed` command, the builder adds the state there rather than to the fixture
 
-When the plan's `## Design references` cites a board frame or a `canon/design/` folder, name it as the comparison on each box for that surface, such as "→ matches `<project>/<page>/<frame>` in light and dark", with the frame drawn at the box's width. The reviewer then judges the build against the accepted design instead of against taste.
+When the plan's `## Design references` cites a board frame, name it as the comparison on each box for that surface, such as "→ matches `<project>/<page>/<frame>` in light and dark", with the frame drawn at the box's width. The reviewer then judges the build against the accepted design instead of against taste.
 
 The checkbox stays `- [ ]` followed by the action and the result, since the evidence comment reads boxes by that shape. Only the UI reviewer ticks a box, stamping it with the commit it passed at, and the comment carries that tick forward only while the head it names is current.
 
