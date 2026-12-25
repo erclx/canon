@@ -7,9 +7,9 @@ import { execa } from 'execa'
 import { singleLine } from '@/commands/upgrade'
 import { gitEnv } from '@/git/env'
 import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
+import { listPluginInstalls } from '@/claude/plugin-installed'
 import {
   matchInstall,
-  type PluginInstall,
   readPluginName,
   updatedMessage,
 } from '@/claude/plugin-update'
@@ -250,9 +250,6 @@ export async function longKeyPathsRuns(
 const USER_DIR = join('tooling', 'claude', 'user')
 const STATUSLINE = 'statusline-command.sh'
 const PLUGIN_MANIFEST = join('claude', '.claude-plugin', 'plugin.json')
-
-/** A local cache read, not a network round trip, matching reclaim.ts's own bound for `claude agents --json`. */
-const PLUGIN_LIST_TIMEOUT_MS = 10_000
 
 /**
  * `claude plugin update` fetches a marketplace archive over the network, so a
@@ -1262,42 +1259,6 @@ async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
     message: updatedMessage(install.version, afterVersion),
   })
   return 0
-}
-
-type ListInstallsResult =
-  | { readonly kind: 'ok'; readonly installs: readonly PluginInstall[] }
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'failed'; readonly detail: string }
-
-/**
- * `missing` separates a `claude` absent from PATH, the one failure permanent
- * enough for the hook to silence. With `reject: false`, execa reports it as
- * `ENOENT` on the result rather than by throwing.
- */
-async function listPluginInstalls(): Promise<ListInstallsResult> {
-  const result = await execa('claude', ['plugin', 'list', '--json'], {
-    reject: false,
-    timeout: PLUGIN_LIST_TIMEOUT_MS,
-    env: gitEnv(),
-    extendEnv: false,
-  })
-
-  if (result.code === 'ENOENT') return { kind: 'missing' }
-  if (result.exitCode !== 0) {
-    return { kind: 'failed', detail: (result.stderr || result.stdout).trim() }
-  }
-
-  try {
-    return {
-      kind: 'ok',
-      installs: JSON.parse(result.stdout) as readonly PluginInstall[],
-    }
-  } catch {
-    return {
-      kind: 'failed',
-      detail: '`claude plugin list --json` did not print valid JSON.',
-    }
-  }
 }
 
 function refusePluginUpdate(
