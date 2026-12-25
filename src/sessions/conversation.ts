@@ -11,7 +11,11 @@ type Entry = Record<string, unknown>
 
 /** Who a turn came from, `unknown` where the log names no sender. */
 export type Speaker =
-  'operator' | 'session' | 'other-session' | 'summary' | 'unknown'
+  | 'operator'
+  | 'session'
+  | 'other-session'
+  | 'summary'
+  | 'unknown'
 
 export interface ConversationTurn {
   readonly at: string | null
@@ -23,7 +27,10 @@ export interface ConversationTurn {
 
 /** Why a log cannot be read as a conversation. */
 export type ConversationUnread =
-  'read-failed' | 'broken-entry' | 'unknown-entry' | 'no-turns'
+  | 'read-failed'
+  | 'broken-entry'
+  | 'unknown-entry'
+  | 'no-turns'
 
 export type ConversationReading =
   | {

@@ -37,9 +37,9 @@ Holds the live-session roster and the branch claim, split by what a stub has to 
 - `resolve.ts` joins a session to its branch, scoping `--branch` to the shared directory, and confirms a row `via: 'listener'` when its socket accepts, since macOS has no process filesystem
 - `claim.ts` composes `claimed` from the roster, worktrees, and `branchRefs()`, which misses a branch pushed since the last fetch. Two readable flags stay apart so a failed read never reads unclaimed
 
-### The log readers in `src/sessions/`
+### `src/sessions/tail.ts`
 
-No contract describes a log entry, so each reader answers with doubt on a shape it does not know rather than skipping it.
+Holds the shared log reads the other log readers stand on. No contract describes a log entry, so each reader answers with doubt on a shape it does not know rather than skipping it.
 
 - `tail.ts` reads a transcript's last 1 MiB per roster row, where `stop.ts` answers `unknown` and `context.ts` answers `null`
 - `said.ts` searches the last 64 MiB for the operator's words, and answers `unread`
