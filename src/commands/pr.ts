@@ -16,6 +16,7 @@ import { registerBody } from '@/commands/pr/body'
 import { registerList } from '@/commands/pr/list'
 import { registerThread } from '@/commands/pr/thread'
 import { registerPoll } from '@/commands/pr/poll'
+import { registerPost } from '@/commands/pr/post'
 
 export function register(program: Command): void {
   const pr = program
@@ -56,4 +57,6 @@ export function register(program: Command): void {
   registerThread(pr)
 
   registerPoll(pr)
+
+  registerPost(pr)
 }

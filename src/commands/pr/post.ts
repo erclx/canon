@@ -1,0 +1,364 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { Command } from 'commander'
+import { execa } from 'execa'
+import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
+import {
+  GH_TIMEOUT_MS,
+  parsePullNumber,
+  POSITIVE_WHOLE,
+  type ReadOptions,
+  readPull,
+  refusePull,
+  refuseWith,
+} from '@/commands/pr/pull'
+import { gitEnv } from '@/git/env'
+import type { BodyScan } from '@/labels/body-scan'
+import {
+  post,
+  type PostApi,
+  type PostRefusal,
+  type PostTarget,
+  type WriteOutcome,
+} from '@/pr/post'
+
+interface PostCommandOptions extends ReadOptions {
+  readonly bodyFile: string
+  readonly review?: boolean
+  readonly commit?: string
+  readonly editReview?: string
+  readonly editComment?: string
+}
+
+const POST_REFUSALS: Record<
+  Exclude<PostRefusal, 'no-pull'> | 'file-missing',
+  string
+> = {
+  'bad-input': 'Nothing was sent.',
+  'file-missing':
+    '--body-file names no readable file, so there is no text to send. Write it to a file first.',
+  'scan-failed':
+    'The text carries a phase label, a board identifier, a session link, or a banned character. Nothing was sent. Fix each hit in the file and run the verb again.',
+  'pin-refused':
+    'GitHub refused the --commit pin, as it does once a rewrite drops the commit. Nothing was sent. Say so in the file and run the verb again without --commit.',
+  'post-failed': 'GitHub did not take the text, so nothing was sent.',
+}
+
+const MAY_HAVE_LANDED =
+  'No answer came back from GitHub, so the text may have landed. Read the thread before running the verb again, since a second run would post it twice.'
+
+export function registerPost(pr: Command): void {
+  pr.command('post')
+    .description(
+      'Scan a body file and post that same text as a comment or a review, or replace either one',
+    )
+    .argument('<number>', 'Pull request to post on')
+    .helpOption('-h, --help', 'Show this help message')
+    .requiredOption('--body-file <path>', 'The text to post, as markdown')
+    .option('--review', 'Post a review as COMMENT rather than a comment')
+    .option('--commit <sha>', 'With --review, the full commit it is pinned to')
+    .option('--edit-review <id>', 'Replace the text of this review')
+    .option('--edit-comment <id>', 'Replace the text of this comment')
+    .option('--root <path>', 'Repository to post to, defaulting to the cwd')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads the file once, scans it, and sends what it scanned, so the path can',
+        'be a variable and the file can be written by the same command. The text',
+        'goes as written, trailing newlines and marker lines included. A relative',
+        'path resolves against the cwd, not --root.',
+        '',
+        'The scan is the one `canon labels scan --body-file` runs. A phase label, a',
+        'board identifier, a session link, or a banned character refuses the post.',
+        'Density on a post heading is reported in `density` and never blocks.',
+        '',
+        'An edit takes the id a post answered with. There is no edit of the last',
+        'comment, since a person can post from the same account.',
+        '',
+        'A write runs once. When no answer comes back, `post-failed` carries',
+        '`mayHaveLanded: true`, so read the thread before running it again.',
+        '',
+        'Record: number, reason, id, url, density. A refusal carries `message`, and',
+        '`detail` where GitHub gave one.',
+        '',
+        'Read `reason` on the JSON record:',
+        '  posted        the comment or review is up',
+        '  edited        the comment or review was replaced',
+        '  scan-failed   the scan found a hit, with phaseLabels, boardReferences,',
+        '                sessionLinks, and bannedCharacters',
+        '  file-missing  --body-file names no readable file',
+        '  pin-refused   GitHub refused --commit, as after a rewrite dropped it',
+        '  post-failed   GitHub refused the write or never answered',
+        '  no-pull       no pull request carries the number',
+        '  bad-input     a malformed number, id, or commit, flags that do not',
+        '                combine, an empty file, or an id on another thread',
+        '',
+        'Exit codes:',
+        '  0  posted or edited',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon pr post 1341 --body-file reply.md --json',
+        '  canon pr post 1341 --body-file review.md --review --commit <sha> --json',
+        '  canon pr post 1341 --body-file reply.md --edit-comment 987 --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (number: string, opts: PostCommandOptions) => {
+      process.exitCode = await runPost(number, opts)
+    })
+}
+
+/** What the flags ask for, or the sentence saying why they ask for nothing. */
+function readTarget(opts: PostCommandOptions): PostTarget | string {
+  const { review = false, commit, editReview, editComment } = opts
+  const modes = [review, editReview !== undefined, editComment !== undefined]
+  if (modes.filter(Boolean).length > 1) {
+    return 'Pass one of --review, --edit-review, and --edit-comment.'
+  }
+  if (commit !== undefined && !review) return '--commit needs --review.'
+  if (commit !== undefined && !/^[0-9a-f]{40}$/i.test(commit)) {
+    return `--commit takes the full 40-character commit, not ${JSON.stringify(commit)}.`
+  }
+
+  const id = editReview ?? editComment
+  if (id !== undefined && !POSITIVE_WHOLE.test(id)) {
+    return `${JSON.stringify(id)} is not a review or comment id, which is a positive whole number.`
+  }
+  if (editReview !== undefined) {
+    return { kind: 'edit-review', id: Number(editReview) }
+  }
+  if (editComment !== undefined) {
+    return { kind: 'edit-comment', id: Number(editComment) }
+  }
+  if (!review) return { kind: 'comment' }
+  return { kind: 'review', ...(commit !== undefined && { commit }) }
+}
+
+type GhAnswer =
+  | { readonly kind: 'answered'; readonly row: Record<string, unknown> }
+  | Exclude<WriteOutcome, { kind: 'sent' }>
+
+/** One `gh api` call, its JSON fields sent on stdin so no shell or flag reads the text. */
+async function callGh(
+  root: string,
+  args: readonly string[],
+  fields?: Record<string, unknown>,
+): Promise<GhAnswer> {
+  const result = await execa(
+    'gh',
+    ['api', ...args, ...(fields === undefined ? [] : ['--input', '-'])],
+    {
+      cwd: root,
+      timeout: GH_TIMEOUT_MS,
+      env: gitEnv(),
+      extendEnv: false,
+      reject: false,
+      ...(fields !== undefined && { input: JSON.stringify(fields) }),
+    },
+  )
+  const stderr = String(result.stderr ?? '').trim()
+
+  if (result.failed) {
+    if (result.code === 'ENOENT') {
+      return { kind: 'refused', detail: 'gh is not on the path.' }
+    }
+    if (result.timedOut) {
+      return {
+        kind: 'unconfirmed',
+        detail: `gh gave no answer in ${GH_TIMEOUT_MS / 1000} seconds.`,
+      }
+    }
+    const status = Number(/\(HTTP (\d{3})\)/.exec(stderr)?.[1])
+    const isClientError = status >= 400 && status < 500
+    if (isClientError) return { kind: 'refused', status, detail: stderr }
+    // gh exits 4 when it holds no login, before it sends anything.
+    if (result.exitCode === 4) return { kind: 'refused', detail: stderr }
+    return { kind: 'unconfirmed', detail: stderr }
+  }
+
+  try {
+    const row: unknown = JSON.parse(String(result.stdout))
+    if (typeof row === 'object' && row !== null) {
+      return { kind: 'answered', row: row as Record<string, unknown> }
+    }
+  } catch {
+    // Falls through, since text that is not JSON says nothing about the write.
+  }
+  return { kind: 'unconfirmed', detail: 'gh answered with no record.' }
+}
+
+function postApi(root: string, number: string): PostApi {
+  return {
+    readHead: async () => {
+      const read = await readPull(root, number)
+      if (read.kind === 'read') {
+        return { kind: 'read', value: read.row.head?.sha ?? '' }
+      }
+      return read.reason === 'no-pull'
+        ? { kind: 'absent' }
+        : {
+            kind: 'failed',
+            detail: read.stderr?.trim() || 'The pull request was not read.',
+          }
+    },
+    readCommentThread: async (id) => {
+      const read = await callGh(root, [
+        `repos/{owner}/{repo}/issues/comments/${id}`,
+      ])
+      if (read.kind !== 'answered') {
+        return read.kind === 'refused' && read.status === 404
+          ? { kind: 'absent' }
+          : { kind: 'failed', detail: read.detail }
+      }
+      const thread = /\/issues\/(\d+)$/.exec(String(read.row.issue_url))?.[1]
+      return thread === undefined
+        ? { kind: 'absent' }
+        : { kind: 'read', value: Number(thread) }
+    },
+    write: async (target, body) => {
+      const { method, path, fields } = requestFor(target, number)
+      const answer = await callGh(root, ['-X', method, path], {
+        ...fields,
+        body,
+      })
+      if (answer.kind !== 'answered') return answer
+      const { id, html_url: url } = answer.row
+      return typeof id === 'number' && typeof url === 'string'
+        ? { kind: 'sent', posted: { id, url } }
+        : { kind: 'unconfirmed', detail: 'gh answered with no id.' }
+    },
+  }
+}
+
+interface PostRequest {
+  readonly method: 'POST' | 'PUT' | 'PATCH'
+  readonly path: string
+  readonly fields?: Record<string, string>
+}
+
+function requestFor(target: PostTarget, number: string): PostRequest {
+  const repo = 'repos/{owner}/{repo}'
+  switch (target.kind) {
+    case 'comment':
+      return { method: 'POST', path: `${repo}/issues/${number}/comments` }
+    case 'review':
+      return {
+        method: 'POST',
+        path: `${repo}/pulls/${number}/reviews`,
+        fields: {
+          event: 'COMMENT',
+          ...(target.commit !== undefined && { commit_id: target.commit }),
+        },
+      }
+    case 'edit-comment':
+      return { method: 'PATCH', path: `${repo}/issues/comments/${target.id}` }
+    case 'edit-review':
+      return {
+        method: 'PUT',
+        path: `${repo}/pulls/${number}/reviews/${target.id}`,
+      }
+  }
+}
+
+function hitsOf(scan: BodyScan) {
+  const { phaseLabels, boardReferences, sessionLinks } = scan.labels
+  return {
+    phaseLabels,
+    boardReferences,
+    sessionLinks,
+    bannedCharacters: scan.bannedCharacters,
+  }
+}
+
+/** Names each hit and density line on stderr, where a banned character carries its line. */
+function warnScan(scan: BodyScan): void {
+  const { phaseLabels, boardReferences, sessionLinks } = scan.labels
+  for (const hit of [...phaseLabels, ...boardReferences, ...sessionLinks]) {
+    logWarn(hit)
+  }
+  for (const { line, term } of scan.bans) logWarn(`line ${line}: ${term}`)
+  if (scan.postDensity.length === 0) return
+  logWarn(plural(scan.postDensity.length, 'density finding'))
+  for (const { line, section, kind, value, limit } of scan.postDensity) {
+    logWarn(
+      `line ${line} in ${section ?? 'the opening'}: ${kind} (${value} over ${limit})`,
+    )
+  }
+}
+
+async function runPost(
+  number: string,
+  opts: PostCommandOptions,
+): Promise<number> {
+  const root = resolve(opts.root ?? process.cwd())
+  const emitJson = opts.json ?? false
+
+  intro('canon pr post')
+
+  const parsed = parsePullNumber(number)
+  if (parsed.kind === 'refused') return refusePull(parsed, emitJson, root)
+
+  const refuse = (
+    reason: keyof typeof POST_REFUSALS,
+    lead: string,
+    extra: Record<string, unknown> = {},
+  ): number =>
+    refuseWith(reason, lead, emitJson, root, {
+      number: Number(number),
+      ...extra,
+    })
+
+  const target = readTarget(opts)
+  if (typeof target === 'string') {
+    return refuse('bad-input', `${target} ${POST_REFUSALS['bad-input']}`)
+  }
+
+  const path = resolve(opts.bodyFile)
+  let body: string
+  try {
+    body = readFileSync(path, 'utf8')
+  } catch {
+    logWarn(`Could not read ${path}`)
+    return refuse('file-missing', POST_REFUSALS['file-missing'], { file: path })
+  }
+
+  const record = await post(postApi(root, number), {
+    number: Number(number),
+    body,
+    target,
+  })
+  warnScan(record.scan)
+  const density = record.scan.postDensity
+
+  if (!record.isOk) {
+    const { reason, detail, mayHaveLanded } = record
+    if (reason === 'no-pull') {
+      return refusePull({ reason, number }, emitJson, root)
+    }
+    const message = mayHaveLanded ? MAY_HAVE_LANDED : POST_REFUSALS[reason]
+    return refuse(
+      reason,
+      detail === undefined ? message : `${detail} ${message}`,
+      {
+        density,
+        ...(detail !== undefined && { detail }),
+        ...(reason === 'scan-failed' && hitsOf(record.scan)),
+        ...(reason === 'post-failed' && { mayHaveLanded }),
+      },
+    )
+  }
+
+  const { reason, id, url } = record
+  logStep(reason === 'posted' ? 'Posted' : 'Edited')
+  logInfo(url)
+  outro()
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({ root, number: Number(number), reason, id, url, density })}\n`,
+    )
+  }
+  return 0
+}
