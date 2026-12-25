@@ -293,6 +293,31 @@ describe('findSession on a roster that cannot say', () => {
     ).toMatchObject({ session: { live: null } })
   })
 
+  it.each([
+    ['unplaced', { unplaced: [{ pid: 4, sessionId: null }] }],
+    ['unnamed', { sessions: [{ sessionId: null, name: 'other' }] }],
+  ])(
+    'should leave live unknown beside an %s record of something running',
+    async (_name, extra) => {
+      seed('a1', [prompt('Go', 1), title('parser')])
+
+      expect(
+        await find('parser', {
+          roster: { ...NOBODY, ...extra } as SessionReport,
+        }),
+      ).toMatchObject({ session: { live: null } })
+    },
+  )
+
+  it('should read ended beside a broken record of another session', async () => {
+    seed('a1', [prompt('Go', 1), title('parser')])
+    const unplaced = [{ pid: 4, sessionId: 'b2' }]
+
+    expect(
+      await find('parser', { roster: { ...NOBODY, unplaced } }),
+    ).toMatchObject({ session: { live: false } })
+  })
+
   it('should leave live unknown for a record it could not check', async () => {
     seed('a1', [prompt('Go', 1), title('parser')])
     const foreign = [

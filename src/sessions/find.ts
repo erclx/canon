@@ -179,11 +179,21 @@ function readOpening(
   return { app: app ?? 'unknown', firstWords }
 }
 
-/** A roster that is missing, or holds a record it could not check, says null. */
+/**
+ * Null where the roster is missing, could not check this session's record, or
+ * holds a record of something running that does not say which session it is.
+ */
 function isLive(sessionId: string, roster: SessionReport): boolean | null {
   if (roster.kind === 'absent') return null
   if (roster.sessions.some((row) => row.sessionId === sessionId)) return true
-  const isDoubtful = roster.foreign?.some((row) => row.sessionId === sessionId)
+  const doubtful = [
+    ...roster.sessions.filter((row) => row.sessionId === null),
+    ...(roster.foreign ?? []),
+    ...(roster.unplaced ?? []),
+  ]
+  const isDoubtful = doubtful.some(
+    (row) => row.sessionId === null || row.sessionId === sessionId,
+  )
   return isDoubtful ? null : false
 }
 
