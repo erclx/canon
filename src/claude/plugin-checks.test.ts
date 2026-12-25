@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLUGIN_RUN_HOOKS } from '@/sync/hook-sync'
 import { stampPaths } from '@/sync/stamp'
 
 const ROOT = join(import.meta.dirname, '../..')
@@ -169,15 +170,23 @@ const wiringOf = ({ hooks }: Settings): string[] =>
   )
 
 describe('plugin check wiring', () => {
-  it('should run each check on the events and tools the seeded settings give it', () => {
+  it('should run each check on the events and tools its project script ran on', () => {
     const plugin = wiringOf(readSettings('claude/hooks/hooks.json'))
 
     expect(plugin).toEqual(
-      wiringOf(readSettings('tooling/claude/seeds/.claude/settings.json')),
+      wiringOf(
+        readSettings(
+          'src/migrate/fixtures/seeded-hooks/tooling/claude/seeds/.claude/settings.json',
+        ),
+      ),
     )
     expect(new Set(plugin.map((entry) => entry.split(' ').at(-1)))).toEqual(
       new Set(CHECKS),
     )
+  })
+
+  it('should run the check named for every script the sync hands over', () => {
+    expect(new Set(Object.values(PLUGIN_RUN_HOOKS))).toEqual(new Set(CHECKS))
   })
 })
 

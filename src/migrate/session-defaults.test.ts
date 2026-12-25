@@ -15,7 +15,8 @@ import {
 } from '@/migrate/session-defaults'
 import { readSeededHooks } from '@/migrate/hook-wiring'
 
-const TOOLKIT_ROOT = join(import.meta.dirname, '../..')
+/** A toolkit whose settings seed wires hooks, which the real one no longer does. */
+const TOOLKIT_ROOT = join(import.meta.dirname, 'fixtures/seeded-hooks')
 const PLAN_GUARD_COMMAND = '"$CLAUDE_PROJECT_DIR"/.claude/hooks/plan-guard.sh'
 
 const SEEDED_ALLOW = [...PUSH_ALLOWED, ...UI_PASS_ALLOWED]

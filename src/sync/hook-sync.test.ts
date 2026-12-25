@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  applyHookSync,
   applyHookWrites,
   planHookSync,
   readHookSync,
@@ -330,6 +332,122 @@ describe('readHookSync', () => {
     const sync = await read()
 
     expect(sync.settings.state).toBe('unreadable')
+  })
+})
+
+describe('a project holding the scripts the plugin took over', () => {
+  const SCRIPTS = [
+    'board-validate.sh',
+    'plan-guard.sh',
+    'pr-create-log.sh',
+    'records-index.sh',
+    'records-push.sh',
+    'reply-check.sh',
+    'review-post-scan.sh',
+    'scratch-guard.sh',
+    'search-reminder.sh',
+    'standards-audit.sh',
+  ]
+  /** The settings file canon seeded while it still shipped the scripts. */
+  const SETTINGS = readFileSync(
+    join(
+      import.meta.dirname,
+      '../migrate/fixtures/seeded-hooks/tooling/claude/seeds/.claude/settings.json',
+    ),
+    'utf8',
+  )
+  const toolkit = join(import.meta.dirname, '../..')
+  const live = () => Promise.resolve(undefined)
+  let target: string
+
+  const seedsReport = (edited: readonly string[] = []): SeedsReport =>
+    report(
+      ...SCRIPTS.map((script) => ({
+        state: 'retired' as const,
+        rel: `.claude/hooks/${script}`,
+        ...(edited.includes(script) ? {} : { since: 'c0ffee' }),
+      })),
+    )
+  const settingsPath = () => join(target, '.claude/settings.json')
+  const held = () => readdirSync(join(target, '.claude/hooks')).sort()
+
+  beforeEach(() => {
+    target = mkdtempSync(join(tmpdir(), 'canon-hook-retire-'))
+    mkdirSync(join(target, '.claude/hooks'), { recursive: true })
+    for (const script of SCRIPTS) {
+      writeFileSync(join(target, '.claude/hooks', script), 'body\n')
+    }
+    writeFileSync(settingsPath(), SETTINGS)
+  })
+
+  afterEach(() => {
+    rmSync(target, { recursive: true, force: true })
+  })
+
+  it('should lose every script and entry and keep the rest of its settings', async () => {
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(existsSync(join(target, '.claude/hooks'))).toBe(false)
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(
+      `${SETTINGS.slice(0, SETTINGS.indexOf(',\n  "hooks"'))}\n}\n`,
+    )
+  })
+
+  it('should keep an edited script with its entry and name it', async () => {
+    const edited = ['reply-check.sh']
+
+    const sync = await readHookSync(toolkit, target, seedsReport(edited), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.held).toEqual([
+      { rel: '.claude/hooks/reply-check.sh', state: 'retired' },
+    ])
+    expect(held()).toEqual(edited)
+    const { hooks } = JSON.parse(readFileSync(settingsPath(), 'utf8'))
+    expect(Object.keys(hooks)).toEqual(['Stop'])
+  })
+
+  it("should keep the project's own hook in a group it shared with a removed one", async () => {
+    const own = { type: 'command', command: '.claude/hooks/own.sh' }
+    const settings = JSON.parse(SETTINGS)
+    settings.hooks.PreToolUse[1].hooks.push(own)
+    writeFileSync(settingsPath(), JSON.stringify(settings, null, 2))
+    writeFileSync(join(target, '.claude/hooks/own.sh'), 'own\n')
+
+    const sync = await readHookSync(toolkit, target, seedsReport(), live)
+    await applyHookSync(toolkit, target, sync)
+
+    expect(held()).toEqual(['own.sh'])
+    expect(JSON.parse(readFileSync(settingsPath(), 'utf8')).hooks).toEqual({
+      PreToolUse: [{ matcher: 'Write|Edit', hooks: [own] }],
+    })
+  })
+
+  it('should change nothing while the plugin cannot run the checks', async () => {
+    const gap = { reason: 'outdated', message: 'Too old.' } as const
+
+    const sync = await readHookSync(
+      toolkit,
+      target,
+      seedsReport(['reply-check.sh']),
+      () => Promise.resolve(gap),
+    )
+    await applyHookSync(toolkit, target, sync)
+
+    expect(sync.pluginGap).toEqual(gap)
+    expect(sync.held.map((hook) => hook.state)).toEqual(
+      SCRIPTS.map(() => 'waiting'),
+    )
+    expect(held()).toEqual(SCRIPTS)
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(SETTINGS)
+  })
+
+  it('should hold the scripts of a project the plugin stays quiet in', async () => {
+    const sync = await readHookSync(toolkit, target, seedsReport())
+
+    expect(sync.writes).toEqual([])
+    expect(sync.pluginGap?.reason).toBe('unstamped')
   })
 })
 

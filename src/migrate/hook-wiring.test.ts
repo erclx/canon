@@ -12,7 +12,8 @@ import {
 import { applySettingsEdits } from '@/migrate/settings-edit'
 import { writeDispositions } from '@/sync/stamp'
 
-const TOOLKIT_ROOT = join(import.meta.dirname, '../..')
+/** A toolkit whose settings seed wires hooks, which the real one no longer does. */
+const TOOLKIT_ROOT = join(import.meta.dirname, 'fixtures/seeded-hooks')
 
 const command = (script: string): string =>
   `"$CLAUDE_PROJECT_DIR"/.claude/hooks/${script}`

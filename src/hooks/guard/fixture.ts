@@ -9,36 +9,24 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, delimiter, join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { afterAll, beforeAll } from 'vitest'
 
 export const ROOT = join(import.meta.dirname, '../../..')
 
-// Both trees carry the same guard and nothing else compares them, so a fix
-// landing in one and not the other passes every other stage in the gate.
-export const TREES = [
-  { dir: join(ROOT, '.claude/hooks'), label: '.claude/hooks' },
-  {
-    dir: join(ROOT, 'tooling/claude/seeds/.claude/hooks'),
-    label: 'tooling/claude/seeds/.claude/hooks',
-  },
-]
-
-// Stands where a tree's folder does, so a case joins a script name onto it and `run` starts the check
-// the plugin runs in that script's place.
-const COMMAND = 'canon hooks check'
-
-/** Every form one decision ships in, the two script trees and the command. */
-export const FORMS = [...TREES, { dir: COMMAND, label: COMMAND }]
+/** This repository's own hook scripts, which the plugin does not run. */
+export const SCRIPTS = join(ROOT, '.claude/hooks')
 
 const CLI = join(ROOT, 'src/cli.ts')
 
+const COMMAND = 'canon hooks check'
+
+/** What `run` takes to start one check the plugin runs, through this checkout's CLI. */
+export const check = (name: string): string => `${COMMAND} ${name}`
+
 const argvFor = (hook: string): [string, string[]] =>
-  hook.startsWith(`${COMMAND}/`)
-    ? [
-        findOnPath('bun') ?? 'bun',
-        [CLI, 'hooks', 'check', basename(hook, '.sh')],
-      ]
+  hook.startsWith(COMMAND)
+    ? [findOnPath('bun') ?? 'bun', [CLI, ...hook.split(' ').slice(1)]]
     : ['bash', [hook]]
 
 // The hooks that read no payload, and so carry no guard to assert on.
@@ -53,9 +41,8 @@ export const INERT_PAYLOAD = JSON.stringify({
   tool_name: 'Read',
 })
 
-// The payload takes a nonce because three hooks dedupe on `session_id`, and
-// both trees run one hook against one fixture, so a shared id silences
-// whichever loses the race.
+// The payload takes a nonce because three hooks dedupe on `session_id`, so two
+// cases sharing an id would silence whichever loses the race.
 export interface ActingCase {
   /** Exit code the acting branch leaves, where a blocking hook leaves 2. */
   readonly code?: number
@@ -160,20 +147,6 @@ export const run = (
     if (payload !== undefined) child.stdin.end(payload)
   })
 
-// The record the reply-check stubs answer with unless a case names another.
-export const REPLY_CHECK_FINDING = JSON.stringify({
-  findings: [
-    {
-      destination: 'src/gone.ts',
-      kind: 'missing-link',
-      path: '/x/src/gone.ts',
-    },
-  ],
-  message:
-    'The final reply links to paths that do not exist on disk:\n- src/gone.ts',
-  ok: false,
-})
-
 export const payloadFor = (fields: Record<string, unknown>): string =>
   JSON.stringify(fields)
 
@@ -203,18 +176,6 @@ export const reviewPost = (
 ) => postPayload(`gh api ${method} ${endpoint} -f event=COMMENT ${args}`)
 
 /**
- * Links `bash` and `jq` into `dir`, a PATH with no runner where the hook can
- * still spawn and read its payload. Filtering the caller's PATH instead would
- * read machine provisioning, since `bun` in `/usr/bin` leaves no dir qualifying.
- */
-function linkNoRunnerPath(dir: string): void {
-  for (const name of ['bash', 'jq'] as const) {
-    const found = findOnPath(name)
-    if (found) symlinkSync(found, join(dir, name))
-  }
-}
-
-/**
  * Registers the fixture setup and teardown on the calling test file, so each
  * file builds its own temp tree and none reads a path another file made.
  */
@@ -231,10 +192,6 @@ export function useFixture(): Context {
       join(project, '.claude/worktrees/demo'),
       join(project, 'src'),
       join(ctx.fixture, 'bin'),
-      join(ctx.fixture, 'bin-no-runner'),
-      join(ctx.fixture, 'bin-reply-check'),
-      join(ctx.fixture, 'bin-plan-guard'),
-      join(ctx.fixture, 'bin-source'),
       join(ctx.fixture, 'bin-jq-trap'),
       join(ctx.fixture, 'bin-empty-set'),
       join(ctx.fixture, 'bin-advisory'),
@@ -247,9 +204,7 @@ export function useFixture(): Context {
       join(ctx.fixture, 'bin-board-refused'),
       join(ctx.fixture, 'bin-records'),
       join(ctx.fixture, 'records-project/.canon/.records.git'),
-      join(ctx.fixture, 'records-project/src'),
       join(ctx.fixture, 'records-project/.claude/worktrees/demo'),
-      join(ctx.fixture, 'no-source'),
       join(ctx.fixture, 'read-only'),
       join(ctx.fixture, 'elsewhere/tmp'),
     ]) {
@@ -257,8 +212,6 @@ export function useFixture(): Context {
     }
 
     ctx.readOnlyRoot = join(ctx.fixture, 'read-only')
-
-    linkNoRunnerPath(join(ctx.fixture, 'bin-no-runner'))
 
     // A `jq` that fails loudly when a shell test should have dismissed the payload.
     const bash = findOnPath('bash')
@@ -270,18 +223,13 @@ export function useFixture(): Context {
     )
     chmodSync(trap, 0o755)
 
-    // Both runners stubbed, each reporting a `kind` naming itself, so a test reads which ran.
-    for (const [name, kind] of [
-      ['canon', 'via-canon'],
-      ['bun', 'via-bun'],
-    ] as const) {
-      const stub = join(ctx.fixture, 'bin', name)
-      writeFileSync(
-        stub,
-        `#!/usr/bin/env bash\nprintf '%s\\n' '{"entries":[{"path":"doc.md","bans":[{"line":3,"column":23,"kind":"${kind}","term":"—"}]}]}'\n`,
-      )
-      chmodSync(stub, 0o755)
-    }
+    // Reports a `kind` naming itself, so a test reads that the finding came from it.
+    const finding = join(ctx.fixture, 'bin/canon')
+    writeFileSync(
+      finding,
+      `#!/usr/bin/env bash\nprintf '%s\\n' '{"entries":[{"path":"doc.md","bans":[{"line":3,"column":23,"kind":"via-canon","term":"—"}]}]}'\n`,
+    )
+    chmodSync(finding, 0o755)
 
     // An empty shipped set, which the hook reports rather than passing.
     const narrowed = join(ctx.fixture, 'bin-empty-set/canon')
@@ -348,69 +296,19 @@ export function useFixture(): Context {
     )
     chmodSync(refused, 0o755)
 
-    // Logs each call and answers the record file the case names, a finding by default.
-    const finding = join(ctx.fixture, 'reply-check-finding.json')
-    writeFileSync(finding, `${REPLY_CHECK_FINDING}\n`)
-    for (const name of ['canon', 'bun']) {
-      const stub = join(ctx.fixture, 'bin-reply-check', name)
-      writeFileSync(
-        stub,
-        [
-          '#!/usr/bin/env bash',
-          'echo called >> "${REPLY_CHECK_CALLS:-/dev/null}"',
-          `cat "\${REPLY_CHECK_RECORD_FILE:-${finding}}"`,
-          '',
-        ].join('\n'),
-      )
-      chmodSync(stub, 0o755)
-    }
-
-    // Refuse and log the arguments, which shows the root each runner was handed.
-    for (const name of ['canon', 'bun']) {
-      const stub = join(ctx.fixture, 'bin-records', name)
-      writeFileSync(
-        stub,
-        [
-          '#!/usr/bin/env bash',
-          `echo "${name} $*" >> "\${RECORDS_PUSH_CALLS:-/dev/null}"`,
-          `printf '%s\\n' '{"ok":false,"reason":"git-failed","message":"push rejected."}'`,
-          'exit 1',
-          '',
-        ].join('\n'),
-      )
-      chmodSync(stub, 0o755)
-    }
-    writeFileSync(join(ctx.fixture, 'records-project/src/cli.ts'), '')
-
-    // Refuses as the verb does and logs each call, showing whether the hook spawned one.
-    for (const name of ['canon', 'bun']) {
-      const stub = join(ctx.fixture, 'bin-plan-guard', name)
-      writeFileSync(
-        stub,
-        [
-          '#!/usr/bin/env bash',
-          'echo called >> "${PLAN_GUARD_CALLS:-/dev/null}"',
-          'cat >/dev/null',
-          `printf '%s\\n' 'This session has not invoked canon:plan-change. Invoke the canon:plan-change skill for this plan, then resend the write.' >&2`,
-          'exit 2',
-          '',
-        ].join('\n'),
-      )
-      chmodSync(stub, 0o755)
-    }
-
-    // Hand both runners to this checkout's CLI, for a script whose judgment the verb holds whole.
-    for (const [name, skip] of [
-      ['canon', ''],
-      ['bun', 'shift\n'],
-    ] as const) {
-      const shim = join(ctx.fixture, 'bin-source', name)
-      writeFileSync(
-        shim,
-        `#!/usr/bin/env bash\n${skip}exec '${findOnPath('bun') ?? 'bun'}' '${CLI}' "$@"\n`,
-      )
-      chmodSync(shim, 0o755)
-    }
+    // Refuses and logs its arguments, which shows the root it was handed.
+    const refusedPush = join(ctx.fixture, 'bin-records/canon')
+    writeFileSync(
+      refusedPush,
+      [
+        '#!/usr/bin/env bash',
+        'echo "canon $*" >> "${RECORDS_PUSH_CALLS:-/dev/null}"',
+        `printf '%s\\n' '{"ok":false,"reason":"git-failed","message":"push rejected."}'`,
+        'exit 1',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(refusedPush, 0o755)
 
     // One tool call and no plan-change invocation, which the plan guard refuses on.
     const transcript = join(ctx.fixture, 'transcript.jsonl')
@@ -426,7 +324,7 @@ export function useFixture(): Context {
       })}\n`,
     )
 
-    // Without this the root takes the fallback and the preferred branch goes untested.
+    // The upstream reminder runs only in a checkout carrying the CLI's source.
     writeFileSync(join(project, 'src/cli.ts'), '')
 
     writeFileSync(join(project, 'review-body.md'), '## Review\n')
@@ -449,7 +347,7 @@ export function useFixture(): Context {
 
     // One payload per hook, paired with a string only its acting branch emits.
     ctx.acting = {
-      'board-validate.sh': {
+      'board-validate': {
         expect: 'cell-long: v1.0-a carries a long cell.',
         path: [join(ctx.fixture, 'bin-board'), ctx.hookPath].join(delimiter),
         payload: () =>
@@ -481,10 +379,9 @@ export function useFixture(): Context {
           }),
         stream: 'stderr',
       },
-      'plan-guard.sh': {
+      'plan-guard': {
         code: 2,
         expect: 'Invoke the canon:plan-change skill',
-        path: [join(ctx.fixture, 'bin-source'), ctx.hookPath].join(delimiter),
         payload: (nonce) =>
           payloadFor({
             cwd: project,
@@ -497,7 +394,7 @@ export function useFixture(): Context {
           }),
         stream: 'stderr',
       },
-      'pr-create-log.sh': {
+      'pr-create-log': {
         expect: 'announce it to the controller now, per role-worker',
         payload: (nonce) =>
           payloadFor({
@@ -518,21 +415,20 @@ export function useFixture(): Context {
           }),
         stream: 'stderr',
       },
-      'reply-check.sh': {
+      'reply-check': {
         code: 2,
         expect: 'src/gone.ts',
-        path: [join(ctx.fixture, 'bin-source'), ctx.hookPath].join(delimiter),
         payload: () => stopPayload('See [it](src/gone.ts).'),
         stream: 'stderr',
       },
-      'records-push.sh': {
+      'records-push': {
         env: { CLAUDE_PROJECT_DIR: join(ctx.fixture, 'records-project') },
         expect: 'Records push: not backed up (git-failed)',
         path: [join(ctx.fixture, 'bin-records'), ctx.hookPath].join(delimiter),
         payload: () => payloadFor({ hook_event_name: 'SessionEnd' }),
         stream: 'stderr',
       },
-      'records-index.sh': {
+      'records-index': {
         // canon-keep-record-root: the records-index hook watches the old folder
         expect: '.claude/tasks/index.md',
         payload: () =>
@@ -542,7 +438,7 @@ export function useFixture(): Context {
             tool_name: 'Write',
           }),
       },
-      'review-post-scan.sh': {
+      'review-post-scan': {
         code: 2,
         expect: 'board identifier',
         path: [join(ctx.fixture, 'bin-scan-fail'), ctx.hookPath].join(
@@ -552,7 +448,7 @@ export function useFixture(): Context {
           reviewPost(`-F body=@${join(project, 'review-body.md')}`),
         stream: 'stderr',
       },
-      'scratch-guard.sh': {
+      'scratch-guard': {
         expect: 'This write targets system temp',
         payload: (nonce) =>
           payloadFor({
@@ -563,7 +459,7 @@ export function useFixture(): Context {
             tool_name: 'Write',
           }),
       },
-      'search-reminder.sh': {
+      'search-reminder': {
         expect: 'carries the step before a web search',
         payload: (nonce) =>
           payloadFor({
@@ -572,7 +468,7 @@ export function useFixture(): Context {
             tool_name: 'WebSearch',
           }),
       },
-      'standards-audit.sh': {
+      'standards-audit': {
         expect: join(project, 'doc.md'),
         path: [join(ctx.fixture, 'bin'), ctx.hookPath].join(delimiter),
         payload: () =>

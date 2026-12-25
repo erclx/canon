@@ -1,23 +1,20 @@
-import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, it } from 'vitest'
 import {
-  findOnPath,
-  FORMS,
+  check,
   payloadFor,
   postPayload,
   reviewPost,
   REVIEWS,
   ROOT,
   run,
-  TREES,
   useFixture,
 } from './fixture'
 
 const ctx = useFixture()
 
-describe('.claude/hooks/standards-audit.sh runner', () => {
-  const hook = join(ROOT, '.claude/hooks/standards-audit.sh')
+describe('standards-audit runner', () => {
+  const hook = check('standards-audit')
 
   const payload = (): string =>
     JSON.stringify({
@@ -25,38 +22,21 @@ describe('.claude/hooks/standards-audit.sh runner', () => {
       tool_name: 'Write',
     })
 
-  const withStubs = (): string =>
-    [join(ctx.fixture, 'bin'), ctx.hookPath].join(delimiter)
-
-  it.concurrent('should prefer the checkout CLI when the root carries src/cli.ts', async ({
+  it.concurrent('should read its findings out of the installed binary', async ({
     expect,
   }) => {
-    const result = await run(hook, payload(), withStubs())
+    const path = [join(ctx.fixture, 'bin'), ctx.hookPath].join(delimiter)
 
-    expect(result.stdout).toContain('via-bun')
-    expect(result.code).toBe(0)
-  })
-
-  it.concurrent('should fall back to the installed binary when the root carries no src/cli.ts', async ({
-    expect,
-  }) => {
-    const root = join(ctx.fixture, 'no-source')
-
-    const result = await run(hook, payload(), withStubs(), root)
+    const result = await run(hook, payload(), path)
 
     expect(result.stdout).toContain('via-canon')
     expect(result.code).toBe(0)
   })
 
-  it.concurrent('should report that nothing ran when the machine carries neither runner', async ({
+  it.concurrent('should report that nothing ran when the machine carries no binary', async ({
     expect,
   }) => {
-    // The linked dependencies alone, so neither runner resolves from the machine.
-    const path = join(ctx.fixture, 'bin-no-runner')
-    expect(existsSync(join(path, 'bash')), 'no bash found to link').toBe(true)
-    expect(existsSync(join(path, 'jq')), 'no jq found to link').toBe(true)
-
-    const result = await run(hook, payload(), path)
+    const result = await run(hook, payload())
 
     expect(result.stdout).toContain('nothing checked')
     expect(result.stdout).toContain(join(ctx.fixture, 'project/doc.md'))
@@ -66,39 +46,14 @@ describe('.claude/hooks/standards-audit.sh runner', () => {
   it.concurrent('should name a ban set the verb shipped empty', async ({
     expect,
   }) => {
-    // `no-source` carries no `src/cli.ts`, which sends the hook to the stubbed binary.
     const path = [join(ctx.fixture, 'bin-empty-set'), ctx.hookPath].join(
       delimiter,
     )
 
-    const result = await run(
-      hook,
-      payload(),
-      path,
-      join(ctx.fixture, 'no-source'),
-    )
+    const result = await run(hook, payload(), path)
 
+    expect(result.stdout).toContain('shipped ban set is empty')
     expect(result.stdout).toContain('characters')
-    expect(result.stdout).toContain('narrowed set')
-    expect(result.code).toBe(0)
-  })
-
-  it.concurrent('should report a run that returned no record at all', async ({
-    expect,
-  }) => {
-    const path = [join(ctx.fixture, 'bin-no-record'), ctx.hookPath].join(
-      delimiter,
-    )
-
-    const result = await run(
-      hook,
-      payload(),
-      path,
-      join(ctx.fixture, 'no-source'),
-    )
-
-    expect(result.stdout).toContain('nothing checked')
-    expect(result.stdout).toContain('no record')
     expect(result.code).toBe(0)
   })
 
@@ -107,12 +62,7 @@ describe('.claude/hooks/standards-audit.sh runner', () => {
   }) => {
     const path = [join(ctx.fixture, 'bin-tables'), ctx.hookPath].join(delimiter)
 
-    const result = await run(
-      hook,
-      payload(),
-      path,
-      join(ctx.fixture, 'no-source'),
-    )
+    const result = await run(hook, payload(), path)
 
     expect(result.stdout).toContain(':7  table-cell  130 past 120  gating')
     expect(result.stdout).toContain(
@@ -123,595 +73,458 @@ describe('.claude/hooks/standards-audit.sh runner', () => {
     expect(result.stdout).toContain('never fail a push')
     expect(result.code).toBe(0)
   })
+
+  it.concurrent('should warn on a colon the write introduced and a heading in the file', async ({
+    expect,
+  }) => {
+    const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
+      delimiter,
+    )
+    const write = JSON.stringify({
+      tool_input: {
+        file_path: join(ctx.fixture, 'project/doc.md'),
+        content: '# Key Changes\n\nProse sentence: another clause.\n',
+      },
+      tool_name: 'Write',
+    })
+
+    const result = await run(hook, write, path)
+
+    expect(result.stdout).toContain('Prose sentence: another clause.')
+    expect(result.stdout).toContain('Key Changes')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent('should warn on a colon an edit introduced inside a longer line', async ({
+    expect,
+  }) => {
+    // The record's text is the whole line, so a filter on the new text drops an edit that rewrote a phrase.
+    const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
+      delimiter,
+    )
+    const edit = JSON.stringify({
+      tool_input: {
+        file_path: join(ctx.fixture, 'project/doc.md'),
+        old_string: 'sentence \u2014 another',
+        new_string: 'sentence: another',
+      },
+      tool_name: 'Edit',
+    })
+
+    const result = await run(hook, edit, path)
+
+    expect(result.stdout).toContain('Prose sentence: another clause.')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent('should warn on a colon an edit introduced after an emoji in its line', async ({
+    expect,
+  }) => {
+    // The record keys each colon on the word before it, so a UTF-16 column slice would land one character off.
+    const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
+      delimiter,
+    )
+    const edit = JSON.stringify({
+      tool_input: {
+        file_path: join(ctx.fixture, 'project/doc.md'),
+        old_string: 'now, it works',
+        new_string: 'now: it works',
+      },
+      tool_name: 'Edit',
+    })
+
+    const result = await run(hook, edit, path)
+
+    expect(result.stdout).toContain('Ship it')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent('should stay quiet on a colon an edit left untouched', async ({
+    expect,
+  }) => {
+    const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
+      delimiter,
+    )
+    const edit = JSON.stringify({
+      tool_input: {
+        file_path: join(ctx.fixture, 'project/doc.md'),
+        old_string: 'one',
+        new_string: 'two',
+      },
+      tool_name: 'Edit',
+    })
+
+    const result = await run(hook, edit, path)
+
+    expect(result.stdout).not.toContain('Prose sentence')
+    expect(result.stdout).toContain('Key Changes')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent('should report a run that returned no record at all', async ({
+    expect,
+  }) => {
+    const path = [join(ctx.fixture, 'bin-no-record'), ctx.hookPath].join(
+      delimiter,
+    )
+
+    const result = await run(hook, payload(), path)
+
+    expect(result.stdout).toContain('nothing checked')
+    expect(result.stdout).toContain('no record')
+    expect(result.code).toBe(0)
+  })
 })
 
-// The seed reaches one runner where the toolkit copy reaches two, so these cover the branch it takes
-// and the two it degrades onto. A scaffolded project may carry no binary at all.
-describe.each(FORMS.filter(({ label }) => label !== '.claude/hooks'))(
-  'standards-audit.sh runner in $label',
-  ({ dir }) => {
-    const hook = join(dir, 'standards-audit.sh')
+describe('standards-audit unparsed payload', () => {
+  const hook = check('standards-audit')
 
-    const payload = (): string =>
-      JSON.stringify({
-        tool_input: { file_path: join(ctx.fixture, 'project/doc.md') },
-        tool_name: 'Write',
-      })
+  it.concurrent(`should exit 1 with a reason when the payload is not JSON`, async ({
+    expect,
+  }) => {
+    const result = await run(hook, 'not json')
 
-    it.concurrent('should read its findings out of the installed binary', async ({
-      expect,
-    }) => {
-      // The seed resolves no checkout source, so the `canon` stub is its only branch.
-      const path = [join(ctx.fixture, 'bin'), ctx.hookPath].join(delimiter)
-
-      const result = await run(hook, payload(), path)
-
-      expect(result.stdout).toContain('via-canon')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should report that nothing ran when the machine carries no binary', async ({
-      expect,
-    }) => {
-      // The linked dependencies alone, so no runner resolves from the machine.
-      const path = join(ctx.fixture, 'bin-no-runner')
-      expect(existsSync(join(path, 'bash')), 'no bash found to link').toBe(true)
-      expect(existsSync(join(path, 'jq')), 'no jq found to link').toBe(true)
-
-      const result = await run(hook, payload(), path)
-
-      expect(result.stdout).toContain('nothing checked')
-      expect(result.stdout).toContain(join(ctx.fixture, 'project/doc.md'))
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should name a ban set the verb shipped empty', async ({
-      expect,
-    }) => {
-      const path = [join(ctx.fixture, 'bin-empty-set'), ctx.hookPath].join(
-        delimiter,
-      )
-
-      const result = await run(hook, payload(), path)
-
-      expect(result.stdout).toContain('shipped ban set is empty')
-      expect(result.stdout).toContain('characters')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should hand back a gated cell and trailing list under the density message and a wide token as a report', async ({
-      expect,
-    }) => {
-      const path = [join(ctx.fixture, 'bin-tables'), ctx.hookPath].join(
-        delimiter,
-      )
-
-      const result = await run(hook, payload(), path)
-
-      expect(result.stdout).toContain(':7  table-cell  130 past 120  gating')
-      expect(result.stdout).toContain(
-        ':8  table-then-list  a list follows the table with no lead sentence  gating',
-      )
-      expect(result.stdout).not.toContain('opens with neither')
-      expect(result.stdout).toContain(':9  table-token  31 past 30')
-      expect(result.stdout).toContain('never fail a push')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should warn on a colon the write introduced and a heading in the file', async ({
-      expect,
-    }) => {
-      const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
-        delimiter,
-      )
-      const write = JSON.stringify({
-        tool_input: {
-          file_path: join(ctx.fixture, 'project/doc.md'),
-          content: '# Key Changes\n\nProse sentence: another clause.\n',
-        },
-        tool_name: 'Write',
-      })
-
-      const result = await run(hook, write, path)
-
-      expect(result.stdout).toContain('Prose sentence: another clause.')
-      expect(result.stdout).toContain('Key Changes')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should warn on a colon an edit introduced inside a longer line', async ({
-      expect,
-    }) => {
-      // The record's text is the whole line, so a filter on the new text drops an edit that rewrote a phrase.
-      const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
-        delimiter,
-      )
-      const edit = JSON.stringify({
-        tool_input: {
-          file_path: join(ctx.fixture, 'project/doc.md'),
-          old_string: 'sentence \u2014 another',
-          new_string: 'sentence: another',
-        },
-        tool_name: 'Edit',
-      })
-
-      const result = await run(hook, edit, path)
-
-      expect(result.stdout).toContain('Prose sentence: another clause.')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should warn on a colon an edit introduced after an emoji in its line', async ({
-      expect,
-    }) => {
-      // The record keys each colon on the word before it, so a UTF-16 column slice would land one character off.
-      const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
-        delimiter,
-      )
-      const edit = JSON.stringify({
-        tool_input: {
-          file_path: join(ctx.fixture, 'project/doc.md'),
-          old_string: 'now, it works',
-          new_string: 'now: it works',
-        },
-        tool_name: 'Edit',
-      })
-
-      const result = await run(hook, edit, path)
-
-      expect(result.stdout).toContain('Ship it')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should stay quiet on a colon an edit left untouched', async ({
-      expect,
-    }) => {
-      const path = [join(ctx.fixture, 'bin-advisory'), ctx.hookPath].join(
-        delimiter,
-      )
-      const edit = JSON.stringify({
-        tool_input: {
-          file_path: join(ctx.fixture, 'project/doc.md'),
-          old_string: 'one',
-          new_string: 'two',
-        },
-        tool_name: 'Edit',
-      })
-
-      const result = await run(hook, edit, path)
-
-      expect(result.stdout).not.toContain('Prose sentence')
-      expect(result.stdout).toContain('Key Changes')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent('should report a run that returned no record at all', async ({
-      expect,
-    }) => {
-      const path = [join(ctx.fixture, 'bin-no-record'), ctx.hookPath].join(
-        delimiter,
-      )
-
-      const result = await run(hook, payload(), path)
-
-      expect(result.stdout).toContain('nothing checked')
-      expect(result.stdout).toContain('no record')
-      expect(result.code).toBe(0)
-    })
-  },
-)
-
-describe('standards-audit.sh unparsed payload', () => {
-  for (const tree of FORMS) {
-    const hook = join(tree.dir, 'standards-audit.sh')
-
-    it.concurrent(`should exit 1 with a reason on ${tree.label} when the payload is not JSON`, async ({
-      expect,
-    }) => {
-      const result = await run(hook, 'not json')
-
-      expect(result.stderr).toContain('could not parse its payload')
-      expect(result.stdout).toBe('')
-      expect(result.code).toBe(1)
-    })
-  }
+    expect(result.stderr).toContain('could not parse its payload')
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(1)
+  })
 })
 
 // The acting case proves a finding blocks. These pin what the hook promises
 // around it: a clean body, a read, and a post it cannot scan each take their
 // own verdict, and none of them reaches the session by stdout on the block path.
-describe('review-post-scan.sh verdicts', () => {
+describe('review-post-scan verdicts', () => {
   const scanPassPath = (): string =>
     [join(ctx.fixture, 'bin-scan-pass'), ctx.hookPath].join(delimiter)
 
-  for (const tree of FORMS) {
-    const hook = join(tree.dir, 'review-post-scan.sh')
-    const body = (): string =>
-      `-F body=@${join(ctx.fixture, 'project/review-body.md')}`
+  const hook = check('review-post-scan')
+  const body = (): string =>
+    `-F body=@${join(ctx.fixture, 'project/review-body.md')}`
 
-    it.concurrent(`should leave ${tree.label} silent on a clean body`, async ({
+  it.concurrent(`should stay silent on a clean body`, async ({ expect }) => {
+    const result = await run(hook, reviewPost(body()), scanPassPath())
+
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent(`should stay silent on a read of the same endpoint`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`gh api ${REVIEWS}`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent(`should block a post that names no method but carries fields`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`gh api ${REVIEWS} -f event=COMMENT ${body()}`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toContain('board identifier')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should match a method placed after the endpoint`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`gh api ${REVIEWS} ${body()} -X PATCH`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should not read a flag inside the body path as the method`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(
+        `gh api ${REVIEWS} -f event=COMMENT -F body=@${join(ctx.fixture, 'project/hooks-guard-Xray/review-body.md')}`,
+      ),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toContain('board identifier')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should cover a pull request comment`, async ({ expect }) => {
+    const result = await run(
+      hook,
+      reviewPost(body(), 'repos/{owner}/{repo}/issues/7/comments'),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should stay silent on a pull request create`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      reviewPost(body(), "'repos/{owner}/{repo}/pulls'"),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent(`should refuse an inline body`, async ({ expect }) => {
+    const result = await run(
+      hook,
+      reviewPost("-f body='looks fine'"),
+      scanPassPath(),
+    )
+
+    expect(result.stderr).toContain('-F body=@<file>')
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should block a body file the call has not written yet`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      reviewPost('-F body=@.canon/tmp/not-written.md'),
+      scanPassPath(),
+    )
+
+    expect(result.stderr).toContain('earlier call')
+    expect(result.code).toBe(2)
+  })
+
+  const refused: Record<string, () => string> = {
+    'a shell variable': () => '-F body=@$F',
+    'an inline body': () => "-f body='looks fine'",
+    'a body on stdin': () => '-F body=@-',
+    'a file not written yet': () => '-F body=@.canon/tmp/not-written.md',
+    'a body the scan fails': body,
+  }
+
+  for (const [label, flags] of Object.entries(refused)) {
+    it.concurrent(`should name canon pr post when refusing ${label}`, async ({
       expect,
     }) => {
-      const result = await run(hook, reviewPost(body()), scanPassPath())
+      const result = await run(
+        hook,
+        reviewPost(flags()),
+        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+      )
 
+      expect(result.stderr).toContain('canon pr post <number> --body-file')
+      expect(result.code).toBe(2)
+    })
+  }
+
+  // A same-call edit can change the file after the scan read it, so a variable path is refused rather than resolved.
+  for (const path of ['$F', '${F}', '"$F"']) {
+    it.concurrent(`should refuse a body path of ${path}`, async ({
+      expect,
+    }) => {
+      const result = await run(
+        hook,
+        reviewPost(`-F body=@${path}`),
+        scanPassPath(),
+      )
+
+      expect(result.stderr).toContain('names its body through a shell variable')
+      expect(result.stderr).not.toContain('does not exist yet')
       expect(result.stdout).toBe('')
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
+      expect(result.code).toBe(2)
     })
+  }
 
-    it.concurrent(`should leave ${tree.label} silent on a read of the same endpoint`, async ({
-      expect,
-    }) => {
+  it.concurrent(`should report an unparsed payload naming gh api`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      `not json gh api -X POST ${REVIEWS}`,
+      scanPassPath(),
+    )
+
+    expect(result.stderr).toContain('could not parse')
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(1)
+  })
+
+  it.concurrent(`should resolve a relative body path against the payload cwd`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(
+        `gh api -X POST ${REVIEWS} -F body=@review-body.md`,
+        join(ctx.fixture, 'project'),
+      ),
+      scanPassPath(),
+      join(ctx.fixture, 'elsewhere'),
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  // A command that only mentions a post is not one, and the scan stub fails a hook reading the whole string.
+  const mention = "gh api -X POST repos/o/r/issues/1/comments -f body='x'"
+  const quoting: Record<string, string> = {
+    'a heredoc quoting the command': `cat > .canon/tmp/notes.md <<'EOF'\n- ${mention}\nEOF`,
+    'a search pattern holding the command': `git grep -n '${mention}'`,
+    'a quoted string with a separator before the command': `echo 'done; ${mention}'`,
+    'an echo of the command': `echo "${mention}"`,
+  }
+
+  for (const [label, command] of Object.entries(quoting)) {
+    it.concurrent(`should stay silent on ${label}`, async ({ expect }) => {
       const result = await run(
         hook,
-        postPayload(`gh api ${REVIEWS}`),
+        postPayload(command),
         join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
       )
 
+      expect(result.stderr).toBe('')
       expect(result.stdout).toBe('')
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent(`should block ${tree.label} on a post that names no method but carries fields`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(`gh api ${REVIEWS} -f event=COMMENT ${body()}`),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toContain('board identifier')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should match a method placed after the endpoint on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(`gh api ${REVIEWS} ${body()} -X PATCH`),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should not read a flag inside the body path as the method on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(
-          `gh api ${REVIEWS} -f event=COMMENT -F body=@${join(ctx.fixture, 'project/hooks-guard-Xray/review-body.md')}`,
-        ),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toContain('board identifier')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should cover a pull request comment on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        reviewPost(body(), 'repos/{owner}/{repo}/issues/7/comments'),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should leave ${tree.label} silent on a pull request create`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        reviewPost(body(), "'repos/{owner}/{repo}/pulls'"),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent(`should refuse an inline body on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        reviewPost("-f body='looks fine'"),
-        scanPassPath(),
-      )
-
-      expect(result.stderr).toContain('-F body=@<file>')
-      expect(result.stdout).toBe('')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should block ${tree.label} on a body file the call has not written yet`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        reviewPost('-F body=@.canon/tmp/not-written.md'),
-        scanPassPath(),
-      )
-
-      expect(result.stderr).toContain('earlier call')
-      expect(result.code).toBe(2)
-    })
-
-    const refused: Record<string, () => string> = {
-      'a shell variable': () => '-F body=@$F',
-      'an inline body': () => "-f body='looks fine'",
-      'a body on stdin': () => '-F body=@-',
-      'a file not written yet': () => '-F body=@.canon/tmp/not-written.md',
-      'a body the scan fails': body,
-    }
-
-    for (const [label, flags] of Object.entries(refused)) {
-      it.concurrent(`should name canon pr post when refusing ${label} on ${tree.label}`, async ({
-        expect,
-      }) => {
-        const result = await run(
-          hook,
-          reviewPost(flags()),
-          join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-        )
-
-        expect(result.stderr).toContain('canon pr post <number> --body-file')
-        expect(result.code).toBe(2)
-      })
-    }
-
-    // A same-call edit can change the file after the scan read it, so a variable path is refused rather than resolved.
-    for (const path of ['$F', '${F}', '"$F"']) {
-      it.concurrent(`should refuse a body path of ${path} on ${tree.label}`, async ({
-        expect,
-      }) => {
-        const result = await run(
-          hook,
-          reviewPost(`-F body=@${path}`),
-          scanPassPath(),
-        )
-
-        expect(result.stderr).toContain(
-          'names its body through a shell variable',
-        )
-        expect(result.stderr).not.toContain('does not exist yet')
-        expect(result.stdout).toBe('')
-        expect(result.code).toBe(2)
-      })
-    }
-
-    it.concurrent(`should report an unparsed payload naming gh api on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        `not json gh api -X POST ${REVIEWS}`,
-        scanPassPath(),
-      )
-
-      expect(result.stderr).toContain('could not parse')
-      expect(result.stdout).toBe('')
-      expect(result.code).toBe(1)
-    })
-
-    it.concurrent(`should resolve a relative body path against the payload cwd on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(
-          `gh api -X POST ${REVIEWS} -F body=@review-body.md`,
-          join(ctx.fixture, 'project'),
-        ),
-        scanPassPath(),
-        join(ctx.fixture, 'elsewhere'),
-      )
-
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
-    })
-
-    // A command that only mentions a post is not one, and the scan stub fails a hook reading the whole string.
-    const mention = "gh api -X POST repos/o/r/issues/1/comments -f body='x'"
-    const quoting: Record<string, string> = {
-      'a heredoc quoting the command': `cat > .canon/tmp/notes.md <<'EOF'\n- ${mention}\nEOF`,
-      'a search pattern holding the command': `git grep -n '${mention}'`,
-      'a quoted string with a separator before the command': `echo 'done; ${mention}'`,
-      'an echo of the command': `echo "${mention}"`,
-    }
-
-    for (const [label, command] of Object.entries(quoting)) {
-      it.concurrent(`should leave ${tree.label} silent on ${label}`, async ({
-        expect,
-      }) => {
-        const result = await run(
-          hook,
-          postPayload(command),
-          join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-        )
-
-        expect(result.stderr).toBe('')
-        expect(result.stdout).toBe('')
-        expect(result.code).toBe(0)
-      })
-    }
-
-    it.concurrent(`should block ${tree.label} on a post chained after another command`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(`echo ready && gh api -X POST ${REVIEWS} ${body()}`),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toContain('board identifier')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should judge ${tree.label} on the second post after a clean first one`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(
-          `gh api -X POST ${REVIEWS} ${body()}; gh api -X POST ${REVIEWS} -f body='x'`,
-        ),
-        scanPassPath(),
-      )
-
-      expect(result.stderr).toContain('passes its body inline')
-      expect(result.code).toBe(2)
-    })
-
-    // A here-string and an arithmetic shift carry `<<` without opening a heredoc, so the post must still reach the scan.
-    const notHeredocs: Record<string, string> = {
-      'a here-string with a space': 'cat <<< word',
-      'a here-string with no space': 'cat <<<word',
-      'a shift in a command substitution': 'echo $((1<<2))',
-      'a shift between names': 'echo $((a<<n))',
-      'a shift in an arithmetic command': '(( x<<2 ))',
-      'a shift in a let command': 'let x=1<<2',
-      'a shift nested in parentheses': 'echo $(( (1<<2) + 3 ))',
-    }
-
-    for (const [label, opener] of Object.entries(notHeredocs)) {
-      it.concurrent(`should block ${tree.label} on a post after ${label}`, async ({
-        expect,
-      }) => {
-        const result = await run(
-          hook,
-          postPayload(`${opener}\ngh api -X POST ${REVIEWS} ${body()}`),
-          join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-        )
-
-        expect(result.stderr).toContain('board identifier')
-        expect(result.code).toBe(2)
-      })
-    }
-
-    it.concurrent(`should block ${tree.label} on a post after a here-string on one line`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(`cat <<<word; gh api -X POST ${REVIEWS} ${body()}`),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toContain('board identifier')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should still drop a quoted post inside a heredoc after a here-string on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(
-          `cat <<< word\ncat > .canon/tmp/n.md <<'EOF'\n- ${mention}\nEOF`,
-        ),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent(`should still open a heredoc after a digit file descriptor on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(`cat 0<<EOF\n- ${mention}\nEOF`),
-        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
-      )
-
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
-    })
-
-    it.concurrent(`should block ${tree.label} on a heredoc and a post in one call`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        postPayload(
-          `cat > .canon/tmp/not-written.md <<'EOF'\nbody\nEOF\ngh api -X POST ${REVIEWS} -F body=@.canon/tmp/not-written.md`,
-        ),
-        scanPassPath(),
-      )
-
-      expect(result.stderr).toContain('earlier call')
-      expect(result.code).toBe(2)
-    })
-
-    it.concurrent(`should hand back additionalContext on ${tree.label} when canon is absent`, async ({
-      expect,
-    }) => {
-      const result = await run(hook, reviewPost(body()), ctx.hookPath)
-
-      expect(result.stdout).toContain('additionalContext')
-      expect(result.stdout).toContain('did not run')
       expect(result.code).toBe(0)
     })
   }
-})
 
-// The command reads no `jq`, and reports a payload it cannot parse whatever that payload names, since
-// the plugin's filter starts it on a match alone.
-describe('review-post-scan.sh payloads the scripts read through jq', () => {
-  for (const tree of TREES) {
-    const hook = join(tree.dir, 'review-post-scan.sh')
+  it.concurrent(`should block a post chained after another command`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`echo ready && gh api -X POST ${REVIEWS} ${body()}`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
 
-    it.concurrent(`should name a missing jq on a post payload on ${tree.label}`, async ({
-      expect,
-    }) => {
-      const path = join(
-        ctx.fixture,
-        `bin-bash-only-${tree.label.replaceAll('/', '-')}`,
-      )
-      const bash = findOnPath('bash')
-      expect(bash, 'no bash found to link').toBeDefined()
-      mkdirSync(path, { recursive: true })
-      if (bash && !existsSync(join(path, 'bash')))
-        symlinkSync(bash, join(path, 'bash'))
+    expect(result.stderr).toContain('board identifier')
+    expect(result.code).toBe(2)
+  })
 
+  it.concurrent(`should judge the second post after a clean first one`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(
+        `gh api -X POST ${REVIEWS} ${body()}; gh api -X POST ${REVIEWS} -f body='x'`,
+      ),
+      scanPassPath(),
+    )
+
+    expect(result.stderr).toContain('passes its body inline')
+    expect(result.code).toBe(2)
+  })
+
+  // A here-string and an arithmetic shift carry `<<` without opening a heredoc, so the post must still reach the scan.
+  const notHeredocs: Record<string, string> = {
+    'a here-string with a space': 'cat <<< word',
+    'a here-string with no space': 'cat <<<word',
+    'a shift in a command substitution': 'echo $((1<<2))',
+    'a shift between names': 'echo $((a<<n))',
+    'a shift in an arithmetic command': '(( x<<2 ))',
+    'a shift in a let command': 'let x=1<<2',
+    'a shift nested in parentheses': 'echo $(( (1<<2) + 3 ))',
+  }
+
+  for (const [label, opener] of Object.entries(notHeredocs)) {
+    it.concurrent(`should block a post after ${label}`, async ({ expect }) => {
       const result = await run(
         hook,
-        reviewPost(`-F body=@${join(ctx.fixture, 'project/review-body.md')}`),
-        path,
+        postPayload(`${opener}\ngh api -X POST ${REVIEWS} ${body()}`),
+        join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
       )
 
-      expect(result.stderr).toContain('Found no `jq` on PATH')
-      expect(result.stderr).not.toContain('could not parse')
-      expect(result.code).toBe(1)
-    })
-
-    it.concurrent(`should leave ${tree.label} silent on an unparsed payload naming no gh api`, async ({
-      expect,
-    }) => {
-      const result = await run(
-        hook,
-        'not json',
-        [join(ctx.fixture, 'bin-scan-pass'), ctx.hookPath].join(delimiter),
-      )
-
-      expect(result.stderr).toBe('')
-      expect(result.code).toBe(0)
+      expect(result.stderr).toContain('board identifier')
+      expect(result.code).toBe(2)
     })
   }
+
+  it.concurrent(`should block a post after a here-string on one line`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`cat <<<word; gh api -X POST ${REVIEWS} ${body()}`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toContain('board identifier')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should still drop a quoted post inside a heredoc after a here-string`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(
+        `cat <<< word\ncat > .canon/tmp/n.md <<'EOF'\n- ${mention}\nEOF`,
+      ),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent(`should still open a heredoc after a digit file descriptor`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(`cat 0<<EOF\n- ${mention}\nEOF`),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
+  it.concurrent(`should block a heredoc and a post in one call`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload(
+        `cat > .canon/tmp/not-written.md <<'EOF'\nbody\nEOF\ngh api -X POST ${REVIEWS} -F body=@.canon/tmp/not-written.md`,
+      ),
+      scanPassPath(),
+    )
+
+    expect(result.stderr).toContain('earlier call')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should hand back additionalContext when canon is absent`, async ({
+    expect,
+  }) => {
+    const result = await run(hook, reviewPost(body()), ctx.hookPath)
+
+    expect(result.stdout).toContain('additionalContext')
+    expect(result.stdout).toContain('did not run')
+    expect(result.code).toBe(0)
+  })
 })
 
-// Held local rather than seeded, per the canon-no-seed marker, so it exists in `.claude/hooks/` alone.
 // These pin the two silences the acting case does not, since a stub answering due on every call
 // would pass a hook that never filtered.
 describe('upstream-due.sh silences', () => {

@@ -39,10 +39,20 @@ const SEEDS_DIR = join('tooling', 'claude', 'seeds')
 
 /** Each retired script whose check the canon plugin runs, mapped to that check's name. */
 export const PLUGIN_RUN_HOOKS: Readonly<Record<string, string>> = {
+  'board-validate.sh': 'board-validate',
   'path-form.sh': 'reply-check',
+  'plan-guard.sh': 'plan-guard',
+  'pr-create-log.sh': 'pr-create-log',
+  'records-index.sh': 'records-index',
+  'records-push.sh': 'records-push',
+  'reply-check.sh': 'reply-check',
   'reply-links.sh': 'reply-check',
+  'review-post-scan.sh': 'review-post-scan',
+  'scratch-guard.sh': 'scratch-guard',
+  'search-reminder.sh': 'search-reminder',
   'session-name.sh': 'reply-check',
   'silent-turn.sh': 'reply-check',
+  'standards-audit.sh': 'standards-audit',
 }
 
 /** One file the sync writes, by its target-relative posix path. */

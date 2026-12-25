@@ -23,7 +23,6 @@ import {
   parseUpstream,
   readInstalledRules,
   readNewRules,
-  RETIRED_HOOKS,
   retiredStacksIn,
   selectNewRules,
   type ToolingReport,
@@ -1060,6 +1059,11 @@ describe('uncoveredDomains', () => {
 
 describe('buildHooksReport', () => {
   const toolkitRoot = join(import.meta.dirname, '../..')
+  /** A toolkit whose settings seed wires hooks, which the real one no longer does. */
+  const wiredToolkit = join(
+    import.meta.dirname,
+    '../migrate/fixtures/seeded-hooks',
+  )
 
   function holdScript(script: string): void {
     mkdirSync(join(TARGET, '.claude', 'hooks'), { recursive: true })
@@ -1070,7 +1074,7 @@ describe('buildHooksReport', () => {
     holdScript('reply-check.sh')
     writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
 
-    const report = await buildHooksReport(toolkitRoot, TARGET)
+    const report = await buildHooksReport(wiredToolkit, TARGET)
 
     expect(report).toEqual({
       state: 'read',
@@ -1091,7 +1095,7 @@ describe('buildHooksReport', () => {
   it('should report a held script unwired where settings.json is absent', async () => {
     holdScript('reply-check.sh')
 
-    const report = await buildHooksReport(toolkitRoot, TARGET)
+    const report = await buildHooksReport(wiredToolkit, TARGET)
 
     expect(report).toEqual({
       state: 'absent',
@@ -1220,37 +1224,36 @@ describe('buildHooksReport', () => {
   })
 
   it('should list the hook writes canon sync would make and write nothing', async () => {
-    mkdirSync(join(TARGET, '.claude'), { recursive: true })
+    holdScript('reply-check.sh')
     writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
-    const seeds = buildSeedsReport(
-      toolkitRoot,
-      TARGET,
-      Object.keys(RETIRED_HOOKS),
+    const rel = '.claude/hooks/reply-check.sh'
+    const seeds = {
+      entries: [{ state: 'retired' as const, rel, since: 'c0ffee' }],
+      historyUnavailable: false,
+    }
+
+    const report = await buildHooksReport(toolkitRoot, TARGET, seeds, () =>
+      Promise.resolve(undefined),
     )
 
-    const report = await buildHooksReport(toolkitRoot, TARGET, seeds)
-
-    expect(report.writes).toContainEqual({
-      action: 'add',
-      rel: '.claude/hooks/reply-check.sh',
-    })
-    expect(existsSync(join(TARGET, '.claude', 'hooks'))).toBe(false)
+    expect(report.writes).toEqual([{ action: 'delete', rel }])
+    expect(existsSync(join(TARGET, rel))).toBe(true)
     expect(hasDrift(buildReport([], { hooks: report }))).toBe(true)
   })
 
   it('should hold a hook the project edited rather than list a write for it', async () => {
     holdScript('reply-check.sh')
     writeFileSync(join(TARGET, '.claude', 'settings.json'), '{}\n')
-    const seeds = buildSeedsReport(toolkitRoot, TARGET)
+    const seeds = buildSeedsReport(toolkitRoot, TARGET, ['reply-check.sh'])
 
-    const report = await buildHooksReport(toolkitRoot, TARGET, seeds)
+    const report = await buildHooksReport(toolkitRoot, TARGET, seeds, () =>
+      Promise.resolve(undefined),
+    )
 
     expect(report.held).toEqual([
-      { rel: '.claude/hooks/reply-check.sh', state: 'drifted' },
+      { rel: '.claude/hooks/reply-check.sh', state: 'retired' },
     ])
-    expect(report.writes).not.toContainEqual(
-      expect.objectContaining({ rel: '.claude/hooks/reply-check.sh' }),
-    )
+    expect(report).not.toHaveProperty('writes')
   })
 
   it('should leave a held hook out of drift, since the project owns its edit', () => {
