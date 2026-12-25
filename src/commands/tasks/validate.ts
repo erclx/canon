@@ -230,7 +230,7 @@ export function registerValidate(tasks: Command): void {
         '  a file two In flight rows share is listed, never failed',
         '  waves numbered `Wave <n>.` that differ by more than one row are listed',
         '  when a fairer split exists, never failed, leaving out the lowest wave',
-        '  while a row is in flight',
+        '  while a row is in flight unless it is the largest',
         '  with --live, no Up next or Needs a plan row is held by a live session',
         "  or an open pull request on its plan's branch",
         '',

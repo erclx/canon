@@ -220,6 +220,28 @@ describe('evenSplit', () => {
     })
   })
 
+  it('names no stop when the search for them runs out of tries', () => {
+    const shared: Record<number, string> = {
+      1: 's0',
+      2: 's1',
+      3: 's1',
+      5: 's1',
+    }
+    const rows = Array.from({ length: 14 }, (_, index) =>
+      row(`r${index}`, {
+        waiting: `Wave ${(index % 4) + 1}. Later`,
+        after: index < 12 ? ['r12'] : [],
+        files: shared[index] ? [shared[index]] : [],
+      }),
+    )
+
+    expect(evenSplit(rows)).toMatchObject({
+      even: false,
+      stops: [],
+      stopped: true,
+    })
+  })
+
   describe('a long board', () => {
     const chained = Array.from({ length: 20 }, (_, index) =>
       row(`r${index}`, {
@@ -307,6 +329,14 @@ describe('compareBoard', () => {
 
   it('leaves out the lowest wave while a row is in flight', () => {
     expect(compareBoard(numbered(1, 4), true)).toBeUndefined()
+  })
+
+  it('reports a lowest wave still the largest while a row is in flight', () => {
+    expect(compareBoard(numbered(5, 1), true)).toMatchObject({
+      reason: 'fairer-split',
+      sizes: [5, 1],
+      fairer: [3, 3],
+    })
   })
 
   it('still compares the later waves while a row is in flight', () => {

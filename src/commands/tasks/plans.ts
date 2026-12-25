@@ -487,7 +487,9 @@ function reportSplit(split: EvenSplit): void {
     for (const stop of split.stops) logWarn(`  ${describeStop(stop)}`)
   }
   if (split.stopped) {
-    logWarn('the search stopped at its limit, so a better split may exist')
+    logWarn(
+      'the search stopped at its limit, so a better split or a cause may be missing',
+    )
   }
   for (const { path, stems } of split.folders) {
     logInfo(`${path} is a folder over ${stems.join(', ')}, and splits nothing`)

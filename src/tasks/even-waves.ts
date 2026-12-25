@@ -60,7 +60,7 @@ export interface EvenSplit {
   readonly stops: readonly SplitStop[]
   readonly folders: readonly FolderOverlap[]
   readonly left: readonly LeftRow[]
-  /** Whether the search reached its limit, so a better split may exist. */
+  /** Whether a search reached its limit, so a better split or a stop may go unnamed. */
   readonly stopped: boolean
 }
 
@@ -368,13 +368,14 @@ function movedRows(placement: Placement): number {
 /**
  * The limits an even split cannot hold beside the rest. Each limit is put back
  * in turn onto a board with none, and stays off when no even split survives it.
+ * Undefined once the budget is spent, since a limit left untried is no cause.
  */
 function stopping(
   rows: number,
   limits: readonly Limit[],
   count: number,
   budget: Budget,
-): Limit[] {
+): Limit[] | undefined {
   const bounds = {
     count,
     smallest: Math.floor(rows / count),
@@ -382,13 +383,39 @@ function stopping(
   }
   const kept: Limit[] = []
 
-  return limits.filter((limit) => {
+  const stops = limits.filter((limit) => {
     if (search(rows, [...kept, limit], bounds, budget, true)) {
       kept.push(limit)
       return false
     }
     return true
   })
+  return budget.left > 0 ? stops : undefined
+}
+
+function askedWaves(
+  rows: readonly QueuedRow[],
+  waves: number | undefined,
+): number | null {
+  if (waves !== undefined) return waves
+  const numbers = new Set(
+    rows.flatMap((row) => readWaveNumber(row.waiting) ?? []),
+  )
+  return numbers.size > 0 ? numbers.size : null
+}
+
+/** The evenest placement found, and whether the search ran to its end. */
+function arrange(
+  rows: readonly QueuedRow[],
+  limits: readonly Limit[],
+  asked: number | null,
+  tries: number,
+): { readonly placement: Placement; readonly finished: boolean } {
+  const budget: Budget = { left: tries }
+  const wanted = Math.min(asked ?? 1, rows.length)
+  const start = openWaves(rows.length, limits, wanted, budget)
+  const placement = evenest(rows.length, limits, start, budget)
+  return { placement, finished: budget.left > 0 }
 }
 
 /**
@@ -407,10 +434,7 @@ export function evenSplit(
   })
   const rows = queued.filter((row) => row.planned && !cyclic.has(row.stem))
   const folders = folderOverlaps(rows)
-  const numbers = new Set(
-    rows.flatMap((row) => readWaveNumber(row.waiting) ?? []),
-  )
-  const asked = options.waves ?? (numbers.size > 0 ? numbers.size : null)
+  const asked = askedWaves(rows, options.waves)
 
   if (rows.length === 0) {
     return {
@@ -425,14 +449,15 @@ export function evenSplit(
   }
 
   const tries = options.tries ?? TRIES
-  const budget: Budget = { left: tries }
   const limits = limitsOf(rows)
-  const wanted = Math.min(asked ?? 1, rows.length)
-  const start = openWaves(rows.length, limits, wanted, budget)
-  const placement = evenest(rows.length, limits, start, budget)
+  const { placement, finished } = arrange(rows, limits, asked, tries)
   const sizes = sizesOf(placement)
   const even = spread(sizes) <= 1
-  const stopped = budget.left <= 0
+  // A search cut short proves nothing stops an even split, so it names nothing.
+  const stops =
+    even || !finished
+      ? []
+      : stopping(rows.length, limits, sizes.length, { left: tries })
 
   return {
     waves: sizes.map((_, wave) => ({
@@ -443,16 +468,10 @@ export function evenSplit(
     })),
     asked,
     even,
-    // A search cut short proves nothing stops an even split, so it names nothing.
-    stops:
-      even || stopped
-        ? []
-        : stopping(rows.length, limits, sizes.length, { left: tries }).map(
-            (limit) => describeLimit(limit, rows),
-          ),
+    stops: (stops ?? []).map((limit) => describeLimit(limit, rows)),
     folders,
     left,
-    stopped,
+    stopped: !finished || stops === undefined,
   }
 }
 
@@ -481,7 +500,7 @@ export function listSizes(sizes: readonly number[]): string {
 /**
  * Compares the waves the board numbers with the evenest split, and returns
  * nothing when the board is fine. `inFlight` leaves out the lowest wave, whose
- * launched rows have already left it.
+ * launched rows have left it, unless it is still the largest without them.
  */
 export function compareBoard(
   queued: readonly QueuedRow[],
@@ -504,23 +523,30 @@ export function compareBoard(
     }
   }
 
-  const waves = planned.flatMap(({ wave }) => wave ?? [])
-  const launching = inFlight ? Math.min(...waves) : undefined
-  const compared = planned.filter(
-    ({ row, wave }) => wave !== launching && !cyclic.has(row.stem),
-  )
-  const bySize = new Map<number, number>()
-  for (const { wave } of compared) {
-    if (wave !== undefined) bySize.set(wave, (bySize.get(wave) ?? 0) + 1)
+  const placed = planned.filter(({ row }) => !cyclic.has(row.stem))
+  const byWave = new Map<number, number>()
+  for (const { wave } of placed) {
+    if (wave !== undefined) byWave.set(wave, (byWave.get(wave) ?? 0) + 1)
   }
-  const sizes = [...bySize].sort(([a], [b]) => a - b).map(([, size]) => size)
+  const lowest = Math.min(...byWave.keys())
+  const launching =
+    inFlight && byWave.get(lowest) !== Math.max(...byWave.values())
+      ? lowest
+      : undefined
+  if (launching !== undefined) byWave.delete(launching)
+  const sizes = [...byWave].sort(([a], [b]) => a - b).map(([, size]) => size)
   if (spread(sizes) <= 1) return undefined
 
-  const split = evenSplit(
-    compared.map(({ row }) => row),
-    options,
+  const rows = placed
+    .filter(({ wave }) => wave !== launching)
+    .map(({ row }) => row)
+  const { placement, finished } = arrange(
+    rows,
+    limitsOf(rows),
+    sizes.length,
+    options.tries ?? TRIES,
   )
-  const fairer = split.waves.map((wave) => wave.rows.length)
+  const fairer = sizesOf(placement)
   const aside =
     launching === undefined
       ? ''
@@ -535,7 +561,7 @@ export function compareBoard(
     }
   }
 
-  if (!split.stopped) return undefined
+  if (finished) return undefined
   return {
     reason: 'search-stopped',
     message: `The board numbers waves of ${listSizes(sizes)} rows${aside}, and the search stopped before it could tell whether a fairer split exists.`,
