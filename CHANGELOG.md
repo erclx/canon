@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.164.0](https://github.com/erclx/canon/compare/v5.163.0...v5.164.0) (2026-12-25)
+
+
+### Features
+
+* **pr:** name the task a merge leaves on the board ([#3917](https://github.com/erclx/canon/issues/3917)) ([9410453](https://github.com/erclx/canon/commit/94104537973ed7ea4d7bffe6f94eb0b68a607c57))
+* **records:** ask only about the commands a plan names ([#3916](https://github.com/erclx/canon/issues/3916)) ([139a17c](https://github.com/erclx/canon/commit/139a17c5415d62a048adcbc053ef9857a08d2380))
+* **sync:** retire the hook scripts the canon plugin now runs ([#3918](https://github.com/erclx/canon/issues/3918)) ([95f0dd5](https://github.com/erclx/canon/commit/95f0dd5bece75bf96c06248e0a10b60fbdad463c))
+
 ## [5.163.0](https://github.com/erclx/canon/compare/v5.162.0...v5.163.0) (2026-12-25)
 
 
