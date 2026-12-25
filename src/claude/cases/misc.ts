@@ -71,6 +71,11 @@ export const MISC_CASES: readonly SkillCase[] = [
     expect: 'session-resume',
   },
   {
+    prompt:
+      'Pick up the terminal session named parser-talk in this desktop session and carry on from what was said there.',
+    expect: 'session-transfer',
+  },
+  {
     prompt: "This test just started failing and I don't know why yet.",
     expect: 'systematic-debugging',
   },

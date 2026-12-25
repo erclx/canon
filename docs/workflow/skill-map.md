@@ -101,6 +101,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:role-worker`           | To assert the role of a session building one branch                                      |
 | `canon:session-relay`         | This session owes another a message                                                      |
 | `canon:session-resume`        | At session start, to pick up a previous one                                              |
+| `canon:session-transfer`      | Typed by hand, to carry on here from a named session in either app                       |
 | `canon:session-compact`       | Before a compaction, to write a handoff                                                  |
 | `canon:session-map`           | When an orchestrating session closes                                                     |
 | `canon:prompt-design-session` | To ask the orchestrator for a design session with a judge                                |
