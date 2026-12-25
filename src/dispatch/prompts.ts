@@ -106,7 +106,10 @@ export interface AddOptions {
 export interface PromptsRemoved {
   readonly ok: true
   readonly path: string
-  /** `plan` tells a split task's worker rows apart, absent on every other row. */
+  /**
+   * `plan` is the one a worker row builds, absent on a planner or reviewer row
+   * and on a plan-first row whose task links none yet.
+   */
   readonly removed: readonly {
     label: string
     role: PromptRole
