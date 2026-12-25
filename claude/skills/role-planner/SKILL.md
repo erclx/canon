@@ -116,7 +116,7 @@ One rung stays here because it differs between roles. Inference takes the sessio
 
 A launch whose brief says it is a talk session puts the operator in this one. Everything above holds, and the clause below changes how questions are answered and when the role ends. A launch carrying no such sentence takes none of this.
 
-- Put each open question to the operator through the structured question surface before writing the record
+- Put each open question to the operator through the structured question surface before writing the record, and end the turn on approval text per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`
 - Record each pick, and each decision no question covers, per `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`, citing its slot per `canon:session-relay`
 - Keep answering under `plan-change`'s discussion rounds after the record lands, since the operator launched this session to keep talking.
 - Owe the landing announcement as usual, plus a close message when the operator ends the conversation. Send an ask about a building row to the controller, never the worker.

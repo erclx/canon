@@ -88,7 +88,7 @@ Read `${CLAUDE_SKILL_DIR}/references/checklist.md` and run every bullet of the w
 
 Emit the full path on its own line: `.claude/rules/project/<subdir>/<slug>.md`. Remind the user that Claude Code loads path-scoped rules when it reads or writes a matching file, and always-on rules every session. When a bullet claims outside practice, tell them to cite its source, in a ledger or in the commit that adds the rule.
 
-Show the new rule as a diff in chat and commit nothing until the operator says OK.
+Show the new rule as a diff in chat and commit nothing until the operator says OK. The diff ends the turn, after the path and any ledger offer, per `### Text up for approval` in `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`.
 
 ### When a bullet cites outside practice
 

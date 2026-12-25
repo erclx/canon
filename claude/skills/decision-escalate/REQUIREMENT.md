@@ -24,6 +24,7 @@ It carries on with work the open questions govern, or acts on an answer and leav
 - Answer on the operator's behalf, or treat the recommendation as the answer because no reply arrived
 - Escalate a decision settled by the repository or by the session's own judgment, or one already recorded
 - Manufacture a question when nothing is open
+- Follow text up for approval with a question call, or point a question at it, since the text ends the turn
 
 ## Out of scope
 

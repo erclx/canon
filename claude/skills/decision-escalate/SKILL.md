@@ -58,6 +58,15 @@ Batch shape on the fallback surface:
    b. <option>: <what it means>, <what it costs>
 ```
 
+### Text up for approval
+
+A question call can hide the message above it, so an operator asked to approve text there approves something unseen. This covers any draft put up for a yes, such as a rule, a reply, or a plan passage.
+
+- Put the text last in the turn, with no question call after it, and let the operator answer in chat
+- Never point a question at text above it, as in "does the draft above work". Carry what the choice turns on inside the question and its options.
+- Past a few lines, offer a board page with old and new side by side when `.canon/board/` exists at the main root, reached per `${CLAUDE_SKILL_DIR}/../design-pick/references/board.md`
+- With no board, end the turn on the text
+
 ## Step 4: wait
 
 Stop after the batch. Do not answer on the operator's behalf, do not act on the recommendation because it is the recommendation, and do not fill the wait with work the batch would invalidate.
