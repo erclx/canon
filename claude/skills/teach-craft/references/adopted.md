@@ -144,6 +144,6 @@ These rules stay with no opened source behind them, each for the reason given.
 - **Tints over borders, the stacked figure, and type by weight and grey.** Each was picked against a drawn lesson where the alternative read flat or fell past reading size.
 - **One callout in a color of its own.** Feedback drawn in the callout's color made a second callout on every quiz.
 - **Measuring contrast in every theme and on the tint.** A measured pass found failures in dark and on the quiz tint that a glance in light had passed.
-- **Where the lesson lands.** The board where one exists, a standalone page otherwise, and a markdown file only when asked for is a call about surfaces rather than about memory, as is the record's place.
+- **Where the lesson lands.** The board where one exists, a page otherwise, and a markdown file when asked for is a call about surfaces rather than about memory, as is where the record goes.
 - **Reading mode.** Dropping the chat gate for a learner who declines it, and keeping the page's quiz and teach-back, is a call about what a session may ask rather than a finding about memory.
 - **Every lesson on the first rung after an opt-out.** It applies the ladder's drop on a miss to a topic never retrieved, and no opened source tests a schedule for one.
