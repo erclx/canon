@@ -52,6 +52,7 @@ import {
 } from '@/cli/ui'
 import { listWorktrees, mainWorktreeRoot } from '@/git/worktree'
 import { gitTrunkReader } from '@/tasks/trunk'
+import { registerRead } from '@/commands/sessions/read'
 import { openPullOf } from '@/commands/pr/list'
 import { gh, readPages, waitSleep } from '@/commands/pr/pull'
 import { listPrompts } from '@/dispatch/prompts'
@@ -361,6 +362,8 @@ export function register(program: Command): void {
     .action(async (id: string, words: string, opts: SaidCommandOptions) => {
       process.exitCode = await runSaid(id, words, opts)
     })
+
+  registerRead(sessions)
 
   sessions
     .command('export')
