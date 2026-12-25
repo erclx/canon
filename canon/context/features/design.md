@@ -1,6 +1,6 @@
 ---
 title: Design
-description: DESIGN.md as a generated record, the token module and component layer it renders from, the token preview the landing page embeds, and the reference folder `bun run design:sync` writes
+description: DESIGN.md as a generated record, the token module and component layer it renders from, and the token preview the landing page embeds
 ---
 
 # Design
@@ -17,7 +17,7 @@ The same stage drift-checks the landing page's token preview, and that drift is 
 
 Owns the token module, the component layer, the renderers, the markdown parser, and the contrast reading. `behavior.ts` reads the record's `## Behavior` rows for both `canon intake drive-check` and `canon records validate plans`, so the two match a row one way.
 
-- `tokens.ts` holds the values and `REVIEWED`, which the record's frontmatter renders. Its values come from the sheets in `canon/design/foundations/`, and its accent is the mark's pip pair.
+- `tokens.ts` holds the values and `REVIEWED`, which the record's frontmatter renders. Its values were picked on the board's `system` project, with the mark's pip pair as the accent.
 - `components.ts` holds the component layer, since the record keeps CSS class names out. `template.ts` reads its rules, the preview, and the favicon from `templates/`.
 - `document.ts` renders and `regen.ts` writes the record. `css.ts` builds the stylesheet, `budget.ts` counts prose, and `audit.ts` with `themes.ts` checks tokens per theme.
 - `parse.ts` and `render.ts` write the token preview the landing page embeds, and `prose()` reads only Overview, Motion, and Iconography, so no other rule reaches it
@@ -30,29 +30,11 @@ Holds the config texts both device class readers are tested on, each read as `ca
 - `device-classes.ts` reads the table through `src/config/app.ts` for `canon design classes`, the lift, and the gate
 - The shipped harness `tooling/web/configs/e2e/screenshot.ts` carries its own copy, since a target cannot import the CLI
 
-### `canon/design/`
-
-Holds the accepted frames landed before picks stayed on the board. A new pick is a locked board frame a plan cites by path, never copied here. `bun run design:sync` writes the folder from the board at the main worktree root through Frameboard's `references sync`, run from the `frameboard` on PATH, the same install that serves and checks the board.
-
-- `frames.json` maps each `<group>/<name>` to a board frame as `<project>/<page>/<frame>`. `canon indexes regen` writes `index.md` from the hand-written `<group>.md` beside each folder.
-- Each frame links `assets/<project>/`, holding every font and script it loads, so two projects' assets of one name land apart. oxfmt and oxlint skip it.
-- The sync removes a file below the folder's first level that no mapping writes. `--check` names it as stray and exits 14, while a PNG whose bytes alone differ only warns.
-- The output rests on two unpinned installs, the `frameboard` on PATH and the checkout's oxfmt, which formats each frame. A stale `node_modules` reads as drift, so run `bun install` first.
-- CI never runs the check, since `.canon/board/` is gitignored and CI holds no copy, so drift between board and record surfaces only when a session runs the sync
-
-### `canon/design/landing/`
-
-The one group nested a level, a folder per section to mirror `web/src/components/sections/`, each frame keyed `landing/<section>/<width>` in `frames.json`.
-
-- The width is `desktop`, `tablet`, or `phone`, and no file repeats its section's name, which the folder-echo gate fails
-- Frameboard 0.31.0 is the floor for a nested key. An older `frameboard` on PATH refuses one, or writes the flat shape back.
-- A frame here links `../../assets/`, one `../` per level below `canon/design/`
-
 ### Other folders
 
-The skills and docs around the module each own one slice.
+The skills and docs around the module each own one slice. A pick stays on the board as a locked frame a plan cites, and nothing copies it into the repository.
 
-- `claude/skills/design-record/` owns the record's standard and the reference folder's, and the steps that carry a pick's values into the record and keep the folder a project already has
+- `claude/skills/design-record/` owns the record's standard and the steps that carry a pick's values into the record
 - `claude/skills/design-taste/` owns the layer model, the coherence locks, and grey-boxing, and `governance/rules/ui/craft.md` routes rendered-surface and `canon/DESIGN.md` edits to it
 - `assets/brand/mark.svg` is the one authored icon, and `src/design/favicon.ts` renders the favicon, the preview's icon, and the README `mark-color` pair from it
 - `examples/project/DESIGN.md` is an intent record for an invented project, with no committed capture, held by the record-examples gate stage

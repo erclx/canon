@@ -13,7 +13,7 @@ Owns the rules that steer AI agents working in a project. Source rules are `.md`
 
 ### `governance/rules/`
 
-Holds the source rules, one subfolder per audience, each at `<folder>/<slug>.md` with no number and a basename that is unique and never a folder name. `ui/` holds only the `craft` pointer and `design-reference`, since the ui practice lives in the `ui-craft` skill. A rule's digit-only hex color passes Shipped references in a lone code span.
+Holds the source rules, one subfolder per audience, each at `<folder>/<slug>.md` with no number and a basename that is unique and never a folder name. `ui/` holds only the `craft` pointer, since the ui practice lives in the `ui-craft` skill. A rule's digit-only hex color passes Shipped references in a lone code span.
 
 - `code/`, `claude/`, `canon/`, `tooling/`, and `writing/` serve a project's code, session conduct, workflow, dev setup, and prose, and `lang/`, `framework/`, `lib/`, and `ui/` are opt-in
 - A rule with `paths:` loads when Claude reads or writes a matching file, one without always applies like `CLAUDE.md`, and the Cursor keys `globs`, `alwaysApply`, and `priority` must not appear
@@ -47,7 +47,7 @@ Holds one table per opt-in rule, keyed by rule basename, listing the dependencie
 
 - `canon gov detect` reads the target's manifests and git-listed paths to depth two, skips what the caller's stack resolves, and returns each match with its evidence
 - The `Unreferenced rules` stage fails on a rule no stack names and no table proposes, and on a table naming no live rule
-- A `files` pattern ending in `/` matches folders only, so `design-reference` is proposed by a group folder under `canon/design/` and not by the seeded `index.md` beside it
+- A `files` pattern ending in `/` matches folders only, so a rule can wait for a folder of files and not for a lone index beside it
 - `nextjs` is proposed from `next` in a manifest or a `next.config.*` file, since it globs every `.ts` and `.tsx` file
 - `security-server` and `database` glob Python, TypeScript, JavaScript, Go, and PHP, and `security-web` globs component and markup files alone
 

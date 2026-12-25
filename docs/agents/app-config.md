@@ -88,7 +88,7 @@ Read by the screenshot harness, `canon design classes`, `canon pr evidence` at t
 | `default` | string list | The classes every surface supports, from `phone`, `tablet`, and `desktop` |
 | `why`     | string      | The reason, required whenever `default` is set                            |
 
-A surface that differs takes a `[device-classes.scopes.<name>]` table holding `groups`, `paths`, `classes`, and a `why`. A changed path matches a scope by a prefix or by sitting under `canon/design/<group>/`.
+A surface that differs takes a `[device-classes.scopes.<name>]` table holding `groups`, `paths`, `classes`, and a `why`. A changed path matches a scope by a prefix in `paths`, and a name in `groups` answers `canon design classes --group` alone.
 
 ```toml
 [device-classes]

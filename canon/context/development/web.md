@@ -57,7 +57,6 @@ Holds the `html-validate` rules for the built page. It sits under `web/` so rele
 
 - The `pr-visual-checks.yml` e2e job lints the built `web/dist/index.html` through `web/.htmlvalidate.cjs`, found by walking up from the file, so the page and its sheets are linted only after a build
 - Each rule set to `off` in `web/.htmlvalidate.cjs` carries its reason beside it, so a rule turned off with no reason reads as a defect someone left standing
-- `canon/design/**/*.html` is exempt, since Frameboard's sync writes the board's markup and its `--check` compares the bytes, so a fix belongs in Frameboard
 
 ### Other folders
 
