@@ -110,6 +110,55 @@ describe('planHookSync', () => {
   })
 })
 
+describe('planHookSync against the plugin', () => {
+  const MERGED = '.claude/hooks/silent-turn.sh'
+  const gap = { reason: 'disabled', message: 'Off.' } as const
+
+  it.each([undefined, 'c0ffee'])(
+    'should hold a script the plugin cannot take over yet, attributed to %s',
+    (since) => {
+      const plan = planHookSync(
+        report({ state: 'retired', rel: MERGED, since }),
+        {},
+        gap,
+      )
+
+      expect(plan).toEqual({
+        writes: [],
+        held: [{ rel: MERGED, state: 'waiting' }],
+        pluginGap: gap,
+      })
+    },
+  )
+
+  it('should delete a retired script nothing took over whatever the plugin does', () => {
+    const plan = planHookSync(
+      report({
+        state: 'retired',
+        rel: '.claude/hooks/index-reminder.sh',
+        since: 'c0ffee',
+      }),
+      {},
+      gap,
+    )
+
+    expect(plan).toEqual({
+      writes: [{ action: 'delete', rel: '.claude/hooks/index-reminder.sh' }],
+      held: [],
+    })
+  })
+
+  it('should leave a customized script out of the hold', () => {
+    const plan = planHookSync(
+      report({ state: 'retired', rel: MERGED }),
+      { [MERGED]: { disposition: 'customized' } },
+      gap,
+    )
+
+    expect(plan).toEqual({ writes: [], held: [] })
+  })
+})
+
 describe('applyHookWrites', () => {
   let toolkit: string
   let target: string

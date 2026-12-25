@@ -33,7 +33,12 @@ import type { ScanEntry } from '@/sync/engine'
 import { emptyReverseReport } from '@/sync/reverse'
 import { findRetiredPermissions } from '@/sync/retired-permissions'
 import { buildSeedsReport } from '@/sync/seeds-report'
-import { readStamp, type Stamp, stampPath } from '@/sync/stamp'
+import {
+  readStamp,
+  type Stamp,
+  stampPath,
+  writeDispositions,
+} from '@/sync/stamp'
 
 let TARGET: string
 
@@ -1121,10 +1126,40 @@ describe('buildHooksReport', () => {
         event: 'Stop',
         script: 'silent-turn.sh',
         removal:
-          'Remove the Stop entry running silent-turn.sh from .claude/settings.json and delete .claude/hooks/silent-turn.sh, since reply-check.sh under Stop runs its check.',
+          'Remove the Stop entry running silent-turn.sh from .claude/settings.json and delete .claude/hooks/silent-turn.sh, since the canon plugin runs its check as reply-check.',
       },
     ])
   })
+
+  it.each([
+    ['waiting on the plugin', undefined],
+    ['customized', { disposition: 'customized' as const }],
+  ])(
+    'should name no hand removal for a script %s',
+    async (_label, disposition) => {
+      const script = '.claude/hooks/silent-turn.sh'
+      holdScript('silent-turn.sh')
+      writeFileSync(
+        join(TARGET, '.claude', 'settings.json'),
+        JSON.stringify({ hooks: { Stop: [{ hooks: [{ command: script }] }] } }),
+      )
+      if (disposition !== undefined) {
+        await writeDispositions(
+          TARGET,
+          { domain: 'claude', toolkitRoot: '/nowhere' },
+          { [script]: disposition },
+          new Date('2026-12-25T00:00:00.000Z'),
+        )
+      }
+      const seeds = buildSeedsReport(toolkitRoot, TARGET, ['silent-turn.sh'])
+
+      const report = await buildHooksReport(toolkitRoot, TARGET, seeds, () =>
+        Promise.resolve({ reason: 'disabled', message: 'Off.' }),
+      )
+
+      expect(report).not.toHaveProperty('retired')
+    },
+  )
 
   it('should name a retired script with no successor, with the reason it was cut', async () => {
     holdScript('index-reminder.sh')

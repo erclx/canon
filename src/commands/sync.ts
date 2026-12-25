@@ -12,7 +12,8 @@ import {
   uncoveredDomains,
 } from '@/sync/check'
 import { createGitRunner, createPullRequestOpener, hasGh } from '@/sync/git'
-import type { HeldHook, HookWrite } from '@/sync/hook-sync'
+import type { PluginGap } from '@/claude/plugin-installed'
+import { type HeldHook, type HookWrite, pluginGapNote } from '@/sync/hook-sync'
 import {
   detectDomains,
   installedDomains,
@@ -366,7 +367,11 @@ function renderHooks(report: CheckReport): void {
   if (writes.length > 0) {
     logInfo('Run `canon sync` to write these.')
   }
-  for (const note of heldHookNotes(held, report.seeds.historyUnavailable)) {
+  for (const note of heldHookNotes(
+    held,
+    report.seeds.historyUnavailable,
+    hooks.pluginGap,
+  )) {
     logInfo(note)
   }
   if (hooks.state === 'unreadable') {
@@ -426,9 +431,12 @@ function renderPermissions(report: CheckReport): void {
 export function heldHookNotes(
   held: readonly HeldHook[],
   historyUnavailable: boolean,
+  pluginGap?: PluginGap,
 ): string[] {
-  if (held.length === 0) return []
+  const waiting = pluginGap === undefined ? [] : [pluginGapNote(pluginGap)]
+  if (held.every((hook) => hook.state === 'waiting')) return waiting
   return [
+    ...waiting,
     ...(historyUnavailable
       ? [
           'This toolkit has no git history, so every hook that differs is held, edited or not.',

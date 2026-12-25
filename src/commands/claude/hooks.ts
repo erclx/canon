@@ -3,7 +3,12 @@ import { join } from 'node:path'
 import type { Command } from 'commander'
 import { PROJECT_ROOT } from '@/roots/project'
 import { RETIRED_HOOKS } from '@/sync/check'
-import { type HookSync, resolveHook, transitionHook } from '@/sync/hook-sync'
+import {
+  type HookSync,
+  pluginGapNote,
+  resolveHook,
+  transitionHook,
+} from '@/sync/hook-sync'
 import { readStamp, stampedDispositions, writeDispositions } from '@/sync/stamp'
 import { resolveTarget } from '@/targets/validate'
 import {
@@ -172,6 +177,10 @@ export function renderHookSync(
       logAdd(`${write.rel} (${write.action === 'add' ? 'missing' : 'stale'})`)
   }
   for (const entry of sync.held) {
+    if (entry.state === 'waiting') {
+      logWarn(`${entry.rel} (waiting on the canon plugin, held)`)
+      continue
+    }
     const settle =
       entry.state === 'retired'
         ? 'The toolkit no longer ships it and this copy matches no shipped version. Delete it by hand'
@@ -180,6 +189,7 @@ export function renderHookSync(
       `${entry.rel} (${entry.state}, held). ${settle}, or run \`canon claude customize ${entry.rel}\` to keep it`,
     )
   }
+  if (sync.pluginGap !== undefined) logWarn(pluginGapNote(sync.pluginGap))
   if (historyUnavailable) {
     logWarn(
       'This toolkit has no git history, so every hook that differs is held.',

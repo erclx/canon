@@ -23,7 +23,14 @@ import {
   emptyReverseReport,
   type ReverseReport,
 } from '@/sync/reverse'
-import { type HeldHook, type HookWrite, readHookSync } from '@/sync/hook-sync'
+import type { PluginGap } from '@/claude/plugin-installed'
+import {
+  type HeldHook,
+  type HookWrite,
+  PLUGIN_RUN_HOOKS,
+  type PluginGapReader,
+  readHookSync,
+} from '@/sync/hook-sync'
 import {
   buildPermissionsReport,
   type PermissionsReport,
@@ -32,6 +39,7 @@ import { buildSeedsReport, type SeedsReport } from '@/sync/seeds-report'
 import {
   isLegacyStamped,
   readStamp,
+  stampedDispositions,
   type Stamp,
   stampedChain,
   stampedCommit,
@@ -171,7 +179,8 @@ export interface HooksReport {
   readonly unwired: readonly UnwiredHook[]
   /**
    * Retired seed scripts `settings.json` still runs, present only when it names one. Sync deletes an
-   * attributed one with its entries, and an edited one stays for the hand removal named here.
+   * attributed one with its entries, and an edited one stays for the hand removal named here. A `waiting`
+   * or customized script is left out, since removing it by hand would lose what the hold keeps.
    */
   readonly retired?: readonly RetiredHook[]
   /**
@@ -179,8 +188,10 @@ export interface HooksReport {
    * deleted retired script takes its settings entries with it.
    */
   readonly writes?: readonly HookWrite[]
-  /** Hooks the project edited, which the sync leaves in place, present only when one is held. */
+  /** Hooks the sync leaves in place, edited or waiting on the plugin, present only when one is held. */
   readonly held?: readonly HeldHook[]
+  /** Why the plugin does not yet run the `waiting` hooks' checks, present only when one is held. */
+  readonly pluginGap?: PluginGap
   readonly reason?: string
 }
 
@@ -191,16 +202,16 @@ export interface RetiredHook {
   readonly removal: string
 }
 
-const MERGED_INTO_REPLY_CHECK = 'reply-check.sh under Stop runs its check'
-
 /** Each retired seed script, mapped to the clause saying why its removal loses nothing. */
 export const RETIRED_HOOKS: Readonly<Record<string, string>> = {
   'index-reminder.sh':
     'it showed no firing in about 2,000 measured sessions and nothing replaces it',
-  'path-form.sh': MERGED_INTO_REPLY_CHECK,
-  'reply-links.sh': MERGED_INTO_REPLY_CHECK,
-  'session-name.sh': MERGED_INTO_REPLY_CHECK,
-  'silent-turn.sh': MERGED_INTO_REPLY_CHECK,
+  ...Object.fromEntries(
+    Object.entries(PLUGIN_RUN_HOOKS).map(([script, check]) => [
+      script,
+      `the canon plugin runs its check as ${check}`,
+    ]),
+  ),
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -244,10 +255,11 @@ export async function buildHooksReport(
   toolkitRoot: string,
   target: string,
   seeds?: SeedsReport,
+  readGap?: PluginGapReader,
 ): Promise<HooksReport> {
   if (target === toolkitRoot) return SKIPPED_HOOKS
 
-  const scripts = await readHookScripts(toolkitRoot, target, seeds)
+  const scripts = await readHookScripts(toolkitRoot, target, seeds, readGap)
   const read = await readSessionDefaults(target, toolkitRoot)
   if (read.kind === 'refused') {
     return { state: 'unreadable', unwired: [], ...scripts, reason: read.reason }
@@ -259,9 +271,18 @@ export async function buildHooksReport(
   // The read already parsed this source, so an empty file is the only shape left to special-case.
   const settings: unknown =
     read.source.trim() === '' ? {} : JSON.parse(read.source)
+  const dispositions = stampedDispositions(readStamp(target), 'claude')
+  const kept = new Set([
+    ...(scripts.held ?? [])
+      .filter((hook) => hook.state === 'waiting')
+      .map((hook) => hook.rel),
+    ...Object.keys(dispositions).filter(
+      (rel) => dispositions[rel]?.disposition === 'customized',
+    ),
+  ])
   const retired = findRetiredHooks(
     isObject(settings) ? settings.hooks : undefined,
-  )
+  ).filter((entry) => !kept.has(`.claude/hooks/${entry.script}`))
   return {
     state: 'read',
     unwired: read.plan.unwired,
@@ -274,12 +295,19 @@ async function readHookScripts(
   toolkitRoot: string,
   target: string,
   seeds: SeedsReport | undefined,
-): Promise<Pick<HooksReport, 'writes' | 'held'>> {
+  readGap: PluginGapReader | undefined,
+): Promise<Pick<HooksReport, 'writes' | 'held' | 'pluginGap'>> {
   if (seeds === undefined) return {}
-  const { writes, held } = await readHookSync(toolkitRoot, target, seeds)
+  const { writes, held, pluginGap } = await readHookSync(
+    toolkitRoot,
+    target,
+    seeds,
+    readGap,
+  )
   return {
     ...(writes.length > 0 ? { writes } : {}),
     ...(held.length > 0 ? { held } : {}),
+    ...(pluginGap === undefined ? {} : { pluginGap }),
   }
 }
 
