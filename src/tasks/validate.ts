@@ -25,8 +25,10 @@ import {
   WAITING_LIMIT,
 } from '@/tasks/board'
 import { branchOfPlan } from '@/tasks/branch'
+import { compareBoard, type Uneven } from '@/tasks/even-waves'
 import type { HolderReader, LiveReaders, MergedReader } from '@/tasks/holders'
 import { gitTrunkReader, type TrunkReader } from '@/tasks/trunk'
+import { readSplitRows } from '@/tasks/waves'
 
 const ORDERING_FILE = 'priority.md'
 const BACKLOG_FILE = 'backlog.md'
@@ -234,6 +236,8 @@ export interface ValidateReport {
   readonly shared: readonly SharedFiles[]
   readonly wide: readonly WideToken[]
   readonly unplaced: readonly Unplaced[]
+  /** At most one entry, on how the waves the board numbers compare with an even split. */
+  readonly uneven: readonly Uneven[]
   readonly live: LiveReading
 }
 
@@ -1791,6 +1795,19 @@ async function readLive(live: LiveReaders | undefined): Promise<LiveRead> {
   }
 }
 
+/**
+ * Reports waves a fairer split could even out. An uneven board can be a choice
+ * the operator made, so it reports beside the findings and moves no exit code.
+ */
+async function checkWaves(
+  rows: readonly BoardRow[],
+  root: string,
+): Promise<Uneven[]> {
+  const inFlight = rows.some((row) => row.group === 'In flight')
+  const uneven = compareBoard(await readSplitRows(rows, root), inFlight)
+  return uneven ? [uneven] : []
+}
+
 function refuse(reason: ValidateRefusal, message: string): ValidateRefused {
   return { ok: false, reason, message }
 }
@@ -1881,6 +1898,7 @@ export async function validateBoard(
     shared: checkSharedFiles(rows),
     wide: checkWideTokens(rows),
     unplaced: checkUnplaced(rows, backlog, stems),
+    uneven: await checkWaves(rows, root),
     live: held.mergedUnread
       ? { ...live.reading, pulls: 'unread' }
       : live.reading,
