@@ -190,7 +190,7 @@ function unnamedCommand(
 /**
  * Narrows a file holding several verbs to the ones its entry spells. With none
  * spelled it gives one finding on the file, unless the `## Callers` bullets
- * name one of its verbs or already cover every caller.
+ * already cover every caller.
  */
 export function checkCallers(
   filesToTouch: readonly string[],
@@ -219,7 +219,6 @@ export function checkCallers(
   }
 
   const stated = bullets.flatMap((bullet) => bullet.paths)
-  const statedVerbs = stated.filter(isVerbBullet).map(commandWords)
 
   for (const file of files) {
     const verbs = verbsOfCommandFile(context.root, file.path)
@@ -233,10 +232,7 @@ export function checkCallers(
       continue
     }
 
-    const answered = verbs.some((verb) =>
-      statedVerbs.some((spelled) => namesVerb(spelled, verb)),
-    )
-    if (!answered && unstatedCallers(verbs, stated, context.index).length > 0) {
+    if (unstatedCallers(verbs, stated, context.index).length > 0) {
       findings.push(unnamedCommand(file.path, verbs))
     }
   }

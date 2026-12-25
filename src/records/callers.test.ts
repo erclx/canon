@@ -205,8 +205,14 @@ describe('checkCallers', () => {
       )
     })
 
-    it('clears the finding on a bullet stating one of its commands', () => {
-      const section = ['- `canon notes add`: none, the flag is additive']
+    it('keeps the finding when a bullet rules out only one of its commands', () => {
+      const section = ['- `canon notes list`: none, it only shares the file']
+
+      expect(subjects(files(file), section)).toEqual([file])
+    })
+
+    it('clears the finding on a family bullet', () => {
+      const section = ['- `canon notes`: none, a new command changes no caller']
 
       expect(subjects(files(file), section)).toEqual([])
     })
