@@ -29,12 +29,11 @@ interface HookDispositionOptions {
 export function registerHookDispositions(claude: Command): void {
   const hookDispositionHelp = [
     '',
-    '<path> is a seeded hook relative to the target, as `canon claude sync`',
-    'lists it, such as .claude/hooks/plan-guard.sh. A retired hook the target',
-    'still holds is accepted too. These verbs write the record kept under',
-    'domains.claude.dispositions in canon/config/config.json, which',
-    '`canon claude sync` reads to leave the hook alone. Nothing here deletes',
-    'or edits the hook itself.',
+    '<check> is a check the canon plugin runs, such as plan-guard, or the',
+    'script it replaced, as .claude/hooks/plan-guard.sh. Both record one key',
+    'under domains.claude.dispositions in canon/config/config.json, which the',
+    'plugin and `canon claude sync` read. Nothing here deletes or edits a',
+    'script itself.',
     '',
     'Exit codes:',
     '  0  recorded',
@@ -45,8 +44,8 @@ export function registerHookDispositions(claude: Command): void {
 
   claude
     .command('decline')
-    .description('Keep sync from ever writing or wiring one seeded hook')
-    .argument('<path>', 'Hook path relative to the target')
+    .description('Turn off one canon check in a project')
+    .argument('<check>', 'Check name, or its old script path')
     .argument('[target]', 'Target directory', '.')
     .helpOption('-h, --help', 'Show this help message')
     .option('--reason <text>', 'Record why the project declined it')
@@ -56,8 +55,8 @@ export function registerHookDispositions(claude: Command): void {
       [
         ...hookDispositionHelp,
         'Examples:',
-        '  canon claude decline .claude/hooks/search-reminder.sh',
-        '  canon claude decline .claude/hooks/plan-guard.sh ../my-app --reason "no plans here"',
+        '  canon claude decline search-reminder',
+        '  canon claude decline plan-guard ../my-app --reason "no plans here"',
         '',
       ].join('\n'),
     )
@@ -74,8 +73,8 @@ export function registerHookDispositions(claude: Command): void {
 
   claude
     .command('customize')
-    .description('Keep the project copy of one seeded hook through every sync')
-    .argument('<path>', 'Hook path relative to the target')
+    .description('Keep the project copy of one hook script through every sync')
+    .argument('<check>', 'Check name, or its old script path')
     .argument('[target]', 'Target directory', '.')
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
@@ -83,11 +82,10 @@ export function registerHookDispositions(claude: Command): void {
       'after',
       [
         ...hookDispositionHelp,
-        'The shipped hook is still wired, and its hash is recorded as the base',
-        'the project copy was taken from.',
+        'The project copy stays wired and runs in place of the plugin check.',
         '',
         'Examples:',
-        '  canon claude customize .claude/hooks/plan-guard.sh',
+        '  canon claude customize plan-guard',
         '',
       ].join('\n'),
     )
@@ -119,11 +117,12 @@ async function runHookDisposition(
   if (typeof resolved === 'number') return resolved
 
   const hook = resolveHook(PROJECT_ROOT, input, Object.keys(RETIRED_HOOKS))
+  const present = hook !== undefined && existsSync(join(resolved, hook.rel))
   const transition = transitionHook(
     action,
     stampedDispositions(readStamp(resolved), 'claude'),
     hook,
-    hook !== undefined && existsSync(join(resolved, hook.rel)),
+    present,
     opts.reason,
   )
   if (!transition.ok) {
@@ -150,8 +149,15 @@ async function runHookDisposition(
       `${JSON.stringify({ ok: true, action, path: rel, entry })}\n`,
     )
   }
+  if (action === 'decline' && present) {
+    logWarn(
+      `${rel} still runs from .claude/settings.json. Delete the script and its entry by hand to stop it.`,
+    )
+  }
   outroSuccess(
-    `Recorded ${rel} as ${entry?.disposition ?? action}. \`canon claude sync\` leaves it alone.`,
+    action === 'decline'
+      ? `Recorded ${rel} as declined. The canon plugin no longer runs its check here.`
+      : `Recorded ${rel} as customized. \`canon claude sync\` leaves it alone.`,
   )
   return 0
 }

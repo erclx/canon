@@ -303,7 +303,7 @@ export function register(program: Command): void {
   claude
     .command('sync')
     .description(
-      'Reconcile .gitignore and the seeded hooks against the toolkit',
+      'Reconcile .gitignore and the retired hook scripts against the toolkit',
     )
     .argument('[target]', 'Target directory', '.')
     .helpOption('-h, --help', 'Show this help message')
@@ -314,12 +314,13 @@ export function register(program: Command): void {
         'Writes .gitignore: adds the entries the claude manifest lists and',
         'drops ones under its headers that the manifest no longer lists.',
         '',
-        'Writes the seeded hooks under .claude/hooks/: adds a missing one,',
-        'replaces one history proves untouched, and deletes a retired one',
-        'history proves untouched. A hook the project edited is held and',
-        'reported, and one recorded by `canon claude customize` or',
-        '`canon claude decline` is left alone. Then merges the hook groups',
-        'of .claude/settings.json, leaving every other key as written.',
+        'Deletes each hook script under .claude/hooks/ whose check the canon',
+        'plugin now runs, with its entries in .claude/settings.json, leaving',
+        'every other key as written. The scripts stay, with the reason and the',
+        'command that fixes it, while the plugin is missing, off, too old, or',
+        'unreadable. A script the project edited is held and reported, and one',
+        'recorded by `canon claude customize` or `canon claude decline` is',
+        'left alone.',
         '',
         'Any other seeded file is reported, never rewritten, and a missing',
         'one points at `canon claude init`. A CLAUDE.md Key paths running',

@@ -478,6 +478,20 @@ describe('resolveHook', () => {
     })
   })
 
+  it('should resolve a check by its bare name to the key its old path records', () => {
+    const retired = ['scratch-guard.sh']
+    const key = { rel: '.claude/hooks/scratch-guard.sh' }
+
+    expect(resolveHook(toolkit, 'scratch-guard', retired)).toEqual(key)
+    expect(
+      resolveHook(toolkit, '.claude/hooks/scratch-guard.sh', retired),
+    ).toEqual(key)
+  })
+
+  it('should not resolve a bare name that is no check', () => {
+    expect(resolveHook(toolkit, 'own', ['scratch-guard.sh'])).toBeUndefined()
+  })
+
   it('should not resolve a path outside the hooks folder', () => {
     expect(resolveHook(toolkit, 'CLAUDE.md', [])).toBeUndefined()
   })

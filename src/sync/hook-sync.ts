@@ -313,15 +313,17 @@ export interface ResolvedHook {
 }
 
 /**
- * Resolves a target-relative path to a seeded hook the toolkit ships or retired, or `undefined` for any
- * other path, since a disposition on a file the sync never writes would record nothing.
+ * Resolves a target-relative path, or a check's bare name, to a seeded hook the toolkit ships or retired,
+ * or `undefined` for anything else, since a disposition on a file the sync never writes would record nothing.
  */
 export function resolveHook(
   toolkitRoot: string,
   input: string,
   retired: readonly string[],
 ): ResolvedHook | undefined {
-  const rel = normalizeGoldenPath(input)
+  const rel = normalizeGoldenPath(
+    /^[\w-]+$/.test(input) ? `${HOOKS_PREFIX}${input}.sh` : input,
+  )
   if (rel === undefined || !rel.startsWith(HOOKS_PREFIX)) return undefined
   const name = rel.slice(HOOKS_PREFIX.length)
   if (name === '' || name.includes(posix.sep)) return undefined
@@ -347,7 +349,7 @@ export function transitionHook(
       ok: false,
       reason: 'not-hook',
       message:
-        'The toolkit ships no hook at that path. Pass it relative to the target, as `.claude/hooks/<script>`.',
+        'No canon check or hook goes by that name. Pass a check such as `scratch-guard`, or a hook as `.claude/hooks/<script>`.',
     }
   }
   const { rel, hash } = hook
