@@ -44,17 +44,69 @@ function isVerbChange(path: string): boolean {
   return COMMAND_FILE.test(path) && !path.endsWith('.test.ts')
 }
 
-function commandFiles(entries: readonly string[]): string[] {
-  const found = new Set<string>()
+interface CommandFile {
+  readonly path: string
+  /** Each `canon` command the file's own entry spells, without the prefix. */
+  readonly spelled: readonly string[]
+}
 
-  for (const line of entries) {
-    for (const match of line.matchAll(/`([^`]+)`/g)) {
-      const path = match[1].trim().replace(/^\.\//, '')
-      if (isVerbChange(path)) found.add(path)
+/** The start of a list item, or of a nested one naming a command file itself. */
+function startsEntry(line: string): boolean {
+  if (line.startsWith('- ')) return true
+  return (
+    /^\s+- /.test(line) && parseBullet(line.trim()).paths.some(isVerbChange)
+  )
+}
+
+/**
+ * A wrapped line or a nested bullet joins the entry above it. Prose after a
+ * blank line stands alone, so its commands never read as that entry's own.
+ */
+function readFileEntries(lines: readonly string[]): string[] {
+  const entries: string[] = []
+  let afterBlank = true
+
+  for (const line of lines) {
+    if (line.trim() === '') {
+      afterBlank = true
+      continue
+    }
+    const standsAlone = afterBlank && !/^\s/.test(line)
+    if (entries.length === 0 || startsEntry(line) || standsAlone) {
+      entries.push(line.trim())
+    } else {
+      entries[entries.length - 1] += ` ${line.trim()}`
+    }
+    afterBlank = false
+  }
+
+  return entries
+}
+
+/** Drops the arguments and flags a span spells after the command's words. */
+function commandWords(span: string): string {
+  const words = span.split(/\s+/).slice(1)
+  const end = words.findIndex((word) => !/^[a-z]/i.test(word))
+  return words.slice(0, end === -1 ? undefined : end).join(' ')
+}
+
+function commandFiles(lines: readonly string[]): CommandFile[] {
+  const own = new Map<string, string[]>()
+
+  for (const entry of readFileEntries(lines)) {
+    const spans = [...entry.matchAll(/`([^`]+)`/g)].map((match) =>
+      match[1].trim().replace(/^\.\//, ''),
+    )
+    const spelled = spans.filter(isVerbBullet).map(commandWords)
+    const subjects = parseBullet(entry).paths
+
+    for (const path of spans.filter(isVerbChange)) {
+      const known = own.get(path) ?? []
+      own.set(path, subjects.includes(path) ? [...known, ...spelled] : known)
     }
   }
 
-  return [...found]
+  return [...own].map(([path, spelled]) => ({ path, spelled }))
 }
 
 const VERDICT = /^(?:here\b|none\b[\s,;:]+[A-Za-z0-9])/i
@@ -66,9 +118,17 @@ function isVerbBullet(path: string): boolean {
   return path.startsWith('canon ')
 }
 
+function isUnder(verb: string, family: string): boolean {
+  return verb === family || verb.startsWith(`${family} `)
+}
+
 function coversVerb(stated: string, verb: string): boolean {
-  const base = stated.slice('canon '.length).trim()
-  return verb === base || verb.startsWith(`${base} `)
+  return isUnder(verb, stated.slice('canon '.length).trim())
+}
+
+/** A family names every verb under it, and a verb's arguments still name it. */
+function namesVerb(spelled: string, verb: string): boolean {
+  return isUnder(verb, spelled) || isUnder(spelled, verb)
 }
 
 function skillDirOf(file: string): string {
@@ -79,20 +139,66 @@ function coversSkill(stated: string, dir: string): boolean {
   return covers(stated, dir) || stated.startsWith(`${dir}/`)
 }
 
+function unstatedCallers(
+  verbs: readonly string[],
+  stated: readonly string[],
+  index: CallerIndex,
+): CallersFinding[] {
+  const findings: CallersFinding[] = []
+
+  for (const verb of verbs) {
+    if (stated.some((path) => isVerbBullet(path) && coversVerb(path, verb))) {
+      continue
+    }
+
+    const reported = new Set<string>()
+    for (const caller of callersOf(index, verb)) {
+      const dir = skillDirOf(caller.file)
+      if (reported.has(dir)) continue
+      reported.add(dir)
+
+      if (
+        stated.some((path) => !isVerbBullet(path) && coversSkill(path, dir))
+      ) {
+        continue
+      }
+
+      findings.push({
+        kind: 'callers-unstated',
+        subject: dir,
+        message: `runs canon ${verb} at ${caller.file}:${caller.line}, and no ## Callers bullet states what happens to it. List callers with canon claude skills callers "${verb}". ${BULLET_FORM}`,
+      })
+    }
+  }
+
+  return findings
+}
+
+function unnamedCommand(
+  path: string,
+  verbs: readonly string[],
+): CallersFinding {
+  const listed = verbs.map((verb) => `\`canon ${verb}\``).join(', ')
+  const family = verbs[0].split(' ')[0]
+  return {
+    kind: 'callers-unstated',
+    subject: path,
+    message: `holds ${listed}, and its ## Files to touch entry spells none of them. Name the one that changes in that entry, or \`canon ${family}\` where all of them do. Where none does, write "- \`canon ${family}\`: none, <why>" under ## Callers.`,
+  }
+}
+
 /**
- * Reports each skill that runs a verb a plan's command files own and no
- * `## Callers` bullet covers, and each bullet whose verdict is not `here` or
- * `none` with a reason. A command file's test never counts as a verb change.
+ * Narrows a file holding several verbs to the ones its entry spells. With none
+ * spelled it gives one finding on the file, unless the `## Callers` bullets
+ * already cover every caller.
  */
 export function checkCallers(
   filesToTouch: readonly string[],
   section: readonly string[] | undefined,
   context: CallersRoot,
 ): CallersFinding[] {
-  const verbs = commandFiles(filesToTouch).flatMap((file) =>
-    verbsOfCommandFile(context.root, file),
-  )
-  if (verbs.length === 0) return []
+  const files = commandFiles(filesToTouch)
+  if (files.length === 0) return []
 
   const bullets: Bullet[] = readBullets(section ?? []).map(parseBullet)
   const findings: CallersFinding[] = []
@@ -113,30 +219,21 @@ export function checkCallers(
   }
 
   const stated = bullets.flatMap((bullet) => bullet.paths)
-  const reported = new Set<string>()
 
-  for (const verb of new Set(verbs)) {
-    if (stated.some((path) => isVerbBullet(path) && coversVerb(path, verb))) {
+  for (const file of files) {
+    const verbs = verbsOfCommandFile(context.root, file.path)
+    const named = verbs.filter((verb) =>
+      file.spelled.some((spelled) => namesVerb(spelled, verb)),
+    )
+
+    if (verbs.length === 1 || named.length > 0) {
+      const changed = verbs.length === 1 ? verbs : named
+      findings.push(...unstatedCallers(changed, stated, context.index))
       continue
     }
 
-    for (const caller of callersOf(context.index, verb)) {
-      const dir = skillDirOf(caller.file)
-      const key = `${dir}|${verb}`
-      if (reported.has(key)) continue
-      reported.add(key)
-
-      if (
-        stated.some((path) => !isVerbBullet(path) && coversSkill(path, dir))
-      ) {
-        continue
-      }
-
-      findings.push({
-        kind: 'callers-unstated',
-        subject: dir,
-        message: `runs canon ${verb} at ${caller.file}:${caller.line}, and no ## Callers bullet states what happens to it. List callers with canon claude skills callers "${verb}". ${BULLET_FORM}`,
-      })
+    if (unstatedCallers(verbs, stated, context.index).length > 0) {
+      findings.push(unnamedCommand(file.path, verbs))
     }
   }
 

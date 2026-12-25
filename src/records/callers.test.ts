@@ -135,4 +135,138 @@ describe('checkCallers', () => {
       checkCallers(files('src/commands/pr/quiet.ts'), undefined, context),
     ).toEqual([])
   })
+
+  describe('a file holding several commands', () => {
+    const file = 'src/commands/notes.ts'
+
+    function subjects(
+      filesToTouch: readonly string[],
+      section?: readonly string[],
+    ): string[] {
+      return checkCallers(filesToTouch, section, readCallersRoot(root)!).map(
+        (one) => one.subject,
+      )
+    }
+
+    beforeEach(() => {
+      write(
+        file,
+        "notes.command('add')\nnotes.command('list')\nnotes.command('drop')\n",
+      )
+      write('claude/skills/adder/SKILL.md', 'Run `canon notes add`.\n')
+      write('claude/skills/lister/SKILL.md', 'Run `canon notes list`.\n')
+      write('claude/skills/dropper/SKILL.md', 'Run `canon notes drop`.\n')
+    })
+
+    it('asks about the skills calling the command its entry spells and no others', () => {
+      expect(subjects([`- \`${file}\`: \`canon notes add\` sorts`])).toEqual([
+        'claude/skills/adder',
+      ])
+    })
+
+    it('still reports a caller of the spelled command the section leaves out', () => {
+      const section = ['- `claude/skills/lister`: none, it reads the same rows']
+
+      expect(
+        subjects([`- \`${file}\`: \`canon notes add\` sorts`], section),
+      ).toEqual(['claude/skills/adder'])
+    })
+
+    it('reads a command spelled with its arguments and flags', () => {
+      expect(
+        subjects([`- \`${file}\`: \`canon notes add <text> --json\` sorts`]),
+      ).toEqual(['claude/skills/adder'])
+    })
+
+    it('counts a family spelled alone as every command under it', () => {
+      expect(
+        subjects([`- \`${file}\`: the helper all of \`canon notes\` uses`]),
+      ).toEqual([
+        'claude/skills/adder',
+        'claude/skills/lister',
+        'claude/skills/dropper',
+      ])
+    })
+
+    it('gives one finding on the file, listing its commands, when none is spelled', () => {
+      const found = checkCallers(files(file), undefined, readCallersRoot(root)!)
+
+      expect(found.map((one) => [one.kind, one.subject])).toEqual([
+        ['callers-unstated', file],
+      ])
+      expect(found[0].message).toContain(
+        '`canon notes add`, `canon notes list`, `canon notes drop`',
+      )
+    })
+
+    it('asks which command changes when the spelled one is not in the file', () => {
+      expect(subjects([`- \`${file}\`: adds \`canon notes archive\``])).toEqual(
+        [file],
+      )
+    })
+
+    it('keeps the finding when a bullet rules out only one of its commands', () => {
+      const section = ['- `canon notes list`: none, it only shares the file']
+
+      expect(subjects(files(file), section)).toEqual([file])
+    })
+
+    it('clears the finding on a family bullet', () => {
+      const section = ['- `canon notes`: none, a new command changes no caller']
+
+      expect(subjects(files(file), section)).toEqual([])
+    })
+
+    it('passes skill bullets covering every caller with none spelled', () => {
+      const section = [
+        '- `claude/skills/adder`: here, new flag',
+        '- `claude/skills/lister` and `claude/skills/dropper`: none, unchanged',
+      ]
+
+      expect(subjects(files(file), section)).toEqual([])
+    })
+
+    it('ignores a command spelled in another entry', () => {
+      const entries = [
+        ...files(file),
+        `- \`src/notes.ts\`: lifted from \`${file}\` for \`canon notes add\``,
+      ]
+
+      expect(subjects(entries)).toEqual([file])
+    })
+
+    it('ignores a command spelled in prose after the list', () => {
+      const entries = [
+        ...files(file),
+        '',
+        'The help of `canon notes add` stays.',
+      ]
+
+      expect(subjects(entries)).toEqual([file])
+    })
+
+    it('reads a command spelled on a wrapped line or a nested bullet', () => {
+      const entries = [
+        `- \`${file}\`: two changes`,
+        '  in `canon notes add`',
+        '  - `canon notes list` sorts',
+      ]
+
+      expect(subjects(entries)).toEqual([
+        'claude/skills/adder',
+        'claude/skills/lister',
+      ])
+    })
+
+    it('narrows each file of an entry naming two on its own commands', () => {
+      write('src/commands/tags.ts', "tags.command('a')\ntags.command('b')\n")
+      write('claude/skills/tagger/SKILL.md', 'Run `canon tags a`.\n')
+
+      expect(
+        subjects([
+          `- \`${file}\` and \`src/commands/tags.ts\`: \`canon notes add\` sorts`,
+        ]),
+      ).toEqual(['claude/skills/adder', 'src/commands/tags.ts'])
+    })
+  })
 })
