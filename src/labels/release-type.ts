@@ -93,10 +93,9 @@ function trimSlashes(path: string): string {
 }
 
 /**
- * Every `exclude-paths` entry in the root release-please config, each read from
- * the repository root as release-please does, whatever its package. An absent
- * or unreadable config reads as no excludes, since the fixed dev folders still
- * give the check a reading.
+ * Every package's `exclude-paths`, each matched from the repository root the way
+ * release-please does. An absent or unreadable config reads as no excludes,
+ * since the fixed dev folders still give the check a reading.
  */
 export function readReleaseExcludes(root: string): string[] {
   let config: unknown
