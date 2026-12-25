@@ -39,12 +39,12 @@ Branch on `state` in the record.
 
 **Routes**
 
-| Route      | The operator                                    | `answered` holds                         |
-| ---------- | ----------------------------------------------- | ---------------------------------------- |
-| `typed`    | Sent a message as its own turn                  | The last reply written before they typed |
-| `mid-turn` | Sent a message while the session was working    | The last reply written before they typed |
-| `picked`   | Chose an option in a question dialog            | The question                             |
-| `unknown`  | May have sent it, since the log names no sender | The last reply written before it         |
+| Route      | The operator                                                                        | `answered` holds                         |
+| ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------- |
+| `typed`    | Sent a message as its own turn                                                      | The last reply written before they typed |
+| `mid-turn` | Sent a message while the session was working                                        | The last reply written before they typed |
+| `picked`   | Chose in a question dialog, where several options read as one turn joined by commas | The question                             |
+| `unknown`  | May have sent it, since the log names no sender                                     | The last reply written before it         |
 
 `later` alone carries `unknown`, so a withdrawal survives a format change and an interrupt after the go stays visible. Treat one as the operator's until its text says otherwise.
 

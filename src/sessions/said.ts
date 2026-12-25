@@ -96,6 +96,17 @@ export function stringOf(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
+/**
+ * The text of a question dialog's answer, or null on a shape it does not know.
+ * The desktop app logs a pick of several as a list and the terminal joins it,
+ * so a list is joined the same way.
+ */
+export function answerText(answer: unknown): string | null {
+  if (!Array.isArray(answer)) return stringOf(answer)
+  const isEveryString = answer.every((choice) => typeof choice === 'string')
+  return isEveryString ? answer.join(', ') : null
+}
+
 /** Null where the content holds no text in either shape the client writes. */
 function textOf(content: unknown): string | null {
   if (typeof content === 'string') return content
@@ -263,7 +274,8 @@ class OperatorLog {
     this.isMarked = true
     const notes = isRecord(result.annotations) ? result.annotations : {}
     for (const [question, answer] of Object.entries(result.answers)) {
-      if (typeof answer !== 'string') {
+      const picked = answerText(answer)
+      if (picked === null) {
         this.addBroken()
         continue
       }
@@ -274,7 +286,7 @@ class OperatorLog {
         turn: {
           at,
           route: 'picked',
-          text: note === null ? answer : `${answer}\n${note}`,
+          text: note === null ? picked : `${picked}\n${note}`,
           answered: question,
         },
       })
