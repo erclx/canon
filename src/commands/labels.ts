@@ -6,14 +6,9 @@ import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import { diffLabels } from '@/labels/apply'
 import { type LabelAuditRefusal, auditLabels } from '@/labels/audit'
+import { scanBody } from '@/labels/body-scan'
 import { checkClosing } from '@/labels/closing'
-import {
-  bodyDensity,
-  isFenceKind,
-  isPost,
-  POST_HEADINGS,
-  postDensity,
-} from '@/labels/density'
+import { bodyDensity, isFenceKind, POST_HEADINGS } from '@/labels/density'
 import { resolveScanInput } from '@/labels/event'
 import { checkTitleFormat, type TitleFormatIssue } from '@/labels/format'
 import { MAP_REL, readLabelMap } from '@/labels/map'
@@ -22,12 +17,10 @@ import {
   checkMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
-import { isReleasePullRequest, scanPhaseLabels } from '@/labels/phase'
+import { isReleasePullRequest } from '@/labels/phase'
 import { readReleaseType, type ReleaseTypeSkip } from '@/labels/release-type'
 import { checkSections } from '@/labels/sections'
 import { colorFor, driftedLabels, missingLabels } from '@/labels/sync'
-import { BAN_SETS } from '@/markdown/bans'
-import { bodyLines, scanBans } from '@/markdown/scan'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 
 interface AuditOptions {
@@ -867,7 +860,8 @@ async function runScan(opts: ScanOptions): Promise<number> {
     return 1
   }
 
-  const result = scanPhaseLabels(resolved)
+  const scan = scanBody(resolved)
+  const result = scan.labels
   // A scan with no title has nothing to grade and would fail as `structure` wrongly.
   const titleFormat =
     resolved.title !== '' ? checkTitleFormat(resolved.title) : undefined
@@ -1015,12 +1009,10 @@ async function runScan(opts: ScanOptions): Promise<number> {
   }
 
   // A post's density never fails the scan, since the review post hook denies on exit 2.
-  const post = !sectionsChecked && isPost(resolved.body)
+  const post = !sectionsChecked && scan.isPost
   const density = sectionsChecked
     ? bodyDensity(resolved.body)
-    : post
-      ? postDensity(resolved.body)
-      : []
+    : scan.postDensity
 
   logStep(
     !sectionsChecked && !post
@@ -1066,19 +1058,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
     }
   }
 
-  const banFindings = [
-    ...scanBans(
-      [{ number: 1, text: resolved.title, fenced: false }],
-      BAN_SETS,
-    ).map((finding) => ({ ...finding, where: 'title' })),
-    ...scanBans(bodyLines(resolved.body), BAN_SETS).map((finding) => ({
-      ...finding,
-      where: 'body',
-    })),
-  ]
-  const bannedCharacters = [
-    ...new Set(banFindings.map((finding) => finding.term)),
-  ]
+  const { bans: banFindings, bannedCharacters } = scan
 
   logStep(banFindings.length === 0 ? 'Clean' : 'Banned character found')
   if (banFindings.length === 0) {
