@@ -657,7 +657,10 @@ describe('hook file modes', () => {
 })
 
 describe('bash 3.2 compatibility', () => {
-  it.each(TREES)('should use no bash-4-only construct in $label', ({ dir }) => {
+  it.each([
+    ...TREES,
+    { dir: join(ROOT, 'claude/hooks'), label: 'claude/hooks' },
+  ])('should use no bash-4-only construct in $label', ({ dir }) => {
     expect(findBash4Constructs(dir)).toEqual([])
   })
 })
