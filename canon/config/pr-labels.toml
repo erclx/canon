@@ -61,12 +61,11 @@ color = "6e7781"
 
 [domains.context]
 # The context entries and the design record, with the hand-drawn brand
-# marks and canon/design/, whose index is written by hand.
+# marks.
 paths = [
   "canon/context/",
   "canon/REQUIREMENTS.md",
   "canon/DESIGN.md",
-  "canon/design/",
   "CLAUDE.md",
   "assets/brand/",
 ]

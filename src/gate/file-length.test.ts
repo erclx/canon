@@ -112,7 +112,7 @@ describe('fileLength', () => {
 
     it('should never count markdown, html, or json', async () => {
       commit('docs/a.md', lines(3000))
-      commit('canon/design/page.html', lines(3000))
+      commit('web/page.html', lines(3000))
       commit('data.json', lines(3000))
 
       const report = await fileLength(context())
