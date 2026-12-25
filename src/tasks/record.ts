@@ -91,6 +91,8 @@ export interface PlanRecorded {
   readonly action: LineAction
   /** The target the line named before a correction. Undefined unless it differed. */
   readonly replaced: string | undefined
+  /** Every link the write took off the line, in line order. */
+  readonly dropped: readonly string[]
   /** Whether the link moved the task's row out of `## Needs a plan`. */
   readonly board: LinkPromotion
 }
@@ -299,32 +301,46 @@ export function writeSessionsLine(
   return { text: lines.join('\n'), action: 'added' }
 }
 
+/**
+ * How a plan lands on a `Plan:` line that already exists. `correct` swaps the
+ * one link and refuses several, `add` keeps every link and appends, and
+ * `replace` drops every other link.
+ */
+export type PlanLineMode = 'correct' | 'add' | 'replace'
+
 export type PlanLineWrite =
   | {
       readonly ok: true
       readonly text: string
       readonly action: LineAction
       readonly replaced: string | undefined
+      readonly dropped: readonly string[]
     }
   | { readonly ok: false; readonly targets: readonly string[] }
 
 /**
- * Places the `Plan:` line right after the H1, and corrects the target in place
- * when it exists. A line linking several plans is refused whole, since
- * overwriting drops links; `add` keeps every link in order and never refuses one.
+ * Places the `Plan:` line right after the H1, and writes an existing one by
+ * `mode`. A line linking several plans is refused under `correct`, since
+ * overwriting drops links the caller may not know are there.
  */
 export function writePlanLine(
   text: string,
   target: string,
-  add = false,
+  mode: PlanLineMode = 'correct',
 ): PlanLineWrite {
   const line = planLine(target)
   const lines = text.split('\n')
   const existing = planLineIndex(lines)
 
-  if (existing !== -1 && add) {
+  if (existing !== -1 && mode === 'add') {
     if (readPlanTargets(lines[existing]).includes(target)) {
-      return { ok: true, text, action: 'unchanged', replaced: undefined }
+      return {
+        ok: true,
+        text,
+        action: 'unchanged',
+        replaced: undefined,
+        dropped: [],
+      }
     }
     lines[existing] = appendPlanLink(lines[existing], target)
     return {
@@ -332,20 +348,27 @@ export function writePlanLine(
       text: lines.join('\n'),
       action: 'appended',
       replaced: undefined,
+      dropped: [],
     }
   }
 
   if (existing !== -1) {
     const targets = readPlanTargets(lines[existing])
-    if (targets.length > 1) return { ok: false, targets }
+    if (targets.length > 1 && mode !== 'replace') return { ok: false, targets }
 
-    const [previous] = targets
-    const replaced = previous !== target ? previous : undefined
+    const dropped = targets.filter((entry) => entry !== target)
+    const replaced = targets.length === 1 ? dropped[0] : undefined
     if (lines[existing] === line) {
-      return { ok: true, text, action: 'unchanged', replaced }
+      return { ok: true, text, action: 'unchanged', replaced, dropped }
     }
     lines[existing] = line
-    return { ok: true, text: lines.join('\n'), action: 'corrected', replaced }
+    return {
+      ok: true,
+      text: lines.join('\n'),
+      action: 'corrected',
+      replaced,
+      dropped,
+    }
   }
 
   const heading = lines.findIndex((entry) => entry.startsWith('# '))
@@ -355,6 +378,7 @@ export function writePlanLine(
       text: `${line}\n${text}`,
       action: 'added',
       replaced: undefined,
+      dropped: [],
     }
   }
 
@@ -364,6 +388,7 @@ export function writePlanLine(
     text: lines.join('\n'),
     action: 'added',
     replaced: undefined,
+    dropped: [],
   }
 }
 
@@ -722,7 +747,7 @@ export async function recordPlan(
   root: string,
   stem: string,
   reference: string,
-  add = false,
+  mode: PlanLineMode = 'correct',
   waiting?: string,
 ): Promise<PlanOutcome> {
   if (waiting !== undefined) {
@@ -744,17 +769,17 @@ export async function recordPlan(
   }
 
   const target = linkTo(dir, plan)
-  const written = writePlanLine(await readFile(path, 'utf8'), target, add)
+  const written = writePlanLine(await readFile(path, 'utf8'), target, mode)
 
   if (!written.ok) {
     return refuse(
       'several-plans',
-      `${opened.stem} already links ${written.targets.length} plans on its Plan: line, so plan-link cannot tell which one to replace. Edit the line by hand to name one plan.`,
+      `${opened.stem} already links ${written.targets.length} plans on its Plan: line, so plan-link cannot tell which one to correct. Pass --replace to keep only this plan, or --add to keep them all.`,
       written.targets,
     )
   }
 
-  const { text, action, replaced } = written
+  const { text, action, replaced, dropped } = written
   if (action !== 'unchanged') await writeFile(path, text)
 
   const board = await promoteOnLink(root, opened.stem, { waiting })
@@ -766,6 +791,7 @@ export async function recordPlan(
     plan: target,
     action,
     replaced,
+    dropped,
     board,
   }
 }
