@@ -28,9 +28,16 @@ Run these from the target root, in parallel:
 canon sync --check . --json
 canon context audit --json
 canon markdown audit --json
+canon labels sync --check --json
 ```
 
-The first answers five domains from one read, being `skew`, `domains`, `seeds`, `tooling`, and the layout fields `unmigrated`, `superseded`, `unmovedSurfaces`, and `reverse`. Its `hooks` field answers one question of the harness domain. The second deepens a domain that first read only counts. The third lists the pages past a length cap.
+Each read answers its own part of the report:
+
+- The first answers five domains, being `skew`, `domains`, `seeds`, `tooling`, and the layout fields `unmigrated`, `superseded`, `unmovedSurfaces`, and `reverse`
+- Its `hooks` and `permissions` fields each answer one question of the harness domain
+- The second deepens a domain the first read only counts
+- The third lists the pages past a length cap
+- The fourth names each label the remote lacks. Skip it where the target holds no `canon/config/pr-labels.toml`, and pass it no path, since it takes none.
 
 Then run `canon records validate <kind> --json` once per record folder the target carries, taking `<kind>` from what is present under the record root rather than from a list held here.
 
@@ -79,7 +86,7 @@ Repair nothing, write no file in the target, and open no pull request. A wave de
 
 ## Output
 
-Lead with the table, then one detail block per domain that is not current:
+Lead with the table, then one detail block per domain that is not current or holds a leftover permission or an outdated starter file:
 
 ```markdown
 Target check: `<path>`, against canon `<version>`.
@@ -89,14 +96,18 @@ Target check: `<path>`, against canon `<version>`.
 | Toolkit version  | current / behind / unread | `skew.installed` against `latest`, pages past a cap               |
 | `canon/` folder  | current / behind / unread | the layout fields, including `unmovedSurfaces`                    |
 | Governance rules | current / behind / unread | the per-state counts                                              |
-| Tooling          | current / behind / unread | what a sync would change                                          |
+| Tooling          | current / behind / unread | what a sync would change, missing labels, each starter file cause |
 | Seeds            | current / behind / unread | the per-state counts                                              |
-| Claude harness   | behind / unchecked        | `hooks`, each `retired` entry with its `removal`, the rest unread |
+| Claude harness   | behind / unchecked        | `hooks`, then `permissions.leftovers`, the rest unread            |
 
 No overall verdict. The harness row is never passing, being behind or unchecked.
 ```
 
-Mark the harness row `behind` when `hooks` names an unwired entry, carries a `retired` entry, or reads `unreadable`, and `unchecked` otherwise, since no verb reads the rest of it. A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent.
+Mark the harness row `behind` when `hooks` names an unwired entry, carries a `retired` entry, or reads `unreadable`, and `unchecked` otherwise, since no verb reads the rest of it.
+
+- A leftover permission never moves that row. Its detail block lists each one with its `removal`.
+- A starter file's cause never moves the tooling row either, since the project owns the file. Its detail block names each `stale` and `unattributed` one.
+- A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent
 
 Close on one line naming `/canon:target-update` as the skill that applies the catch-up, when a domain reads behind and `target-update` did not invoke this check.
 

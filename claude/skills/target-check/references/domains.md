@@ -100,6 +100,29 @@ Unread splits three ways, so it takes its own table below.
 | Empty `chain` anywhere else             | No tooling install is recorded                                       |
 | `chain` naming stacks no longer shipped | Injecting would write against a retired name                         |
 
+### Starter files
+
+A seed is copied once and then belongs to the project. A `present` seed that differs from the shipped copy carries a `cause`, which never moves the row to behind.
+
+| `cause`        | Meaning                                       | What to say                                                 |
+| -------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| `stale`        | An older shipped copy, untouched              | Name the file as outdated and safe to take whole            |
+| `edited`       | Matches no shipped version                    | Name the file as the project's own, with nothing to repair  |
+| `unattributed` | The toolkit could read no history to match it | Name the file as unread, never as edited and never as stale |
+
+No sync replaces a present seed. A `stale` one routes to the operator, who deletes the file and runs `canon tooling inject --seeds <stack>` to take the current copy. That command also lands every other seed the target lacks.
+
+### Labels
+
+Read `canon labels sync --check --json` where the target holds `canon/config/pr-labels.toml`. The record's `missing` names each label the map uses and the remote lacks, and `drift` each one whose declared color differs.
+
+- Current: `missing` and `drift` both empty.
+- Behind: either one carrying an entry. Name each label. An exit 2 is this answer and not a refusal.
+- Unread: a `reason` of `gh-failed`, which a project with no GitHub remote and a machine with no login both print. Report the labels unread with that `message`, never as current.
+- Not applicable: no label map, or a `reason` of `no-map`. Leave labels out of the row.
+
+A missing label routes to `canon labels sync`, which creates it on GitHub, so the operator runs it. A `drift` entry routes to an edit on GitHub or in the map, since no verb recolors a label.
+
 ### Routes
 
 Routes to `canon tooling sync <stack>`, or to `canon tooling inject --gitignore <stack>` for ignore entries alone, taking `<stack>` the same way the comparison above does. An unmeasured report names no stack, so it routes to neither.
@@ -119,7 +142,7 @@ A seed entry matching says the file's bytes match the shipped seed. It says noth
 
 ## 6. The Claude harness
 
-One field reads part of this domain. Report the rest `unchecked` on every run, as a row rather than omitted.
+Two fields read part of this domain. Report the rest `unchecked` on every run, as a row rather than omitted.
 
 ### The hooks field
 
@@ -129,6 +152,15 @@ The report's `hooks` field answers whether `.claude/settings.json` registers the
 - An `unreadable` state means the settings file could not be read, and it counts toward `--exit-code` as an unwired entry does
 - Name `canon sync` as the repair, or `canon claude init` when the state reads `absent`
 - A project opts out of a seeded hook with `canon claude decline <path>`, which keeps the sync from writing or wiring it
+
+### The permissions field
+
+The report's `permissions` field names each entry in `.claude/settings.json` the toolkit once wrote and has since dropped. Each `leftovers` entry carries its `list`, the `entry`, and a `removal` saying what taking it out changes.
+
+- Quote the `removal` rather than shortening it. A leftover that guards an `.env` file stops guarding it once removed, and that sentence is where the operator learns it.
+- Say the toolkit once wrote the entry, never that it is wrong, since a project may have typed the same one on purpose
+- Report an `unreadable` state as unread with its `reason`, and an absent `permissions` key as an older binary. Neither reads as no leftovers.
+- Name a hand edit as the repair, since no verb removes an entry
 
 ### What stays unread
 

@@ -41,7 +41,10 @@ Run these in parallel from the target root:
 canon changelog --json
 canon migrate status --json
 canon sync --check . --json
+canon labels sync --check --json
 ```
+
+Skip the label check where the target holds no `canon/config/pr-labels.toml`.
 
 Then take `<stack>` from the first name in the report's `tooling.chain` and run `canon tooling diff <stack> . --json`. Never run it bare, since the stack prompt refuses a headless caller. Report tooling unmeasured when `tooling.measured` is false or `chain` names nothing.
 
@@ -72,14 +75,22 @@ Target update: `<path>`, canon `<installed>` to `<running>`.
 
 **Where it lands:** <the linked worktree this run is already in, or the worktree `.claude/worktrees/<name>/` and the sync branch it will enter, or that branch created in place when the operator declines a worktree>
 
-**Calls for you:** <each judgment call below this run meets, with the default this skill takes>
+**Calls for you:** <each judgment call below this run meets, with the default this skill takes, then these three when they hold anything>
+
+- Leftover permissions, kept by default: <each `permissions.leftovers` entry with its `removal`>
+- Outdated starter files, kept by default: <each tooling seed whose `cause` is `stale`>
+- Missing labels, not created by default: <each `missing` label, with `canon labels sync`>
 
 **Commands, in order:** <the exact commands Steps 4 to 6 will run>
 ```
 
-A retired call is no migration, so no step here fixes it. Name it in the preview and leave the edit to the operator, who owns the script.
+### Reading the preview
 
-Summarize the changelog for this project, not for the toolkit. Drop an entry that touches nothing the target holds, and lead with anything a migration or a sync will change.
+Three rules read the parts no step here acts on.
+
+- Leave the last three calls to the operator. Read domains 4 and 6 of `${CLAUDE_SKILL_DIR}/../target-check/references/domains.md` for each state and how the operator takes it.
+- A retired call is no migration, so no step here fixes it. Name it in the preview and leave the edit to the operator, who owns the script.
+- Summarize the changelog for this project, not for the toolkit. Drop an entry that touches nothing the target holds, and lead with anything a migration or a sync will change.
 
 ### Nothing pending
 
