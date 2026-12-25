@@ -6,7 +6,7 @@ kind: reference
 
 # Sessions said
 
-`canon sessions said` finds the turns where the operator typed the words you quote, in the log of any session of this project. An orchestrator runs it to check a go relayed from another session, instead of asking the operator to repeat it.
+`canon sessions said` finds the turns where the operator typed the words you quote, in the log of any session of this project. An orchestrator or a worker runs it to check a go relayed from another session, instead of asking the operator to repeat it.
 
 ```bash
 canon sessions said <id> "ship the parser row"
