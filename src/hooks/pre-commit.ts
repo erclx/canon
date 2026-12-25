@@ -17,6 +17,7 @@ export type StagedLimit =
   | 'directives'
   | 'frontmatter'
   | 'name'
+  | 'missing-name'
   | 'description'
   | 'missing-description'
 
@@ -280,7 +281,10 @@ function readSkill(file: string, text: string): Reading[] {
   const findings: Reading[] = []
 
   if (!name) {
-    findings.push({ limit: 'name', message: 'frontmatter declares no name' })
+    findings.push({
+      limit: 'missing-name',
+      message: 'frontmatter declares no name',
+    })
   } else if (name !== folder) {
     findings.push({
       limit: 'name',

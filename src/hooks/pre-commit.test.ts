@@ -220,6 +220,13 @@ describe('checkStaged on a skill', () => {
     expect(limits(await checkStaged(root))).toEqual([])
   })
 
+  it('should refuse a nameless skill gaining a name that misses its folder', async () => {
+    commit(SKILL, '---\ndescription: Ships it.\n---\n\n# Ship\n')
+    stage(SKILL, skill('wrong', 'Ships it.'))
+
+    expect(limits(await checkStaged(root))).toEqual([`${SKILL} name`])
+  })
+
   it('should leave a reference file and a symlinked skill alone', async () => {
     stage('.claude/skills/ship-it/references/a.md', words(900))
     symlinkSync('references/a.md', join(root, SKILL))
@@ -335,5 +342,48 @@ describe('checkStaged while git replays a commit', () => {
     })
 
     expect(limits(await checkStaged(linked))).toEqual([`${RULE} words`])
+  })
+})
+
+describe('canon hooks pre-commit', () => {
+  function run(): { code: number; stdout: string; stderr: string } {
+    const result = execaSync(
+      'bun',
+      [join(import.meta.dirname, '../cli.ts'), 'hooks', 'pre-commit', '--json'],
+      { cwd: root, env: gitEnv(), extendEnv: false, reject: false },
+    )
+    return {
+      code: result.exitCode ?? -1,
+      stdout: result.stdout,
+      stderr: result.stderr,
+    }
+  }
+
+  it('should exit 0 and stay quiet when nothing staged got worse', () => {
+    stage(RULE, words(10))
+
+    expect(run()).toEqual({
+      code: 0,
+      stdout: '{"ok":true,"refused":[]}',
+      stderr: '',
+    })
+  })
+
+  it('should exit 2 with the refusal on stderr', () => {
+    stage(RULE, words(301))
+
+    const { code, stdout, stderr } = run()
+
+    expect({ code, ok: JSON.parse(stdout).ok }).toEqual({ code: 2, ok: false })
+    expect(stderr).toContain(RULE)
+  })
+
+  it('should exit 1 when git cannot read the repository', () => {
+    rmSync(join(root, '.git'), { recursive: true })
+
+    const { code, stderr } = run()
+
+    expect(code).toBe(1)
+    expect(stderr).toContain('Nothing was checked')
   })
 })
