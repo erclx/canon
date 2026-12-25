@@ -1,6 +1,6 @@
 ---
 title: Claude plugin
-description: The plugin skills shipped to target projects, the manifest and marketplace entry that deliver them, the canon claude CLI, and the seeds it lands in a target
+description: The plugin skills and session checks shipped to target projects, the manifest and marketplace entry that deliver them, the canon claude CLI, and the seeds it lands in a target
 ---
 
 # Claude plugin
@@ -25,12 +25,30 @@ The plugin root, the directory the marketplace entry sources. Everything under i
 
 ### `claude/hooks/`
 
-Holds the plugin's hooks at the default path, which Claude Code merges into every session of every project with canon enabled.
+Holds the plugin's hooks at the default path, which Claude Code merges into every session of every project with canon enabled. `hooks.json` registers them, running each script through its interpreter so the cache needs no executable bit.
 
-- `hooks.json` registers one `SessionStart` hook on `startup`, running `empty-folder.sh` through `sh` so the cache needs no executable bit
-- `empty-folder.sh` adds one line of context naming `canon:target-scaffold` when the session's folder holds nothing but `.git`, the same test step 2 of that skill runs
-- It exists because an over-budget skill listing drops the least-used descriptions first, and `target-scaffold` is used about once per project, so no wording reaches a session that never saw it
-- A hook here runs at every startup, so it stays POSIX `sh`, reads one listing, writes nothing, and exits 0 on every path. `src/claude/empty-folder-hook.test.ts` covers its folder states.
+`empty-folder.sh` runs at startup and names `canon:target-scaffold` when the session's folder holds nothing but `.git`.
+
+- It exists because an over-budget skill listing drops the least-used descriptions first, and `target-scaffold` is used about once per project
+- It stays POSIX `sh`, reads one listing, writes nothing, and exits 0 on every path, as `src/claude/empty-folder-hook.test.ts` holds
+
+### `claude/hooks/check.sh`
+
+Runs the ten session checks on the events and tools the seeded settings give them, one `hooks.json` entry each, so a check that fails never takes another with it. It starts `canon hooks check <name>` only on a payload that check could act on.
+
+- It exits unless the project holds a stamp at a path `readStamp` takes, looking up to the repository root, since `CLAUDE_PROJECT_DIR` is the folder the session started in
+- It exits while the project holds `.claude/hooks/<name>.sh`, so no check runs twice
+- `src/hooks/` holds each decision, and a check the project declined gives no output
+- `src/hooks/guard/` runs each case through the scripts and the command, so an edit to one fails until the other matches
+- A missing or older canon reports that the check did not run and exits 1, which blocks nothing
+
+### Why the filter is a script
+
+Three limits of the platform shape `check.sh`.
+
+- No entry carries an `if` filter. `Bash(*.canon/plans/*)` never fired for `cat > .canon/plans/x.md`, so a plan written by redirect would pass the guard.
+- It needs bash for a bounded first byte, then reads the rest through `cat`. A whole read bounded at 2 seconds cut a payload short near 2.5 MB.
+- A plugin's `SessionEnd` hooks share 1.5 seconds whatever `timeout` they set, so the records backup runs detached and its failure line is lost
 
 ### `claude/skills/`
 

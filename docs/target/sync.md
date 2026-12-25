@@ -61,7 +61,7 @@ To stop doing this by hand, turn auto-update on once under `/plugin` in the Mark
 
 `canon sync <path>` runs every installed domain's sync and touches no seed but the hook scripts under `.claude/hooks/`. It adds a missing hook, replaces or deletes one history proves untouched, and merges only the hook groups of `.claude/settings.json`. A hook the project edited is held and listed.
 
-Deleting a hook's script no longer opts out, since the next sync writes it back. Run `canon claude decline <path>` to keep sync from writing or wiring a hook, or `canon claude customize <path>` to keep an edited copy, each taking the path as `.claude/hooks/<script>`.
+Deleting a hook's script no longer opts out. The canon plugin runs a check whose script is gone, and the next sync writes the script back. Run `canon claude decline <path>` to keep sync from writing a hook and the plugin from running it, or `canon claude customize <path>` to keep an edited copy, each taking the path as `.claude/hooks/<script>`.
 
 ## Targeted
 
