@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.162.0](https://github.com/erclx/canon/compare/v5.161.0...v5.162.0) (2026-12-25)
+
+
+### Features
+
+* **hooks:** refuse a commit that breaks a rule or skill limit ([#3907](https://github.com/erclx/canon/issues/3907)) ([fea92a7](https://github.com/erclx/canon/commit/fea92a701f10aa94ab2515a6ddb98d8f4f61b051))
+* **pr:** scan and post a review or comment in one command ([#3909](https://github.com/erclx/canon/issues/3909)) ([7074082](https://github.com/erclx/canon/commit/707408228082836e32c5b1c0639f91c79b67902a))
+* **skills:** ask once which small intake fixes ship together ([#3906](https://github.com/erclx/canon/issues/3906)) ([cefb3cc](https://github.com/erclx/canon/commit/cefb3cc50c1e0c8c36310f96d9e7e59f2b9993b5))
+* **skills:** build from the picked frame on the board ([#3908](https://github.com/erclx/canon/issues/3908)) ([dab192f](https://github.com/erclx/canon/commit/dab192f6371f84cd5413a99bb4e43f5377ea6a1b))
+
+
+### Bug Fixes
+
+* **sessions:** read a pick of several choices as one answer ([#3905](https://github.com/erclx/canon/issues/3905)) ([96d005f](https://github.com/erclx/canon/commit/96d005f00706d6b75d12d4a3220bb48aa1ca17cf))
+
 ## [5.161.0](https://github.com/erclx/canon/compare/v5.160.0...v5.161.0) (2026-12-25)
 
 
