@@ -12,6 +12,7 @@ import {
   type MergePull,
   mergeTitle,
 } from '@/pr/merge'
+import type { TaskSettlement } from '@/tasks/settle'
 
 const HEAD = '9b1f2c3d4e5f60718293a4b5c6d7e8f901234567'
 const MERGED_SHA = 'c0ffee0000000000000000000000000000000000'
@@ -357,6 +358,7 @@ interface Fixture {
   checks?: ChecksGate | null
   outcome?: MergeOutcome
   mainPull?: MainPull
+  board?: TaskSettlement
   standing?: BaseReading
 }
 
@@ -364,12 +366,15 @@ interface Harness {
   readonly api: MergeApi
   readonly puts: { title: string; description: string; sha: string }[]
   readonly pulls: { count: number }
+  /** The pull count each board read saw, so a test can tell which ran first. */
+  readonly boards: number[]
   readonly standings: { head: string; base: string }[]
 }
 
 function harness(fixture: Fixture = {}): Harness {
   const puts: Harness['puts'] = []
   const pulls = { count: 0 }
+  const boards: number[] = []
   const standings: Harness['standings'] = []
   const failedPull =
     fixture.pull != null && 'kind' in fixture.pull ? fixture.pull : undefined
@@ -404,8 +409,12 @@ function harness(fixture: Fixture = {}): Harness {
       pulls.count += 1
       return fixture.mainPull ?? { outcome: 'pulled', reason: 'fast-forwarded' }
     },
+    readBoard: async () => {
+      boards.push(pulls.count)
+      return fixture.board ?? { state: 'no-task' }
+    },
   }
-  return { api, puts, pulls, standings }
+  return { api, puts, pulls, boards, standings }
 }
 
 const RUN = 'https://github.com/erclx/frameboard/actions/runs/45560474777'
@@ -679,6 +688,66 @@ describe('merge pulling the main worktree', () => {
       expect(pulls.count).toBe(0)
     },
   )
+})
+
+describe('merge reading the board', () => {
+  const ready: TaskSettlement = {
+    state: 'ready',
+    tasks: ['v28.1-trigger-escalation'],
+    next: 'canon tasks archive --pull-request 2544',
+  }
+
+  it('should read the board once, after the pull whose hook archives', async () => {
+    const { api, boards } = harness({
+      board: { state: 'archived', tasks: ['v28.1-trigger-escalation'] },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.board).toEqual({
+      state: 'archived',
+      tasks: ['v28.1-trigger-escalation'],
+    })
+    expect(boards).toEqual([1])
+  })
+
+  it('should name the task when the pull was turned off', async () => {
+    const { api } = harness({ board: ready })
+
+    const record = await merge(api, {
+      number: 2544,
+      isDryRun: false,
+      isPull: false,
+    })
+
+    expect(record.board).toEqual(ready)
+  })
+
+  it('should keep the merge a success when the board read failed', async () => {
+    const board: TaskSettlement = { state: 'unread', message: 'EACCES' }
+    const { api } = harness({ board })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'merged',
+      isOk: true,
+      sha: MERGED_SHA,
+      board,
+    })
+  })
+
+  it.each<[string, Fixture, boolean]>([
+    ['a dry run', {}, true],
+    ['a refused merge', { outcome: { kind: 'head-moved' } }, false],
+  ])('should read no board on %s', async (_name, fixture, isDryRun) => {
+    const { api, boards } = harness(fixture)
+
+    const record = await merge(api, { number: 2544, isDryRun })
+
+    expect(record.board).toBeUndefined()
+    expect(boards).toEqual([])
+  })
 })
 
 describe('merge', () => {

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { shellQuote } from '@/sandbox/headless/dispatch'
+import { shellQuote } from '@/cli/shell-quote'
 
 /**
  * Writes a `canon` that runs this checkout's CLI, placed first on every PATH a

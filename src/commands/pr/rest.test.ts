@@ -895,10 +895,11 @@ describe('canon pr reads through REST alone', () => {
 
     async function runMerge(
       args: string[],
+      root = repoRoot,
     ): Promise<{ record: Record<string, unknown>; exit: number }> {
       const result = await execa(
         process.execPath,
-        [CLI, 'pr', 'merge', ...args, '--json', '--root', repoRoot],
+        [CLI, 'pr', 'merge', ...args, '--json', '--root', root],
         {
           cwd: repoRoot,
           reject: false,
@@ -974,6 +975,76 @@ describe('canon pr reads through REST alone', () => {
       expect(call).toContain(`sha=${tip}`)
       expect(call).toContain('merge_method=squash')
       expect(call).toContain('commit_title=feat(pr): add a merge verb (#7)')
+    })
+
+    describe('the board', () => {
+      const TASK = 'v1.0-merge-verb'
+
+      function seedBoard(): void {
+        const dir = join(repoRoot, '.canon', 'tasks')
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(
+          join(dir, `${TASK}.md`),
+          '# v1.0: A merge verb\n\nPull request: #7\n\n## Outcomes\n\n- [x] Outcome: it merges\n',
+        )
+      }
+
+      it('should name the finished task and its archive command when the pull was skipped', async () => {
+        stageReadyPull()
+        seedBoard()
+
+        const { record, exit } = await runMerge(['7'])
+
+        expect(record).toMatchObject({
+          reason: 'merged',
+          pull: { outcome: 'skipped', reason: 'off-trunk' },
+          board: {
+            state: 'ready',
+            tasks: [TASK],
+            next: expect.stringContaining(
+              'canon tasks archive --pull-request 7',
+            ),
+          },
+        })
+        expect(exit).toBe(0)
+      })
+
+      it('should find the main board when --root names a linked worktree', async () => {
+        stageReadyPull()
+        seedBoard()
+        const linked = join(tempDir, 'linked')
+        git('worktree', 'add', '-q', '-b', 'side', linked)
+
+        const { record } = await runMerge(['7'], linked)
+
+        expect(record).toMatchObject({
+          pull: { outcome: 'skipped', reason: 'linked-worktree' },
+          board: { state: 'ready', tasks: [TASK] },
+        })
+      })
+
+      it('should print the task and the command under the pull line', async () => {
+        stageReadyPull()
+        seedBoard()
+
+        const stderr = await runMergeHuman(['7'])
+
+        expect(stderr).toMatch(
+          /main worktree skipped: off-trunk[\s\S]*board ready: v1\.0-merge-verb[\s\S]*canon tasks archive --pull-request 7/,
+        )
+      })
+
+      it('should merge with no-board in a repository without one', async () => {
+        stageReadyPull()
+
+        const { record, exit } = await runMerge(['7'])
+
+        expect(record).toMatchObject({
+          reason: 'merged',
+          board: { state: 'no-board' },
+        })
+        expect(exit).toBe(0)
+      })
     })
 
     it('should call no merge under --dry-run and exit 0', async () => {

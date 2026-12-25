@@ -58,9 +58,9 @@ Every round leaves its trace on the pull request itself, so a session picking up
 
 ## Lift and merge
 
-On a close, the reviewer runs `canon pr lift`, which takes the pull request out of draft once every gate it reads passes. Nothing merges yet.
+On a close, the reviewer runs `canon pr lift`, which takes the pull request out of draft once every gate it reads passes. Nothing merges until you run `canon pr merge <number>` or name the pull request for the orchestrator to merge.
 
-You run `canon pr merge <number>`, or name the pull request for the orchestrator to merge. The `post-merge` hook then archives the task and its plan. Run `/git-worktree cleanup` to remove the worker's worktree.
+The `post-merge` hook then archives the task and its plan. When the hook could not run, as in a checkout on another branch, the merge names the task and prints the command that archives it. Run `/git-worktree cleanup` to remove the worker's worktree.
 
 ## What you do by hand
 

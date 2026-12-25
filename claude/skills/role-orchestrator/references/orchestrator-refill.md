@@ -18,7 +18,7 @@ The third trigger reaches a window the first two cannot. A session with three wo
 
 A merge trigger runs five things in order, whoever ran the merge, since the refill reads a tree only a pull makes current and the `post-merge` hook archives nothing until one lands.
 
-1. Confirm the pull landed, per step 1 below, and pull by hand on `skipped` or `refused`.
+1. Confirm the pull landed, per step 1 below, and pull by hand on `skipped` or `refused`. Read `board` beside `pull`, and run its `next` when it is set, per step 4 below.
 2. When the merge was a release pull request, run `orchestrator-release.md`'s after-merge checks and any upgrade it names, ahead of every step that writes a plan or prompt.
 3. Read what the hook archived under `.canon/tasks/archive/` and `.canon/plans/archive/`.
 4. Run the rest of the refill below.
@@ -37,7 +37,9 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - One that changes another task goes to that task's Findings, and one that overturns a groundwork lean to that folder marked answered
 4. Archive what closed.
    - A task whose outcomes are all `[x]`, or all `[x]` beside `Operator check:` lines, and whose pull request merged is archived by the `post-merge` hook through `canon tasks archive`, plans included
-   - Run `task-complete` to archive one the hook left in place
+   - The merge record's `board` names the task and its state. On `ready`, run its `next` once step 3 has placed the findings, unless a hand pull has archived the task since.
+   - On `blocked`, clear the `reason` and then run `next`. An `earlier-slice` clears only when the later pull request merges, though `next` still archives the plan of the slice that landed.
+   - Run `task-complete` to archive one the hook left in place when no record names it
    - A task whose outcomes are standing policy never closes, so hand it to a worker to encode the policy where it is enforced, then cut the outcomes with the reason and archive once that branch merges
    - Encoding it from this session would write a tracked file, which `## Boundaries` in the skill body forbids
    - An outcome marked `- [ ] Operator check: <outcome>` never blocks the archive, so leave it unticked
