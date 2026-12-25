@@ -32,7 +32,7 @@ Holds the config texts both device class readers are tested on, each read as `ca
 
 ### `canon/design/`
 
-Holds the accepted frames a build matches. `bun run design:sync` writes them from the board at the main worktree root through Frameboard's `references sync`, run from the `frameboard` on PATH, the same install that serves and checks the board.
+Holds the accepted frames landed before picks stayed on the board. A new pick is a locked board frame a plan cites by path, never copied here. `bun run design:sync` writes the folder from the board at the main worktree root through Frameboard's `references sync`, run from the `frameboard` on PATH, the same install that serves and checks the board.
 
 - `frames.json` maps each `<group>/<name>` to a board frame as `<project>/<page>/<frame>`. `canon indexes regen` writes `index.md` from the hand-written `<group>.md` beside each folder.
 - Each frame links `assets/<project>/`, holding every font and script it loads, so two projects' assets of one name land apart. oxfmt and oxlint skip it.
@@ -52,7 +52,7 @@ The one group nested a level, a folder per section to mirror `web/src/components
 
 The skills and docs around the module each own one slice.
 
-- `claude/skills/design-record/` owns the record's standard and the reference folder's, and the steps that land a pick in `canon/design/` and carry its values into the record
+- `claude/skills/design-record/` owns the record's standard and the reference folder's, and the steps that carry a pick's values into the record and keep the folder a project already has
 - `claude/skills/design-taste/` owns the layer model, the coherence locks, and grey-boxing, and `governance/rules/ui/craft.md` routes rendered-surface and `canon/DESIGN.md` edits to it
 - `assets/brand/mark.svg` is the one authored icon, and `src/design/favicon.ts` renders the favicon, the preview's icon, and the README `mark-color` pair from it
 - `examples/project/DESIGN.md` is an intent record for an invented project, with no committed capture, held by the record-examples gate stage

@@ -6,26 +6,26 @@ category: Workflow
 
 # Visual design workflow
 
-Canon runs a UI feature through one loop. A plan cites the design, a worker builds against it and captures what it painted, and two independent reviews check the result. A project with no graphical design tool runs all of it, since the design lives in prose and in tracked frames.
+Canon runs a UI feature through one loop. A plan cites the design, a worker builds against it and captures what it painted, and two independent reviews check the result. A project with no graphical design tool runs all of it, since the design lives in prose and in frames on a local board.
 
 Drafting that design is in [design authoring](design-authoring.md), and the skills by moment are in the [skill map](skill-map.md).
 
 ## Plan
 
-`canon:plan-change` reads `canon/DESIGN.md`, `canon/design/index.md`, and the group files it links before it places a UI change. It loads `canon:design-taste`, which decides the layer order a surface is designed in, the coherence locks that keep it consistent, and the defaults a model reaches for that the surface should reach past.
+`canon:plan-change` reads `canon/DESIGN.md` before it places a UI change, and `canon/design/index.md` where the project has one. It loads `canon:design-taste`, which decides the layer order a surface is designed in, the coherence locks that keep it consistent, and the model defaults to reach past.
 
 - The plan carries a `## Design references` section naming the accepted design for each surface it builds for the first time or redraws on purpose, or `None identified.` when there is none.
 - A frame is the target only for the build of its own pick. A later change to a built surface cites none and builds against `canon/DESIGN.md`.
-- Each entry says whether the change is `built against` the reference or leaves it `redrawn`, and a redrawn one ships its new frame in the same pull request through `canon:design-record`.
-- A design becomes a reference through `canon:design-record`, which lands an accepted pick in `canon/design/` and carries its values and settled interactions into `canon/DESIGN.md`.
+- An entry names the picked board frame by its path under `.canon/board/`. `canon:design-pick` locks it, and `canon:design-record` carries its values and interactions into `canon/DESIGN.md`.
+- An entry may name a `canon/design/` folder instead. It says whether the change is `built against` the folder or leaves it `redrawn`, and a redrawn one ships its new frame in the same pull request.
 
-Each group keeps a file beside its folder, such as `canon/design/home.md`, naming the code it governs. `canon indexes regen canon/design` writes the top-level index from those files, so branches landing in different existing groups share no line. Two branches adding new groups both insert one, so the second to merge reruns the regen.
+Each group in that folder keeps a file beside it, such as `canon/design/home.md`, naming the code it governs. `canon indexes regen canon/design` writes the top-level index from those files, so branches landing in different existing groups share no line. Two branches adding new groups both insert one, so the second to merge reruns the regen.
 
 ## Build
 
 The worker opens each cited reference, light and dark, before its first edit to that surface. It takes sizes, spacing, and colors from the frame HTML rather than the image, and reports a reference that does not resolve instead of building without it.
 
-When its change makes a cited reference untrue, the worker redraws the board frame where the diff decides the new content, such as a removed element, and leaves a new layout, color, or component to a sketch round. It redraws no uncited reference, naming each one its branch made untrue as out of date in the pull request announcement.
+The worker never edits a cited board frame. When its change makes a cited folder untrue, it redraws the frame behind it where the diff decides the new content, such as a removed element, and leaves a new layout, color, or component to a sketch round. It names each uncited one it made untrue as out of date in the pull request announcement.
 
 - The `craft` rule fires on the files the worker edits and loads `ui-craft` for behavior and `design-taste` for look.
 - The `ui-craft` capture reference has the worker capture the full page in every theme the surface ships, against a preview server and never a dev server.
