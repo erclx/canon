@@ -40,7 +40,7 @@ const POST_REFUSALS: Record<
   'scan-failed':
     'The text carries a phase label, a board identifier, a session link, or a banned character. Nothing was sent. Fix each hit in the file and run the verb again.',
   'pin-refused':
-    'GitHub refused the --commit pin, as it does once a rewrite drops the commit. Nothing was sent. Say so in the file and run the verb again without --commit.',
+    'GitHub refused a review pinned behind the head, most likely because a rewrite dropped the commit. Nothing was sent. When the reason above names another cause, fix that. Otherwise say so in the file and run the verb again without --commit.',
   'post-failed': 'GitHub did not take the text, so nothing was sent.',
 }
 
@@ -89,7 +89,8 @@ export function registerPost(pr: Command): void {
         '  scan-failed   the scan found a hit, with phaseLabels, boardReferences,',
         '                sessionLinks, and bannedCharacters',
         '  file-missing  --body-file names no readable file',
-        '  pin-refused   GitHub refused --commit, as after a rewrite dropped it',
+        '  pin-refused   GitHub refused a review whose --commit is not the head, most',
+        '                likely after a rewrite dropped it, with its reason in `detail`',
         '  post-failed   GitHub refused the write or never answered',
         '  no-pull       no pull request carries the number',
         '  bad-input     a malformed number, id, or commit, flags that do not',
@@ -141,6 +142,16 @@ type GhAnswer =
   | { readonly kind: 'answered'; readonly row: Record<string, unknown> }
   | Exclude<WriteOutcome, { kind: 'sent' }>
 
+/** The `errors` GitHub put in a refusal's body, which gh prints on stdout and leaves out of stderr. */
+function githubErrors(stdout: string): string {
+  try {
+    const { errors } = JSON.parse(stdout) as { errors?: unknown }
+    return errors === undefined ? '' : ` ${JSON.stringify(errors)}`
+  } catch {
+    return ''
+  }
+}
+
 /** One `gh api` call, its JSON fields sent on stdin so no shell or flag reads the text. */
 async function callGh(
   root: string,
@@ -173,7 +184,10 @@ async function callGh(
     }
     const status = Number(/\(HTTP (\d{3})\)/.exec(stderr)?.[1])
     const isClientError = status >= 400 && status < 500
-    if (isClientError) return { kind: 'refused', status, detail: stderr }
+    if (isClientError) {
+      const detail = `${stderr}${githubErrors(String(result.stdout ?? ''))}`
+      return { kind: 'refused', status, detail }
+    }
     // gh exits 4 when it holds no login, before it sends anything.
     if (result.exitCode === 4) return { kind: 'refused', detail: stderr }
     return { kind: 'unconfirmed', detail: stderr }

@@ -191,6 +191,20 @@ describe('canon pr post', () => {
     },
   )
 
+  it('should carry the errors GitHub gave in detail', async () => {
+    writeFileSync(join(dir, 'fail'), 'gh: Validation Failed (HTTP 422)')
+    writeFileSync(
+      join(dir, 'fail-body'),
+      '{"message":"Validation Failed","errors":["was submitted too quickly"]}',
+    )
+
+    const { record } = await runPost(['7', '--body-file', bodyFile])
+
+    expect(record.detail).toBe(
+      'gh: Validation Failed (HTTP 422) ["was submitted too quickly"]',
+    )
+  })
+
   it('should refuse a missing file as file-missing with the path it tried', async () => {
     const outcome = await runPost(['7', '--body-file', 'absent.md'])
 

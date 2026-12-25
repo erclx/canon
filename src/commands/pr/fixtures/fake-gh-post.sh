@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Fake gh for `canon pr post`. Keeps each write's call and stdin under FAKE_GH_DIR,
-# and fails a write with the stderr in `$FAKE_GH_DIR/fail` when that file is there.
+# and fails a write with the stderr in `$FAKE_GH_DIR/fail` when that file is there,
+# printing `$FAKE_GH_DIR/fail-body` on stdout first, as gh prints a refusal's JSON.
 dir="$FAKE_GH_DIR"
 case "$*" in
 *'-X '*)
   printf '%s\n' "$*" >>"$dir/writes"
   cat >"$dir/payload.json"
   if [ -f "$dir/fail" ]; then
+    [ -f "$dir/fail-body" ] && cat "$dir/fail-body"
     cat "$dir/fail" >&2
     exit 1
   fi
