@@ -7,6 +7,7 @@ import {
 import { advisoryOf, type BaseReading, type ChecksGate } from '@/pr/lift'
 import { readSection } from '@/pr/paths'
 import { UI_PASS_MARKER } from '@/pr/tick'
+import type { TaskSettlement } from '@/tasks/settle'
 
 /** Why the verb did not merge, in the order the refusals are read. */
 export type MergeRefusal =
@@ -93,6 +94,8 @@ export interface MergeApi {
   putMerge(request: MergeRequest): Promise<MergeOutcome>
   /** Runs only after a merge landed, so its outcome never decides the merge's. */
   pullMain(): Promise<MainPull>
+  /** Runs after the pull, whose hook archives, and answers `unread` rather than throwing. */
+  readBoard(): Promise<TaskSettlement>
 }
 
 export interface MergeOptions {
@@ -104,8 +107,7 @@ export interface MergeOptions {
 
 /** What happened to the local main worktree after a merge. */
 export type MergePullRecord =
-  | MainPull
-  | { readonly outcome: 'skipped'; readonly reason: 'no-pull' }
+  MainPull | { readonly outcome: 'skipped'; readonly reason: 'no-pull' }
 
 export interface MergeRecord {
   readonly reason: 'merged' | 'dry-run' | MergeRefusal
@@ -127,6 +129,8 @@ export interface MergeRecord {
   readonly pending?: readonly PendingMeasurement[]
   /** The fast-forward of the main worktree, present only on a merge. */
   readonly pull?: MergePullRecord
+  /** The task this pull request leaves on the board, present only on a merge. */
+  readonly board?: TaskSettlement
   /** The GitHub call that failed and what it answered, present only on a refusal a call made. */
   readonly failure?: MergeFailure
 }
@@ -357,6 +361,7 @@ export async function merge(
       sha: outcome.sha,
       ...advisoryOf(checks),
       pull,
+      board: await api.readBoard(),
     }
   }
   return refused(

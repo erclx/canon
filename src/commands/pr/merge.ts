@@ -2,7 +2,7 @@ import type { Command } from 'commander'
 import { resolve } from 'node:path'
 import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
-import { fastForwardMain } from '@/git/worktree'
+import { fastForwardMain, mainWorktreeRoot } from '@/git/worktree'
 import { readBaseReading } from '@/pr/lift'
 import {
   type GhAnswer,
@@ -13,6 +13,7 @@ import {
   type MergeRefusal,
   type MergeRequest,
 } from '@/pr/merge'
+import { settleTask, type TaskSettlement } from '@/tasks/settle'
 import { intro, logInfo, logStep, outro } from '@/cli/ui'
 import {
   GH_TIMEOUT_MS,
@@ -98,6 +99,18 @@ export function registerMerge(pr: Command): void {
         '  refused: dirty-tree, diverged, pull-failed, with the checkout left as',
         '           it was, so pull by hand once the cause is cleared. A ref-lock',
         '           error is retried first, so pull-failed means it held throughout',
+        '',
+        'The hook archives the finished task, so a pull that did not run leaves it',
+        'on the board. After the pull the record carries `board`, read from the',
+        'main worktree with nothing moved, as `{ state, tasks, next }`. No board',
+        "outcome changes the merge's reason or exit code. The states:",
+        '  archived: the task sits in the archive, so nothing is owed',
+        '  ready:    nothing blocks the task, and `next` archives it',
+        "  blocked:  with the archive's own `reason` and `message`, such as",
+        '            open-outcomes, or ambiguous when `tasks` holds several. Clear',
+        '            the reason, then run `next`',
+        '  no-task, no-board: nothing names this pull request, or no board exists',
+        '  unread:   the read failed, with why as `message`',
         '',
         "The checks gate by the ones the base branch's rules require, the way",
         '`canon pr lift` reads them. A failing check outside that set is named',
@@ -354,7 +367,23 @@ function mergeApi(root: string, number: string): MergeApi {
           ),
     putMerge: (request) => putSquashMerge(root, number, request),
     pullMain: () => fastForwardMain(root),
+    // The board lives at the main root, which --root names a linked worktree of.
+    readBoard: async () =>
+      settleTask(await mainWorktreeRoot(root), Number(number)),
   }
+}
+
+/** The lines the board prints under the pull, the command last so it copies whole. */
+function boardLines(board: TaskSettlement): string[] {
+  const named =
+    'tasks' in board
+      ? `board ${board.state}: ${board.tasks.join(', ')}`
+      : `board ${board.state}`
+  return [
+    named,
+    ...('message' in board ? [board.message] : []),
+    ...('next' in board ? [board.next] : []),
+  ]
 }
 
 async function runMerge(
@@ -413,6 +442,9 @@ async function runMerge(
   }
   if (record.pull !== undefined) {
     logInfo(`main worktree ${record.pull.outcome}: ${record.pull.reason}`)
+  }
+  if (record.board !== undefined) {
+    for (const line of boardLines(record.board)) logInfo(line)
   }
   outro()
 
