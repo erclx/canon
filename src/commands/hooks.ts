@@ -1,6 +1,8 @@
 import type { Command } from 'commander'
 import { existsSync, readFileSync } from 'node:fs'
+import { boardValidate } from '@/hooks/board-validate'
 import {
+  block,
   type Check,
   type CheckAnswer,
   PASS,
@@ -31,6 +33,13 @@ import {
   runPostMerge,
   STEP_VERBS,
 } from '@/hooks/post-merge'
+import { pullRequestOpened } from '@/hooks/pull-request-opened'
+import { recordsIndex } from '@/hooks/records-index'
+import { recordsPush } from '@/hooks/records-push'
+import { reviewPostScan } from '@/hooks/review-post-scan'
+import { scratchGuard } from '@/hooks/scratch-guard'
+import { searchReminder } from '@/hooks/search-reminder'
+import { standardsAudit } from '@/hooks/standards-audit'
 import { mainWorktreeRoot } from '@/git/worktree'
 
 interface PostMergeOptions {
@@ -106,9 +115,7 @@ async function judgePlanPayload(payload: unknown): Promise<PlanGuardVerdict> {
 
 const planGuard: Check = async ({ payload }) => {
   const verdict = await judgePlanPayload(payload)
-  return verdict.code === 2
-    ? { kind: 'block', reason: verdict.message ?? '' }
-    : PASS
+  return verdict.code === 2 ? block(verdict.message ?? '') : PASS
 }
 
 const uncheckedReply = (why: string): CheckAnswer => ({
@@ -126,7 +133,7 @@ const replyCheck: Check = async ({ payload }) => {
   }
 
   const check = await checkStopPayload(stop, await mainWorktreeRoot(stop.cwd))
-  if (!check.ok) return { kind: 'block', reason: check.message ?? '' }
+  if (!check.ok) return block(check.message ?? '')
   if (check.unchecked === undefined) return PASS
   return uncheckedReply(
     `The ${check.unchecked.join(', ')} check could not run. ${check.message ?? ''}`,
@@ -135,8 +142,16 @@ const replyCheck: Check = async ({ payload }) => {
 
 /** Keyed by the project script each one replaces, which a decline names. */
 const CHECKS: Readonly<Record<string, Check>> = {
+  'board-validate': boardValidate,
   'plan-guard': planGuard,
+  'pr-create-log': pullRequestOpened,
+  'records-index': recordsIndex,
+  'records-push': recordsPush,
   'reply-check': replyCheck,
+  'review-post-scan': reviewPostScan,
+  'scratch-guard': scratchGuard,
+  'search-reminder': searchReminder,
+  'standards-audit': standardsAudit,
 }
 
 function writeRecord(json: boolean | undefined, record: object): void {

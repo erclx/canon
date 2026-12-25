@@ -1,4 +1,7 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { execa } from 'execa'
+import { sessionKey } from '@/hooks/plan-guard'
 import { readStamp, stampedDispositions } from '@/sync/stamp'
 
 /** An object read out of a hook payload, its values unread until a check asks for one. */
@@ -19,6 +22,19 @@ export type CheckAnswer =
   | { readonly kind: 'logged'; readonly line: string }
 
 export const PASS: CheckAnswer = { kind: 'pass' }
+
+export const note = (
+  event: 'PreToolUse' | 'PostToolUse',
+  text: string,
+): CheckAnswer => ({ event, kind: 'note', text })
+
+export const block = (reason: string): CheckAnswer => ({
+  kind: 'block',
+  reason,
+})
+
+/** The tools that write one file named by `file_path`. */
+export const EDIT_TOOLS: readonly string[] = ['Write', 'Edit', 'MultiEdit']
 
 export interface CanonRun {
   readonly exitCode: number
@@ -94,6 +110,27 @@ export const runCanonOnPath: RunCanon = async (args, cwd) => {
     output: result.all ?? '',
     stdout: result.stdout ?? '',
   }
+}
+
+/**
+ * Whether this is a check's first firing in a session, marked in the file the project script marks, so
+ * the two forms share one count. A marker that cannot be written lets the note repeat.
+ */
+export function isFirstInSession(
+  project: string,
+  name: string,
+  session: string,
+): boolean {
+  const folder = join(project, '.canon/tmp/hooks', name)
+  const marker = join(folder, sessionKey(session))
+  if (existsSync(marker)) return false
+  try {
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(marker, '')
+  } catch {
+    return true
+  }
+  return true
 }
 
 const isDeclined = (project: string, name: string): boolean =>

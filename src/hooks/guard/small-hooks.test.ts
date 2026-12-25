@@ -13,6 +13,7 @@ import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   BASH_DIAGNOSTIC,
+  FORMS,
   INERT_PAYLOAD,
   payloadFor,
   REFUSAL_TIMEOUT_MS,
@@ -81,10 +82,41 @@ for (const tree of TREES) {
   })
 }
 
+// The scripts and the command carry each decision twice until the scripts retire, so one payload has
+// to give one exit and one message through both.
+describe('canon hooks check against the seeded scripts', () => {
+  const seeds = join(ROOT, 'tooling/claude/seeds/.claude/hooks')
+
+  it.concurrent.each(readdirSync(seeds))(
+    'should answer as %s does',
+    async (name) => {
+      const acting = ctx.acting[name]
+      expect(acting, `no acting case defined for ${name}`).toBeDefined()
+      const answer = (dir: string, nonce: string) =>
+        run(
+          join(dir, name),
+          acting.payload(nonce),
+          acting.path,
+          undefined,
+          acting.env,
+        )
+
+      const [script, command] = await Promise.all([
+        answer(seeds, `agree-script-${name}`),
+        answer('canon hooks check', `agree-command-${name}`),
+      ])
+
+      expect(command).toEqual(script)
+      expect(command.code).toBe(acting.code ?? 0)
+      expect(command[acting.stream ?? 'stdout']).toContain(acting.expect)
+    },
+  )
+})
+
 // The board hook validates the ordering file alone, so an edit to a sibling
 // record exits before the verb, which the finding stub would otherwise report.
 describe('board-validate.sh scope', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     for (const name of ['backlog.md', 'index.md']) {
       it(`should stay silent on an edit to ${name} in ${tree.label}`, async () => {
         const result = await run(
@@ -108,7 +140,7 @@ describe('board-validate.sh scope', () => {
 // A refusal carries `ok:false`, and a hook that reads it with `// empty` reports
 // the board as unvalidated instead of refused.
 describe('board-validate.sh refusal', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     it(`should report a refused validation on ${tree.label}`, async () => {
       const result = await run(
         join(tree.dir, 'board-validate.sh'),
@@ -321,7 +353,7 @@ const writeOf = (relative: string): string =>
 // Each folder under each root must name its own index. A merged hook that
 // resolved one folder's spelling for every write would pass a single acting case.
 describe('records-index.sh folders and roots', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'records-index.sh')
 
     for (const folder of ['tasks']) {
@@ -358,7 +390,7 @@ describe('records-index.sh exclusions', () => {
     ['memory', 'sample.md'],
   ]
 
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'records-index.sh')
 
     for (const [folder, rest] of excluded) {
@@ -381,7 +413,7 @@ describe('records-index.sh exclusions', () => {
 // on a key it had to invent. The acting case above proves it still fires, which
 // is what makes each silence below mean something.
 describe('search-reminder.sh firing conditions', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'search-reminder.sh')
     const search = (session?: string) =>
       payloadFor({
@@ -429,7 +461,7 @@ describe('search-reminder.sh firing conditions', () => {
 })
 
 describe('pr-create-log.sh writes no file', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'pr-create-log.sh')
 
     it.concurrent(`should remind on ${tree.label} and leave no log behind`, async ({
@@ -463,7 +495,7 @@ describe('pr-create-log.sh writes no file', () => {
 // to match. Its output says which path ran, which separates an opening from a
 // rewrite of one that already existed.
 describe('pr-create-log.sh REST create', () => {
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'pr-create-log.sh')
     const payload = (nonce: string, opened: boolean): string =>
       payloadFor({
@@ -509,7 +541,7 @@ describe('pr-create-log.sh label line', () => {
       tool_response: { stdout: 'https://github.com/example/repo/pull/12\n' },
     })
 
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const treeHook = join(tree.dir, 'pr-create-log.sh')
 
     it.concurrent(`should name the apply verb on ${tree.label} after gh pr create`, async ({
@@ -644,7 +676,7 @@ describe('records-push.sh roots and silence', () => {
   const callLog = (label: string): string =>
     join(ctx.fixture, `records-push-${label.replace(/\W/g, '_')}.log`)
 
-  for (const tree of TREES) {
+  for (const tree of FORMS) {
     const hook = join(tree.dir, 'records-push.sh')
     const runner = tree.label === '.claude/hooks' ? 'bun' : 'canon'
 
