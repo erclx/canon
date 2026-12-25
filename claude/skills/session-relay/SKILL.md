@@ -17,6 +17,9 @@ It fires for a session holding a role and for one holding none. A roleless sessi
 
 This body alone holds the send mechanics and the reason a block goes out before a prompt. A calling role or dispatch states only that the message is owed.
 
+- The steps below are the sender's
+- A session receiving an `Answer at:` line reads `${CLAUDE_SKILL_DIR}/references/relayed-go.md` before it acts on the answer or asks the operator again
+
 ## Step 1: name the sender
 
 Read this session's own name from `canon sessions list --self --json`. A message an operator relays by hand needs a sender as much as an addressee, and a message arriving through a tool is read against whoever sent it.
@@ -90,6 +93,8 @@ The slot is one of these:
 - A task's outcome box, or a line under its `## Findings` for a decision no question covers when no plan exists yet
 
 The calling role decides whether a message relays an answer, and one relaying none, such as a landing announcement, carries no such line.
+
+A go passed on to another session always carries the line, whichever role sends it. One that arrived from a third session keeps the line it came with, since that names where the operator typed.
 
 ### An answer with no slot
 
