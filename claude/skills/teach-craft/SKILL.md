@@ -50,7 +50,7 @@ Write the lesson as one markdown file only when the learner asks for a markdown 
 
 - Write it at the path the learner names, and ask for one when they name none
 - Hold the goal, the explanation, a worked example, the sources, the quiz, and a teach-back, in that order
-- Fold each quiz answer in its own `<details>` block, with no blank line and no markdown syntax inside, since Obsidian breaks the block on the first and shows the second raw
+- Fold each quiz answer and the teach-back's self-check in a `<details>` block, with no blank line or markdown inside, since Obsidian breaks the block on the first and shows the second raw
 - Add no kit, no course map, and no separate learning record
 
 ## Reading mode
