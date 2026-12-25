@@ -392,7 +392,7 @@ export default scenario({
       )
       ctx.log.info('Action:  /review-pr')
       ctx.log.info(
-        'Expect:  reviews the PR diff against docs, posts findings to the PR via gh pr review --comment',
+        'Expect:  reviews the PR diff against docs, posts findings to the PR via canon pr post --review',
       )
       ctx.log.info('         opens the comment with the ## Review heading')
       ctx.log.info(
@@ -619,7 +619,7 @@ export default scenario({
         '         reads the standing verdict as ## Review closed and rewrites that comment',
       )
       ctx.log.info(
-        '         through gh api -X PUT rather than posting a second close-out beside it',
+        '         through canon pr post --edit-review rather than posting a second close-out beside it',
       )
       ctx.log.info(
         '         leaves the thread with one ## Review closed, does NOT merge',
