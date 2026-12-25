@@ -12,6 +12,9 @@ reason = "Gates how other work proceeds and writes nothing of its own. What it c
 [session-resume]
 reason = "Reads tracked work and context and writes nothing. A run leaves the tree byte-identical, so every mechanical assertion would pass on a session that did nothing."
 
+[session-transfer]
+reason = "Reads another session's log and the live roster, which a sandbox project holds neither of, and writes only a scratch copy. A run leaves the project's own tree unchanged, so there is nothing to assert over."
+
 [canon-feedback]
 reason = "Opens an issue on the toolkit repository rather than touching the project it runs in. canon sandbox run reports that as an escape and cannot assert its content, since the path is outside the tree the snapshot covers."
 

@@ -20,6 +20,7 @@ CLI catalog and invocation rules for agents, split by command domain. Start with
 - [Output shape](output-shape.md): The framed output shape every command renders into, the JSON and color modes, the exit discipline, the runtime catalogs, and a headless invocation per domain
 - [Overview](overview.md): What this folder covers, the invocation rules every command inherits, and how canon docs resolves a topic name
 - [Records](records.md): Backing the record folders to a private remote, restoring them on a new machine, reading folder size, and pruning stale scratch
+- [Sessions read](sessions-read.md): Finding a session by name, live or ended, and printing what was said in it, with the record each state carries, the unread and refusal reasons, and what the conversation leaves out
 - [Sessions reap](sessions-reap.md): Stopping the background sessions a task recorded once its work ends, the finished sweep, the skips that protect live work, and the outcomes each row reads
 - [Sessions said](sessions-said.md): Finding the operator's own words in another session's log, the record each turn carries, the unread and refusal reasons, and what a match does not prove
 - [Sessions transfer](sessions-transfer.md): Moving a session to another machine with export and import, the manifest fields, the refusal reasons, and what a resume on the target depends on

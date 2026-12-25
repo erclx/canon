@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { checkClaim, type ClaimReport } from '@/sessions/claim'
@@ -13,6 +13,7 @@ import {
   selfOf,
 } from '@/sessions/resolve'
 import { contextTokens } from '@/sessions/context'
+import { nearestExisting } from '@/sessions/find'
 import {
   launchCwd,
   type OperatorTurn,
@@ -51,6 +52,7 @@ import {
 } from '@/cli/ui'
 import { listWorktrees, mainWorktreeRoot } from '@/git/worktree'
 import { gitTrunkReader } from '@/tasks/trunk'
+import { registerRead } from '@/commands/sessions/read'
 import { openPullOf } from '@/commands/pr/list'
 import { gh, readPages, waitSleep } from '@/commands/pr/pull'
 import { listPrompts } from '@/dispatch/prompts'
@@ -360,6 +362,8 @@ export function register(program: Command): void {
     .action(async (id: string, words: string, opts: SaidCommandOptions) => {
       process.exitCode = await runSaid(id, words, opts)
     })
+
+  registerRead(sessions)
 
   sessions
     .command('export')
@@ -788,16 +792,6 @@ const UNREAD_MESSAGES: Record<SaidUnread, string> = {
     'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again.',
   window:
     'The log is longer than the part this reads, and the words are not in that part.',
-}
-
-/**
- * A log outlives the worktree its session ran in, and git answers nothing for a
- * directory that is gone, so the nearest one still standing speaks for it.
- */
-function nearestExisting(path: string): string {
-  let at = resolve(path)
-  while (!existsSync(at) && dirname(at) !== at) at = dirname(at)
-  return at
 }
 
 type SaidPlace =

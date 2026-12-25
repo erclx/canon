@@ -77,6 +77,20 @@ describe('readRegistry', () => {
     expect(registry.kind === 'read' && registry.records).toHaveLength(1)
   })
 
+  it('should name each dropped record by its pid and any session it states', () => {
+    writeFileSync(join(DIR, '999.json'), '{ not json')
+    seed(100, { cwd: '' })
+
+    const registry = readRegistry(DIR)
+
+    expect(registry.kind === 'read' && registry.dropped).toEqual(
+      expect.arrayContaining([
+        { pid: 999, sessionId: null },
+        { pid: 100, sessionId: 'id-100' },
+      ]),
+    )
+  })
+
   it('should drop a record carrying no working directory', () => {
     seed(100, { cwd: '' })
 

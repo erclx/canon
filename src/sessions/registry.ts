@@ -85,6 +85,13 @@ function isUsable(value: Partial<SessionRecord>): value is SessionRecord {
   )
 }
 
+/** A record no row is built from, named by the pid the client files it under. */
+export interface DroppedRecord {
+  readonly pid: number
+  /** Null where the record does not say whose it is. */
+  readonly sessionId: string | null
+}
+
 /**
  * An absent folder and an empty one are separate answers. The first means no
  * client ever wrote a record here, so a roster of none would report no sessions
@@ -96,12 +103,13 @@ export type Registry =
       readonly kind: 'read'
       readonly dir: string
       readonly records: SessionRecord[]
+      readonly dropped: readonly DroppedRecord[]
     }
 
 /**
  * Reads every session record in the folder, newest first. A file that does not
- * parse or lacks the fields a row is built from is dropped rather than reported,
- * since the unpruned folder holds thousands of stale shapes that would bury live sessions.
+ * parse or lacks the fields a row is built from is set aside in `dropped`, since
+ * the unpruned folder holds many stale shapes that would bury live sessions.
  */
 export function readRegistry(dir: string = registryDir()): Registry {
   let names: string[]
@@ -112,23 +120,34 @@ export function readRegistry(dir: string = registryDir()): Registry {
   }
 
   const records: SessionRecord[] = []
+  const dropped: DroppedRecord[] = []
 
   for (const name of names) {
     if (!name.endsWith('.json')) continue
 
+    let record: Partial<SessionRecord> = {}
     try {
       const parsed: unknown = JSON.parse(readFileSync(join(dir, name), 'utf8'))
-      if (typeof parsed !== 'object' || parsed === null) continue
-      const record = parsed as Partial<SessionRecord>
-      if (isUsable(record)) records.push(record)
+      if (typeof parsed === 'object' && parsed !== null) record = parsed
     } catch {
       // Unreadable or malformed. See the note above.
     }
+
+    if (isUsable(record)) {
+      records.push(record)
+      continue
+    }
+    const { sessionId } = record
+    dropped.push({
+      pid: Number.parseInt(name, 10),
+      sessionId: typeof sessionId === 'string' ? sessionId : null,
+    })
   }
 
   return {
     kind: 'read',
     dir,
     records: records.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)),
+    dropped,
   }
 }

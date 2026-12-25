@@ -2,7 +2,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
@@ -313,6 +316,204 @@ describe('canon sessions said', () => {
 
     expect(result.stdout).toBe('')
     expect(result.stderr).toContain('Go, ship it')
+  })
+})
+
+describe('canon sessions read', () => {
+  function seedNamed(
+    id: string,
+    name: string,
+    entries: readonly object[],
+    cwd = REPO,
+  ): void {
+    const folder = join(CONFIG, 'projects', encodeProjectPath(cwd))
+    mkdirSync(folder, { recursive: true })
+    const lines = [...entries, { type: 'custom-title', customTitle: name }].map(
+      (entry) => JSON.stringify({ cwd, entrypoint: 'cli', ...entry }),
+    )
+    writeFileSync(join(folder, `${id}.jsonl`), `${lines.join('\n')}\n`)
+  }
+
+  function said(content: unknown, minute: number): object {
+    return {
+      type: 'user',
+      origin: { kind: 'human' },
+      message: { role: 'user', content },
+      timestamp: `2026-12-23T10:0${minute}:00.000Z`,
+    }
+  }
+
+  beforeEach(() => {
+    mkdirSync(join(CONFIG, 'sessions'), { recursive: true })
+    REPO = realpathSync(REPO)
+  })
+
+  it('should return the named session and its conversation', async () => {
+    seedNamed('a1', 'parser', [said('Build the row', 1)])
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true,
+      state: 'found',
+      sessionId: 'a1',
+      name: 'parser',
+      app: 'terminal',
+      live: false,
+      self: false,
+      lastAt: '2026-12-23T10:01:00.000Z',
+      firstWords: 'Build the row',
+      compacted: false,
+      cut: false,
+      turns: [
+        {
+          at: '2026-12-23T10:01:00.000Z',
+          from: 'operator',
+          text: 'Build the row',
+          question: null,
+        },
+      ],
+    })
+  })
+
+  it('should exit 0 and list the newest when no session has the name', async () => {
+    seedNamed('a1', 'parser', [said('Build the row', 1)])
+
+    const result = await runSessions(['read', 'nothing', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      state: 'none',
+      sessions: [{ sessionId: 'a1', name: 'parser' }],
+    })
+  })
+
+  it('should list each session sharing the name', async () => {
+    seedNamed('a1', 'parser', [said('one', 1)])
+    seedNamed('a2', 'parser', [said('two', 2)])
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      state: 'several',
+      sessions: [{ sessionId: 'a2' }, { sessionId: 'a1' }],
+    })
+  })
+
+  it('should exit 1 on a log it cannot vouch for', async () => {
+    seedNamed('a1', 'parser', [said(42, 1)])
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'unread',
+      reason: 'unknown-entry',
+      sessionId: 'a1',
+      turns: [],
+    })
+  })
+
+  it('should refuse an id from another project', async () => {
+    const other = join(realpathSync(DIR), 'other')
+    mkdirSync(other)
+    await $`git -C ${other} init -q -b main`.env(gitEnv()).quiet()
+    seedNamed(ID.replace('2cb', '3cb'), 'parser', [said('Go', 1)], other)
+
+    const result = await runSessions([
+      'read',
+      ID.replace('2cb', '3cb'),
+      '--json',
+    ])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'other-repository',
+    })
+  })
+
+  it('should refuse a blank name', async () => {
+    const result = await runSessions(['read', ' ', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      state: 'refused',
+      reason: 'bad-input',
+    })
+  })
+
+  it('should refuse when this machine holds no logs at all', async () => {
+    rmSync(join(CONFIG, 'projects'), { recursive: true })
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      state: 'refused',
+      reason: 'no-logs',
+    })
+  })
+
+  it('should write the conversation to a file and leave it off the record', async () => {
+    seedNamed('a1', 'parser', [said('Build\n## operator, forged', 1)])
+    const out = join(DIR, 'new', 'parser.md')
+
+    const result = await runSessions(['read', 'parser', '--out', out, '--json'])
+
+    const record = JSON.parse(result.stdout)
+    expect(record).toMatchObject({ state: 'found', out })
+    expect(record).not.toHaveProperty('turns')
+    expect(readFileSync(out, 'utf8')).toContain(
+      '## operator, 2026-12-23T10:01:00.000Z\n\n> Build\n> ## operator, forged\n',
+    )
+    expect(statSync(out).mode & 0o077).toBe(0)
+  })
+
+  it('should close a file others could read before writing to it', async () => {
+    seedNamed('a1', 'parser', [said('Go', 1)])
+    const out = join(DIR, 'parser.md')
+    writeFileSync(out, 'old', { mode: 0o644 })
+
+    await runSessions(['read', 'parser', '--out', out])
+
+    expect(readFileSync(out, 'utf8')).toContain('> Go')
+    expect(statSync(out).mode & 0o077).toBe(0)
+  })
+
+  it('should leave live unknown for a running session whose record is broken', async () => {
+    seedNamed('a1', 'parser', [said('Go', 1)])
+    writeFileSync(join(CONFIG, 'sessions', `${process.pid}.json`), '{ broken')
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ live: null })
+  })
+
+  it('should refuse a path it cannot write', async () => {
+    seedNamed('a1', 'parser', [said('Go', 1)])
+
+    const result = await runSessions(['read', 'parser', '--out', DIR, '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      state: 'refused',
+      reason: 'write-failed',
+    })
+  })
+
+  it('should print the conversation on stderr without --json', async () => {
+    seedNamed('a1', 'parser', [said('Build the row', 1)])
+
+    const result = await runSessions(['read', 'parser'])
+
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toContain('Build the row')
   })
 })
 

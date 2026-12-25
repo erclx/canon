@@ -88,11 +88,11 @@ interface Prompt {
   readonly timestamp: unknown
 }
 
-function isRecord(value: unknown): value is Entry {
+export function isRecord(value: unknown): value is Entry {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function stringOf(value: unknown): string | null {
+export function stringOf(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
@@ -116,7 +116,7 @@ function isImageOnly(content: unknown): boolean {
   )
 }
 
-function isToolResult(content: unknown): boolean {
+export function isToolResult(content: unknown): boolean {
   return (
     Array.isArray(content) &&
     content.some(
@@ -126,7 +126,7 @@ function isToolResult(content: unknown): boolean {
 }
 
 /** The desktop app marks what a person types there `sdk`, as a script's is. */
-function isFromProgram(entry: Entry): boolean {
+export function isFromProgram(entry: Entry): boolean {
   return entry.promptSource === 'sdk' && entry.entrypoint !== 'claude-desktop'
 }
 

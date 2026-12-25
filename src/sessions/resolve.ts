@@ -8,7 +8,11 @@ import {
   type LivenessProbes,
   SYSTEM_PROBES,
 } from '@/sessions/live'
-import { readRegistry, type SessionRecord } from '@/sessions/registry'
+import {
+  type DroppedRecord,
+  readRegistry,
+  type SessionRecord,
+} from '@/sessions/registry'
 
 /** Why a row carries no branch, stated rather than left as an absent key. */
 export type Unresolved =
@@ -99,6 +103,11 @@ export type SessionReport =
        * a caller reads its absence as none set aside.
        */
       readonly foreignPreBoot?: readonly ForeignRecord[]
+      /**
+       * Records too broken to make a row whose process still answers. Optional
+       * as `foreign` is, and a caller reads its absence as none.
+       */
+      readonly unplaced?: readonly DroppedRecord[]
       readonly sessions: readonly ResolvedSession[]
     }
 
@@ -315,6 +324,9 @@ export async function resolveSessions(
     foreignDead: foreign.length,
     foreign,
     foreignPreBoot,
+    unplaced: registry.dropped.filter(
+      ({ pid }) => pid > 0 && probes.responds(pid),
+    ),
     sessions,
   }
 }
