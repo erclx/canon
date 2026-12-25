@@ -109,7 +109,7 @@ Hooks live in `.husky/` and seeded context docs in `canon/context/`. That locati
 
 ## Hooks
 
-- `pre-commit` runs `bunx lint-staged`.
+- `pre-commit` runs `canon hooks pre-commit`, then `bunx lint-staged`. The first refuses a rule or skill the commit takes past a counted limit, and says so when no current `canon` can check.
 - `commit-msg` runs `bunx commitlint --edit "$1"`.
 - `pre-push` runs `bun run check:changed`.
 - `post-rewrite` delegates to `post-merge` on `rebase`, so a `pull.rebase=true` machine still gets the check.

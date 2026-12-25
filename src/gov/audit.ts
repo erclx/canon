@@ -114,6 +114,19 @@ const CANON_CORPUS: readonly string[] = [
  */
 const TARGET_CORPUS: readonly string[] = [TARGET_RULES]
 
+/**
+ * The rule folders a tree authors. One holding `governance/rules/` is a canon
+ * checkout, and any other is a target.
+ */
+export function ruleCorpus(root: string): {
+  readonly scope: 'canon' | 'target'
+  readonly corpus: readonly string[]
+} {
+  return existsSync(resolve(root, SHIPPED_RULES))
+    ? { scope: 'canon', corpus: CANON_CORPUS }
+    : { scope: 'target', corpus: TARGET_CORPUS }
+}
+
 export interface ShapeFinding {
   readonly limit: RuleLimit
   readonly count: number
@@ -451,8 +464,7 @@ export async function readRuleAudit(
   const touched = new Set(
     (options.touched ?? []).map((path) => normalize(path)),
   )
-  const scope = existsSync(resolve(root, SHIPPED_RULES)) ? 'canon' : 'target'
-  const corpus = scope === 'canon' ? CANON_CORPUS : TARGET_CORPUS
+  const { scope, corpus } = ruleCorpus(root)
 
   let files: string[]
   if (paths.length > 0) {

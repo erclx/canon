@@ -1,1 +1,11 @@
+# The probe reads the usage line, since an older binary answers an unknown command's
+# `--help` with its root help and exits zero.
+if ! command -v canon >/dev/null 2>&1; then
+  echo 'canon is not on PATH, so no staged rule or skill was checked.' >&2
+elif canon hooks pre-commit --help 2>/dev/null | grep -q '^Usage: canon hooks pre-commit'; then
+  canon hooks pre-commit
+else
+  echo 'canon is too old for the pre-commit check, so no staged rule or skill was checked. Run `canon upgrade`.' >&2
+fi
+
 bunx lint-staged

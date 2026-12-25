@@ -8,6 +8,7 @@ import {
   writtenPaths,
 } from '@/hooks/reply-check'
 import { judgePlanWrite, readTranscriptLines } from '@/hooks/plan-guard'
+import { checkStaged } from '@/hooks/pre-commit'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
 import { resolveSessions } from '@/sessions/resolve'
 import {
@@ -20,6 +21,10 @@ import { mainWorktreeRoot } from '@/git/worktree'
 
 interface PostMergeOptions {
   readonly root?: string
+}
+
+interface PreCommitOptions {
+  readonly json?: boolean
 }
 
 interface ReplyLinksOptions {
@@ -107,6 +112,52 @@ export function register(program: Command): void {
         write: (text) => process.stderr.write(text),
       })
       process.exitCode = 0
+    })
+
+  hooks
+    .command('pre-commit')
+    .description(
+      'Refuse a commit that takes a staged rule or skill past a counted limit',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Write the result as a record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads the staged copy of each project rule and SKILL.md, whoever wrote',
+        'it, and compares it with the HEAD copy:',
+        '  rule   the shape limits canon gov audit counts',
+        '  skill  a name matching its folder, and a description inside its limit',
+        '',
+        'A file already past a limit passes unless the commit adds a finding or',
+        'raises a count. Rules under .claude/rules/canon/ are synced and never',
+        'judged. A merge, rebase, cherry-pick, or revert in progress is skipped.',
+        '',
+        'The findings go to stderr, and a commit staging no rule or skill prints',
+        'nothing. --json adds a record of "ok" and "refused", each entry holding',
+        '"file", the owning "skill", and "findings", with "skipped" naming the',
+        'operation on a skip. A failed read carries "reason" and no "ok".',
+        '',
+        'Exit codes:',
+        '  0  nothing staged got worse, or the check was skipped',
+        '  1  git could not read the staged files, so nothing was checked',
+        '  2  the commit is refused',
+        '',
+        'Examples:',
+        '  canon hooks pre-commit',
+        '  canon hooks pre-commit --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: PreCommitOptions) => {
+      const check = await checkStaged(process.cwd())
+      writeRecord(opts.json, check)
+      if (check.message !== undefined) {
+        process.stderr.write(`${check.message}\n`)
+      }
+      if ('reason' in check) process.exitCode = 1
+      else process.exitCode = check.ok ? 0 : 2
     })
 
   hooks
