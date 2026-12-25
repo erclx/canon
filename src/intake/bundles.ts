@@ -147,10 +147,8 @@ function resolveItems(
 }
 
 /**
- * Reads each `Bundle` row of an overview against the cluster files it names. A path
- * counts as shared only when it is a file, never a folder, and every named item
- * cites it on one of its fields, in a code span, a link, or bare prose. A row the
- * operator agreed to on a stated date needs no shared file, and its items still resolve.
+ * Reads each `Bundle` row against the cluster files it names. Unless the operator agreed
+ * to it on a stated date, every named item must cite one path that is a file, never a folder.
  */
 export function checkBundles(
   overview: string,
