@@ -96,7 +96,7 @@ A few cases bend those steps.
 - When the copy cannot host a mock and the drive draws no board, lift the frames into standalone HTML in the config's `proposals` folder
 - Copy a mock's source into `evidence/mocks/` wherever it was drawn, since the board can change after the close and the check reads `evidence/` alone
 - Write `Drawn: skipped, <reason>` only for a change with nothing visible, such as an exit code or a file format
-- Never write a mock into a tracked path, `canon/design/`, or a page holding the accepted design. An accepted design reaches those through `design-pick` or `design-record` once its fix ships.
+- Never write a mock into a tracked path or a page holding the accepted design. An accepted design reaches those through `design-pick` or `design-record` once its fix ships.
 
 Decide a finding about cross-section behavior on the served copy, per `drive-board.md`.
 

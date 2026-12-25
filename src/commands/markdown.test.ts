@@ -183,33 +183,6 @@ describe('markdown audit', () => {
     ])
   })
 
-  it('should point a long cell on a table-shaped design index at the group files', async () => {
-    write(
-      'canon/design/index.md',
-      `# Design references\n\nThe lead.\n\n| Group | States |\n| - | - |\n| \`home\` | ${'s'.repeat(130)} |\n`,
-    )
-
-    const result = await run(['markdown', 'audit'])
-
-    expect(result.exitCode).toBe(0)
-    expect(`${result.stdout}${result.stderr}`).toContain(
-      '### An index in the older shape',
-    )
-  })
-
-  it('should leave the group files hint out of a finding off the design index', async () => {
-    write(
-      'docs/guide.md',
-      `# Guide\n\nThe lead.\n\n| A | B |\n| - | - |\n| ${'a'.repeat(130)} | b |\n`,
-    )
-
-    const result = await run(['markdown', 'audit'])
-
-    expect(`${result.stdout}${result.stderr}`).not.toContain(
-      '### An index in the older shape',
-    )
-  })
-
   it('should carry the room advice on a finding inside a Layout block', async () => {
     write(
       'canon/context/surfaces/cli.md',

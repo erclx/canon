@@ -42,7 +42,7 @@ Read `${CLAUDE_SKILL_DIR}/references/adopted.md` only when extending this guidan
 ## What this delegates
 
 - How a surface looks, being the layer order, the coherence locks, and the defaults a model reaches for: `design-taste`
-- The accepted designs under the design folder and how a reference lands there: `design-record`
+- The design document and how a pick's values land there: `design-record`
 - The visual checklist a reviewer reads beside the screenshots: `ui-checklist`
 - Reading source for roughness a rule does not state: `ui-audit`
 - Long-form body text on the surface, and the voice and word choice every string keeps: the `write-human` skill

@@ -161,8 +161,8 @@ describe('scan', () => {
     const manifest = makeManifest('web', {
       gitattributes: [
         {
-          header: '# Design record',
-          entries: ['canon/design/** linguist-documentation'],
+          header: '# Reference pages',
+          entries: ['docs/reference/** linguist-documentation'],
         },
       ],
     })
@@ -170,7 +170,7 @@ describe('scan', () => {
     const result = scan([manifest], target())
 
     expect(result.gitattributes).toEqual([
-      { entry: 'canon/design/** linguist-documentation', state: 'missing' },
+      { entry: 'docs/reference/** linguist-documentation', state: 'missing' },
     ])
     expect(result.totalChanges).toBe(1)
   })
@@ -179,13 +179,13 @@ describe('scan', () => {
     const dir = target()
     writeFileSync(
       join(dir, '.gitattributes'),
-      '# Design record\ncanon/design/** linguist-documentation\n',
+      '# Reference pages\ndocs/reference/** linguist-documentation\n',
     )
     const manifest = makeManifest('web', {
       gitattributes: [
         {
-          header: '# Design record',
-          entries: ['canon/design/** linguist-documentation'],
+          header: '# Reference pages',
+          entries: ['docs/reference/** linguist-documentation'],
         },
       ],
     })
@@ -193,7 +193,7 @@ describe('scan', () => {
     const result = scan([manifest], dir)
 
     expect(result.gitattributes).toEqual([
-      { entry: 'canon/design/** linguist-documentation', state: 'present' },
+      { entry: 'docs/reference/** linguist-documentation', state: 'present' },
     ])
     expect(result.totalChanges).toBe(0)
   })

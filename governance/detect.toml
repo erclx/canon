@@ -141,7 +141,3 @@ files = ["**/migrations", "**/schema.prisma", "**/*.sql"]
 ["craft"]
 deps = ["react", "vue", "svelte", "astro", "next", "solid-js", "preact"]
 files = ["canon/DESIGN.md", "index.html", "*/index.html"]
-
-["design-reference"]
-deps = []
-files = ["canon/design/*/"]

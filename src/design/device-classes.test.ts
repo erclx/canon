@@ -164,10 +164,10 @@ describe('classesFor', () => {
     })
   })
 
-  it('matches a path under the design folder of a scope group', () => {
+  it('matches no path through a scope group', () => {
     expect(
       classesFor(config, { paths: ['canon/design/landing/hero.html'] }),
-    ).toMatchObject({ scopes: ['landing'], defaulted: false })
+    ).toMatchObject({ scopes: [], defaulted: true })
   })
 
   it('matches a group by name, and the default for an unscoped group', () => {
@@ -176,12 +176,6 @@ describe('classesFor', () => {
       scopes: ['landing'],
       defaulted: true,
     })
-  })
-
-  it('never matches a group folder that only shares a prefix', () => {
-    expect(
-      classesFor(config, { paths: ['canon/design/landing-old/hero.html'] }),
-    ).toMatchObject({ scopes: [], defaulted: true })
   })
 })
 

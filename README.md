@@ -97,7 +97,7 @@ Every pull request that changes a screen comes with a short film of the new scre
 
 <!-- canon-readme-only: the landing page has no design section yet, and one is a later row -->
 
-Run `/canon:design-pick` when the call is taste. canon drives the running app beside you and puts the options on a board for you to pick, then `/canon:design-record` lands the one you chose in the project's design record.
+Run `/canon:design-pick` when the call is taste. canon drives the running app beside you and puts the options on a board for you to pick, then `/canon:design-record` writes what you chose into the project's design record.
 
 ## Come back to finished pull requests
 

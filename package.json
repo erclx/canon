@@ -47,7 +47,6 @@
     "web:dev": "cd web && astro dev",
     "film:render": "bun scripts/core/render-film.ts",
     "web:readme-loop": "bun scripts/core/capture-readme-loop.ts",
-    "design:sync": "frameboard references sync canon/design --root \"$(git worktree list --porcelain | sed -n '1s/^worktree //p')/.canon/board\"",
     "web:favicon": "bun scripts/core/regen-web-favicon.ts",
     "web:previews": "bun scripts/core/regen-web-previews.ts",
     "web:film": "bun scripts/core/regen-web-film.ts",

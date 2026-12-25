@@ -64,13 +64,6 @@ Run it from the project root, checked against shadcn `4.23.0`.
 - Add `bunx playwright install-deps chromium` before the browser install on a self-hosted runner, which carries none of those libraries
 - Delete `scripts/install-playwright-deps.sh` from a target synced before this change, since sync never removes it and no seeded workflow calls it
 
-## Design references
-
-- Expect a seeded `canon/design/index.md`, a heading and a lead with no groups yet, copied only when missing so a project's own index is never replaced
-- Expect `canon indexes regen canon/design` to list each `<group>.md` written beside a group folder, so no branch hand-edits a shared line of the index
-- Expect `governance/rules/ui/design-reference.md` to install once a group folder sits under `canon/design/`, since the stub alone is no reference
-- Expect `.gitattributes` to mark `canon/design/**` as linguist-documentation
-
 ## Site settings
 
 - Keep the site's `name`, `description`, and `card` in the seeded `src/site.ts`, which every page's head reads, so the tab, the link preview, and the card agree across pages

@@ -1,4 +1,5 @@
 import { type BehaviorRow, normalizeBehaviorText } from '@/design/behavior'
+import { splitAtColon } from '@/records/ceiling'
 import { readBullets, shorten } from '@/records/counterpart'
 
 export interface BehaviorFinding {
@@ -6,9 +7,6 @@ export interface BehaviorFinding {
   readonly subject: string
   readonly message: string
 }
-
-/** The group is the folder under `canon/design/`, however deep the cited path. */
-const CITED_GROUP = /`[^`]*canon\/design\/([^/`\s]+)[^`]*`/g
 
 /**
  * The first colon followed by a mark ends the row text, so a row whose own
@@ -19,12 +17,20 @@ const BULLET = /^-[ \t]*(.+?):[ \t]*(here|out)\b[ \t]*,?[ \t]*(.*)$/i
 const BULLET_FORM =
   'Write it under ## Behavior rows as "- <row>: here, <the check that proves it>" or "- <row>: out, <why>".'
 
-function citedGroups(designReferences: readonly string[]): Set<string> {
-  const groups = new Set<string>()
-  for (const line of designReferences) {
-    for (const match of line.matchAll(CITED_GROUP)) groups.add(match[1])
-  }
-  return groups
+/** Words alone, so `home/theme-menu` and "the home theme menu" compare equal. */
+function asWords(text: string): string {
+  return ` ${text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join(' ')} `
+}
+
+/** The text after each entry's colon, where a plan names the surface a frame governs. */
+function governedSurfaces(designReferences: readonly string[]): string[] {
+  return readBullets(designReferences).map((entry) =>
+    asWords(splitAtColon(entry)[1]),
+  )
 }
 
 /** Row text the section states with a reason, keyed by its normalized form. */
@@ -39,8 +45,8 @@ function statedRows(section: readonly string[]): Map<string, boolean> {
 }
 
 /**
- * Reports each Behavior row of a group cited under `## Design references`
- * that `## Behavior rows` neither builds nor rules out with a reason. A group
+ * Reports each Behavior row of a surface named under `## Design references`
+ * that `## Behavior rows` neither builds nor rules out with a reason. A surface
  * whose record holds no rows owes the section nothing.
  */
 export function checkBehaviorRows(
@@ -48,11 +54,14 @@ export function checkBehaviorRows(
   section: readonly string[] | undefined,
   rows: readonly BehaviorRow[],
 ): BehaviorFinding[] {
-  const groups = citedGroups(designReferences)
+  const governed = governedSurfaces(designReferences)
   const stated = statedRows(section ?? [])
 
   return rows
-    .filter((row) => groups.has(row.surface))
+    .filter((row) => {
+      const surface = asWords(row.surface)
+      return governed.some((text) => text.includes(surface))
+    })
     .flatMap((row): BehaviorFinding[] => {
       const reasoned = stated.get(row.behavior)
       if (reasoned === true) return []
@@ -64,7 +73,7 @@ export function checkBehaviorRows(
           message:
             reasoned === false
               ? `is marked with no check or reason after it. ${BULLET_FORM}`
-              : `is a Behavior row of a cited design group the plan does not name. ${BULLET_FORM}`,
+              : `is a Behavior row of a surface the plan cites a design for and does not name. ${BULLET_FORM}`,
         },
       ]
     })

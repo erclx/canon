@@ -75,13 +75,13 @@ describe('loadManifest', () => {
   it('should read gitattributes sections the way it reads gitignore ones', () => {
     seedStack(
       'web',
-      '[stack]\nname = "web"\n\n[gitattributes]\n"# Design record" = ["canon/design/** linguist-documentation"]\n',
+      '[stack]\nname = "web"\n\n[gitattributes]\n"# Reference pages" = ["docs/reference/** linguist-documentation"]\n',
     )
 
     expect(loadManifest(root, 'web')?.gitattributes).toEqual([
       {
-        header: '# Design record',
-        entries: ['canon/design/** linguist-documentation'],
+        header: '# Reference pages',
+        entries: ['docs/reference/** linguist-documentation'],
       },
     ])
   })

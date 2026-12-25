@@ -58,11 +58,11 @@ Every `- Suggested:` line takes senior judgment, picking the best option in one 
 
 - Suggest a real default when best practice, the codebase, or prior context points to one
 - Before `## Files to touch`, load `canon:codebase-layout` for a new path (its reason) and `canon:api-design` for a changed verb, flag, output, record shape, or endpoint. Report either if missing.
-- Fill `## Design references` per rendered surface with each picked board frame, or a `canon/design/` folder and its role, and `## Reference images` with each other image that shaped the plan
+- Fill `## Design references` per rendered surface with each picked board frame, and `## Reference images` with each other image that shaped the plan
 - Write `## Verification` as one bullet per outcome naming the test or command that proves it, with a grep bullet per `## Verbatim` block of settled wording
 - Write `## Review focus` as the inputs or states that would break the change, carrying the risk you understood to the executor and the reviewer
 
-A plan citing a picked design under `## Design references` names each row of its surface's group in the design record's `## Behavior` table under `## Behavior rows`, as built here with its check or out with its reason.
+A plan citing a picked design under `## Design references` names each row of its surface in the design record's `## Behavior` table under `## Behavior rows`, as built here with its check or out with its reason.
 
 Cite on each question's `- Evidence:` line the Step 2 command or file its claim came from, never one carried in from the task file, which records what someone once read rather than what the tree holds.
 

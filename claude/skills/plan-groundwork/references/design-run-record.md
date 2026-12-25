@@ -27,4 +27,4 @@ Open mode writes `README.md`, `01-current-state.md`, and `06-decision.md` in one
 
 ## Under `role-planner`
 
-A pick never lands through `design-record` under `role-planner`. The board keeps the frames, and the track keeps what the board cannot, which arm beat which and why. The track writes nothing under `canon/design/`.
+A pick never lands through `design-record` under `role-planner`. The board keeps the frames, and the track keeps what the board cannot, which arm beat which and why.

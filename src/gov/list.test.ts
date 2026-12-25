@@ -123,11 +123,8 @@ function rulesMatching(domain: string, file: string): string[] {
 }
 
 describe('governance/rules/ui', () => {
-  it('should match an Astro component from the pointer and the design reference', () => {
-    expect(rulesMatching('ui', 'src/components/Card.astro')).toEqual([
-      'craft',
-      'design-reference',
-    ])
+  it('should match an Astro component from the pointer', () => {
+    expect(rulesMatching('ui', 'src/components/Card.astro')).toEqual(['craft'])
   })
 })
 

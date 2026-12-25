@@ -63,7 +63,7 @@
 
 **Save button**
 
-- [ ] /stations/cascais, 390: tap Save → the permission prompt opens over the page, and the button reads Saved behind it → matches `canon/design/station-page/` in light and dark
+- [ ] /stations/cascais, 390: tap Save → the permission prompt opens over the page, and the button reads Saved behind it → matches `tidewell/station-page/saved-390` in light and dark
 - [ ] /stations/cascais, 390: tap Save, then decline the prompt → the station still reads Saved, and no banner nags about notifications
 - [ ] /stations/peniche, after saving Cascais: tap Save → no second prompt opens
 

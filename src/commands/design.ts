@@ -159,9 +159,8 @@ export function register(program: Command): void {
       [
         '',
         'Prints the union of the classes every input reaches, in phone, tablet,',
-        'desktop order. A path matches a scope by a prefix or by sitting under',
-        'canon/design/<group>/ for one of its groups, a group matches by name, and',
-        'an input matching no scope, or no input at all, reaches the default. A',
+        'desktop order. A path matches a scope by a prefix, and a --group by name.',
+        'An input matching no scope, or no input at all, reaches the default. A',
         'project with no config supports all three classes.',
         '',
         'With --changed, the record also carries `painted`, the painted paths',

@@ -86,7 +86,7 @@ export const FINDING_KINDS = [
   'batch-unsplit',
   'source-unquoted',
   'verification-load-unconfined',
-  'design-reference-unclassified',
+  'design-folder-cited',
   'board-frame-unresolved',
   'stack-foldable',
   'fan-in-unmatched',
@@ -770,33 +770,23 @@ function checkVerification(name: string, lines: readonly string[]): Finding[] {
 }
 
 const DESIGN_FOLDER = /`[^`]*canon\/design\/[^`]*`/
-const DESIGN_ROLE = /^(?:built against|redrawn)\b/i
 
 /**
- * The role is read after the first colon outside a code span, so a path
- * carrying a colon cannot end the label early. The check sees that a role is
- * stated and never whether it is the right one.
+ * Only the paths ahead of the colon are cited, so a reason may still name the
+ * folder a frame replaces.
  */
-function statesDesignRole(entry: string): boolean {
-  const masked = entry.replace(/`[^`]*`/g, (span) => 'x'.repeat(span.length))
-  const colon = masked.indexOf(':')
-  if (colon === -1) return false
-
-  return DESIGN_ROLE.test(entry.slice(colon + 1).trim())
-}
-
 function checkDesignReferences(
   name: string,
   lines: readonly string[],
 ): Finding[] {
   return readSourceEntries(lines)
-    .filter((entry) => DESIGN_FOLDER.test(entry) && !statesDesignRole(entry))
+    .filter((entry) => DESIGN_FOLDER.test(splitAtColon(entry)[0]))
     .map((entry) =>
       finding(
-        'design-reference-unclassified',
+        'design-folder-cited',
         name,
         shorten(entry),
-        'opens on neither built against nor redrawn after its colon, so the builder cannot tell whether the change leaves this folder true or owes it a redraw.',
+        'cites the retired design folder. Cite the picked board frame, as `.canon/board/<project>/<page>/<frame>.html`, or write None identified. when the surface is already built.',
       ),
     )
 }
@@ -804,8 +794,8 @@ function checkDesignReferences(
 const BOARD_FRAME = /`(?:\.\/)?(\.canon\/board\/[^`]*)`/g
 
 /**
- * A board frame states no role, since a locked pick is never redrawn. Only the
- * paths ahead of the colon are cited, so a reason may name another frame.
+ * Only the paths ahead of the colon are cited, so a reason may name another
+ * frame.
  */
 function checkBoardFrames(
   name: string,
@@ -887,7 +877,7 @@ export function checkPlan(
         'section-missing',
         name,
         preferredMarker('Design references'),
-        'is required when Files to touch names a rendered-surface file. Write None identified. when no reference folder governs it.',
+        'is required when Files to touch names a rendered-surface file. Write None identified. when no picked design governs it.',
       ),
     )
   }

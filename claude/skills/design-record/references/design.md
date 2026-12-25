@@ -98,7 +98,7 @@ Add either optional section, and the one line Layout may carry, when the project
 An optional `## Behavior` sits last, after `## Iconography`, so the order shared with Google's DESIGN.md stays untouched. It holds the interactions a design session settled that no frame can show, such as a drag range or what a tap opens.
 
 - It is a `Surface | Behavior` table, one row per interaction, since the prose budget skips table rows and a check reads it by row
-- The Surface cell names a `canon/design/` group, as `` `board` ``, or the app part a user meets the surface in where no group folder exists
+- The Surface cell names the app part a user meets the surface in, as `` `board` ``. A plan citing a design for that part writes the same name, which is how the check finds the row.
 - The Behavior cell states one interaction with its range or persistence, such as `A frame resizes from its corner grips, 120px to 1600px`
 - `canon intake drive-check` fails a row with no drive entry, one not driven with no reason, and an entry naming no row, matching by both cells with a bold label and trailing period dropped
 
@@ -122,7 +122,7 @@ classes = ["phone", "tablet", "desktop"]
 why = "The landing page is responsive and meets phones first"
 ```
 
-- A changed path matches a scope by a prefix, or by sitting under `canon/design/<group>/` for one of its groups. A path matching no scope takes the default.
+- A changed path matches a scope by a prefix in `paths`, and one matching no scope takes the default. A name in `groups` matches `canon design classes --group` alone, never a path.
 - A change touching several surfaces takes the union of their classes
 - `canon design classes` prints the classes for a group, a path, or the changed paths. A screenshot case has none, so it names its scope as `deviceScope` or captures at the default.
 - A reader places a width under 600 in phone, 600 to 839 in tablet, and 840 and up in desktop

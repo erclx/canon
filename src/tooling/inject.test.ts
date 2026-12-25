@@ -468,11 +468,11 @@ describe('injectGitignore', () => {
 describe('injectGitattributes', () => {
   const designRecord: Manifest = {
     ...scriptsOnly({}),
-    name: 'design-record',
+    name: 'reference-pages',
     gitattributes: [
       {
-        header: '# Design record',
-        entries: ['canon/design/** linguist-documentation'],
+        header: '# Reference pages',
+        entries: ['docs/reference/** linguist-documentation'],
       },
     ],
   }
@@ -482,9 +482,9 @@ describe('injectGitattributes', () => {
 
     const added = await injectGitattributes([designRecord], target)
 
-    expect(added).toEqual(['canon/design/** linguist-documentation'])
+    expect(added).toEqual(['docs/reference/** linguist-documentation'])
     expect(readFileSync(join(target, '.gitattributes'), 'utf8')).toBe(
-      '\n# Design record\ncanon/design/** linguist-documentation\n',
+      '\n# Reference pages\ndocs/reference/** linguist-documentation\n',
     )
   })
 
@@ -495,7 +495,7 @@ describe('injectGitattributes', () => {
     await injectGitattributes([designRecord], target)
 
     expect(readFileSync(join(target, '.gitattributes'), 'utf8')).toBe(
-      '* text=auto\n*.png binary\n\n# Design record\ncanon/design/** linguist-documentation\n',
+      '* text=auto\n*.png binary\n\n# Reference pages\ndocs/reference/** linguist-documentation\n',
     )
   })
 

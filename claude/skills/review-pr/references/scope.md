@@ -124,6 +124,6 @@ A path-scoped rule loads when a session uses the Read tool on a matching file, a
 
 - Open the trunk path with the Read tool when it exists, as the trigger, and take the content from `git show <headRefOid>:<path>`, since trunk content is stale
 - For an added file, write its head blob to `.canon/tmp/pr/review/head-read/<number>-<short-sha>/<path>`, in the review body folder, then open that copy with the Read tool
-- The copy loads only `**/` globs, since a root-anchored glob such as `canon/design/**` misses its prefix, so an added file under one loads no rule
+- The copy loads only `**/` globs, since a root-anchored glob such as `content/pages/**` misses its prefix, so an added file under one loads no rule
 - Read only files the range changed, never the whole tree, so the cost stays bounded by the range
 - A range whose only change is a deletion has no file to read, so skip it and carry on

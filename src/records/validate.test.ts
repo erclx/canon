@@ -389,64 +389,33 @@ describe('checkPlan', () => {
       expect(findings[0].subject).toBe('## Design references')
     })
 
-    it('should pass a rendered-surface plan citing a reference folder', () => {
-      const body = uiPlan([
-        '**Design references:**',
-        '',
-        '- `canon/design/button/`: built against, the pressed state stays as drawn',
-        '',
-      ])
+    it.each([
+      [
+        'built against',
+        ['- `canon/design/button/`: built against, the resting state'],
+      ],
+      [
+        'redrawn',
+        ['- `canon/design/button/`: redrawn, the pressed state gains a ring'],
+      ],
+      ['no role', ['- `canon/design/button/`: the pressed state']],
+      [
+        'a wrapped reason',
+        ['- `canon/design/button/`:', '  the pressed state'],
+      ],
+      ['no reason', ['- `canon/design/button/dark.html`']],
+    ])(
+      'should point an entry citing the design folder with %s at the board',
+      (_form, entry) => {
+        const body = uiPlan(['## Design references', '', ...entry, ''])
+        const findings = checkPlan('feature-a-b.md', body)
 
-      expect(checkPlan('feature-a-b.md', body)).toEqual([])
-    })
-
-    it('should pass an entry whose role is redrawn', () => {
-      const body = uiPlan([
-        '## Design references',
-        '',
-        '- `canon/design/button/`: redrawn, the pressed state gains a ring',
-        '',
-      ])
-
-      expect(checkPlan('feature-a-b.md', body)).toEqual([])
-    })
-
-    it('should pass one folder cited once per role', () => {
-      const body = uiPlan([
-        '## Design references',
-        '',
-        '- `canon/design/button/`: built against, the resting state',
-        '- `canon/design/button/`: Redrawn, the pressed state gains a ring',
-        '',
-      ])
-
-      expect(checkPlan('feature-a-b.md', body)).toEqual([])
-    })
-
-    it('should report an entry that opens on neither role', () => {
-      const body = uiPlan([
-        '## Design references',
-        '',
-        '- `canon/design/button/`: the pressed state',
-        '',
-      ])
-      const findings = checkPlan('feature-a-b.md', body)
-
-      expect(kinds(findings)).toEqual(['design-reference-unclassified'])
-      expect(findings[0].subject).toContain('canon/design/button/')
-    })
-
-    it('should read the role on a wrapped entry', () => {
-      const body = uiPlan([
-        '## Design references',
-        '',
-        '- `canon/design/button/`:',
-        '  redrawn, the pressed state gains a ring',
-        '',
-      ])
-
-      expect(checkPlan('feature-a-b.md', body)).toEqual([])
-    })
+        expect(kinds(findings)).toEqual(['design-folder-cited'])
+        expect(findings[0].message).toContain(
+          '.canon/board/<project>/<page>/<frame>.html',
+        )
+      },
+    )
 
     it('should report nothing on a bullet naming no design folder', () => {
       const body = uiPlan([
@@ -495,7 +464,7 @@ describe('checkPlan', () => {
     it('should still require the section for a rendered html path ahead of the colon', () => {
       const body = uiPlan([]).replace(
         '`src/app/button.tsx`',
-        '`canon/design/foo.html`',
+        '`src/app/foo.html`',
       )
 
       expect(kinds(checkPlan('feature-a-b.md', body))).toEqual([

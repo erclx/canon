@@ -18,20 +18,20 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 
 - [Task](planning/v03.2-surge-alerts.md): the surge alert task with its origins, outcomes, and findings. Read against `claude/skills/task-create/references/tasks.md` at `891fb0d6`.
 - [Board](planning/priority.md): Tidewell's board with the surge alert task in flight beside the rows waiting on it. Read against `claude/skills/task-create/references/board.md` at `26689a86`.
-- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `4f3dca07`.
+- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `5a726ce4`.
 
 ## Shipping
 
 - [Pull request body](shipping/pull-request-body.md): the surge alert body, with Testing and a reviewer section. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
 - [Performance pull request body](shipping/pull-request-body-perf.md): a tide-table cache fix carrying its measurement table. Read against `claude/skills/git-pr/references/pr.md` at `bcc0992e`.
-- [Evidence comment](shipping/evidence-comment.md): the screenshots, reel, and checklist on the surge alert pull request. Read against `claude/skills/pr-evidence/references/evidence.md` at `c8a4e537`.
+- [Evidence comment](shipping/evidence-comment.md): the screenshots, reel, and checklist on the surge alert pull request. Read against `claude/skills/pr-evidence/references/evidence.md` at `30298911`.
 - [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `91be2ba0` and `claude/skills/review-pr/references/body-variants.md` at `84168b71`.
 - [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `888f7762`.
 - [Review reply](shipping/address-reply.md): the worker's reply fixing and declining findings, then a finding raised after the close. Read against `claude/skills/review-address/SKILL.md` at `a68e59a6` and `claude/skills/review-address/references/post-review-findings.md` at `6bebf1f2`.
 
 ## Project
 
-- [Design record](project/DESIGN.md): Tidewell's intent record, naming each role's custom property and no value. Read against `claude/skills/design-record/references/design.md` at `8e365b1b`.
+- [Design record](project/DESIGN.md): Tidewell's intent record, naming each role's custom property and no value. Read against `claude/skills/design-record/references/design.md` at `710f5314`.
 - [Requirements record](project/REQUIREMENTS.md): Tidewell's goals, non-goals, and constraints under its word cap. Read against `claude/skills/write-doc/references/requirements.md` at `510b4d90`.
 - [Context entry](project/context-alerts.md): the alerts domain after the surge alert change. Read against `claude/skills/context-sync/references/context.md` at `f96255ee`.
 
