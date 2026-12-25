@@ -11,6 +11,10 @@ An operator answers a filed intake by opening each cluster file and typing under
 
 The write fails where no prose rule catches it. A worker's file-editing tools refuse a main-root path from a linked worktree, and a stream editor exits zero on no match, so the answer is lost behind a success report. Thirty items in one flat batch leave a file half answered.
 
+### Bundling left to the operator
+
+Small fixes each cost a plan, a branch, and a review. A session offers to bundle only those sharing a file, so the operator has to ask for the rest, often after plans are already out.
+
 ### Read in chat
 
 An item is written for the file, dense in paths and counts. An operator who reads the chat more than the files asks by hand for each item in plain words, as its problem, its fix, and why a declined one was declined.
@@ -22,6 +26,13 @@ An item is written for the file, dense in paths and counts. An operator who read
 - Land each selection through a verb that resolves the root in-process and rewrites the whole line, one cluster per call, with the label as the heading spells it
 - Report what stays unread by count after each cluster, and stop when there is no folder or no unread item
 - Offer to close the issue an item headed `(#NNN)` names once its answer begins `decline`, with the drafted comment shown first, so closing takes one word
+
+### Once the folder is answered
+
+The last answer is the first point where every small fix is known and none is planned.
+
+- Ask once which small items ship together, shared file or not, saying that a revert takes every item, and record the answer as a dated row in the overview
+- Leave out an item an earlier answer already grouped or kept apart
 
 ### On a decided cluster
 
@@ -37,11 +48,18 @@ A retell restates the folder and decides nothing.
 
 ## Must not
 
-- Fill a slot the operator did not answer, or infer an answer from the conversation having happened, a retell included
+- Fill a slot the operator did not answer, overwrite one already carrying an answer, or infer one from the conversation having happened, a retell included
 - Accept a decided cluster without the operator's answer, or read a decision from anywhere but the CLI's resolution of the folder's own drive log
-- Overwrite a slot already carrying an answer
-- Write anywhere but an item's answer slot, the index included, bar one exception, which is closing a declined item's issue on GitHub after a yes given for that issue in the turn its draft was shown
+- Write anywhere but an item's answer slot, bar the two exceptions below
+- Ask what ships together while an item is still unread, or bundle without the operator's answer
 - Close an issue when the operator says no to the offer, gives no answer, or when the only yes came from another issue
+
+### Exceptions to writing only slots
+
+Each one waits on the operator's own words.
+
+- Closing a declined item's issue on GitHub, after a yes given for that issue in the turn its draft was shown
+- The overview row recording which items the operator agreed to ship together or keep apart
 
 ## Out of scope
 

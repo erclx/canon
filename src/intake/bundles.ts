@@ -1,7 +1,7 @@
 import { type IntakeItem, readItems } from '@/intake/items'
 import { bodyLines } from '@/markdown/scan'
 
-/** A bundle that resolved to items and shares no file between them. */
+/** A bundle that resolved to items, shares no file between them, and was never agreed. */
 export interface BundleUnshared {
   readonly name: string
   readonly line: number
@@ -15,7 +15,7 @@ export interface BundleUnresolved {
 }
 
 export interface BundleReport {
-  /** Rows that resolved and share no file, which set the exit. */
+  /** Rows that resolved, share no file, and carry no agreement, which set the exit. */
   readonly unshared: readonly BundleUnshared[]
   /** Rows the reader could not resolve, which report as structure only. */
   readonly unresolved: readonly BundleUnresolved[]
@@ -30,6 +30,7 @@ const ITEM_LIST = new RegExp(
   'i',
 )
 const SHARING = /\bsharing\s+((?:`[^`]+`(?:,?\s+and\s+|,\s*)?)+)/i
+const AGREED = /,\s*agreed by the operator on \d{4}-\d{2}-\d{2}\b/i
 const CODE_SPAN = /`([^`]+)`/g
 
 function codeSpans(text: string): string[] {
@@ -146,9 +147,8 @@ function resolveItems(
 }
 
 /**
- * Reads each `Bundle` row of an overview against the cluster files it names. A path
- * counts as shared only when it is a file, never a folder, and every named item
- * cites it on one of its fields, in a code span, a link, or bare prose.
+ * Reads each `Bundle` row against the cluster files it names. Unless the operator agreed
+ * to it on a stated date, every named item must cite one path that is a file, never a folder.
  */
 export function checkBundles(
   overview: string,
@@ -172,13 +172,17 @@ export function checkBundles(
       })
 
     const sharing = SHARING.exec(body)
-    if (!sharing) {
-      fail('names no shared file after `sharing`')
+    const agreed = AGREED.exec(body)
+    const clause = sharing ?? agreed
+    if (!clause) {
+      fail(
+        'names no shared file after `sharing` and no `agreed by the operator on <YYYY-MM-DD>`',
+      )
       continue
     }
 
     const refs = readReferences(
-      body.slice(0, sharing.index).replace(/[,\s]+$/, ''),
+      body.slice(0, clause.index).replace(/[,\s]+$/, ''),
     )
     if (typeof refs === 'string') {
       fail(refs)
@@ -190,6 +194,8 @@ export function checkBundles(
       fail(resolved.message)
       continue
     }
+
+    if (agreed || !sharing) continue
 
     const paths = codeSpans(sharing[1]).filter((path) => !path.endsWith('/'))
     const common = paths.some((path) =>

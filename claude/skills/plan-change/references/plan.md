@@ -58,13 +58,13 @@ A plan carries no frontmatter. Its filename is the whole of its identity, so a f
 
 ### Bundle rows
 
-A bundle row is the one exception to a concern per file. It is a set of small fixes the operator agreed to ship together, since one plan drops per-item revert. A session proposes one only for fixes whose changes share a file.
+A bundle row is the one exception to a concern per file. It is a set of small fixes the operator agreed to ship together, since one plan drops per-item revert. A session proposes one for fixes sharing a file, or for light fixes with none, once per answered intake.
 
 - Write one file and one branch for the row, named for the shared surface, or for what the set does where it has none
 - Give each item its own H3 under `## Files to touch`, holding the usual backticked-path bullets, since the parsers read the bullet and never the heading
 - Give each item its own `## Verification` bullet, so a dropped item is cut on the task file through `canon tasks outcome <stem> --cut <n> --reason <reason>` and the rest ship as one pull request
 - Record the operator's agreement as an answered question in `## Questions`, and never bundle without one
-- Bundle fixes with no file in common only when the operator asks for it and each grades light alone, and have the answered question say that a revert takes every item
+- Bundle fixes with no file in common only when the operator agrees to it and each grades light alone, and have the answered question say that a revert takes every item
 
 Several plans written by one session from a several-row launch are not a bundle row, since each task keeps its own file and branch.
 

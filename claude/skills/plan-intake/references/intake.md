@@ -104,20 +104,19 @@ The index. It points at items and answers nothing itself.
 - The answer contract stated out loud, since it inverts the plan file's
 - A cluster table of file, what it holds, item count, and open count
 - The verdict counts across the folder
-- A ready list with one row per fix, grouped by what shipping one actually costs, and a named bundle row that stands in for the rows of the items whose fixes share a file
+- A ready list with one row per fix, grouped by what shipping one actually costs, and a named bundle row standing in for the rows of items that share a file or were agreed to ship together
 - The open questions, each a labeled markdown link to its owning item's heading anchor
 
 The index carries no answer slot. One question in two answerable places has no rule for which wins, and retrieval walks item headings, so an answer typed into the index is found by nothing and lost silently.
 
-Only a shared file bundles, since separate branches on one file rebase on each other anyway. A small fix with nothing in common stays its own row, and a bundle has no cap on items. Where an item touches a task already on the board, say so in the index rather than only inside the item. A reader deciding what to promote reads the index first.
+Only a shared file bundles at filing, since separate branches on one file rebase on each other anyway. Other small fixes stay their own rows until the operator agrees to ship them together, and a bundle has no cap on items. Where an item touches a live board task, say so in the index too, since a reader deciding what to promote reads it first.
 
 ### The bundle row
 
-`canon records validate intake` reads each bundle row in the form the template fixes, with each cluster file in a code span, its item numbers after it, and the shared paths in code spans after `sharing`, and it reports three ways:
+`canon records validate intake` reads each bundle row in the form the template fixes, with each cluster file in a code span, its item numbers after it, then the shared paths in code spans after `sharing`, or `agreed by the operator on <YYYY-MM-DD>` in their place:
 
-- A bundle whose items do not all cite one shared file reports `bundle-unshared` and fails the exit
-- An item cites the shared file when its fields carry the full path in a code span, a link, or bare prose, with or without a `:12` suffix
-- A folder never counts as the shared file, and a bare filename in one item does not match the full path in another
+- A bundle with no dated agreement whose items do not all cite one shared file reports `bundle-unshared` and fails the exit
+- An item cites the shared file by its full path in a code span, a link, or bare prose, with or without a `:12` suffix, so neither a folder nor a bare filename counts
 - A row the reader cannot resolve to items reports `bundle-unresolved` under `structure` and never sets the exit
 
 ## Repro versus groundwork
@@ -277,6 +276,7 @@ date: <YYYY-MM-DD>
 
 - <item, grouped by what shipping it costs>
 - Bundle <name>: `NN-<domain>.md` items <n>, <n>, and <n>, sharing `<path/to/file>`, standing in for those items' own rows
+- Bundle <name>: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>, standing in for those items' own rows
 
 ## Open questions
 

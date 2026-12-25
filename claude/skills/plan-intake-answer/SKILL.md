@@ -21,7 +21,7 @@ Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/intake.md` before writing an
 - If the named folder has no unread item and the ask is to answer rather than retell, stop: `❌ Every item in <slug> carries an answer. Nothing to ask.`
 - Never fill a slot the operator did not answer. An abandoned batch leaves every unreached item unread, which is what the empty slot already means.
 - Never infer an answer from the conversation having happened. A selection reaches the file through the verb or not at all.
-- Do not promote an item, edit a verdict, or write outside the answer slots, bar the close Step 5 offers on an explicit yes. Promoting runs through `task-create` after the answers land.
+- Never promote an item, edit a verdict, or write outside the answer slots. Steps 5 and 7 hold the two exceptions, each on the operator's word, and `task-create` promotes later.
 
 ## Step 1: pick the folder
 
@@ -139,9 +139,15 @@ After each cluster, state how many clusters still carry unread items and continu
 
 Answers are on disk as each cluster completes, so a session ending mid-folder loses nothing.
 
+## Step 7: ask what ships together
+
+Run this once the last unread item in the folder is answered, before anything is planned. A run that stops with an item still unread asks nothing.
+
+Read `${CLAUDE_SKILL_DIR}/references/ship-together.md` for which items count, the options the question offers, and the overview row the answer lands as. Ask one question, which small items ship together as one pull request, whether or not they share a file. Nothing is bundled without the operator's answer.
+
 ## Retell on the operator's ask
 
-When the operator asks for a retell rather than answers, give one and skip Steps 2 to 6. Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/retell.md` for the block each item takes and the wording rules.
+When the operator asks for a retell rather than answers, give one and skip Steps 2 to 7. Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/retell.md` for the block each item takes and the wording rules.
 
 - Pick among every folder `canon intake list --json` returns, unread or not, rather than the unread-only pick Step 1 makes for answering
 - Read every item in it through `canon intake list <slug> --json`, answered or not
@@ -167,5 +173,8 @@ Close the run with the path so the reader can open what changed:
 ```plaintext
 ✅ <N> answered across <N> cluster(s) in <slug>
 <M> item(s) left unread, <D> waiting on a drawing, <P> waiting on a pick
+📦 Ships together: <name>, <label>, <label>
 .canon/intake/<slug>/
 ```
+
+Omit the 📦 line when no bundle was agreed.
