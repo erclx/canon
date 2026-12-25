@@ -176,7 +176,7 @@ GitHub stamps `submittedAt` at submission, not at read, and `commit.oid` too unp
 
 - A finding phrased against an internal phase label is what the label half of the scan catches here
 - A `density` entry on the record is a finding too, naming a long bullet, paragraph, or run by its line, though it never blocks the post
-- Fix the file on one and replace the post with `canon pr post <number> --body-file <body-file> --edit-review <id> --json`, taking the record's `id`
+- On one, fix the file and replace the post with `canon pr post <number> --body-file <body-file> --edit-review <id> --json`, taking the record's `id`
 
 A `PreToolUse` hook on `Bash` runs the same scan on a bare `gh api` post and denies a hit, a shell variable, or a file the same call writes.
 
