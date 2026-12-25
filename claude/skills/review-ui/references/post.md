@@ -197,7 +197,7 @@ canon pr post <number> --body-file .canon/tmp/pr/review-ui/body-<number>-<short-
 Branch on `reason`:
 
 - `--commit` pins the review to `<head>`, since GitHub otherwise stamps the tip and a push landing mid-pass shows the verdict on a commit the pass never drove
-- On `pin-refused`, a rewrite dropped `<head>`, so say that above the marker, which still names the driven head, and run it again without `--commit`
+- On `pin-refused`, unless `detail` names another cause, a rewrite dropped `<head>`, so say that above the marker, which still names the driven head, and run it again without `--commit`
 - `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
 - On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
 - The ticks come after the post, in Step 8, so both report the same `<head>`. A pass that stops before posting ticks nothing.

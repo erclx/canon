@@ -127,7 +127,7 @@ canon pr post <number> --body-file .canon/tmp/pr/reply/reply-<number>.md --json 
 - On `scan-failed` nothing was sent, so fix each hit the record names and run it again
 - On a `density` entry, shorten the line it names and replace the comment as Step 7 does, since density never blocks the post
 - On `post-failed` with `mayHaveLanded`, read the thread before a second run, since the reply may be there
-- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `issues/<number>/comments`, keeping the `id`
+- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `issues/<number>/comments`, writing its answer to `reply-<number>.json`
 
 ### Hand back for re-review
 

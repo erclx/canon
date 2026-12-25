@@ -159,12 +159,12 @@ A prior finding can also be settled by argument, such as a reply naming the plan
 
 ## Step 4: post to the PR
 
-Read `${CLAUDE_SKILL_DIR}/references/post.md` for the body file name, the body shape, the PR body block, the marker every body carries, and the scans ahead of the post, and `${CLAUDE_SKILL_DIR}/references/body-variants.md` for the Testing and reviewer blocks and the close-out bodies.
+Read `${CLAUDE_SKILL_DIR}/references/post.md` for the body file name, the body shape, the PR body block, the marker every body carries, and the one call that scans and posts, and `${CLAUDE_SKILL_DIR}/references/body-variants.md` for the Testing and reviewer blocks and the close-out bodies.
 
 That file sends a pass repeating a standing close-out on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites the comment in place.
 
-- Stop on a `density` entry in the body scan's record as on any other finding, and regroup or split the item it names before posting
-- Read the record rather than the exit, since the scan exits 0 on density alone
+- Treat a `density` entry on the post's record as a finding, regroup or split the item it names, and replace the posted review the way that file states
+- Read the record rather than the exit, since the post exits 0 on density alone
 
 ## Step 5: output
 
