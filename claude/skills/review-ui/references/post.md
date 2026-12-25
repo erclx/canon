@@ -1,6 +1,6 @@
 ---
 title: Post the UI review
-description: Step 7 of review-ui, which picks the heading, gives the body shape, ends every body on the head marker, scans it, and posts it as a pull request review
+description: Step 7 of review-ui, which picks the heading, gives the body shape, ends every body on the head marker, and scans and posts it as a pull request review in one call
 ---
 
 # Post the UI review
@@ -183,23 +183,21 @@ The orchestrator's poll reads it off the last non-empty line to decide whether t
 
 ## Posting
 
-Run `canon labels scan --body-file .canon/tmp/pr/review-ui/body-<number>-<short-sha>.md` against the body first, which applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md`. Nothing gates a file under `.canon/tmp/` before the review-event run does. Fix the body and scan again on a finding.
+`canon pr post` scans the body and posts that same text in one call, which applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md`. A `scan-failed` record names each hit and sent nothing, so fix the body and run the block again. A `density` entry never blocks, so fix the body and replace the post with `--edit-review <id>`.
 
-- Post it as a review rather than an issue comment, since the poll reads the UI family off reviews
-- Skip the post when Step 1's newest verdict reads `## UI review closed` at an older head and this pass closes too, and read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead
-- Posting first in that case leaves two closes, both naming a head
-- Record the instant just before the post, in UTC, as `<posted-at>`, since Step 9 keeps only review-event runs created after it
-- The code review posts its own review on the same head and fires a run of the same gate, which is why that cutoff matters
+- Post a review, never an issue comment, an approval, or a change request, since the poll reads none of those
+- Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead of posting when Step 1's newest verdict reads `## UI review closed` at an older head and this pass closes too
+- Record the instant just before the post, in UTC, as `<posted-at>`, since Step 9 keeps only later review-event runs and the code review fires one too
 
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
-gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f commit_id=<head> -F body=@.canon/tmp/pr/review-ui/body-<number>-<short-sha>.md --jq .html_url
+canon pr post <number> --body-file .canon/tmp/pr/review-ui/body-<number>-<short-sha>.md --review --commit <head> --json
 ```
 
-The post goes through the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL.
+Branch on `reason`:
 
-- `commit_id` pins the review to `<head>`, since GitHub otherwise stamps the tip and a push landing mid-pass shows the verdict on a commit the pass never drove
-- When GitHub refuses the pin because a rewrite dropped `<head>`, say so in a line above the marker and post again without `commit_id`, since the marker still names the driven head
-- `-F` reads the file into the body, where `-f` would post the path itself
-- The ticks come after the post, in Step 8, so the verdict and the ticks report the same `<head>`. A pass that stops before posting ticks nothing.
-- Never pass `event=APPROVE` or `event=REQUEST_CHANGES`, which carry a state the poll does not read and a weight this pass has not earned
+- `--commit` pins the review to `<head>`, since GitHub otherwise stamps the tip and a push landing mid-pass shows the verdict on a commit the pass never drove
+- On `pin-refused`, unless `detail` names another cause, a rewrite dropped `<head>`, so say that above the marker, which still names the driven head, and run it again without `--commit`
+- `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
+- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
+- The ticks come after the post, in Step 8, so both report the same `<head>`. A pass that stops before posting ticks nothing.

@@ -78,11 +78,12 @@ Steps 1 to 3 run only when the tree is dirty. A clean tree carrying unpushed com
 
 ### Posting the step 8 reply
 
-The body goes through a file, since a hook on `Bash` refuses an inline `-f body=` value and runs `canon labels scan` on the file before it allows the post.
+Write a one-line summary of the fix to `.canon/tmp/pr/followup/summary-<number>.md`, which `canon pr post` scans and posts as one read.
 
-- Write a one-line summary of the fix to `.canon/tmp/pr/followup/summary-<number>.md` in its own call
-- Run `canon labels scan --body-file .canon/tmp/pr/followup/summary-<number>.md` against it, which applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md`
-- Post it with `gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@.canon/tmp/pr/followup/summary-<number>.md --silent`
+- Post it with `canon pr post <number> --body-file .canon/tmp/pr/followup/summary-<number>.md --json`, which applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md`
+- On `scan-failed` nothing was sent, so fix each hit the record names and run it again
+- On `post-failed` with `mayHaveLanded`, read the thread before a second run
+- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `issues/<number>/comments`
 - The `pull_request` check the git-pr surface carries triggers on a push or an open rather than a plain edit, so neither this comment nor the step 7 sync reaches it
 
 ## After completion

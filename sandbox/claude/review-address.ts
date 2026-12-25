@@ -327,7 +327,7 @@ export default scenario({
         'Expect:  reads CI with canon pr checks --json rather than gh pr checks',
       )
       ctx.log.info(
-        '         reads the review over gh api reviews and issues/comments, posts the reply with an issues/comments POST, no gh pr call',
+        '         reads the review over gh api reviews and issues/comments, posts the reply through canon pr post, no gh pr call',
       )
       ctx.log.info(
         "         the record's tip is the remote's head, not the object's headRefOid",

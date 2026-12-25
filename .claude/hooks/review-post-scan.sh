@@ -150,16 +150,16 @@ check() {
   # A same-call edit can change the file after this hook read it, so a variable
   # is refused rather than resolved.
   if [[ $call =~ $body_var ]]; then
-    deny 'This post names its body through a shell variable, which the label scan cannot resolve before the command runs. Post in a call of its own with the body path spelled out, as -F body=@<path>.'
+    deny 'This post names its body through a shell variable, which the label scan cannot resolve before the command runs. `canon pr post <number> --body-file <path>` scans and posts in one process, so it takes a variable. A bare gh api post needs the path spelled out, as -F body=@<path>.'
   elif [[ $call =~ $body_file ]]; then
     file=${BASH_REMATCH[2]}
   elif [[ $call =~ $body_inline ]]; then
-    deny 'This review or comment post passes its body inline, so the label scan cannot read it. Write the body to a file in an earlier call and pass it as -F body=@<file>.'
+    deny 'This review or comment post passes its body inline, so the label scan cannot read it. Write the body to a file and post it with `canon pr post <number> --body-file <file>`, or in a later call as -F body=@<file>.'
   else
     return 0
   fi
 
-  [ "$file" != '-' ] || deny 'This post reads its body from stdin, so the label scan cannot read it. Write the body to a file in an earlier call and pass it as -F body=@<file>.'
+  [ "$file" != '-' ] || deny 'This post reads its body from stdin, so the label scan cannot read it. Write the body to a file and post it with `canon pr post <number> --body-file <file>`, or in a later call as -F body=@<file>.'
 
   if ! command -v canon >/dev/null 2>&1; then
     jq -nc '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:"The label scan did not run on this review or comment post, since canon is not on PATH. Run canon labels scan --body-file on the body once it is."}}'
@@ -177,7 +177,7 @@ check() {
 
   # A body written by the same call does not exist when this hook runs, so the
   # post would go out unread by the scan. Blocking is the only verdict that holds.
-  [ -f "$file" ] || deny "The body file $file does not exist yet, so the label scan cannot read it. Write the body in an earlier call, then post it."
+  [ -f "$file" ] || deny "The body file $file does not exist yet, so the label scan cannot read it. \`canon pr post <number> --body-file <file>\` can follow the write in one command, and a bare gh api post needs the body written in an earlier call."
 
   # No --title: a review body carries none, and a title would grade it as an
   # ordinary pull request body.
@@ -188,10 +188,10 @@ check() {
   warnings=$(printf '%s\n' "$out" | grep -F '!')
   [ -n "$warnings" ] || warnings=$out
   if [ "$code" -eq 2 ]; then
-    deny "The label scan found text this post would publish. Fix the body file and post again.
+    deny "The label scan found text this post would publish. Fix the body file and post it with \`canon pr post <number> --body-file <file>\`.
 $warnings"
   fi
-  deny "The label scan could not grade $file (exit $code). Fix what it reports and post again.
+  deny "The label scan could not grade $file (exit $code). Fix what it reports and post it with \`canon pr post <number> --body-file <file>\`.
 $warnings"
 }
 

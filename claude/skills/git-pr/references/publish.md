@@ -56,7 +56,7 @@ A phase label is one way text names the board, and a path under a record root is
 
 Rewrite a hit to name what the reader can reach rather than deleting it. State a row's subject plainly in place of its label, and say in a sentence what a record folder holds in place of its path.
 
-`canon labels scan` runs this check and the phase-label one over a pull request title and body, and over a posted review's text once submitted. Any other channel, a plain issue comment among them, is still the author's own scan.
+`canon labels scan` runs this check and the phase-label one over a pull request title and body, and over a posted review's text once submitted. `canon pr post` runs it on a review or a comment before it sends either. Any other channel is still the author's own scan.
 
 ## Session links
 

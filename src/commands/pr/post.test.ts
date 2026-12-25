@@ -1,0 +1,236 @@
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execa } from 'execa'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CLI, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
+
+describe('canon pr post', () => {
+  const PINNED = 'b'.repeat(40)
+  const REVIEW = '## Review\n\n`$HOME` and "quotes" stay.\n\n<!-- m -->\n\n'
+  let dir: string
+  let bodyFile: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canon-pr-post-'))
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures/fake-gh-post.sh'),
+      join(bin, 'gh'),
+    )
+    chmodSync(join(bin, 'gh'), 0o755)
+    bodyFile = join(dir, 'body.md')
+    writeFileSync(bodyFile, REVIEW)
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  async function runPost(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'pr', 'post', ...args, '--json'],
+      {
+        cwd: dir,
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+        env: {
+          PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`,
+          XDG_CACHE_HOME: join(dir, 'cache'),
+          GH_REPO: 'o/r',
+          FAKE_GH_DIR: dir,
+        },
+      },
+    )
+    return {
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+      exit: result.exitCode,
+    }
+  }
+  const payload = (): unknown =>
+    JSON.parse(readFileSync(join(dir, 'payload.json'), 'utf8'))
+  const writes = (): string[] =>
+    existsSync(join(dir, 'writes'))
+      ? readFileSync(join(dir, 'writes'), 'utf8').trim().split('\n')
+      : []
+
+  it('should post a comment from a relative path and exit 0', async () => {
+    const outcome = await runPost(['7', '--body-file', 'body.md'])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({
+        number: 7,
+        reason: 'posted',
+        id: 11,
+        url: 'https://github.com/o/r/pull/7#x',
+        density: [],
+      }),
+      exit: 0,
+    })
+    expect(writes()).toEqual([
+      'api -X POST repos/{owner}/{repo}/issues/7/comments --input -',
+    ])
+    expect(payload()).toEqual({ body: REVIEW })
+  })
+
+  it('should post a review as COMMENT pinned to its commit', async () => {
+    await runPost([
+      '7',
+      '--body-file',
+      bodyFile,
+      '--review',
+      '--commit',
+      PINNED,
+    ])
+
+    expect(writes()).toEqual([
+      'api -X POST repos/{owner}/{repo}/pulls/7/reviews --input -',
+    ])
+    expect(payload()).toEqual({
+      event: 'COMMENT',
+      commit_id: PINNED,
+      body: REVIEW,
+    })
+  })
+
+  it.each([
+    [
+      '--edit-comment',
+      'api -X PATCH repos/{owner}/{repo}/issues/comments/11 --input -',
+    ],
+    [
+      '--edit-review',
+      'api -X PUT repos/{owner}/{repo}/pulls/7/reviews/11 --input -',
+    ],
+  ])('should replace the named text on %s', async (flag, call) => {
+    const { record } = await runPost(['7', '--body-file', bodyFile, flag, '11'])
+
+    expect(record.reason).toBe('edited')
+    expect(writes()).toEqual([call])
+    expect(payload()).toEqual({ body: REVIEW })
+  })
+
+  it('should send the text it scanned when the file changes after the read', async () => {
+    writeFileSync(join(dir, 'rewrite'), bodyFile)
+
+    await runPost(['7', '--body-file', bodyFile])
+
+    expect(readFileSync(bodyFile, 'utf8')).toBe('swapped')
+    expect(payload()).toEqual({ body: REVIEW })
+  })
+
+  it('should name the hits on scan-failed and write nothing', async () => {
+    writeFileSync(bodyFile, 'Ships the v228.6 track.\n')
+
+    const outcome = await runPost(['7', '--body-file', bodyFile])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({
+        reason: 'scan-failed',
+        phaseLabels: ['v228.6'],
+      }),
+      exit: 1,
+    })
+    expect(writes()).toEqual([])
+  })
+
+  it('should post past a density finding and carry it in the record', async () => {
+    writeFileSync(bodyFile, `## Review\n\n- ${'word '.repeat(60)}\n`)
+
+    const { record, exit } = await runPost(['7', '--body-file', bodyFile])
+
+    expect(record.reason).toBe('posted')
+    expect(record.density).toEqual([
+      expect.objectContaining({ kind: 'bullet-length', line: 3 }),
+    ])
+    expect(exit).toBe(0)
+  })
+
+  it.each([
+    [
+      'a refused pin',
+      ['--review', '--commit', PINNED],
+      'gh: Unprocessable Entity (HTTP 422)',
+      { reason: 'pin-refused' },
+    ],
+    [
+      'a server error',
+      [],
+      'gh: Bad Gateway (HTTP 502)',
+      { reason: 'post-failed', mayHaveLanded: true },
+    ],
+    [
+      'a refused login',
+      [],
+      'gh: Forbidden (HTTP 403)',
+      { reason: 'post-failed', mayHaveLanded: false },
+    ],
+  ])(
+    'should report %s and write once',
+    async (_name, flags, stderr, expected) => {
+      writeFileSync(join(dir, 'fail'), stderr)
+
+      const outcome = await runPost(['7', '--body-file', bodyFile, ...flags])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ ...expected, detail: stderr }),
+        exit: 1,
+      })
+      expect(writes()).toHaveLength(1)
+    },
+  )
+
+  it('should carry the errors GitHub gave in detail', async () => {
+    writeFileSync(join(dir, 'fail'), 'gh: Validation Failed (HTTP 422)')
+    writeFileSync(
+      join(dir, 'fail-body'),
+      '{"message":"Validation Failed","errors":["was submitted too quickly"]}',
+    )
+
+    const { record } = await runPost(['7', '--body-file', bodyFile])
+
+    expect(record.detail).toBe(
+      'gh: Validation Failed (HTTP 422) ["was submitted too quickly"]',
+    )
+  })
+
+  it('should refuse a missing file as file-missing with the path it tried', async () => {
+    const outcome = await runPost(['7', '--body-file', 'absent.md'])
+
+    expect(outcome.record).toMatchObject({ reason: 'file-missing' })
+    expect(outcome.record.file).toMatch(/\/absent\.md$/)
+    expect(outcome.exit).toBe(1)
+  })
+
+  it('should refuse a number naming no pull request as no-pull', async () => {
+    const { record } = await runPost(['8', '--body-file', bodyFile])
+
+    expect(record.reason).toBe('no-pull')
+    expect(writes()).toEqual([])
+  })
+
+  it.each([
+    ['a malformed number', ['7x']],
+    ['a pin with no review', ['7', '--commit', PINNED]],
+    ['a short commit', ['7', '--review', '--commit', 'abc1234']],
+    ['two targets', ['7', '--review', '--edit-comment', '11']],
+    ['a malformed id', ['7', '--edit-comment', '#11']],
+  ])('should refuse %s as bad-input and write nothing', async (_name, args) => {
+    const { record, exit } = await runPost([...args, '--body-file', bodyFile])
+
+    expect(record.reason).toBe('bad-input')
+    expect(exit).toBe(1)
+    expect(writes()).toEqual([])
+  })
+})
