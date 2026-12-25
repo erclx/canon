@@ -475,6 +475,26 @@ describe('canon sessions read', () => {
     expect(statSync(out).mode & 0o077).toBe(0)
   })
 
+  it('should close a file others could read before writing to it', async () => {
+    seedNamed('a1', 'parser', [said('Go', 1)])
+    const out = join(DIR, 'parser.md')
+    writeFileSync(out, 'old', { mode: 0o644 })
+
+    await runSessions(['read', 'parser', '--out', out])
+
+    expect(readFileSync(out, 'utf8')).toContain('> Go')
+    expect(statSync(out).mode & 0o077).toBe(0)
+  })
+
+  it('should leave live unknown for a running session whose record is broken', async () => {
+    seedNamed('a1', 'parser', [said('Go', 1)])
+    writeFileSync(join(CONFIG, 'sessions', `${process.pid}.json`), '{ broken')
+
+    const result = await runSessions(['read', 'parser', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ live: null })
+  })
+
   it('should refuse a path it cannot write', async () => {
     seedNamed('a1', 'parser', [said('Go', 1)])
 

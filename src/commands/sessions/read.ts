@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  fchmodSync,
+  mkdirSync,
+  openSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { Command } from 'commander'
 import {
@@ -66,9 +73,9 @@ export function registerRead(sessions: Command): void {
         '',
         'Reads only. The name matches whole, ignoring case, and a session',
         'renamed since goes by its last name. The conversation starts at the',
-        'last compaction, its summary included, and leaves out tool output,',
-        `thinking, and subagent turns. Past ${MAX_CHARS.toLocaleString('en-US')} characters it drops the`,
-        'oldest turns and sets "cut".',
+        'last compaction, with its summary and the messages it kept word for',
+        'word, and leaves out tool output, thinking, and subagent turns. Past',
+        `${MAX_CHARS.toLocaleString('en-US')} characters it drops the oldest turns and sets "cut".`,
         '',
         'States, read off "state":',
         '  found    one session, with its conversation in "turns", oldest first',
@@ -265,10 +272,19 @@ function reportFound(
   return 0
 }
 
-/** A conversation can hold a pasted token, so only its owner may read the file. */
+/**
+ * A conversation can hold a pasted token, so only its owner may read the file.
+ * The mode on open reaches a new file alone, so one already there is changed too.
+ */
 function writePrivate(path: string, content: string): void {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, content, { mode: 0o600 })
+  const fd = openSync(path, 'w', 0o600)
+  try {
+    fchmodSync(fd, 0o600)
+    writeFileSync(fd, content)
+  } finally {
+    closeSync(fd)
+  }
 }
 
 function headerOf(session: SessionRow): string {
