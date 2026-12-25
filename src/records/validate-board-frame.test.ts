@@ -113,13 +113,21 @@ describe('checkPlan on a cited board frame', () => {
     expect(findings).toEqual([])
   })
 
-  it('should still ask a role of a folder cited beside a board frame', () => {
+  it('should not read the design folder named only in the reason', () => {
+    const findings = checkOnBoard(
+      `- \`${FRAME}\`: replaces \`canon/design/button/\``,
+    )
+
+    expect(findings).toEqual([])
+  })
+
+  it('should refuse the design folder cited beside a board frame', () => {
     const findings = checkOnBoard(
       `- \`${FRAME}\`: the pressed state`,
       '- `canon/design/button/`: the resting state',
     )
 
-    expect(kinds(findings)).toEqual(['design-reference-unclassified'])
+    expect(kinds(findings)).toEqual(['design-folder-cited'])
   })
 })
 

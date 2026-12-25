@@ -12,8 +12,10 @@ const ROWS = [
   { surface: 'board', behavior: 'A frame resizes from its corner grips' },
 ]
 
-function cites(...groups: string[]): string[] {
-  return groups.map((group) => `- \`canon/design/${group}/\`: built against`)
+function cites(...surfaces: string[]): string[] {
+  return surfaces.map(
+    (surface) => `- \`.canon/board/app/page/arm-1.html\`: the ${surface}`,
+  )
 }
 
 function section(...bullets: string[]): string[] {
@@ -21,7 +23,7 @@ function section(...bullets: string[]): string[] {
 }
 
 describe('checkBehaviorRows', () => {
-  it('should report the one row of a cited group the section does not name', () => {
+  it('should report the one row of a cited surface the section does not name', () => {
     const findings = checkBehaviorRows(
       cites('shell'),
       section('- The sidebar collapses below 768px: here, `bun test shell`'),
@@ -36,7 +38,7 @@ describe('checkBehaviorRows', () => {
     ])
   })
 
-  it('should pass when every row of a cited group is named', () => {
+  it('should pass when every row of a cited surface is named', () => {
     const findings = checkBehaviorRows(
       cites('shell'),
       section(
@@ -49,7 +51,7 @@ describe('checkBehaviorRows', () => {
     expect(findings).toEqual([])
   })
 
-  it('should report every row of a cited group when the section is absent', () => {
+  it('should report every row of a cited surface when the section is absent', () => {
     const findings = checkBehaviorRows(cites('shell'), undefined, ROWS)
 
     expect(findings.map((found) => found.subject)).toEqual([
@@ -58,7 +60,7 @@ describe('checkBehaviorRows', () => {
     ])
   })
 
-  it('should ignore the rows of a group no entry cites', () => {
+  it('should ignore the rows of a surface no entry names', () => {
     const findings = checkBehaviorRows(cites('board'), undefined, ROWS)
 
     expect(findings.map((found) => found.subject)).toEqual([
@@ -66,7 +68,7 @@ describe('checkBehaviorRows', () => {
     ])
   })
 
-  it('should owe no section for a cited group whose record has no rows', () => {
+  it('should owe no section for a cited surface whose record has no rows', () => {
     expect(checkBehaviorRows(cites('canvas'), undefined, ROWS)).toEqual([])
   })
 
@@ -112,15 +114,31 @@ describe('checkBehaviorRows', () => {
     ])
   })
 
-  it('should read a cited path deeper than the group folder as its group', () => {
+  it('should read no surface off the board path every frame carries', () => {
+    const findings = checkBehaviorRows(cites('toolbar'), undefined, ROWS)
+
+    expect(findings).toEqual([])
+  })
+
+  it('should not match a surface inside a longer word', () => {
+    const findings = checkBehaviorRows(cites('keyboard'), undefined, ROWS)
+
+    expect(findings).toEqual([])
+  })
+
+  it.each([
+    ['in another case', 'The Theme menu, open'],
+    ['as a code span', 'the `theme-menu` group'],
+    ['on a wrapped line', 'the open state of the theme\n  menu'],
+  ])('should match a hyphenated surface named %s', (_form, governs) => {
     const findings = checkBehaviorRows(
-      ['- `canon/design/board/frame.html`: redrawn, the grips move'],
+      `- \`.canon/board/app/page/arm-1.html\`: ${governs}`.split('\n'),
       undefined,
-      ROWS,
+      [{ surface: 'theme-menu', behavior: 'A pick closes it' }],
     )
 
     expect(findings.map((found) => found.subject)).toEqual([
-      'board: A frame resizes from its corner grips',
+      'theme-menu: A pick closes it',
     ])
   })
 })
@@ -186,9 +204,12 @@ describe('validateRecords over a design record', () => {
   }
 
   const CITING =
-    '## Design references\n\n- `canon/design/shell/`: built against, the shell\n\n'
+    '## Design references\n\n- `.canon/board/app/page/arm-1.html`: the shell\n\n'
 
   async function seedPlan(body: string): Promise<void> {
+    const page = join(root, '.canon', 'board', 'app', 'page')
+    mkdirSync(page, { recursive: true })
+    await writeFile(join(page, 'arm-1.html'), '<p>Shell</p>\n')
     const dir = recordsDir(root, 'plans')
     mkdirSync(dir, { recursive: true })
     await writeFile(join(dir, 'feature-a-b.md'), body)
@@ -226,7 +247,7 @@ describe('validateRecords over a design record', () => {
     expect(outcome.ok && outcome.findings).toEqual([])
   })
 
-  it('should owe nothing for a plan citing no group', async () => {
+  it('should owe nothing for a plan citing no design', async () => {
     await seedDesignRecord()
     await seedPlan(plan(''))
 
