@@ -9,7 +9,7 @@ Run this when the operator launches sessions by hand rather than through `claude
 
 When the operator launches sessions by hand, queue every prompt through `canon dispatch prompts`, which owns one file at `.canon/dispatch/prompts.md`. Never write or edit that file yourself.
 
-- The verb replaces a task and role already queued, so a retried call lands once
+- The verb replaces a task and role already queued, or one plan's row on a split task, so a retried call lands once
 - It refuses `malformed` on a hand edit that broke the shape rather than writing over it
 - The operator opens the file, opens each session in the repository root, and pastes one fence per session
 - Every `add` reads the claim on each worker branch, refusing `claimed` for a new row and dropping a queued one already launched, so a stale prompt never reaches the next paste
@@ -41,6 +41,19 @@ Queue a plan-and-build launch from `orchestrator-plan-build-launch.md` as a work
 - Add `--any-size`, which the verb writes after the task path, only when `## The arguments after the task` in that runbook passes it
 - The row carries no branch until its session links a plan, so the record names it by label under `claimUnread`
 - The watch matches the row only once the plan lands, so record its launch the same way from then on
+
+### A task split into several plans
+
+A task linking one plan per slice takes one worker row per plan, since each plan is its own branch and pull request. Run one `add` per plan, naming it:
+
+```bash
+canon dispatch prompts add <task> --role worker --plan <path> --model <model> --effort <effort> --controller <sessionId> --json
+```
+
+- `--plan` takes a path or a slug, and refuses `no-plan` for a plan the task does not link
+- Without it the verb refuses `no-plan` and lists the linked plans, since a guess launches the wrong branch
+- The rows sit under one task heading, told apart by the plan in the fence and the slug in `Name:`
+- A reviewer row stays one per task, so clear the first slice's before queuing the next one's
 
 ### The shape the verb writes
 
@@ -88,6 +101,7 @@ canon tasks promote <stem>
 
 The promote is the same call a background launch makes, and nothing else moves a hand-launched row out of `## Up next` into `## In flight`. A planner or reviewer row takes no branch the watch can match, so it stays on the operator's word, then `rm` with its role.
 
+- On a split task, pass `--plan <path>` to `rm` so the other rows stay queued, reading the slug off the launched session's name, and promote on the first launch alone
 - The promote carries the model and effort from the row's `Launch` cell into its `Session` cell, so write that cell with `--route hand` when the prompt is queued
 - `rm` answers `ok` with nothing removed for a row no longer queued, so a second clear is harmless
 - The wave after a worker's pull request opens queues `--role reviewer` for that row alone, since the worker's prompt is already gone

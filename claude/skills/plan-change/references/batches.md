@@ -14,6 +14,15 @@ One batch is one pull request, and one pull request is one plan file, named for 
 - A `**Batch N**` sub-heading inside one file's `## Files to touch` shares that branch across every batch, so the first merge strands the rest
 - Write a plan opening five batches as five files before the first line of any of them
 
+### Splitting one task
+
+Splitting one task over several plans is the operator's call, since each plan costs its own review and merge. Before writing a second plan for one task, state the pull request count the split makes and take the operator's word on it.
+
+- Say the count and the reason for the split in one line, beside what one plan would cost instead
+- Send that line to the controller when no operator is present, and write no second plan until the answer comes back
+- On a no, keep one plan, and run `canon tasks plan-link <task> <plan> --replace` if a second link already landed
+- A split the operator already asked for by its number of pull requests needs no second word
+
 ## Dependent batches
 
 State a dependent batch's dependency on the ones before it in its own `## Constraints`, naming the earlier batch's slug and stacking rather than merging into it.
