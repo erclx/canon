@@ -186,13 +186,13 @@ describe('readReleaseExcludes', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  it('should read every package exclude under its package path', async () => {
+  it('should read every package exclude from the repository root', async () => {
     await writeFile(
       join(root, 'release-please-config.json'),
       JSON.stringify({
         packages: {
           '.': { 'exclude-paths': ['web/', '.claude'] },
-          'packages/app': { 'exclude-paths': ['fixtures'] },
+          'packages/app': { 'exclude-paths': ['packages/app/fixtures/'] },
         },
       }),
     )

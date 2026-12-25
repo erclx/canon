@@ -93,9 +93,10 @@ function trimSlashes(path: string): string {
 }
 
 /**
- * Every `exclude-paths` entry in the root release-please config, joined onto
- * its package path. An absent or unreadable config reads as no excludes, since
- * the fixed dev folders still give the check a reading.
+ * Every `exclude-paths` entry in the root release-please config, each read from
+ * the repository root as release-please does, whatever its package. An absent
+ * or unreadable config reads as no excludes, since the fixed dev folders still
+ * give the check a reading.
  */
 export function readReleaseExcludes(root: string): string[] {
   let config: unknown
@@ -110,19 +111,14 @@ export function readReleaseExcludes(root: string): string[] {
   if (typeof packages !== 'object' || packages === null) return []
 
   const excludes: string[] = []
-  for (const [packagePath, entry] of Object.entries(packages)) {
+  for (const entry of Object.values(packages)) {
     if (typeof entry !== 'object' || entry === null) continue
     const paths = (entry as Record<string, unknown>)['exclude-paths']
     if (!Array.isArray(paths)) continue
 
-    const base = trimSlashes(packagePath)
     for (const path of paths) {
       if (typeof path !== 'string' || trimSlashes(path) === '') continue
-      excludes.push(
-        base === '' || base === '.'
-          ? trimSlashes(path)
-          : `${base}/${trimSlashes(path)}`,
-      )
+      excludes.push(trimSlashes(path))
     }
   }
   return excludes
