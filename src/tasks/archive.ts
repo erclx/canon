@@ -974,39 +974,57 @@ async function resolveStem(
   return matched[0]
 }
 
+export interface ResolvedTask {
+  readonly stem: string
+  readonly text: string
+}
+
+export type ArchiveCheck =
+  | { readonly ok: true; readonly task: ResolvedTask }
+  | {
+      readonly ok: false
+      readonly refusal: ArchiveRefused
+      /** The one task the selector named, absent when it named none or several. */
+      readonly task?: ResolvedTask
+    }
+
 /**
- * Archives one task as a single unit: the move, the ordering-row and backlog
- * bullet removal, and the index regen. The hook and `task-complete` both call
- * this, so every gate refuses rather than reports, as nobody is watching.
+ * Answers whether a task can archive now, and writes nothing. `archiveTask`
+ * and the merge's board read both call this, so the two never disagree about
+ * one task.
  */
-export async function archiveTask(
+export async function checkArchive(
   root: string,
   selector: TaskSelector,
-  options: ArchiveOptions = {},
-): Promise<ArchiveOutcome> {
+): Promise<ArchiveCheck> {
   const dir = tasksDir(root)
 
   if (!existsSync(dir)) {
-    return refuse('no-board', `No task board at ${relative(root, dir)}.`)
+    return {
+      ok: false,
+      refusal: refuse('no-board', `No task board at ${relative(root, dir)}.`),
+    }
   }
 
-  const resolved = await resolveStem(dir, selector)
-  if (typeof resolved !== 'string') return resolved
+  const stem = await resolveStem(dir, selector)
+  if (typeof stem !== 'string') return { ok: false, refusal: stem }
 
-  const stem = resolved
-  const from = join(dir, `${stem}.md`)
-  const text = await readFile(from, 'utf8')
+  const task = { stem, text: await readFile(join(dir, `${stem}.md`), 'utf8') }
+  const refusal = archiveRefusal(task, selector)
 
+  return refusal ? { ok: false, refusal, task } : { ok: true, task }
+}
+
+function archiveRefusal(
+  { stem, text }: ResolvedTask,
+  selector: TaskSelector,
+): ArchiveRefused | undefined {
   // An earlier slice merging late would find every box ticked, so only the last number closes.
   const last = readPullRequest(text).at(-1)
   if (selector.kind === 'pull-request' && last !== selector.number) {
-    return withMergedSlice(
-      refuse(
-        'earlier-slice',
-        `${stem} lists #${last} after #${selector.number}, so the task closes when #${last} merges.`,
-      ),
-      { dir, root, stem, text, number: selector.number },
-      options.head ?? ghHeadReader(root),
+    return refuse(
+      'earlier-slice',
+      `${stem} lists #${last} after #${selector.number}, so the task closes when #${last} merges.`,
     )
   }
 
@@ -1024,18 +1042,11 @@ export async function archiveTask(
 
   if (open.length > 0) {
     const openPositionsList = openPositions(text)
-    const refused = refuse(
+    return refuse(
       'open-outcomes',
       `${stem} has ${open.length} open outcome(s), at position(s) ${openPositionsList.join(', ')}. Close them, or cut one with \`canon tasks outcome ${stem} --cut ${openPositionsList[0]} --reason <why>\`, then archive.`,
       open,
     )
-    return selector.kind === 'pull-request'
-      ? withMergedSlice(
-          refused,
-          { dir, root, stem, text, number: selector.number },
-          options.head ?? ghHeadReader(root),
-        )
-      : refused
   }
 
   if (closed.length === 0 && cut.length === 0 && operator.length === 0) {
@@ -1044,6 +1055,45 @@ export async function archiveTask(
       `${stem} carries no outcomes, so nothing marks it shipped.`,
     )
   }
+
+  return undefined
+}
+
+/** The refusals a merged slice's own plan still moves on, while its task stays open. */
+const SLICE_REFUSALS: readonly ArchiveRefusal[] = [
+  'earlier-slice',
+  'open-outcomes',
+]
+
+/**
+ * Archives one task as a single unit: the move, the ordering-row and backlog
+ * bullet removal, and the index regen. The hook and `task-complete` both call
+ * this, so every gate refuses rather than reports, as nobody is watching.
+ */
+export async function archiveTask(
+  root: string,
+  selector: TaskSelector,
+  options: ArchiveOptions = {},
+): Promise<ArchiveOutcome> {
+  const dir = tasksDir(root)
+  const check = await checkArchive(root, selector)
+
+  if (!check.ok) {
+    const { refusal, task } = check
+    return task &&
+      selector.kind === 'pull-request' &&
+      SLICE_REFUSALS.includes(refusal.reason)
+      ? withMergedSlice(
+          refusal,
+          { dir, root, ...task, number: selector.number },
+          options.head ?? ghHeadReader(root),
+        )
+      : refusal
+  }
+
+  const { stem, text } = check.task
+  const from = join(dir, `${stem}.md`)
+  const { closed, cut, operator } = readOutcomes(text)
 
   const plans = await plansToArchive(dir, root, stem, text)
   const ready =
