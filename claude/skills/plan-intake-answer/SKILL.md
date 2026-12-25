@@ -21,7 +21,7 @@ Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/intake.md` before writing an
 - If the named folder has no unread item and the ask is to answer rather than retell, stop: `❌ Every item in <slug> carries an answer. Nothing to ask.`
 - Never fill a slot the operator did not answer. An abandoned batch leaves every unreached item unread, which is what the empty slot already means.
 - Never infer an answer from the conversation having happened. A selection reaches the file through the verb or not at all.
-- Do not promote an item, edit a verdict, or write outside the answer slots, bar the close Step 5 offers on an explicit yes. Promoting runs through `task-create` after the answers land.
+- Never promote an item, edit a verdict, or write outside the answer slots. Steps 5 and 7 hold the two exceptions, each on the operator's word, and `task-create` promotes later.
 
 ## Step 1: pick the folder
 
@@ -139,9 +139,46 @@ After each cluster, state how many clusters still carry unread items and continu
 
 Answers are on disk as each cluster completes, so a session ending mid-folder loses nothing.
 
+## Step 7: ask what ships together
+
+Ask one question, once, after the last unread item in the folder is answered and before anything is planned. It asks which small items ship together as one pull request, whether or not they share a file. A run that stops with an item still unread asks nothing.
+
+An item counts as small when all of these hold:
+
+- Its answer settles on `plan`, an `ok` over a `plan` verdict included. A `sketch` answer is undecided, so the item stays out.
+- Its `fix` touches one surface and leaves no call open
+- No task on the board cites it already
+- No row under `## Ready` in `00-overview.md` already carries it with `agreed by the operator on`, so a reopened folder asks about its new items alone
+
+Skip the question when fewer than two items count. Skip it too when an answer already named a grouping, and record that grouping as below.
+
+### Put the question
+
+Send it through the surface Step 3 used, listing each small item by its cluster, label, and title in plain words. Say that one pull request means one review, and that a revert takes every item in it.
+
+1. The suggested group first, marked as the suggestion, being every small item unless some read better apart. Give the reason.
+2. A smaller group, where one makes sense
+3. Keeping them apart, which costs a plan, a branch, and a review for each item
+
+An operator who names a grouping of their own gets that one. No answer bundles nothing and records nothing.
+
+### Record the answer
+
+The answer lands under `## Ready` in `00-overview.md`, never in a `You:` slot, and only from words the operator gave. Date it today.
+
+- Write one `Bundle` row per group agreed, in the agreed form the intake standard's template shows
+- Write one `Kept apart` row for the small items left out of every group, which no check reads and a reopened folder needs
+- Rewrite a shared-file bundle row in place when the answer covers its items, so no item sits in two bundles
+- Write the overview back whole at the main root, per `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md`
+- Run `canon records validate intake <slug> --json`, and fix a new row it reports as `bundle-unshared` or `bundle-unresolved`
+
+```markdown
+- Kept apart: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>
+```
+
 ## Retell on the operator's ask
 
-When the operator asks for a retell rather than answers, give one and skip Steps 2 to 6. Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/retell.md` for the block each item takes and the wording rules.
+When the operator asks for a retell rather than answers, give one and skip Steps 2 to 7. Read `${CLAUDE_SKILL_DIR}/../plan-intake/references/retell.md` for the block each item takes and the wording rules.
 
 - Pick among every folder `canon intake list --json` returns, unread or not, rather than the unread-only pick Step 1 makes for answering
 - Read every item in it through `canon intake list <slug> --json`, answered or not
@@ -167,5 +204,8 @@ Close the run with the path so the reader can open what changed:
 ```plaintext
 ✅ <N> answered across <N> cluster(s) in <slug>
 <M> item(s) left unread, <D> waiting on a drawing, <P> waiting on a pick
+📦 Ships together: <name>, <label>, <label>
 .canon/intake/<slug>/
 ```
+
+Omit the 📦 line when no bundle was agreed.
