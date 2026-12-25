@@ -321,7 +321,7 @@ function sharesPath(left: string, right: string): boolean {
  * resolves, and the name decides for one the row has yet to create, where a span
  * surviving `readPaths` with no extension was let through by a slash.
  */
-function isFolder(path: string, root: string): boolean {
+export function isFolder(path: string, root: string): boolean {
   const target = resolve(root, path)
   if (existsSync(target)) return statSync(target).isDirectory()
 

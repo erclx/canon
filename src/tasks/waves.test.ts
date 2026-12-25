@@ -68,8 +68,8 @@ async function board(
   await writeFile(orderingPath(ROOT), text, 'utf8')
 }
 
-async function read(): Promise<WavesReport> {
-  const outcome = await planWaves(ROOT)
+async function read(waves?: number): Promise<WavesReport> {
+  const outcome = await planWaves(ROOT, { waves })
   if (!outcome.ok) throw new Error(outcome.message)
   return outcome
 }
@@ -446,6 +446,111 @@ describe('planWaves', () => {
       .flatMap((wave) => wave.rows)
       .find((row) => row.stem === 'v1.3-third')
     expect(third?.after).toEqual([])
+  })
+
+  describe('the suggested split', () => {
+    const split = (report: WavesReport) =>
+      report.suggested.waves.map((wave) => wave.rows.map((row) => row.stem))
+    const HELD = "Wave 1. Launch on the operator's word"
+
+    it('counts held rows and leaves them under held', async () => {
+      await board([
+        { stem: 'a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'b', paths: ['src/b.ts'], waiting: HELD },
+        { stem: 'c', paths: ['src/c.ts'], waiting: HELD },
+        {
+          stem: 'd',
+          paths: ['src/d.ts'],
+          waiting: "Wave 2. Launch on the operator's word",
+        },
+      ])
+
+      const report = await read()
+      expect(split(report)).toEqual([
+        ['a', 'b'],
+        ['c', 'd'],
+      ])
+      expect(report.held).toEqual(['a', 'b', 'c', 'd'])
+      expect(report.waves).toEqual([])
+    })
+
+    it('orders a held row after the task its cell waits on', async () => {
+      await board([
+        {
+          stem: 'a',
+          paths: ['src/a.ts'],
+          waiting: "Wave 1. Launch on the operator's word, after [b](b.md)",
+        },
+        { stem: 'b', paths: ['src/b.ts'], waiting: HELD },
+      ])
+
+      expect(split(await read())).toEqual([['b'], ['a']])
+    })
+
+    it('does not order a row by a task in flight, merged, or gone', async () => {
+      await board(
+        [
+          {
+            stem: 'a',
+            paths: ['src/a.ts'],
+            waiting: 'After [run](run.md), after [gone](gone.md)',
+          },
+        ],
+        [{ stem: 'run', paths: ['src/run.ts'] }],
+      )
+
+      const report = await read()
+      expect(report.suggested.waves).toEqual([
+        { wave: 1, rows: [{ stem: 'a', after: ['run'] }] },
+      ])
+    })
+
+    it('counts every plan a task links', async () => {
+      await board([
+        { stem: 'a', paths: ['src/a.ts'] },
+        { stem: 'b', paths: ['src/b.ts'] },
+      ])
+      await writePlan('more', ['src/b.ts'])
+      await writeFile(
+        join(recordDir(ROOT, 'tasks'), 'a.md'),
+        '# a\n\nPlan: [a](../plans/feature-a.md), [more](../plans/feature-more.md)\n',
+        'utf8',
+      )
+
+      expect(split(await read())).toEqual([['a'], ['b']])
+    })
+
+    it('reads a declared directory as a folder even when two plans name it', async () => {
+      mkdirSync(join(ROOT, 'claude/skills'), { recursive: true })
+      await board([
+        { stem: 'a', paths: ['claude/skills/'] },
+        { stem: 'b', paths: ['claude/skills/'] },
+      ])
+
+      const report = await read()
+      expect(split(report)).toEqual([['a', 'b']])
+      expect(report.suggested.folders).toEqual([
+        { path: 'claude/skills', stems: ['a', 'b'] },
+      ])
+    })
+
+    it('takes the wave count it is given', async () => {
+      await board([
+        { stem: 'a', paths: ['src/a.ts'] },
+        { stem: 'b', paths: ['src/b.ts'] },
+      ])
+
+      expect(split(await read(2))).toEqual([['a'], ['b']])
+    })
+  })
+
+  it.each([0, 1.5, Number.NaN])('refuses %s as a wave count', async (waves) => {
+    await board([{ stem: 'a', paths: ['src/a.ts'] }])
+
+    expect(await planWaves(ROOT, { waves })).toMatchObject({
+      ok: false,
+      reason: 'bad-input',
+    })
   })
 
   it('reports an empty Up next as ok with no waves', async () => {
