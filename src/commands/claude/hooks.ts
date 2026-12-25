@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Command } from 'commander'
 import { PROJECT_ROOT } from '@/roots/project'
 import { RETIRED_HOOKS } from '@/sync/check'
 import {
   type HookSync,
+  PLUGIN_RUN_HOOKS,
   pluginGapNote,
   resolveHook,
   transitionHook,
@@ -156,10 +157,22 @@ async function runHookDisposition(
   }
   outroSuccess(
     action === 'decline'
-      ? `Recorded ${rel} as declined. The canon plugin no longer runs its check here.`
+      ? describeDecline(rel)
       : `Recorded ${rel} as customized. \`canon claude sync\` leaves it alone.`,
   )
   return 0
+}
+
+/** What a recorded decline changes, since only a check's own name turns the plugin's check off. */
+export function describeDecline(rel: string): string {
+  const script = basename(rel)
+  const check = PLUGIN_RUN_HOOKS[script]
+  if (check === undefined) {
+    return `Recorded ${rel} as declined. \`canon claude sync\` leaves it alone.`
+  }
+  return script === `${check}.sh`
+    ? `Recorded ${rel} as declined. The canon plugin no longer runs ${check} here.`
+    : `Recorded ${rel} as declined. Its check is part of ${check}, which still runs. Run \`canon claude decline ${check}\` to turn that off.`
 }
 
 export function describeUpdates(gitignore: number, hooks: number): string {
@@ -184,7 +197,7 @@ export function renderHookSync(
   }
   for (const entry of sync.held) {
     if (entry.state === 'waiting') {
-      logWarn(`${entry.rel} (waiting on the canon plugin, held)`)
+      logWarn(`${entry.rel} (waiting, held)`)
       continue
     }
     const settle =
@@ -205,7 +218,7 @@ export function renderHookSync(
   const { settings } = sync
   if (settings.state === 'unreadable') {
     logWarn(
-      `settings.json could not be read, so no hook group is merged: ${settings.reason}`,
+      `settings.json could not be read, so no hook script is deleted until it is fixed: ${settings.reason}`,
     )
     return sync.writes.length
   }
