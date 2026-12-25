@@ -12,8 +12,8 @@ import {
 
 /** Session record folders, which hold prose nobody publishes. */
 const UNPUBLISHED = [
-  '.claude/review/',
-  '.claude/plans/',
+  '.claude/review/', // canon-keep-record-root
+  '.claude/plans/', // canon-keep-record-root
   '.canon/tmp/',
   '.canon/review/',
   '.canon/plans/',

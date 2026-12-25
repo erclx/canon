@@ -46,14 +46,14 @@ noted() {
 # Whether the turn wrote a file, read off the transcript's tail. A turn it cannot
 # place counts as one that did.
 turn_may_write() {
-  local transcript prompt
+  local transcript prompt tail_bytes=$((4 * 1024 * 1024))
   field transcript_path && [ -f "$value" ] || return 1
   transcript=$value
   field prompt_id && [ -n "$value" ] || return 1
   prompt=$value
   case $prompt in *[!0-9A-Za-z_-]*) return 0 ;; esac
-  tail -c 4194304 "$transcript" | grep -Fq -- "\"promptId\":\"$prompt\"" || return 0
-  tail -c 4194304 "$transcript" | sed -n "/\"promptId\":\"$prompt\"/,\$p" |
+  tail -c "$tail_bytes" "$transcript" | grep -Fq -- "\"promptId\":\"$prompt\"" || return 0
+  tail -c "$tail_bytes" "$transcript" | sed -n "/\"promptId\":\"$prompt\"/,\$p" |
     grep -Eq '"name":"(Write|Edit|MultiEdit)"'
 }
 
@@ -63,7 +63,10 @@ applies() {
   case $name in
   board-validate)
     field file_path || return 0
-    case $value in */.canon/tasks/priority.md | */.claude/tasks/priority.md) return 0 ;; esac
+    case $value in
+    */.canon/tasks/priority.md) return 0 ;;
+    */.claude/tasks/priority.md) return 0 ;; # canon-keep-record-root
+    esac
     ;;
   plan-guard)
     # A write names its plan in one field, so text quoting a plan starts nothing.
@@ -79,14 +82,15 @@ applies() {
     field file_path || return 0
     case $value in
     */.canon/tasks/index.md | */.canon/tasks/archive/* | */.canon/tasks/declined/*) ;;
-    */.claude/tasks/index.md | */.claude/tasks/archive/* | */.claude/tasks/declined/*) ;;
-    */.canon/tasks/*.md | */.claude/tasks/*.md) return 0 ;;
+    */.claude/tasks/index.md | */.claude/tasks/archive/* | */.claude/tasks/declined/*) ;; # canon-keep-record-root
+    */.canon/tasks/*.md) return 0 ;;
+    */.claude/tasks/*.md) return 0 ;; # canon-keep-record-root
     esac
     ;;
   records-push)
     local main=${root%/.claude/worktrees/*}
-    [ -d "$main/.canon/.records.git" ] || [ -d "$main/.claude/.records.git" ]
-    return
+    [ -d "$main/.canon/.records.git" ] && return 0
+    [ -d "$main/.claude/.records.git" ] && return 0 # canon-keep-record-root
     ;;
   reply-check)
     # The continuation a block forced carries the field true.
@@ -113,7 +117,7 @@ applies() {
   standards-audit)
     field 'file_path|filePath' || return 0
     case $value in
-    *.claude/review/* | *.claude/plans/*) ;;
+    *.claude/review/* | *.claude/plans/*) ;; # canon-keep-record-root
     *.canon/tmp/* | *.canon/review/* | *.canon/plans/*) ;;
     *.md) return 0 ;;
     esac
