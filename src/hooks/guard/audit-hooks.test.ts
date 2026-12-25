@@ -442,6 +442,29 @@ describe('review-post-scan.sh verdicts', () => {
       expect(result.code).toBe(2)
     })
 
+    const refused: Record<string, () => string> = {
+      'a shell variable': () => '-F body=@$F',
+      'an inline body': () => "-f body='looks fine'",
+      'a body on stdin': () => '-F body=@-',
+      'a file not written yet': () => '-F body=@.canon/tmp/not-written.md',
+      'a body the scan fails': body,
+    }
+
+    for (const [label, flags] of Object.entries(refused)) {
+      it.concurrent(`should name canon pr post when refusing ${label} on ${tree.label}`, async ({
+        expect,
+      }) => {
+        const result = await run(
+          hook,
+          reviewPost(flags()),
+          join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+        )
+
+        expect(result.stderr).toContain('canon pr post <number> --body-file')
+        expect(result.code).toBe(2)
+      })
+    }
+
     // A same-call edit can change the file after the scan read it, so a variable path is refused rather than resolved.
     for (const path of ['$F', '${F}', '"$F"']) {
       it.concurrent(`should refuse a body path of ${path} on ${tree.label}`, async ({
