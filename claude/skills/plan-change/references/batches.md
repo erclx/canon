@@ -22,6 +22,7 @@ Splitting one task over several plans is the operator's call, since each plan co
 - Send that line to the controller when no operator is present, and write no second plan until the answer comes back
 - On a no, keep one plan, and run `canon tasks plan-link <task> <plan> --replace` if a second link already landed
 - A split the operator already asked for by its number of pull requests needs no second word
+- A fan-in set the operator already agreed to is exempt too, since its members open no pull request and the set ships as one
 
 ## Dependent batches
 
