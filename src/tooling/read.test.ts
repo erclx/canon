@@ -159,7 +159,7 @@ describe('renderStackSections', () => {
 
   it('should print each gitattributes group under its own heading', () => {
     writeStack(
-      '[stack]\nname = "demo"\n\n[gitattributes]\n"# Design record" = ["canon/design/** linguist-documentation"]\n',
+      '[stack]\nname = "demo"\n\n[gitattributes]\n"# Reference pages" = ["docs/reference/** linguist-documentation"]\n',
     )
     const manifest = loadManifest(ROOT, 'demo')
 
@@ -168,7 +168,7 @@ describe('renderStackSections', () => {
         '',
         '## Gitattributes',
         '',
-        '- `# Design record`: `canon/design/** linguist-documentation`',
+        '- `# Reference pages`: `docs/reference/** linguist-documentation`',
         '',
       ].join('\n'),
     )
