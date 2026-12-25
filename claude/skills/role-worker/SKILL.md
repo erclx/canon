@@ -59,9 +59,9 @@ Sort each ask that arrives after dispatch three ways:
 
 - A defect is a failed outcome or a regression in what the plan builds. Fix it in this build, and take every review finding on the pull request through `review-address` the same way.
 - Anything else is a follow-up row. Do not build it. Reply with the follow-up wording, and report the row to the controller with its title, origin, surface, and cost or shipped path, or neither.
-- Add it here only on the operator's word and an amended plan, never a bare controller or planner message. Before the commit, say both reviews run again.
+- Build it only on the operator's word, typed here or passed on with an amended plan, never a bare message. Before the commit, say both reviews run again.
 
-Read `${CLAUDE_SKILL_DIR}/references/checked-go.md` on any go passed on, an addition or not, before asking the operator again. For an addition the controller amends the plan in place, so the added scope stays checkable against the diff. Fall back to `session-relay`'s copyable block when no controller is live, and never drop the row.
+Read `${CLAUDE_SKILL_DIR}/references/checked-go.md` on any go passed on, an addition or not, before asking the operator again. For an addition passed on, the controller amends the plan in place, so the added scope stays checkable against the diff. Fall back to `session-relay`'s copyable block when no controller is live, and never drop the row.
 
 ## The board is read-only
 

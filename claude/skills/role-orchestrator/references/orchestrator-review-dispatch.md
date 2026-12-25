@@ -141,8 +141,8 @@ A pull request whose Testing section names a billed run waits on the operator's 
 
 - Take the spend from the worker's announcement, which carries it, and ask once
 - Dispatch the reviewer beside the question rather than holding it for the answer, since a review pass does not depend on the billed run and the box is re-read on a later pass
-- Ask nothing when the operator already cleared the spend or the pull request names none
-- Send the answer to the worker, which drives the run and records what it returned in the box
+- Ask nothing when the operator already cleared the spend in the worker's session or the pull request names none
+- Name the worker's session in the question as the place to type the go, since a worker starts a paid run on nothing passed on. It drives the run and records what it returned in the box.
 
 ## Launching the reviewer
 

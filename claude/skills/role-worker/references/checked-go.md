@@ -16,13 +16,14 @@ The go covers the act it names in this build, and nothing beside it.
 - An unpaid run, in the place `measured-runs.md` allows it
 - An edit the plan already covers
 - An addition to scope, once the controller has amended the plan with it
+- The ship chain, as far as its draft pull request
 
 ### Reading an amended plan
 
-The check asks for a fresh word when the plan changed after the go. The amendment that writes in the addition the go named is the one change that does not count.
+The amendment writing in an approved addition always lands after the go, and the check passes it only as far as it carries the go out.
 
 - Compare the amended lines with the turn, and build only what the turn named
-- Ask again about any amended line the turn does not cover, and about any other change to the plan since the go that touches the act
+- Ask again about any amended line the turn does not cover
 
 ## What it never starts
 

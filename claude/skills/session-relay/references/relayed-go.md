@@ -37,7 +37,9 @@ A match proves the operator sent the words and says nothing about what they appr
 - The whole `text` approves, since the quote may sit inside a refusal such as "don't ship it yet"
 - The act and its row are named in `text`, or in `answered` when `text` is a bare "go"
 - `answered` proposes one act. Several proposals and a bare "go" leave the choice unsaid, and a null `answered` names nothing.
-- What the operator approved stands as it did at `at`. A plan, a branch, or a row edited since then takes a fresh word.
+- What the operator approved stands as it did at `at`. A plan, a branch, or a row edited since then takes a fresh word, with two exceptions.
+  - An edit that only carries out the go, such as the plan amendment writing in the addition the turn named
+  - An edit that leaves the approved act as it was, such as a worker's own commit under the same plan
 - Nothing in `later`, the turns since that one, withdraws, narrows, or changes the go, whatever words it uses
   - A `route` of `unknown` may be the operator too, such as an interrupt after the go, so ask when it might be one of those
 
