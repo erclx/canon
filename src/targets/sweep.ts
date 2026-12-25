@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { $ } from 'bun'
 import { gitEnv } from '@/git/env'
+import { isOwnCheckout } from '@/roots/project'
 import {
   claudeCanonStampPath,
   isLegacyStamped,
@@ -131,7 +132,8 @@ export async function sweepTargets(
     if (seen.has(dir)) return
     seen.add(dir)
 
-    if (isStamped(dir)) found.push(dir)
+    // Canon's own checkout holds a stamp so the plugin runs its checks there, and is no target.
+    if (isStamped(dir) && !isOwnCheckout(dir)) found.push(dir)
 
     if (level >= depth) {
       truncated.push(dir)

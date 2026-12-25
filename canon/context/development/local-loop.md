@@ -70,7 +70,7 @@ Spawns `src/cli.ts` as a real process against a temporary directory, so a case a
 
 ### `.claude/hooks/`
 
-Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. The five here serve this repository alone, each with a `canon-no-seed:` reason, and the canon plugin runs the session checks every project shares.
+Holds this repository's Claude Code hooks, wired through `.claude/settings.json`. The five here serve this repository alone, each with a `canon-no-seed:` reason, and the canon plugin runs the session checks every project shares. They exit in a project with no stamp, so `canon/config/config.json` is an empty one.
 
 - Those checks run the installed plugin and `canon`, so a change under `src/hooks/` or `claude/hooks/` reaches a session here only after a release
 - Every hook reading a payload opens with `IFS= read -r -d '' -t 2 input`, never `cat`, as `src/hooks/guard/` tests hold. `write-hook` carries why

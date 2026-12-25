@@ -192,6 +192,14 @@ describe('plugin check wiring', () => {
 
 describe('plugin check filter', () => {
   describe('the project it runs in', () => {
+    it("should start a check in this repository's own checkout", async () => {
+      const search = acting('search-reminder')
+
+      await runCheck('search-reminder', search, { from: ROOT })
+
+      expect(calls()).toContain(`hooks check search-reminder in ${ROOT}`)
+    })
+
     it.each(CHECKS)(
       'should start nothing for %s while the project holds its script',
       async (name) => {
