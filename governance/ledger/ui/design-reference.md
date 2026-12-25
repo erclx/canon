@@ -9,11 +9,11 @@ The rule states canon's own design handoff, generalized from Frameboard's projec
 
 ## Where the design lives
 
-| Bullet                         | Source                                                                                                                                                                                                                    | Read       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Build against the tracked copy | House choice: a canvas changes under the build with no history, so a reviewer cannot tell which version a surface was built against. Scoped on 2026-11-28 to the folder the plan cites, since a built frame is a snapshot | 2026-11-28 |
-| Load the keeper skill          | House choice: the rule governs an edit and carries no procedure, so a session without the skill copies frames in by hand or skips the group index file                                                                    | 2026-10-21 |
-| No hand edits                  | House choice: a reference edited by hand drifts from its canvas source, and the next sync overwrites the edit or reports it as a change nobody made                                                                       | 2026-10-18 |
+| Bullet                         | Source                                                                                                                                                                                                           | Read       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Build against the cited design | House choice: a build matching another design than the plan's fails its own review. Widened on 2026-12-25 from the tracked copy to the picked frame, whose lock and this bullet's edit ban hold the target still | 2026-12-25 |
+| Load the keeper skill          | House choice: the rule governs an edit and carries no procedure, so a session without the skill copies frames in by hand or skips the group index file                                                           | 2026-10-21 |
+| No hand edits                  | House choice: a reference edited by hand drifts from its canvas source, and the next sync overwrites the edit or reports it as a change nobody made                                                              | 2026-10-18 |
 
 ## Showing the comparison
 
