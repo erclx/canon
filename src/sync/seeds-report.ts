@@ -57,7 +57,7 @@ export function buildSeedsReport(
       continue
     }
 
-    if (sameContent(seed.src, seed.dest)) {
+    if (matchesInstalledSeed(seed.src, seed.dest)) {
       entries.push({ state: 'matching', rel })
       continue
     }
@@ -103,8 +103,10 @@ function attribute(
 ): boolean {
   if (differing.length === 0) return false
 
-  const index =
-    readGitHistory(toolkitRoot, differing) ?? readShippedHistory(toolkitRoot)
+  const index = readSeedHistory(
+    toolkitRoot,
+    differing.map((file) => toRepoPath(relative(toolkitRoot, file.src))),
+  )
 
   if (index === undefined) return true
 
@@ -127,26 +129,25 @@ function attribute(
 }
 
 /**
- * The git history of the differing seeds, or `undefined` when it names none of them. A package
- * untracked inside an enclosing repository reads git cleanly and finds nothing, which is no history.
+ * The published versions of the given seed paths, from git, or from the shipped index when git names none
+ * of them. A package untracked inside an enclosing repository reads git cleanly and finds nothing.
  */
-function readGitHistory(
+export function readSeedHistory(
   toolkitRoot: string,
-  differing: readonly DifferingSeed[],
+  paths: readonly string[],
 ): HistoryIndex | undefined {
-  const paths = differing.map((file) =>
-    toRepoPath(relative(toolkitRoot, file.src)),
-  )
   const index = readHistoryIndex(toolkitRoot, paths)
 
-  return paths.some((path) => index?.has(path)) ? index : undefined
+  return paths.some((path) => index?.has(path))
+    ? index
+    : readShippedHistory(toolkitRoot)
 }
 
 /**
  * Compares the target against what an install would write, not the seed source, which differs for a
  * markdown seed carrying the stub marker the install strips.
  */
-function sameContent(source: string, dest: string): boolean {
+export function matchesInstalledSeed(source: string, dest: string): boolean {
   const installed = readFileSync(dest)
 
   if (!rewritesOnInstall(source)) {

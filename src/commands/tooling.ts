@@ -197,6 +197,10 @@ export function register(program: Command): void {
         '  0  the target matches the stack',
         '  1  a file, script, dependency, or gitignore entry differs, or a refusal',
         '',
+        'A present seed that differs prints why: stale for an older shipped copy,',
+        'edited for one the project changed, and unattributed where no history could',
+        'be read. It never changes the exit, since a seed belongs to the project.',
+        '',
         '`sync --check` reports the same list and always exits 0. Use `diff` to',
         'gate CI, and keep `--check` for scripts that already call it.',
         '',
@@ -1138,7 +1142,12 @@ function report(result: ScanResult, target: string): void {
 
   logStep('Scanning seeds')
   for (const entry of result.seeds) {
-    if (entry.state === 'present') logInfo(entry.dest)
+    if (entry.state === 'present' && entry.cause === undefined) {
+      logInfo(entry.dest)
+    }
+  }
+  for (const entry of result.seeds) {
+    if (entry.cause !== undefined) logWarn(`${entry.dest} (${entry.cause})`)
   }
   for (const entry of result.seeds) {
     if (entry.state === 'missing') logAdd(entry.dest)
