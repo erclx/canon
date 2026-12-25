@@ -36,7 +36,14 @@ Holds the live-session roster and the branch claim, split by what a stub has to 
 - `live.ts` matches a record to its stamped start time, and marks it unverified where it can only probe a signal or, across pid namespaces, a socket file. `liveness()` stays synchronous for the gate
 - `resolve.ts` joins a session to its branch, scoping `--branch` to the shared directory, and confirms a row `via: 'listener'` when its socket accepts, since macOS has no process filesystem
 - `claim.ts` composes `claimed` from the roster, worktrees, and `branchRefs()`, which misses a branch pushed since the last fetch. Two readable flags stay apart so a failed read never reads unclaimed
-- `tail.ts` reads a transcript's last 1 MiB per row. No contract describes an entry, so `stop.ts` reads an unknown one as `unknown`, `context.ts` as `null`, and `said.ts`, over 64 MiB, as `unread`
+
+### The log readers in `src/sessions/`
+
+No contract describes a log entry, so each reader answers with doubt on a shape it does not know rather than skipping it.
+
+- `tail.ts` reads a transcript's last 1 MiB per roster row, where `stop.ts` answers `unknown` and `context.ts` answers `null`
+- `said.ts` searches the last 64 MiB for the operator's words, and answers `unread`
+- `find.ts` matches a name against this repository's logs alone, and `conversation.ts` streams one whole log for its turns, answering `unread`
 
 ## Gotchas
 
