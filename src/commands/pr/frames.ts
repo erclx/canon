@@ -1,5 +1,4 @@
 import type { Command } from 'commander'
-import { statSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { execa } from 'execa'
@@ -25,7 +24,6 @@ import {
   readFrame,
   readReel,
   scanReel,
-  isDesignReference,
   referenceSlug,
   type TreeEntry,
 } from '@/pr/frames'
@@ -80,9 +78,9 @@ const FRAMES_REFUSALS: Record<FramesCommandRefusal, string> = {
   'no-number':
     '--add, --reel, and --drop write for one pull request, so name its number.',
   'bad-box':
-    '--add takes --box <n>, a positive whole number naming the checklist box, or --reference, as <page>/<frame> or a tracked canon/design/<surface>/<name> path, never both. --reel takes neither, since a reel films every box at its width.',
+    '--add takes --box <n>, a positive whole number naming the checklist box, or --reference, as <page>/<frame>, never both. --reel takes neither, since a reel films every box at its width.',
   'bad-reference':
-    '--reference takes <page>/<frame> or a tracked canon/design/<surface>/<name> path, each half opening on a letter or digit and holding only letters, digits, dots, underscores, and dashes, with no `--` in either, so the capture files under a name that reads back as the frame.',
+    '--reference takes <page>/<frame>, the board frame the capture shows, each half opening on a letter or digit and holding only letters, digits, dots, underscores, and dashes, with no `--` in either, so the capture files under a name that reads back as the frame.',
   'bad-head':
     '--head takes a commit sha, 7 to 40 lowercase hex characters. A branch name or a path would file the frame under a folder that names no commit.',
   'bad-pass':
@@ -131,7 +129,7 @@ export function registerFrames(pr: Command): void {
     .option('--box <n>', 'The checklist box the frame shows, with --add')
     .option(
       '--reference <address>',
-      'The design reference the capture shows, as <page>/<frame> or a tracked canon/design/<surface>/<name> path, with --add in place of --box',
+      'The design reference the capture shows, as <page>/<frame>, with --add in place of --box',
     )
     .option(
       '--head <sha>',
@@ -169,13 +167,11 @@ export function registerFrames(pr: Command): void {
         'so nothing is checked out and no other branch is touched. A frame lands',
         'at pr-<number>/<short-head>/<pass>/box-<n>.png, or box-<n>-<theme>.png',
         'with --theme, or ref-<page>--<frame>.png for a design reference capture',
-        'passed as --reference <page>/<frame> in place of --box, or',
-        'ref-design--<surface>--<name>.png for a tracked canon/design/<surface>/<name>',
-        'reference, whose --add must name that same file, and `link` names that',
-        `path on ${FRAMES_BRANCH}, so it survives a rewrite that drops other pull`,
-        'requests and resolves until its own pull request is dropped. The pass',
-        'segment keeps a second pass at one head and box from replacing an image',
-        'an earlier comment shows. The first --add creates the branch.',
+        'passed as --reference <page>/<frame> in place of --box, and `link` names',
+        `that path on ${FRAMES_BRANCH}, so it survives a rewrite that drops other`,
+        'pull requests and resolves until its own pull request is dropped. The',
+        'pass segment keeps a second pass at one head and box from replacing an',
+        'image an earlier comment shows. The first --add creates the branch.',
         '',
         `--reel <file> pushes one animated WebP of at most ${REEL_MAX_BYTES / 1_000_000} MB to`,
         'pr-<number>/<short-head>/<pass>/reel-<width>.webp beside the box frames,',
@@ -226,7 +222,7 @@ export function registerFrames(pr: Command): void {
         '  bad-mode          not exactly one of --add, --reel, --drop, --prune',
         '  no-number         --add, --reel, or --drop named no pull request',
         '  bad-box           --add with both --box and --reference, or neither, or --reel with either',
-        '  bad-reference     --reference is not <page>/<frame> or canon/design/<surface>/<name> in the safe name form, or the tracked path is no file',
+        '  bad-reference     --reference is not <page>/<frame> in the safe name form',
         '  bad-head          --head is not 7 to 40 lowercase hex characters',
         '  bad-pass          --add or --reel without a compact UTC --pass stamp',
         '  bad-scope         --drop with a --pass and no --head, or a --pass that is no compact UTC stamp',
@@ -535,27 +531,6 @@ async function runFrames(
 
   const invalid = framesArgumentRefusal(number, opts)
   if (invalid !== undefined) return refuseFrames(invalid)
-
-  if (opts.reference !== undefined && isDesignReference(opts.reference)) {
-    const tracked = resolve(
-      root,
-      opts.reference.endsWith('.png')
-        ? opts.reference
-        : `${opts.reference}.png`,
-    )
-    const refuseTracked = (message: string) =>
-      refuseWith('bad-reference', message, emitJson, root)
-    if (!statSync(tracked, { throwIfNoEntry: false })?.isFile()) {
-      return refuseTracked(
-        `${opts.reference} is not a file under the repository, so no tracked reference can be filed from it.`,
-      )
-    }
-    if (opts.add === undefined || resolve(opts.add) !== tracked) {
-      return refuseTracked(
-        `--add must name ${tracked}, since a tracked reference files its own image and a different one would disagree with its label.`,
-      )
-    }
-  }
 
   const bytes =
     opts.add === undefined ? undefined : await readFrame(resolve(opts.add))
