@@ -12,7 +12,14 @@ describe('checkReleaseType', () => {
       [],
     )
 
-    expect(reading).toEqual({ type: 'feat', bumping: true, warned: true })
+    expect(reading).toEqual({
+      type: 'feat',
+      bumping: true,
+      warned: true,
+      excluded: [],
+      dev: ['e2e/capture.spec.ts', 'scripts/film.sh'],
+      counted: true,
+    })
   })
 
   it('should not warn on a fix touching only .github', () => {
@@ -42,7 +49,12 @@ describe('checkReleaseType', () => {
       [],
     )
 
-    expect(reading).toEqual({ type: 'docs', bumping: false, warned: false })
+    expect(reading).toMatchObject({
+      type: 'docs',
+      bumping: false,
+      warned: false,
+      counted: false,
+    })
   })
 
   it('should count a file under exclude-paths as excluded', () => {
@@ -92,7 +104,74 @@ describe('checkReleaseType', () => {
   it('should read no type off a title with no conventional shape', () => {
     const reading = checkReleaseType('add y', ['e2e/x.ts'], [])
 
-    expect(reading).toEqual({ type: null, bumping: false, warned: false })
+    expect(reading).toMatchObject({
+      type: null,
+      bumping: false,
+      warned: false,
+      counted: false,
+    })
+  })
+
+  it('should count a warned set mixing excluded and dev files', () => {
+    const reading = checkReleaseType(
+      'feat(sandbox): run a scenario in the cloud',
+      ['sandbox/x.ts', 'scripts/run.sh', 'tests/x.ts'],
+      ['sandbox'],
+    )
+
+    expect(reading).toEqual({
+      type: 'feat',
+      bumping: true,
+      warned: true,
+      excluded: ['sandbox/x.ts'],
+      dev: ['scripts/run.sh', 'tests/x.ts'],
+      counted: true,
+    })
+  })
+
+  it('should not count a set wholly under exclude-paths', () => {
+    const reading = checkReleaseType(
+      'feat(site): add a hero',
+      ['web/src/hero.astro', 'web/hero.test.ts'],
+      ['web'],
+    )
+
+    expect(reading).toMatchObject({
+      warned: true,
+      excluded: ['web/src/hero.astro', 'web/hero.test.ts'],
+      dev: [],
+      counted: false,
+    })
+  })
+
+  it('should count a file an exclude entry names outright, since the release tool matches folders alone', () => {
+    const reading = checkReleaseType(
+      'fix(x): pin the runner',
+      ['runner.json'],
+      ['runner.json'],
+    )
+
+    expect(reading).toMatchObject({
+      warned: true,
+      excluded: [],
+      dev: ['runner.json'],
+      counted: true,
+    })
+  })
+
+  it('should list neither group for a file users receive', () => {
+    const reading = checkReleaseType(
+      'feat(x): add y',
+      ['src/x.ts', 'web/x.ts'],
+      ['web'],
+    )
+
+    expect(reading).toMatchObject({
+      warned: false,
+      excluded: ['web/x.ts'],
+      dev: [],
+      counted: true,
+    })
   })
 })
 

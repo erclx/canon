@@ -32,19 +32,22 @@ export interface ReleaseTypeReading {
   readonly bumping: boolean
   /** A bumping title whose every changed file is dev or release-excluded. */
   readonly warned: boolean
+  /** Changed files the release tool skips, each under an excluded folder. */
+  readonly excluded: readonly string[]
+  /** Changed files users never receive that the release tool still counts. */
+  readonly dev: readonly string[]
+  /** Whether the release tool would list the change under this title. */
+  readonly counted: boolean
 }
 
-function isUnder(path: string, prefix: string): boolean {
-  return path === prefix || path.startsWith(`${prefix}/`)
+/** Matches the way release-please does, on a folder prefix and never a file. */
+function isExcluded(path: string, excludes: readonly string[]): boolean {
+  return excludes.some((prefix) => path.startsWith(`${prefix}/`))
 }
 
 function isDevPath(path: string, excludes: readonly string[]): boolean {
   const top = path.split('/')[0] ?? ''
-  return (
-    DEV_FOLDERS.has(top) ||
-    TEST_FILE.test(path) ||
-    excludes.some((prefix) => isUnder(path, prefix))
-  )
+  return DEV_FOLDERS.has(top) || TEST_FILE.test(path) || excludes.includes(path)
 }
 
 /**
@@ -57,17 +60,32 @@ export function checkReleaseType(
   changed: readonly string[],
   excludes: readonly string[],
 ): ReleaseTypeReading {
+  const excluded = changed.filter((path) => isExcluded(path, excludes))
+  const dev = changed.filter(
+    (path) => !isExcluded(path, excludes) && isDevPath(path, excludes),
+  )
+
   const match = TITLE_TYPE.exec(title)
-  if (match === null) return { type: null, bumping: false, warned: false }
+  if (match === null) {
+    return {
+      type: null,
+      bumping: false,
+      warned: false,
+      excluded,
+      dev,
+      counted: false,
+    }
+  }
 
   const [, type, bang] = match
   const bumping = BUMPING_TYPES.has(type) || bang !== undefined
   const warned =
     bumping &&
     changed.length > 0 &&
-    changed.every((path) => isDevPath(path, excludes))
+    excluded.length + dev.length === changed.length
+  const counted = bumping && excluded.length < changed.length
 
-  return { type, bumping, warned }
+  return { type, bumping, warned, excluded, dev, counted }
 }
 
 function trimSlashes(path: string): string {
