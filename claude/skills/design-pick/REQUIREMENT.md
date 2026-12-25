@@ -57,6 +57,8 @@ The pick lands only once it holds at every width, and the run leaves a record of
 - A pick given in the operator's own words is restated in one sentence before a redraw, and a reopened question names the earlier arms that already meet the new wish
 - Rounds sit on `.canon/board/` and every one stays there after the close, with no copy made elsewhere
 
+The winning frames are locked at the close, at every width and state, so a plan can cite them and a later round draws beside them.
+
 ### Where a pick lives
 
 A pick's frames sit beside what they answer, and one page shows what won.

@@ -32,6 +32,7 @@ manual = [
   "The board was served and its link emitted ahead of the pick question. Unwired: the harness captures no tool calls and cannot assert ordering, and step 6 ends the server it started before anything reads the tree.",
   "The close deleted no page holding a frame, a losing round's among them. Unwired: the run names its own page, so a deleted one leaves no path to assert.",
   "Every arm sat in a named section from the draw, and a later round was a row on the question's page with the earlier one muted. Unwired: Frameboard keeps sections in its own layout.json, and a headless run may never reach a second round.",
+  "The close locked the winning arm's frame at every width and no losing arm's. Unwired: Frameboard keeps the lock in its own layout.json, and the run names its own page.",
   "The project was filed under the Picks home folder. Unwired: where Frameboard records a folder is its own layout rather than this skill's.",
   "Each arm named the references frame it draws on and what it takes, and copied no text or number off it. Semantic: a pattern cannot tell a borrowed structure from a copied one.",
   "A rule round drew each arm at its smallest case, its largest case, and a short window, named arm-<id>-<case>-<px>, and the judge read every case before picking. Unwired: the seeded decision is one callout rather than a rule many surfaces follow, so the run draws no case frames.",

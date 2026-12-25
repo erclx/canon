@@ -90,4 +90,6 @@ Judge the <outcome> the session whose sessionId is <sender-id> sends you, agains
 
 ## Landing the pick
 
-A design session never applies its pick, per `role-planner`. On the pick message, file the landing as a row and plan it, so a worker lands the winning arm through `design-record` in a pull request the reviewers read. The `ui-audit` and `ui-performance` skills take no launch of their own, since each runs inside another skill.
+A design session never applies its pick, per `role-planner`. On the pick message, file the build itself as the row, with no row ahead of it to land the design. Its plan cites the winning frames under `## Design references`, and its worker carries their values through `design-record` in the same pull request.
+
+The `ui-audit` and `ui-performance` skills take no launch of their own, since each runs inside another skill.

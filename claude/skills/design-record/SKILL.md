@@ -14,7 +14,13 @@ Keep the record of what the project's design is. The record has two halves, each
 | Design document  | `canon/DESIGN.md` | `${CLAUDE_SKILL_DIR}/references/design.md` |
 | Reference folder | `canon/design/`   | `${CLAUDE_SKILL_DIR}/references/folder.md` |
 
-The document holds the rules and each role's intent, and the folder holds the pictures a build matches.
+The document holds the rules and each role's intent, and the folder holds the pictures of the designs landed there.
+
+A new pick lands no picture. It stays on the board as a locked frame, which a plan cites and a build matches.
+
+- Skip Steps 2 to 5 in a project whose `canon/design/` holds no group folder, a seeded stub index included, and go from Step 1 to Step 6
+- Run Step 4 in a project that has one only for a pick whose plan cites a folder there, and leave every other pick on the board
+- Run Step 6 for every pick, whichever way it is kept
 
 ## Guards
 
@@ -25,7 +31,7 @@ The document holds the rules and each role's intent, and the folder holds the pi
 
 Read `canon/design/index.md` from the project root, then the group files it links and the group folders beside them.
 
-- A missing folder or index is set up at Step 3, once Step 2 has found the sync
+- A missing index beside a group folder is written at Step 3, once Step 2 has found the sync
 - An index carrying one hand-kept table of groups, a file list, or a canvas mapping is an older shape, so say the index predates the standard
 - Add nothing to an older index in its own shape. Step 4 moves it before writing a group file, and Step 5 drops a retired row from it.
 
@@ -35,7 +41,7 @@ Find the sync before writing anything, since every folder step runs through it. 
 
 When no sync resolves, skip Steps 3 to 5 and capture no frame in the sync's place. Report `⚠ No design sync found, so the pick did not land in canon/design/. Add one or name the command, then re-run.` and go on to Step 6, which needs no sync.
 
-## Step 3: set up the folder
+## Step 3: write a missing index
 
 Skip this step when `canon/design/index.md` exists, even as a stub, since a stub the project's stack seeded is the setup.
 
@@ -73,12 +79,12 @@ Retire a reference in the change that removes its surface from the app.
 
 ## Step 6: carry a pick into the design document
 
-A pick that settles color, type, spacing, radius, or an interaction changes the design document as well as the folder. Skip this step when the pick changed layout or structure alone, since the reference carries that, and write only the operator's window where the pick hands one over.
+A pick that settles color, type, spacing, radius, or an interaction changes the design document. Skip this step when the pick changed layout or structure alone, since the picked frame carries that, and write only the operator's window where the pick hands one over.
 
 - Carry each value into the stylesheet the document's lead names, and its intent into the document's sections under `design.md`
 - A project with no stylesheet yet writes one of its own for the values, and the lead names its path
 - A values record names in its lead the module it renders from and the command that renders it. Edit that module and run that command, never the document.
-- A pick settling an interaction, such as a drag range or what a tap opens, writes one row to `## Behavior` under `design.md`, naming the surface's group
+- A pick settling an interaction, such as a drag range or what a tap opens, writes one row to `## Behavior`, naming the surface as `design.md` states
 - A pick taken on the live prototype writes its row too, since no frame carries the interaction
 
 ### The operator's window

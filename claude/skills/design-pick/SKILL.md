@@ -124,7 +124,7 @@ Read `${CLAUDE_SKILL_DIR}/references/answering.md` before the question goes out,
 ## Step 5: loop on the pick
 
 1. Add each iteration as the next row on the question's page, muting the rounds above it. An overwritten row cannot be reopened, and the losing round stops a correction re-proposing a rejected arm.
-2. Write fresh arms off the pick and return to Step 2 where the correction opens a new question. Revise the one arm's frame where it does not.
+2. Write fresh arms off the pick and return to Step 2 where the correction opens a new question. Revise the one arm's frame where it does not, or draw a new one beside a frame an earlier close locked.
 3. Re-render, hand off again, and take the next answer per `references/answering.md`.
 4. Repeat until the operator says it is right. A run stopping because the arms stopped differing has stopped early.
 5. Hold the real surface untouched across every iteration. Nothing outside the run's own board pages changes until the pick is final.
@@ -145,7 +145,7 @@ Offer one prototype, once, after the first layout pick on an app or product surf
 
 1. Apply the winning arm to the real surface, in one change.
 2. Close out any document stating the decision as open, in the same change, naming the winner and the arms that stayed defensible. Skip this where nothing stated the decision.
-3. Hand the winning arm's frame refs to `canon:design-record`, which lands them in the project's design record. Report it rather than proceeding silently when that skill does not resolve.
+3. Run `frameboard frame lock <ref>` on the winning arm's frame at every width and state, or say the verb is missing. Hand the refs to `canon:design-record`, reporting it if it does not resolve.
 4. Draw a standalone pick's `00-next` as `references/drawing.md` states. A pick from a finding or an item writes back per `references/from-finding.md` instead, and a track's pick does neither.
 5. Keep every row and page on the board, the losing rounds among them, since they are the revert record and no copy is made. Delete no page that holds a frame.
 6. End the serve command if this run started it, since Frameboard carries no stop verb. Leave a server the operator started running.
@@ -161,7 +161,7 @@ The prototype page stays on the board, since later changes land on it first.
 Cite these rather than restating them. A step reimplemented here rots against the skill that owns it.
 
 - `plan-change` plans the work once the pick is made, and declares the pull request boundary that plan carries
-- `design-record` lands the winning arm in the reference folder and its values in the design document from the picked page, which the close keeps
+- `design-record` carries the winning arm's values into the design document from the picked page, which the close keeps for a plan to cite
 - `references/widths.md` carries how to read a contrast, a column width, or a tap target off a frame, and `canon drive` runs the probes without gating
 - `design-taste` carries the layer catalog, the ordering, grey-boxing, and the defaults an arm should reach past
 - `write-human` carries the voice for any copy an arm puts in front of a reader
