@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { resolveSurfacePath } from '@/roots/surface'
+import { gitBlobHash, toRepoPath } from '@/sync/history'
+import { matchesInstalledSeed, readSeedHistory } from '@/sync/seeds-report'
 import {
   type Disposition,
   type DomainDispositions,
@@ -46,7 +48,7 @@ export type DriftCause = 'stale' | 'edited' | 'unattributed'
 
 /**
  * On every file row, `rel` is the golden path the record is keyed by and `dest` the path the project holds
- * it at. `cause` is set on a drifted config alone.
+ * it at. `cause` is set on a drifted config, and on a present seed that differs from the shipped one.
  */
 export interface ConfigState {
   readonly rel: string
@@ -60,6 +62,8 @@ export interface SeedState {
   readonly rel: string
   readonly dest: string
   readonly state: 'missing' | 'present'
+  /** Report-only, since a seed belongs to the project once copied, so it never raises `totalChanges`. */
+  readonly cause?: DriftCause
 }
 
 export interface EntryState {
@@ -112,6 +116,46 @@ export interface ScanResult {
 function driftCause(recorded: string | undefined, dest: string): DriftCause {
   if (recorded === undefined) return 'unattributed'
   return hashFile(dest) === recorded ? 'stale' : 'edited'
+}
+
+interface DifferingSeed {
+  readonly index: number
+  readonly manifest: Manifest
+  readonly rel: string
+  readonly path: string
+}
+
+/**
+ * Why each present seed differs. No stamp records a seed, so a copy matching any version shipped is `stale`,
+ * and one is `edited` only where that seed's history was read. The config path counts, since a seed can move from it.
+ */
+function seedCauses(
+  differing: readonly DifferingSeed[],
+): { readonly index: number; readonly cause: DriftCause }[] {
+  if (differing.length === 0) return []
+
+  const toolkitRoot = dirname(dirname(differing[0].manifest.dir))
+  const files = differing.map(({ index, manifest, rel, path }) => ({
+    index,
+    path,
+    sources: [manifest.seedsDir, manifest.configsDir].map((dir) =>
+      toRepoPath(relative(toolkitRoot, join(dir, rel))),
+    ),
+  }))
+  const history = readSeedHistory(
+    toolkitRoot,
+    files.flatMap((file) => file.sources),
+  )
+
+  return files.map(({ index, path, sources }) => {
+    const versions = sources.flatMap((source) => [
+      ...(history?.get(source)?.keys() ?? []),
+    ])
+    if (versions.length === 0) return { index, cause: 'unattributed' }
+
+    const shipped = versions.includes(gitBlobHash(readFileSync(path)))
+    return { index, cause: shipped ? 'stale' : 'edited' }
+  })
 }
 
 function isIdentical(golden: Buffer, dest: string): boolean {
@@ -187,6 +231,7 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
   }
 
   const seeds: SeedState[] = []
+  const differing: DifferingSeed[] = []
   const seenSeeds = configPaths(chain)
 
   for (const manifest of chain) {
@@ -218,14 +263,20 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
         continue
       }
 
-      seeds.push({
-        rel,
-        dest,
-        state: existsSync(resolveSurfacePath(target, dest))
-          ? 'present'
-          : 'missing',
-      })
+      const path = resolveSurfacePath(target, dest)
+      const present = existsSync(path)
+      if (
+        present &&
+        !matchesInstalledSeed(join(manifest.seedsDir, rel), path)
+      ) {
+        differing.push({ index: seeds.length, manifest, rel, path })
+      }
+      seeds.push({ rel, dest, state: present ? 'present' : 'missing' })
     }
+  }
+
+  for (const { index, cause } of seedCauses(differing)) {
+    seeds[index] = { ...seeds[index], cause }
   }
 
   const packagePath = join(target, 'package.json')

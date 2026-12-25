@@ -86,6 +86,11 @@ import {
 import { copyPreservingMode } from '@/sync/copy'
 import { RETIRED_HOOKS } from '@/sync/check'
 import { applyHookSync, readHookSync } from '@/sync/hook-sync'
+import {
+  permissionRemoval,
+  RETIRED_MERGE_ASK,
+  RETIRED_MERGE_DENY,
+} from '@/sync/retired-permissions'
 import { buildSeedsReport } from '@/sync/seeds-report'
 import {
   describeUpdates,
@@ -222,16 +227,8 @@ export function sessionDefaultsWarnings(plan: SessionDefaultsPlan): string[] {
     warnings.push(`settings.json lacks ${lacking}. ${MIGRATE_DEFAULTS}`)
   }
   // The migration never removes an entry, so the operator removes these two.
-  if (plan.holdsMergeAsk) {
-    warnings.push(
-      'settings.json still asks before `canon pr merge`, which the seed no longer carries, so every merge prompts in every permission mode but dontAsk, which denies it. Remove that ask entry by hand to let a merge the operator named run',
-    )
-  }
-  if (plan.holdsMergeDeny) {
-    warnings.push(
-      "settings.json still denies `canon pr merge`, so the orchestrator cannot merge here even on the operator's word. Remove that deny entry by hand to let a merge the operator named run",
-    )
-  }
+  if (plan.holdsMergeAsk) warnings.push(permissionRemoval(RETIRED_MERGE_ASK))
+  if (plan.holdsMergeDeny) warnings.push(permissionRemoval(RETIRED_MERGE_DENY))
   return warnings
 }
 

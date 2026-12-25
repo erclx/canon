@@ -24,6 +24,7 @@ The report opens with the binary version against the newest published one, and a
 | `seeds`           | A seed the project edited                   | Merge by hand                            |
 | `unmovedSurfaces` | A surface still at its `.claude/` spelling  | `canon migrate surface-roots`            |
 | `newRules`        | A rule your stack ships that you lack       | `canon gov install <stack> --add <rule>` |
+| `permissions`     | A settings entry the toolkit once wrote     | Remove by hand if you do not want it     |
 | `reverse`         | A folder at a path the toolkit once shipped | Read its verdict below                   |
 
 Attribution reads `canon/config/config.json`, falling back to `.claude/canon/config.json`. Without a stamp the report reads the toolkit's git history, which needs a clone. `newRules` installs nothing, and a target on a retired stack such as `react` or `astro` runs `canon gov detect . --stack node --json` for the rules its manifests propose.
@@ -34,7 +35,7 @@ Attribution reads `canon/config/config.json`, falling back to `.claude/canon/con
 - `unattributed` means the toolkit shipped the path, but the content matches no published version
 - `project` means it only shares a retired name
 
-Add `--json` for a machine-readable report and `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded artifacts, seed drift, tooling, `reverse`, and a hook the project edited never count toward that code. An unmigrated domain does, and so does a hook script `canon sync` would add, replace, delete, or wire.
+`--json` prints a machine-readable report. Use `--exit-code` to fail CI when a target falls behind. Project-authored files, superseded files, seed drift, tooling, `permissions`, `reverse`, and an edited hook never count toward that code. An unmigrated domain does, and so does a hook script `canon sync` would add, replace, delete, or wire.
 
 ## Update canon itself
 

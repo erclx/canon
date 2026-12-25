@@ -4,6 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { gitEnv } from '@/git/env'
+import {
+  readHistoryIndex,
+  serializeHistory,
+  SHIPPED_HISTORY_PATH,
+} from '@/sync/history'
 import { hashContent, stampPath } from '@/sync/stamp'
 import type { Manifest } from '@/tooling/manifest'
 import { scan } from '@/tooling/scan'
@@ -779,5 +784,107 @@ describe('scan with held scripts', () => {
     expect(result.dispositions[0]?.moved).toBe(true)
     expect(result.scripts.map((entry) => entry.key)).toEqual(['lint'])
     expect(result.totalChanges).toBe(1)
+  })
+})
+
+describe('scan seed cause', () => {
+  const APP = 'canon/config/app.toml'
+  const OLDER = '# [drive]\n'
+  const SHIPPED = '# [drive]\n# [pages]\n'
+
+  function git(...args: string[]): void {
+    const result = spawnSync(
+      'git',
+      ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args],
+      { env: gitEnv() },
+    )
+    if (result.status !== 0) throw new Error(result.stderr.toString())
+  }
+
+  function commit(path: string, body: string): void {
+    seedFile(path, body)
+    git('add', '--', path)
+    git('commit', '-qm', 'version')
+  }
+
+  /** A stack whose one seed git holds in an older and a current version. */
+  function publishedStack(): Manifest {
+    const manifest = makeManifest('base')
+    git('init', '-q')
+    commit(join(manifest.seedsDir, APP), OLDER)
+    commit(join(manifest.seedsDir, APP), SHIPPED)
+    return manifest
+  }
+
+  it('should read an untouched older copy as stale', () => {
+    const manifest = publishedStack()
+    const dir = target()
+    seedFile(join(dir, APP), OLDER)
+
+    const result = scan([manifest], dir)
+
+    expect(result.seeds).toEqual([
+      { rel: APP, dest: APP, state: 'present', cause: 'stale' },
+    ])
+    expect(result.totalChanges).toBe(0)
+  })
+
+  it('should read a copy matching no shipped version as edited', () => {
+    const manifest = publishedStack()
+    const dir = target()
+    seedFile(join(dir, APP), '[drive]\n')
+
+    const result = scan([manifest], dir)
+
+    expect(result.seeds[0]?.cause).toBe('edited')
+    expect(result.totalChanges).toBe(0)
+  })
+
+  it('should read a differing copy with no history as unattributed', () => {
+    const manifest = makeManifest('base')
+    seedFile(join(manifest.seedsDir, APP), SHIPPED)
+    const dir = target()
+    seedFile(join(dir, APP), OLDER)
+
+    const result = scan([manifest], dir)
+
+    expect(result.seeds[0]?.cause).toBe('unattributed')
+    expect(result.totalChanges).toBe(0)
+  })
+
+  it('should leave the cause off a seed matching the shipped copy', () => {
+    const manifest = publishedStack()
+    const dir = target()
+    seedFile(join(dir, APP), SHIPPED)
+
+    expect(scan([manifest], dir).seeds).toEqual([
+      { rel: APP, dest: APP, state: 'present' },
+    ])
+  })
+
+  it('should read a copy shipped while the seed was still a config as stale', () => {
+    const manifest = makeManifest('base')
+    git('init', '-q')
+    commit(join(manifest.configsDir, '.lintstagedrc'), 'older\n')
+    git('rm', '-q', 'tooling/base/configs/.lintstagedrc')
+    commit(join(manifest.seedsDir, '.lintstagedrc'), 'current\n')
+    const dir = target()
+    seedFile(join(dir, '.lintstagedrc'), 'older\n')
+
+    expect(scan([manifest], dir).seeds[0]?.cause).toBe('stale')
+  })
+
+  it('should attribute from the shipped index where the toolkit has no git', () => {
+    const manifest = publishedStack()
+    const index = readHistoryIndex(root, ['tooling/base/seeds'])
+    seedFile(
+      join(root, SHIPPED_HISTORY_PATH),
+      serializeHistory(index ?? new Map()),
+    )
+    rmSync(join(root, '.git'), { recursive: true })
+    const dir = target()
+    seedFile(join(dir, APP), OLDER)
+
+    expect(scan([manifest], dir).seeds[0]?.cause).toBe('stale')
   })
 })

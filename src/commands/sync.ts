@@ -67,6 +67,10 @@ export function register(program: Command): void {
         'and merging only the hook groups of .claude/settings.json.',
         'Tooling is not synced. Refuses a dirty working tree.',
         '',
+        '--check also names each .claude/settings.json permission entry the',
+        'toolkit once wrote and has since dropped, under `permissions`. No',
+        'sync removes one, and none counts toward --exit-code.',
+        '',
         'Exit codes:',
         '  0  synced, no domain installed, or --check without --exit-code',
         '  1  the target or a dirty tree was refused, opening the pull request',
@@ -196,6 +200,7 @@ function renderCheck(report: CheckReport): void {
 
   renderSeeds(report)
   renderHooks(report)
+  renderPermissions(report)
 
   if (report.superseded.length > 0) {
     logStep('Superseded by a newer layout')
@@ -392,6 +397,26 @@ function renderHooks(report: CheckReport): void {
       ? 'No settings.json runs these. Run `canon claude init` to seed it.'
       : 'Run `canon sync` to wire them, or `canon claude decline <path>` to opt out of one.',
   )
+}
+
+/**
+ * Prints each leftover with what removing it changes, or that the lists went unread. Nothing prints
+ * for a file read clean, since the section names a hand edit and no command.
+ */
+function renderPermissions(report: CheckReport): void {
+  const { permissions } = report
+  if (permissions.state === 'unreadable') {
+    logStep('permissions')
+    logWarn(`Not read, so leftovers are unknown: ${permissions.reason}`)
+    return
+  }
+  if (permissions.leftovers.length === 0) return
+
+  logStep('permissions the toolkit no longer writes')
+  for (const leftover of permissions.leftovers) {
+    logWarn(`${leftover.entry} (${leftover.list})`)
+    logInfo(leftover.removal)
+  }
 }
 
 /**

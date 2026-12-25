@@ -1,6 +1,6 @@
 ---
 title: Drift report
-description: What canon sync --check reports, being the drift states, the eight side sections no sync applies, and version skew
+description: What canon sync --check reports, being the drift states, the nine side sections no sync applies, and version skew
 ---
 
 # Drift report
@@ -34,7 +34,7 @@ A registry install attributes seeds from the seed history index its package ship
 
 ## Side sections
 
-Eight sections sit outside the per-domain scan, and no sync applies them. Each returns empty when `managed` is false. A managed target holds `.claude/`, a `CLAUDE.md`, or a root-layout domain, and an unmanaged one is routed to `canon init`.
+Nine sections sit outside the per-domain scan, and no sync applies them. Each returns empty when `managed` is false. A managed target holds `.claude/`, a `CLAUDE.md`, or a root-layout domain, and an unmanaged one is routed to `canon init`.
 
 | Section           | Reports                                                                            | Exit |
 | ----------------- | ---------------------------------------------------------------------------------- | ---- |
@@ -46,10 +46,25 @@ Eight sections sit outside the per-domain scan, and no sync applies them. Each r
 | `newSkills`       | A plugin skill the target has not seen. Needs no command.                          | No   |
 | `reverse`         | `unclaimed` folders the toolkit once shipped                                       | No   |
 | `hooks`           | Hook `writes` and `held` scripts, unwired hooks, and `retired` entries still wired | Yes  |
+| `permissions`     | `leftovers`, settings entries the toolkit once wrote and dropped                   | No   |
 
 The Exit column marks what counts toward `--exit-code`, which for `hooks` is a write, an unwired hook, or an `unreadable` state. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon sync` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
 
 `newRules` and `newSkills` come back empty on a shallow clone or registry install, which is unmeasured rather than clean.
+
+### Leftover permissions
+
+Each `permissions.leftovers` entry carries its `list`, the `entry`, and a `removal` naming the hand edit and what it changes. No command removes one, since a project may have typed the same entry on purpose. An `unreadable` state means the lists were never read, so it says nothing about leftovers.
+
+## Starter file causes
+
+`canon tooling diff <stack> --json` compares each present seed with every version the toolkit shipped. A seed that differs keeps its `present` state and gains a `cause`, which never raises `totalChanges` or changes the exit.
+
+| Cause          | Meaning                                               |
+| -------------- | ----------------------------------------------------- |
+| `stale`        | An older shipped copy the project never touched       |
+| `edited`       | Matches no version shipped, so the project changed it |
+| `unattributed` | The toolkit had no history to compare it with         |
 
 ## Version skew
 

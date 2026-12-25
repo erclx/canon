@@ -143,7 +143,7 @@ describe('sessionDefaultsWarnings', () => {
     })
 
     expect(sessionDefaultsWarnings(plan)).toEqual([
-      'settings.json still asks before `canon pr merge`, which the seed no longer carries, so every merge prompts in every permission mode but dontAsk, which denies it. Remove that ask entry by hand to let a merge the operator named run',
+      'The toolkit once wrote `Bash(canon pr merge:*)` to permissions.ask and no longer does. Remove it from .claude/settings.json by hand if the project does not want it. While it stays, every `canon pr merge` prompts in every permission mode but dontAsk, which denies it. Removing it lets a merge the operator named run.',
     ])
   })
 
@@ -168,7 +168,7 @@ describe('sessionDefaultsWarnings', () => {
     })
 
     expect(sessionDefaultsWarnings(plan)).toEqual([
-      "settings.json still denies `canon pr merge`, so the orchestrator cannot merge here even on the operator's word. Remove that deny entry by hand to let a merge the operator named run",
+      "The toolkit once wrote `Bash(canon pr merge:*)` to permissions.deny and no longer does. Remove it from .claude/settings.json by hand if the project does not want it. While it stays, the orchestrator cannot run `canon pr merge` even on the operator's word. Removing it lets a merge the operator named run.",
     ])
   })
 

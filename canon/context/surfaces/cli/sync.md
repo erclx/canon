@@ -28,6 +28,10 @@ Holds the one engine `gov` installs and syncs through, the workflow `canon sync`
 - It merges only the hook groups of `.claude/settings.json`, cutting a deleted retired script's entries before it wires the rest
 - A hook the report reads as `drifted`, or as `retired` with no `since`, is held, since only a history match proves the copy untouched
 
+### `src/sync/retired-permissions.ts`
+
+Lists each settings entry the seed dropped, for the `permissions` side section. Its test compares the list with the seed's git history, so dropping an entry from the seed owes a row there.
+
 ### `src/targets/`
 
 Owns the machine-level index of target projects, kept under `stateDir()`.
