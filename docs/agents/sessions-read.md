@@ -35,7 +35,7 @@ A found record and each row in `sessions` carry the same fields about the sessio
 
 - `sessionId` and `name`, where `name` is null for a session nothing named
 - `app`: where it started, as `terminal`, `desktop`, or `unknown`
-- `live`: null where the roster cannot say, so read null as still running
+- `live`: null where the roster cannot say, such as beside a broken record of something running, so read null as still running
 - `self`: whether it is the session making the call
 - `lastAt` and `firstWords`: its last date and how it opened, to tell unnamed ones apart
 
@@ -51,7 +51,7 @@ A found record adds `compacted`, `cut`, and `turns`, or `out` in place of `turns
 | `summary`       | The summary a compaction left                                                       |
 | `unknown`       | The log names no sender, as on a script's prompt or an interrupt                    |
 
-Past 120,000 characters the oldest turns are dropped and `cut` is true. The last summary and the newest turn stay whatever their length, so a record can run past that figure.
+Past 120,000 characters the oldest turns are dropped and `cut` is true. A compaction keeps a few messages word for word, and those follow its summary. The last summary and the newest turn stay whatever their length, so a record can run past that figure.
 
 **What is left out**
 

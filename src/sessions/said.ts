@@ -97,7 +97,7 @@ export function stringOf(value: unknown): string | null {
 }
 
 /** Null where the content holds no text in either shape the client writes. */
-export function textOf(content: unknown): string | null {
+function textOf(content: unknown): string | null {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return null
   const texts = content.flatMap((block: unknown) =>

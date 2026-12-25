@@ -158,107 +158,159 @@ function isUnknownTurn(entry: Entry): boolean {
 }
 
 /**
+ * The messages a compaction carried over word for word, which its summary says
+ * nothing about. Empty where it kept none, and null on an unknown shape.
+ */
+function keptBy(boundary: Entry): ReadonlySet<unknown> | null {
+  const metadata = boundary.compactMetadata
+  const kept = isRecord(metadata) ? metadata.preservedMessages : undefined
+  if (kept === undefined || kept === null) return new Set()
+  return isRecord(kept) && Array.isArray(kept.uuids)
+    ? new Set(kept.uuids)
+    : null
+}
+
+function turn(
+  from: Speaker,
+  text: string | null,
+  at: unknown,
+  question: string | null = null,
+): ConversationTurn[] | null {
+  if (text === null) return null
+  if (text.trim() === '') return []
+  return [{ at: stringOf(at), from, text: text.trim(), question }]
+}
+
+/** A peer's message carries the meta mark too, so its origin is read first. */
+function promptTurns(
+  source: Entry,
+  content: unknown,
+  at: unknown,
+  isProgram: boolean,
+): ConversationTurn[] | null {
+  const kind = isRecord(source.origin) ? source.origin.kind : undefined
+  if (kind === 'task-notification') return []
+  if (kind === 'peer') return turn('other-session', typedText(content), at)
+  if (source.isMeta === true) return []
+  const isOperator = kind === 'human' && !isProgram
+  return turn(isOperator ? 'operator' : 'unknown', typedText(content), at)
+}
+
+function pickedTurns(result: Entry, at: unknown): ConversationTurn[] | null {
+  if (!isRecord(result.answers)) return null
+  const notes = isRecord(result.annotations) ? result.annotations : {}
+  const turns: ConversationTurn[] = []
+  for (const [question, answer] of Object.entries(result.answers)) {
+    const picked = stringOf(Array.isArray(answer) ? answer.join(', ') : answer)
+    if (picked === null) return null
+    const beside = notes[question]
+    const note = isRecord(beside) ? (stringOf(beside.notes) ?? '') : ''
+    turns.push(...(turn('operator', `${picked}\n${note}`, at, question) ?? []))
+  }
+  return turns
+}
+
+function userTurns(entry: Entry): ConversationTurn[] | null {
+  const { content } = entryMessage(entry)
+  const at = entry.timestamp
+  if (entry.isCompactSummary === true) {
+    return turn('summary', typedText(content), at)
+  }
+  const result = entry.toolUseResult
+  if (isRecord(result) && 'questions' in result) return pickedTurns(result, at)
+  if (isToolResult(content)) return []
+  return promptTurns(entry, content, at, isFromProgram(entry))
+}
+
+/** What one entry says, empty where nobody spoke, null on an unknown shape. */
+function turnsIn(entry: Entry): ConversationTurn[] | null {
+  if (entry.type === 'user') return userTurns(entry)
+  if (entry.type === 'assistant') {
+    return turn(
+      'session',
+      wordsOf(entryMessage(entry).content),
+      entry.timestamp,
+    )
+  }
+  if (entry.type === 'attachment') {
+    const { attachment } = entry
+    if (!isRecord(attachment) || attachment.type !== 'queued_command') return []
+    const { prompt, timestamp } = attachment
+    return promptTurns(attachment, prompt, timestamp, false)
+  }
+  return isUnknownTurn(entry) ? null : []
+}
+
+/** What one entry gave, beside the id a compaction may keep it by. */
+interface Heard {
+  readonly uuid: unknown
+  readonly turns: readonly ConversationTurn[]
+  readonly doubt: ConversationUnread | null
+}
+
+/**
  * Collects the turns of one log. The format is the client's own and
- * unpublished, so a shape it does not know sets `doubt` rather than being
- * dropped, and a compaction clears doubt about what it left behind.
+ * unpublished, so a shape it does not know leaves doubt rather than being
+ * dropped, and a compaction clears doubt about what it did not keep.
  */
 class Conversation {
-  turns: ConversationTurn[] = []
-  doubt: ConversationUnread | null = null
   compacted = false
+
+  private heard: Heard[] = []
+  private ids = new Set<unknown>()
+  private kept: ReadonlySet<unknown> | null = new Set()
 
   constructor(private readonly all: boolean) {}
 
+  get turns(): ConversationTurn[] {
+    return this.heard.flatMap((entry) => entry.turns)
+  }
+
+  get doubt(): ConversationUnread | null {
+    return this.heard.find((entry) => entry.doubt !== null)?.doubt ?? null
+  }
+
+  addBroken(): void {
+    this.hear({ uuid: undefined, turns: [], doubt: 'broken-entry' })
+  }
+
+  /** A kept message can be logged again after the summary, and counts once. */
   add(entry: Entry): void {
     if (entry.isSidechain === true) return
-    if (entry.type === 'user') this.addUser(entry)
-    else if (entry.type === 'assistant') this.addReply(entry)
-    else if (entry.type === 'attachment') this.addAttachment(entry)
-    else if (isUnknownTurn(entry)) this.doubt = 'unknown-entry'
+    if (entry.subtype === 'compact_boundary') this.kept = keptBy(entry)
+
+    const { uuid } = entry
+    if (uuid !== undefined && this.ids.has(uuid)) return
+    const turns = turnsIn(entry)
+    const heard: Heard = {
+      uuid,
+      turns: turns ?? [],
+      doubt: turns === null ? 'unknown-entry' : null,
+    }
+    if (entry.isCompactSummary === true) this.compact(heard)
+    else this.hear(heard)
   }
 
-  private push(
-    from: Speaker,
-    text: string | null,
-    at: unknown,
-    question: string | null = null,
-  ): void {
-    if (text === null) {
-      this.doubt = 'unknown-entry'
+  private hear(heard: Heard): void {
+    if (heard.turns.length === 0 && heard.doubt === null) return
+    this.heard.push(heard)
+    if (heard.uuid !== undefined) this.ids.add(heard.uuid)
+  }
+
+  /** Puts the kept messages after the summary, which covers what ran before. */
+  private compact(summary: Heard): void {
+    const { kept } = this
+    this.compacted = true
+    this.kept = new Set()
+    const doubt = kept === null ? 'unknown-entry' : summary.doubt
+    if (this.all) {
+      this.hear({ ...summary, doubt })
       return
     }
-    if (text.trim() === '') return
-    this.turns.push({ at: stringOf(at), from, text, question })
-  }
-
-  private addReply(entry: Entry): void {
-    const words = wordsOf(entryMessage(entry).content)
-    this.push('session', words?.trim() ?? null, entry.timestamp)
-  }
-
-  private addUser(entry: Entry): void {
-    const { content } = entryMessage(entry)
-    if (entry.isCompactSummary === true) {
-      this.compacted = true
-      if (!this.all) {
-        this.turns = []
-        this.doubt = null
-      }
-      this.push('summary', typedText(content), entry.timestamp)
-      return
-    }
-
-    const result = entry.toolUseResult
-    if (isRecord(result) && 'questions' in result) {
-      this.addPicked(result, entry.timestamp)
-      return
-    }
-    if (isToolResult(content)) return
-    this.addPrompt(entry, content, entry.timestamp, isFromProgram(entry))
-  }
-
-  private addAttachment(entry: Entry): void {
-    const { attachment } = entry
-    if (!isRecord(attachment) || attachment.type !== 'queued_command') return
-    this.addPrompt(attachment, attachment.prompt, attachment.timestamp, false)
-  }
-
-  /** A peer's message carries the meta mark too, so its origin is read first. */
-  private addPrompt(
-    source: Entry,
-    content: unknown,
-    at: unknown,
-    isProgram: boolean,
-  ): void {
-    const kind = isRecord(source.origin) ? source.origin.kind : undefined
-    if (kind === 'task-notification') return
-    if (kind === 'peer') {
-      this.push('other-session', typedText(content), at)
-      return
-    }
-    if (source.isMeta === true) return
-    const isOperator = kind === 'human' && !isProgram
-    this.push(isOperator ? 'operator' : 'unknown', typedText(content), at)
-  }
-
-  private addPicked(result: Entry, at: unknown): void {
-    if (!isRecord(result.answers)) {
-      this.doubt = 'unknown-entry'
-      return
-    }
-    const notes = isRecord(result.annotations) ? result.annotations : {}
-    for (const [question, answer] of Object.entries(result.answers)) {
-      const picked = Array.isArray(answer) ? answer.join(', ') : answer
-      const beside = notes[question]
-      const note = isRecord(beside) ? stringOf(beside.notes) : null
-      const text = stringOf(picked)
-      this.push(
-        'operator',
-        text === null || note === null ? text : `${text}\n${note}`,
-        at,
-        question,
-      )
-    }
+    const carried = this.heard.filter(({ uuid }) => kept?.has(uuid))
+    this.heard = []
+    this.ids = new Set()
+    for (const heard of [{ ...summary, doubt }, ...carried]) this.hear(heard)
   }
 }
 
@@ -293,8 +345,8 @@ function fit(
 
 /**
  * Reads what was said in a session since its last compaction, that summary
- * included. Tool output, thinking, and subagent turns are left out. A shape it
- * does not know answers `unread`, so a partial read never passes for a whole one.
+ * and what it kept word for word included. Tool output, thinking, and subagent
+ * turns are left out. An unknown shape answers `unread`, never a partial read.
  */
 export function readConversation(
   path: string,
@@ -310,7 +362,7 @@ export function readConversation(
       if (line === '') continue
       const entry = parseEntry(line)
       if (entry !== null) conversation.add(entry)
-      else if (ended) conversation.doubt = 'broken-entry'
+      else if (ended) conversation.addBroken()
     }
   } catch {
     return { state: 'unread', reason: 'read-failed' }

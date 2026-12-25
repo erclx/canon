@@ -47,6 +47,14 @@ function summary(text: string, minute: number): object {
   return user(text, minute, { origin: undefined, isCompactSummary: true })
 }
 
+function boundary(uuids: unknown): object {
+  return {
+    type: 'system',
+    subtype: 'compact_boundary',
+    compactMetadata: { preservedMessages: { uuids } },
+  }
+}
+
 function queued(prompt: unknown, kind: string, minute: number): object {
   return {
     type: 'attachment',
@@ -297,6 +305,58 @@ describe('readConversation compaction', () => {
       ['summary', 'Second summary'],
       ['operator', 'New ask'],
     ])
+  })
+
+  it('should keep the messages a compaction kept word for word', () => {
+    const path = seed([
+      user('Old ask', 1, { uuid: 'u1' }),
+      user('Kept ask', 2, { uuid: 'u2' }),
+      { ...reply('Kept reply', 3), uuid: 'u3' },
+      boundary(['u2', 'u3']),
+      summary('Summary', 4),
+      user('New ask', 5, { uuid: 'u5' }),
+    ])
+
+    expect(spoken(path)).toEqual([
+      ['summary', 'Summary'],
+      ['operator', 'Kept ask'],
+      ['session', 'Kept reply'],
+      ['operator', 'New ask'],
+    ])
+  })
+
+  it.each([[false], [true]])(
+    'should show a kept message logged again once, with all as %s',
+    (all) => {
+      const kept = user('Kept ask', 1, { uuid: 'u1' })
+      const path = seed([kept, boundary(['u1']), summary('Summary', 2), kept])
+
+      expect(spoken(path, { all })).toHaveLength(2)
+    },
+  )
+
+  it('should drop what an earlier compaction kept and the last did not', () => {
+    const path = seed([
+      user('Kept once', 1, { uuid: 'u1' }),
+      boundary(['u1']),
+      summary('First', 2),
+      boundary([]),
+      summary('Second', 3),
+    ])
+
+    expect(spoken(path)).toEqual([['summary', 'Second']])
+  })
+
+  it.each([
+    ['a kept message in an unknown shape', ['u1'], user(42, 1, { uuid: 'u1' })],
+    ['a kept list in an unknown shape', 'u1', user('Go', 1, { uuid: 'u1' })],
+  ])('should read %s as unread', (_name, uuids, entry) => {
+    const path = seed([entry, boundary(uuids), summary('Summary', 2)])
+
+    expect(readConversation(path)).toEqual({
+      state: 'unread',
+      reason: 'unknown-entry',
+    })
   })
 
   it('should ignore an unknown shape the last compaction left behind', () => {
