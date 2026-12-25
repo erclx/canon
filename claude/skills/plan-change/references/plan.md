@@ -91,8 +91,8 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | `## Files to touch`    | each file with a one-line reason                                            | Always                                            |
 | `## Verbatim`          | settled wording that lands unchanged in a file, one H3 per block            | When wording is settled                           |
 | `## Deferred`          | each piece of scope left for a later row, under its filed task's stem       | When the plan leaves scope for a later row        |
-| `## Design references` | the tracked design folders the change builds against, each with its surface | When Files to touch names a rendered-surface file |
-| `## Behavior rows`     | each Behavior row of a cited design group, built here or ruled out          | When a cited group has rows in the design record  |
+| `## Design references` | the picked board frames or design folders to build from, with their surface | When Files to touch names a rendered-surface file |
+| `## Behavior rows`     | each Behavior row of a cited surface, built here or ruled out               | When a cited surface has rows in the record       |
 | `## Reference images`  | the untracked images the plan was shaped against, each from the main root   | When an image shaped the plan                     |
 | `## Verification`      | the test or command that proves each outcome                                | Always                                            |
 | `## Risks`             | conflicts, coupling, and the tricky spots                                   | Always                                            |
@@ -246,22 +246,22 @@ A deferral written in prose alone reaches the worker that reads the plan once, a
 
 A plan whose `## Files to touch` names a rendered-surface file (`.tsx`, `.jsx`, `.astro`, `.vue`, `.svelte`, `.html`, or `.css`) carries this section. It tells the building session which accepted design to open before it writes a line.
 
-- Give each entry a folder path under `canon/design/` and the surface it governs, as one bullet
-- Write `None identified.` when the project has no `canon/design/` folder or no folder governs the change, so the section reads as considered
-- Cite a tracked folder only, since the building session opens its light and dark images and its frame HTML from the working tree
-- `canon records validate plans` reports `section-missing` for a plan that names a rendered-surface file and omits the section
+- Give each entry the picked frame's path from the main worktree root, `.canon/board/<project>/<page>/<frame>.html`, and the surface it governs. Name every picked width's frame ahead of the colon.
+- Cite a `canon/design/` folder instead when the pick was landed there, which states a role as below. A board frame states none, since a pick is locked and a new frame replaces it.
+- Write `None identified.` when no picked design governs the change, so the section reads as considered
+- `canon records validate plans` reports `section-missing` when a rendered-surface file has no section, and `board-frame-unresolved` when a cited board path is no file, as a whole page is
 
 **What to cite**
 
 A frame is the target for the build of its own pick and a snapshot of that pick after it, so a later change to its surface does not reopen it.
 
-- Cite a folder only when the change builds its pick for the first time or redraws it on purpose
-- Read a pick as unbuilt when the row came from its sketch round or design pick, or its task names that pick as the one it builds, and as built otherwise, so the group file needs no marker
+- Cite a frame or a folder only when the change builds its pick for the first time or redraws it on purpose
+- Read a pick as unbuilt when the row came from its sketch round or design pick, or its task names that pick as the one it builds, and as built otherwise, so neither one needs a marker
 - Write `None identified.` for a change to an already-built surface, which builds against `canon/DESIGN.md`, and name under `## Risks` any group `## Behavior` row the change would break
 
 **Roles**
 
-Each entry states whether the change leaves its folder true or alters it, so a redraw reaches the builder as a line rather than a contradiction found after merge.
+Each folder entry states whether the change leaves its folder true or alters it, so a redraw reaches the builder as a line rather than a contradiction found after merge.
 
 - Open the text after the colon on `built against` when the change leaves the folder true, or on `redrawn` when it alters what the folder shows
 - Follow the role with what stays true or what changes
@@ -271,24 +271,24 @@ Each entry states whether the change leaves its folder true or alters it, so a r
 
 **Holding a redraw**
 
-A worker redraws a cited board frame its build makes untrue when the diff decides the new content, and names an uncited one as out of date rather than redrawing it. A plan keeps a redraw out of the build with a hold rather than a third role.
+A worker redraws the board frame behind a cited folder when the diff decides the new content, and names an uncited folder as out of date rather than redrawing it. A plan keeps a redraw out of the build with a hold rather than a third role.
 
 - Hold the folder in `## Constraints`, naming the row that owns its redraw, and cite it `built against` if the build still reads it
 
 ### Behavior rows
 
-A design group's settled interactions live in the design record's `## Behavior` table, where no frame shows them. A plan citing that group under `## Design references` names each of its rows here, so a row reaches the build or is ruled out on the page.
+A design group's settled interactions live in the design record's `## Behavior` table, where no frame shows them. A plan citing that group, or a board frame drawing its surface, names each of its rows here, so a row reaches the build or is ruled out on the page.
 
 - Write a row the change builds as `<row text>: here, <the check that proves it>`
 - Write a row the change leaves as `<row text>: out, <why>`
 - Copy the row text from the record's Behavior cell. A bold label and a trailing period are dropped before the two are compared.
-- Leave the section out when no cited group has rows
+- Leave the section out when no cited surface has rows
 
-`canon records validate plans` reports `behavior-unstated` for a row of a cited group no bullet names, and for one marked with nothing after its mark. It skips the check in a project with no design record.
+`canon records validate plans` reports `behavior-unstated` for a row of a cited `canon/design/` group no bullet names, and for one marked with nothing after its mark. It reads no group off a board frame, and skips the check in a project with no design record.
 
 ### Reference images
 
-A plan shaped against an image no tracked folder holds carries this section, such as drive evidence, an image in an intake item, or a design board frame. It tells the building session which images to open before its first edit, and it stays apart from `## Design references`, which cites tracked folders alone.
+A plan shaped against an image that is no picked design carries this section, such as drive evidence or an image in an intake item. It tells the building session which images to open before its first edit, and it stays apart from `## Design references`, which cites picked designs alone.
 
 - Give each entry an image path and what the image shows, as one bullet
 - Write each path from the main worktree root, since these images are gitignored and a linked worktree holds no copy. A path relative to a linked worktree resolves nowhere.
@@ -485,6 +485,7 @@ Add as <where> in `<path/to/file>`, after <anchor>.
 
 ## Design references
 
+- `.canon/board/<project>/<page>/<frame>.html`: <the surface it governs>
 - `canon/design/<surface>/`: built against, <the surface it governs and what stays true>
 - `canon/design/<surface>/`: redrawn, <the surface it governs and what changes>
 

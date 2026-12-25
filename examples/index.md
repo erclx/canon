@@ -18,7 +18,7 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 
 - [Task](planning/v03.2-surge-alerts.md): the surge alert task with its origins, outcomes, and findings. Read against `claude/skills/task-create/references/tasks.md` at `891fb0d6`.
 - [Board](planning/priority.md): Tidewell's board with the surge alert task in flight beside the rows waiting on it. Read against `claude/skills/task-create/references/board.md` at `76b08a23`.
-- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `8306fc31`.
+- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `4f3dca07`.
 
 ## Shipping
 
@@ -31,7 +31,7 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 
 ## Project
 
-- [Design record](project/DESIGN.md): Tidewell's intent record, naming each role's custom property and no value. Read against `claude/skills/design-record/references/design.md` at `1423b4c9`.
+- [Design record](project/DESIGN.md): Tidewell's intent record, naming each role's custom property and no value. Read against `claude/skills/design-record/references/design.md` at `8e365b1b`.
 - [Requirements record](project/REQUIREMENTS.md): Tidewell's goals, non-goals, and constraints under its word cap. Read against `claude/skills/write-doc/references/requirements.md` at `510b4d90`.
 - [Context entry](project/context-alerts.md): the alerts domain after the surge alert change. Read against `claude/skills/context-sync/references/context.md` at `f96255ee`.
 

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type BehaviorRow, readBehaviorRows } from '@/design/behavior'
@@ -87,6 +87,7 @@ export const FINDING_KINDS = [
   'source-unquoted',
   'verification-load-unconfined',
   'design-reference-unclassified',
+  'board-frame-unresolved',
   'stack-foldable',
   'fan-in-unmatched',
   'counterpart-unstated',
@@ -800,6 +801,31 @@ function checkDesignReferences(
     )
 }
 
+const BOARD_FRAME = /`(?:\.\/)?(\.canon\/board\/[^`]*)`/g
+
+/**
+ * A board frame states no role, since a locked pick is never redrawn. Only the
+ * paths ahead of the colon are cited, so a reason may name another frame.
+ */
+function checkBoardFrames(
+  name: string,
+  lines: readonly string[],
+  isFrame: PathExists,
+): Finding[] {
+  return readSourceEntries(lines)
+    .flatMap((entry) => [...splitAtColon(entry)[0].matchAll(BOARD_FRAME)])
+    .map((match) => match[1])
+    .filter((path) => !isFrame(path))
+    .map((path) =>
+      finding(
+        'board-frame-unresolved',
+        name,
+        path,
+        'is no file at the main worktree root, so the builder has no design to open. Cite each frame by its own .html path, never a whole page.',
+      ),
+    )
+}
+
 /**
  * Each trailing argument is the root one section's check reads. Left out, as
  * where a project has no stack, skills, board, design record, or context
@@ -814,6 +840,7 @@ export function checkPlan(
   deferrals?: DeferralRoot,
   behaviorRows?: readonly BehaviorRow[],
   contextRead?: PathExists,
+  isFrame?: PathExists,
 ): Finding[] {
   const findings: Finding[] = []
 
@@ -940,6 +967,16 @@ export function checkPlan(
   findings.push(
     ...checkDesignReferences(name, sections.get('Design references') ?? []),
   )
+
+  if (isFrame) {
+    findings.push(
+      ...checkBoardFrames(
+        name,
+        sections.get('Design references') ?? [],
+        isFrame,
+      ),
+    )
+  }
 
   if (hasStagedBatches(text)) {
     const staged = linesOutsideFences(text).find((line) =>
@@ -1439,6 +1476,9 @@ export async function validateRecords(
           deferrals,
           behaviorRows,
           contextRead,
+          (rel) =>
+            statSync(join(root, rel), { throwIfNoEntry: false })?.isFile() ??
+            false,
         ),
       planStructure,
       (name, text) =>

@@ -109,6 +109,8 @@ export function register(program: Command): void {
         '              a Deferred bullet naming no live or archived task (deferral-unfiled),',
         '              and a Behavior row of a cited design group that no Behavior rows',
         '              bullet builds or rules out with a reason (behavior-unstated),',
+        '              and a Design references entry citing a board frame that is no file',
+        '              at the root (board-frame-unresolved),',
         '              and a Context read section where canon/context or .claude/context',
         '              exists, each cited entry resolving to a path (context-unresolved)',
         '  groundwork  README and current-state files, numbering, dating, a 07 handoff with no 06,',
