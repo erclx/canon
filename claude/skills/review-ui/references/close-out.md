@@ -1,6 +1,6 @@
 ---
 title: Rewrite a repeated UI close in place
-description: The branch of review-ui Step 7 taken when the prior verdict closed the review and this pass owes nothing, which replaces the standing close with a PUT rather than posting a second one
+description: The branch of review-ui Step 7 taken when the prior verdict closed the review and this pass owes nothing, which replaces the standing close in place rather than posting a second one
 ---
 
 # A UI close that repeats the standing one
@@ -32,12 +32,14 @@ gh api repos/{owner}/{repo}/compare/<prior-head>...<head> --jq .total_commits
 Re-checked at `<short-sha>`, <N> commits since the prior pass.
 ```
 
-Omit the line when the standing verdict carried no marker, since there is no prior head to count from. Run the scan `post.md` states against the file. Then record the instant just before the call, in UTC, as `<posted-at>`, since Step 9 keeps only the review-event runs created after it and the `PUT` fires one on `edited`. Replace the comment:
+Omit the line when the standing verdict carried no marker, since there is no prior head to count from. Then record the instant just before the call, in UTC, as `<posted-at>`, since Step 9 keeps only the review-event runs created after it and the `PUT` fires one on `edited`. Replace the comment:
 
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
-gh api -X PUT repos/{owner}/{repo}/pulls/<number>/reviews/<review-id> -F body=@<body-file>
+canon pr post <number> --body-file <body-file> --edit-review <review-id> --json
 ```
+
+The call scans the file as a first post does and sends a `PUT`. On `unknown command 'post'`, run `canon labels scan --body-file` and `PUT` the file to that review with `gh api`.
 
 ## The marker
 

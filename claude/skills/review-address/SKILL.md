@@ -118,22 +118,16 @@ The rule reaches a finding and nothing else. A correction to what the reviewing 
 
 ### Scan and post
 
-Nothing tests the reply for either rule above. Follow `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` and run its scan, which reads for banned characters and phase labels, and reports the reply's density:
+`canon pr post` scans the reply for the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` and posts that same text, the only gate on it. Keep the record, since Step 7 edits this exact comment by its `id`:
 
 ```bash
-canon labels scan --body-file .canon/tmp/pr/reply/reply-<number>.md --json
+canon pr post <number> --body-file .canon/tmp/pr/reply/reply-<number>.md --json | tee .canon/tmp/pr/reply/reply-<number>.json
 ```
 
-The hook skips `.canon/tmp/`, and the `pull_request` check reads only a pull request's own title and body, so this scan is the only gate on the reply.
-
-- Fix any hit, and stop on a `density` entry too, shortening the line it names
-- Read the record rather than the exit, since a post's density never sets the exit code
-
-Then post and keep the `id` the POST answers with, since Step 7 edits this exact comment:
-
-```bash
-gh api -X POST 'repos/{owner}/{repo}/issues/<number>/comments' -F body=@.canon/tmp/pr/reply/reply-<number>.md --jq .id > .canon/tmp/pr/reply/reply-<number>.id
-```
+- On `scan-failed` nothing was sent, so fix each hit the record names and run it again
+- On a `density` entry, shorten the line it names and replace the comment as Step 7 does, since density never blocks the post
+- On `post-failed` with `mayHaveLanded`, read the thread before a second run, since the reply may be there
+- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `issues/<number>/comments`, keeping the `id`
 
 ### Hand back for re-review
 
@@ -157,28 +151,22 @@ When every finding is addressed and the state is `passing`, append the closing c
 printf '\n✅ All review findings addressed, CI green.\n' >> .canon/tmp/pr/reply/reply-<number>.md
 ```
 
-Re-run the scan against the updated file, since the appended line is new content the Step 6 scan never saw:
-
-```bash
-canon labels scan --body-file .canon/tmp/pr/reply/reply-<number>.md
-```
-
 ### Edit the posted comment
 
-Edit the exact comment Step 6 posted, read back from the id it saved, rather than posting a second one. A shell variable assigned from `cat` still carries a runtime value the isolation rule cannot verify, so print the id and write it as a literal:
+Edit the exact comment Step 6 posted rather than posting a second one. The verb scans the appended line with the rest. A shell variable carries a runtime value the isolation rule cannot verify, so print the record and write its `id` as a literal:
 
 ```bash
-cat .canon/tmp/pr/reply/reply-<number>.id
+cat .canon/tmp/pr/reply/reply-<number>.json
 ```
 
 ```bash
-gh api -X PATCH "repos/{owner}/{repo}/issues/comments/<id printed above>" \
-  -F body=@.canon/tmp/pr/reply/reply-<number>.md
+canon pr post <number> --body-file .canon/tmp/pr/reply/reply-<number>.md --edit-comment <id printed above> --json
 ```
 
-Never use `--edit-last`, which edits the last comment the authenticated account posted. The operator comments from that same account, so a comment they leave during the CI wait would be silently overwritten.
+- On `unknown command 'post'`, scan the file and `PATCH` it to `issues/comments/<id>` with `gh api`
+- Never use the `gh` flag `--edit-last`, since the operator comments from this same account and a comment left during the CI wait would be silently overwritten
 
-This is a resolution signal, not a formal approval, since the PR author cannot approve their own PR.
+This edit is a resolution signal, not a formal approval, since the PR author cannot approve their own PR.
 
 ## Step 8: output
 

@@ -1,6 +1,6 @@
 ---
 title: Post the review to the pull request
-description: Step 4 of review-pr, which names the body file, gives the body shape for a pass carrying findings, places the PR body block, carries the read-time marker, and runs the scans and the post
+description: Step 4 of review-pr, which names the body file, gives the body shape for a pass carrying findings, places the PR body block, carries the read-time marker, and scans and posts the body in one call
 ---
 
 # Post to the PR
@@ -11,7 +11,7 @@ Step 4 of `review-pr`. The threshold that picks the heading and decides the disp
 
 - [The body file and finding links](#the-body-file-and-finding-links)
 - [The body shapes](#the-body-shapes)
-- [The marker, the scans, and the post](#the-marker-the-scans-and-the-post)
+- [The marker, the scan, and the post](#the-marker-the-scan-and-the-post)
 
 ## The body file and finding links
 
@@ -117,7 +117,7 @@ Run `canon labels scan --title "<title>" --body "<body>" --head <headRefName>` a
 - Name the token quoted from the title or body for a phase label, a board identifier, or a session link
 - Name the broken rule, being `structure`, a casing issue, or `length`, for a title-format hit
 - A heading in `sections.outside` or `sections.missing`, an entry in `density`, or a character in `bannedCharacters`, is a hit of the same weight, naming the heading, the line and kind, or the character
-- This reads the pull request under review, distinct from the comment this pass posts, which the scan later in this step covers
+- This reads the pull request under review, distinct from the comment this pass posts, which `canon pr post` scans later in this step
 
 ### Why the threshold ignores the grade
 
@@ -146,7 +146,7 @@ Name the scope in every summary line after the first pass, since a reader cannot
 - Leave `What is right` out unless the author asked a direct question it answers, then cap it at three bullets
 - Close with `🤖 Reviewed by Claude Code` on its own line, so the review reads as an independent machine pass, not a human sign-off
 
-## The marker, the scans, and the post
+## The marker, the scan, and the post
 
 ### The marker every body carries
 
@@ -156,7 +156,7 @@ End every body with this line, carrying `<headRefOid>` and `<read-at>` from Step
 <!-- review-pr: commit=<headRefOid> read-at=<read-at> -->
 ```
 
-Every body this step writes carries it, being the full body under either heading, both ✅ close-out lines, a withdrawal body, and the `PUT` rewrite in `close-out.md`. A body missing it reads as a pre-marker pass, so the next reader falls back to the stamps and the pass loses its coverage.
+Every body this step writes carries it, being the full body under either heading, both ✅ close-out lines, a withdrawal body, and the rewrite in `close-out.md`. A body missing it reads as a pre-marker pass, so the next reader falls back to the stamps and the pass loses its coverage.
 
 - Last is load-bearing, since `canon pr review-state` reads the last non-empty line and searches nowhere else
 - That position also lets a finding quote the format safely, even in a fence, since a quotation is never the line the reader takes
@@ -170,17 +170,15 @@ GitHub stamps `submittedAt` at submission, not at read, and `commit.oid` too unp
 - It is inert data, so `canon labels scan` has nothing to fire on
 - Confirm that against the posted body, since a phase label or board identifier inside a commit sha is not a shape either scan was written against
 
-### The scans
+### The scan
 
-Before posting, run `canon labels scan --body-file .canon/tmp/pr/review/body-<number>-<short-sha>.md`, which applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md`. Pass `--json` and fix the body and scan again on a finding.
-
-- A `density` entry is a finding here, naming a subject or nested bullet past 200 characters, a run past 5 plain bullets, or a paragraph past its limits, by its line in the whole body
-- A post's density never sets the exit code, so the hook below lets the post through on it and this step is the one that stops
+`canon pr post` scans the body file and posts that same text in one call, so no scan runs ahead of it. It applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` and refuses `scan-failed` with the hits, sending nothing, so fix the file and run it again.
 
 - A finding phrased against an internal phase label is what the label half of the scan catches here
-- The call carries no `--title`, so the scan reads the text as a review
+- A `density` entry on the record is a finding too, naming a long bullet, paragraph, or run by its line, though it never blocks the post
+- Fix the file on one and replace the post with `canon pr post <number> --body-file <body-file> --edit-review <id> --json`, taking the record's `id`
 
-A `PreToolUse` hook on `Bash` runs the same scan against the `-F body=@<file>` of the post and denies the call on a hit, so the check holds whether or not this step ran. The hook reads the file before the command runs and refuses a shell variable, so post a literal path in a call of its own.
+A `PreToolUse` hook on `Bash` runs the same scan on a bare `gh api` post and denies a hit, a shell variable, or a file the same call writes.
 
 ### The post-trigger re-read
 
@@ -194,9 +192,10 @@ A `PreToolUse` hook on `Bash` runs the same scan against the `-F body=@<file>` o
 Do not run the command below when `<prior-heading>` from Step 2 reads `## Review closed` and this pass carries nothing owed. Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead, since posting first leaves two close-outs both naming the new head.
 
 ```bash
-gh api -X POST 'repos/{owner}/{repo}/pulls/<number>/reviews' -f event=COMMENT -f commit_id=<headRefOid> -F body=@.canon/tmp/pr/review/body-<number>-<short-sha>.md --jq .html_url
+canon pr post <number> --body-file <body-file> --review --commit <headRefOid> --json
 ```
 
-- The post uses the REST reviews endpoint rather than the `gh pr` review subcommand, which runs on GraphQL
-- `event=COMMENT` posts a comment, and `commit_id` pins it to the read head. If a rewrite gets it refused, say so above the footer and repost without it.
+- `posted` carries the `url`. `--commit` pins the review to the read head, so on `pin-refused` say so above the footer and run it again without the pin.
+- `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
+- On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
 - A pass carrying nothing, a withdrawal, or only answered requests takes a close-out body, and only minors keep the full shape, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`

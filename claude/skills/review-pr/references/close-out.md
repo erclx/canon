@@ -1,6 +1,6 @@
 ---
 title: Rewrite a repeated close-out in place
-description: The branch of review-pr Step 4 taken when the prior pass closed the review and this pass carries nothing owed, which replaces the standing close-out with a PUT rather than posting a second one
+description: The branch of review-pr Step 4 taken when the prior pass closed the review and this pass carries nothing owed, which replaces the standing close-out in place rather than posting a second one
 ---
 
 # A close-out that repeats the standing one
@@ -25,10 +25,12 @@ Carry every `- **Waived capture:**` and `- **Waived reel:**` line the standing c
 - The folder then gains a record of every covered head rather than losing the one the standing comment named
 
 ```bash
-gh api -X PUT repos/{owner}/{repo}/pulls/<number>/reviews/<review-id> -F body=@<body-file>
+canon pr post <number> --body-file <body-file> --edit-review <review-id> --json
 ```
 
-`PUT` keeps the comment's timestamp and its position in the thread, so the verdict stays where a reader already found it. A submitted review cannot be deleted, which is why this rewrites the standing comment rather than posting a fresh one.
+The call scans the file as a first post does. It sends a `PUT`, which keeps the comment's timestamp and its position in the thread, so the verdict stays where a reader already found it. A submitted review cannot be deleted, which is why this rewrites the standing comment rather than posting a fresh one.
+
+On `unknown command 'post'`, run `canon labels scan --body-file` and `PUT` the file to that review with `gh api`.
 
 ## When the guard fires
 
