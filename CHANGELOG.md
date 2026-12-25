@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.163.0](https://github.com/erclx/canon/compare/v5.162.0...v5.163.0) (2026-12-25)
+
+
+### Features
+
+* **design:** retire the tracked design folder ([#3913](https://github.com/erclx/canon/issues/3913)) ([98dde33](https://github.com/erclx/canon/commit/98dde339b399e7cec7cd2f782cba6e7c07c74add))
+* **plugin:** run the session checks from the canon plugin ([#3915](https://github.com/erclx/canon/issues/3915)) ([7a2e7ea](https://github.com/erclx/canon/commit/7a2e7ea512fc76909b3b05d6e1a08948c24a0241))
+* **skills:** fix approval text, the title warning, and lesson files ([#3911](https://github.com/erclx/canon/issues/3911)) ([e1ef2e8](https://github.com/erclx/canon/commit/e1ef2e886a354a5b286a5a7df74854ae84cff900))
+* **tasks:** suggest even waves and warn on an uneven board ([#3912](https://github.com/erclx/canon/issues/3912)) ([7b0a2d6](https://github.com/erclx/canon/commit/7b0a2d656cf2da16cc2cc2df83dcf3cf5c66a493))
+
 ## [5.162.0](https://github.com/erclx/canon/compare/v5.161.0...v5.162.0) (2026-12-25)
 
 
