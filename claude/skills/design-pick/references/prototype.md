@@ -154,7 +154,7 @@ Before every handover, the first and each one after an edit, list each static fr
 
 The close keeps the picked page, so its static frames stay readable at every later handover. A `canon/design/` folder holds images, which a text scan cannot read. Report each frame no board page holds any more as unread by name, never as clean.
 
-Draw a new frame beside each listed one before handover, matching the prototype, or name the listed one to the operator as stale. Never rewrite a picked frame, since a plan may cite it, and lock the new one with the winner at the close.
+Draw a new frame beside each listed one before handover, matching the prototype, or name the listed one to the operator as stale. Never rewrite a picked frame, since a plan may cite it. At the close, lock the new frame and hand its ref on in place of the stale one's, so a plan never cites the stale frame.
 
 ### What a clean scan proves
 

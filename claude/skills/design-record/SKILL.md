@@ -18,8 +18,8 @@ The document holds the rules and each role's intent, and the folder holds the pi
 
 A new pick lands no picture. It stays on the board as a locked frame, which a plan cites and a build matches.
 
-- Skip Steps 2 to 5 in a project whose `canon/design/` holds no group folder, a seeded stub index included, and go from Step 1 to Step 6
-- Run Step 4 in a project that has one only for a pick whose plan cites a folder there, and leave every other pick on the board
+- Go from Step 1 to Step 6 for a pick whose plan cites no `canon/design/` folder, whatever that folder holds, since the pick is already kept
+- Run Steps 2 to 5 only for a pick whose plan cites a folder there, or to redraw or retire a reference already in it
 - Run Step 6 for every pick, whichever way it is kept
 
 ## Guards
