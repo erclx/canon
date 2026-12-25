@@ -10,15 +10,15 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 
 ## Research
 
-- [Intake folder](research/intake/03-tide-feedback/): spring beta feedback sorted into advisory and tide-time items, one of them sent on to groundwork. Read against `claude/skills/plan-intake/references/intake.md` at `3cab73c7`.
-- [App drive](research/drive/05-tide-drive/): a drive of the station week view, its log, its `drive.json`, and the two items it decided. Read against `claude/skills/app-drive/references/drive-record.md` at `ba2a4c6d`, `claude/skills/app-drive/references/scripts.md` at `63c19346`, and `claude/skills/plan-intake/references/intake.md` at `3cab73c7`.
+- [Intake folder](research/intake/03-tide-feedback/): spring beta feedback sorted into advisory and tide-time items, one of them sent on to groundwork. Read against `claude/skills/plan-intake/references/intake.md` at `0542d648`.
+- [App drive](research/drive/05-tide-drive/): a drive of the station week view, its log, its `drive.json`, and the two items it decided. Read against `claude/skills/app-drive/references/drive-record.md` at `ba2a4c6d`, `claude/skills/app-drive/references/scripts.md` at `63c19346`, and `claude/skills/plan-intake/references/intake.md` at `0542d648`.
 - [Groundwork track](research/groundwork/04-surge-alerts/): a closed track measuring how a surge advisory reaches a closed app, ending on push. Read against `claude/skills/plan-groundwork/references/groundwork.md` at `11b4687c`.
 
 ## Planning
 
 - [Task](planning/v03.2-surge-alerts.md): the surge alert task with its origins, outcomes, and findings. Read against `claude/skills/task-create/references/tasks.md` at `891fb0d6`.
 - [Board](planning/priority.md): Tidewell's board with the surge alert task in flight beside the rows waiting on it. Read against `claude/skills/task-create/references/board.md` at `76b08a23`.
-- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `4012a6bf`.
+- [Feature plan](planning/feature-surge-alerts.md): the approved surge alert plan a worker builds from. Read against `claude/skills/plan-change/references/plan.md` at `8306fc31`.
 
 ## Shipping
 
