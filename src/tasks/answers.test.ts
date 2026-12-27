@@ -384,8 +384,10 @@ describe('planAnswers', () => {
   describe('a plan approved by the reach of an intake', () => {
     const CITING =
       'Approved: operator, 2026-12-26, by the reach in `.canon/intake/310-triage/00-overview.md`'
-    const BUILDS = '- Reach: builds, agreed by the operator on 2026-12-26'
-    const PLANS = '- Reach: plans, agreed by the operator on 2026-12-27'
+    const BUILDS =
+      '- Reach: builds, covering 2 items, agreed by the operator on 2026-12-26'
+    const PLANS =
+      '- Reach: plans, covering 2 items, agreed by the operator on 2026-12-27'
 
     async function writeCitingPlan(
       weight: string,
@@ -413,6 +415,18 @@ describe('planAnswers', () => {
       )
     }
 
+    async function writeItems(count: number): Promise<void> {
+      const items = Array.from(
+        { length: count },
+        (_, index) => `### ${index + 1}. A finding\n\n- **You:** ok\n`,
+      )
+      await writeFile(
+        join(ROOT, '.canon', 'intake', '310-triage', '01-cli.md'),
+        `# CLI\n\n${items.join('\n')}`,
+        'utf8',
+      )
+    }
+
     async function writeTask(intake: string): Promise<void> {
       await writeFile(
         join(ROOT, '.canon', 'tasks', 'v01.0-gate.md'),
@@ -429,6 +443,7 @@ describe('planAnswers', () => {
 
     beforeEach(async () => {
       await writeReach(BUILDS)
+      await writeItems(2)
       await writeTask('310-triage')
     })
 
@@ -512,6 +527,11 @@ describe('planAnswers', () => {
       ],
       ['a reach line cannot be read', [BUILDS, '- Reach: plans only']],
       ['no reach was recorded', ['- one item']],
+      ['a narrowing line is bold', [BUILDS, '- **Reach:** plans']],
+      ['a narrowing line takes a star', [BUILDS, PLANS.replace('-', '*')]],
+      ['a narrowing line has no bullet', [BUILDS, PLANS.slice(2)]],
+      ['a narrowing line spaces its colon', [BUILDS, '- Reach : plans']],
+      ['a narrowing line drops its colon', [BUILDS, PLANS.replace(':', '')]],
     ])('should hold a light plan when %s', async (_, lines) => {
       await writeReach(...lines)
       await writeCitingPlan('light')
@@ -562,6 +582,80 @@ describe('planAnswers', () => {
       assertOk(outcome)
       expect(outcome.launchable).toBe(false)
       expect(outcome.approved).toBeNull()
+    })
+
+    it.each([
+      'by the 310-triage reach',
+      'by their yes to 310-triage',
+      'in intake 310-triage',
+      'in the reach they gave',
+      'in planner-gate, by the 310-triage reach',
+      'in `.canon/intake/310-triage/00-overview.md`',
+    ])('should hold a medium plan approved "%s"', async (wording) => {
+      await writeCitingPlan(
+        'medium',
+        [],
+        `Approved: operator, 2026-12-26, ${wording}`,
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.approved).toBeNull()
+    })
+
+    it.each([
+      'in Feature one yes reach plan',
+      'in planner-gate, "yes, build it"',
+    ])('should launch a medium plan approved "%s"', async (wording) => {
+      await writeCitingPlan(
+        'medium',
+        [],
+        `Approved: operator, 2026-12-26, ${wording}`,
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+    })
+
+    it('should hold a light plan once an item joins the folder after the yes', async () => {
+      await writeItems(3)
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.open[0]?.why).toContain('3')
+    })
+
+    it.each([BUILDS, PLANS])(
+      'should hold a plan with no approval when its intake records "%s"',
+      async (line) => {
+        await writeReach(line)
+        await writePlan('gate', [])
+
+        const outcome = await planAnswers(ROOT, 'gate')
+
+        assertOk(outcome)
+        expect(outcome.launchable).toBe(false)
+        expect(outcome.open.map(({ label }) => label)).toEqual([
+          'Approval reach',
+        ])
+      },
+    )
+
+    it('should launch a plan with no approval when its intake records no reach', async () => {
+      await writeReach('- Reach a target with the setup step (item 3)')
+      await writePlan('gate', [])
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
     })
   })
 

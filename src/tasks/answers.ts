@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, isAbsolute, relative, resolve } from 'node:path'
 import { branchRefs } from '@/git/worktree'
-import { citesReach, reachRefusal } from '@/tasks/approval'
+import { reachRefusal } from '@/tasks/approval'
 import { fanInBranch, fanInFindings, readFanInMembers } from '@/tasks/fan-in'
 import { isUnder } from '@/tasks/paths'
 import {
@@ -249,15 +249,12 @@ export async function planAnswers(
 
   const sections = splitPlanSections(text)
   const calls = operatorCalls(sections.get('Questions') ?? [])
-  const refusal =
-    claimed !== null && citesReach(claimed)
-      ? await reachRefusal(
-          root,
-          { path: resolved.path, text },
-          claimed,
-          calls.length,
-        )
-      : null
+  const refusal = await reachRefusal(
+    root,
+    { path: resolved.path, text },
+    claimed,
+    calls.length,
+  )
   const approved = refusal === null ? claimed : null
   const deferred = approved === null ? [] : calls
   const open = approved === null ? calls : []
