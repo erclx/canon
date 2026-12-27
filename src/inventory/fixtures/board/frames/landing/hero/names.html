@@ -13,6 +13,19 @@
       .gone {
         color: var(--color-gone);
       }
+      .loses {
+        color: var(--color-overruled);
+      }
+      .loses.on {
+        color: #111111;
+      }
+      .settles {
+        color: var(--color-in-transition);
+        transition: color 4s;
+      }
+      .two {
+        border: var(--border-width-gone) solid var(--border-color-gone);
+      }
       .fallback {
         color: var(--color-optional, red);
       }
@@ -60,6 +73,9 @@
   </head>
   <body>
     <p class="gone">Gone</p>
+    <p class="loses on">Loses the cascade</p>
+    <p class="settles">In transition</p>
+    <p class="two">Two names in one value</p>
     <p class="fallback">Fallback</p>
     <p class="nested-fallback">Nested fallback</p>
     <div class="inner"><p>Defined above, not at the root</p></div>

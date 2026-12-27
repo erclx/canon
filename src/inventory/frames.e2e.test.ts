@@ -189,11 +189,14 @@ describe.skipIf(!hasBrowser)('walk over served frames', () => {
 
     expect(result).toMatchObject({
       undefined: [
+        '--border-color-gone',
+        '--border-width-gone',
         '--color-behind-alias',
         '--color-dark-only',
         '--color-gone',
         '--color-in-fallback',
         '--color-in-pseudo',
+        '--color-in-transition',
         '--color-inline',
         '--color-nested',
       ],

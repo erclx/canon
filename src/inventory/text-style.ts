@@ -26,14 +26,21 @@ export function readTextStyles(): SubjectReading[] {
       (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
     )
 
-  // One pixel is how a page hides text from sight and keeps it for a screen reader.
+  /** One pixel is how a page hides text from sight, on the element or on a wrapper cutting it. */
   const seen = (element: Element): boolean => {
     const { width, height } = element.getBoundingClientRect()
-    return (
-      width > 1 &&
-      height > 1 &&
-      element.checkVisibility({ visibilityProperty: true })
-    )
+    if (width <= 1 || height <= 1) return false
+    if (!element.checkVisibility({ visibilityProperty: true })) return false
+    for (
+      let parent = element.parentElement;
+      parent && parent !== document.body;
+      parent = parent.parentElement
+    ) {
+      const box = parent.getBoundingClientRect()
+      const cuts = /hidden|clip/.test(getComputedStyle(parent).overflowX)
+      if (cuts && box.width <= 1 && box.height <= 1) return false
+    }
+    return true
   }
 
   /** A filled or bordered link is drawn as a button, whatever its tag. */

@@ -36,10 +36,10 @@ The value subjects and the frame input add a second walk beside the route one.
 
 Reads what a frame's sheets ask for and whether anything answers, so a total built on a missing color never reads as a measurement.
 
-- A name counts as undefined only where a rendered element uses it with no fallback, and an alias is followed to the name behind it
+- A name counts as undefined only where a rendered element uses it with no fallback and no other rule overrides that use, and an alias is followed to the name behind it
 - Only a served address reaches the sheets a board layers on a frame, and the browser keeps a linked sheet's rules from a page opened as a file
 - A frame is read at the width its name ends in, as `arm-1-390`, and any other at 1280
-- `text-style.ts` reads each style in the page and `style-notes.ts` compares them outside it, one window width at a time
+- `text-style.ts` reads each style in the page and `style-notes.ts` compares them outside it, one frame at a time
 
 ### Other folders
 

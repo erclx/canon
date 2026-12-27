@@ -45,9 +45,12 @@ export function readPropertyGaps(): PropertyGaps {
   /** What each property's own declarations say, so an alias is followed to the name behind it. */
   const definitions = new Map<string, string[]>()
 
+  /** One declaration whose value names a custom property, and the elements its rule reaches. */
   interface Use {
-    readonly selector: string
-    readonly values: readonly string[]
+    readonly source: string | Element
+    readonly style: CSSStyleDeclaration
+    readonly property: string
+    readonly value: string
   }
   const uses: Use[] = []
 
@@ -68,17 +71,21 @@ export function readPropertyGaps(): PropertyGaps {
   }
 
   /** Keeps a custom property's own declaration apart, since defining one paints nothing. */
-  const valuesIn = (style: CSSStyleDeclaration): string[] =>
-    split(style.cssText, ';').flatMap((declaration) => {
+  const collect = (
+    style: CSSStyleDeclaration,
+    source: string | Element,
+  ): void => {
+    for (const declaration of split(style.cssText, ';')) {
       const at = declaration.indexOf(':')
-      const name = declaration.slice(0, at).trim()
+      const property = declaration.slice(0, at).trim()
       const value = declaration.slice(at + 1).trim()
-      if (name.startsWith('--')) {
-        definitions.set(name, [...(definitions.get(name) ?? []), value])
-        return []
+      if (property.startsWith('--')) {
+        definitions.set(property, [...(definitions.get(property) ?? []), value])
+      } else if (/var\(/i.test(value)) {
+        uses.push({ source, style, property, value })
       }
-      return /var\(/i.test(value) ? [value] : []
-    })
+    }
+  }
 
   const nest = (selector: string, parent: string): string => {
     if (parent === '') return selector
@@ -114,9 +121,7 @@ export function readPropertyGaps(): PropertyGaps {
         selector = nest(rule.selectorText, parent)
       }
       if ('style' in rule && rule.style instanceof CSSStyleDeclaration) {
-        const values = valuesIn(rule.style)
-        if (values.length > 0 && selector !== '')
-          uses.push({ selector, values })
+        collect(rule.style, selector)
       }
       if ('cssRules' in rule && !(rule instanceof CSSKeyframesRule)) {
         visitRules(rule.cssRules as CSSRuleList, selector)
@@ -138,11 +143,12 @@ export function readPropertyGaps(): PropertyGaps {
     visitRules(rules, '')
   }
 
-  /** Reports the names in a value that resolve to nothing where the value is used. */
+  /** Collects the names in a value that resolve to nothing where the value is used. */
   const check = (
     value: string,
     style: CSSStyleDeclaration,
     seen: readonly string[],
+    missing: Set<string>,
   ): void => {
     for (let at = value.search(/var\(/i); at !== -1;) {
       const open = at + 'var('.length
@@ -157,8 +163,8 @@ export function readPropertyGaps(): PropertyGaps {
       const name = (comma === -1 ? inside : inside.slice(0, comma)).trim()
       const fallback = comma === -1 ? undefined : inside.slice(comma + 1)
       if (style.getPropertyValue(name) === '') {
-        if (fallback !== undefined) check(fallback, style, seen)
-        else report(name, style, seen)
+        if (fallback !== undefined) check(fallback, style, seen, missing)
+        else report(name, style, seen, missing)
       }
       const next = value.slice(end).search(/var\(/i)
       at = next === -1 ? -1 : end + next
@@ -169,16 +175,17 @@ export function readPropertyGaps(): PropertyGaps {
     name: string,
     style: CSSStyleDeclaration,
     seen: readonly string[],
+    missing: Set<string>,
   ): void => {
     const defined = definitions.get(name) ?? []
     // Declared with an empty value, which a utility sheet does to switch a part off.
     if (defined.includes('')) return
     const aliases = defined.filter((value) => /var\(/i.test(value))
     if (aliases.length === 0 || seen.includes(name)) {
-      undefinedNames.add(name)
+      missing.add(name)
       return
     }
-    for (const alias of aliases) check(alias, style, [...seen, name])
+    for (const alias of aliases) check(alias, style, [...seen, name], missing)
   }
 
   for (const sheet of [
@@ -197,27 +204,105 @@ export function readPropertyGaps(): PropertyGaps {
     }
   }
 
-  for (const { selector, values } of uses) {
-    for (const part of split(selector, ',')) {
+  for (const element of matching('[style*="--"]')) {
+    if (element instanceof HTMLElement || element instanceof SVGElement) {
+      collect(element.style, element)
+    }
+  }
+
+  /** One box a declaration reaches, being an element or a pseudo-element it draws. */
+  interface Host {
+    readonly element: Element
+    readonly pseudo?: string
+  }
+  const styleOf = ({ element, pseudo }: Host): CSSStyleDeclaration =>
+    getComputedStyle(element, pseudo ? `::${pseudo}` : null)
+
+  const hostsOf = (source: string | Element): Host[] => {
+    if (typeof source !== 'string') return [{ element: source }]
+    return split(source, ',').flatMap((part) => {
       const pseudo = part.match(PSEUDO)?.[1]
       const host = part.replace(PSEUDO, '')
       const drawn = /[\s>+~]$|^$/.test(host) ? `${host}*` : host
-      for (const element of matching(pseudo ? drawn : part)) {
-        if (getComputedStyle(element).display === 'none') continue
-        const style = getComputedStyle(element, pseudo ? `::${pseudo}` : null)
-        if (pseudo && /^(none|normal)$/.test(style.content)) continue
-        for (const value of values) check(value, style, [])
+      return matching(drawn).map((element) => ({ element, pseudo }))
+    })
+  }
+
+  const drawn = (host: Host): boolean =>
+    getComputedStyle(host.element).display !== 'none' &&
+    !(host.pseudo && /^(none|normal)$/.test(styleOf(host).content))
+
+  // A value still moving between two colors would hide that a declaration changed it.
+  const still = document.createElement('style')
+  still.textContent = '*, *::before, *::after { transition: none !important }'
+  const scratch = document.createElement('div')
+  scratch.style.display = 'none'
+  // In the head, so neither moves a `:last-child` rule on the page.
+  document.head.append(still, scratch)
+
+  /** One of each kind of value, so any property accepts two that compute apart. */
+  const TRIALS = [
+    'initial',
+    'inherit',
+    'none',
+    'rgb(1, 2, 3)',
+    '7.3px',
+    '0.37',
+    '731',
+    '731ms',
+    'serif',
+    'monospace',
+    'italic 7px serif',
+    '7px 7px rgb(1, 2, 3)',
+    'linear-gradient(red, blue)',
+    'blur(7px)',
+    'translate(7px)',
+    '"x"',
+  ]
+
+  /** The hosts whose computed value follows this declaration, so one another rule overrides drops out. */
+  const followers = (use: Use, hosts: readonly Host[]): readonly Host[] => {
+    const { style, property } = use
+    const important = style.getPropertyPriority(property)
+    const saved = style.cssText
+    // The sheet above holds every transition still, so a declaration of one cannot be tried.
+    if (property.startsWith('transition')) return hosts
+    const trials = TRIALS.filter((trial) => CSS.supports(property, trial))
+    scratch.style.cssText = `display: none; ${property}: initial`
+    const parts = Array.from(scratch.style)
+    const readIn = (computed: CSSStyleDeclaration): string =>
+      parts.map((part) => computed.getPropertyValue(part)).join('\n')
+
+    const free = new Set<string>()
+    const read = hosts.map(() => new Set<string>())
+    for (const trial of trials) {
+      scratch.style.setProperty(property, trial)
+      free.add(readIn(getComputedStyle(scratch)))
+      style.setProperty(property, trial, important)
+      hosts.forEach((host, index) => read[index]?.add(readIn(styleOf(host))))
+    }
+    style.cssText = saved
+    // No trial moves this property even unopposed, so nothing shows the declaration loses.
+    if (free.size < 2) return hosts
+    return hosts.filter((_host, index) => (read[index]?.size ?? 0) > 1)
+  }
+
+  for (const use of uses) {
+    const missing = new Map<Host, Set<string>>()
+    for (const host of hostsOf(use.source).filter(drawn)) {
+      const names = new Set<string>()
+      check(use.value, styleOf(host), [], names)
+      if ([...names].some((name) => !undefinedNames.has(name))) {
+        missing.set(host, names)
       }
     }
-  }
-  for (const element of matching('[style*="--"]')) {
-    if (!(element instanceof HTMLElement || element instanceof SVGElement)) {
-      continue
+    if (missing.size === 0) continue
+    for (const host of followers(use, [...missing.keys()])) {
+      for (const name of missing.get(host) ?? []) undefinedNames.add(name)
     }
-    const style = getComputedStyle(element)
-    if (style.display === 'none') continue
-    for (const value of valuesIn(element.style)) check(value, style, [])
   }
+  still.remove()
+  scratch.remove()
 
   return {
     undefined: [...undefinedNames],
