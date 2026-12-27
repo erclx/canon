@@ -71,6 +71,8 @@ One of `size: S`, `size: M`, and `size: L`, from the lines added and removed. A 
 | `small`  | integer | `100`   | The most lines `size: S` holds                |
 | `medium` | integer | `500`   | The most lines `size: M` holds, and L is more |
 
+What counts as a changed line:
+
 - Tests, fixtures, and every path under a `[declined]` prefix are left out, and a change made of tests alone counts its test lines
 - A generated file or a lockfile counts until a `[declined]` row names it
 - Each run of `canon labels apply` replaces the size label, one set by hand included
@@ -82,6 +84,8 @@ One of `risk: low`, `risk: medium`, and `risk: high`, saying how much care a rev
 | Key    | Type        | Default | Holds                                              |
 | ------ | ----------- | ------- | -------------------------------------------------- |
 | `high` | string list | none    | Path prefixes that make any change under them high |
+
+What each level means:
 
 - **Low:** a mistake is easy to see and to undo, such as docs, styling, or a small bug fix
 - **Medium:** a mistake changes behavior people rely on, such as a new feature or a changed contract
