@@ -273,6 +273,34 @@ describe('review-post-scan verdicts', () => {
     expect(result.code).toBe(2)
   })
 
+  it.concurrent.for([
+    ['an inline comment', 'repos/{owner}/{repo}/pulls/7/comments'],
+    ['a reply in a thread', 'repos/{owner}/{repo}/pulls/7/comments/30/replies'],
+    ['an edited inline comment', 'repos/{owner}/{repo}/pulls/comments/30'],
+  ])(`should cover %s`, async ([, endpoint], { expect }) => {
+    const result = await run(
+      hook,
+      reviewPost(body(), endpoint),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toContain('board identifier')
+    expect(result.code).toBe(2)
+  })
+
+  it.concurrent(`should stay silent on a read of the inline comments`, async ({
+    expect,
+  }) => {
+    const result = await run(
+      hook,
+      postPayload('gh api repos/{owner}/{repo}/pulls/7/comments'),
+      join(ctx.fixture, 'bin-scan-fail') + delimiter + ctx.hookPath,
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+  })
+
   it.concurrent(`should stay silent on a pull request create`, async ({
     expect,
   }) => {

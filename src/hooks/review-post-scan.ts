@@ -145,9 +145,9 @@ export function splitCommands(s: string): string[] {
 const STARTS_GH_API =
   /^([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*((command|exec)\s+)?gh\s+api(\s|$)/
 
-/** A review or a pull request comment, posted or edited. Inline comments are left out, since no shipped skill posts one. */
+/** A review, a pull request comment, or an inline comment and its replies, posted or edited. */
 const ENDPOINT =
-  /(pulls\/[^/\s'"]+\/reviews(\/[^/\s'"]+)?|issues\/[^/\s'"]+\/comments|issues\/comments\/[^/\s'"]+)(['" ?]|$)/
+  /(pulls\/[^/\s'"]+\/reviews(\/[^/\s'"]+)?|pulls\/[^/\s'"]+\/comments(\/[^/\s'"]+\/replies)?|pulls\/comments\/[^/\s'"]+|issues\/[^/\s'"]+\/comments|issues\/comments\/[^/\s'"]+)(['" ?]|$)/
 
 const NAMED_METHOD = /\s(?:-X|--method)[\s=]*([A-Za-z]+)/
 const FIELD_FLAG = /\s(-f|-F|--field|--raw-field|--input)([\s=]|$)/
