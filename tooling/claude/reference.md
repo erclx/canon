@@ -98,6 +98,7 @@ Older releases seeded each check as a script under `.claude/hooks/`. `canon sync
 The `reply-check` check sends the reply back at most once, naming every unnamed write, missing link, and bare session id together.
 
 - A write under a linked worktree must appear by its absolute path, and any other by its basename
+- A write under a `.canon/tmp/` folder is skipped, and so is one outside both the main worktree and the working tree of the session
 - A turn with no write, link, or 8-hex token exits before `canon` starts
 - It replaced `silent-turn.sh`, `reply-links.sh`, `session-name.sh`, and `path-form.sh`, which `canon sync` deletes under the same rules
 - `canon sync --check` names each retired script still wired under `hooks.retired`, and an edited one stays with its hand removal
