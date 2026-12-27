@@ -89,6 +89,14 @@ The operator accepts a value by picking an arm whose question named it. Keep eac
 
 Name a refusal from any of these commands beside the link with its reason, since a frame nobody measured is not a clean one.
 
+## The page copy
+
+Run this on a page a stranger reads to decide, such as a landing or pricing page, and skip it on an app's own screen, whose reader knows the product.
+
+- Run the cold read and the claim check in `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` on the copy as drawn, reading `copy.md` beside it for labels and punctuation
+- Fix each flagged line in the arm and capture again
+- Hand the claim list over with the link, each claim beside what proves it, to the operator and to a judge on the run
+
 ## The non-goals
 
 A round whose arms show what the product does, such as a storyboard or a demo flow, can draw a feature the project ruled out. One storyboard arm showed such a feature through two judged rounds and an operator approval before anyone caught it.
@@ -106,6 +114,6 @@ Arm `0` shows what ships, so none of these checks redraws it.
 
 ## What the handoff says
 
-Say in one line beside the link that the preflight ran and the catalog was read, and on a behavior round that each arm was read against the non-goals. Whatever arm `0` failed follows it, since a box nobody mentions reads as a pass.
+Say in one line beside the link that the preflight ran and the catalog was read, on a behavior round that each arm was read against the non-goals, and on a page for strangers that both copy checks ran. Whatever arm `0` failed follows it, since a box nobody mentions reads as a pass.
 
 List each finding the measures left standing under that line with its reason, and each new value with its arm. Say the measures found nothing when they did.
