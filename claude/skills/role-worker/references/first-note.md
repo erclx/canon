@@ -31,6 +31,7 @@ A missing note and a fully met one would otherwise read the same in the report.
 
 - Report the note as not found, naming each place you looked, and never treat it as settled
 - Report a linked note this session cannot open the same way, naming the path or the issue
+- As the code reviewer, give it one line in the review comment and close without it. It is never a finding, since the worker cannot produce a note that does not exist.
 - Say nothing for work nobody asked for in words, such as a dependency bump
 
 ## Settling each line
