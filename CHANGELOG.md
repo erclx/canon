@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.168.0](https://github.com/erclx/canon/compare/v5.167.0...v5.168.0) (2026-12-27)
+
+
+### Features
+
+* **labels:** group topic labels under an area prefix ([#3977](https://github.com/erclx/canon/issues/3977)) ([05a5c00](https://github.com/erclx/canon/commit/05a5c002d4993b9619111b9d51945bc6a5147814))
+* **labels:** separate topic colors and turn on size and risk ([#3983](https://github.com/erclx/canon/issues/3983)) ([5d9e795](https://github.com/erclx/canon/commit/5d9e7955fd40edcd56e8774b00fffa1699e10be4))
+* **pr-evidence:** raise the reel limit to a 30 second safety stop ([#3978](https://github.com/erclx/canon/issues/3978)) ([fabe5c1](https://github.com/erclx/canon/commit/fabe5c101d7935fac1900e0493b0466fbc652d4a))
+* **pr:** fold the reasons and passed checks in a description ([#3985](https://github.com/erclx/canon/issues/3985)) ([e62d763](https://github.com/erclx/canon/commit/e62d763e2599260146c47aaab4ce57ac3b578005))
+* **pr:** link the commits and files review replies name ([#3979](https://github.com/erclx/canon/issues/3979)) ([1c68979](https://github.com/erclx/canon/commit/1c6897942fb53ccffe6b7bd369a82ddddffe7bc0))
+* **pr:** open review findings as threads on their lines ([#3984](https://github.com/erclx/canon/issues/3984)) ([bd79588](https://github.com/erclx/canon/commit/bd795882078887bfa4f43b5279efe8a89d2ad333))
+* **pr:** open the pull request page on the reason and the reel ([#3982](https://github.com/erclx/canon/issues/3982)) ([4a2b973](https://github.com/erclx/canon/commit/4a2b973914dc5d7510064bb48539d50ffb00bdc0))
+* **review-ui:** put what needs someone first in a UI review ([#3981](https://github.com/erclx/canon/issues/3981)) ([fb0803e](https://github.com/erclx/canon/commit/fb0803ec571d79a62551f4e3db10b466f68d1a63))
+
 ## [5.167.0](https://github.com/erclx/canon/compare/v5.166.0...v5.167.0) (2026-12-27)
 
 
