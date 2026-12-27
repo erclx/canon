@@ -133,7 +133,7 @@ The two `canon pr drive-copy` reads at the start of Steps 4 and 7 each leave a m
 
 - When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` on its own line under the address line, each path in backticks
 - Add `drive-copy.md`'s pinned line under it, else under the address line
-- When Step 7's check read `changed`, list each of its `paths` under Changed in the worktree, in backticks with no reading. The heading opens and nothing is ticked, unless every `--serve` gave `checkout`.
+- When Step 7's check read `changed`, list each of its `paths` under Changed in the worktree, in backticks, no reading. The heading opens and nothing is ticked, unless every `--serve` gave `checkout`.
 - When either read refused, add `Worktree check did not run, <reason>.` on its own line under the address line, so a skipped check never reads as clean
 
 ### A needs-eyes box
