@@ -138,15 +138,11 @@ function surfaceField(body: string): string | undefined {
   return readField(body, 'Surface')?.split('\n')[0]?.trim()
 }
 
-/**
- * Each label must exist on the toolkit repository, because `gh issue create`
- * refuses the whole issue on an unknown label rather than dropping it.
- */
 const DOMAIN_LABELS: readonly { pattern: RegExp; label: string }[] = [
-  { pattern: /\bskills?\b/, label: 'skills' },
-  { pattern: /\b(?:cli)s?\b/, label: 'cli' },
-  { pattern: /\b(?:tooling|seeds?)\b/, label: 'tooling' },
-  { pattern: /\b(?:governance)s?\b/, label: 'governance' },
+  { pattern: /\bskills?\b/, label: 'area: skills' },
+  { pattern: /\b(?:cli)s?\b/, label: 'area: cli' },
+  { pattern: /\b(?:tooling|seeds?)\b/, label: 'area: tooling' },
+  { pattern: /\b(?:governance)s?\b/, label: 'area: governance' },
 ]
 
 /**

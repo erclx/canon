@@ -46,8 +46,8 @@ A domain row takes one of two forms. The list form names its path prefixes, and 
 
 ```toml
 [domains]
-docs = ["docs/", "README.md"]
-app = { paths = ["src/"], color = "1f6feb" }
+"area: docs" = ["docs/", "README.md"]
+"area: app" = { paths = ["src/"], color = "1f6feb" }
 
 [declined]
 release-managed = ["CHANGELOG.md"]

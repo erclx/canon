@@ -101,7 +101,9 @@ cat <<'EOF' | canon feedback --on <issue>
 EOF
 ```
 
-The CLI opens a GitHub issue on the toolkit repo, labeled `feedback` and each domain label the surface type names, such as `skills` for a plugin skill, and prints the issue URL for this skill to report on its own line. It needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
+The CLI opens a GitHub issue on the toolkit repo, labeled `feedback` and each domain label the surface type names, such as `area: skills` for a plugin skill, and prints the issue URL for this skill to report on its own line. A domain label the toolkit repo lacks is left off, and the report is still filed.
+
+The CLI needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
 
 ### Reading the outcome
 

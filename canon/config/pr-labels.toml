@@ -1,13 +1,13 @@
-# Labels git-pr adds by path prefix, anchored, so a dotted folder needs its own.
-# Create them with canon labels sync. Every key: canon docs config
-# A declared color colors the shared issue and pull request label.
+# Labels git-pr adds by anchored path prefix. Every key: canon docs config
+# canon labels sync creates them and cannot rename, so rename one on GitHub
+# first or a sync adds a second. A color covers issues and pull requests.
 
-[domains.skills]
+[domains."area: skills"]
 # Shipped skills, internal skills, and the marketplace entry.
 paths = ["claude/skills/", ".claude/skills/", ".claude-plugin/"]
 color = "1f6feb"
 
-[domains.governance]
+[domains."area: governance"]
 paths = [
   "governance/",
   ".claude/rules/",
@@ -16,20 +16,20 @@ paths = [
 ]
 color = "2da44e"
 
-[domains.tooling]
+[domains."area: tooling"]
 paths = ["tooling/"]
 color = "a371f7"
 
-[domains.cli]
+[domains."area: cli"]
 # A new scripts/ folder goes bare until canon labels audit names it.
 paths = ["src/", "scripts/eval/"]
 color = "d29922"
 
-[domains.sandbox]
+[domains."area: sandbox"]
 paths = ["sandbox/", "src/sandbox/"]
 color = "bf3989"
 
-[domains.docs]
+[domains."area: docs"]
 # assets/loops/ holds the README's loops, so it rides with the README.
 paths = [
   "docs/",
@@ -41,12 +41,12 @@ paths = [
 ]
 color = "0598bc"
 
-[domains.web]
+[domains."area: web"]
 # The landing page, built and deployed apart from every row above.
 paths = ["web/"]
 color = "e16f24"
 
-[domains.ci]
+[domains."area: ci"]
 # The hooks enforce what the verify gate cannot, and settings.json
 # registers them, so both ride here.
 paths = [
@@ -59,7 +59,7 @@ paths = [
 ]
 color = "6e7781"
 
-[domains.context]
+[domains."area: context"]
 # The context entries and the design record, with the hand-drawn brand
 # marks.
 paths = [
@@ -71,7 +71,7 @@ paths = [
 ]
 color = "56d364"
 
-[domains.repo]
+[domains."area: repo"]
 # Repository configuration belonging to no domain, this map included.
 # A folder prefix, so a new file in canon/config/ is labelled too.
 paths = [

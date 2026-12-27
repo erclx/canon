@@ -9,6 +9,7 @@ import {
 import {
   createGithubIssue,
   listFeedbackIssues,
+  listRepoLabels,
   postIssueComment,
   readFeedbackIssue,
 } from '@/feedback/github'
@@ -16,6 +17,7 @@ import {
   commentFailureMessage,
   issueFailureMessage,
   issueReadFailureMessage,
+  keepExistingLabels,
 } from '@/feedback/github-format'
 import { feedbackRoute, listFlagProblem, listRecord } from '@/feedback/list'
 import { frameError, frameSuccess } from '@/cli/ui'
@@ -29,6 +31,19 @@ function readStdin(): Promise<string> {
     )
     process.stdin.on('error', rejectStream)
   })
+}
+
+/**
+ * `gh` refuses a whole issue over one label the repository lacks, so a topic is
+ * sent only once the list confirms it. `feedback` always goes, since triage
+ * finds reports by it.
+ */
+async function reportLabels(body: string): Promise<string[]> {
+  const topics = deriveDomainLabels(body)
+  if (topics.length === 0) return ['feedback']
+  const list = await listRepoLabels()
+  if (!list.ok) return ['feedback']
+  return ['feedback', ...keepExistingLabels(topics, list.labels)]
 }
 
 /**
@@ -175,7 +190,7 @@ export function register(program: Command): void {
       const result = await createGithubIssue({
         title: deriveTitle(body),
         body,
-        labels: ['feedback', ...deriveDomainLabels(body)],
+        labels: await reportLabels(body),
       })
       if (result.ok) {
         frameSuccess('canon feedback', result.url)

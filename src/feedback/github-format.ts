@@ -131,6 +131,74 @@ export function parseIssueList(stdout: string): IssueList | IssueFailure {
   return { ok: true, issues }
 }
 
+/** Past any label set a repository keeps, since `gh` lists 30 by default. */
+const LABEL_LIMIT = '1000'
+
+export function buildLabelListArgs(): string[] {
+  return [
+    'label',
+    'list',
+    '--limit',
+    LABEL_LIMIT,
+    '--json',
+    'name',
+    '--repo',
+    REPO,
+  ]
+}
+
+export interface LabelList {
+  readonly ok: true
+  readonly labels: readonly string[]
+}
+
+/**
+ * Reads the `gh label list --json name` array. One malformed entry fails the
+ * whole read, so an unreadable list is never taken for a repository lacking
+ * the label.
+ */
+export function parseLabelList(stdout: string): LabelList | IssueFailure {
+  let record: unknown
+  try {
+    record = JSON.parse(stdout)
+  } catch {
+    return {
+      ok: false,
+      reason: 'command-failed',
+      detail: 'gh printed no JSON label list',
+    }
+  }
+  if (!Array.isArray(record)) {
+    return {
+      ok: false,
+      reason: 'command-failed',
+      detail: 'gh printed a label list that is not an array',
+    }
+  }
+  const labels: string[] = []
+  for (const entry of record) {
+    const name = (entry as { name?: unknown } | null)?.name
+    if (typeof name !== 'string') {
+      return {
+        ok: false,
+        reason: 'command-failed',
+        detail: 'gh printed a label with no name',
+      }
+    }
+    labels.push(name)
+  }
+  return { ok: true, labels }
+}
+
+/** Matches regardless of case, since GitHub holds label names unique that way. */
+export function keepExistingLabels(
+  wanted: readonly string[],
+  existing: readonly string[],
+): string[] {
+  const held = new Set(existing.map((label) => label.toLowerCase()))
+  return wanted.filter((label) => held.has(label.toLowerCase()))
+}
+
 export interface IssueRead {
   readonly ok: true
   readonly state: string
