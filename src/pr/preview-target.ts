@@ -53,7 +53,9 @@ export type TargetFields =
 export type PreviewChoice =
   | {
       readonly kind: 'chosen'
-      readonly config: PreviewConfig | PreviewTarget
+      readonly config: PreviewConfig
+      /** The target `config` came from, absent when the flat table was chosen. */
+      readonly app?: PreviewTarget
       readonly fields: TargetFields
       /** Changed paths no declared preview shows, empty wherever a flat table takes them. */
       readonly uncovered: readonly string[]
@@ -79,12 +81,19 @@ export async function choosePreview(
 ): Promise<PreviewChoice> {
   const main = read.kind === 'read' ? read.config : undefined
   const targets = read.targets ?? []
-  const configOf = (name: string): PreviewConfig | PreviewTarget | undefined =>
-    name === MAIN_TARGET ? main : targets.find((each) => each.name === name)
+  const find = (
+    name: string,
+  ):
+    | { readonly config: PreviewConfig; readonly app?: PreviewTarget }
+    | undefined => {
+    if (name === MAIN_TARGET) return main && { config: main }
+    const app = targets.find((each) => each.name === name)
+    return app && { config: app, app }
+  }
 
   if (named !== undefined) {
-    const config = configOf(named)
-    if (config === undefined) {
+    const found = find(named)
+    if (found === undefined) {
       const declared = targets.map((target) => target.name)
       return {
         kind: 'unknown-target',
@@ -93,7 +102,7 @@ export async function choosePreview(
     }
     return {
       kind: 'chosen',
-      config,
+      ...found,
       fields: targets.length === 0 ? {} : { target: named, targets: [named] },
       uncovered: [],
     }
@@ -106,12 +115,12 @@ export async function choosePreview(
   if (changed === undefined) return { kind: 'unread' }
   const { names, uncovered } = pickTargets(targets, main !== undefined, changed)
   const first = names[0]
-  const config = first === undefined ? undefined : configOf(first)
-  return first === undefined || config === undefined
+  const found = first === undefined ? undefined : find(first)
+  return first === undefined || found === undefined
     ? { kind: 'none', fields: { target: null, targets: [] }, uncovered }
     : {
         kind: 'chosen',
-        config,
+        ...found,
         fields: { target: first, targets: names },
         uncovered: main === undefined ? uncovered : [],
       }
@@ -120,17 +129,26 @@ export async function choosePreview(
 /**
  * Every path the branch changed since the trunk, the working tree included,
  * with each rename under both names, since a file moved between two apps
- * changed both. Undefined when git cannot answer.
+ * changed both. A branch git cannot read warns and picks as an unchanged one,
+ * since a named target still settles it.
  */
 export async function readBranchPaths(
   worktree: string,
-): Promise<readonly string[] | undefined> {
+  warn: (message: string) => void,
+): Promise<readonly string[]> {
   const base = await resolveBaseRef(worktree)
-  if (base === undefined) return undefined
-  const [changed, renames] = await Promise.all([
-    listChangedFiles(worktree, base),
-    listRenames(worktree, base),
-  ])
-  if (changed === undefined || renames === undefined) return undefined
+  const [changed, renames] =
+    base === undefined
+      ? []
+      : await Promise.all([
+          listChangedFiles(worktree, base),
+          listRenames(worktree, base),
+        ])
+  if (changed === undefined || renames === undefined) {
+    warn(
+      'git could not read what this branch changed, so no target was picked from it. Pass --target to name the app.',
+    )
+    return []
+  }
   return [...changed, ...renames.map((rename) => rename.from)]
 }

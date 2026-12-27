@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { execa, execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, PROXY_GH, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
-import { PASS_OFFSET_SHIFT, stopPassPreview } from '@/pr/drive-copy'
+import { PASS_OFFSET_SHIFT, stopEveryPass } from '@/pr/drive-copy'
 
 /**
  * Ends a served stub once this vitest worker is gone. It names the worker
@@ -145,6 +145,124 @@ describe('canon pr drive-copy', () => {
       reason: 'copied',
       copied: ['board'],
     })
+  })
+
+  describe('with a target per app', () => {
+    function writeTargets(flat = '[preview]\nwrites = ["board"]\n'): void {
+      writeRepoFile(
+        'canon/config/app.toml',
+        `${flat}[preview.targets.web]\nroot = "web"\nwrites = ["web/data"]\n`,
+      )
+      writeRepoFile('web/data/posts.json', '[]')
+    }
+
+    function writeFiles(...paths: readonly string[]): void {
+      writeFileSync(
+        join(tempDir, 'files.json'),
+        JSON.stringify(
+          paths.map((filename) => ({ filename, status: 'modified' })),
+        ),
+      )
+    }
+
+    it('should copy the site alone for a site-only change', async () => {
+      writeTargets()
+      writeFiles('web/index.html')
+
+      const outcome = await runDriveCopy(['7'])
+
+      expect(outcome.record).toMatchObject({
+        reason: 'copied',
+        target: 'web',
+        targets: ['web'],
+        copied: ['web/data'],
+        copyRoot: expect.stringMatching(/review-ui\/x\/targets\/web\/board$/),
+      })
+    })
+
+    it('should copy the main app first and name both for a change to both', async () => {
+      writeTargets()
+      writeFiles('web/index.html', 'src/app.ts')
+
+      const outcome = await runDriveCopy(['7'])
+
+      expect(outcome.record).toMatchObject({
+        target: 'main',
+        targets: ['main', 'web'],
+        copied: ['board'],
+        copyRoot: expect.stringMatching(/review-ui\/x\/board$/),
+      })
+    })
+
+    it('should let --target override the pick', async () => {
+      writeTargets()
+      writeFiles('src/app.ts')
+
+      const outcome = await runDriveCopy(['7', '--target', 'web'])
+
+      expect(outcome.record).toMatchObject({
+        target: 'web',
+        copied: ['web/data'],
+      })
+    })
+
+    it('should refuse an unknown target, naming the declared ones', async () => {
+      writeTargets()
+
+      const outcome = await runDriveCopy(['7', '--target', 'site'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          reason: 'unknown-target',
+          declared: ['main', 'web'],
+        }),
+        exit: 1,
+      })
+    })
+
+    it('should read no-config for a change under no target when no flat table exists', async () => {
+      writeTargets('')
+      writeFiles('src/app.ts')
+
+      const outcome = await runDriveCopy(['7'])
+
+      expect(outcome.record).toMatchObject({
+        reason: 'no-config',
+        target: null,
+        targets: [],
+      })
+    })
+
+    it('should refuse rather than guess when the changed files cannot be read', async () => {
+      writeTargets()
+      writeFileSync(join(tempDir, 'files-fail'), '')
+
+      const outcome = await runDriveCopy(['7'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'gh-failed' }),
+        exit: 1,
+      })
+    })
+
+    it('should carry no target field for a project that declares none', async () => {
+      writeRepoFile('canon/config/app.toml', '[preview]\nwrites = ["board"]\n')
+
+      const outcome = await runDriveCopy(['7', '--target', 'main'])
+
+      expect(outcome.record).toMatchObject({ reason: 'copied' })
+      expect(outcome.record).not.toHaveProperty('target')
+      expect(outcome.record).not.toHaveProperty('targets')
+    })
+
+    it.each([['--check'], ['--stop']])(
+      'should refuse --target combined with %s',
+      async (flag) => {
+        const outcome = await runDriveCopy(['7', '--target', 'web', flag])
+
+        expect(outcome.record).toMatchObject({ reason: 'bad-flags' })
+      },
+    )
   })
 
   it('should keep a declared keep path and a root-level file through a --baseline rebuild', async () => {
@@ -484,7 +602,7 @@ describe('canon pr drive-copy', () => {
     /** Kills what the stop left alive before throwing, since a throw skips the temp-folder cleanup. */
     afterEach(async () => {
       const recorded = recordedPid()
-      await stopPassPreview(join(repoRoot, '.canon/tmp/pr/review-ui/x/pass'))
+      await stopEveryPass(join(repoRoot, '.canon/tmp/pr/review-ui/x'))
       const survivors = [...new Set([...reportedPids, ...recorded])].filter(
         (pid) => pid > 0 && isGroupAlive(pid),
       )
@@ -542,6 +660,73 @@ describe('canon pr drive-copy', () => {
       expect(served.record).not.toHaveProperty('checkout')
       expect(stopped.record).not.toHaveProperty('checkout')
       expect(await answers(passPort)).toBe(false)
+    })
+
+    describe('for two apps', () => {
+      const webPort = base + 1 + PASS_OFFSET_SHIFT
+
+      /** Two apps, each answering with its cwd. The main app declares a health path the site does not serve. */
+      function writeTwoApps(): void {
+        const serveOn = (port: number, health: number) =>
+          JSON.stringify([
+            process.execPath,
+            '-e',
+            `${RUNNER_WATCH}; Bun.serve({ port: ${port}, fetch: (req) => new Response(process.cwd(), { status: new URL(req.url).pathname === '/health' ? ${health} : 200 }) })`,
+          ])
+        writeRepoFile(
+          'canon/config/app.toml',
+          [
+            '[health]',
+            'paths = ["/health"]',
+            '[preview]',
+            'writes = ["board"]',
+            `port = ${base}`,
+            `serve = ${serveOn(passPort, 200)}`,
+            '[preview.targets.web]',
+            'root = "web"',
+            `port = ${base + 1}`,
+            `serve = ${serveOn(webPort, 404)}`,
+            '',
+          ].join('\n'),
+        )
+        writeRepoFile('web/index.html', '<p>')
+        writeFileSync(
+          join(tempDir, 'files.json'),
+          JSON.stringify([
+            { filename: 'src/app.ts', status: 'modified' },
+            { filename: 'web/index.html', status: 'modified' },
+          ]),
+        )
+      }
+
+      it('should serve each app in turn, ending the first, and stop with nothing left running', async () => {
+        writeTwoApps()
+        const main = await runDriveCopy(['7', '--baseline', '--serve'])
+
+        const web = await runDriveCopy(['7', '--serve', '--target', 'web'])
+        const cwd = await (await fetch(`http://localhost:${webPort}/`)).text()
+        const mainAnswers = await answers(passPort)
+        const stopped = await runDriveCopy(['7', '--stop'])
+
+        expect(main.record).toMatchObject({
+          target: 'main',
+          targets: ['main', 'web'],
+          port: passPort,
+        })
+        expect(web.record).toMatchObject({ target: 'web', port: webPort })
+        expect(cwd).toMatch(/\/repo\/web$/)
+        expect(mainAnswers).toBe(false)
+        expect(stopped.record).toMatchObject({
+          reason: 'stopped',
+          pid: web.record.pid,
+          target: 'web',
+          servers: [
+            { target: 'main' },
+            { target: 'web', pid: web.record.pid, port: webPort },
+          ],
+        })
+        expect(await answers(webPort)).toBe(false)
+      })
     })
 
     it('should serve an empty copy when the worktree holds no writes path', async () => {

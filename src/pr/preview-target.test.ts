@@ -111,7 +111,7 @@ describe('choosePreview', () => {
 
     expect(choice).toMatchObject({
       kind: 'chosen',
-      config: WEB,
+      app: WEB,
       fields: { target: 'web', targets: ['web'] },
     })
   })
@@ -168,8 +168,20 @@ describe('readBranchPaths', () => {
     renameSync(join(tempDir, 'README.md'), join(tempDir, 'web/README.md'))
     execaSync('git', ['-C', tempDir, 'add', '.'])
 
-    const paths = await readBranchPaths(tempDir)
+    const paths = await readBranchPaths(tempDir, () => {})
 
-    expect([...(paths ?? [])].sort()).toEqual(['README.md', 'web/README.md'])
+    expect([...paths].sort()).toEqual(['README.md', 'web/README.md'])
+  })
+
+  it('should warn and read as unchanged where git has no trunk to compare', async () => {
+    execaSync('git', ['-C', tempDir, 'init', '-q', '-b', 'feat/x'])
+    const warnings: string[] = []
+
+    const paths = await readBranchPaths(tempDir, (message) =>
+      warnings.push(message),
+    )
+
+    expect(paths).toEqual([])
+    expect(warnings).toEqual([expect.stringContaining('--target')])
   })
 })

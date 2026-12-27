@@ -55,7 +55,13 @@ case "$*" in
   rows=$(sed -n "${page:-1}p" "$fx/reviews.json")
   printf '%s' "${rows:-[]}" | jq -r "$f"
   ;;
-*"/pulls/7/files"*) echo '[{"filename":"src/a.ts","status":"added"}]' | jq -r "$f" ;;
+*"/pulls/7/files"*)
+  [ -f "$fx/files-fail" ] && {
+    echo "gh: (HTTP 403)" >&2
+    exit 1
+  }
+  [ -f "$fx/files.json" ] && jq -r "$f" "$fx/files.json" || echo '[{"filename":"src/a.ts","status":"added"}]' | jq -r "$f"
+  ;;
 *"/check-runs"*) [ -f "$fx/checks.json" ] && cat "$fx/checks.json" || echo '{"total_count":0,"check_runs":[]}' ;;
 *"/rules/branches/"*) [ -f "$fx/rules.json" ] && cat "$fx/rules.json" || exit 1 ;;
 *"/status?"*)

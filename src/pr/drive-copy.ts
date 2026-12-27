@@ -505,17 +505,17 @@ async function runBounded(
 }
 
 /**
- * Runs a project's seed against a rebuilt copy, from the worktree with the copy
- * root in `env`, so metacharacters in its argv run as written.
+ * Runs a project's seed against a rebuilt copy, from `cwd` with the copy root in
+ * `env`, so metacharacters in its argv run as written.
  */
 export function runSeed(
-  worktree: string,
+  cwd: string,
   copyRoot: string,
   seed: readonly string[],
   env: string,
   timeoutMs: number = SEED_TIMEOUT_MS,
 ): Promise<SeedRun> {
-  return runBounded(seed, worktree, { [env]: copyRoot }, timeoutMs)
+  return runBounded(seed, cwd, { [env]: copyRoot }, timeoutMs)
 }
 
 /** How long an install in a pinned checkout may run before it is stopped and refused. */
@@ -547,6 +547,8 @@ export interface PinnedCheckoutInput {
   readonly branch: string
   readonly commit: string
   readonly install: readonly string[]
+  /** The folder in the checkout the install runs from, defaulting to its root. */
+  readonly folder?: string
   readonly timeoutMs?: number
 }
 
@@ -627,7 +629,12 @@ export async function addPinnedCheckout(
   }
 
   const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
-  const run = await runBounded(input.install, path, {}, timeoutMs)
+  const run = await runBounded(
+    input.install,
+    join(path, input.folder ?? ''),
+    {},
+    timeoutMs,
+  )
   if (run.kind === 'ran') return { kind: 'ready', path }
   await removePinnedCheckout(worktree, path)
   return {
@@ -793,6 +800,8 @@ export interface PassStartInput {
   readonly readers?: StartReaders
   /** A pinned checkout to run the server from in place of the worktree, recorded beside the pid. */
   readonly checkout?: string
+  /** The folder in that tree the server runs from, defaulting to its root. */
+  readonly folder?: string
 }
 
 function recordPath(copyRoot: string): string {
@@ -977,7 +986,7 @@ export async function startPassPreview(
   const fd = openSync(log, 'w')
   const [command = '', ...args] = input.serve
   const child = spawn(command, args, {
-    cwd: input.checkout ?? input.worktree,
+    cwd: join(input.checkout ?? input.worktree, input.folder ?? ''),
     env: {
       ...process.env,
       [input.env]: input.copyRoot,
@@ -1081,6 +1090,43 @@ export async function stopPassPreview(
   }
   rmSync(path, { force: true })
   return { kind: 'stopped', pid, port, ...checkout }
+}
+
+const TARGETS_FOLDER = 'targets'
+
+/**
+ * The folder one app's copies and server record sit in under a branch's
+ * scratch folder. The main app keeps the folder itself, where every record an
+ * older binary wrote already is.
+ */
+export function previewHome(slugRoot: string, target?: string): string {
+  return target === undefined
+    ? slugRoot
+    : join(slugRoot, TARGETS_FOLDER, target)
+}
+
+export interface EndedPass {
+  /** Absent for the main app's server. */
+  readonly target?: string
+  readonly stop: PassStop
+}
+
+/**
+ * Ends the server of the main app and of every target ever served under
+ * `slugRoot`, read off the folders rather than the config, so a renamed target
+ * or a crash between two passes strands none.
+ */
+export async function stopEveryPass(
+  slugRoot: string,
+): Promise<readonly EndedPass[]> {
+  const folder = join(slugRoot, TARGETS_FOLDER)
+  const targets = existsSync(folder) ? readdirSync(folder).sort() : []
+  return Promise.all(
+    [undefined, ...targets].map(async (target) => ({
+      ...(target === undefined ? {} : { target }),
+      stop: await stopPassPreview(join(previewHome(slugRoot, target), 'pass')),
+    })),
+  )
 }
 
 /**

@@ -9,15 +9,25 @@ import {
   checkPassPage,
   INSTALL_TIMEOUT_MS,
   loadPreviewConfig,
+  type EndedPass,
+  MAIN_TARGET,
   type PreviewConfig,
+  type PreviewTarget,
+  previewHome,
   readWorktreeOffset,
   removePinnedCheckout,
   runSeed,
   SEED_TIMEOUT_MS,
   startPassPreview,
+  stopEveryPass,
   stopPassPreview,
 } from '@/pr/drive-copy'
 import { readHealthPaths } from '@/pr/health'
+import {
+  choosePreview,
+  type PreviewChoice,
+  readBranchPaths,
+} from '@/pr/preview-target'
 import {
   changedSince,
   readWorktreeStatus,
@@ -25,6 +35,8 @@ import {
 } from '@/git/status'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
+  everyChangedPath,
+  listPullFiles,
   PullRefusal,
   ReadOptions,
   readPull,
@@ -39,6 +51,7 @@ interface DriveCopyOptions extends ReadOptions {
   readonly check?: boolean
   readonly serve?: boolean
   readonly stop?: boolean
+  readonly target?: string
 }
 
 type DriveCopyRefusal =
@@ -47,6 +60,7 @@ type DriveCopyRefusal =
   | 'no-baseline'
   | 'unreadable-tree'
   | 'bad-flags'
+  | 'unknown-target'
   | 'seed-failed'
   | 'seed-wrote-worktree'
   | 'serve-failed'
@@ -64,7 +78,9 @@ const DRIVE_COPY_REFUSALS: Record<DriveCopyRefusal, string> = {
     'No baseline was recorded for this pull request. Run --baseline before --check.',
   'unreadable-tree': 'git could not read the worktree status.',
   'bad-flags':
-    '--check combines with no other mode, and --stop combines with nothing.',
+    '--check combines with no other mode, and --stop combines with nothing. Neither takes --target, since a check reads the whole worktree and a stop ends every server.',
+  'unknown-target':
+    'The project declares no preview by that name, so nothing was copied.',
   'serve-failed':
     "The pass's server did not come up on the copy, so the pass has no fresh preview to drive.",
   'preview-stale':
@@ -93,6 +109,26 @@ async function dropCheckout(
   return removal.removed
     ? { path, removed: true }
     : { path, removed: false, detail: removal.detail }
+}
+
+/** One row per app whose server ended or was already gone, its recorded checkout removed. */
+async function dropEndedCheckouts(
+  repo: string,
+  ended: readonly EndedPass[],
+): Promise<readonly Record<string, unknown>[]> {
+  const named = ended.length > 1
+  const rows: Record<string, unknown>[] = []
+  for (const { target, stop } of ended) {
+    if (stop.kind === 'failed') continue
+    rows.push({
+      ...(named ? { target: target ?? MAIN_TARGET } : {}),
+      ...(stop.kind === 'stopped' ? { pid: stop.pid, port: stop.port } : {}),
+      ...(stop.checkout === undefined
+        ? {}
+        : { checkout: await dropCheckout(repo, stop.checkout) }),
+    })
+  }
+  return rows
 }
 
 /**
@@ -144,7 +180,11 @@ export function registerDriveCopy(pr: Command): void {
       '--serve',
       "After the rebuild, start the project's serve command on the copy for this pass",
     )
-    .option('--stop', "End the pass's server that --serve started")
+    .option('--stop', 'End every server that --serve started')
+    .option(
+      '--target <name>',
+      'App to copy and serve, defaulting to the first the change touches',
+    )
     .addHelpText(
       'after',
       [
@@ -160,6 +200,23 @@ export function registerDriveCopy(pr: Command): void {
         '  install = ["<argv>"]',
         '  serve = ["<argv>"]',
         '  port = <number>',
+        '',
+        'A second app takes a table of its own under [preview.targets.<name>],',
+        'holding `root`, its folder, and the keys above, of which only `root` is',
+        'required. `paths` adds folders outside `root` that count as its own,',
+        'and `health` lists the paths it must answer, checking the page alone',
+        'when left out. No key falls back to the flat table. `seed`, `install`,',
+        'and `serve` run from its `root`, and `writes` and `keep` stay relative',
+        'to the worktree.',
+        '',
+        "The target is picked from the pull request's changed paths, or from the",
+        "branch's own with no number. The longest folder holding a path wins,",
+        'a path under no target belongs to the flat table, and --target <name>',
+        'overrides the pick, with `main` naming the flat table. The first app',
+        'is copied, the main one ahead of the rest, and `targets` names every',
+        'app the change touches, so run the verb again with --target for each',
+        'of the others. --serve ends the last server first, so one runs at a',
+        'time.',
         '',
         'A project that has not run canon migrate app-config is read from',
         '`canon/config/preview.json`, holding the same keys as one JSON object.',
@@ -195,8 +252,9 @@ export function registerDriveCopy(pr: Command): void {
         'no 5xx and each health path with a 2xx. The server writes its output',
         'to `server.log` and its pid to `server.json` beside the copy root, and',
         'a later --serve ends a server still recorded there before the rebuild.',
-        "--stop ends the recorded server's whole process group, and needs no",
-        'worktree, so a server outlives no removed worktree. A project with',
+        "--stop ends each recorded server's whole process group, every target's",
+        'included, and needs no worktree, so a server outlives no removed',
+        'worktree. A project with',
         'no `serve` key drives as before under --serve, with no `url` on the',
         "record. The worker's own server is never started, stopped, or read.",
         '',
@@ -217,6 +275,7 @@ export function registerDriveCopy(pr: Command): void {
         'The copy lives at `.canon/tmp/pr/review-ui/<slug>/board/` at the main',
         'worktree root, or under `pass/` beside it for a --serve run with a',
         "`serve` key, so the worker's copy is never rebuilt under its server.",
+        'A target takes both folders under `targets/<name>/` there.',
         '`<slug>` is the branch with a leading type',
         'segment dropped and each `/` made `-`. With a number the branch is the',
         "pull request's head, and without one it is the checkout's, so the",
@@ -247,7 +306,11 @@ export function registerDriveCopy(pr: Command): void {
         '             it adds `worktreeHead`, the commit recorded, and with a',
         '             number named, `pullHead` and `atHead`, reading whether',
         "             the worktree holds the pull request's head",
-        '  no-config  the project declares no preview, so nothing was copied',
+        '             Where the project declares a target, it adds `target`, the',
+        '             app copied, and `targets`, every app the change touches',
+        '  no-config  the project declares no preview, or none covering the',
+        '             change, so nothing was copied. The second reads `target`',
+        '             null',
         '  clean      --check found no change since the baseline',
         '  changed    --check found changes, listed in `paths`, exit 1',
         '  head-moved --check found the worktree commit moved since the',
@@ -258,7 +321,8 @@ export function registerDriveCopy(pr: Command): void {
         '             --stop found no live server recorded for this copy',
         '             Both carry `checkout` as `{ path, removed }` when a',
         '             pinned checkout was recorded, with `detail` naming why',
-        '             one was not removed',
+        '             one was not removed. Where a target was ever served, both',
+        '             add `servers`, one row per server ended with its `target`',
         '',
         'Refusals, read off `reason`:',
         '  no-worktree      no local worktree holds the branch, so there is no',
@@ -297,7 +361,9 @@ export function registerDriveCopy(pr: Command): void {
         '                   `pid` and `port`',
         '  unreadable-tree  git could not read the worktree status',
         '  bad-flags        --check was combined with another mode, or --stop',
-        '                   with any',
+        '                   with any, or either with --target',
+        '  unknown-target   --target names no declared preview, with every name',
+        '                   there is in `declared`',
         '  gh-failed, ambiguous-pull, gh-missing, bad-input (a number that is',
         '  not a positive whole number), no-pull (a number naming no pull request)',
         '',
@@ -310,6 +376,7 @@ export function registerDriveCopy(pr: Command): void {
         '  canon pr drive-copy 1341 --baseline --json',
         '  canon pr drive-copy 1341 --check --json',
         '  canon pr drive-copy 1341 --baseline --serve --json',
+        '  canon pr drive-copy 1341 --serve --target web --json',
         '  canon pr drive-copy 1341 --stop --json',
         '',
       ].join('\n'),
@@ -452,7 +519,8 @@ async function runDriveCopy(
 
   if (
     (check && (baseline || serve)) ||
-    (stop && (baseline || check || serve))
+    (stop && (baseline || check || serve)) ||
+    (opts.target !== undefined && (check || stop))
   ) {
     return refuse('bad-flags', DRIVE_COPY_REFUSALS['bad-flags'])
   }
@@ -477,7 +545,6 @@ async function runDriveCopy(
 
   const scratch = join(target.main, REVIEW_UI_SCRATCH)
   const slugRoot = join(scratch, branchSlug(target.branch))
-  const boardRoot = join(slugRoot, 'board')
   const baselinePath =
     target.number === undefined
       ? undefined
@@ -492,30 +559,34 @@ async function runDriveCopy(
 
   // A server left by an earlier pass would keep serving files the rebuild replaces.
   if (stop || serve) {
-    const ended = await stopPassPreview(boardRoot)
-    if (ended.kind === 'failed') {
-      logWarn(ended.detail)
+    const ended = await stopEveryPass(slugRoot)
+    // A dead server's checkout goes too, since its next --serve makes a fresh one.
+    const rows = await dropEndedCheckouts(target.main, ended)
+    const survivor = ended.find((each) => each.stop.kind === 'failed')
+    if (survivor?.stop.kind === 'failed') {
+      logWarn(survivor.stop.detail)
       return refuseWith(
         'stop-failed',
         DRIVE_COPY_REFUSALS['stop-failed'],
         emitJson,
         root,
-        { pid: ended.pid, port: ended.port },
+        {
+          pid: survivor.stop.pid,
+          port: survivor.stop.port,
+          ...(survivor.target === undefined ? {} : { target: survivor.target }),
+        },
       )
     }
-    // A dead server's checkout goes too, since its next --serve makes a fresh one.
-    const removal =
-      ended.checkout === undefined
-        ? {}
-        : { checkout: await dropCheckout(target.main, ended.checkout) }
     if (stop) {
-      logStep(ended.kind === 'stopped' ? 'Stopped' : 'Not running')
+      const first = rows.find((row) => 'pid' in row) ?? rows[0]
+      const isStopped = first !== undefined && 'pid' in first
+      logStep(isStopped ? 'Stopped' : 'Not running')
       outro()
-      emit(
-        ended.kind === 'stopped'
-          ? { reason: 'stopped', pid: ended.pid, port: ended.port, ...removal }
-          : { reason: 'not-running', ...removal },
-      )
+      emit({
+        reason: isStopped ? 'stopped' : 'not-running',
+        ...first,
+        ...(ended.length > 1 ? { servers: rows } : {}),
+      })
       return 0
     }
   }
@@ -566,22 +637,58 @@ async function runDriveCopy(
   }
 
   const read = loadPreviewConfig(worktree)
-  const config = read.kind === 'targets' ? { kind: 'absent' as const } : read
-  if (config.kind === 'refused') return refuse(config.reason, config.detail)
+  if (read.kind === 'refused') return refuse(read.reason, read.detail)
+
+  const choice: PreviewChoice =
+    read.kind === 'absent'
+      ? opts.target === undefined
+        ? { kind: 'none', fields: {}, uncovered: [] }
+        : { kind: 'unknown-target', declared: [] }
+      : await choosePreview(read, opts.target, () =>
+          readChangedPaths(root, worktree, target.number),
+        )
+  if (choice.kind === 'unread') {
+    return refusePull({ reason: 'gh-failed' }, emitJson, root)
+  }
+  if (choice.kind === 'unknown-target') {
+    logWarn(
+      `Declared: ${choice.declared.length === 0 ? 'none' : choice.declared.join(', ')}.`,
+    )
+    return refuseWith(
+      'unknown-target',
+      DRIVE_COPY_REFUSALS['unknown-target'],
+      emitJson,
+      root,
+      { declared: choice.declared },
+    )
+  }
+  for (const path of choice.uncovered) {
+    logWarn(`No declared preview covers ${path}`)
+  }
+  const { fields } = choice
+  const config = choice.kind === 'chosen' ? choice.config : undefined
+  const app = choice.kind === 'chosen' ? choice.app : undefined
+  const folder = app?.root ?? ''
+  const fail = (
+    reason: DriveCopyRefusal | PullRefusal,
+    message: string,
+    extra: Record<string, unknown> = {},
+  ) => refuseWith(reason, message, emitJson, root, { ...fields, ...extra })
 
   // Only a pass that starts its own server leaves the worker's copy alone.
-  const ownsServer =
-    serve && config.kind === 'read' && config.config.serve !== undefined
-  const copyRoot = ownsServer ? join(slugRoot, 'pass') : boardRoot
+  const ownsServer = serve && config?.serve !== undefined
+  const copyRoot = join(
+    previewHome(slugRoot, app?.name),
+    ownsServer ? 'pass' : 'board',
+  )
 
   // A declared install pins the pass to the head, so a worker commit mid-pass changes nothing it drives.
-  const install =
-    ownsServer && config.kind === 'read' ? config.config.install : undefined
+  const install = ownsServer ? config?.install : undefined
   let pinned: string | undefined
   if (install !== undefined) {
     const commit = target.pullHead ?? (await readWorktreeHead(worktree))
     if (commit === undefined) {
-      return refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree'])
+      return fail('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree'])
     }
     logStep('Checkout')
     const added = await addPinnedCheckout({
@@ -589,37 +696,27 @@ async function runDriveCopy(
       branch: target.branch,
       commit,
       install,
+      folder,
     })
     if (added.kind === 'failed' && added.cause === 'checkout') {
       logWarn(added.detail)
       for (const line of added.output) logWarn(line)
-      return refuseWith(
-        'checkout-failed',
-        DRIVE_COPY_REFUSALS['checkout-failed'],
-        emitJson,
-        root,
-        { commit, output: added.output },
-      )
+      return fail('checkout-failed', DRIVE_COPY_REFUSALS['checkout-failed'], {
+        commit,
+        output: added.output,
+      })
     }
     if (added.kind === 'failed') {
       logWarn(added.detail)
       for (const line of added.run.stderr) logWarn(line)
-      return refuseWith(
-        'install-failed',
-        DRIVE_COPY_REFUSALS['install-failed'],
-        emitJson,
-        root,
-        {
-          install: {
-            exit: added.run.exit,
-            timedOut: added.run.timedOut,
-            output: added.run.stderr,
-            ...(added.run.error === undefined
-              ? {}
-              : { error: added.run.error }),
-          },
+      return fail('install-failed', DRIVE_COPY_REFUSALS['install-failed'], {
+        install: {
+          exit: added.run.exit,
+          timedOut: added.run.timedOut,
+          output: added.run.stderr,
+          ...(added.run.error === undefined ? {} : { error: added.run.error }),
         },
-      )
+      })
     }
     pinned = added.path
     logInfo(`Pinned ${commit} at ${pinned}.`)
@@ -634,53 +731,61 @@ async function runDriveCopy(
 
   try {
     let copy: Record<string, unknown>
-    if (config.kind === 'absent') {
+    if (config === undefined) {
       logStep('No config')
-      logInfo('The project declares no preview writes, so nothing was copied.')
-      copy = { reason: 'no-config' }
+      logInfo(
+        read.kind === 'absent'
+          ? 'The project declares no preview writes, so nothing was copied.'
+          : 'No declared preview covers what changed, so nothing was copied.',
+      )
+      copy = { reason: 'no-config', ...fields }
     } else {
       const { copied, missing } = buildDriveCopy(
         source,
         copyRoot,
-        config.config.writes,
-        config.config.keep,
+        config.writes,
+        config.keep,
       )
       logStep('Copied')
-      logInfo(`${config.config.env}=${copyRoot}`)
+      logInfo(`${config.env}=${copyRoot}`)
       for (const path of missing) logWarn(`${path} is not in ${source}`)
       copy = {
         reason: 'copied',
+        ...fields,
         copyRoot,
-        env: config.config.env,
+        env: config.env,
         copied,
         missing,
       }
 
-      const seed = config.config.seed
+      const seed = config.seed
       if (seed !== undefined) {
         const before = await readWorktreeStatus(source)
         if (before === undefined) {
           return release(
-            refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+            fail('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
           )
         }
         logStep('Seed')
-        const run = await runSeed(source, copyRoot, seed, config.config.env)
+        const run = await runSeed(
+          join(source, folder),
+          copyRoot,
+          seed,
+          config.env,
+        )
         const after = await readWorktreeStatus(source)
         if (after === undefined) {
           return release(
-            refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+            fail('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
           )
         }
         const wrote = changedSince(before, after)
         if (wrote.length > 0) {
           for (const path of wrote) logWarn(path)
           return release(
-            refuseWith(
+            fail(
               'seed-wrote-worktree',
               DRIVE_COPY_REFUSALS['seed-wrote-worktree'],
-              emitJson,
-              root,
               { paths: wrote },
             ),
           )
@@ -694,7 +799,7 @@ async function runDriveCopy(
                 ? `The seed ran past ${SEED_TIMEOUT_MS / 1000} seconds and was stopped, so the copy holds no seeded state.`
                 : DRIVE_COPY_REFUSALS['seed-failed']
           return release(
-            refuseWith('seed-failed', message, emitJson, root, {
+            fail('seed-failed', message, {
               seed: {
                 ran: run.error === undefined,
                 exit: run.exit,
@@ -717,7 +822,7 @@ async function runDriveCopy(
       ])
       if (status === undefined || head === undefined) {
         return release(
-          refuse('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
+          fail('unreadable-tree', DRIVE_COPY_REFUSALS['unreadable-tree']),
         )
       }
       const record: Baseline = { head, status }
@@ -738,13 +843,13 @@ async function runDriveCopy(
       }
     }
 
-    if (serve && config.kind === 'read' && config.config.serve !== undefined) {
+    if (ownsServer && config !== undefined) {
       const served = await servePass(
         worktree,
         copyRoot,
-        config.config,
-        emitJson,
-        root,
+        config,
+        app,
+        fail,
         pinned,
       )
       if (served.kind === 'refused') return release(served.exit)
@@ -764,6 +869,26 @@ async function runDriveCopy(
   }
 }
 
+/** What the change touched, off the pull request where one is named and off the branch otherwise. */
+async function readChangedPaths(
+  root: string,
+  worktree: string,
+  number: string | undefined,
+): Promise<readonly string[] | undefined> {
+  if (number !== undefined) {
+    const files = await listPullFiles(root, Number(number))
+    return files === undefined
+      ? undefined
+      : [...everyChangedPath(files), ...files.renamedFrom.values()]
+  }
+  return readBranchPaths(worktree, logWarn)
+}
+
+function flatHealthPaths(worktree: string): readonly string[] {
+  const health = readHealthPaths(worktree)
+  return health.kind === 'paths' ? health.paths : []
+}
+
 type ServeOutcome =
   | {
       readonly kind: 'served'
@@ -779,8 +904,12 @@ async function servePass(
   worktree: string,
   copyRoot: string,
   config: PreviewConfig,
-  emitJson: boolean,
-  root: string,
+  app: PreviewTarget | undefined,
+  fail: (
+    reason: DriveCopyRefusal,
+    message: string,
+    extra: Record<string, unknown>,
+  ) => number,
   checkout: string | undefined,
 ): Promise<ServeOutcome> {
   const refused = (
@@ -789,7 +918,7 @@ async function servePass(
     extra: Record<string, unknown>,
   ): ServeOutcome => ({
     kind: 'refused',
-    exit: refuseWith(reason, message, emitJson, root, extra),
+    exit: fail(reason, message, extra),
   })
 
   const offset = await readWorktreeOffset(worktree)
@@ -807,6 +936,7 @@ async function servePass(
     env: config.env,
     basePort: config.port ?? 0,
     worktreeOffset: offset.value,
+    ...(app === undefined ? {} : { folder: app.root }),
     ...(checkout === undefined ? {} : { checkout }),
   })
   if (started.kind === 'failed') {
@@ -822,10 +952,9 @@ async function servePass(
   }
 
   const { url, port, pid, log } = started.server
-  const health = readHealthPaths(worktree)
   const stale = await checkPassPage(
     url,
-    health.kind === 'paths' ? health.paths : [],
+    app === undefined ? flatHealthPaths(worktree) : app.health,
   )
   if (stale !== undefined) {
     const ended = await stopPassPreview(copyRoot)
