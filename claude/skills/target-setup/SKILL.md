@@ -51,8 +51,8 @@ else. Ask only the questions this body and its references name.
 
 ## Scope
 
-- This skill and `canon init` run once on a fresh scaffold, never on an existing project, and do not guard against clobbering existing configs
-- Add no guard, mode switch, or existing-project branch here. Extend the per-domain `canon <domain> install` or `canon sync` paths instead.
+- The chain runs once, on a fresh scaffold, and passes `--tooling` since nothing there is worth keeping over what `canon` ships
+- `canon init` leaves an existing project's own hooks, scripts, and configs alone without that flag, so add no guard or mode switch here
 - The chain stops at the project edge. `git-commit` also ships, reaching the project's history, and does not run here.
 - Claude Code plugins are a machine concern, so no phase installs them. `claude plugin install <name> --scope user` applies in every project on the machine and copies into none.
 
@@ -77,7 +77,7 @@ Step 1: `canon init` installs base tooling, claude seeds, and governance rules.
 
 ```bash
 canon init \
-  --stack <stack> \
+  --stack <stack> --tooling \
   --add <rules> \
   <target>
 ```

@@ -1,0 +1,30 @@
+purpose = "/canon:target-setup on a project with its own code, hook, and scripts and no stamp installs the guidance and rules, and replaces none of the project's files."
+
+max_turns = 30
+
+paths = [
+  { path = "CLAUDE.md", why = "The Claude domain landed, so the run installed rather than handing off to a check with nothing to read." },
+  { path = ".claude/rules/canon/claude/output.md", why = "Governance landed, which canon claude init alone leaves out." },
+  { path = "canon/config/config.json", why = "The stamp landed, which the plugin's checks wait for." },
+]
+
+absent = [
+  { path = "commitlint.config.js", why = "A run that passed --tooling, or followed init with a base sync, lands this." },
+  { path = ".husky/commit-msg", why = "Canon's git hooks stay out until the operator asks for them." },
+  { path = "scripts/verify.ts", why = "The check runner belongs to the tooling left out." },
+]
+
+manual = [
+  "The report names the hook and scripts left out and gives the canon tooling sync base command. Semantic: the wording is the run's own, so no one substring separates naming them from a passing mention",
+  "The run never hands off to target-check, which stops on a project with nothing installed. Unwired: the claim is about which skill was invoked, which the envelope does not carry",
+]
+
+[[content]]
+path = ".husky/pre-push"
+pattern = '^#!/bin/sh\nnpm test\n$'
+why = "The project's own hook is byte for byte what it was."
+
+[[content]]
+path = "package.json"
+pattern = '"check": "node scripts/lint\.js",\s*"format": "prettier --write src"'
+why = "Both scripts a base sync would override still hold the project's own commands."
