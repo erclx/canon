@@ -68,10 +68,10 @@ the `install` and `gov` phases share rather than each stating.
 
 ## Phase: install
 
-Run the chain in order, starting once the operator has confirmed the extras the
-preview proposed, per the detect reference. Run from the
-target project's current directory. Do not cd into the toolkit source tree. The
-`canon` CLI is global.
+Read `${CLAUDE_SKILL_DIR}/references/declined.md` first, since a bare `install` skips
+`detect`. An existing project takes its route there and no step below, since `--tooling`
+and the Step 2 sync both replace its files. Otherwise run the chain in order from the
+target's directory, once the operator confirms the extras per the detect reference.
 
 Step 1: `canon init` installs base tooling, claude seeds, and governance rules.
 
