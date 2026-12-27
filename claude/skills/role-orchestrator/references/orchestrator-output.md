@@ -41,7 +41,7 @@ Next: <the single most useful action>
 
 Omit any section with nothing in it. Recommend a handoff only for a plan the conflict check in `orchestrator-dispatch.md` holds behind no track already in flight, and name any paths it shares with one.
 
-- Read where a ready row launches off its `Launch` cell, or off `.canon/dispatch/launch.md` when the cell names no route
+- Read where a ready row launches by the order `## Where each role runs` in `orchestrator-hand-launch.md` states
 - List a run a worker reported under its pull request as `measuring:` with its link, and drop the line when the worker reports the result, since the lift refuses a pending row until then
 - The block opens on the board rather than a version, since no committed file states one and a version line would restate the rows, dated by nothing
 - Leave a plan out of `Ready to build` once a row in flight names it, since its file stays in `.canon/plans/` for the whole build

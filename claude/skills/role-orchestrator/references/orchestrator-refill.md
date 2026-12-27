@@ -71,6 +71,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - A candidate held by something outside the tree stays put whatever the check shows, since clearing a conflict leaves an external condition standing
 8. Write a plan for each newly promoted task with `plan-change`, carrying the in-flight constraint that `## The loop` in the skill body states, then fill the picks the link left blank and report:
    - Run `canon tasks validate --json` and record a pick through `canon tasks launch` for each `launch-unstated` row, per `## Pick the model` in `orchestrator-dispatch.md`
+   - Take its route from `.canon/dispatch/launch.md`, where that file names the role
    - Run it after the links, since a promoted row gets its plan only at this step
    - The finding refuses nothing, so a row left unfilled still waits on its pick before it dispatches
    - Run `canon tasks waves --json` once the plans are linked, since a row with no plan reads as unplanned. It writes nothing, so a row's place and its `Waiting on` cell stay here.

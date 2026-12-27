@@ -28,9 +28,15 @@ Code reviewer: background, shared by the wave
 UI reviewer: background, shared by the wave
 ```
 
-Read a row's `Launch` cell first and this file only where the cell names no route, so a choice stored on one row holds.
+The first of these that names a route decides where a row runs. When none does, it runs in the background, and nobody is asked.
 
-- Each line opens on `by hand` or `background`. A role with no line, or a project with no file, runs in the background, and nobody is asked.
+1. The row's `Launch` cell, when it is marked `(operator)`
+2. The role's line in this file
+3. The route in an unmarked cell, which is this session's own pick
+
+Each line of the file opens on `by hand` or `background`, and says after a comma what stays open.
+
+- Take a row's route from this file when recording its pick, so the board shows where the row will run
 - `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
 - `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
 - Write the file only on the operator's word, through the main-root route `session-worktree` states, and never into the session map. The file wins where an older map differs.
@@ -40,19 +46,20 @@ Read a row's `Launch` cell first and this file only where the cell names no rout
 A change the operator speaks covers the wave it names and leaves the file as it is. "From now on", or any words making it the default, rewrites the file. Say in the reply which of the two happened.
 
 - Store a worker's or planner's change on its row, through `canon tasks launch` with `--route` and `--override`
+- On a rewrite, record the new route on every row not yet started, since a marked cell would otherwise keep the old one
 - Hold a reviewer's change in this session, since no row stores one, and carry it to the map while its wave is live
 
 ### What each ask does
 
 Each short ask reads one way, so the operator names the wave and nothing else.
 
-| The operator says                          | What this session does                                                                                               |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| "Launch wave 2"                            | Clears the operator's hold, runs the dispatch checks, and queues or starts each row by its `Launch` cell or the file |
-| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest                            |
-| "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`                      |
-| "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                               |
-| "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                                       |
+| The operator says                          | What this session does                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| "Launch wave 2"                            | Clears the operator's hold, runs the dispatch checks, and queues or starts each row by the order above |
+| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest              |
+| "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`        |
+| "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                 |
+| "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                         |
 
 The word reaches only what the operator can settle, and a match rests on a live session.
 
