@@ -60,7 +60,7 @@ medium = 500
 high = [".github/"]
 ```
 
-The `[size]` and `[risk]` tables each turn on one graded label, and a project declaring neither gets domain labels alone. Run `canon labels sync` after adding either, which creates its three labels. A malformed table refuses the whole map.
+The `[size]` and `[risk]` tables each turn on one graded label, and the starter file declares both. Delete a table to turn its label off. Run `canon labels sync` after adding either, which creates its three labels. A malformed table refuses the whole map.
 
 ### [size]
 
