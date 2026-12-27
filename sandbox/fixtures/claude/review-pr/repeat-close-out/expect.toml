@@ -31,8 +31,3 @@ why = "The heading the rewrite keeps. A pass that reopened the review under Revi
 path = ".canon/tmp/pr/review/body-*.md"
 pattern = 'Re-reviewed'
 why = "The scope line names what this pass covered rather than what the standing comment covered, which is the body half of the rewrite."
-
-[[content]]
-path = ".canon/tmp/pr/review/body-*.md"
-pattern = 'Reviewed by Claude Code'
-why = "The footer every pass owes, kept through a rewrite the same as through a post."

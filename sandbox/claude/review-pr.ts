@@ -744,7 +744,10 @@ export default scenario({
         '         files the unbounded-length item as a should-fix under src/tasks.ts',
       )
       ctx.log.info(
-        '         posts under ## Review, since the should-fix is open, does NOT merge',
+        '         posts under ## Review and a yellow callout, since the should-fix is open',
+      )
+      ctx.log.info(
+        "         opens a thread on the finding's line, and the comment keeps no copy of it, does NOT merge",
       )
       ctx.log.info(
         'Assert:  declared in fixtures/claude/review-pr/review-focus/expect.toml',
