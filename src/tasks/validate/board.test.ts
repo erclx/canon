@@ -1556,7 +1556,7 @@ describe('validateBoard', () => {
         group: 'Needs a plan',
         subject: 'v9.0-a',
         message:
-          'names no row or class it is ranked against, so its position 1 of 2 in Needs a plan records only when it was filed. Its Waiting on cell clears this with one clause holding one of leads, heads, opens, closes, trails, precedes, follows, outranks, sits under, sits above, or sits below, and one of a phase label such as v1.0, the word group, or the word row.',
+          'names no row or class it is ranked against, so its position 1 of 2 in Needs a plan records only when it was filed. Its Waiting on cell clears this with one clause holding one of leads, heads, opens, closes, trails, precedes, follows, outranks, sits under, sits above, sits below, ranked ahead of, ranked above, or ranked below, and one of a phase label such as v1.0, the word group, or the word row.',
       },
       { kind: 'row-unranked', subject: 'v9.1-b' },
     ])
@@ -1600,6 +1600,49 @@ describe('validateBoard', () => {
     )
 
     expect(await validateBoard(ROOT)).toMatchObject({ findings: [] })
+  })
+
+  it.each(['ranked ahead of', 'ranked above', 'ranked below'])(
+    'should read "%s" a sibling as ranking the row',
+    async (phrase) => {
+      await seedTask('v1.0-first')
+      await seedTask('v9.0-a')
+      await seedTask('v9.1-b')
+      await seedPlan('v1.0-first')
+      await seedBoard(
+        boardBody([
+          readyTable([{ stem: 'v1.0-first' }]),
+          needsPlanTable([
+            `| [v9.0-a](v9.0-a.md) | a plan, ${phrase} v9.1-b |`,
+            '| [v9.1-b](v9.1-b.md) | a plan, closes the group |',
+          ]),
+        ]),
+      )
+
+      expect(await validateBoard(ROOT)).toMatchObject({ findings: [] })
+    },
+  )
+
+  it('should still report a row ranked behind a sibling as unranked, since behind names a blocker', async () => {
+    await seedTask('v1.0-first')
+    await seedTask('v9.0-a')
+    await seedTask('v9.1-b')
+    await seedPlan('v1.0-first')
+    await seedBoard(
+      boardBody([
+        readyTable([{ stem: 'v1.0-first' }]),
+        needsPlanTable([
+          '| [v9.0-a](v9.0-a.md) | a plan, leads the group |',
+          '| [v9.1-b](v9.1-b.md) | a plan, ranked behind v9.0-a |',
+        ]),
+      ]),
+    )
+
+    const outcome = await validateBoard(ROOT)
+
+    expect(outcome.ok && outcome.findings).toMatchObject([
+      { kind: 'row-unranked', subject: 'v9.1-b' },
+    ])
   })
 
   it('should leave a task a row only sits under out of the blocker check once it is archived', async () => {

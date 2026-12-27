@@ -211,6 +211,24 @@ describe('planWaves', () => {
     )
   })
 
+  it('blocks a row ranked ahead of one task only on the task it waits on', async () => {
+    await board([
+      {
+        stem: 'v1.3-third',
+        paths: ['src/a.ts'],
+        waiting: 'ranked ahead of v1.2, after v1.1 merging',
+      },
+      { stem: 'v1.2-second', paths: ['src/b.ts'] },
+      { stem: 'v1.1-first', paths: ['src/c.ts'] },
+    ])
+
+    const report = await read()
+    const third = report.waves
+      .flatMap((wave) => wave.rows)
+      .find((row) => row.stem === 'v1.3-third')
+    expect(third?.after).toEqual(['v1.1-first'])
+  })
+
   it('keeps a row held for the operator out of every wave', async () => {
     await board([
       {

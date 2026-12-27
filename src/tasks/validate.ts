@@ -421,10 +421,13 @@ const RANK_VERB_WORDS = [
   'sits under',
   'sits above',
   'sits below',
+  'ranked ahead of',
+  'ranked above',
+  'ranked below',
 ] as const
 
 const RANK_VERB = new RegExp(
-  `\\b(?:${RANK_VERB_WORDS.map((verb) => verb.replace(' ', '\\s+')).join('|')})\\b`,
+  `\\b(?:${RANK_VERB_WORDS.map((verb) => verb.replaceAll(' ', '\\s+')).join('|')})\\b`,
   'i',
 )
 
@@ -1341,7 +1344,7 @@ export function isOperatorHeld(cell: string): boolean {
 
 /** A verb saying the row sits beside a task, never behind it. A bare `with` is one, since a blocker never opens on it. */
 const BESIDE_VERB = new RegExp(
-  `${RANK_VERB.source}|\\branked\\s+(?:above|below)\\b|\\bshares\\b|\\brebases\\b|\\bwith\\b`,
+  `${RANK_VERB.source}|\\bshares\\b|\\brebases\\b|\\bwith\\b`,
   'i',
 )
 

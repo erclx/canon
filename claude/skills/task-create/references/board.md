@@ -142,8 +142,8 @@ Naming what would satisfy a condition separates a blocked row from one nobody ex
 
 Under `## Needs a plan` the cell takes two clauses, being what the task needs before it can be planned and then why it sits at this position. The second clause names what the row ranks against, a sibling row or the class of rows it sits in, and a lone row in the group needs no rank clause.
 
-- The row `leads`, `heads`, `opens`, `closes`, `trails`, `precedes`, `follows`, or `outranks` what it names, or `sits under`, `above`, or `below` it
-- Either form puts something other than this row in the clause, which makes the position readable by anyone but its author
+- The row `leads`, `heads`, `opens`, `closes`, `trails`, `precedes`, `follows`, or `outranks` what it names, `sits under`, `above`, or `below` it, or is `ranked ahead of`, `above`, or `below` it
+- Each form puts something other than this row in the clause, which makes the position readable by anyone but its author
 - `canon tasks validate` reads that clause back and recognizes this vocabulary alone. A phrasing outside it reports as unranked, and widening it is a change to the check.
 
 ### What the cell drifts into

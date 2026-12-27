@@ -82,7 +82,7 @@ A task file with no row is a dropped task, so name its surface in the same pass 
 - A task plausibly planned within the next few waves takes a row under `## Needs a plan` in `.canon/tasks/priority.md`, through `canon tasks place <stem> --group needs-a-plan --waiting "<reason>"`.
 - Any other task takes a line in `.canon/tasks/backlog.md`, which is unordered, through `canon tasks place <stem> --group backlog`.
 
-Position a board row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason.
+Position a board row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason, in the words `### The needs-a-plan cell` of that board reference lists.
 
 ### Check for a live orchestrator
 
