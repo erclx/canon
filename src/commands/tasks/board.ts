@@ -5,6 +5,7 @@ import {
   type BacklogWritten,
   type BoardOutcome,
   type BoardRefused,
+  type BoardWritten,
   blockTask,
   LAUNCH_EFFORTS,
   LAUNCH_MODELS,
@@ -70,10 +71,12 @@ interface LaunchCommandOptions extends BoardCommandOptions {
   readonly clear?: boolean
 }
 
+const NO_ORDERING_LINE = '  no-ordering     the board has no priority.md'
+
 const BOARD_WRITE_REFUSALS = [
   'Refusals, read off `reason`:',
   '  no-board        the repository holds no `.canon/tasks/` board',
-  '  no-ordering     the board has no priority.md',
+  NO_ORDERING_LINE,
   '  no-match        no task file carries the stem',
   '  no-row          the task has no row on the board',
   '  unreadable-row  a row names no task, or its header cannot place its blocker or launch',
@@ -98,6 +101,11 @@ const BOARD_WRITE_REFUSALS = [
   'renames the heading. Safe from a linked worktree, since it resolves the',
   'board root in-process.',
 ]
+
+/** What `place` can refuse, which writes the file every other verb refuses without. */
+const PLACE_REFUSALS = BOARD_WRITE_REFUSALS.filter(
+  (line) => line !== NO_ORDERING_LINE,
+)
 
 const GROUP_FLAGS: Readonly<Record<string, BoardGroup | 'backlog'>> = {
   'in-flight': 'In flight',
@@ -139,7 +147,10 @@ export function registerBoard(tasks: Command): void {
       'after',
       [
         '',
-        ...BOARD_WRITE_REFUSALS,
+        ...PLACE_REFUSALS,
+        '',
+        'A board with no priority.md gets one, holding the three groups, on the',
+        'first place that is not refused.',
         '',
         'A backlog line for the task is removed in the same call. The row keeps',
         'its Waiting on cell when --waiting is omitted, and a row new to Up next',
@@ -181,6 +192,15 @@ export function registerBoard(tasks: Command): void {
         '',
         'Up next moves to In flight, which reads as dispatched, so a dispatcher',
         'runs it once a launch succeeds. Needs a plan moves to Up next.',
+        '',
+        'A row entering In flight whose task names no live session still moves,',
+        'with a warning on stderr. The JSON record then carries `unrecorded` as',
+        'true and `next`, the command that puts the row back last in Up next',
+        'with its Waiting on and Launch cells. When a session is running the',
+        'row, record it through canon tasks session instead.',
+        '',
+        'To be sure a row sits in Up next, run canon tasks place <task> --group',
+        'up-next instead, which changes nothing on a row already there.',
         '',
         'Examples:',
         '  canon tasks promote v28.1-trigger-escalation',
@@ -338,21 +358,23 @@ export function registerBoard(tasks: Command): void {
     })
 }
 
+async function liveRoster(): Promise<ReadonlySet<string> | undefined> {
+  try {
+    const report = await resolveSessions()
+    if (report.kind !== 'resolved') return undefined
+    return new Set(
+      report.sessions.flatMap((session) =>
+        session.sessionId ? [session.sessionId] : [],
+      ),
+    )
+  } catch {
+    return undefined
+  }
+}
+
 function liveReaders(root: string): FlightReaders {
   return {
-    roster: async () => {
-      try {
-        const report = await resolveSessions()
-        if (report.kind !== 'resolved') return undefined
-        return new Set(
-          report.sessions.flatMap((session) =>
-            session.sessionId ? [session.sessionId] : [],
-          ),
-        )
-      } catch {
-        return undefined
-      }
-    },
+    roster: liveRoster,
     pull: async (number) => {
       try {
         return await checkLift(root, number)
@@ -527,7 +549,10 @@ async function runPromote(
   opts: PromoteCommandOptions,
 ): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
-  const outcome = await promoteTask(root, task, { waiting: opts.waiting })
+  const outcome = await promoteTask(root, task, {
+    waiting: opts.waiting,
+    roster: liveRoster,
+  })
 
   return reportBoardWrite(
     'canon tasks promote',
@@ -584,6 +609,20 @@ function launchWarning(stem: string): string {
   return `${stem} entered Up next with no Launch cell. Write one with: canon tasks launch ${stem} --role <role> --model <model> --effort <effort> --route <route>`
 }
 
+function unrecordedWarning(stem: string, next: string): string {
+  return `${stem} entered In flight with no live session recorded, so it reads as running when nothing may run it. If a session is running it, record it with: canon tasks session <sessionId> ${stem}. If none is, put the row back with: ${next}`
+}
+
+/** What a write left for the caller to settle, printed on stderr in both modes. */
+function writeWarnings(written: BoardWritten): string[] {
+  return [
+    ...(written.launch === 'none' ? [launchWarning(written.stem)] : []),
+    ...(written.unrecorded && written.next
+      ? [unrecordedWarning(written.stem, written.next)]
+      : []),
+  ]
+}
+
 function reportBoardWrite(
   title: string,
   outcome: BoardOutcome,
@@ -608,10 +647,11 @@ function reportBoardWrite(
         backlog: outcome.backlog,
         ...(outcome.kept ? { kept: true } : {}),
         ...(outcome.launch ? { launch: outcome.launch } : {}),
+        ...(outcome.unrecorded ? { unrecorded: true, next: outcome.next } : {}),
       })}\n`,
     )
-    if (outcome.launch === 'none') {
-      process.stderr.write(`${launchWarning(outcome.stem)}\n`)
+    for (const warning of writeWarnings(outcome)) {
+      process.stderr.write(`${warning}\n`)
     }
     return 0
   }
@@ -621,7 +661,7 @@ function reportBoardWrite(
   logInfo(
     `${outcome.stem} ${outcome.kept ? 'kept at' : 'sits at'} ${outcome.position} under ${outcome.group}${outcome.from && outcome.from !== outcome.group ? `, from ${outcome.from}` : ''}`,
   )
-  if (outcome.launch === 'none') logWarn(launchWarning(outcome.stem))
+  for (const warning of writeWarnings(outcome)) logWarn(warning)
   if (outcome.backlog) logRemove('its backlog line')
   logAdd(relative(root, outcome.path))
   outro()

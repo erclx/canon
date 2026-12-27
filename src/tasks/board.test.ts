@@ -37,6 +37,8 @@ function board(...sections: readonly string[]): string {
 interface TaskFixture {
   readonly title?: string
   readonly plans?: readonly string[]
+  /** One `Sessions:` entry, as in `worker-one (<sessionId>)`. */
+  readonly session?: string
 }
 
 async function seedTask(
@@ -44,14 +46,15 @@ async function seedTask(
   fixture: TaskFixture = {},
 ): Promise<void> {
   mkdirSync(tasksDir(ROOT), { recursive: true })
-  const { title = `${stem}: A task`, plans = [] } = fixture
+  const { title = `${stem}: A task`, plans = [], session } = fixture
   const cites =
     plans.length > 0
       ? `Plan: ${plans.map((plan) => `[feature-${plan}](../plans/feature-${plan}.md)`).join(', ')}\n\n`
       : ''
+  const names = session ? `Sessions: ${session}\n\n` : ''
   await writeFile(
     join(tasksDir(ROOT), `${stem}.md`),
-    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}## Outcomes\n\n- [ ] it ships\n`,
+    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}${names}## Outcomes\n\n- [ ] it ships\n`,
   )
 }
 
@@ -699,6 +702,44 @@ describe('placeTask', () => {
     ).not.toContain(false)
   })
 
+  it('should create the ordering file for the first row on a board carrying none', async () => {
+    await seedTask('v1.0-one', { title: 'v1.0: One' })
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+      waiting: 'Not planned',
+    })
+
+    const text = await readFile(orderingPath(ROOT), 'utf8')
+    expect(outcome).toMatchObject({ ok: true, position: 1, from: undefined })
+    expect(text).toMatch(/^---\ntitle: Priority\n/)
+    expect(text).toContain('| [v1.0: One](v1.0-one.md) | Not planned |')
+  })
+
+  it('should land both rows when two calls create the board at once', async () => {
+    await seedTask('v1.0-one')
+    await seedTask('v1.1-two')
+
+    const outcomes = await Promise.all([
+      placeTask(ROOT, 'v1.0-one', 'Needs a plan', { waiting: 'first' }),
+      placeTask(ROOT, 'v1.1-two', 'Needs a plan', { waiting: 'second' }),
+    ])
+
+    expect(outcomes).toMatchObject([{ ok: true }, { ok: true }])
+    expect((await stemsUnder('Needs a plan')).toSorted()).toEqual([
+      'v1.0-one',
+      'v1.1-two',
+    ])
+  })
+
+  it('should leave no ordering file behind a refused place on a board carrying none', async () => {
+    await seedTask('v1.0-one')
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'In flight')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'group-rule' })
+    expect(existsSync(orderingPath(ROOT))).toBe(false)
+  })
+
   describe('refuses', () => {
     it('an In flight row whose task cites no plan, on plan-unstated', async () => {
       await seedTask('v1.0-one')
@@ -877,6 +918,21 @@ describe('moveToBacklog', () => {
     const text = await readFile(backlogPath(ROOT), 'utf8')
     expect(text).toMatch(/^---\ntitle: Backlog\n/)
     expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
+  })
+
+  it('should create an ordering file of three empty groups for a board carrying none', async () => {
+    await seedTask('v1.0-one', { title: 'v1.0: One' })
+
+    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
+
+    const { groups } = parsed(await readFile(orderingPath(ROOT), 'utf8'))
+    expect(outcome).toMatchObject({ ok: true, from: undefined })
+    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
+    expect(groups).toEqual({
+      'In flight': [],
+      'Up next': [],
+      'Needs a plan': [],
+    })
   })
 
   it('should refuse a task already in the backlog rather than duplicate it', async () => {
@@ -1093,6 +1149,93 @@ describe('promoteTask', () => {
     )
   })
 
+  describe('warning on a row nothing runs', () => {
+    const SESSION = '22222222-2222-4222-8222-222222222222'
+
+    async function seedReadyRow(session?: string): Promise<void> {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'], session })
+      await seedBoard(
+        ...UP_NEXT,
+        "| [v1.0: One](v1.0-one.md) | `a.ts` | the operator's call |",
+      )
+    }
+
+    it('should name the undo when the task records no session', async () => {
+      await seedReadyRow()
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        group: 'In flight',
+        unrecorded: true,
+        next: `canon tasks place v1.0-one --group up-next --waiting 'the operator'\\''s call'`,
+      })
+    })
+
+    it('should carry the Launch pick into the undo, override included', async () => {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'] })
+      await seedBoard(
+        '## Up next',
+        '',
+        '| Task | Touches | Launch | Waiting on |',
+        '| ---- | ------- | ------ | ---------- |',
+        '| [v1.0: One](v1.0-one.md) | `a.ts` | worker, opus, low, hand (operator) | the gate |',
+      )
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({
+        next: "canon tasks place v1.0-one --group up-next --waiting 'the gate' && canon tasks launch v1.0-one --role worker --model opus --effort low --route hand --override",
+      })
+    })
+
+    it('should warn when the only recorded session has ended', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => new Set(),
+      })
+
+      expect(outcome).toMatchObject({ ok: true, unrecorded: true })
+    })
+
+    it('should stay silent when the recorded session is live', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => new Set([SESSION]),
+      })
+
+      expect(outcome).toMatchObject({ ok: true, group: 'In flight' })
+      expect(outcome).not.toHaveProperty('unrecorded')
+      expect(outcome).not.toHaveProperty('next')
+    })
+
+    it('should stay silent on a recorded session when the roster is unreadable', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => undefined,
+      })
+
+      expect(outcome).not.toHaveProperty('unrecorded')
+    })
+
+    it('should stay silent on a row moving up to Up next', async () => {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'] })
+      await seedBoard(...NEEDS_A_PLAN, '| [v1.0: One](v1.0-one.md) | a plan |')
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({ ok: true, group: 'Up next' })
+      expect(outcome).not.toHaveProperty('unrecorded')
+    })
+  })
+
   it('should refuse a row already under In flight', async () => {
     await seedPlan('one', ['a.ts'])
     await seedTask('v1.0-one', { plans: ['one'] })
@@ -1102,6 +1245,15 @@ describe('promoteTask', () => {
       ok: false,
       reason: 'top-group',
     })
+  })
+
+  it('should refuse a board carrying no ordering file rather than create one', async () => {
+    await seedTask('v1.0-one')
+
+    const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-ordering' })
+    expect(existsSync(orderingPath(ROOT))).toBe(false)
   })
 
   it('should refuse a task with no row', async () => {

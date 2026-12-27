@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { shellQuote } from '@/cli/shell-quote'
 import {
   cellHolder,
   linkTo,
@@ -8,6 +9,7 @@ import {
   readSessions,
   removeBacklogRow,
   resolveLivePlan,
+  type SessionEntry,
   tasksDir,
 } from '@/tasks/archive'
 import { readDeclarations } from '@/tasks/reach'
@@ -557,6 +559,10 @@ export interface BoardWritten {
   readonly kept?: boolean
   /** Set when a row entered Up next, `derived` for a built Launch cell and `none` for no cell. */
   readonly launch?: 'derived' | 'none'
+  /** Set when a promote reached In flight and the task names no live session. */
+  readonly unrecorded?: true
+  /** The command that puts an `unrecorded` row back under Up next, last in the group. */
+  readonly next?: string
 }
 
 export type BoardOutcome = BoardWritten | BoardRefused
@@ -723,6 +729,13 @@ export interface Edited {
   readonly launch?: 'derived' | 'none'
 }
 
+export interface WriteOptions {
+  /** Runs under the same lock once the board is written. */
+  readonly settle?: (written: BoardWritten) => Promise<BoardWritten>
+  /** Writes `priority.md` when the board has none, rather than refusing. */
+  readonly creates?: boolean
+}
+
 /**
  * Runs one verb as one read, one render, and one write of `priority.md`, with
  * `settle` under the same lock. A group change is checked against the target
@@ -732,25 +745,30 @@ export async function writeBoard(
   root: string,
   stem: string,
   edit: (board: Board) => Edited | BoardRefused,
-  settle?: (written: BoardWritten) => Promise<BoardWritten>,
+  { settle, creates = false }: WriteOptions = {},
 ): Promise<BoardOutcome> {
-  return withTaskBoard(root, stem, async (path) => {
+  return withTaskBoard(root, stem, creates, async (path) => {
     const outcome = await writeLocked(root, stem, path, edit)
     return outcome.ok && settle ? settle(outcome) : outcome
   })
 }
 
-/** Runs a write under the board lock, refusing first when the board or the task's file is missing. */
+/**
+ * Runs a write under the board lock, refusing first when the board or the
+ * task's file is missing. A missing `priority.md` is refused too, unless the
+ * caller `creates` it.
+ */
 async function withTaskBoard<T>(
   root: string,
   stem: string,
+  creates: boolean,
   run: (path: string) => Promise<T | BoardRefused>,
 ): Promise<T | BoardRefused> {
   const dir = tasksDir(root)
   if (!existsSync(dir)) return refuse('no-board', `No task board at ${dir}.`)
 
   const path = orderingPath(root)
-  if (!existsSync(path)) {
+  if (!creates && !existsSync(path)) {
     return refuse('no-ordering', `No ordering file at ${path}.`)
   }
 
@@ -802,15 +820,29 @@ async function withBoardLock<T>(
   }
 }
 
+/** The board a first `place` starts from, every group following from the render. */
+const NEW_ORDERING = `---
+title: Priority
+description: Execution order by readiness, with the blocker named on every row that carries one
+---
+
+# Priority
+`
+
 interface BoardRead {
   readonly ok: true
-  readonly text: string
+  /** The file as read, undefined when the board has none yet. */
+  readonly text: string | undefined
   readonly board: Board
 }
 
+async function readOrdering(path: string): Promise<string | undefined> {
+  return existsSync(path) ? readFile(path, 'utf8') : undefined
+}
+
 async function readForWrite(path: string): Promise<BoardRead | BoardRefused> {
-  const text = await readFile(path, 'utf8')
-  const parse = parseBoard(text)
+  const text = await readOrdering(path)
+  const parse = parseBoard(text ?? NEW_ORDERING)
   if (!parse.ok) {
     return parse.kind === 'doubled'
       ? refuse(
@@ -831,9 +863,9 @@ async function readForWrite(path: string): Promise<BoardRead | BoardRefused> {
 /** The lock holds off other verbs only, so a hand edit during a render is caught by recompare. */
 async function handEdited(
   path: string,
-  before: string,
+  before: string | undefined,
 ): Promise<BoardRefused | undefined> {
-  if ((await readFile(path, 'utf8')) === before) return undefined
+  if ((await readOrdering(path)) === before) return undefined
 
   return refuse(
     'board-changed',
@@ -896,8 +928,8 @@ export interface PlaceOptions {
 }
 
 /**
- * Puts a task under a group from anywhere: another group, the backlog, or no
- * surface. A backlog line is removed in the same call, since a task on both
+ * Puts a task under a group from anywhere, creating `priority.md` when the
+ * board has none. A backlog line goes in the same call, since a task on both
  * surfaces is the `row-duplicated` finding and a two-step move strands it.
  */
 export async function placeTask(
@@ -911,7 +943,7 @@ export async function placeTask(
     if (bad) return bad
   }
 
-  const session = await latestSessionName(root, stem)
+  const session = (await latestSession(root, stem))?.name
 
   const edit = (board: Board): Edited | BoardRefused => {
     const found = findRow(board, stem)
@@ -960,23 +992,26 @@ export async function placeTask(
     }
   }
 
-  return writeBoard(root, stem, edit, async (written) => {
-    const removed = await removeFromBacklog(root, stem)
-    return {
-      ...written,
-      from: written.from ?? (removed ? 'backlog' : undefined),
-      backlog: removed,
-    }
+  return writeBoard(root, stem, edit, {
+    creates: true,
+    settle: async (written) => {
+      const removed = await removeFromBacklog(root, stem)
+      return {
+        ...written,
+        from: written.from ?? (removed ? 'backlog' : undefined),
+        backlog: removed,
+      }
+    },
   })
 }
 
-async function latestSessionName(
+async function latestSession(
   root: string,
   stem: string,
-): Promise<string | undefined> {
+): Promise<SessionEntry | undefined> {
   const file = join(tasksDir(root), `${stem}.md`)
   if (!existsSync(file)) return undefined
-  return cellHolder(readSessions(await readFile(file, 'utf8')))?.name
+  return cellHolder(readSessions(await readFile(file, 'utf8')))
 }
 
 async function removeFromBacklog(root: string, stem: string): Promise<boolean> {
@@ -1023,7 +1058,7 @@ export async function moveToBacklog(
     )
   }
 
-  return withTaskBoard<BacklogWritten>(root, stem, async (path) => {
+  return withTaskBoard<BacklogWritten>(root, stem, true, async (path) => {
     const read = await readForWrite(path)
     if (!read.ok) return read
 
@@ -1036,9 +1071,10 @@ export async function moveToBacklog(
     }
 
     const { task } = await deriveCells(root, { stem, label: stem })
-    const text = found
-      ? await renderBoard(root, withoutRow(read.board, stem))
-      : undefined
+    const text =
+      found || read.text === undefined
+        ? await renderBoard(root, withoutRow(read.board, stem))
+        : undefined
 
     const changed = await handEdited(path, read.text)
     if (changed) return changed
@@ -1077,11 +1113,39 @@ function withBacklogLine(text: string, stem: string, line: string): string {
 
 export interface PromoteOptions {
   readonly waiting?: string
+  /**
+   * Reads the ids of every live session, undefined when that cannot be read.
+   * Without a reading, a recorded session counts as live.
+   */
+  readonly roster?: () => Promise<ReadonlySet<string> | undefined>
+}
+
+async function namesLiveSession(
+  root: string,
+  stem: string,
+  roster: PromoteOptions['roster'],
+): Promise<boolean> {
+  const session = await latestSession(root, stem)
+  if (!session) return false
+  const live = await roster?.()
+  return live?.has(session.sessionId) ?? true
+}
+
+/** The command that returns a promoted row, carrying the blocker and Launch pick In flight has no cell for. */
+function undoPromote({ stem, waiting = '', launch }: PlacedRow): string {
+  const kept = checkWaiting(waiting) ? PLANNED_WAITING : waiting
+  const place = `canon tasks place ${stem} --group up-next --waiting ${shellQuote(kept)}`
+  if (!launch) return place
+
+  const { role, model, effort, route, override } = launch
+  const pick = `--role ${role} --model ${model} --effort ${effort} --route ${route}${override ? ' --override' : ''}`
+  return `${place} && canon tasks launch ${stem} ${pick}`
 }
 
 /**
- * Moves a row one group closer to `## In flight`, to its bottom. Dispatch runs
- * it after a launch, and `plan-link` once a parked row's plan is linked.
+ * Moves a row one group closer to `## In flight`, to its bottom. A move into In
+ * flight with no live session stands and carries its undo, since a launch by
+ * hand records the session later.
  */
 export async function promoteTask(
   root: string,
@@ -1093,9 +1157,12 @@ export async function promoteTask(
     if (bad) return bad
   }
 
-  return writeBoard(root, stem, (board) => {
+  let left: PlacedRow = { stem, label: stem, waiting: undefined }
+  const outcome = await writeBoard(root, stem, (board) => {
     const found = findRow(board, stem)
     if (!found) return refuse('no-row', `${stem} has no row on the board.`)
+
+    left = found.row
 
     const target = PROMOTES_TO[found.group]
     if (!target) {
@@ -1122,6 +1189,10 @@ export async function promoteTask(
 
     return { board: next, group: target, from: found.group, ruled: target }
   })
+
+  if (!outcome.ok || outcome.group !== 'In flight') return outcome
+  if (await namesLiveSession(root, stem, options.roster)) return outcome
+  return { ...outcome, unrecorded: true, next: undoPromote(left) }
 }
 
 /** What linking a plan did to the task's row, and why when it did nothing. */
