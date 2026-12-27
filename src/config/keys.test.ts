@@ -213,7 +213,13 @@ describe('an unedited starter read by every reader', () => {
   })
 
   it('should read the label map as its rows', () => {
-    expect(parseLabelMap(starterText(spec('pr-labels.toml'))).kind).toBe('map')
+    const map = parseLabelMap(starterText(spec('pr-labels.toml')))
+
+    expect(map.kind === 'map' && map.domains.map((row) => row.label)).toEqual([
+      'area: tooling',
+      'area: claude',
+      'area: docs',
+    ])
   })
 })
 

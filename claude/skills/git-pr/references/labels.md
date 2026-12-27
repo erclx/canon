@@ -34,9 +34,11 @@ The map lives at `canon/config/pr-labels.toml` in the project root, or `.claude/
 
 ```toml
 [domains]
-api = ["services/api/"]
-web = ["apps/web/", "packages/ui/"]
+"area: api" = ["services/api/"]
+"area: web" = ["apps/web/", "packages/ui/"]
 ```
+
+Quote a name holding a space or a colon, since a bare TOML key allows neither.
 
 - A label takes more than one prefix when two folders read as one surface, and a path under two overlapping labels earns both
 - Matching is prefix-anchored, so a row written for an authoring root reaches nothing under the copy a project consumes

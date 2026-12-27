@@ -2,7 +2,7 @@
 # Create them with canon labels sync. Every key: canon docs config
 
 [domains]
-tooling = [
+"area: tooling" = [
   ".github/",
   ".husky/",
   "scripts/",
@@ -15,8 +15,8 @@ tooling = [
   "bun.lock",
   "canon/config/",
 ]
-claude = [".claude/", "CLAUDE.md"]
-docs = [
+"area: claude" = [".claude/", "CLAUDE.md"]
+"area: docs" = [
   "README.md",
   "docs/",
   "canon/REQUIREMENTS.md",
