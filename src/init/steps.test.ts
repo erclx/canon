@@ -18,6 +18,7 @@ import { buildSteps } from '@/init/steps'
 function flags(overrides: Partial<InitFlags> = {}): InitFlags {
   return {
     skip: parseSkip(undefined),
+    tooling: { kind: 'install', replaces: [] },
     ...overrides,
   }
 }
@@ -209,6 +210,86 @@ describe('buildSteps', () => {
     buildSteps('../app', '/abs/app', flags(), recorded.child)
 
     expect(recorded.calls.map(([verb]) => verb)).not.toContain('snippets')
+  })
+})
+
+describe('Base tooling step', () => {
+  function toolingStep(tooling: InitFlags['tooling']): DomainStep | undefined {
+    return steps({ tooling }).find((step) => step.label === 'Base tooling')
+  }
+
+  it('should sync base tooling with --write on a fresh project', () => {
+    const { calls, child } = recorder()
+
+    buildSteps('../app', '/abs/app', flags(), child)
+
+    expect(calls).toContainEqual([
+      'tooling',
+      'sync',
+      'base',
+      '/abs/app',
+      '--write',
+    ])
+  })
+
+  it('should spawn no tooling sync on a project left alone', () => {
+    const { calls, child } = recorder()
+
+    buildSteps(
+      '../app',
+      '/abs/app',
+      flags({ tooling: { kind: 'leave', reason: 'has-code', replaces: [] } }),
+      child,
+    )
+
+    expect(calls.map(([command]) => command)).not.toContain('tooling')
+  })
+
+  it('should keep the other domains running on a project left alone', () => {
+    const tooling = { kind: 'leave', reason: 'has-code' } as const
+
+    expect(
+      steps({ tooling })
+        .filter((step) => step.kind === 'run')
+        .map((step) => step.label),
+    ).toEqual(['Claude workflow', 'Governance', 'Markdown gating'])
+  })
+
+  it('should name what a sync would replace and the command that adds it', () => {
+    const step = toolingStep({
+      kind: 'leave',
+      reason: 'has-code',
+      replaces: ['.husky/pre-push', 'package.json:check'],
+    })
+
+    expect(step).toMatchObject({
+      kind: 'skip',
+      notice: expect.stringMatching(
+        /\.husky\/pre-push, package\.json:check.*'canon tooling sync base \.\.\/app'/,
+      ),
+    })
+  })
+
+  it('should claim nothing about replaced files on a project it could not compare', () => {
+    const step = toolingStep({ kind: 'leave', reason: 'unread' })
+
+    expect(step).toMatchObject({
+      kind: 'skip',
+      notice: expect.not.stringContaining('would replace'),
+    })
+  })
+
+  it('should send recorded tooling to canon sync', () => {
+    const step = toolingStep({
+      kind: 'leave',
+      reason: 'recorded',
+      replaces: [],
+    })
+
+    expect(step).toMatchObject({
+      kind: 'skip',
+      notice: expect.stringContaining("'canon sync ../app'"),
+    })
   })
 })
 

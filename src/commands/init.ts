@@ -2,7 +2,8 @@ import type { Command } from 'commander'
 import { cliPath, cliRun } from '@/cli/run'
 import { PROJECT_ROOT } from '@/roots/project'
 import { applyInitOptions, flagsProvided } from '@/init/flags'
-import { type InitFlags, parseSkip, planInit } from '@/init/plan'
+import { readProject } from '@/init/existing'
+import { type InitFlags, parseSkip, planInit, planTooling } from '@/init/plan'
 import { runDomains } from '@/init/run'
 import { buildSteps } from '@/init/steps'
 import { decideVersion } from '@/init/version'
@@ -25,6 +26,7 @@ interface InitOptions {
   readonly stack: string
   readonly add?: string
   readonly skip?: string
+  readonly tooling?: boolean
   readonly allowBehind?: boolean
 }
 
@@ -40,7 +42,8 @@ export function register(program: Command): void {
       'after',
       [
         '',
-        'Passing any option skips the confirmation prompt, `--allow-behind` included.',
+        'Passing any option skips the confirmation prompt, `--tooling` and',
+        '`--allow-behind` included.',
         '',
         'Reads the newest published release first, and stops before writing when',
         'this command is older, since it would install files a later release',
@@ -48,13 +51,17 @@ export function register(program: Command): void {
         'registry it cannot reach only warns, as does a copy no package manager',
         'installed.',
         '',
-        'Runs `canon tooling sync base --write` first, which replaces every',
-        'base golden config the target holds, then `canon claude init`,',
-        'and `canon gov install`. Refuses a target that is not a directory or is',
-        'the toolkit root.',
+        'On a fresh project it runs `canon tooling sync base --write` first, then',
+        '`canon claude init` and `canon gov install`. A project counts as having',
+        'code when a commit holds more than a readme, a license, and git files, or',
+        'when base tooling would replace one of its files or scripts. There the',
+        'tooling is left out: no git hook, script, config, or workflow of yours is',
+        'touched, and the run names what it left. `--tooling` installs it anyway,',
+        'replacing the files and scripts the preview lists. Refuses a target that',
+        'is not a directory or is the toolkit root.',
         '',
         'Exit codes:',
-        '  0  every domain installed, or the prompt was cancelled',
+        '  0  every domain installed or left out, or the prompt was cancelled',
         '  1  the target was refused, this command is behind the newest release,',
         '     or a domain failed, named on stderr',
         '',
@@ -63,6 +70,7 @@ export function register(program: Command): void {
         '  canon init ../my-app',
         '  canon init --stack node --add astro,shadcn ../my-app',
         '  canon init --skip governance ../my-app',
+        '  canon init --tooling ../my-app',
         '',
       ].join('\n'),
     )
@@ -95,6 +103,7 @@ async function runInit(
     stack: options.stack,
     add: options.add,
     skip,
+    tooling: planTooling(readProject(resolved), options.tooling ?? false),
   }
 
   const plan = planInit(flags)

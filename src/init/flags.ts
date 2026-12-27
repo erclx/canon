@@ -32,6 +32,11 @@ export const INIT_OPTIONS: readonly InitOptionSpec[] = [
     description: `Skip core domains: ${SKIPPABLE_DOMAINS.join(', ')}`,
   },
   {
+    key: 'tooling',
+    flags: '--tooling',
+    description: 'Install base tooling even in a project that already has code',
+  },
+  {
     key: 'allowBehind',
     flags: '--allow-behind',
     description: 'Install even when a newer canon release is published',
