@@ -83,6 +83,8 @@ Skip that reference on a short original draft where nothing reads off. The catal
 4. Re-read for the tells the catalog names, if the passage came from a model.
 5. Run `canon markdown audit <path>` for the mechanical half, and rewrite each hit rather than swapping the token for a near-synonym.
 
+When several lines of existing text, such as a README section, get new wording that waits on the operator's yes, show old beside new before editing the file. `${CLAUDE_SKILL_DIR}/../design-pick/references/compare-frame.md` carries the frame, and when a change is too small for one.
+
 Report each file written or updated by its full path from the project root.
 
 ## Source material

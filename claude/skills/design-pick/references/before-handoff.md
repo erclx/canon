@@ -1,6 +1,6 @@
 ---
 title: Before the handoff
-description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, stray-value, and text-style measures, and a test of a behavior round's arms against the requirements record's non-goals
+description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the comparison with the shipped page, the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, stray-value, and text-style measures, and a test of a behavior round's arms against the requirements record's non-goals
 ---
 
 # Before the handoff
@@ -89,6 +89,35 @@ The operator accepts a value by picking an arm whose question named it. Keep eac
 
 Name a refusal from any of these commands beside the link with its reason, since a frame nobody measured is not a clean one.
 
+### Full-width pictures
+
+Measure a frame holding a picture that runs edge to edge on wide screens too, per `## Wide screens` in `widths.md` beside this file.
+
+## What else changed
+
+An arm can drop a line, restyle a link, or move a block nobody asked about, and the operator then approves a change nobody showed them. On a round over a shipped page, compare each arm with arm `0` at the same width. A surface that ships nothing yet has no arm `0`, so skip this and write no list.
+
+Open each frame at its board address, sized to its own width, as `widths.md` beside this file states for the sideways scroll. Read three things from it, being the text in order with what is hidden, the link styles, and the columns per section:
+
+```bash
+canon browser -s=<run> --raw eval "[...document.body.querySelectorAll(':not(script, style)')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => (e.checkVisibility() ? '' : 'hidden: ') + e.textContent.trim().replace(/\s+/g, ' '))"
+canon browser -s=<run> --raw eval "[...document.links].map((a) => { const s = getComputedStyle(a); return [a.textContent.trim(), s.color, s.fontWeight, s.textDecorationLine].join(' | ') })"
+canon browser -s=<run> --raw eval "[...document.querySelectorAll('header, section, footer')].map((s) => Math.max(1, ...[...s.querySelectorAll('*')].filter((e) => /grid|flex/.test(getComputedStyle(e).display)).map((e) => new Set([...e.children].map((c) => Math.round(c.getBoundingClientRect().left))).size)))"
+```
+
+### Naming the differences
+
+List under `Also changed` in the round's message, per arm, each difference the round did not ask about.
+
+- Put back a difference the arm gained by accident, and capture again, so the list holds only what the arm means
+- Skip the arm's own label, which never ships
+- Open each tab or menu whose words the frame loads only on a click, since the read finds nothing that is not on the page yet
+- Say nothing else changed only when all three reads ran on every arm, and name a read that failed
+
+### Changed wording
+
+Where the text read finds changed wording, asked about or not, draw old beside new per `compare-frame.md` beside this file, and name that frame under `Also changed`. That file also says when a change is too small for one.
+
 ## The page copy
 
 Run this on a page a stranger reads to decide, such as a landing or pricing page, and skip it on an app's own screen, whose reader knows the product.
@@ -115,5 +144,9 @@ Arm `0` shows what ships, so none of these checks redraws it.
 ## What the handoff says
 
 Say in one line beside the link that the preflight ran and the catalog was read, on a behavior round that each arm was read against the non-goals, and on a page for strangers that both copy checks ran. Whatever arm `0` failed follows it, since a box nobody mentions reads as a pass.
+
+On a round over a shipped page, put the `Also changed` list next, naming each compare frame.
+
+### What the measures left
 
 List each finding the measures left standing under that line with its reason, and each new value with its arm. Say the measures found nothing when they did.

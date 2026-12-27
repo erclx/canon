@@ -19,6 +19,10 @@ Terse sessions return uniform fragments, each sentence near the same length and 
 - Point at the banned characters rather than restating them, since they ship as package data and a second copy drifts
 - Record which external patterns were adopted or declined with the measurement behind each, and yield voice to a surface that states its own
 
+### Wording that waits on a yes
+
+Show several lines of rewritten text beside the old ones before the file changes, since an operator cannot approve a change they have to hunt for.
+
 ## Must not
 
 - Restate the banned characters, at any length or as an example set
