@@ -11,6 +11,7 @@ import {
   type SelfReport,
   type SessionReport,
   selfOf,
+  sessionOf,
 } from '@/sessions/resolve'
 import { contextTokens } from '@/sessions/context'
 import { nearestExisting } from '@/sessions/find'
@@ -75,6 +76,7 @@ interface ListCommandOptions {
   readonly branch?: string
   readonly repository?: string
   readonly self?: boolean
+  readonly session?: string
   readonly stopped?: boolean
 }
 
@@ -118,6 +120,10 @@ export function register(program: Command): void {
       '--self',
       "Report the caller's own row, and refuse where the roster holds none",
     )
+    .option(
+      '--session <id>',
+      'Report the row carrying this full sessionId, and refuse where none does',
+    )
     .option('--stopped', 'Report only the sessions a usage limit stopped')
     .addHelpText(
       'after',
@@ -130,6 +136,7 @@ export function register(program: Command): void {
         '                    pass `--repository`',
         '  no-self-identity  `--self` found nothing to name this session with',
         '  no-self-row       `--self` found no roster row for this session',
+        '  no-session-row    `--session` matched no live row by its full id',
         '',
         'Exit codes:',
         '  0  the roster was read',
@@ -180,6 +187,14 @@ export function register(program: Command): void {
         'row carries it. The second is the ordinary answer for a session',
         'driving from Remote Control, which is addressable on the message',
         'channel and holds no local process record for the roster to report.',
+        '',
+        '--session narrows the report to the row carrying that sessionId, which',
+        'is what a sender reads to turn an id into a name. The id is matched',
+        'whole, so a prefix is refused with reason "no-session-row" rather than',
+        'matched to the nearest row. That refusal carries "foreignDead", since a',
+        'count above zero means the session may be live and unread here. Every',
+        'other field reads the roster as a bare run does, and --branch, --self,',
+        'and --stopped narrow beside it.',
         '',
         'Each session writes its own working directory beside its own name, so a',
         'name from a session listing joins to a branch by an exact match rather',
@@ -235,7 +250,8 @@ export function register(program: Command): void {
         '1 MiB, or the entry lacks a count, and a "busy" row carries a count',
         'too. The framed listing does not print it.',
         '',
-        '--stopped keeps the "usage-limit" rows after --branch and --self apply.',
+        '--stopped keeps the "usage-limit" rows after --branch, --self,',
+        'and --session apply.',
         'It drops "unknown" rows, and "stopsUnread" counts them before it does,',
         'so a count above zero means a row here may be stopped and is not listed.',
         '"foreignDead" above zero leaves the same doubt about a session this',
@@ -248,6 +264,7 @@ export function register(program: Command): void {
         '  canon sessions list --branch feat/parser --json',
         '  canon sessions list --branch chore/agents --repository ../birch --json',
         '  canon sessions list --self --json',
+        '  canon sessions list --session <sessionId> --json',
         '  canon sessions list --stopped --json',
         '',
       ].join('\n'),
@@ -1078,7 +1095,40 @@ async function runList(opts: ListCommandOptions): Promise<number> {
     return 1
   }
 
-  const pool = own === null ? report.sessions : [own.session]
+  const callers = own === null ? report.sessions : [own.session]
+  const named =
+    opts.session === undefined ? null : sessionOf(callers, opts.session)
+
+  if (named === undefined) {
+    intro('canon sessions list')
+    logStep('Refused')
+    logWarn(
+      `No live row here carries the session id '${opts.session}'. The match takes the full id, never a prefix, and a session that has ended or drives through Remote Control has no row.`,
+    )
+    if (report.foreignDead > 0) {
+      logWarn(
+        `${report.foreignDead} records from another pid namespace have no answering socket, so the session may be live and unread here.`,
+      )
+    }
+    outro()
+
+    if (opts.json) {
+      process.stdout.write(
+        `${JSON.stringify({
+          dir: report.dir,
+          reason: 'no-session-row',
+          foreignDead: report.foreignDead,
+          sessions: [],
+        })}\n`,
+      )
+    }
+
+    return 1
+  }
+
+  const pool = named === null ? callers : [named]
+  const subject =
+    own !== null ? 'This session' : named !== null ? 'That session' : null
 
   // A branch is unique per repository and the roster is machine-wide.
   const at = opts.repository ? resolve(opts.repository) : process.cwd()
@@ -1145,7 +1195,7 @@ async function runList(opts: ListCommandOptions): Promise<number> {
     listed,
     opts.branch,
     repository,
-    own !== null,
+    subject,
     opts.branch ? doubt : report.foreignDead,
     opts.stopped ? stopsUnread : null,
   )
@@ -1154,7 +1204,7 @@ async function runList(opts: ListCommandOptions): Promise<number> {
       `${plural(stopsUnread, 'row')} could not be read and may be stopped, so this list can be short.`,
     )
   }
-  if (opts.stopped && own === null && report.foreignDead > 0) {
+  if (opts.stopped && subject === null && report.foreignDead > 0) {
     logWarn(
       `${report.foreignDead} records from another pid namespace have no answering socket, so a stopped session may be missing from this list.`,
     )
@@ -1270,7 +1320,7 @@ function reportSessions(
   sessions: readonly ListedSession[],
   branch: string | undefined,
   repository: string | null,
-  scoped: boolean,
+  subject: string | null,
   foreignDead: number,
   stopsUnread: number | null,
 ): void {
@@ -1282,20 +1332,20 @@ function reportSessions(
     )
   }
 
-  // Under --self an empty result says nothing about the wider roster.
+  // Under --self or --session an empty result says nothing about the wider roster.
   if (sessions.length === 0) {
     if (stopsUnread !== null) {
-      logInfo(noneStopped(branch, scoped, foreignDead, stopsUnread))
+      logInfo(noneStopped(branch, subject, foreignDead, stopsUnread))
       return
     }
 
     if (branch) {
       logInfo(
-        scoped
-          ? `This session does not hold ${branch}.`
+        subject !== null
+          ? `${subject} does not hold ${branch}.`
           : `No live session in this repository holds ${branch}.`,
       )
-      if (!scoped && foreignDead > 0) {
+      if (subject === null && foreignDead > 0) {
         logWarn(
           `${foreignDead} records from another pid namespace sit in this repository and no socket answers for them, so a session holding ${branch} may be missing. Treat it as unverified rather than clear.`,
         )
@@ -1344,14 +1394,14 @@ function reportSessions(
  */
 function noneStopped(
   branch: string | undefined,
-  scoped: boolean,
+  subject: string | null,
   foreignDead: number,
   stopsUnread: number,
 ): string {
-  if (stopsUnread > 0 || (!scoped && foreignDead > 0)) {
+  if (stopsUnread > 0 || (subject === null && foreignDead > 0)) {
     return 'No session this reader could check is stopped.'
   }
-  if (scoped) return 'This session is not stopped.'
+  if (subject !== null) return `${subject} is not stopped.`
   return branch
     ? `No session holding ${branch} is stopped.`
     : 'No session is stopped.'

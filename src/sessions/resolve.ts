@@ -424,6 +424,14 @@ export function callerIdentity(env: Env = process.env): SelfIdentity {
   }
 }
 
+/** The row carrying this full id. A prefix matches nothing, since two sessions can share one. */
+export function sessionOf(
+  sessions: readonly ResolvedSession[],
+  id: string,
+): ResolvedSession | undefined {
+  return sessions.find((session) => session.sessionId === id)
+}
+
 /**
  * Names which row of a roster belongs to the caller, by a join rather than a new
  * source. An identity the environment lacks and one no row matches are separate:
@@ -440,7 +448,7 @@ export function selfOf(
   const byId =
     identity.sessionId === null
       ? undefined
-      : sessions.find((session) => session.sessionId === identity.sessionId)
+      : sessionOf(sessions, identity.sessionId)
   const byPid =
     identity.pid === null
       ? undefined
