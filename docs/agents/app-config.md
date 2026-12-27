@@ -25,11 +25,10 @@ Read by `app-drive`, `ui-film`, `review-ui`, and `canon intake drive-check`, to 
 | `board-folder`  | string      | `Drives`      | The board's home folder the project files under               |
 | `services`      | tables      | none          | Each extra process the full app needs, named by its own table |
 
-`no-address`, a string on the flat table alone, says why no browser can open the app:
+`no-address`, on the flat table alone, says why no browser can open the app:
 
 - It turns the UI review and the reel off for the whole repository, so leave it out when any app in it has an address
-- A person checks the boxes instead, and a changed painted path still owes a capture or a waiver
-- An empty reason draws a warning and changes nothing
+- A person checks the boxes, and a painted path still owes a capture
 
 A `[drive.services.<name>]` table names a process the app needs beside its `launch`, such as an assistant or voice server. Its `launch` starts that process, and its `goals` lists the `## Goals` bullets it serves, so a drive the brief bars from starting it records those goals as not driven before it builds.
 
