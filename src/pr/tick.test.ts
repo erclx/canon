@@ -340,6 +340,25 @@ describe('writeUiPassLine', () => {
     )
   })
 
+  it('should create Testing ahead of a Key changes section that ends the body', () => {
+    const keyChanges = '## Key changes\n\n- Add `src/a.ts`.\n'
+
+    expect(
+      writeUiPassLine(`## Summary\n\n- did it\n\n${keyChanges}`, PASSED),
+    ).toBe(
+      `## Summary\n\n- did it\n\n## Testing\n\n${LINE_17}\n\n${keyChanges}`,
+    )
+  })
+
+  it('should append Testing when Key changes sits above a later section', () => {
+    const body =
+      '## Summary\n\n- did it\n\n## Key changes\n\n- Add it.\n\n## Technical context\n\nWhy.\n'
+
+    expect(writeUiPassLine(body, PASSED)).toBe(
+      `${body}\n## Testing\n\n${LINE_17}\n`,
+    )
+  })
+
   it('should append Testing when absent and no later section exists', () => {
     expect(writeUiPassLine('## Summary\n\n- did it\n', PASSED)).toBe(
       `## Summary\n\n- did it\n\n## Testing\n\n${LINE_17}\n`,
