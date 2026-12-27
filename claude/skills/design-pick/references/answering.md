@@ -13,7 +13,8 @@ A run with a judge holds the operator's question until the judge's reply on that
 
 - Ask for the one-time idle notice on the message that carries the round, which is `notify_when_idle` on the `SendMessage` tool. It arrives by itself when the judge finishes its turn or exits.
 - End the turn after the send, since the reply or the notice wakes the session
-- Read the reply when both land, and ask the operator when the notice comes with no verdict
+- Treat a question from the judge as a reply. Answer it, and ask for the notice again on that message, since each request brings one notice.
+- Read the reply when both land, and ask the operator when the notice comes with neither a verdict nor a question
 - Read a notice saying the subscription expired as a timer that ended, and take the steps below from there
 
 ### Without the notice

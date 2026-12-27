@@ -14,7 +14,7 @@ Draw it for changed headlines, quotes, captions, button labels, error messages, 
 - One short line changed, so ask in chat with both versions in the sentence
 - A brand new text, which has no old wording and is shown as the page
 - An edit nobody is asked about, such as a docs sync at ship
-- A round about color or layout, which is compared as real pictures
+- A round about color or layout whose words all match arm `0`, which is compared as real pictures
 
 ## Fill the file
 
