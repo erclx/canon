@@ -70,16 +70,16 @@ Read `frameboard selection --root <board> --json` when the operator's answer poi
 
 A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the same way, per `rule-rounds.md` beside this file. So does a state frame, `arm-<id>-<state>-<px>`, per `content-states.md`.
 
-| Selection                                                        | Reading                                                  |
-| ---------------------------------------------------------------- | -------------------------------------------------------- |
-| One frame in `frames`, in the current round's row in `<project>` | The pick                                                 |
-| One frame in `frames`, in an earlier round's row or page         | A revert, so name the round back before acting           |
-| An `element` inside a picked frame                               | A correction the loop carries by its `index` and `hash`  |
-| Several entries in `frames`                                      | Ask which one rather than taking the first               |
-| Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                |
-| A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick       |
-| A frame named `states-<k>-<px>`                                  | No answer, since the round's shared strip is no arm      |
-| `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand the address over and ask again |
+| Selection                                                        | Reading                                                   |
+| ---------------------------------------------------------------- | --------------------------------------------------------- |
+| One frame in `frames`, in the current round's row in `<project>` | The pick                                                  |
+| One frame in `frames`, in an earlier round's row or page         | A revert, so name the round back before acting            |
+| An `element` inside a picked frame                               | A correction the loop carries by its `index` and `hash`   |
+| Several entries in `frames`                                      | Ask which one rather than taking the first                |
+| Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                 |
+| A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick        |
+| A frame named `states-<k>-<px>` or `siblings-<n>`                | No answer, since a strip the whole round shares is no arm |
+| `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand the address over and ask again  |
 
 Every round of a question shares its page, so tell the rows apart by the arm.
 

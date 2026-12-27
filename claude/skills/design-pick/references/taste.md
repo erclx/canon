@@ -5,7 +5,7 @@ description: When design-pick asks the operator for taste words and images befor
 
 # Operator taste
 
-Read before the first round at palette, imagery, or a whole visual direction. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
+Read before the first round of any run. `## When to ask` holds for a round at palette, imagery, or a whole visual direction, and the uncovered surface below for every round. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
 
 ## When to ask
 

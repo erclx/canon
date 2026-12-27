@@ -30,10 +30,10 @@ A pick that settles color, type, spacing, radius, or an interaction changes the 
 
 A pick can settle a rule for one kind of surface, such as a landing page, while every rule in the record describes another. Written as a general rule, it then governs both.
 
-- Ask which surfaces the project has when the pick's surface has no row in `## Surfaces`, once per run, through the structured question surface
+- Look for a second kind of surface first, in the record and the code, such as a site beside an app. Where there is none, write a general rule and ask nothing.
+- Ask which surfaces the project has where a second kind shows and the pick's own has no row in `## Surfaces`, once per run, through the structured question surface
 - Write the settled rule as a row naming its surface, adding the table under `design.md` where the record has none
-- Write it as a general rule instead where the project has one surface
-- Where nobody can answer, name the surfaces the code shows and say they were not confirmed
+- Where nobody can answer, write the row under the surface the pick was drawn for, and say it was not confirmed
 
 ### The operator's window
 

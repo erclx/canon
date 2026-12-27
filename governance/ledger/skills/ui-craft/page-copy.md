@@ -64,11 +64,11 @@ The reference came out of a measurement rather than a complaint. Over half of ca
 
 ## The cold read
 
-| Bullet                   | Source                                                                                                                                                                                                                                                                | Read       |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Open every closed part   | House choice: a judge on one landing page read only the open tab, so insider lines in three closed tabs were found last                                                                                                                                               | 2026-12-27 |
-| Read each string alone   | [Cognitive walkthroughs](https://www.nngroup.com/articles/cognitive-walkthroughs/): the technique judges a system "from the perspective of a new user". Reading one string at a time is a house choice, from [issue 3926](https://github.com/erclx/canon/issues/3926) | 2026-12-27 |
-| Fix what the table flags | House choice: the six flags are the failures [issue 3926](https://github.com/erclx/canon/issues/3926) reports over three rounds of one page, where no word list reached any of them                                                                                   | 2026-12-27 |
+| Bullet                   | Source                                                                                                                                                                                                                                                               | Read       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Open every closed part   | House choice: a judge on one landing page read only the open tab, so insider lines in three closed tabs were found last                                                                                                                                              | 2026-12-27 |
+| Read each string alone   | [Cognitive walkthroughs](https://www.nngroup.com/articles/cognitive-walkthroughs/): the technique judges a system "from the perspective of a new user". Reading short strings alone is a house choice, from [issue 3926](https://github.com/erclx/canon/issues/3926) | 2026-12-27 |
+| Fix what the table flags | House choice: the six flags are the failures [issue 3926](https://github.com/erclx/canon/issues/3926) reports over three rounds of one page, where no word list reached any of them                                                                                  | 2026-12-27 |
 
 ## The claim check
 

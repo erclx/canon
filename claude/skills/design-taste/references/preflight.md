@@ -16,7 +16,7 @@ Skip nothing on the ground that it is obviously fine. A rule is on this list bec
 Both settle in words before any arm is drawn.
 
 - [ ] The story is stated once in the output, naming purpose, reader, voice and omissions, with an arc on a marketing page
-- [ ] On a page a stranger reads, the operator agreed the message and the section list, or the output says nobody could
+- [ ] On a page a stranger reads to decide, the operator agreed the message and the section list, the round leaves both as they stand, or the output says nobody could answer
 - [ ] A content card in words alone names what each section mentions and shows, written before any composition was drawn
 
 ### Read and layer

@@ -47,7 +47,7 @@ A joined sentence often carries the reader further than two short ones, though n
 Run this on the finished copy, before anybody else sees the page. It asks whether a stranger can follow each line.
 
 - Open every tab, menu, and closed part first, since a line nobody opened is a line nobody read.
-- Read each visible string alone, headings, links, and captions included, as if it were the only line the reader has seen.
+- Read each heading, label, link, and caption alone, as if it were the only line the reader has seen. Read body lines in page order, knowing only what came before.
 - Rewrite or cut each line the table flags, then read the changed lines again.
 
 | Flag                               | Such as                                                      |

@@ -39,7 +39,7 @@
 
 ## Content that changes in place
 
-- Size a dialog, menu, panel, or list from its fullest state, and keep that size and place while a search, filter, tab, or toggle changes what it holds.
+- Size a dialog, menu, or panel from its fullest state, a list inside one included, and keep that size and place while a search, filter, tab, or toggle changes what it holds.
 - Shrink nothing for an empty result. Show the empty state inside the same frame.
 - Stop the frame at the window's height, and scroll the contents inside it past that.
 

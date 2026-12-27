@@ -30,7 +30,9 @@ No signal from any of these is not a stop. Draft against a neutral default, and 
 A new mark sits beside the ones the operator already has, so find those before drawing. Look in two places alone, and search no other repository.
 
 - Each repository the operator names, for its `logo.svg`, `favicon.svg`, or the image its README opens on
-- The board, for a project an earlier logo pick left, read off `frameboard list` as `${CLAUDE_SKILL_DIR}/../design-pick/references/board.md` states. Take the picked mark from its `00-next` page.
+- The board, for a project an earlier logo pick left, read off `frameboard list` as `${CLAUDE_SKILL_DIR}/../design-pick/references/board.md` states
+  - Take the picked mark from its `00-next` page
+  - Leave out a pick for the product being drawn, which is no sibling
 
 Ask once, through the structured question surface, whether the new mark should match the siblings found or stand apart from them.
 
@@ -78,7 +80,8 @@ Follow `${CLAUDE_SKILL_DIR}/../design-pick/SKILL.md` Step 1, with the decision f
 - Draft each arm inside the 1200x630 card frame, mark and type together, and add it with `frameboard frame add <page>/arm-<id> --width 1200 --height 630`, so one pick settles shape and composition
 - Arm 0 is the current mark when the Step 3 folder already holds a logo file (`favicon.svg`, `favicon.ico`, `logo.svg`, or similar). Arms start at 1 otherwise.
 - Structure every arm as a `.mark` element, the inline SVG alone, nested inside a `.card` element, the full composition, so Step 6 can address either
-- Add one more frame named `siblings` where Step 1 found any, with a row per arm holding its mark beside every sibling's, all drawn at one size. It is no arm, so it takes no option in the question.
+- Add one more frame per round, named `siblings-<n>` for the round, where Step 1 found any, with a row per arm holding its mark beside every sibling's, all drawn at one size
+  - It is no arm, so it takes no option in the question
 - Give every arm a light and a dark set keyed on the `data-theme` attribute, as `design-pick` themes any arm. Step 7 captures the picked card once per theme.
 
 ## Step 5: draft, render, pick, and loop
