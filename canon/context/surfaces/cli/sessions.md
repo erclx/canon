@@ -29,12 +29,12 @@ Holds the Evidence comment, one of three parts of a pull request page that each 
 - `canon pr body --reel` plays that reel in the description, in a marked block first under `## Outcome` that no other write changes
 - `canon pr evidence` hands the links back as `previewBody` for the Preview comment, `preview-comment.ts` reads them back, and `canon pr local --remove` deletes it on the close
 
-### Posts and threads in `src/pr/`
+### `src/pr/threads.ts`
 
-Holds what `canon pr post`, `thread --threads`, and `resolve` stand on. Only a thread's state and its resolve go over GraphQL, beside the draft flips, since REST carries neither.
+Holds the split behind `canon pr post`, `thread --threads`, and `resolve`. Only a thread's state and its resolve go over GraphQL, beside the draft flips, since REST carries neither.
 
 - `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, which posted nothing.
-- `threads.ts` decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
+- The module decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
 - A reply matches on the original line, since GitHub nulls the current one after a push, and a line matching two threads stays in the comment
 - A reply a response sent ends on a hidden marker, since the reviewer and the worker post from one account and a later edit has to find its own
 

@@ -522,10 +522,9 @@ async function sendMain(
 }
 
 /**
- * Scans one body and sends that string, its findings split into threads and its
- * links added, so nothing else can change between the check and the post. Every
- * write runs once, since a second one after a timeout would publish the text
- * twice. The one resend follows a refusal, which posted nothing.
+ * Scans one body and sends that string, split into threads and linked. A write
+ * runs once, since a second one after a timeout would publish the text twice,
+ * and the one resend follows a refusal, which posted nothing.
  */
 export async function post(
   api: PostApi,
