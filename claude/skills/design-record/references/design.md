@@ -104,33 +104,18 @@ An optional `## Behavior` sits last, after `## Iconography`, so the order shared
 
 The section belongs to an intent record. A values record adds it through the module it renders from, never by hand.
 
+### Surfaces
+
+An optional `## Surfaces` sits right before `## Behavior`, in a project with more than one kind of surface, such as an app and its landing page. Without it, one surface's rules stand in for the other's.
+
+- It is a `Surface | Rule` table, one rule per row and several rows per surface, since the prose budget skips table rows
+- The Surface cell names the surface the rule governs, such as `Landing page`. Every rule outside the table holds for all of them, and a row wins over it on its own surface.
+- The Rule cell states intent, such as `Pictures fade into the page, never in a filled panel`, and takes no value, as in any intent record
+- A values record adds the table through the module it renders from, never by hand
+
 ## Device classes
 
-The classes a project supports live under `[device-classes]` in `canon/config/app.toml`, or in `canon/config/device-classes.toml` before it, not in the record. A project with no table supports all three of phone, tablet, and desktop.
-
-A `[device-classes]` table holds a `default` list and a `why`, and each `[device-classes.scopes.<name>]` table names a surface that differs. `canon docs app-config` lists every key in both.
-
-```toml
-[device-classes]
-default = ["desktop"]
-why = "The board is a two-dimensional canvas, exempt from Reflow"
-
-[device-classes.scopes.landing]
-groups = ["landing"]
-paths = ["web/"]
-classes = ["phone", "tablet", "desktop"]
-why = "The landing page is responsive and meets phones first"
-```
-
-- A changed path matches a scope by a prefix in `paths`, and one matching no scope takes the default. A name in `groups` matches `canon design classes --group` alone, never a path.
-- A change touching several surfaces takes the union of their classes
-- `canon design classes` prints the classes for a group, a path, or the changed paths. A screenshot case has none, so it names its scope as `deviceScope` or captures at the default.
-- A reader places a width under 600 in phone, 600 to 839 in tablet, and 840 and up in desktop
-- The gate's Device classes stage fails a bad class name, an unknown key, or a missing `why`, rather than letting a reader drop a class
-
-Declare fewer only for content that needs a two-dimensional layout, such as a canvas or a drawing tool. Leaving phone out also drops the 320 reflow check, since WCAG Reflow exempts that content.
-
-A record still carrying a `Device classes:` line under `## Layout` fails the same stage. Move its classes into `default` with a `why`, and delete the line.
+The classes a project supports live in its config, never in the record. Read `${CLAUDE_SKILL_DIR}/references/design-classes.md` when declaring them, or when the Device classes gate stage fails.
 
 ## The uncertainty tag
 
