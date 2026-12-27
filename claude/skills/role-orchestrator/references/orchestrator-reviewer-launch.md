@@ -112,10 +112,12 @@ It takes every pull request of the wave, a heavy or `risk: high` row and one of 
 
 ### When a wave gets another
 
-Read `contextTokens` on the reviewer's row in `canon sessions list --json` before handing over the next pull request, never partway through one. Start another only at 90 percent of the window that session compacts at, which can be smaller than the model's own window.
+Read `contextTokens` on the reviewer's row in `canon sessions list --json` before handing over the next pull request, never partway through one. Start another only at 90 percent of the point where that session's compaction runs, which sits a little below its auto-compact window.
 
-- Take that window from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, the model's entry under `modelSettings`, or `autoCompactWindow`, in that order, capped at the model's own window
-- With none set, look up the model's default in Claude Code's model configuration docs, since no `canon` command reports one and defaults move
+- Take the window from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, then the `--autocompact` flag, then the highest-precedence settings file setting one, capped at the model's own window
+- Inside one settings file, the model's entry under `modelSettings` wins over `autoCompactWindow`
+- With none set, take the model's default from Claude Code's model configuration docs, which also list the sessions given a larger one
+- Read the point compaction runs at for that window from the same docs, since no `canon` command reports either and both move
 
 Crossing that limit adds a reviewer and stops none.
 
@@ -123,6 +125,7 @@ Crossing that limit adds a reviewer and stops none.
 - Start the next one, or queue its prompt when the role runs by hand, and never ask or warn the operator about how full a session is
 - Read an absent or `null` figure as unread, and rely on the reviewer's own message
 - Both carry one name, so address each by its sessionId, and record the new one on each row whose pull request it will take
+- The last one recorded takes new pull requests, and the first keeps only its re-reviews
 
 ## Share one UI reviewer across a wave
 

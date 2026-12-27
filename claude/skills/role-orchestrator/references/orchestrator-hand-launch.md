@@ -28,6 +28,8 @@ Code reviewer: background, shared by the wave
 UI reviewer: background, shared by the wave
 ```
 
+Read a row's `Launch` cell first and this file only where the cell names no route, so a choice stored on one row holds.
+
 - Each line opens on `by hand` or `background`. A role with no line, or a project with no file, runs in the background, and nobody is asked.
 - `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
 - `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
@@ -44,19 +46,20 @@ A change the operator speaks covers the wave it names and leaves the file as it 
 
 Each short ask reads one way, so the operator names the wave and nothing else.
 
-| The operator says                          | What this session does                                                                                   |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| "Launch wave 2"                            | Clears the operator's hold on its rows, runs the dispatch checks, then queues or starts each by the file |
-| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest                |
-| "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`          |
-| "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                   |
-| "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                           |
+| The operator says                          | What this session does                                                                                               |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| "Launch wave 2"                            | Clears the operator's hold, runs the dispatch checks, and queues or starts each row by its `Launch` cell or the file |
+| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest                            |
+| "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`                      |
+| "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                               |
+| "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                                       |
 
 The word reaches only what the operator can settle, and a match rests on a live session.
 
 - "Launch wave 2" clears the wait for the operator, never a dependency, so a row behind an unmerged one stays held
 - On "Launched", read `canon dispatch prompts list --json` against `canon sessions list --json`, matching a worker row by its branch and any other by its `Name:` line
-- A pasted session that never started matches nothing, so its row stays queued and the reply names it
+- On a `Name:` miss, list the unmatched live sessions beside the row and ask which is which, since a session started in the desktop app carries a title of its own
+- Keep a row queued and name it in the reply once the operator says its session never started
 - An unattended run leaves a `by hand` row waiting and reports it, unless the operator said background for that run
 
 ### Move a row between the two
