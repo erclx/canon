@@ -32,15 +32,28 @@ Drop anything the session can settle. What survives is the batch.
 
 ## Step 2: shape each question
 
-Each entry carries a short header naming the axis, the question itself, and two to four options. `CLAUDE.md` states what an option carries and how the set is ranked, so follow it rather than a second copy here. The header is what a batch adds. An operator scanning four questions needs an axis on each to tell one from the next.
+Each entry carries a short header naming the axis, the question itself, and two to four options. An operator scanning four questions needs an axis on each to tell one from the next.
+
+- Put the recommendation first and mark it, so the operator can accept it at once
+- Give every option its cost beside what it means, the recommended one included
+- Never write the free answer as an option, since the question tool adds its own and a written one spends one of the four
 
 Cap the batch at four. A structured question tool takes four, and a batch past that is a session asking to be redesigned rather than answered. When more than four are open, send the four blocking the most work and say in one line how many are held.
+
+### Answers that go together
+
+When several answers can go together, ask for one choice whose first option is the suggested set. A question with several ticks and no set leaves the operator to build the combination, and they answer by asking what you suggest.
+
+- Name in the set what it holds and what it leaves out, so an operator who wants another mix can say so in the free answer
+- Fill the remaining options with the other combinations worth choosing, each with its cost. The suggested set counts toward the four.
+- Allow several ticks only when you have nothing to suggest, as on a question of pure taste, and say in the question that no pick is suggested
+- Ask a plain single choice when the answers exclude each other
 
 ## Step 3: put the batch
 
 Put every question in one turn, never splitting the batch across turns or asking the first while the rest stay unstated. Send the batch through a structured question tool wherever the session runs on one, and write the shape below where it does not. One call carries the whole set, one entry per decision, so the operator answers them together.
 
-The test is the surface rather than the project's instruction file. A target scaffolded before the rule shipped still reaches the tool, and loses only the option shape `CLAUDE.md` states, which the example below carries.
+The test is the surface rather than the project's instruction file, since a session can reach the tool in a project whose file never names it.
 
 ### The fallback shape
 

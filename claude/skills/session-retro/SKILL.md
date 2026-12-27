@@ -71,10 +71,12 @@ Run tests 5 and 6 on each survivor, then merge by surface and sort by the cost f
 
 ### Asking for the picks
 
-Label the pick question's options with the reports' short titles, so the operator picks by the names the list shows. The question tool takes at most four options per question, so ask in batches of four, highest cost first, until every report has been offered.
+Ask for one choice whose first option is the suggested set, shaped per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`. Suggest the reports worth filing now, and name every survivor by its short title, so the operator picks by the names the list shows.
 
-- Offer the digest last as one more pick, since it files a public issue too and goes out only on the operator's word
-- Leave a survivor out of every batch only when the operator stops the questions, and say which ones went unasked
+- Name the digest as in the set or left out, since it files a record too and goes out only on the operator's word
+- Beside the set, offer two options, going through the reports one by one and filing none. Read none as the answer for every survivor, and ask nothing more.
+- Go one by one only when the operator picks that option. Give each survivor its own question, four to a call, highest cost first and the digest last.
+- Leave a survivor unasked there only when the operator stops the questions, and say which ones those were
 
 ## Step 5: file each pick
 

@@ -1,6 +1,6 @@
 ---
 title: Taking the answer
-description: How a design-pick round takes its answer, covering the wait for a live judge, whose call a taste pick is, the one-sentence restatement of a reworded pick, the earlier arms a reopened question names, and what holds a pick
+description: How a design-pick round takes its answer, covering the wait for a live judge, whose call a taste pick is, the one-sentence restatement of a reworded pick, the earlier arms a reopened question names, what holds a pick, and the one time a run asks whether a design is settled
 ---
 
 # Taking the answer
@@ -46,3 +46,12 @@ A question reopens when the operator goes back on a pick or asks for something t
 - Name each earlier arm that already meets the wish, by its id and its round, in the same turn as the restatement
 - Offer each one in the next question beside the fresh arms, without drawing it again, and mark its frames with `frameboard show`
 - Say that no earlier arm meets it when none does
+
+## Ask once whether a design is settled
+
+Ask once whether the design is settled, then wait for the operator to say so. Repeating the question on every message presses them to close a design they are still weighing.
+
+- Never add the question to a later message, whatever that message reports
+- Read an answer that asks for a change as not settled yet, and draw the change without asking again
+- Ask once more, for the new version, when the operator reopens a design they had called settled
+- Keep asking for a yes before a change to the full prototype, since that yes approves the change and says nothing about the design being settled
