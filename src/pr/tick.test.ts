@@ -30,6 +30,61 @@ function readBoxes(body: string) {
   return readChecklistBoxes(findEvidenceChecklist([{ body }]) ?? '')
 }
 
+describe('tickBoxes folding the checks', () => {
+  const FOLD = [
+    'Nothing needs your eyes. Every check passed at `abcdef1`.',
+    '',
+    '<details>',
+    '<summary>Checks (2)</summary>',
+    '',
+    '<!-- pr-checklist:start -->',
+    '- [x] hero settles · passed at `abcdef1`',
+    '- [x] nav wraps · passed at `abcdef1`',
+    '<!-- pr-checklist:end -->',
+    '',
+    '</details>',
+  ].join('\n')
+  const DRIVEN = '- [ ] hero settles\n- [ ] nav wraps'
+
+  function tick(body: string, numbers: number[], head = HEAD): string {
+    const result = tickBoxes(body, numbers, head)
+    if (result.kind !== 'ticked') throw new Error('expected a tick')
+    return result.body
+  }
+
+  it('should fold the list once the last box passes', () => {
+    const partly = tick(bodyWith(DRIVEN), [1])
+    const whole = tick(partly, [2])
+
+    expect(partly).not.toContain('<details>')
+    expect(whole).toContain(FOLD)
+  })
+
+  it('should keep the boxes readable and the fold single on a repeat at a later tip', () => {
+    const later = tick(tick(bodyWith(DRIVEN), [1, 2]), [1, 2], '9999999888')
+
+    expect(later.match(/<details>/g)).toHaveLength(1)
+    expect(later).toContain('Every check passed at `9999999`.')
+    expect(readBoxes(later).map((box) => box.stamp)).toEqual([
+      '9999999',
+      '9999999',
+    ])
+  })
+
+  it('should keep the list open while a taste box waits on the operator', () => {
+    expect(tick(bodyWith(CHECKLIST), [1, 2])).not.toContain('<details>')
+  })
+
+  it('should open the list again when a box still names an older head', () => {
+    const folded = tick(bodyWith(DRIVEN), [1, 2])
+
+    const body = tick(folded, [1], '9999999888')
+
+    expect(body).not.toContain('<details>')
+    expect(body).not.toContain('Nothing needs your eyes')
+  })
+})
+
 describe('tickBoxes', () => {
   it('should tick and stamp the named boxes only', () => {
     const result = tickBoxes(bodyWith(CHECKLIST), [2], HEAD)

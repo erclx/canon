@@ -96,6 +96,11 @@ const CHECKLIST_HEADING = '## What to look at'
 export const CHECKLIST_START = '<!-- pr-checklist:start -->'
 export const CHECKLIST_END = '<!-- pr-checklist:end -->'
 
+/** What `foldChecks` writes on either side of a settled checklist, matched against the text beside the delimiters. */
+const FOLD_OPENING =
+  /Nothing needs your eyes\.[^\n]*\n\s*<details>\s*<summary>Checks \(\d+\)<\/summary>\s*$/
+const FOLD_CLOSING = /^\s*<\/details>/
+
 /** One checklist line, a list marker then a box that GitHub renders for `x` in either case. */
 const BOX_LINE = /^(\s*[-*+] \[)([ xX])(\] )(.*)$/
 
@@ -623,9 +628,10 @@ export function renderEvidenceBody(
           CHECKLIST_HEADING,
           '',
           ...noAddressLines(undrivable),
-          CHECKLIST_START,
-          checklist,
-          CHECKLIST_END,
+          foldChecks(
+            [CHECKLIST_START, checklist, CHECKLIST_END].join('\n'),
+            head,
+          ),
           '',
         ]
   if (states.length === 0) {
@@ -1191,6 +1197,41 @@ export function owedReelWidths(
       .filter((width) => classes.includes(deviceClassOf(width))),
   )
   return [...widths].sort((a, b) => a - b)
+}
+
+/**
+ * Folds the checklist of a rendered body once no box is open at `head`, and
+ * opens a folded one again when a box is. The fold sits outside the delimiters,
+ * so every reader of the boxes sees the same text either way, and a second call
+ * at one head changes nothing.
+ */
+export function foldChecks(body: string, head: string): string {
+  const start = body.indexOf(CHECKLIST_START)
+  const end = body.indexOf(CHECKLIST_END, start)
+  if (start === -1 || end === -1) return body
+
+  const region = body.slice(start, end + CHECKLIST_END.length)
+  const above = body.slice(0, start)
+  const below = body.slice(end + CHECKLIST_END.length)
+  const isFolded = FOLD_OPENING.test(above) && FOLD_CLOSING.test(below)
+  const before = isFolded ? above.replace(FOLD_OPENING, '') : above
+  const after = isFolded ? below.replace(FOLD_CLOSING, '') : below
+
+  const boxes = readChecklistBoxes(region)
+  const isPassed = (box: ChecklistBox): boolean =>
+    box.isTicked && (box.stamp === undefined || head.startsWith(box.stamp))
+  if (boxes.length === 0 || !boxes.every(isPassed)) {
+    return `${before}${region}${after}`
+  }
+  const opening = [
+    `Nothing needs your eyes. Every check passed at \`${head.slice(0, SHORT_SHA_LENGTH)}\`.`,
+    '',
+    '<details>',
+    `<summary>Checks (${boxes.length})</summary>`,
+    '',
+    '',
+  ].join('\n')
+  return `${before}${opening}${region}\n\n</details>${after}`
 }
 
 function hasTasteMarker(text: string): boolean {

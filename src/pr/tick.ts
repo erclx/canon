@@ -3,6 +3,7 @@ import {
   type ChecklistBox,
   CHECKLIST_END,
   CHECKLIST_START,
+  foldChecks,
   parseBoxLine,
   readChecklistBoxes,
   SHORT_SHA_LENGTH,
@@ -176,7 +177,8 @@ export type TickResult =
   | { readonly kind: 'refused'; readonly reason: TickRefusal }
 
 /**
- * Ticks and stamps the named boxes of a marked body's checklist. A refusal
+ * Ticks and stamps the named boxes of a marked body's checklist, folding it once
+ * none is open. A refusal
  * writes nothing, so one taste box leaves every box as it was, and a restamp
  * makes a repeat at one head a no-op.
  */
@@ -213,6 +215,9 @@ export function tickBoxes(
   }
   return {
     kind: 'ticked',
-    body: `${body.slice(0, from)}${lines.join('\n')}${body.slice(end)}`,
+    body: foldChecks(
+      `${body.slice(0, from)}${lines.join('\n')}${body.slice(end)}`,
+      head,
+    ),
   }
 }

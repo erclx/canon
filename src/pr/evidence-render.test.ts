@@ -209,6 +209,45 @@ describe('renderEvidenceBody', () => {
     )
   })
 
+  it('should fold the checks when none is open and read them back unchanged', () => {
+    const checklist =
+      '- [x] the hero settles · passed at `bbbb111`\n- [x] it feels calm (taste)'
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      checklist,
+    )
+
+    expect(body).toContain('<summary>Checks (2)</summary>')
+    expect(findEvidenceChecklist([{ body }])).toBe(checklist)
+  })
+
+  it('should leave the checks open while a taste box waits, with every other box passed', () => {
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      '- [x] the hero settles · passed at `bbbb111`\n- [ ] it feels calm (taste)',
+    )
+
+    expect(body).not.toContain('<details>')
+  })
+
+  it('should not fold a checklist that holds no box', () => {
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      'Nothing to drive.',
+    )
+
+    expect(body).not.toContain('<details>')
+  })
+
   it('should round trip a rendered checklist back through the reader unchanged', () => {
     const checklist =
       '- [x] the hero settles without a jump · passed at `bbbb111`\n- [ ] the nav wraps at 360px'
