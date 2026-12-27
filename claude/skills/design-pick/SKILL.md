@@ -39,7 +39,7 @@ A round drafted with nothing real in front of it comes back generic, so gather r
 
 - Name in each arm's reference field the frame it draws on and what it takes, or `none`
 - Take structure alone, as the `design-gather` skill draws that line, and never a product's text, accounts, logo, or numbers
-- Ask once for taste words before a look round, per `references/taste.md`
+- Read `references/taste.md` before the first round, to ask for taste words and to say where the record skips the surface
 
 ## Step 2: draft the arms as frames on one page
 

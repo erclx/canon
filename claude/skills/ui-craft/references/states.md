@@ -37,9 +37,22 @@
 - Show what a search covers, in a placeholder, a scope control, or a title, such as the mailbox or section being searched.
 - Offer suggestions, such as recent searches before typing starts or matches while typing, and keep the field usable without them.
 
+## Content that changes in place
+
+- Size a dialog, menu, or panel from its fullest state, a list inside one included, and keep that size and place while a search, filter, tab, or toggle changes what it holds.
+- Shrink nothing for an empty result. Show the empty state inside the same frame.
+- Stop the frame at the window's height, and scroll the contents inside it past that.
+
 ## Overflow
 
 - Truncate long text in a constrained container with an ellipsis rather than letting it overflow.
 - Expose truncated text through an expand control or full text on focus, never through a `title` tooltip alone.
 - Keep interactive borders clear of a parent's `overflow` clipping, padding the edge items of a scrollable list.
 - Keep content and controls clear of a notch or home indicator, padding with `env(safe-area-inset-*)` on a page set to `viewport-fit=cover`. The inset is zero on a desktop, so it costs nothing there.
+
+### Fades
+
+A fade at an edge says there is more to scroll to, so it has to be seen and has to be true.
+
+- Make a fade that hints at more content visible against its own ground in every theme, since white fading over near white shows nothing.
+- Keep a fade off any text or control in use, and drop it once nothing is left to scroll that way.

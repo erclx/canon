@@ -46,6 +46,14 @@ Mark the round `close call` whenever any of these holds:
 - The capture cuts a frame, or the difference sits below a scrolling frame's first screen, so part of the round went unseen
 - Two arms pass alike and only taste separates them
 
+### A page a stranger reads
+
+A round drawing a landing or pricing page arrives with a list of its claims, each beside what proves it. By then this session knows the product, so a plain read passes lines a stranger cannot follow.
+
+- Run the cold read in `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` on each arm, closed tabs and menus included, with `copy.md` beside it
+- Ask the design session for the claim list when none came, and mark the round `close call` until it does
+- Put each line that fails in **Notes**, quoting it and naming the flag
+
 ### A rule round
 
 A round the design session names a rule round carries case frames named `arm-<id>-<case>-<px>`, per `${CLAUDE_SKILL_DIR}/../design-pick/references/rule-rounds.md`. Read every case frame of every arm before picking, and drop the case with the width when naming the pick.

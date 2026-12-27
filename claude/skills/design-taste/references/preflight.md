@@ -5,7 +5,7 @@ description: The last filter before handing design work over, one box per rule s
 
 # Pre-flight
 
-Run this against the output before handing it over. Every box traces to a rule stated in the skill body or one of its references, so a box that cannot be honestly ticked names unfinished work rather than a judgment call.
+Run this against the output before handing it over, or against a page that already shipped to find what it breaks. Every box traces to a rule stated in the skill body or one of its references, so a box that cannot be honestly ticked names unfinished work rather than a judgment call.
 
 Skip nothing on the ground that it is obviously fine. A rule is on this list because it was obviously fine to somebody who shipped it broken.
 
@@ -16,6 +16,7 @@ Skip nothing on the ground that it is obviously fine. A rule is on this list bec
 Both settle in words before any arm is drawn.
 
 - [ ] The story is stated once in the output, naming purpose, reader, voice and omissions, with an arc on a marketing page
+- [ ] On a page a stranger reads to decide, the operator agreed the message and the section list, the round leaves both as they stand, or the output says nobody could answer
 - [ ] A content card in words alone names what each section mentions and shows, written before any composition was drawn
 
 ### Read and layer
@@ -40,6 +41,13 @@ The surface reads as one product from top to bottom.
 - [ ] One theme, with no inverted section between its neighbors
 - [ ] One copy register
 - [ ] Every shadow falls the same way and is tinted toward its ground
+
+### Marketing pictures
+
+Skip both on a page that sells nothing.
+
+- [ ] The page ground differs from the ground inside its product pictures
+- [ ] Each theme shows pictures made in that theme
 
 ### Text
 

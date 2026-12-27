@@ -1,11 +1,11 @@
 ---
 title: Operator taste
-description: When design-pick asks the operator for taste words and images before a look round, when it skips the question, and what a draft may take from the images it gets back
+description: When design-pick asks the operator for taste words and images before a look round, when it skips the question, what a first round says when the record holds no rule for its surface, and what a draft may take from the images it gets back
 ---
 
 # Operator taste
 
-Read before the first round at palette, imagery, or a whole visual direction. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
+Read before the first round of any run. `## When to ask` holds for a round at palette, imagery, or a whole visual direction, and the uncovered surface below for every round. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
 
 ## When to ask
 
@@ -16,6 +16,15 @@ Ask once per run, ahead of the first look round, for a few taste words such as c
 - A run no one can answer, such as a background session or a denied surface, proceeds the same way and notes the skipped question in its output, since an optional question never blocks a round
 - Skip the question when the ask already gave direction
 - Skip it for a logo or a single control decision, since it gates look rounds alone
+
+## A surface the record does not cover
+
+A record written for an app says nothing about its landing page, and a round that follows it draws the page as the app.
+
+- Look for the surface being drawn in the `## Surfaces` table of `canon/DESIGN.md`, before the first round
+- Where the record holds rules for another kind of surface and none for this one, say so in that round, beside the declared read
+- Settle the surface's direction in that round instead of borrowing the other's, and hand its rules to `design-record` with the pick
+- Say nothing where the project has one surface, or keeps no record
 
 ## What a draft may take
 

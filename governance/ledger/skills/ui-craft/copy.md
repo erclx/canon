@@ -53,6 +53,12 @@ The four casing sections rest on the GOV.UK style guide, which sets sentence cas
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | Label count | House choice: an uppercase eyebrow over every section is the template tell `design-taste` reaches past, and the count makes the cap checkable against a page | 2026-10-18 |
 
+## Repeated labels
+
+| Bullet                             | Source                                                                                                                                                                                                 | Read       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| A repeated bold label is a heading | House choice, from [issue 3926](https://github.com/erclx/canon/issues/3926): six captions in a row opened on a bold word and a period, the inline-header pattern `write-human` lists as a machine tell | 2026-12-27 |
+
 ## Where it applies
 
 | Bullet                 | Source                                                                                                                                                                                                       | Read       |

@@ -88,7 +88,7 @@ Work at the lowest layer the complaint reaches. A complaint is voiced at the lay
 
 ### Story and content settle in words
 
-The story is the floor every section stands on, and a change to it reaches all of them. Where the story or a card is missing, write it into the round's output beside the declared read, then draw the requested arms against it. Draft against real copy where it exists, and treat the composition as unsettled until real copy runs through it.
+The story is the floor every section stands on, and a change to it reaches all of them. Write a missing story or card into the round's output, then draw against real copy where it exists. On a page a stranger reads to decide, agree the message with the operator first, per `kinds.md`. The composition stays unsettled until real copy runs through it.
 
 - Settle the story once per page, stating its purpose, its reader, its voice, and what it leaves out. It names the voice, while every wording rule stays with `write-human` and `ui-craft`.
 - Write an arc, the order a stranger meets the claims in, only where the kind requires one. `kinds.md` requires it on marketing, and every other kind may leave it out.

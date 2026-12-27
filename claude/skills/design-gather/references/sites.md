@@ -21,7 +21,21 @@ Each site earns its place by being a reference a designer would cite, capturing 
 | ElevenLabs | `https://elevenlabs.io/`   | Marketing, many bands | Many short bands stacked, and the rhythm between them               | `elevenlabs` |
 | Raycast    | `https://www.raycast.com/` | App-like, dark        | A marketing page shaped like the app, with keyboard-led UI shown    | `raycast`    |
 
-Pick three that differ in kind and theme on a run with no ask, such as one light marketing page, one dark one, and the docs shell. An app shell behind a sign-in cannot be captured, so Raycast stands in for one.
+### Consumer products
+
+These pages speak to the public rather than to developers, so a set holding one pulls the round off a single look.
+
+| Site                | Address                        | Kind                        | A reference for                                                     | Folder |
+| ------------------- | ------------------------------ | --------------------------- | ------------------------------------------------------------------- | ------ |
+| Teenage Engineering | `https://teenage.engineering/` | Hardware, dark              | One product photograph per screen, under a drawn icon navigation    | none   |
+| iA Writer           | `https://ia.net/writer`        | Writing app, light and dark | Two-column copy under one large app window, in a single accent      | none   |
+| Playdate            | `https://play.date/`           | Game console, bright        | Whole sections in one loud color, big plain text, and artwork grids | none   |
+
+Playdate's capture starts well below its first screen, so read that one off the live page. Each was captured at 1440 wide with no consent banner over its shots.
+
+### Picking three
+
+Pick three that differ in kind of product, kind of page, and theme on a run with no ask, with at least one from the consumer table. A set of a hardware page, a light software page, and the docs shell does it. An app shell behind a sign-in cannot be captured, so Raycast stands in for one.
 
 ## App UI
 

@@ -7,7 +7,7 @@ metadata:
 
 # Design record
 
-Keep the record of what the project's design is, being `canon/DESIGN.md`. It holds the rules and each role's intent, and no pictures. Read its standard at `${CLAUDE_SKILL_DIR}/references/design.md` before writing it.
+Keep the record of what the project's design is, being `canon/DESIGN.md`. It holds the rules and each role's intent, and no pictures. Read its standard at `${CLAUDE_SKILL_DIR}/references/design.md` before writing it, and `design-classes.md` beside it when declaring which device classes a surface supports.
 
 A pick stays on the board as a locked frame, which a plan cites and a build matches. This skill carries what the pick settled into the document.
 
@@ -25,6 +25,15 @@ A pick that settles color, type, spacing, radius, or an interaction changes the 
 - A values record names in its lead the module it renders from and the command that renders it. Edit that module and run that command, never the document.
 - A pick settling an interaction, such as a drag range or what a tap opens, writes one row to `## Behavior`, naming the surface as `design.md` states
 - A pick taken on the live prototype writes its row too, since no frame carries the interaction
+
+### A surface the record has no row for
+
+A pick can settle a rule for one kind of surface, such as a landing page, while every rule in the record describes another. Written as a general rule, it then governs both.
+
+- Look for a second kind of surface first, in the record and the code, such as a site beside an app. Where there is none, write a general rule and ask nothing.
+- Ask which surfaces the project has where a second kind shows and the pick's own has no row in `## Surfaces`, once per run, through the structured question surface
+- Write the settled rule as a row naming its surface, adding the table under `design.md` where the record has none
+- Where nobody can answer, write the row under the surface the pick was drawn for, and say it was not confirmed
 
 ### The operator's window
 

@@ -43,6 +43,11 @@ export const MISC_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      "I'm adding a searchable command menu to our plugin for a desktop notes app. How should it behave as people type and move through it with the arrow keys?",
+    expect: 'ui-craft',
+  },
+  {
+    prompt:
       'This project has no logo yet. Draft one and give me a social card to go with it.',
     expect: 'design-identity',
   },
