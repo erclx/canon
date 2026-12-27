@@ -21,7 +21,7 @@ export type HealthDeclaration =
  * A path on the page's own host. A second leading slash would read as a
  * protocol-relative host, so it is refused to keep the probe on localhost.
  */
-function isLocalPath(entry: unknown): entry is string {
+export function isLocalPath(entry: unknown): entry is string {
   return (
     typeof entry === 'string' &&
     entry.startsWith('/') &&
@@ -35,7 +35,7 @@ function isLocalPath(entry: unknown): entry is string {
  * is not one. Absolute paths, drive letters, backslashes, and `..` refuse as
  * outside the repository, and `./` and trailing slashes drop so segments compare.
  */
-function toFolder(entry: unknown): string | undefined {
+export function toFolder(entry: unknown): string | undefined {
   if (typeof entry !== 'string') return undefined
   if (entry.startsWith('/') || entry.includes('\\')) return undefined
   if (/^[A-Za-z]:/.test(entry)) return undefined

@@ -261,7 +261,7 @@ async function readDeclaredPort(worktree: string): Promise<number | undefined> {
     logWarn(`${config.detail} Scanning every listener instead.`)
     return undefined
   }
-  if (config.kind === 'absent' || config.config.port === undefined) {
+  if (config.kind !== 'read' || config.config.port === undefined) {
     return undefined
   }
   const offset = await readWorktreeOffset(worktree)

@@ -565,7 +565,8 @@ async function runDriveCopy(
     return 1
   }
 
-  const config = loadPreviewConfig(worktree)
+  const read = loadPreviewConfig(worktree)
+  const config = read.kind === 'targets' ? { kind: 'absent' as const } : read
   if (config.kind === 'refused') return refuse(config.reason, config.detail)
 
   // Only a pass that starts its own server leaves the worker's copy alone.

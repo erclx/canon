@@ -398,6 +398,128 @@ describe('loadPreviewConfig', () => {
       })
     })
   })
+
+  describe('with targets', () => {
+    function writeApp(...lines: readonly string[]): void {
+      write('canon/config/app.toml', `${lines.join('\n')}\n`)
+    }
+
+    it('should read a target beside the flat table, each with its own keys', () => {
+      writeApp(
+        '[preview]',
+        'writes = ["board"]',
+        'port = 4173',
+        '[preview.targets.web]',
+        'root = "./web/"',
+        'paths = ["packages/ui"]',
+        'health = ["/status"]',
+        'port = 4321',
+      )
+
+      expect(loadPreviewConfig(worktree)).toEqual({
+        kind: 'read',
+        config: {
+          writes: ['board'],
+          env: 'CANON_PREVIEW_ROOT',
+          keep: [],
+          port: 4173,
+        },
+        targets: [
+          {
+            name: 'web',
+            root: 'web',
+            paths: ['packages/ui'],
+            health: ['/status'],
+            writes: [],
+            env: 'CANON_PREVIEW_ROOT',
+            keep: [],
+            port: 4321,
+          },
+        ],
+      })
+    })
+
+    it('should read targets with no flat table as targets alone', () => {
+      writeApp('[preview.targets.web]', 'root = "web"')
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'targets',
+        targets: [{ name: 'web', root: 'web', health: [] }],
+      })
+    })
+
+    it('should still refuse a flat table that lacks writes beside a target', () => {
+      writeApp(
+        '[preview]',
+        'port = 4173',
+        '[preview.targets.web]',
+        'root = "web"',
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'refused',
+        reason: 'bad-config',
+        detail: expect.stringContaining('"preview.writes"'),
+      })
+    })
+
+    it.each([
+      ['no root', 'port = 4321', 'bad-config', 'preview.targets.web.root'],
+      [
+        'the repository as its root',
+        'root = "."',
+        'bad-config',
+        'preview.targets.web.root',
+      ],
+      [
+        'a root climbing out of the worktree',
+        'root = "../site"',
+        'unsafe-path',
+        '../site',
+      ],
+      [
+        'a paths entry climbing out of the worktree',
+        'root = "web"\npaths = ["../ui"]',
+        'unsafe-path',
+        '../ui',
+      ],
+      [
+        'a health path on another host',
+        'root = "web"\nhealth = ["//host"]',
+        'bad-config',
+        'preview.targets.web.health',
+      ],
+      [
+        'a serve with no port',
+        'root = "web"\nserve = ["bun"]',
+        'bad-config',
+        'preview.targets.web.port',
+      ],
+    ])(
+      'should refuse a target with %s, naming its key',
+      (_label, lines, reason, named) => {
+        writeApp('[preview.targets.web]', lines)
+
+        expect(loadPreviewConfig(worktree)).toEqual({
+          kind: 'refused',
+          reason,
+          detail: expect.stringContaining(named),
+        })
+      },
+    )
+
+    it.each([['main'], ['"../web"'], ['"a/b"']])(
+      'should refuse a target named %s',
+      (name) => {
+        writeApp(`[preview.targets.${name}]`, 'root = "web"')
+
+        expect(loadPreviewConfig(worktree)).toMatchObject({
+          kind: 'refused',
+          reason: 'bad-config',
+        })
+      },
+    )
+  })
 })
 
 describe('buildDriveCopy', () => {

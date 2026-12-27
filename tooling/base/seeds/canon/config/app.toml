@@ -52,6 +52,20 @@
 # serve = ["bun", "run", "preview"]
 # port = 4173
 
+# A second app's own preview, picked when a change touches its folder.
+# [preview.targets.web]
+# root = "web"
+
+# Folders outside root whose change counts as this app's too.
+# paths = ["packages/ui"]
+
+# What must answer on this app. It never reads the main app's list.
+# health = ["/status"]
+
+# Every key above works here, and none falls back to the main app's.
+# serve = ["bun", "run", "preview"]
+# port = 4321
+
 # What must answer before a local preview link is posted.
 # [health]
 # paths = ["/api/health"]

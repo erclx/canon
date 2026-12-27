@@ -55,6 +55,16 @@ const DRIVE_KEYS: Record<string, ValueSpec> = {
   services: map(table({ launch: 'string', goals: 'string-list' })),
 }
 
+const PREVIEW_KEYS: Record<string, ValueSpec> = {
+  writes: 'string-list',
+  keep: 'string-list',
+  seed: 'string-list',
+  env: 'string',
+  install: 'string-list',
+  serve: 'string-list',
+  port: 'integer',
+}
+
 /**
  * Every file a project writes under `canon/config/`, with the keys its readers take. Each reader keeps its own
  * deeper validation, so this judges names and types alone.
@@ -71,13 +81,15 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
         ),
       }),
       preview: table({
-        writes: 'string-list',
-        keep: 'string-list',
-        seed: 'string-list',
-        env: 'string',
-        install: 'string-list',
-        serve: 'string-list',
-        port: 'integer',
+        ...PREVIEW_KEYS,
+        targets: map(
+          table({
+            root: 'string',
+            paths: 'string-list',
+            health: 'string-list',
+            ...PREVIEW_KEYS,
+          }),
+        ),
       }),
       health: table({ paths: 'string-list', 'page-only': 'string-list' }),
       painted: table({

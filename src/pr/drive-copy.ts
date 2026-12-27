@@ -20,6 +20,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
 import { gitEnv } from '@/git/env'
+import { isLocalPath, toFolder } from '@/pr/health'
 
 /** The variable a preview server reads for the copy root when the project names none. */
 export const DEFAULT_PREVIEW_ENV = 'CANON_PREVIEW_ROOT'
@@ -70,14 +71,37 @@ export interface PreviewConfig {
   readonly port?: number
 }
 
+/** One app's own preview, from a `[preview.targets.<name>]` table. No key falls back to the flat table. */
+export interface PreviewTarget extends PreviewConfig {
+  readonly name: string
+  /** The app's folder relative to the worktree, which its commands run from. */
+  readonly root: string
+  /** Further folders or files whose change counts as this app's. */
+  readonly paths: readonly string[]
+  /** The app's own health paths, empty when it declares none. */
+  readonly health: readonly string[]
+}
+
+/** The name the flat `[preview]` table answers to, which no target may take. */
+export const MAIN_TARGET = 'main'
+
+interface PreviewRefusal {
+  readonly kind: 'refused'
+  readonly reason: 'bad-config' | 'unsafe-path'
+  readonly detail: string
+}
+
 export type PreviewConfigRead =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'read'; readonly config: PreviewConfig }
   | {
-      readonly kind: 'refused'
-      readonly reason: 'bad-config' | 'unsafe-path'
-      readonly detail: string
+      readonly kind: 'read'
+      readonly config: PreviewConfig
+      /** In the order the file lists them, and absent when it declares none. */
+      readonly targets?: readonly PreviewTarget[]
     }
+  /** Targets with no flat table beside them, so a change under none has no preview. */
+  | { readonly kind: 'targets'; readonly targets: readonly PreviewTarget[] }
+  | PreviewRefusal
 
 /**
  * The branch-to-slug transform every branch-derived name shares: a leading type
@@ -119,7 +143,8 @@ function isArgv(value: unknown): value is readonly string[] {
 
 /**
  * Refuses rather than reading as absent on a bad parse, a path leaving the worktree, a `keep` outside or equal to a
- * `writes` path, or a `serve` with no `port` to wait on.
+ * `writes` path, or a `serve` with no `port` to wait on. A target refuses the
+ * same way under its own key, except that it may leave `writes` out.
  */
 export function loadPreviewConfig(worktree: string): PreviewConfigRead {
   const read = readAppTable(worktree, 'preview')
@@ -140,15 +165,116 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
     }
   }
 
-  const {
-    writes,
-    env,
-    keep = [],
-    seed,
-    install,
-    serve,
-    port,
-  } = parsed as Record<string, unknown>
+  const { targets, ...flat } = parsed as Record<string, unknown>
+  if (targets === undefined) return readPreviewKeys(flat, source, spell)
+
+  const declared = readTargets(targets, source, spell)
+  if (declared.kind === 'refused') return declared
+  if (Object.keys(flat).length === 0) return declared
+  const main = readPreviewKeys(flat, source, spell)
+  return main.kind === 'refused' ? main : { ...main, targets: declared.targets }
+}
+
+/** A target's name becomes a folder beside the copy, so it holds nothing a path would read. */
+const TARGET_NAME = /^[A-Za-z0-9][\w-]*$/
+
+function isTable(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readTargets(
+  value: unknown,
+  source: string,
+  spell: (key: string) => string,
+): Extract<PreviewConfigRead, { kind: 'targets' }> | PreviewRefusal {
+  if (!isTable(value)) {
+    return {
+      kind: 'refused',
+      reason: 'bad-config',
+      detail: `${source} names a "${spell('targets')}" that is not a table of targets.`,
+    }
+  }
+  const targets: PreviewTarget[] = []
+  for (const [name, table] of Object.entries(value)) {
+    const read = readTarget(name, table, source, (key) =>
+      spell(`targets.${name}${key === '' ? '' : `.${key}`}`),
+    )
+    if ('kind' in read) return read
+    targets.push(read)
+  }
+  return { kind: 'targets', targets }
+}
+
+function readTarget(
+  name: string,
+  table: unknown,
+  source: string,
+  spell: (key: string) => string,
+): PreviewTarget | PreviewRefusal {
+  const refuse = (
+    detail: string,
+    reason: PreviewRefusal['reason'] = 'bad-config',
+  ): PreviewRefusal => ({ kind: 'refused', reason, detail })
+
+  if (name === MAIN_TARGET || !TARGET_NAME.test(name)) {
+    return refuse(
+      `${source} names "${spell('')}", and a target's name is letters, digits, "-", or "_", never "${MAIN_TARGET}", which names the flat table.`,
+    )
+  }
+  if (!isTable(table)) {
+    return refuse(`${source} names a "${spell('')}" that is not a table.`)
+  }
+
+  const { root, paths = [], health = [], ...keys } = table
+  if (typeof root !== 'string') {
+    return refuse(`${source} carries no "${spell('root')}" folder.`)
+  }
+  if (
+    !Array.isArray(paths) ||
+    !paths.every((item): item is string => typeof item === 'string')
+  ) {
+    return refuse(
+      `${source} names a "${spell('paths')}" that is not a list of paths.`,
+    )
+  }
+  const unsafe = [root, ...paths].find((item) => !isContained(item))
+  if (unsafe !== undefined) {
+    return refuse(
+      `${source} names "${unsafe}" under "${spell('')}", which leaves the worktree.`,
+      'unsafe-path',
+    )
+  }
+  const folder = toFolder(root)
+  const covered = paths.map(toFolder)
+  if (folder === undefined || covered.includes(undefined)) {
+    return refuse(
+      `${source} needs "${spell('root')}" and each "${spell('paths')}" entry to name something below the repository root.`,
+    )
+  }
+  if (!Array.isArray(health) || !health.every(isLocalPath)) {
+    return refuse(
+      `${source} needs "${spell('health')}" as a list of paths, each starting with a single /.`,
+    )
+  }
+
+  const read = readPreviewKeys({ writes: [], ...keys }, source, spell)
+  if (read.kind === 'refused') return read
+  return {
+    ...read.config,
+    name,
+    root: folder,
+    paths: covered.filter((item) => item !== undefined),
+    health,
+  }
+}
+
+/** The keys the flat table and a target share, judged alike with `spell` naming the table at fault. */
+function readPreviewKeys(
+  table: Record<string, unknown>,
+  source: string,
+  spell: (key: string) => string,
+): { readonly kind: 'read'; readonly config: PreviewConfig } | PreviewRefusal {
+  const { writes, env, keep = [], seed, install, serve, port } = table
   if (
     !Array.isArray(writes) ||
     !writes.every((item): item is string => typeof item === 'string')
