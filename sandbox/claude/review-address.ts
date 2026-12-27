@@ -49,10 +49,10 @@ function startFeatureBranch(ctx: StageContext): void {
   ctx.commit('feat(api): add create handler')
 }
 
-function openPullRequest(
+function createPullRequest(
   ctx: StageContext,
   body = 'Adds the POST /tasks handler for v0.1.',
-): void {
+): string {
   ctx.git('push', '--force', 'origin', 'HEAD', '-q')
 
   // The view stands in for a create that failed because the pull request already exists.
@@ -84,6 +84,41 @@ function openPullRequest(
       )
       .trim()
 
+  return prUrl
+}
+
+/** Opens a review whose one finding is a thread on the handler's call, the way the review posts it. */
+function seedThread(ctx: StageContext, prUrl: string): void {
+  const number = prUrl.split('/').at(-1) ?? ''
+  const status = ctx.run(
+    'gh',
+    [
+      'api',
+      '-X',
+      'POST',
+      `repos/{owner}/{repo}/pulls/${number}/reviews`,
+      '-f',
+      'event=COMMENT',
+      '-f',
+      'body=## Review\n\n> [!WARNING]\n> **1 finding to fix**\n\n0 critical, 1 should-fix, 0 minor. Reviewed against project docs and the board.',
+      '-f',
+      'comments[][path]=src/tasks.ts',
+      '-F',
+      'comments[][line]=6',
+      '-f',
+      'comments[][side]=RIGHT',
+      '-f',
+      'comments[][body]=**should-fix**: `handleCreate` does not reject an empty title, so a blank task is created.\n\n- Fix: guard the title before calling `createTask`',
+    ],
+    { stdout: 'ignore', allowFailure: true },
+  )
+  if (status !== 0)
+    ctx.log.info('Could not seed the thread. Open one by hand before testing.')
+}
+
+function openPullRequest(ctx: StageContext, body?: string): void {
+  const prUrl = createPullRequest(ctx, body)
+
   // Seed a review finding the worker must address.
   const status = ctx.run(
     'gh',
@@ -109,6 +144,9 @@ export default scenario({
   prepare: (ctx) => {
     ctx.log.info(
       'findings  : open PR with one should-fix finding, branch still merges',
+    )
+    ctx.log.info(
+      'threads   : same PR, with the finding opened as a thread on its line',
     )
     ctx.log.info(
       'stale     : same PR, plus a sibling merged into main the branch conflicts with',
@@ -158,6 +196,46 @@ export default scenario({
         '         once CI goes green, edits that reply in place for the closing confirmation',
       )
       ctx.log.info('         rather than posting it as a second comment')
+    },
+    threads: (ctx) => {
+      ctx.log.step(
+        `Configuring address-review threads environment (${ctx.env.ANCHOR_REPO})`,
+      )
+      ctx.anchorRemote()
+      seedBaseTree(ctx)
+      ctx.git('add', '.')
+      ctx.git(
+        'commit',
+        '--allow-empty',
+        '-m',
+        'feat(api): task list endpoint',
+        '--no-verify',
+        '-q',
+      )
+      ctx.git('push', '--force', 'origin', 'HEAD:main')
+      startFeatureBranch(ctx)
+      seedThread(ctx, createPullRequest(ctx))
+
+      ctx.log.step('Scenario ready: worker answers a finding in its thread')
+      ctx.log.info(
+        'Context: open PR on feat/create-endpoint whose one finding is a thread on src/tasks.ts line 6',
+      )
+      ctx.log.info('Action:  /review-address')
+      ctx.log.info(
+        'Expect:  reads the finding off the open thread, since the review comment names none',
+      )
+      ctx.log.info(
+        '         adds the empty-title guard, verify passes, pushes, then posts the reply file',
+      )
+      ctx.log.info(
+        '         answers in the thread, so the response comment holds a line or two',
+      )
+      ctx.log.info(
+        '         leaves the thread open for the reviewer, does NOT resolve it or merge',
+      )
+      ctx.log.info(
+        'Assert:  declared in fixtures/claude/review-address/threads/expect.toml',
+      )
     },
     stale: (ctx) => {
       ctx.log.step(

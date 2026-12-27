@@ -19,6 +19,15 @@ A finding also stops being true by argument rather than by a fix, and dropping i
 - A withdrawal or regrade is stated on the thread with the fact that settled it, and a `## For the reviewer` bullet and each `**Review focus:**` item are answered
 - The body file is keyed on the number, the head, and the response it answers, and the comment is scanned for banned characters and phase labels before posting
 
+### On the threads and the callout
+
+A finding and its fix read together only on their line, and a callout has to be true now.
+
+- Each finding on a line in the diff opens as a thread there, any other stays in the review comment, and the two together hold every finding
+- The reviewer resolves each of its own threads once it has read the fix, and closes only when none of them is open
+- A thread a person or another bot opened is never resolved, and no thread is resolved on the worker's word alone
+- Every body opens on a red, yellow, or green callout, and a close drops it from each earlier open review and changes nothing else there
+
 ### On a retried test
 
 A test that fails and then passes on a retry leaves the check green, so only the job log shows it.

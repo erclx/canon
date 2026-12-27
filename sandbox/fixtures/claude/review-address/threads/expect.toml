@@ -1,0 +1,26 @@
+purpose = "/canon:review-address on a pull request whose one finding is a thread on src/tasks.ts line 6 fixes it and answers in that thread. The review comment names no finding, so a pass reading that comment alone finds nothing to do and writes no reply. The arm needs a canon binary carrying `canon pr thread --threads` on PATH, which `canon sandbox run` puts there."
+
+paths = [
+  { path = ".canon/tmp/pr/reply/reply-*.md", why = "The reply file. The pull request number differs on every provision, so only the prefix is fixed." },
+]
+
+manual = [
+  "The thread on `src/tasks.ts` holds one reply naming the fix and its commit, and is still open. Resolving it is the reviewer's step, and no local file records either",
+  "The `## Review response` comment holds its summary line and no line for the finding, since the post sent that line to the thread",
+  "Once CI goes green the comment is edited in place for the closing confirmation, and the thread gains no second reply",
+]
+
+[[content]]
+path = ".canon/tmp/pr/reply/reply-*.md"
+pattern = '^## Review response[ \t]*$'
+why = "The heading the post splits on. A finding answered under any other heading stays in the comment."
+
+[[content]]
+path = ".canon/tmp/pr/reply/reply-*.md"
+pattern = 'To the code review:'
+why = "The summary says which review it answers, since a code review and a UI review can both be open."
+
+[[content]]
+path = ".canon/tmp/pr/reply/reply-*.md"
+pattern = '^- \*\*should-fix\*\*, `[^`]*tasks\.ts` line 6: '
+why = "The file and original line are what the post matches a thread on, so a line naming neither, or the line the fix moved it to, leaves the answer in the comment."

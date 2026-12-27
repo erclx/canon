@@ -1,6 +1,6 @@
 ---
 title: Post-review findings
-description: How review-address posts something worth reporting after Step 7 closed the review, being the heading, the voice the body takes, the footer, and the one call that scans and posts it
+description: How review-address posts something worth reporting after Step 7 closed the review, being the heading, the voice the body takes, and the one call that scans and posts it
 ---
 
 # Post a finding after the review closed
@@ -13,7 +13,6 @@ Write the body the way Step 6 writes a reply.
 
 - Load `write-human` for voice and word choice, and follow `${CLAUDE_SKILL_DIR}/../markdown-craft/references/markdown.md` for punctuation
 - Open with `## Post-review findings` rather than `## Review response`, since nothing on the thread is being answered
-- Close the body with `🤖 Addressed by Claude Code` on its own line, matching the reply's footer
 
 Give each finding one line under 200 characters in the response's shape, naming its severity, its file and line, and what holds now or what was filed.
 

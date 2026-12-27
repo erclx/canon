@@ -28,8 +28,3 @@ why = "The pass reviewed something rather than stopping, under either heading. W
 path = ".canon/tmp/pr/review/body-*.md"
 pattern = '<!-- review-pr: commit=[0-9a-f]{7,40} read-at=[0-9]{4}-[0-9]{2}-[0-9]{2}T'
 why = "The marker the next reader parses. Its shape is fixed by `canon pr review-state`, so a body missing it reads as a pre-marker pass and drops the next reader back onto the stamps this arm exists to stop trusting."
-
-[[content]]
-path = ".canon/tmp/pr/review/body-*.md"
-pattern = 'Reviewed by Claude Code'
-why = "The footer every pass owes, which the marker sits below rather than replaces."

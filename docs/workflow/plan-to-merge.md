@@ -48,11 +48,11 @@ When the checks pass, `canon:git-ship --draft` opens the pull request as a draft
 
 The orchestrator dispatches a reviewer, a fresh session that loads `canon:role-reviewer` and runs `canon:review-pr` on the pull request. It never saw the build, so it reads only the diff and the plan. A UI box a person does not need to judge goes to `canon:review-ui`.
 
-A pass posts a `## Review` comment while any finding is open. The reviewer then tells the worker to run `canon:review-address`.
+A pass posts a `## Review` comment while any finding is open, with each finding on a changed line as a thread there. The reviewer then tells the worker to run `canon:review-address`.
 
 ## Address it
 
-The worker fixes each finding, replies on the pull request, rebases if `main` moved, and pushes. It asks the reviewer to look again with the new head, and the loop repeats until a pass finds nothing. That pass posts `## Review closed`.
+The worker fixes each finding, replies in its thread, rebases if `main` moved, and pushes. It asks the reviewer to look again with the new head, and the loop repeats until a pass finds nothing. That pass posts `## Review closed`.
 
 Every round leaves its trace on the pull request itself, so a session picking up mid-loop reads the thread rather than asking anyone.
 

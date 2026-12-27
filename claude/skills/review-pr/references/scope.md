@@ -75,6 +75,8 @@ git merge-base --is-ancestor <prior-oid> <headRefOid>
 - On exit zero, `git diff` and `git log --oneline` over `<prior-oid>..<headRefOid>` are the whole read, since the first pass covered everything behind it
 - A non-zero exit means a rebase or force-push, so the delta is undefined rather than empty. Fall back to the full pass and say so in the body.
 
+Read the open threads on every later pass too, per `## Read the open threads` in `${CLAUDE_SKILL_DIR}/references/threads.md`, since they are the prior findings still owed.
+
 ## An unchanged head
 
 A commit is its own ancestor, so an unchanged head passes that test with an empty range. When `<prior-oid>` equals `<headRefOid>`, decide whether this pass has anything to add before reading anything else:
@@ -99,7 +101,7 @@ This is the earliest point every path crosses. A stop inside Step 4's filename d
 
 A non-empty result carries the comment id Step 4 needs for the third filename segment. A `## Review response` answers a finding already argued, and a `## Rebase` reports a stale branch resolved without one.
 
-- Read it for what the worker changed or accepted, and treat an accepted finding as closed rather than restating it
+- Read it and the replies in the open threads for what the worker changed or accepted, and treat an accepted finding as closed rather than restating it
 - Skip the diff and file reads below. This is the entire read on a repeated head, since the empty range cannot say whether a prior finding landed.
 
 ### A post-review findings reply

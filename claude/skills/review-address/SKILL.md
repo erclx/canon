@@ -19,7 +19,7 @@ The worker's half of the review channel. `review-pr` posts findings to the PR fr
 
 ## Step 1: pull the review findings and CI status
 
-Read the reviews, the thread's comments, and the inline review comments through the three reads in `${CLAUDE_SKILL_DIR}/references/rest-reads.md`. Collect each finding with its file, location, and body.
+Read the open threads and the newest review comment through `${CLAUDE_SKILL_DIR}/references/rest-reads.md`, since a finding sits in one or the other. Collect each with its file, original lines, and body.
 
 Also read the CI check status so the fixes cover failing checks, not only review comments:
 
@@ -94,10 +94,9 @@ Write a summary reply to `.canon/tmp/pr/reply/reply-<number>.md`, keyed on the P
 | Part     | Content                                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | Heading  | `## Review response`, distinct from human threads and subordinate to the review's own `## Review`                |
-| Summary  | One sentence, plus the rebase note below                                                                         |
+| Summary  | One sentence per review answered, opening on `To the code review:` or `To the UI review:`, plus the rebase note  |
 | Findings | One line per finding under 200 characters, naming its outcome and the commit that carries it, in the shape below |
 | Docs     | Any `.claude/` docs refreshed as a result of the fixes                                                           |
-| Close    | `🤖 Addressed by Claude Code` on its own line, so the reply reads as a machine pass rather than a human sign-off |
 
 After a step 5 rebase, the summary says so and names the files resolved by hand and those the regen rebuilt, since a review still owed reads the rebased branch as a full pass. A close carries only when the rebase left the branch diff equal per path.
 
@@ -106,7 +105,7 @@ After a step 5 rebase, the summary says so and names the files resolved by hand 
 - **<severity>**, `<file>` line <n>: declined. <The fact that settled it.>
 ```
 
-The commit carries the fix and its test, so the line names neither.
+The commit carries the fix and its test, so the line names neither. The post sends each line to the thread on that file and original line and keeps the rest. Never resolve a thread, which is the reviewer's word that the fix holds.
 
 A run the guard sent straight to step 5 has no findings to map, so it takes the `## Rebase` body in `${CLAUDE_SKILL_DIR}/references/rebase-only.md` instead. A run with findings skips that file.
 
@@ -126,7 +125,7 @@ canon pr post <number> --body-file .canon/tmp/pr/reply/reply-<number>.md --json 
 
 - On `scan-failed` nothing was sent, so fix each hit the record names and run it again
 - On a `density` entry, shorten the line it names and replace the comment as Step 7 does, since density never blocks the post
-- On `post-failed` with `mayHaveLanded`, read the thread before a second run, since the reply may be there
+- On `post-failed` with `mayHaveLanded` and no `threads`, read the pull request before a second run. With `threads`, run it again.
 - On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `issues/<number>/comments`, writing its answer to `reply-<number>.json`
 
 ### Hand back for re-review
@@ -153,7 +152,7 @@ printf '\n✅ All review findings addressed, CI green.\n' >> .canon/tmp/pr/reply
 
 ### Edit the posted comment
 
-Edit the exact comment Step 6 posted rather than posting a second one. The verb scans the appended line with the rest. A shell variable carries a runtime value the isolation rule cannot verify, so print the record and write its `id` as a literal:
+Edit the exact comment Step 6 posted from the same whole file, which updates its replies too. A shell variable carries a runtime value the isolation rule cannot verify, so print the record and write its `id` as a literal:
 
 ```bash
 cat .canon/tmp/pr/reply/reply-<number>.json

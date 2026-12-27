@@ -35,6 +35,15 @@ describe('readWaivers', () => {
     ])
   })
 
+  it('reads a waiver under a callout with a line to spare', () => {
+    const body =
+      '## Review closed\n\n\n> [!TIP]\n> **All 2 findings fixed**\n\n\n- **Waived capture:** `src/a.tsx`: focus order only\n'
+
+    expect(readWaivers([{ body }])).toEqual([
+      { path: 'src/a.tsx', reason: 'focus order only' },
+    ])
+  })
+
   it('never counts a waiver line inside a fenced code block', () => {
     const body = [
       'The form is:',

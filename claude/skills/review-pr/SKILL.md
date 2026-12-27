@@ -149,19 +149,19 @@ Use severity: `critical` (blocks merge), `should-fix` (fix before merge), `minor
 
 ### A later pass
 
-A later pass applies the same axes to the delta, and adds one check the first cannot make: did each prior finding land, and did the fix regress anything it touched. Its own findings count the same, so a pass raising one is not a close-out at any severity.
+A later pass applies the same axes to the delta, and adds one check the first cannot make: did each prior finding land, and did the fix regress anything it touched. Settle each open thread per `${CLAUDE_SKILL_DIR}/references/threads.md`. Its own findings count the same, so a pass raising one is not a close-out at any severity.
 
 A prior finding can also be settled by argument, such as a reply naming the plan question that declined it or a constraint this session could not see. That withdraws the finding or moves its grade.
 
-- State the outcome under the finding it changes, naming the fact that produced it, whether it arrived on the thread or through the dispatch channel
+- State the outcome in the finding's thread, or in the body where it has none, naming the fact that produced it
 - Dropping it silently leaves a withdrawal indistinguishable from an oversight, and the reasoning leaves with the session that heard it
 - A withdrawal leaves the count, so a pass that withdrew every finding is a close-out. Write the withdrawal into the body rather than Step 4's short close-out line, which would credit a fix nobody made.
 
 ## Step 4: post to the PR
 
-Read `${CLAUDE_SKILL_DIR}/references/post.md` for the body file name, the body shape, the PR body block, the marker every body carries, and the one call that scans and posts, and `${CLAUDE_SKILL_DIR}/references/body-variants.md` for the Testing and reviewer blocks and the close-out bodies.
+Read `post.md`, `threads.md`, and `body-variants.md` under `${CLAUDE_SKILL_DIR}/references/`. They hold the body and the one call that posts it, the findings that become threads, and the callout with the added blocks and close-outs.
 
-That file sends a pass repeating a standing close-out on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites the comment in place.
+Every close goes on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites a repeated one in place and clears old callouts.
 
 - Treat a `density` entry on the post's record as a finding, regroup or split the item it names, and replace the posted review the way that file states
 - Read the record rather than the exit, since the post exits 0 on density alone

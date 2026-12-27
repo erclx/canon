@@ -5,8 +5,10 @@ import { LINE_SUFFIX } from '@/pr/paths'
 import { REVIEW_HEADINGS, type ReviewRow, UI_HEADINGS } from '@/pr/review-scope'
 import { isWaiverLine } from '@/pr/waiver'
 
-const OPEN = '## Review'
-const RESPONSE = '## Review response'
+/** The heading a review with something owed opens on. */
+export const OPEN = '## Review'
+/** The heading the reply to a review opens on. */
+export const RESPONSE = '## Review response'
 const CLOSED = '## Review closed'
 
 /** The headings whose posts gain links. Any other opening goes out as written. */
@@ -20,7 +22,7 @@ const LINKED_HEADINGS: ReadonlySet<string> = new Set([
 const COMMIT = /^[0-9a-f]{7,40}$/
 
 /** The line a response names right after a file, as `review-address` writes it. */
-const NAMED_LINES = /^ lines? (\d+)(?:-(\d+))?\b/
+export const NAMED_LINES = /^ lines? (\d+)(?:-(\d+))?\b/
 
 const ADDRESSED = /\bprior findings? addressed\b/g
 
@@ -73,7 +75,8 @@ export interface LinkedPost {
   readonly linked: number
 }
 
-function headingOf(body: string): string {
+/** The first line of a post, which every reader routes on. */
+export function headingOf(body: string): string {
   return (body.split('\n')[0] ?? '').trimEnd()
 }
 
@@ -160,8 +163,9 @@ export function namesIn(body: string): PostNames {
   }
 }
 
-interface ReviewedLines {
-  readonly url: string
+/** The lines a finding was read at, taken from its address. */
+export interface ReviewedLines {
+  readonly commit: string
   readonly path: string
   readonly first: number
   readonly last: number
@@ -186,55 +190,81 @@ function encodePath(path: string): string {
     .replaceAll(')', '%29')
 }
 
-/**
- * The lines the newest open review's findings link to. Each link is built again
- * from its commit, a changed path, and its lines, so no text from the review
- * reaches the post.
- */
-function reviewedLines(facts: PostFacts): ReviewedLines[] {
-  const { answeredBy, repoUrl, reviews } = facts
-  const review = reviews.findLast(
+/** The lines a review's finding links to, when its address is one this repository's review could write. */
+export function readFinding(
+  line: string,
+  repoUrl: string,
+): ReviewedLines | undefined {
+  const address = FINDING.exec(line)?.[1]
+  const blob = `${repoUrl}/blob/`
+  if (address === undefined || !address.startsWith(blob)) return undefined
+  const parts = REVIEWED_AT.exec(address.slice(blob.length))
+  if (parts === null) return undefined
+  const [, commit, spelled, start, end = start] = parts
+  return {
+    commit,
+    path: decodePath(spelled),
+    first: Number(start),
+    last: Number(end),
+  }
+}
+
+/** The open review a response answers, being the newest posted before `answeredBy`. */
+export function answeredReview(
+  reviews: readonly ReviewRow[],
+  answeredBy: string | undefined,
+): ReviewRow | undefined {
+  return reviews.findLast(
     ({ body, submittedAt }) =>
       headingOf(body ?? '') === OPEN &&
       (answeredBy === undefined ||
         typeof submittedAt !== 'string' ||
         submittedAt <= answeredBy),
   )
+}
+
+/**
+ * The lines the newest open review's findings link to. Only a commit, a changed
+ * path, and line numbers are kept, so no text from the review reaches the post.
+ */
+function reviewedLines(facts: PostFacts): ReviewedLines[] {
+  const { answeredBy, repoUrl, reviews } = facts
+  const review = answeredReview(reviews, answeredBy)
 
   const changed = new Set(facts.changed)
-  const blob = `${repoUrl}/blob/`
   return linesOutsideFences(review?.body ?? '').flatMap((line) => {
-    const address = FINDING.exec(line)?.[1]
-    if (address === undefined || !address.startsWith(blob)) return []
-    const parts = REVIEWED_AT.exec(address.slice(blob.length))
-    if (parts === null) return []
-    const [, commit, spelled, start, end = start] = parts
-    const path = decodePath(spelled)
-    if (!changed.has(path)) return []
-    const first = Number(start)
-    const last = Number(end)
-    const lines = last === first ? `L${first}` : `L${first}-L${last}`
-    const url = `${blob}${commit}/${encodePath(path)}#${lines}`
-    return [{ url, path, first, last }]
+    const lines = readFinding(line, repoUrl)
+    return lines !== undefined && changed.has(lines.path) ? [lines] : []
   })
 }
 
 /**
- * The reviewed address a response's file and line name. A response may give a
- * span's first line alone, so that line decides, and two files answering to one
- * name leave it unlinked rather than guessed.
+ * Whether a response's file and line name these lines. A response may shorten
+ * the path and give a span's first line alone, so those two decide.
  */
+export function isNamedBy(
+  name: { readonly file: string; readonly first: number },
+  { path, first }: { readonly path: string; readonly first: number },
+): boolean {
+  return (
+    first === name.first &&
+    (path === name.file || path.endsWith(`/${name.file}`))
+  )
+}
+
+/** The reviewed address a response's file and line name, or none when two files answer to the name. */
 function findReviewed(
   name: Extract<Named, { kind: 'finding' }>,
   reviewed: readonly ReviewedLines[],
+  repoUrl: string,
 ): string | undefined {
-  const matches = reviewed.filter(
-    ({ path, first }) =>
-      first === name.first &&
-      (path === name.file || path.endsWith(`/${name.file}`)),
-  )
+  const matches = reviewed.filter((lines) => isNamedBy(name, lines))
   if (new Set(matches.map(({ path }) => path)).size !== 1) return undefined
-  return (matches.find(({ last }) => last === name.last) ?? matches[0])?.url
+  const found = matches.find(({ last }) => last === name.last) ?? matches[0]
+  if (found === undefined) return undefined
+  const { commit, path, first, last } = found
+  const lines = last === first ? `L${first}` : `L${first}-L${last}`
+  return `${repoUrl}/blob/${commit}/${encodePath(path)}#${lines}`
 }
 
 /**
@@ -260,7 +290,7 @@ export function linkPost(body: string, facts: PostFacts): LinkedPost {
         return sha === undefined ? undefined : `${repoUrl}/commit/${sha}`
       }
       case 'finding':
-        return findReviewed(name, reviewed)
+        return findReviewed(name, reviewed, repoUrl)
       case 'file':
         return changed.has(name.path)
           ? `${repoUrl}/pull/${number}/files#${diffAnchor(name.path)}`

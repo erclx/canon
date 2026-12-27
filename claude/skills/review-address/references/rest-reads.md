@@ -1,23 +1,38 @@
 ---
 title: REST reads
-description: The reads review-address runs over REST, being the findings on the pull request, plus the pull request lookup and the check runs it falls back to when the installed canon predates pr head or pr checks
+description: The reads review-address runs, being the open threads and the review comments on the pull request, plus the pull request lookup and the check runs it falls back to when the installed canon predates pr head or pr checks
 ---
 
 # REST reads
 
 The guard and Step 1 of `review-address`. The session reads this file on reaching Step 1, and from the guard when `canon pr head --json` hands back no `number`.
 
-Every read runs on REST rather than the `gh pr` subcommands, which run on GraphQL.
+Every read runs on REST rather than the `gh pr` subcommands, which run on GraphQL. The one exception is a thread's open or resolved state, which REST does not carry.
 
 ## The findings
 
-Read the reviews, the thread's comments, and the inline review comments:
+Read the open threads first, then the reviews and comments beside them:
+
+```bash
+canon pr thread <number> --threads --json | jq '{threads: [.threads[] | select(.state == "open")], reviews, comments}'
+```
+
+- Each open thread is a finding still owed, its text in `body` and any later word from the reviewer in `replies`
+- The newest `## Review` or `## UI review` body holds every finding with no thread, so read both
+- Answer a thread by its `path` and its original lines, `originalStartLine` where it is set and `originalLine` otherwise, since `line` goes null once a push changes it
+- A thread whose `severity` is null was opened by a person or a bot. Address it the same way.
+
+### When the threads cannot be read
+
+On `unknown option '--threads'`, or a refusal reading `rate-limited` or `gh-failed`, read the same three listings over REST, whose quota is its own:
 
 ```bash
 gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | {id, user: .user.login, state, commit_id, submitted_at, body} | @json'
 gh api --paginate 'repos/{owner}/{repo}/issues/<number>/comments?per_page=100' --jq '.[] | {id, user: .user.login, created_at, body} | @json'
-gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/comments?per_page=100' --jq '.[] | {id, user: .user.login, path, line, body} | @json'
+gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/comments?per_page=100' --jq '.[] | {id, user: .user.login, path, line: (.original_start_line // .original_line // .line), in_reply_to_id, body} | @json'
 ```
+
+No row says whether its thread is resolved, so take one as owed unless a later review or a reply under it settled it.
 
 Each read prints one JSON line per row, oldest first across every page. A multi-line body stays inside its own row, and the newest review is the last line of the first read rather than the last row of its first page. `--paginate` runs the filter once per page, so never reduce inside it with `last` or `max`.
 

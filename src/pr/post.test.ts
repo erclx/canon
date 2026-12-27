@@ -3,12 +3,14 @@ import {
   post,
   type PostApi,
   type PostedComment,
+  type PostedInline,
   type PostPull,
   type PostRead,
   type PostTarget,
   type WriteOutcome,
 } from '@/pr/post'
 import type { PostFacts } from '@/pr/post-links'
+import { type DiffFile, markReply, type ReviewThread } from '@/pr/threads'
 
 const HEAD = 'a'.repeat(40)
 const OLD = 'b'.repeat(40)
@@ -26,7 +28,11 @@ interface Answers {
   readonly changed?: PostRead<PostFacts['changed']>
   readonly reviews?: PostRead<PostFacts['reviews']>
   readonly comments?: PostRead<PostFacts['comments']>
-  readonly write?: WriteOutcome
+  readonly diff?: PostRead<readonly DiffFile[]>
+  readonly threads?: PostRead<readonly ReviewThread[]>
+  readonly inline?: PostRead<PostedInline>
+  /** One answer for every write, or one per write in order. */
+  readonly write?: WriteOutcome | readonly WriteOutcome[]
 }
 
 /** Keeps what was sent, so a test reads the thread rather than a call count. */
@@ -37,7 +43,10 @@ function fakeApi(answers: Answers = {}) {
     readPull: async () => {
       reads.push('pull')
       return (
-        answers.pull ?? { kind: 'read', value: { head: HEAD, repoUrl: REPO } }
+        answers.pull ?? {
+          kind: 'read',
+          value: { head: HEAD, base: 'main', repoUrl: REPO },
+        }
       )
     },
     readComment: async () => {
@@ -60,9 +69,22 @@ function fakeApi(answers: Answers = {}) {
       reads.push('comments')
       return answers.comments ?? { kind: 'read', value: [] }
     },
+    readDiff: async (base, commit) => {
+      reads.push(`diff ${base} ${commit}`)
+      return answers.diff ?? { kind: 'read', value: [] }
+    },
+    readThreads: async () => {
+      reads.push('threads')
+      return answers.threads ?? { kind: 'read', value: [] }
+    },
+    readInline: async () => {
+      reads.push('inline')
+      return answers.inline ?? { kind: 'read', value: { pull: 7, root: 30 } }
+    },
     write: async (target, body) => {
       sent.push({ target, body })
-      return answers.write ?? SENT
+      const answer = [answers.write ?? SENT].flat()
+      return answer[sent.length - 1] ?? answer[answer.length - 1] ?? SENT
     },
   }
   return { api, reads, sent }
@@ -274,7 +296,7 @@ describe('post', () => {
       expect(sent.map(({ body }) => body)).toEqual([
         `## Review response\n\n- [\`a.ts\` line 4](${line('2'.repeat(40))}): fixed in ${COMMIT_LINK}.\n`,
       ])
-      expect(reads).toEqual(['pull', 'commit', 'changed', 'reviews'])
+      expect(reads).toEqual(['pull', 'threads', 'commit', 'changed', 'reviews'])
     })
 
     it('should link an edited response to the review it answered', async () => {
@@ -357,8 +379,484 @@ describe('post', () => {
 
       const record = await run(api, { kind: 'comment' }, body)
 
-      expect(record).toMatchObject({ reason: 'posted', linked: 0 })
+      expect(record).toMatchObject({
+        reason: 'posted',
+        linked: 0,
+        linkFailure: expect.any(String),
+      })
       expect(sent.map((write) => write.body)).toEqual([body])
+    })
+  })
+
+  describe('threads', () => {
+    const DIFF: Answers['diff'] = {
+      kind: 'read',
+      value: [{ path: 'src/a.ts', patch: '@@ -1,3 +1,6 @@\n a' }],
+    }
+    const at = (line: number, commit = HEAD): string =>
+      `[line ${line}](${REPO}/blob/${commit}/src/a.ts#L${line})`
+    const REVIEW = [
+      '## Review',
+      '',
+      '0 critical, 1 should-fix, 1 minor.',
+      '',
+      '**`src/a.ts`**',
+      '',
+      `- **should-fix** (${at(4)}): it breaks since \`bbbbbbb\`.`,
+      `- **minor** (${at(90)}): far off.`,
+      '',
+    ].join('\n')
+    const COMMIT_LINK = `[\`bbbbbbb\`](${REPO}/commit/${OLD})`
+    const MOVED = { severity: 'should-fix', file: 'src/a.ts', line: 4 }
+    const STAYS = { severity: 'minor', file: 'src/a.ts', line: 90 }
+    const refused = (detail: string): WriteOutcome => ({
+      kind: 'refused',
+      status: 422,
+      detail,
+    })
+
+    describe('a review', () => {
+      it('should open its threads in the one call that posts the comment', async () => {
+        const { api, reads, sent } = fakeApi({ diff: DIFF })
+
+        const record = await run(api, { kind: 'review', commit: HEAD }, REVIEW)
+
+        expect(sent).toEqual([
+          {
+            target: {
+              kind: 'review',
+              commit: HEAD,
+              threads: [
+                {
+                  path: 'src/a.ts',
+                  first: 4,
+                  last: 4,
+                  body: `**should-fix**: it breaks since ${COMMIT_LINK}.`,
+                },
+              ],
+            },
+            body: REVIEW.split('\n')
+              .filter((line) => !line.includes('it breaks'))
+              .join('\n'),
+          },
+        ])
+        expect(reads).toContain(`diff main ${HEAD}`)
+        expect(record).toMatchObject({
+          reason: 'posted',
+          linked: 1,
+          threads: { opened: [MOVED], replied: [], edited: [], kept: [STAYS] },
+        })
+      })
+
+      it('should read the diff at the pinned commit and pin the threads to it', async () => {
+        const { api, reads, sent } = fakeApi({ diff: DIFF })
+
+        await run(
+          api,
+          { kind: 'review', commit: OLD },
+          REVIEW.replaceAll(HEAD, OLD),
+        )
+
+        expect(reads).toContain(`diff main ${OLD}`)
+        expect(sent[0].target).toMatchObject({
+          commit: OLD,
+          threads: [expect.objectContaining({ first: 4 })],
+        })
+      })
+
+      it('should send the whole text once more when GitHub refuses a line at the head', async () => {
+        const { api, sent } = fakeApi({
+          diff: DIFF,
+          write: [refused('line must be part of the diff'), SENT],
+        })
+
+        const record = await run(api, { kind: 'review', commit: HEAD }, REVIEW)
+
+        expect(sent).toHaveLength(2)
+        expect(sent[1]).toEqual({
+          target: { kind: 'review', commit: HEAD },
+          body: REVIEW.replace('`bbbbbbb`', COMMIT_LINK),
+        })
+        expect(record).toMatchObject({
+          reason: 'posted',
+          linked: 1,
+          threads: { opened: [], kept: [MOVED, STAYS] },
+          threadFailure: 'line must be part of the diff',
+        })
+      })
+
+      it.each<[string, string, WriteOutcome, object]>([
+        [
+          'a refusal on an older pin',
+          OLD,
+          refused('gone'),
+          { reason: 'pin-refused' },
+        ],
+        [
+          'no answer',
+          HEAD,
+          { kind: 'unconfirmed', detail: 'timed out' },
+          { reason: 'post-failed', mayHaveLanded: true },
+        ],
+        [
+          'another refusal',
+          HEAD,
+          { kind: 'refused', status: 403, detail: 'Forbidden' },
+          { reason: 'post-failed', mayHaveLanded: false },
+        ],
+      ])('should send once on %s', async (_name, commit, write, expected) => {
+        const { api, sent } = fakeApi({ diff: DIFF, write })
+
+        const record = await run(
+          api,
+          { kind: 'review', commit },
+          REVIEW.replaceAll(HEAD, commit),
+        )
+
+        expect(sent).toHaveLength(1)
+        expect(record).toMatchObject(expected)
+      })
+
+      it('should post whole and say why when the diff cannot be read', async () => {
+        const { api, sent } = fakeApi({
+          diff: { kind: 'failed', detail: 'HTTP 502' },
+        })
+
+        const record = await run(api, { kind: 'review', commit: HEAD }, REVIEW)
+
+        expect(sent[0].target).toEqual({ kind: 'review', commit: HEAD })
+        expect(sent[0].body).toContain('it breaks')
+        expect(record).toMatchObject({
+          threads: { opened: [], kept: [MOVED, STAYS] },
+          threadFailure: 'HTTP 502',
+        })
+      })
+    })
+
+    const thread = (over: Partial<ReviewThread> = {}): ReviewThread => ({
+      id: 30,
+      review: 11,
+      path: 'src/a.ts',
+      first: 4,
+      last: 4,
+      body: '**should-fix**: it breaks.',
+      createdAt: '2026-12-27T10:00:00Z',
+      replies: [],
+      ...over,
+    })
+    const threads = (...value: ReviewThread[]): Answers['threads'] => ({
+      kind: 'read',
+      value,
+    })
+
+    it('should edit the threads of a review and leave them out of its comment', async () => {
+      const { api, sent } = fakeApi({
+        threads: threads(thread(), thread({ id: 31, review: 12 })),
+      })
+
+      const record = await run(api, { kind: 'edit-review', id: 11 }, REVIEW)
+
+      expect(sent.map(({ target }) => target)).toEqual([
+        { kind: 'edit-thread', id: 30 },
+        { kind: 'edit-review', id: 11 },
+      ])
+      expect(sent[1].body).not.toContain('it breaks')
+      expect(record).toMatchObject({
+        reason: 'edited',
+        threads: { opened: [], edited: [MOVED], kept: [STAYS] },
+      })
+    })
+
+    it('should touch no thread when an edited review lists none of its findings', async () => {
+      const { api, sent } = fakeApi({ threads: threads(thread()) })
+
+      await run(api, { kind: 'edit-review', id: 11 }, CLEAN)
+
+      expect(sent.map(({ target }) => target.kind)).toEqual(['edit-review'])
+    })
+
+    describe('a response', () => {
+      const RESPONSE = [
+        '## Review response',
+        '',
+        'To the code review: both fixed.',
+        '',
+        '- **should-fix**, `a.ts` line 4: fixed in `bbbbbbb`.',
+        '- **minor**, `b.ts` line 9: declined. It is asked for.',
+        '',
+      ].join('\n')
+      const REPLY = `Fixed in ${COMMIT_LINK}.`
+      const both = [
+        thread(),
+        thread({
+          id: 31,
+          path: 'src/b.ts',
+          first: 9,
+          body: '**minor**: no.',
+        }),
+      ]
+
+      it('should send each reply first and the comment last', async () => {
+        const { api, sent } = fakeApi({ threads: threads(...both) })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent).toEqual([
+          { target: { kind: 'reply', to: 30 }, body: markReply(REPLY) },
+          {
+            target: { kind: 'reply', to: 31 },
+            body: markReply('Declined. It is asked for.'),
+          },
+          {
+            target: { kind: 'comment' },
+            body: '## Review response\n\nTo the code review: both fixed.\n',
+          },
+        ])
+        expect(record).toMatchObject({
+          reason: 'posted',
+          threads: {
+            replied: [
+              { severity: 'should-fix', file: 'a.ts', line: 4 },
+              { severity: 'minor', file: 'b.ts', line: 9 },
+            ],
+            kept: [],
+          },
+        })
+      })
+
+      it('should keep an answer whose reply GitHub refuses and send the comment', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(...both),
+          write: [refused('gone'), SENT, SENT],
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent.map(({ target }) => target)).toEqual([
+          { kind: 'reply', to: 30 },
+          { kind: 'reply', to: 31 },
+          { kind: 'comment' },
+        ])
+        expect(sent[2].body).toBe(
+          `## Review response\n\nTo the code review: both fixed.\n\n- **should-fix**, \`a.ts\` line 4: fixed in ${COMMIT_LINK}.\n`,
+        )
+        expect(record).toMatchObject({
+          reason: 'posted',
+          threads: { replied: [{ file: 'b.ts' }], kept: [{ file: 'a.ts' }] },
+          threadFailure: 'gone',
+        })
+      })
+
+      it.each<[string, WriteOutcome, object]>([
+        [
+          'say what landed when the comment is refused',
+          { kind: 'refused', status: 403, detail: 'Forbidden' },
+          {
+            mayHaveLanded: false,
+            halted: { replied: [{ file: 'a.ts' }, { file: 'b.ts' }] },
+          },
+        ],
+        [
+          'not call for a rerun when the comment got no answer',
+          { kind: 'unconfirmed', detail: 'timed out' },
+          { mayHaveLanded: true, halted: undefined },
+        ],
+      ])('should %s', async (_name, write, expected) => {
+        const { api } = fakeApi({
+          threads: threads(...both),
+          write: [SENT, SENT, write],
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect({ halted: undefined, ...record }).toMatchObject({
+          reason: 'post-failed',
+          ...expected,
+        })
+      })
+
+      it('should keep an answer to a finding the newest review kept in its comment', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(thread()),
+          reviews: {
+            kind: 'read',
+            value: [{ body: REVIEW, submittedAt: '2026-12-27T12:00:00Z' }],
+          },
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent.map(({ target }) => target.kind)).toEqual(['comment'])
+        expect(record).toMatchObject({ threads: { replied: [] } })
+      })
+
+      it('should send nothing when a thread matches and the reviews cannot be read', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(thread()),
+          reviews: { kind: 'failed', detail: 'HTTP 502' },
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(record).toMatchObject({
+          reason: 'post-failed',
+          mayHaveLanded: false,
+        })
+        expect(sent).toEqual([])
+      })
+
+      it('should stop at a reply that gets no answer and say what landed', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(...both),
+          write: [SENT, { kind: 'unconfirmed', detail: 'timed out' }],
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent).toHaveLength(2)
+        expect(record).toMatchObject({
+          reason: 'post-failed',
+          mayHaveLanded: true,
+          halted: { replied: [{ file: 'a.ts' }] },
+        })
+      })
+
+      it.each([
+        ['as sent', markReply(REPLY)],
+        ['with no link', markReply('Fixed in `bbbbbbb`.')],
+      ])(
+        'should skip a thread already holding the reply %s',
+        async (_name, body) => {
+          const held = {
+            id: 40,
+            body,
+            createdAt: '2026-12-27T10:30:00Z',
+            isResponse: true,
+          }
+          const { api, sent } = fakeApi({
+            threads: threads(thread({ replies: [held] }), both[1]),
+          })
+
+          const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+          expect(sent.map(({ target }) => target)).toEqual([
+            { kind: 'reply', to: 31 },
+            { kind: 'comment' },
+          ])
+          expect(record).toMatchObject({
+            threads: { replied: [{ file: 'a.ts' }, { file: 'b.ts' }] },
+          })
+        },
+      )
+
+      it('should reply again once the reviewer has answered', async () => {
+        const reply = (id: number, body: string, isResponse: boolean) => ({
+          id,
+          body,
+          createdAt: '2026-12-27T10:30:00Z',
+          isResponse,
+        })
+        const { api, sent } = fakeApi({
+          threads: threads(
+            thread({
+              replies: [
+                reply(40, markReply(REPLY), true),
+                reply(41, 'It still breaks.', false),
+              ],
+            }),
+          ),
+        })
+
+        await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent[0].target).toEqual({ kind: 'reply', to: 30 })
+      })
+
+      it('should update its earlier reply on an edit and post no second one', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(
+            thread({
+              replies: [
+                {
+                  id: 40,
+                  body: markReply('Fixed.'),
+                  createdAt: '2026-12-27T10:30:00Z',
+                  isResponse: true,
+                },
+              ],
+            }),
+          ),
+          comment: {
+            kind: 'read',
+            value: { thread: 7, createdAt: '2026-12-27T10:30:01Z' },
+          },
+        })
+
+        const record = await run(
+          api,
+          { kind: 'edit-comment', id: 11 },
+          RESPONSE,
+        )
+
+        expect(sent.map(({ target }) => target)).toEqual([
+          { kind: 'edit-thread', id: 40 },
+          { kind: 'edit-comment', id: 11 },
+        ])
+        expect(sent[0].body).toBe(markReply(REPLY))
+        expect(record).toMatchObject({
+          threads: { edited: [{ file: 'a.ts' }], kept: [{ file: 'b.ts' }] },
+        })
+      })
+
+      it('should send nothing when the threads cannot be read', async () => {
+        const { api, sent } = fakeApi({
+          threads: { kind: 'failed', detail: 'HTTP 502' },
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(record).toMatchObject({
+          reason: 'post-failed',
+          mayHaveLanded: false,
+          detail: expect.stringContaining('HTTP 502'),
+        })
+        expect(sent).toEqual([])
+      })
+    })
+
+    describe('one reply', () => {
+      it('should go to the comment that opened the thread, as written', async () => {
+        const { api, sent } = fakeApi()
+
+        const record = await run(
+          api,
+          { kind: 'reply', to: 44 },
+          'It still breaks.\n',
+        )
+
+        expect(sent).toEqual([
+          { target: { kind: 'reply', to: 30 }, body: 'It still breaks.\n' },
+        ])
+        expect(record.reason).toBe('posted')
+      })
+
+      it.each<[string, PostRead<PostedInline>]>([
+        [
+          'another pull request',
+          { kind: 'read', value: { pull: 8, root: 30 } },
+        ],
+        ['no thread', { kind: 'absent' }],
+      ])(
+        'should refuse a comment on %s as bad-input',
+        async (_name, inline) => {
+          const { api, sent } = fakeApi({ inline })
+
+          const record = await run(api, { kind: 'reply', to: 44 }, 'No.\n')
+
+          expect(record.reason).toBe('bad-input')
+          expect(sent).toEqual([])
+        },
+      )
     })
   })
 

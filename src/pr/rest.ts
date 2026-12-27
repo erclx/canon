@@ -4,6 +4,7 @@
  * rest of `src/pr/` was written against.
  */
 import type { ReviewRow } from '@/pr/review-scope'
+import { type DiffFile, isMarkedReply, type ReviewThread } from '@/pr/threads'
 
 /** One row of `repos/{owner}/{repo}/pulls/<n>` or of the pulls listing. */
 export interface RestPull {
@@ -47,6 +48,47 @@ export interface RestComment {
 /** One row of `repos/{owner}/{repo}/pulls/<n>/commits`, which GitHub cuts at 250. */
 export interface RestCommit {
   readonly commit?: { readonly message?: string } | null
+}
+
+/** One row of `repos/{owner}/{repo}/pulls/<n>/comments`, where threads are listed flat. */
+export interface RestInline {
+  readonly id: number
+  readonly pull_request_review_id: number | null
+  /** The comment that opened the thread, null on that comment itself. */
+  readonly in_reply_to_id: number | null
+  readonly path: string
+  /** Null once a push changed the line, while the original fields never move. */
+  readonly line: number | null
+  readonly start_line: number | null
+  readonly original_line: number | null
+  readonly original_start_line: number | null
+  readonly body: string | null
+  readonly html_url: string | null
+  readonly created_at: string | null
+  readonly user: { readonly login?: string } | null
+}
+
+/** The fields of `RestInline`, for a listing cut to them. */
+export const INLINE_FIELDS = [
+  'id',
+  'pull_request_review_id',
+  'in_reply_to_id',
+  'path',
+  'line',
+  'start_line',
+  'original_line',
+  'original_start_line',
+  'body',
+  'html_url',
+  'created_at',
+  'user',
+] as const satisfies readonly (keyof RestInline)[]
+
+/** One file of `repos/{owner}/{repo}/compare/<base>...<commit>`. */
+export interface RestCompareFile {
+  readonly filename: string
+  /** Absent on a binary file and on a diff too large to list. */
+  readonly patch?: string | null
 }
 
 /** The head branch, reported head, and base of the pull request a caller named. */
@@ -128,4 +170,52 @@ export function commentRowOf(comment: RestComment): {
     ...(comment.html_url !== undefined && { url: comment.html_url }),
     body: comment.body ?? '',
   }
+}
+
+/** A thread as its rows list it, the replies in the listing's order, oldest first. */
+export interface InlineThread {
+  readonly root: RestInline
+  readonly replies: readonly RestInline[]
+}
+
+/** Groups the flat listing by the comment that opened each thread. */
+export function inlineThreadsOf(rows: readonly RestInline[]): InlineThread[] {
+  const replies = new Map<number, RestInline[]>()
+  for (const row of rows) {
+    if (row.in_reply_to_id === null) continue
+    const group = replies.get(row.in_reply_to_id) ?? []
+    replies.set(row.in_reply_to_id, [...group, row])
+  }
+  return rows
+    .filter((row) => row.in_reply_to_id === null)
+    .map((root) => ({ root, replies: replies.get(root.id) ?? [] }))
+}
+
+/** A thread `login` opened on a line, or nothing for another's thread or one on a whole file. */
+export function reviewThreadOf(
+  { root, replies }: InlineThread,
+  login: string,
+): ReviewThread | undefined {
+  const last = root.original_line
+  if (root.user?.login !== login || last === null) return undefined
+  return {
+    id: root.id,
+    review: root.pull_request_review_id ?? 0,
+    path: root.path,
+    first: root.original_start_line ?? last,
+    last,
+    body: root.body ?? '',
+    createdAt: root.created_at ?? '',
+    replies: replies.map((reply) => ({
+      id: reply.id,
+      body: reply.body ?? '',
+      createdAt: reply.created_at ?? '',
+      isResponse:
+        reply.user?.login === login && isMarkedReply(reply.body ?? ''),
+    })),
+  }
+}
+
+export function diffFileOf({ filename, patch }: RestCompareFile): DiffFile {
+  return { path: filename, ...(typeof patch === 'string' && { patch }) }
 }

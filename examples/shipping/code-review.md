@@ -1,5 +1,8 @@
 ## Review
 
+> [!WARNING]
+> **2 findings to fix**
+
 0 critical, 1 should-fix, 1 minor. Reviewed against project docs and the board.
 
 **`src/alerts/queue.ts`**
@@ -22,17 +25,16 @@
 
 </details>
 
-🤖 Reviewed by Claude Code
-
 <!-- review-pr: commit=9d47e2a1c6f03b85e7a4d2c91f60b38e5a7c4d10 read-at=2026-03-14T10:22:05Z -->
 
 ## Review closed
 
-✅ 1 prior finding addressed at `4c81d0e`. Re-reviewed the 1 commit since the prior pass.
+> [!TIP]
+> **All 2 findings settled**
+
+1 prior finding addressed at `4c81d0e`. Re-reviewed the 1 commit since the prior pass.
 
 - **should-fix**, `src/alerts/queue.ts`: `send()` drops a push whose advisory was lifted after enqueue, and a test covers the case
 - **minor**, `src/stations/save-button.tsx`: withdrawn, the browser resolves a second `requestPermission()` call to the pending prompt, so no second prompt opens
-
-🤖 Reviewed by Claude Code
 
 <!-- review-pr: commit=4c81d0e7b2a95f3e6d18c4a0b7e29f5d31c86a47 read-at=2026-03-14T13:48:51Z -->
