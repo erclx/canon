@@ -112,6 +112,10 @@ On an overruled round, move the `picked` tone so the page shows the decision. Cl
 
 Then mute each answered round that has a later round below it on its page, renaming its winner to end on `-picked` first, as `## Tones` in `sections.md` states. The hold kept it bright past the draw that would have muted it.
 
+### When the picks answer an intake
+
+A batch review whose picks leave no item unread in an intake folder closes that folder too. Put the grouping and the reach questions in the same call as the outcomes, per `${CLAUDE_SKILL_DIR}/../plan-intake-answer/references/ship-together.md`, and land both in the folder's overview, so the intake walk asks neither again.
+
 ## The close
 
 Send the judge the close once the operator ends the session and the run's own close is sent. An operator calling the design locked, or finishing the batch review, has not ended the session, since changes keep arriving after both. A run that ends on a block sends the judge the close too, so no judge waits on a session that has stopped.

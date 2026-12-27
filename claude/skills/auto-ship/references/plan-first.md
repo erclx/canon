@@ -12,7 +12,7 @@ Step 0 of `auto-ship`. The session reads this file when the launch carries `--pl
 The plan lands as a validated, linked file before any edit to a tracked file, so scope is never written after the build. No plan exists when the dispatcher runs its checks, so steps 3 to 6 run them here instead.
 
 1. Read the task. When it already carries a `Plan:` line, write nothing and continue with that plan, so a re-dispatch resumes.
-2. Otherwise invoke `canon:plan-change <task>` and ask it for a file. It validates the plan and links it, which moves the row to `## Up next`.
+2. Otherwise invoke `canon:plan-change <task>` and ask it for a file. It cites the intake's reach where that covers the plan, validates the plan, and links it, which moves the row to `## Up next`.
 3. Decide whether this session builds the plan, reading the tests under `## Whether this session builds` in their order.
 4. Run `canon tasks plan-branch <plan> --json`, then `canon sessions list --branch <branch> --json`, and read `claimed` against the stops below.
 5. Send the controller the plan path per `canon:role-worker`, naming the step 3 reading, each suggested question this run executes, and any it waits on.
@@ -39,6 +39,7 @@ A question marked as needing the operator's call waits on a slot only the operat
 
 - Run `canon tasks launchable <task> --wait --json` in the background and act on its wake, since the verb's default of 1800 seconds outlasts a foreground shell call
 - Branch on the record's `reason` rather than on the exit, which a shell function wrapping `canon` can flatten to zero
+- An `Approval reach` entry waits for the operator to approve the plan, so ask the controller for that and name the entry's reason. The session they answer in writes the `Approved:` line.
 - On `launchable`, read the operator's answer from the plan and continue to the worktree entry
 - On `timeout` or a refusal, stop on its line below
 

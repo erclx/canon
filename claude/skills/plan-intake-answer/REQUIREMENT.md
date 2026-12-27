@@ -15,6 +15,10 @@ The write fails where no prose rule catches it. A worker's file-editing tools re
 
 Small fixes each cost a plan, a branch, and a review. A session offers to bundle only those sharing a file, so the operator has to ask for the rest, often after plans are already out.
 
+### Asked again after every yes
+
+An operator who accepts every item is asked again for the grouping, for the plans, and for the builds, and the later answers change nothing.
+
 ### Read in chat
 
 An item is written for the file, dense in paths and counts. An operator who reads the chat more than the files asks by hand for each item in plain words, as its problem, its fix, and why a declined one was declined.
@@ -33,6 +37,7 @@ The last answer is the first point where every small fix is known and none is pl
 
 - Ask once which small items ship together, shared file or not, saying that a revert takes every item, and record the answer as a dated row in the overview
 - Leave out an item an earlier answer already grouped or kept apart
+- Ask in the same prompt how far the yes reaches, once per review, and record it as a dated line that is never stretched past what it says
 
 ### On a decided cluster
 
@@ -51,7 +56,7 @@ A retell restates the folder and decides nothing.
 - Fill a slot the operator did not answer, overwrite one already carrying an answer, or infer one from the conversation having happened, a retell included
 - Accept a decided cluster without the operator's answer, or read a decision from anywhere but the CLI's resolution of the folder's own drive log
 - Write anywhere but an item's answer slot, bar the two exceptions below
-- Ask what ships together while an item is still unread, or bundle without the operator's answer
+- Ask what ships together or how far the yes reaches while an item is still unread, or bundle or record a reach without the operator's answer
 - Close an issue when the operator says no to the offer, gives no answer, or when the only yes came from another issue
 
 ### Exceptions to writing only slots
@@ -59,7 +64,7 @@ A retell restates the folder and decides nothing.
 Each one waits on the operator's own words.
 
 - Closing a declined item's issue on GitHub, after a yes given for that issue in the turn its draft was shown
-- The overview row recording which items the operator agreed to ship together or keep apart
+- The overview lines recording which items the operator agreed to ship together or keep apart, and how far their yes reaches
 
 ## Out of scope
 

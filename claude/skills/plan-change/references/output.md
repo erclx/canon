@@ -46,6 +46,10 @@ Derive a 2-to-4-word kebab-case slug from the feature description. Write the pla
 
 The plan is a main-root write, from a linked worktree and from a background session at the main root alike, so it goes out as a heredoc routed the way `session-worktree` states. Copy the shape from the template in `${CLAUDE_SKILL_DIR}/references/plan.md` rather than from this file, so one edit to the standard moves every plan.
 
+### An intake that recorded a reach
+
+Before writing the file, read the newest `Reach:` line in the `00-overview.md` of the task's `Intake:` folder. Where one exists, write the citing `Approved:` line when every condition under `### Approval` in `${CLAUDE_SKILL_DIR}/references/plan.md` holds, whichever session plans. Otherwise write none and report that the plan waits for the operator.
+
 ### Checking the written plan
 
 Two commands check the file once it lands, and both write nothing.

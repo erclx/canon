@@ -381,6 +381,284 @@ describe('planAnswers', () => {
     })
   })
 
+  describe('a plan approved by the reach of an intake', () => {
+    const CITING =
+      'Approved: operator, 2026-12-26, by the reach in `.canon/intake/310-triage/00-overview.md`'
+    const BUILDS =
+      '- Reach: builds, covering 2 items, agreed by the operator on 2026-12-26'
+    const PLANS =
+      '- Reach: plans, covering 2 items, agreed by the operator on 2026-12-27'
+
+    async function writeCitingPlan(
+      weight: string,
+      questions: readonly QuestionFixture[] = [],
+      approved = CITING,
+    ): Promise<void> {
+      const body = planBody(questions, approved).replace(
+        '**Files to touch:**',
+        `## Weight\n\n- **Weight:** ${weight}\n\n**Files to touch:**`,
+      )
+      await writeFile(
+        join(ROOT, '.canon', 'plans', 'feature-gate.md'),
+        body,
+        'utf8',
+      )
+    }
+
+    async function writeReach(...lines: readonly string[]): Promise<void> {
+      const folder = join(ROOT, '.canon', 'intake', '310-triage')
+      mkdirSync(folder, { recursive: true })
+      await writeFile(
+        join(folder, '00-overview.md'),
+        ['# Triage', '', '## Ready', '', ...lines, ''].join('\n'),
+        'utf8',
+      )
+    }
+
+    async function writeItems(count: number): Promise<void> {
+      const items = Array.from(
+        { length: count },
+        (_, index) => `### ${index + 1}. A finding\n\n- **You:** ok\n`,
+      )
+      await writeFile(
+        join(ROOT, '.canon', 'intake', '310-triage', '01-cli.md'),
+        `# CLI\n\n${items.join('\n')}`,
+        'utf8',
+      )
+    }
+
+    async function writeTask(intake: string): Promise<void> {
+      await writeFile(
+        join(ROOT, '.canon', 'tasks', 'v01.0-gate.md'),
+        [
+          '# Gate',
+          '',
+          'Plan: [feature-gate](../plans/feature-gate.md)',
+          `Intake: [${intake}](../intake/${intake}/)`,
+          '',
+        ].join('\n'),
+        'utf8',
+      )
+    }
+
+    beforeEach(async () => {
+      await writeReach(BUILDS)
+      await writeItems(2)
+      await writeTask('310-triage')
+    })
+
+    it('should launch a light plan with no question for the operator', async () => {
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.open).toEqual([])
+      expect(outcome.launchable).toBe(true)
+      expect(outcome.approved).toContain('310-triage')
+    })
+
+    it('should launch a light plan whose operator call was answered', async () => {
+      await writeCitingPlan('light', [
+        { suggested: 'needs your call, either works.', answer: 'the first' },
+      ])
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+    })
+
+    it.each(['medium', 'heavy', '<light, medium, or heavy>'])(
+      'should hold a plan whose weight reads %s and drop its approval',
+      async (weight) => {
+        await writeCitingPlan(weight)
+
+        const outcome = await planAnswers(ROOT, 'gate')
+
+        assertOk(outcome)
+        expect(outcome.launchable).toBe(false)
+        expect(outcome.approved).toBeNull()
+        expect(outcome.open).toEqual([
+          {
+            label: 'Approval reach',
+            why: expect.stringContaining('light') as string,
+          },
+        ])
+      },
+    )
+
+    it('should hold a light plan with an open operator call rather than defer it', async () => {
+      await writeCitingPlan('light', [
+        { suggested: 'needs your call, either works.' },
+      ])
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.deferred).toEqual([])
+      expect(outcome.open.map(({ label }) => label)).toEqual([
+        '1. Question 1?',
+        'Approval reach',
+      ])
+    })
+
+    it('should launch a medium plan the operator approved in session', async () => {
+      await writeCitingPlan(
+        'medium',
+        [{ suggested: 'needs your call, either works.' }],
+        'Approved: operator, 2026-12-26, in planner-one-yes-reach',
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+      expect(outcome.deferred).toHaveLength(1)
+    })
+
+    it.each([
+      ['a later line narrows the reach', [BUILDS, PLANS]],
+      ['the later line is written first', [PLANS, BUILDS]],
+      [
+        'the last of two same-day lines narrows it',
+        [BUILDS, PLANS.replace('27', '26')],
+      ],
+      ['a reach line cannot be read', [BUILDS, '- Reach: plans only']],
+      ['no reach was recorded', ['- one item']],
+      ['a narrowing line is bold', [BUILDS, '- **Reach:** plans']],
+      ['a narrowing line takes a star', [BUILDS, PLANS.replace('-', '*')]],
+      ['a narrowing line has no bullet', [BUILDS, PLANS.slice(2)]],
+      ['a narrowing line spaces its colon', [BUILDS, '- Reach : plans']],
+      ['a narrowing line drops its colon', [BUILDS, PLANS.replace(':', '')]],
+    ])('should hold a light plan when %s', async (_, lines) => {
+      await writeReach(...lines)
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.open.map(({ label }) => label)).toEqual(['Approval reach'])
+    })
+
+    it('should launch when a later line widens the reach to builds', async () => {
+      await writeReach(PLANS.replace('27', '25'), BUILDS)
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+    })
+
+    it('should hold a plan whose task came from another intake', async () => {
+      await writeTask('311-triage')
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.open[0]?.why).toContain('310-triage')
+    })
+
+    it.each([
+      ['names no overview', 'by the reach the operator gave'],
+      [
+        'names an absent folder',
+        'by the reach in `.canon/intake/999-gone/00-overview.md`',
+      ],
+    ])('should hold a plan whose citation %s', async (_, citation) => {
+      await writeCitingPlan(
+        'light',
+        [],
+        `Approved: operator, 2026-12-26, ${citation}`,
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.approved).toBeNull()
+    })
+
+    it.each([
+      'by the 310-triage reach',
+      'by their yes to 310-triage',
+      'in intake 310-triage',
+      'in the reach they gave',
+      'in planner-gate, by the 310-triage reach',
+      'in `.canon/intake/310-triage/00-overview.md`',
+    ])('should hold a medium plan approved "%s"', async (wording) => {
+      await writeCitingPlan(
+        'medium',
+        [],
+        `Approved: operator, 2026-12-26, ${wording}`,
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.approved).toBeNull()
+    })
+
+    it.each([
+      'in Feature one yes reach plan',
+      'in planner-gate, "yes, build it"',
+    ])('should launch a medium plan approved "%s"', async (wording) => {
+      await writeCitingPlan(
+        'medium',
+        [],
+        `Approved: operator, 2026-12-26, ${wording}`,
+      )
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+    })
+
+    it('should hold a light plan once an item joins the folder after the yes', async () => {
+      await writeItems(3)
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(false)
+      expect(outcome.open[0]?.why).toContain('3')
+    })
+
+    it.each([BUILDS, PLANS])(
+      'should hold a plan with no approval when its intake records "%s"',
+      async (line) => {
+        await writeReach(line)
+        await writePlan('gate', [])
+
+        const outcome = await planAnswers(ROOT, 'gate')
+
+        assertOk(outcome)
+        expect(outcome.launchable).toBe(false)
+        expect(outcome.open.map(({ label }) => label)).toEqual([
+          'Approval reach',
+        ])
+      },
+    )
+
+    it('should launch a plan with no approval when its intake records no reach', async () => {
+      await writeReach('- Reach a target with the setup step (item 3)')
+      await writePlan('gate', [])
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
+    })
+  })
+
   describe('a plan stacked on a live sibling', () => {
     const FILES = ['a', 'b', 'c', 'd'].map((name) => `src/${name}.ts`)
 

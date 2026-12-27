@@ -65,6 +65,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
 7. Before promoting a candidate, test it against every running task under the conflict check in `orchestrator-dispatch.md`.
    - Serialize it behind a task only on one of that check's holds, and name the hold
    - A path the two merely share is promoted beside it, named so the merge order plans the rebase
+   - Leave a row its intake holds, per `### A row its intake holds` below
    - A candidate held by something outside the tree stays put whatever the check shows, since clearing a conflict leaves an external condition standing
 8. Write a plan for each newly promoted task with `plan-change`, carrying the in-flight constraint that `## The loop` in the skill body states, then fill the picks the link left blank and report:
    - Run `canon tasks validate --json` and record a pick through `canon tasks launch` for each `launch-unstated` row, per `## Pick the model` in `orchestrator-dispatch.md`
@@ -107,6 +108,10 @@ That block is the detail. Lead the reply with the three slots under `## Every la
 
 - A task editing `canon/context/` entries wholesale is a sweep under the conflict check and holds every other task, since the root instruction file requires each task to update its own domain entry
 - Do not promote a task to fill the queue when nothing qualifies. A thin queue is a real answer and it beats a plan nobody needed.
+
+### A row its intake holds
+
+Before planning a row by any route, read the newest `Reach:` line in the `00-overview.md` of its task's `Intake:` folder. A line reading `rows` means the operator kept each plan for another word, so leave the row unplanned and name it to them until they ask for that plan. No line, `plans`, and `builds` hold nothing here.
 
 ## Writing the board
 
