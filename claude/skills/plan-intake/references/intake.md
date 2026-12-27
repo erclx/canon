@@ -119,6 +119,14 @@ Only a shared file bundles at filing, since separate branches on one file rebase
 - An item cites the shared file by its full path in a code span, a link, or bare prose, with or without a `:12` suffix, so neither a folder nor a bare filename counts
 - A row the reader cannot resolve to items reports `bundle-unresolved` under `structure` and never sets the exit
 
+### The reach line
+
+A `Reach:` line under `## Ready` records how far the operator's yes on the whole folder goes, in the form the template fixes. A folder ships with none, and only the operator's answer once every item is answered adds one.
+
+- `rows` files the items, `plans` writes the plans too, and `builds` also builds a plan graded light with no question left for the operator
+- The newest date wins, and the last line within a day, so a changed mind is a new line below the old one
+- `canon tasks plan-answers` reads it for a plan whose approval cites this folder, and refuses that approval while any `Reach:` line is unreadable
+
 ## Repro versus groundwork
 
 An item whose claim is a defect may carry one run of its repro, and the run is where intake's measuring stops. A repro that needs more is groundwork's.
@@ -277,6 +285,7 @@ date: <YYYY-MM-DD>
 - <item, grouped by what shipping it costs>
 - Bundle <name>: `NN-<domain>.md` items <n>, <n>, and <n>, sharing `<path/to/file>`, standing in for those items' own rows
 - Bundle <name>: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>, standing in for those items' own rows
+- Reach: <rows, plans, or builds>, agreed by the operator on <YYYY-MM-DD>
 
 ## Open questions
 

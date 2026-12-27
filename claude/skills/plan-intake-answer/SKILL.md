@@ -139,11 +139,16 @@ After each cluster, state how many clusters still carry unread items and continu
 
 Answers are on disk as each cluster completes, so a session ending mid-folder loses nothing.
 
-## Step 7: ask what ships together
+## Step 7: ask what ships together and how far the yes reaches
 
 Run this once the last unread item in the folder is answered, before anything is planned. A run that stops with an item still unread asks nothing.
 
-Read `${CLAUDE_SKILL_DIR}/references/ship-together.md` for which items count, the options the question offers, and the overview row the answer lands as. Ask one question, which small items ship together as one pull request, whether or not they share a file. Nothing is bundled without the operator's answer.
+Read `${CLAUDE_SKILL_DIR}/references/ship-together.md` for which items count, the options each question offers, and the overview lines the answers land as. Put both questions in one prompt:
+
+- Which small items ship together as one pull request, whether or not they share a file. Skip it when nothing can be grouped.
+- How far this yes reaches, being the rows, the plans, or builds for small, clear plans. Ask it even when nothing can be grouped.
+
+Skip both when a `design-pick` batch review already asked them over these items. Nothing is bundled and no reach is recorded without the operator's answer.
 
 ## Retell on the operator's ask
 
@@ -174,7 +179,8 @@ Close the run with the path so the reader can open what changed:
 ✅ <N> answered across <N> cluster(s) in <slug>
 <M> item(s) left unread, <D> waiting on a drawing, <P> waiting on a pick
 📦 Ships together: <name>, <label>, <label>
+➡️ Reach: <rows, plans, or builds>
 .canon/intake/<slug>/
 ```
 
-Omit the 📦 line when no bundle was agreed.
+Omit the 📦 line when no bundle was agreed, and the ➡️ line when no reach was recorded.
