@@ -52,6 +52,8 @@ A body describes the new behavior and nothing the diff or the commits already sa
 
 ## Sections
 
+A body runs Summary, Outcome, Technical context, Testing, For the reviewer, then Key changes, so a reader meets the reason and the result ahead of the file list. `canon pr merge` puts the commit in its own order whatever order the body takes.
+
 - `## Summary`: one paragraph following `<Action Verb> <Direct Object> to <Result>`, then the closing lines
   - Add a second sentence naming what was broken, or what triggered the change, when the result alone does not show it, since the summary becomes the squash commit a later reader searches for the reason
 - `## Key changes`: bullets only, one change each, naming actual files, functions, or modules (e.g., `AuthService.verify()` not "auth handler")
@@ -59,7 +61,10 @@ A body describes the new behavior and nothing the diff or the commits already sa
 
 ### Key changes groups
 
-Past 5 bullets, group Key changes under bold labels, 5 bullets a group at most.
+Past 5 bullets, group Key changes under bold labels, 5 bullets a group at most, and fold the groups together in one `<details>` block. Five bullets or fewer stay open and ungrouped, since a fold around them hides more than it saves.
+
+- Write the summary line as `Files by area, <N> groups`, with a blank line after it and one before the closing tag, so GitHub renders the list
+- Put each tag on a line of its own, since `canon pr merge` drops only such a line from the commit
 
 - A label sits on its own line, names the area a reviewer opens together, and ends with no period
 - Write a label in plain words, since a code span inside bold renders unbolded
@@ -80,7 +85,7 @@ The closing lines end `## Summary`, one `Closes #NNN` per issue and no trailing 
 
 ### Outcome section
 
-`## Outcome` is optional and shows the shape the change produces, for a reader who would otherwise rebuild it from the raw diff. It sits between Technical context and Testing. A `perf` pull request is the second use and always carries it, holding the measurement table under `### Performance claims` in place of a produced shape.
+`## Outcome` is optional and shows the shape the change produces, for a reader who would otherwise rebuild it from the raw diff. It sits straight after Summary. A `perf` pull request is the second use and always carries it, holding the measurement table under `### Performance claims` in place of a produced shape.
 
 - Write Outcome when the change alters a shape someone reads or writes: a record or template, a verb's output or flags, a config or settings format, or a report a skill produces
 - Omit Outcome for an internal refactor, a fix that changes no output, and a prose edit whose diff is its result
@@ -105,14 +110,15 @@ A command, its output, and the result it writes are different kinds, and GitHub 
 
 The squash commit carries Summary, Key changes, and Technical context alone, so Outcome stays on the pull request.
 
-- Keep a UI change's result in the evidence comment `pr-evidence` posts, never in the body. A mixed change shows its text shape here and points at that comment in one line.
+- Keep a UI change's result in the evidence comment `pr-evidence` posts, never in the body, bar the reel. A mixed change shows its text shape here, below the reel.
+- Leave the reel to `canon pr body <number> --reel`, which writes the block between the `pr-reel` markers and makes the section when it is absent. Never write or edit that block, and never add an Outcome to hold it.
 
 ### Testing section
 
 `## Testing` is optional and names the exact commands or test cases run.
 
 - Omit Testing for docs, config, or trivial sync changes
-- Use checkboxes, never prose. See Testing discipline for which box gets ticked.
+- Use checkboxes, never prose, bar the `Not run:` line. See Testing discipline for which box gets ticked.
 - Write one box per command, pointing at a test file rather than listing its cases
 
 ### Performance claims
@@ -138,7 +144,7 @@ A run still going takes `pending` in its Result cell and its Actions address in 
 `## For the reviewer` is optional and lists what the reviewing session should confirm, one bullet per request.
 
 - Visuals: include only when they clarify architecture, UI, or complex logic flows
-- The list is closed, so a body carries nothing after its last section, including a trailer a harness appends once the body is composed
+- The list is closed, so a body carries nothing after Key changes, including a trailer a harness appends once the body is composed
 - `canon labels scan` fails a level-two heading outside the six above, and a body missing `## Summary` or `## Key changes`
 - A review body and a release-please body are exempt
 
@@ -149,7 +155,7 @@ A run still going takes `pending` in its Result cell and its Actions address in 
 - Quote the count or output the run reported, never a figure carried from elsewhere.
 - A ticked box describes the tree as it stands. A later commit that removes or replaces what it names makes it false, and that branch corrects it and any other claim it made stale in one pass.
 
-Leave the `UI pass` line to `canon pr tick`, and carry it on a rewrite.
+Leave the `UI pass` line to `canon pr tick`, and out of a rewrite, which carries it.
 
 ### Human-only boxes
 
@@ -159,6 +165,13 @@ Leave a box unchecked only when a human is required, and name which human and wh
 - A human is required by a capability the agent lacks, never the cost of the run. Authorizing a spend is the operator's and performing the run is not.
 - An arm the repository ships a harness for gets driven once the operator has cleared the spend, and the box records what it returned
 - A tool refusal that actually fired is a capability gap, and the line names the refusal rather than the cost. A refusal predicted and never met is not one.
+
+### Declined runs
+
+An open box always means a check still owed. A paid run the operator declined is owed to nobody, so it takes a plain line under the boxes instead: `Not run: <command>, declined by the operator.`
+
+- Keep the box for a run nobody put to the operator, since that one is still owed
+- Never write the line for a run that failed or was skipped by the session's own choice
 
 ### Live sessions and reviewer requests
 
