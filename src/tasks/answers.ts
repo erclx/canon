@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, isAbsolute, relative, resolve } from 'node:path'
 import { branchRefs } from '@/git/worktree'
+import { citesReach, reachRefusal } from '@/tasks/approval'
 import { fanInBranch, fanInFindings, readFanInMembers } from '@/tasks/fan-in'
 import { isUnder } from '@/tasks/paths'
 import {
@@ -57,7 +58,7 @@ export interface OpenQuestion {
 
 /**
  * `approved` is the text after the plan's `Approved:` line, or null without
- * one. `deferred` lists each untyped operator call that line closed, being the
+ * one that counts. `deferred` lists each untyped operator call that line closed, being the
  * values the build still has to ask for, so it is empty without an approval.
  */
 export interface PlanAnswers {
@@ -244,12 +245,24 @@ export async function planAnswers(
   if (!resolved.ok) return resolved
 
   const text = await readFile(resolved.path, 'utf8')
-  const approved = readApproval(text)
+  const claimed = readApproval(text)
 
   const sections = splitPlanSections(text)
   const calls = operatorCalls(sections.get('Questions') ?? [])
+  const refusal =
+    claimed !== null && citesReach(claimed)
+      ? await reachRefusal(
+          root,
+          { path: resolved.path, text },
+          claimed,
+          calls.length,
+        )
+      : null
+  const approved = refusal === null ? claimed : null
   const deferred = approved === null ? [] : calls
   const open = approved === null ? calls : []
+
+  if (refusal !== null) open.push({ label: 'Approval reach', why: refusal })
 
   if (hasStagedBatches(text)) {
     open.push({
