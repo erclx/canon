@@ -13,6 +13,7 @@ import { gitEnv } from '@/git/env'
 import {
   branchRefs,
   fastForwardMain,
+  isLinkedWorktree,
   listWorktrees,
   readWorktreeHead,
 } from '@/git/worktree'
@@ -36,6 +37,33 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(ROOT, { recursive: true, force: true })
+})
+
+describe('isLinkedWorktree', () => {
+  it('should tell a linked worktree from the main one', async () => {
+    git('worktree', 'add', '--quiet', '-b', 'feat/parser', 'wt-linked')
+
+    expect(await isLinkedWorktree(join(ROOT, 'wt-linked'))).toBe(true)
+    expect(await isLinkedWorktree(ROOT)).toBe(false)
+  })
+
+  it('should read a submodule as not linked', async () => {
+    git(
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      '--quiet',
+      'add',
+      ROOT,
+      'sub',
+    )
+
+    expect(await isLinkedWorktree(join(ROOT, 'sub'))).toBe(false)
+  })
+
+  it('should read a folder outside any repository as not linked', async () => {
+    expect(await isLinkedWorktree(tmpdir())).toBe(false)
+  })
 })
 
 describe('listWorktrees', () => {

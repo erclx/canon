@@ -156,6 +156,35 @@ export function readWorktreeHead(cwd: string): Promise<string | undefined> {
   return gitRead(cwd, ['rev-parse', 'HEAD'])
 }
 
+/** The worktree's own git directory and the one every worktree shares, or undefined outside a repository. */
+async function gitDirs(
+  cwd: string,
+): Promise<{ readonly own: string; readonly common: string } | undefined> {
+  const dirs = (
+    await gitRead(cwd, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-dir',
+      '--git-common-dir',
+    ])
+  )?.split('\n')
+  const [own, common] = dirs ?? []
+  return own === undefined || common === undefined
+    ? undefined
+    : { own: resolve(own), common: resolve(common) }
+}
+
+/**
+ * Whether `cwd` sits in a linked worktree. A submodule reads false, though its
+ * tree also sits apart from the root `git worktree list` names.
+ */
+export async function isLinkedWorktree(
+  cwd: string = process.cwd(),
+): Promise<boolean> {
+  const dirs = await gitDirs(cwd)
+  return dirs !== undefined && dirs.own !== dirs.common
+}
+
 const LOCK_RETRY_WAITS_MS: readonly number[] = [250, 1000]
 const LOCK_ERROR = /cannot lock ref/
 
@@ -241,19 +270,11 @@ export async function fastForwardMain(
   cwd: string,
   sleep: Sleep = realSleep,
 ): Promise<MainPull> {
-  const dirs = (
-    await gitRead(cwd, [
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-dir',
-      '--git-common-dir',
-    ])
-  )?.split('\n')
-  const [gitDir, commonDir] = dirs ?? []
-  if (gitDir === undefined || commonDir === undefined) {
+  const dirs = await gitDirs(cwd)
+  if (dirs === undefined) {
     return { outcome: 'skipped', reason: 'not-a-repo' }
   }
-  if (resolve(gitDir) !== resolve(commonDir)) {
+  if (dirs.own !== dirs.common) {
     return { outcome: 'skipped', reason: 'linked-worktree' }
   }
 

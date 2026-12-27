@@ -54,6 +54,8 @@ export interface ReplyCheckInputs {
   readonly root: string
   /** The working tree the session runs in, the same as `root` outside a linked worktree. */
   readonly worktree: string
+  /** Whether `worktree` is a linked one, which a submodule's tree is not. */
+  readonly isLinked: boolean
   /** Every path the turn wrote or edited. */
   readonly written: readonly string[]
   readonly exists: (path: string) => boolean
@@ -211,8 +213,9 @@ function isProjectFile(path: string, root: string, worktree: string): boolean {
   return inner !== undefined && !`/${inner}`.includes(SCRATCH_SEGMENT)
 }
 
-const isLinkedWrite = (path: string, root: string): boolean =>
-  path.includes(WORKTREE_SEGMENT) || pathWithin(root, path) === undefined
+const isLinkedWrite = (path: string, inputs: ReplyCheckInputs): boolean =>
+  path.includes(WORKTREE_SEGMENT) ||
+  (inputs.isLinked && pathWithin(inputs.worktree, path) !== undefined)
 
 /**
  * A worktree path must appear whole, since a relative form resolves against no
@@ -222,7 +225,7 @@ const isLinkedWrite = (path: string, root: string): boolean =>
 function unnamedWrites(
   reply: string,
   written: readonly string[],
-  root: string,
+  inputs: ReplyCheckInputs,
 ): ReplyFinding[] {
   const counts = new Map<string, number>()
   for (const path of written) {
@@ -230,7 +233,7 @@ function unnamedWrites(
   }
   return written.flatMap((path) => {
     const expected =
-      isLinkedWrite(path, root) || (counts.get(basename(path)) ?? 0) > 1
+      isLinkedWrite(path, inputs) || (counts.get(basename(path)) ?? 0) > 1
         ? path
         : basename(path)
     return reply.includes(expected)
@@ -268,7 +271,7 @@ export async function checkReply(
     isProjectFile(path, inputs.root, inputs.worktree),
   )
   const findings: ReplyFinding[] = [
-    ...unnamedWrites(reply, written, inputs.root),
+    ...unnamedWrites(reply, written, inputs),
     ...findMissingReplyLinks(reply, inputs.root, inputs.exists).map(
       (missing) => ({ kind: 'missing-link' as const, ...missing }),
     ),
@@ -282,7 +285,7 @@ export async function checkReply(
     else findings.push(...bareSessions(reply, ids, roster))
   }
 
-  const message = formatReplyCheck(findings, unchecked, inputs.root)
+  const message = formatReplyCheck(findings, unchecked, inputs)
   return {
     ok: findings.length === 0,
     findings,
@@ -295,7 +298,7 @@ export async function checkReply(
 function formatReplyCheck(
   findings: readonly ReplyFinding[],
   unchecked: readonly UncheckedCheck[],
-  root: string,
+  inputs: ReplyCheckInputs,
 ): string | undefined {
   const sections: string[] = []
 
@@ -305,7 +308,7 @@ function formatReplyCheck(
       [
         'This turn wrote or edited a file the final reply did not name:',
         ...writes.map((finding) =>
-          isLinkedWrite(finding.path, root)
+          isLinkedWrite(finding.path, inputs)
             ? `- ${finding.path} (a linked worktree path, so name it in this absolute form)`
             : `- ${finding.path}`,
         ),
