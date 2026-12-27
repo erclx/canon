@@ -200,6 +200,45 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
     120_000,
   )
 
+  it('should report words an element cuts with its own overflow', async () => {
+    const findings = await read(
+      `<style>body{margin:0}</style><h2 id="off" style="width:200px;overflow:hidden;white-space:nowrap">A heading far longer than the box it sits in</h2>`,
+    )
+
+    expect(findings).toMatchObject([
+      {
+        selector: 'h2#off',
+        detail: expect.stringContaining('nothing scrolls'),
+      },
+    ])
+  }, 120_000)
+
+  it.each([
+    [
+      'an open menu in a clipped page',
+      `<div style="position:relative;overflow-x:clip;height:200px">
+         <div style="position:absolute;left:810px;width:200px"><a id="off" href="#">Home</a></div>
+       </div>`,
+    ],
+    [
+      'a fixed bar',
+      `<div style="position:fixed;top:0;left:805px;width:200px"><a id="off" href="#">Buy</a></div>`,
+    ],
+  ])(
+    'should say %s waits whole past the edge',
+    async (_case, html) => {
+      const findings = await read(`<style>body{margin:0}</style>${html}`)
+
+      expect(findings).toMatchObject([
+        {
+          selector: 'a#off',
+          detail: expect.stringContaining('waits whole past the right edge'),
+        },
+      ])
+    },
+    120_000,
+  )
+
   it('should name what makes an unclipped page scroll sideways', async () => {
     const findings = await read(
       `<body style="margin:0"><button id="wide" style="width:950px">Send</button>`,
@@ -234,10 +273,8 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
        </nav></div>`,
     ],
     [
-      'a drawer parked whole past the edge',
-      `<div style="position:fixed;top:0;right:0;width:200px;transform:translateX(100%)">
-         <a href="#">Home</a><p>Words</p>
-       </div>`,
+      'words nested in a wrapper only a screen reader gets',
+      `<div style="position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap"><span>Hidden from sight</span></div>`,
     ],
     [
       'a picture with no text',

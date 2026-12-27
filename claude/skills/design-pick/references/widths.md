@@ -112,8 +112,8 @@ canon drive <frame-address> <run.json> --json
 }
 ```
 
-- Hold the pick on a finding that something is cut at the right or runs off the right edge, naming the element, the width, and how far past it runs
-- Let the pick through where the design hides it on purpose, such as a carousel, and state that reason beside the pick
+- Hold the pick on a finding that something is cut at the right, runs off the right edge, or waits whole past it, naming the element, the width, and how far past it runs
+- Let the pick through where the design hides it on purpose, such as a carousel or a closed drawer, and state that reason beside the pick
 - Read the other findings of the probe as `before-handoff.md` beside this file does, since they hold nothing
 
 ## Reading any measurement

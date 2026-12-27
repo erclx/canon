@@ -66,8 +66,8 @@ interface Control {
 interface RunOff {
   readonly selector: string
   readonly past: number
-  /** Whether the page itself scrolls sideways to it, which is a fault of its own. */
-  readonly scrolls: boolean
+  /** `scrolls` where the page moves sideways to it, `parked` where its whole container waits out of view. */
+  readonly state: 'cut' | 'scrolls' | 'parked'
 }
 
 interface Layout {
@@ -148,12 +148,16 @@ function judgeCut(control: Control): Finding[] {
   ]
 }
 
+const RUN_OFF: Record<RunOff['state'], string> = {
+  cut: 'is cut at the right, where nothing scrolls to show the rest',
+  scrolls: 'runs off the right edge, so the page scrolls sideways',
+  parked: 'waits whole past the right edge, where nothing scrolls to it',
+}
+
 function judgeRunOff(runOff: RunOff): Finding {
   return finding(
     runOff.selector,
-    runOff.scrolls
-      ? 'runs off the right edge, so the page scrolls sideways'
-      : 'is cut at the right, where nothing scrolls to show the rest',
+    RUN_OFF[runOff.state],
     `${px(runOff.past)} of it is past the edge`,
   )
 }
@@ -574,15 +578,24 @@ function readLayout(controlQuery: string): Layout {
       range.selectNodeContents(node)
       return Array.from(range.getClientRects(), (line) => line.right)
     })
-    const reach = Math.max(-Infinity, ...words)
-    // An element shortening its own words, as an ellipsis does, chose to.
-    const { overflowX } = styleOf(element)
-    return overflowX === 'visible'
-      ? reach
-      : Math.min(reach, element.getBoundingClientRect().right)
+    return Math.max(-Infinity, ...words)
   }
 
-  /** Whether a drawer holding the element waits whole past the edge, out of view until opened. */
+  /** Whether a wrapper one pixel wide holds the element, which keeps it for a screen reader alone. */
+  const unseen = (element: Element): boolean => {
+    for (
+      let parent = element.parentElement;
+      parent && parent !== body;
+      parent = parent.parentElement
+    ) {
+      const { width, height } = parent.getBoundingClientRect()
+      const clips = shut(styleOf(parent).overflowX)
+      if (clips && width <= 1 && height <= 1) return true
+    }
+    return false
+  }
+
+  /** Whether a positioned container holding the element sits whole past the edge, as a closed drawer does. */
   const parked = (element: Element, edge: number): boolean => {
     for (
       let parent = element.parentElement;
@@ -600,21 +613,27 @@ function readLayout(controlQuery: string): Layout {
     let reach = reachOf(element)
     let past = 0
     let cut = false
+    let waits = false
 
     const stopAt = (edge: number): void => {
       if (reach - edge <= 1) return
-      if (!parked(element, edge)) past = Math.max(past, reach - edge)
+      past = Math.max(past, reach - edge)
+      waits ||= parked(element, edge)
       reach = edge
     }
 
-    for (const parent of holders) {
-      const { overflowX, textOverflow, borderRightWidth } = styleOf(parent)
+    // An element can cut its own words, where a control is measured by its box.
+    const cutsItself =
+      !element.matches(controlQuery) && styleOf(element).display !== 'inline'
+    for (const parent of cutsItself ? [element, ...holders] : holders) {
+      const { overflowX, textOverflow, borderRightWidth, webkitLineClamp } =
+        styleOf(parent)
       if (overflowX === 'visible') continue
       const edge =
         parent.getBoundingClientRect().right - parseFloat(borderRightWidth)
       if (!shut(overflowX)) {
         reach -= parent.scrollWidth - parent.clientWidth - parent.scrollLeft
-      } else if (textOverflow === 'clip') {
+      } else if (textOverflow === 'clip' && webkitLineClamp === 'none') {
         stopAt(edge)
         cut ||= past > 0
       } else {
@@ -628,7 +647,8 @@ function readLayout(controlQuery: string): Layout {
     }
     if (past === 0) return []
     const scrolls = !cut && !fixed && !lockedAcross
-    return [{ selector: describe(element), past, scrolls }]
+    const state = scrolls ? 'scrolls' : waits ? 'parked' : 'cut'
+    return [{ selector: describe(element), past, state }]
   }
 
   const readRunOffs = (): RunOff[] =>
@@ -638,7 +658,8 @@ function readLayout(controlQuery: string): Layout {
           (element.matches(controlQuery) ||
             (ownText(element) && !element.closest(controlQuery))) &&
           !element.closest('[aria-hidden="true"], [inert]') &&
-          visible(element),
+          visible(element) &&
+          !unseen(element),
       )
       .flatMap(runOffOf)
 
