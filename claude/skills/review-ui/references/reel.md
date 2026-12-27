@@ -33,9 +33,11 @@ gh api 'repos/{owner}/{repo}/contents/<path>?ref=<branch>' -H 'Accept: applicati
 canon take stills reel-<width>.webp --out reel-<width> --count 12 --sheet reel-<width>.png --json
 ```
 
+Twelve stills leave a longer reel too thinly read. When the last still's `ms` is past 15000, pull again at `--count 24 --overwrite` and read that sheet instead.
+
 - Read the sheet first, then open one still where the sheet is too small to read the state a box names
 - Quote a finding by the still's `ms` off the record, written as `at 4.3 s`
-- Twelve stills over a reel capped at 15 seconds land about 1.36 seconds apart, the first and last frames included, so a short end state can fall between two of them
+- Either count lands stills up to about 1.4 seconds apart, the first and last frames included, so a short end state can fall between two of them
 - Before a verdict or a finding rests on a missing state, pull again at `--count 48` into `reel-<width>-dense` with no sheet, and open the stills between the two neighbors
 - On a refusal, such as `engine-missing` or `decode-failed`, the reel is unread. Name the `reason` in the reel line and judge nothing.
 
