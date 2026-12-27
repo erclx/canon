@@ -74,8 +74,9 @@ Run tests 5 and 6 on each survivor, then merge by surface and sort by the cost f
 Ask for one choice whose first option is the suggested set, shaped per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`. Suggest the reports worth filing now, and name every survivor by its short title, so the operator picks by the names the list shows.
 
 - Name the digest as in the set or left out, since it files a record too and goes out only on the operator's word
-- Offer the reports one by one only when the operator turns the set down without naming another mix. Give each its own question, four to a call, highest cost first and the digest last.
-- Leave a survivor unasked only when the operator stops the questions, and say which ones those were
+- Beside the set, offer two options, going through the reports one by one and filing none. Read none as the answer for every survivor, and ask nothing more.
+- Go one by one only when the operator picks that option. Give each survivor its own question, four to a call, highest cost first and the digest last.
+- Leave a survivor unasked there only when the operator stops the questions, and say which ones those were
 
 ## Step 5: file each pick
 
