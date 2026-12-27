@@ -894,6 +894,21 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
       expect(record.exitCode).toBe(2)
     })
 
+    it('should report the old label as stale when the delete fails', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7'], {
+        ...graded,
+        present: ['cli', 'size: S'],
+        writeFail: 'DELETE',
+      })
+
+      expect(record.added).toEqual(['size: M'])
+      expect(record.removed).toEqual([])
+      expect(record.stale).toEqual(['size: S'])
+      expect(record.exitCode).toBe(2)
+    })
+
     it('should refuse a level it does not know before any call', async () => {
       await seedRepo(true)
 
