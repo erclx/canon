@@ -377,6 +377,52 @@ describe('findLocalServer', () => {
     })
   })
 
+  describe('a scan scope', () => {
+    const servers = [
+      { port: 5173, pid: 10, cwd: LINKED },
+      { port: 5180, pid: 11, cwd: `${LINKED}/web` },
+    ]
+
+    it('should skip a lower port outside the folder the scan is held within', async () => {
+      const result = await findLocalServer(
+        LINKED,
+        fakeRunner(servers),
+        [],
+        [],
+        undefined,
+        { within: 'web' },
+      )
+
+      expect(result).toMatchObject({ kind: 'found', port: 5180 })
+    })
+
+    it('should refuse rather than report a listener in a folder the scan excludes', async () => {
+      const result = await findLocalServer(
+        LINKED,
+        fakeRunner(servers.slice(1)),
+        [],
+        [],
+        undefined,
+        { outside: ['web'] },
+      )
+
+      expect(result).toEqual({ kind: 'refused', reason: 'no-server' })
+    })
+
+    it('should still use a declared port whose server runs above the folder', async () => {
+      const result = await findLocalServer(
+        LINKED,
+        fakeRunner(servers),
+        [],
+        [],
+        5173,
+        { within: 'web' },
+      )
+
+      expect(result).toMatchObject({ port: 5173, declared: true })
+    })
+  })
+
   describe('a declared port', () => {
     it('should use a declared port that answers without probing any other listener', async () => {
       const runner = fakeRunner([

@@ -56,10 +56,17 @@ function isUnder(cwd: string, folder: string): boolean {
   return cwd === folder || cwd.startsWith(`${folder}/`)
 }
 
+/** Folders relative to the worktree that narrow the scan to one app's listeners. */
+export interface ScanScope {
+  readonly within?: string
+  readonly outside?: readonly string[]
+}
+
 /**
  * Finds this worktree's server. A declared port its listener holds is probed
  * alone first, and otherwise the lowest worktree port serving a page that passes
  * every health path wins. A port is the unit, since a reload socket holds a second.
+ * `scope` never reaches the declared port, whose server may run from any folder.
  */
 export async function findLocalServer(
   worktreeRoot: string,
@@ -67,6 +74,7 @@ export async function findLocalServer(
   healthPaths: readonly string[] = [],
   pageOnly: readonly string[] = [],
   declaredPort?: number,
+  scope: ScanScope = {},
 ): Promise<LocalResult> {
   const listeners = await runner.listListeners()
   if (listeners === undefined) {
@@ -80,10 +88,15 @@ export async function findLocalServer(
   const cwdByPid = new Map<number, string | undefined>()
   const ports = new Map<number, boolean>()
   const folders = pageOnly.map((folder) => `${worktreeRoot}/${folder}`)
+  const { within, outside = [] } = scope
+  const isScanned = (cwd: string): boolean =>
+    (within === undefined || isUnder(cwd, `${worktreeRoot}/${within}`)) &&
+    !outside.some((folder) => isUnder(cwd, `${worktreeRoot}/${folder}`))
   for (const { pid, port } of listeners) {
     if (!cwdByPid.has(pid)) cwdByPid.set(pid, await runner.cwdOf(pid))
     const cwd = cwdByPid.get(pid)
     if (cwd === undefined || !belongsTo(cwd, worktreeRoot)) continue
+    if (port !== declaredPort && !isScanned(cwd)) continue
     const skipsHealth = folders.some((folder) => isUnder(cwd, folder))
     ports.set(port, (ports.get(port) ?? false) || skipsHealth)
   }

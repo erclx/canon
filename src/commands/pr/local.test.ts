@@ -280,6 +280,121 @@ describe('canon pr local', () => {
     })
   })
 
+  describe('with a target per app', () => {
+    /** Serves a page from the `web` folder, answering 404 at every other path. */
+    async function serveSite(): Promise<number> {
+      mkdirSync(join(repoRoot, 'web'), { recursive: true })
+      const script = [
+        'const s = Bun.serve({ port: 0, fetch: (req) => new URL(req.url).pathname === "/"',
+        "  ? new Response('<p>', { headers: { 'content-type': 'text/html' } })",
+        "  : new Response('', { status: 404 }) })",
+        'process.stdout.write(`${s.port}\\n`)',
+      ].join('\n')
+      const child = execa(process.execPath, ['-e', script], {
+        cwd: join(repoRoot, 'web'),
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+      })
+      server = child
+      const [chunk] = await Promise.race([
+        once(child.stdout, 'data'),
+        child.then(() => {
+          throw new Error('the server exited before printing its port')
+        }),
+      ])
+      return Number(String(chunk).trim())
+    }
+
+    function writeApp(webPort: number): void {
+      mkdirSync(join(repoRoot, 'canon', 'config'), { recursive: true })
+      writeFileSync(
+        join(repoRoot, 'canon', 'config', 'app.toml'),
+        [
+          '[health]',
+          'paths = ["/api/health"]',
+          '[preview]',
+          'writes = ["board"]',
+          'port = 1',
+          '[preview.targets.web]',
+          'root = "web"',
+          'paths = ["canon"]',
+          `port = ${webPort}`,
+          '',
+        ].join('\n'),
+      )
+    }
+
+    it("should find the changed site on its own port without the main app's health path", async () => {
+      const port = await serveSite()
+      writeApp(port)
+
+      const outcome = await runLocal([])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          reason: 'ok',
+          port,
+          source: 'declared',
+          target: 'web',
+          targets: ['web'],
+        }),
+        exit: 0,
+      })
+    })
+
+    it("should never report the site's server for --target main", async () => {
+      const port = await serveSite()
+      writeApp(port)
+
+      const outcome = await runLocal(['--target', 'main'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          reason: 'no-server',
+          target: 'main',
+        }),
+        exit: 1,
+      })
+    })
+
+    it('should pick the main app first when the branch changes both', async () => {
+      const port = await serveSite()
+      writeApp(port)
+      writeFileSync(join(repoRoot, 'app.ts'), '')
+
+      const outcome = await runLocal([])
+
+      expect(outcome.record).toMatchObject({
+        target: 'main',
+        targets: ['main', 'web'],
+      })
+    })
+
+    it('should refuse an unknown target, naming the declared ones', async () => {
+      writeApp(4321)
+
+      const outcome = await runLocal(['--target', 'site'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({
+          reason: 'unknown-target',
+          declared: ['main', 'web'],
+        }),
+        exit: 1,
+      })
+    })
+  })
+
+  it('should carry no target field for a project that declares none', async () => {
+    await serveWithHealth(200)
+
+    const outcome = await runLocal([])
+
+    expect(outcome.record).toMatchObject({ reason: 'ok' })
+    expect(outcome.record).not.toHaveProperty('target')
+    expect(outcome.record).not.toHaveProperty('targets')
+  })
+
   it('should drop the address line and leave no note on --remove', async () => {
     writeMarkedComment(
       '## Evidence\n\n**Preview:** https://feat-x.site.pages.dev · **Local preview:** http://localhost:5173\n\n<!-- pr-evidence: head=abc -->',

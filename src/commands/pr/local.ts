@@ -2,17 +2,25 @@ import type { Command } from 'commander'
 import { resolve } from 'node:path'
 import { machineListenerReader } from '@/listeners/machine'
 import { findEvidenceCommentId } from '@/pr/evidence'
-import { readHealthPaths } from '@/pr/health'
+import { type HealthDeclaration, readHealthPaths } from '@/pr/health'
 import {
   dropAddressLine,
   maskLocalAddress,
   findLocalServer,
   type LocalRefusal,
   type LocalRunner,
+  type ScanScope,
 } from '@/pr/local'
 import { type RestReview } from '@/pr/rest'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
-import { loadPreviewConfig, readWorktreeOffset } from '@/pr/drive-copy'
+import {
+  loadPreviewConfig,
+  MAIN_TARGET,
+  type PreviewConfig,
+  type PreviewConfigRead,
+  readWorktreeOffset,
+} from '@/pr/drive-copy'
+import { choosePreview, readBranchPaths } from '@/pr/preview-target'
 import {
   PULL_REFUSALS,
   ReadOptions,
@@ -27,6 +35,7 @@ import {
 
 interface LocalOptions extends ReadOptions {
   readonly remove?: boolean
+  readonly target?: string
 }
 
 /**
@@ -36,7 +45,7 @@ interface LocalOptions extends ReadOptions {
 const LOCAL_PROBE_TIMEOUT_MS = 10_000
 
 const LOCAL_REFUSALS: Record<
-  LocalRefusal | 'invalid-config' | 'gh-failed',
+  LocalRefusal | 'invalid-config' | 'gh-failed' | 'unknown-target',
   string
 > = {
   'no-server': `Nothing listening inside this worktree served an HTML page within ${LOCAL_PROBE_TIMEOUT_MS / 1000} seconds. Start the dev server here and re-run to get a link.`,
@@ -46,6 +55,8 @@ const LOCAL_REFUSALS: Record<
     'The [health] table of canon/config/app.toml, or canon/config/local.toml before it, cannot be read, so no health path was checked and no link is given. Fix or delete it and re-run. paths takes paths starting with /, and page-only takes folders relative to the repository.',
   'no-listener-reader':
     'This machine offers neither lsof nor /proc, so no listening socket could be read. Nothing is posted.',
+  'unknown-target':
+    'The project declares no preview by that name, so no server was looked for.',
   'gh-failed':
     'gh could not read or edit the marked comment on this pull request.',
 }
@@ -62,6 +73,10 @@ export function registerLocal(pr: Command): void {
     .option(
       '--remove',
       "Drop the evidence comment's preview address line and mask local addresses in UI reviews",
+    )
+    .option(
+      '--target <name>',
+      'App whose server to find, defaulting to the first the branch changes',
     )
     .addHelpText(
       'after',
@@ -105,6 +120,16 @@ export function registerLocal(pr: Command): void {
         'read through /proc where it exists, or through lsof on a machine',
         'without it.',
         '',
+        'A project declaring [preview.targets.<name>] is read for one app: the',
+        "first the branch's changed paths touch, the main app ahead of the rest,",
+        'or the one --target names, with `main` naming the flat table. A',
+        "target's own `port` and `health` are used in place of the flat port and",
+        'the [health] table, and its scan reads only listeners running under its',
+        '`root`. --target main scans only listeners outside every target. The',
+        'record adds `target`, null when no declared preview covers the change,',
+        'and `targets`, every app the branch changes, so ask again with --target',
+        'for each of the others. --remove reads no target.',
+        '',
         '--remove reads the pull request comment carrying the pr-evidence',
         'marker and drops its address line, the **Preview:** and **Local',
         'preview:** segments together, leaving no note in its place. It edits',
@@ -128,6 +153,8 @@ export function registerLocal(pr: Command): void {
         '  invalid-config      the [health] table is not valid TOML, paths is',
         '                      not a list of paths starting with /, or',
         '                      page-only is not a list of relative folders',
+        '  unknown-target      --target names no declared preview, with every',
+        '                      name there is in `declared`',
         '  removed             --remove dropped the line',
         '  no-comment          --remove found no marked comment, a no-op',
         '  no-line             --remove found no address line, a no-op',
@@ -143,6 +170,7 @@ export function registerLocal(pr: Command): void {
         '',
         'Examples:',
         '  canon pr local --json',
+        '  canon pr local --target web --json',
         '  canon pr local 1341 --remove --json',
         '',
       ].join('\n'),
@@ -198,11 +226,21 @@ async function runLocal(opts: LocalOptions): Promise<number> {
   intro('canon pr local')
 
   const worktree = await resolveWorktreeRoot(root)
-  const declaration = readHealthPaths(worktree)
-  if (declaration.kind === 'invalid') {
+  const search = await resolveSearch(worktree, opts.target)
+  if (search.kind === 'refused') {
+    return refuseWith(
+      search.reason,
+      search.message,
+      emitJson,
+      root,
+      search.extra,
+    )
+  }
+  const { fields, health } = search
+  if (health.kind === 'invalid') {
     return refuseWith(
       'invalid-config',
-      `${declaration.reason}. ${LOCAL_REFUSALS['invalid-config']}`,
+      `${health.reason}. ${LOCAL_REFUSALS['invalid-config']}`,
       emitJson,
       root,
     )
@@ -211,9 +249,10 @@ async function runLocal(opts: LocalOptions): Promise<number> {
   const result = await findLocalServer(
     worktree,
     machineLocalRunner(),
-    declaration.kind === 'paths' ? declaration.paths : [],
-    declaration.pageOnly,
-    await readDeclaredPort(worktree),
+    health.kind === 'paths' ? health.paths : [],
+    health.pageOnly,
+    search.port,
+    search.scope,
   )
   if (result.kind === 'refused' && result.reason === 'unhealthy') {
     const { port, path, status } = result
@@ -226,7 +265,7 @@ async function runLocal(opts: LocalOptions): Promise<number> {
       `${LOCAL_REFUSALS.unhealthy} ${path} on http://localhost:${port} ${answer}.`,
       emitJson,
       root,
-      { port, path, status },
+      { ...fields, port, path, status },
     )
   }
   if (result.kind === 'refused') {
@@ -235,6 +274,7 @@ async function runLocal(opts: LocalOptions): Promise<number> {
       LOCAL_REFUSALS[result.reason],
       emitJson,
       root,
+      fields,
     )
   }
 
@@ -244,32 +284,117 @@ async function runLocal(opts: LocalOptions): Promise<number> {
 
   if (emitJson) {
     process.stdout.write(
-      `${JSON.stringify({ root, reason: 'ok', url: result.url, port: result.port, source: result.declared === true ? 'declared' : 'scan' })}\n`,
+      `${JSON.stringify({ root, reason: 'ok', ...fields, url: result.url, port: result.port, source: result.declared === true ? 'declared' : 'scan' })}\n`,
     )
   }
   return 0
 }
 
+type LocalSearch =
+  | {
+      readonly kind: 'search'
+      readonly health: HealthDeclaration
+      readonly port: number | undefined
+      readonly scope: ScanScope
+      /** The target fields a record carries, empty where the project declares none. */
+      readonly fields: Record<string, unknown>
+    }
+  | {
+      readonly kind: 'refused'
+      readonly reason: 'invalid-config' | 'unknown-target'
+      readonly message: string
+      readonly extra?: Record<string, unknown>
+    }
+
 /**
- * The port the `[preview]` table declares plus this worktree's offset, or
- * undefined when none is declared. A config or helper that refuses warns and
- * leaves the scan to answer, since the port only narrows where the scan looks.
+ * Which app's server to look for, with its port, its health paths, and the
+ * folder its scan reads. A `[preview]` table that refuses leaves the whole scan
+ * to answer, except under a named target, which it leaves unresolved.
  */
-async function readDeclaredPort(worktree: string): Promise<number | undefined> {
-  const config = loadPreviewConfig(worktree)
-  if (config.kind === 'refused') {
-    logWarn(`${config.detail} Scanning every listener instead.`)
-    return undefined
+async function resolveSearch(
+  worktree: string,
+  named: string | undefined,
+): Promise<LocalSearch> {
+  const read = loadPreviewConfig(worktree)
+  if (read.kind === 'refused' && named !== undefined) {
+    return { kind: 'refused', reason: 'invalid-config', message: read.detail }
   }
-  if (config.kind !== 'read' || config.config.port === undefined) {
-    return undefined
+  if (read.kind === 'refused') {
+    logWarn(`${read.detail} Scanning every listener instead.`)
   }
+  if (
+    read.kind === 'refused' ||
+    (read.kind === 'absent' && named === undefined)
+  ) {
+    return {
+      kind: 'search',
+      health: readHealthPaths(worktree),
+      port: undefined,
+      scope: {},
+      fields: {},
+    }
+  }
+
+  const choice =
+    read.kind === 'absent'
+      ? { kind: 'unknown-target' as const, declared: [] }
+      : await choosePreview(read, named, () =>
+          readBranchPaths(worktree, logWarn),
+        )
+  if (choice.kind === 'unknown-target') {
+    const { declared } = choice
+    const names = declared.length === 0 ? 'none' : declared.join(', ')
+    return {
+      kind: 'refused',
+      reason: 'unknown-target',
+      message: `${LOCAL_REFUSALS['unknown-target']} Declared: ${names}.`,
+      extra: { declared },
+    }
+  }
+  const chosen = choice.kind === 'chosen' ? choice : undefined
+  const app = chosen?.app
+  return {
+    kind: 'search',
+    health:
+      app === undefined
+        ? readHealthPaths(worktree)
+        : { kind: 'paths', paths: app.health, pageOnly: [] },
+    port:
+      chosen === undefined
+        ? undefined
+        : await readDeclaredPort(worktree, chosen.config),
+    scope:
+      app !== undefined
+        ? { within: app.root }
+        : named === MAIN_TARGET
+          ? { outside: targetRoots(read) }
+          : {},
+    fields: choice.kind === 'unread' ? {} : { ...choice.fields },
+  }
+}
+
+function targetRoots(read: PreviewConfigRead): readonly string[] {
+  return 'targets' in read
+    ? (read.targets ?? []).map((target) => target.root)
+    : []
+}
+
+/**
+ * The port the chosen preview declares plus this worktree's offset, or
+ * undefined when none is declared. A helper that refuses warns and leaves the
+ * scan to answer, since the port only narrows where the scan looks.
+ */
+async function readDeclaredPort(
+  worktree: string,
+  config: PreviewConfig,
+): Promise<number | undefined> {
+  if (config.port === undefined) return undefined
   const offset = await readWorktreeOffset(worktree)
   if (offset.kind === 'refused') {
     logWarn(`${offset.detail} Scanning every listener instead.`)
     return undefined
   }
-  return config.config.port + offset.value
+  return config.port + offset.value
 }
 
 /**
