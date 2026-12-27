@@ -8,6 +8,8 @@ import {
   normalizeDuration,
   normalizeShadow,
   readScale,
+  recordProperties,
+  stylesheetScale,
 } from '@/inventory/scale'
 
 const RECORD = fileURLToPath(
@@ -79,6 +81,74 @@ describe('readScale on an intent record', () => {
     )
 
     expect(readScale(path, 'color')).toEqual({ kind: 'no-values' })
+  })
+
+  it('should name the properties the record gives each subject', () => {
+    const path = join(root, 'DESIGN.md')
+    writeFileSync(
+      path,
+      [
+        '## Colors',
+        '',
+        '| Role | Property | Intent |',
+        '| --- | --- | --- |',
+        '| accent | `--color-accent` | the pip |',
+        '| ink | `--color-ink`, `--color-ink-soft` | text |',
+        '',
+        '## Shapes',
+        '',
+        '| Role | Property | When used |',
+        '| --- | --- | --- |',
+        '| card | `--radius-card` | a card |',
+        '| lift | `--shadow-card` | a raised card |',
+        '',
+      ].join('\n'),
+    )
+
+    expect(recordProperties(path, 'color')).toEqual([
+      '--color-accent',
+      '--color-ink',
+      '--color-ink-soft',
+    ])
+    expect(recordProperties(path, 'radius')).toEqual([
+      '--radius-card',
+      '--shadow-card',
+    ])
+    expect(recordProperties(path, 'duration')).toEqual([])
+  })
+})
+
+describe('stylesheetScale', () => {
+  it('should hold each computed color once, in the form the reader reports', () => {
+    expect(
+      stylesheetScale('color', [
+        'rgb(255, 255, 255)',
+        'rgb(18, 18, 18)',
+        'rgb(255, 255, 255)',
+        'oklch(0.7 0.1 40)',
+        'rgba(0, 0, 0, 0)',
+      ]),
+    ).toEqual({
+      kind: 'stylesheet',
+      values: ['#ffffff', '#121212', 'oklch(0.7 0.1 40)'],
+    })
+  })
+
+  it('should keep a computed shadow whose color is no rgb whole', () => {
+    expect(
+      stylesheetScale('shadow', [
+        'rgb(0, 0, 0) 0px 1px 2px 0px',
+        'oklch(0.7 0.1 40) 0px 1px 2px 0px',
+        'none',
+      ]),
+    ).toEqual({
+      kind: 'stylesheet',
+      values: ['#000000 0px 1px 2px 0px', 'oklch(0.7 0.1 40) 0px 1px 2px 0px'],
+    })
+  })
+
+  it('should read as no values where the page computed none', () => {
+    expect(stylesheetScale('radius', ['0px'])).toEqual({ kind: 'no-values' })
   })
 })
 

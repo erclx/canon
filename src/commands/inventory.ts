@@ -17,6 +17,9 @@ import {
 import {
   isValueSubject,
   readScale,
+  recordProperties,
+  type Scale,
+  stylesheetScale,
   VALUE_SUBJECTS,
   type ValueSubject,
 } from '@/inventory/scale'
@@ -111,8 +114,9 @@ export function register(program: Command): void {
         'since a file opens without the sheets the board gives it. A frame whose',
         'name ends in -<px> is read at that width, and any other at 1280. Each',
         `value listing closes on a line comparing its distinct values with what`,
-        `${DESIGN_DOCUMENT} carries. A read sees one state, so a :hover value is`,
-        'never counted.',
+        `${DESIGN_DOCUMENT} carries, or with what the page computed for the`,
+        'properties it names where it leaves the values to a stylesheet. A read',
+        'sees one state, so a :hover value is never counted.',
         '',
         'A frame using a custom property nothing defines gets a warning, and its',
         'total is unreliable, since the browser filled the value in. The record',
@@ -318,6 +322,8 @@ async function runFrames(
     )
   }
 
+  const document = join(root, DESIGN_DOCUMENT)
+
   logStep('Scope')
   logInfo(
     `${plural(resolved.frames.length, 'frame')}, each read light and dark`,
@@ -343,6 +349,7 @@ async function runFrames(
     subject,
     query: '',
     frames: true,
+    named: recordProperties(document, name),
   })
 
   if (result.status === 'failed') {
@@ -386,7 +393,12 @@ async function runFrames(
   }
 
   printTreatments(groups, result.readings.length)
-  const scale = compareScale(root, name, groups)
+  const scale = compareScale(
+    relative(root, document),
+    name,
+    groups,
+    recordScale(document, name, result.computed),
+  )
   logInfo(scale.line)
   warnOfGaps(result)
   outro()
@@ -444,20 +456,27 @@ function warnOfGaps(gaps: PropertyGaps): void {
   }
 }
 
+/** The record's own values where it holds any, and otherwise what its properties computed to. */
+function recordScale(
+  document: string,
+  subject: ValueSubject,
+  computed: readonly string[],
+): Scale {
+  const scale = readScale(document, subject)
+  return scale.kind === 'no-values' ? stylesheetScale(subject, computed) : scale
+}
+
 /**
- * The total line and its record. A record carrying no value for the subject,
- * as an intent record never does, says the comparison is missing rather than
- * reporting every value as off the record.
+ * The total line and its record. A record giving nothing to compare against says
+ * the comparison is missing rather than reporting every value as off the record.
  */
 function compareScale(
-  root: string,
+  record: string,
   subject: ValueSubject,
   groups: readonly TreatmentGroup[],
+  scale: Scale,
 ): { line: string; record: Record<string, unknown> } {
-  const path = join(root, DESIGN_DOCUMENT)
-  const record = relative(root, path)
   const distinct = groups.length
-  const scale = readScale(path, subject)
   const total = `${plural(distinct, 'distinct value')}`
 
   if (scale.kind === 'no-record') {
@@ -468,15 +487,17 @@ function compareScale(
   }
   if (scale.kind === 'no-values') {
     return {
-      line: `${total}, and ${record} carries no ${subject} value, so the stylesheet its lead names is unread`,
+      line: `${total}, and ${record} carries no ${subject} value and names no property these frames define, so nothing was compared`,
       record: { kind: scale.kind, record, distinct },
     }
   }
   const offRecord = groups
     .map((group) => group.treatment)
     .filter((value) => !scale.values.includes(value))
+  const source =
+    scale.kind === 'stylesheet' ? `the stylesheet behind ${record}` : record
   return {
-    line: `${total} against ${scale.values.length} in ${record}, ${offRecord.length} off the record`,
+    line: `${total} against ${scale.values.length} in ${source}, ${offRecord.length} off the record`,
     record: {
       kind: scale.kind,
       record,

@@ -9,7 +9,11 @@ import {
   launchSandboxFix,
 } from '@/browser/engine'
 import type { Reading } from '@/inventory/group'
-import { readPropertyGaps, type PropertyGaps } from '@/inventory/properties'
+import {
+  readNamedValues,
+  readPropertyGaps,
+  type PropertyGaps,
+} from '@/inventory/properties'
 import type { Subject } from '@/inventory/subjects'
 
 /**
@@ -38,6 +42,8 @@ export interface WalkOptions {
   readonly subject: Subject
   readonly query: string
   readonly frames: boolean
+  /** Custom properties to compute on each frame, for a record holding no value itself. */
+  readonly named?: readonly string[]
 }
 
 /** A target that answered, and the elements read off it. */
@@ -62,6 +68,8 @@ export type WalkResult =
       readonly status: 'read'
       readonly readings: readonly Reading[]
       readonly targets: readonly TargetReading[]
+      /** What `named` computed to across every frame and theme, each once. */
+      readonly computed: readonly string[]
       readonly durationMs: number
     } & PropertyGaps)
   | {
@@ -104,6 +112,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
   const targets: TargetReading[] = []
   const undefinedNames = new Set<string>()
   const unreadable = new Set<string>()
+  const computed = new Set<string>()
 
   const readInto = async (
     page: Page,
@@ -120,6 +129,12 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     const gaps = await page.evaluate(readPropertyGaps)
     for (const name of gaps.undefined) undefinedNames.add(name)
     for (const sheet of gaps.unreadable) unreadable.add(sheet)
+    if (!options.named) return
+    const values = await page.evaluate(readNamedValues, {
+      subject: options.subject.name,
+      named: options.named,
+    })
+    for (const value of values) computed.add(value)
   }
 
   try {
@@ -175,6 +190,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     targets,
     undefined: [...undefinedNames].sort(),
     unreadable: [...unreadable].sort(),
+    computed: [...computed],
     durationMs: Date.now() - started,
   }
 }

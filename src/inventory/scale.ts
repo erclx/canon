@@ -27,12 +27,13 @@ export function isValueSubject(name: string): name is ValueSubject {
 }
 
 /**
- * `no-values` covers an intent record, which names each role's custom property
- * and leaves the value to the stylesheet its lead names. That stylesheet goes
- * unread, so the total line says the comparison is missing rather than zero.
+ * `stylesheet` holds what the page computed for the custom properties an intent
+ * record names, since that record leaves each value to its stylesheet.
+ * `no-values` says the comparison is missing rather than zero.
  */
 export type Scale =
   | { readonly kind: 'values'; readonly values: readonly string[] }
+  | { readonly kind: 'stylesheet'; readonly values: readonly string[] }
   | { readonly kind: 'no-values' }
   | { readonly kind: 'no-record' }
 
@@ -47,6 +48,58 @@ export function readScale(path: string, subject: ValueSubject): Scale {
   return values.length === 0
     ? { kind: 'no-values' }
     : { kind: 'values', values }
+}
+
+/** The custom properties an intent record names for a subject, in the record's order. */
+export function recordProperties(
+  path: string,
+  subject: ValueSubject,
+): string[] {
+  if (!existsSync(path)) return []
+  return distinct(
+    propertyRows(path, subject).flatMap(
+      (row) => row['Property']?.value.match(/--[\w-]+/g) ?? [],
+    ),
+  )
+}
+
+/** Shapes names a radius and a shadow in one table, so the page tells them apart. */
+function propertyRows(path: string, subject: ValueSubject): Row[] {
+  switch (subject) {
+    case 'color':
+      return parseDesignDoc(path).color
+    case 'radius':
+    case 'shadow':
+      return parseSectionTables(path, 'Shapes').flat()
+    default:
+      return []
+  }
+}
+
+/** The scale an intent record stands for, from what the page computed for its properties. */
+export function stylesheetScale(
+  subject: ValueSubject,
+  computed: readonly string[],
+): Scale {
+  const values = distinct(
+    computed.map((raw) => computedForm(subject, raw)).filter(isPainted),
+  )
+  return values.length === 0
+    ? { kind: 'no-values' }
+    : { kind: 'stylesheet', values }
+}
+
+/** Writes a computed value as `values.ts` reports it, keeping a color in another space as computed. */
+function computedForm(subject: ValueSubject, raw: string): string {
+  if (subject !== 'color' && subject !== 'shadow') return raw
+  return raw.replace(
+    /rgba?\([^)]*\)/gi,
+    (color) => normalizeColor(color) ?? color,
+  )
+}
+
+function isPainted(value: string): boolean {
+  return !['none', '0px', 'rgba(0, 0, 0, 0)'].includes(value)
 }
 
 function cellsFor(path: string, subject: ValueSubject): string[] {

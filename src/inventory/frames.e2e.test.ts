@@ -139,13 +139,23 @@ describe.skipIf(!hasBrowser)('walk over served frames', () => {
     stop()
   })
 
-  async function readServed(subjectName: string, name: string) {
+  async function readServed(
+    subjectName: string,
+    name: string,
+    named: readonly string[] = [],
+  ) {
     const subject = findSubject(subjectName)
     const frames = resolveFrames([`${origin}/frames/${name}`], BOARD)
     if (!subject || frames.kind !== 'resolved') {
       throw new Error(`fixture setup failed for ${subjectName}`)
     }
-    return walk({ targets: frames.frames, subject, query: '', frames: true })
+    return walk({
+      targets: frames.frames,
+      subject,
+      query: '',
+      frames: true,
+      named,
+    })
   }
 
   const treatments = (result: Awaited<ReturnType<typeof readServed>>) =>
@@ -227,5 +237,29 @@ describe.skipIf(!hasBrowser)('walk over served frames', () => {
     framed.stop(true)
 
     expect(result).toMatchObject({ undefined: [], unreadable: [sheet] })
+  }, 120_000)
+
+  it('should compute each property the record names, in both themes', async () => {
+    const result = await readServed('color', 'landing/hero/arm-1-390.html', [
+      '--color-ink',
+      '--color-nowhere',
+      '--radius-card',
+    ])
+
+    expect(result).toMatchObject({
+      computed: ['rgb(18, 18, 18)', 'rgb(242, 242, 240)'],
+    })
+  }, 120_000)
+
+  it('should tell a radius from a shadow the record names beside it', async () => {
+    const named = ['--radius-card', '--shadow-card']
+    const frame = 'landing/hero/arm-1-390.html'
+    const radius = await readServed('radius', frame, named)
+    const shadow = await readServed('shadow', frame, named)
+
+    expect(radius).toMatchObject({ computed: ['12px'] })
+    expect(shadow).toMatchObject({
+      computed: ['rgba(0, 0, 0, 0.1) 0px 1px 2px 0px'],
+    })
   }, 120_000)
 })

@@ -9,6 +9,35 @@ export interface PropertyGaps {
   readonly unreadable: readonly string[]
 }
 
+/**
+ * Computes each named custom property as the value a subject reads, skipping one
+ * the frame never defines or that is no such value. Serialized to source and run in the page.
+ */
+export function readNamedValues(args: {
+  readonly subject: string
+  readonly named: readonly string[]
+}): string[] {
+  const property = {
+    color: 'background-color',
+    radius: 'border-top-left-radius',
+    shadow: 'box-shadow',
+  }[args.subject]
+  if (!property) return []
+
+  const probe = document.createElement('div')
+  probe.style.setProperty('transition', 'none', 'important')
+  document.body.append(probe)
+  const style = getComputedStyle(probe)
+  const values = args.named.flatMap((name) => {
+    const defined = style.getPropertyValue(name)
+    if (defined === '' || !CSS.supports(property, defined)) return []
+    probe.style.setProperty(property, `var(${name})`, 'important')
+    return [style.getPropertyValue(property)]
+  })
+  probe.remove()
+  return values
+}
+
 /** Serialized to source and run in the page, so every helper is declared inside it. */
 export function readPropertyGaps(): PropertyGaps {
   const undefinedNames = new Set<string>()
