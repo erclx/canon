@@ -120,7 +120,8 @@
           monospace;
       }
       .flag {
-        white-space: nowrap;
+        display: inline-block;
+        max-width: 100%;
       }
       ins,
       del {
@@ -132,11 +133,18 @@
       }
       ins {
         background: var(--added);
-        text-decoration: underline 1px var(--added-line);
-        text-underline-offset: 4px;
       }
       del {
         background: var(--removed);
+      }
+      /* An inline block takes no line from the mark around it. */
+      ins,
+      ins .flag {
+        text-decoration: underline 1px var(--added-line);
+        text-underline-offset: 4px;
+      }
+      del,
+      del .flag {
         text-decoration: line-through 1px var(--removed-line);
       }
       @media (max-width: 640px) {

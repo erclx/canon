@@ -264,6 +264,27 @@ describe.skipIf(!browser)('compare frame', () => {
       expect(overflow).toBe(0)
     })
 
+    it('should break a flag wider than its column and keep it marked', async () => {
+      await drawLine(
+        {
+          old: 'run example now please',
+          new: 'run example --allow-dangerously-skip-every-permission-check now please',
+          command: true,
+        },
+        320,
+      )
+
+      const flag = await page.locator(`${after} ins .flag`).evaluate((el) => ({
+        right: el.getBoundingClientRect().right,
+        text: el.scrollWidth - el.clientWidth,
+        column: el.closest('td')?.getBoundingClientRect().right ?? 0,
+        line: getComputedStyle(el).textDecorationLine,
+      }))
+      expect(flag.right).toBeLessThanOrEqual(flag.column)
+      expect(flag.text).toBe(0)
+      expect(flag.line).toBe('underline')
+    })
+
     it('should put Before above After, both bolder than the row label', async () => {
       await drawLine({ old: 'one two three', new: 'one two four' }, 390)
 
