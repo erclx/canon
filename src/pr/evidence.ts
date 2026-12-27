@@ -319,7 +319,8 @@ function compareWidths(a: string, b: string): number {
   return Number(a) - Number(b) || a.localeCompare(b)
 }
 
-function commitLink(repo: string, sha: string): string {
+/** A commit as a link on its short sha. */
+export function commitLink(repo: string, sha: string): string {
   return `[\`${sha.slice(0, SHORT_SHA_LENGTH)}\`](https://github.com/${repo}/commit/${sha})`
 }
 
@@ -830,12 +831,20 @@ export interface EvidenceComment {
   readonly body: string
 }
 
+/** Whether a body's last written line opens on `marker`, so one quoted above it claims nothing. */
+export function endsWithMarker(body: string, marker: string): boolean {
+  const last = body.trimEnd().split('\n').at(-1) ?? ''
+  return last.trim().startsWith(marker)
+}
+
 function hasEvidenceMarker(body: string): boolean {
-  const lines = body.split('\n')
-  let index = lines.length - 1
-  while (index >= 0 && (lines[index] ?? '').trim() === '') index -= 1
-  if (index < 0) return false
-  return (lines[index] ?? '').trim().startsWith(MARKER_PREFIX)
+  return endsWithMarker(body, MARKER_PREFIX)
+}
+
+/** The REST id of a comment, which a later `PATCH` or `DELETE` names. */
+export function commentIdOf(comment: EvidenceComment): number | undefined {
+  const id = ISSUE_COMMENT_ID.exec(comment.url ?? '')?.[1]
+  return id === undefined ? undefined : Number(id)
 }
 
 /** Whether any comment carries the evidence marker, url or not. */
@@ -923,9 +932,8 @@ export function findEvidenceCommentId(
 ): number | undefined {
   for (const comment of comments) {
     if (!hasEvidenceMarker(comment.body)) continue
-    const match =
-      comment.url === undefined ? null : ISSUE_COMMENT_ID.exec(comment.url)
-    if (match?.[1] !== undefined) return Number(match[1])
+    const id = commentIdOf(comment)
+    if (id !== undefined) return id
   }
   return undefined
 }
