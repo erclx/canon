@@ -1169,8 +1169,8 @@ describe('canon labels sync', { timeout: RUN_TIMEOUT_MS }, () => {
 
     const record = await runSync([], { remote: ['cli\tededed'] })
 
-    expect(record.colored).toEqual([{ label: 'docs', color: '2da44e' }])
-    expect(posts(record)[0]).toContain('color=2da44e')
+    expect(record.colored).toEqual([{ label: 'docs', color: '1b7c83' }])
+    expect(posts(record)[0]).toContain('color=1b7c83')
   })
 
   it('should create a missing label with the color its row declares', async () => {
