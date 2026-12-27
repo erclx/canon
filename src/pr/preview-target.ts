@@ -127,10 +127,8 @@ export async function choosePreview(
 }
 
 /**
- * Every path the branch changed since the trunk, the working tree included,
- * with each rename under both names, since a file moved between two apps
- * changed both. A branch git cannot read warns and picks as an unchanged one,
- * since a named target still settles it.
+ * Every path the branch changed since the trunk, the working tree included, with a rename under both names, since a
+ * move between two apps changed both. A branch git cannot read warns and reads as unchanged.
  */
 export async function readBranchPaths(
   worktree: string,

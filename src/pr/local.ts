@@ -63,10 +63,9 @@ export interface ScanScope {
 }
 
 /**
- * Finds this worktree's server. A declared port its listener holds is probed
- * alone first, and otherwise the lowest worktree port serving a page that passes
- * every health path wins. A port is the unit, since a reload socket holds a second.
- * `scope` never reaches the declared port, whose server may run from any folder.
+ * Finds this worktree's server. A declared port its listener holds is probed alone first, from any folder, and
+ * otherwise the lowest port inside `scope` serving a page that passes every health path wins. A port is the unit,
+ * since a reload socket holds a second.
  */
 export async function findLocalServer(
   worktreeRoot: string,
