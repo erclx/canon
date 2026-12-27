@@ -124,7 +124,7 @@ function isContained(path: string): boolean {
 }
 
 /** Whether `path` is `parent` or stands below it, both relative to one root. */
-function isWithin(path: string, parent: string): boolean {
+export function isWithin(path: string, parent: string): boolean {
   const rel = relative(join('/', parent), join('/', path))
   return (
     rel === '' ||
