@@ -39,9 +39,9 @@ A pull request that overlaps another open one films its reel once, at the head i
 
 ## With no server to film
 
-A reel the comment already carries goes forward under the older head it names. With no reason beside it, the lift's `reel-unsettled` reads as unexplained, so any local reading other than `ok` films nothing and ends here, a missing one included.
-
 When the record's `targets` names more than one app, skip this section, since `### Pick the app` reads each width's own server.
+
+A reel the comment already carries goes forward under the older head it names. With no reason beside it, the lift's `reel-unsettled` reads as unexplained, so any local reading other than `ok` films nothing and ends here, a missing one included.
 
 - When the record's `reels` holds one whose head the caller found trailing the tip, skip as `no-server: <local reason>`, naming the reason the local read returned
 - When the local step held no record at all, as an older binary answers, skip as `no-server: unread` on a trailing reel
