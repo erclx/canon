@@ -37,7 +37,7 @@ After the tooling sync lands Tailwind, Vitest, Playwright, and CI, it initialize
 The repo root owns the shared `base` layer, and each language lives in a subfolder.
 
 ```bash
-canon init --stack node --add react .
+canon init --stack node --add react --tooling .
 canon tooling sync vite-react ./frontend --skip base --write
 canon tooling sync python ./backend --skip base --write
 ```

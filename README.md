@@ -36,6 +36,8 @@ Then open a project in Claude Code and run `/canon:target-setup`, which brings i
 2. `/canon:target-check` reports, domain by domain, what the project holds against what canon now ships, and repairs nothing.
 3. `/canon:target-update` upgrades the CLI and plugin after a release, previews the changelog and any migrations, and catches the project up on your go-ahead.
 
+A project that already has code keeps its own git hooks, scripts, and configs, and [the setup guide](docs/target/projects.md#a-project-that-already-has-code) lists each command it needs.
+
 Three kinds of file land in your repo:
 
 - Skills load live from the plugin, so there is no copy to drift
