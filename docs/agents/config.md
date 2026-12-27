@@ -40,7 +40,7 @@ Read by `canon context audit` and the `Context citations` gate stage. `canon doc
 
 ## pr-labels.toml
 
-Read by `git-pr`, `canon labels sync`, and `canon labels audit`. Each `[domains]` key is a label, and each `[declined]` key is the reason its paths earn none. Matching is prefix-anchored.
+Read by `git-pr` and the `canon labels` verbs. Each `[domains]` key is a label, and each `[declined]` key is the reason its paths earn none. Matching is prefix-anchored.
 
 A domain row takes one of two forms. The list form names its path prefixes, and the table form adds the `color` that `canon labels sync` creates the label with, as six hex digits.
 
@@ -51,7 +51,47 @@ app = { paths = ["src/"], color = "1f6feb" }
 
 [declined]
 release-managed = ["CHANGELOG.md"]
+
+[size]
+small = 100
+medium = 500
+
+[risk]
+high = [".github/"]
 ```
+
+The `[size]` and `[risk]` tables each turn on one graded label, and a project declaring neither gets domain labels alone. Run `canon labels sync` after adding either, which creates its three labels. A malformed table refuses the whole map.
+
+### [size]
+
+One of `size: S`, `size: M`, and `size: L`, from the lines added and removed. A bare `[size]` header takes both defaults.
+
+| Key      | Type    | Default | Holds                                         |
+| -------- | ------- | ------- | --------------------------------------------- |
+| `small`  | integer | `100`   | The most lines `size: S` holds                |
+| `medium` | integer | `500`   | The most lines `size: M` holds, and L is more |
+
+What counts as a changed line:
+
+- Tests, fixtures, and every path under a `[declined]` prefix are left out, and a change made of tests alone counts its test lines
+- A generated file or a lockfile counts until a `[declined]` row names it
+- Each run of `canon labels apply` replaces the size label, one set by hand included
+
+### [risk]
+
+One of `risk: low`, `risk: medium`, and `risk: high`, saying how much care a reviewer brings. Nothing gates on it.
+
+| Key    | Type        | Default | Holds                                              |
+| ------ | ----------- | ------- | -------------------------------------------------- |
+| `high` | string list | none    | Path prefixes that make any change under them high |
+
+A mistake that can lose data or leak a secret is high whatever the kind of change. Otherwise the kinds each line names decide, the highest one winning, and the consequence settles a change none of them names:
+
+- **Low:** text, dependencies, config, or a small bug fix, or a mistake that is easy to see and to undo
+- **Medium:** new logic, a new endpoint, or a UI flow, or a mistake that changes behavior people rely on
+- **High:** a database migration, security, auth, infrastructure, or a payment flow, or a mistake that can lose data or leak a secret
+
+The plan proposes the level and the builder confirms it with `canon labels apply <number> --risk <level>`. A reviewer lifts it with `canon labels raise <number> <level>`. No run lowers a level the pull request already carries, so remove the label by hand to lower one.
 
 ## markdown.toml
 

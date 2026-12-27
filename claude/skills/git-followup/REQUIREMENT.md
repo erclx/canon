@@ -17,7 +17,7 @@ The push itself fails on two branch shapes. A caller that rebased before handing
 - Every follow-up syncs the body when it moves the scope, and the title when the shift makes it inaccurate, whether or not a reply runs
 - A pull request carrying review comments gets one reply, scanned for banned characters and phase labels and posted through a file, and none when the caller owns it
 - The push lands on a branch with no tracking ref, and on a rebased one under a lease that protects a commit this session never read
-- The evidence is posted through `pr-evidence` and read back with `canon pr evidence <number> --check --json`
+- The evidence is posted through `pr-evidence` and read back with `canon pr evidence <number> --check --json`, and the labels are applied again so the size follows the push
 
 ## Must not
 

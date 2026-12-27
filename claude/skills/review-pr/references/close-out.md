@@ -1,6 +1,6 @@
 ---
-title: Rewrite a repeated close-out in place
-description: The branch of review-pr Step 4 taken when the prior pass closed the review and this pass carries nothing owed, which replaces the standing close-out in place rather than posting a second one
+title: Rewrite a repeated close-out, and raise the risk label
+description: The branch of review-pr Step 4 taken when the prior pass closed the review and this pass carries nothing owed, which replaces the standing close-out in place rather than posting a second one, and the risk label any pass can raise
 ---
 
 # A close-out that repeats the standing one
@@ -47,3 +47,15 @@ The marker answers both, because `PUT` replaces the body and the marker is in it
 
 - `submittedAt` still stays at the original submission, and the poll's age test reads it
 - A rewritten close-out therefore ages from when it first landed, which is the right reading for a thread waiting on a human
+
+## Raising the risk
+
+Raise the label when this pass found the change riskier than its `risk:` label says, on an open pass or a close-out alike:
+
+```bash
+canon labels raise <number> <medium|high> --json
+```
+
+- Grade by the levels under `### Risk` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`
+- Skip it when the pull request carries no `risk:` label, and never lower one, which the verb refuses
+- Continue on any refusal, since nothing gates on the label

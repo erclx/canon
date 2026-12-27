@@ -14,6 +14,7 @@ Approved: operator, 2026-03-11, in planner-a
 
 - **Weight:** medium
 - **Reason:** new logic in one module, the send queue, and a narrow contract change to the advisory feed record with both consumers named
+- **Risk:** medium, a push sent late or after a lift misleads people about a surge, and the queue change can be reverted in one deploy
 
 ## Context read
 

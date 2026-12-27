@@ -108,3 +108,16 @@ formatting = [
   ".prettierignore",
   ".lintstagedrc",
 ]
+
+# One size label from the changed lines, at the default limits of 100 and 500.
+[size]
+
+# One risk label, forced high where a mistake can lose work, leak, or merge.
+[risk]
+high = [
+  ".github/",
+  "src/migrate/",
+  "src/secrets/",
+  "src/records/",
+  "src/pr/merge.ts",
+]

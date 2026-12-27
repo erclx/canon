@@ -117,6 +117,8 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
         of: ['string-list', table({ paths: 'string-list', color: 'string' })],
       }),
       declined: map('string-list'),
+      size: table({ small: 'integer', medium: 'integer' }),
+      risk: table({ high: 'string-list' }),
     }),
   },
   {
