@@ -54,6 +54,14 @@ When the plan's `## Design references` cites a board frame, name it as the compa
 
 The checkbox stays `- [ ]` followed by the action and the result, since the evidence comment reads boxes by that shape. Only the UI reviewer ticks a box, stamping it with the commit it passed at, and the comment carries that tick forward only while the head it names is current.
 
+### An app with no address
+
+Read `[drive]` in `canon/config/app.toml` before writing a box. When it sets `no-address`, no browser can open the app, so a person runs every box and no driver does.
+
+- Write each box as `- [ ] <verb> <target> → <expected visual result>`, with no route, width, or device class
+- Open on the step a person takes in the running app, such as "Open the panel from the command palette"
+- Keep `(taste)` where it applies, and drop `(local only)` and `(app: <name>)`, which only a driver reads
+
 ## Boxes no engine reads
 
 The UI review runs axe over every route it reaches, so a box restating what axe checks, such as contrast, a missing name, or a page title, adds a drive and catches nothing. Derive a box instead from the `ui-craft` references the changed surface reads, for each behavior below that it carries:
