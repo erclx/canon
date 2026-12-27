@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { shellQuote } from '@/cli/shell-quote'
 import {
   cellHolder,
   linkTo,
@@ -8,6 +9,7 @@ import {
   readSessions,
   removeBacklogRow,
   resolveLivePlan,
+  type SessionEntry,
   tasksDir,
 } from '@/tasks/archive'
 import { readDeclarations } from '@/tasks/reach'
@@ -557,6 +559,10 @@ export interface BoardWritten {
   readonly kept?: boolean
   /** Set when a row entered Up next, `derived` for a built Launch cell and `none` for no cell. */
   readonly launch?: 'derived' | 'none'
+  /** Set when a promote reached In flight and the task names no live session. */
+  readonly unrecorded?: true
+  /** The command that puts an `unrecorded` row back under Up next, last in the group. */
+  readonly next?: string
 }
 
 export type BoardOutcome = BoardWritten | BoardRefused
@@ -938,7 +944,7 @@ export async function placeTask(
     if (bad) return bad
   }
 
-  const session = await latestSessionName(root, stem)
+  const session = (await latestSession(root, stem))?.name
 
   const edit = (board: Board): Edited | BoardRefused => {
     const found = findRow(board, stem)
@@ -1000,13 +1006,13 @@ export async function placeTask(
   })
 }
 
-async function latestSessionName(
+async function latestSession(
   root: string,
   stem: string,
-): Promise<string | undefined> {
+): Promise<SessionEntry | undefined> {
   const file = join(tasksDir(root), `${stem}.md`)
   if (!existsSync(file)) return undefined
-  return cellHolder(readSessions(await readFile(file, 'utf8')))?.name
+  return cellHolder(readSessions(await readFile(file, 'utf8')))
 }
 
 async function removeFromBacklog(root: string, stem: string): Promise<boolean> {
@@ -1108,11 +1114,35 @@ function withBacklogLine(text: string, stem: string, line: string): string {
 
 export interface PromoteOptions {
   readonly waiting?: string
+  /**
+   * Reads the ids of every live session, undefined when that cannot be read.
+   * Without a reading, a recorded session counts as live.
+   */
+  readonly roster?: () => Promise<ReadonlySet<string> | undefined>
+}
+
+async function namesLiveSession(
+  root: string,
+  stem: string,
+  roster: PromoteOptions['roster'],
+): Promise<boolean> {
+  const session = await latestSession(root, stem)
+  if (!session) return false
+  const live = await roster?.()
+  return live?.has(session.sessionId) ?? true
+}
+
+/** The command that returns a promoted row, carrying the blocker In flight has no cell for. */
+function undoPromote(stem: string, waiting: string): string {
+  const kept = checkWaiting(waiting) ? PLANNED_WAITING : waiting
+  return `canon tasks place ${stem} --group up-next --waiting ${shellQuote(kept)}`
 }
 
 /**
  * Moves a row one group closer to `## In flight`, to its bottom. Dispatch runs
- * it after a launch, and `plan-link` once a parked row's plan is linked.
+ * it after a launch, and `plan-link` once a parked row's plan is linked. A move
+ * into In flight stands with no live session, since a launch by hand records
+ * one later, and the outcome carries the undo.
  */
 export async function promoteTask(
   root: string,
@@ -1124,9 +1154,12 @@ export async function promoteTask(
     if (bad) return bad
   }
 
-  return writeBoard(root, stem, (board) => {
+  let left = ''
+  const outcome = await writeBoard(root, stem, (board) => {
     const found = findRow(board, stem)
     if (!found) return refuse('no-row', `${stem} has no row on the board.`)
+
+    left = found.row.waiting ?? ''
 
     const target = PROMOTES_TO[found.group]
     if (!target) {
@@ -1153,6 +1186,10 @@ export async function promoteTask(
 
     return { board: next, group: target, from: found.group, ruled: target }
   })
+
+  if (!outcome.ok || outcome.group !== 'In flight') return outcome
+  if (await namesLiveSession(root, stem, options.roster)) return outcome
+  return { ...outcome, unrecorded: true, next: undoPromote(stem, left) }
 }
 
 /** What linking a plan did to the task's row, and why when it did nothing. */

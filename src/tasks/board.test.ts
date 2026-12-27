@@ -37,6 +37,8 @@ function board(...sections: readonly string[]): string {
 interface TaskFixture {
   readonly title?: string
   readonly plans?: readonly string[]
+  /** One `Sessions:` entry, as in `worker-one (<sessionId>)`. */
+  readonly session?: string
 }
 
 async function seedTask(
@@ -44,14 +46,15 @@ async function seedTask(
   fixture: TaskFixture = {},
 ): Promise<void> {
   mkdirSync(tasksDir(ROOT), { recursive: true })
-  const { title = `${stem}: A task`, plans = [] } = fixture
+  const { title = `${stem}: A task`, plans = [], session } = fixture
   const cites =
     plans.length > 0
       ? `Plan: ${plans.map((plan) => `[feature-${plan}](../plans/feature-${plan}.md)`).join(', ')}\n\n`
       : ''
+  const names = session ? `Sessions: ${session}\n\n` : ''
   await writeFile(
     join(tasksDir(ROOT), `${stem}.md`),
-    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}## Outcomes\n\n- [ ] it ships\n`,
+    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}${names}## Outcomes\n\n- [ ] it ships\n`,
   )
 }
 
@@ -1144,6 +1147,75 @@ describe('promoteTask', () => {
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
       '| [v1.0: One](v1.0-one.md) | 1 file |  | the gate |',
     )
+  })
+
+  describe('warning on a row nothing runs', () => {
+    const SESSION = '22222222-2222-4222-8222-222222222222'
+
+    async function seedReadyRow(session?: string): Promise<void> {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'], session })
+      await seedBoard(
+        ...UP_NEXT,
+        "| [v1.0: One](v1.0-one.md) | `a.ts` | the operator's call |",
+      )
+    }
+
+    it('should name the undo when the task records no session', async () => {
+      await seedReadyRow()
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        group: 'In flight',
+        unrecorded: true,
+        next: `canon tasks place v1.0-one --group up-next --waiting 'the operator'\\''s call'`,
+      })
+    })
+
+    it('should warn when the only recorded session has ended', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => new Set(),
+      })
+
+      expect(outcome).toMatchObject({ ok: true, unrecorded: true })
+    })
+
+    it('should stay silent when the recorded session is live', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => new Set([SESSION]),
+      })
+
+      expect(outcome).toMatchObject({ ok: true, group: 'In flight' })
+      expect(outcome).not.toHaveProperty('unrecorded')
+      expect(outcome).not.toHaveProperty('next')
+    })
+
+    it('should stay silent on a recorded session when the roster is unreadable', async () => {
+      await seedReadyRow(`worker-one (${SESSION})`)
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => undefined,
+      })
+
+      expect(outcome).not.toHaveProperty('unrecorded')
+    })
+
+    it('should stay silent on a row moving up to Up next', async () => {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'] })
+      await seedBoard(...NEEDS_A_PLAN, '| [v1.0: One](v1.0-one.md) | a plan |')
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({ ok: true, group: 'Up next' })
+      expect(outcome).not.toHaveProperty('unrecorded')
+    })
   })
 
   it('should refuse a row already under In flight', async () => {
