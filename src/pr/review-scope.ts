@@ -143,8 +143,12 @@ const UI_MARKER = /^<!--\s*review-ui:\s*head=([0-9a-f]{7,40})\s*-->$/
 const UI_COUNTS =
   /^(\d+) failed · (\d+) need your eyes · (\d+) passed · (\d+) not driven$/
 
+/** Where a verdict's first section or fold starts, past which no count line is read. */
+const UI_SECTION = /^(?:### |<details)/
+
 export function readUiCounts(body: string): UiCounts | undefined {
-  for (const raw of body.split('\n').slice(1, 6)) {
+  for (const raw of body.split('\n').slice(1)) {
+    if (UI_SECTION.test(raw)) return undefined
     const match = UI_COUNTS.exec(raw.trim())
     if (match === null) continue
     const [, failed, eyes, passed, notDriven] = match.map(Number)

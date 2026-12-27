@@ -381,6 +381,15 @@ describe('readUiCounts', () => {
     },
   )
 
+  it.each(['### Passed', '<details>'])(
+    'should read nothing from a count line below %s',
+    (opener) => {
+      const body = `## UI review closed\n\n${opener}\n\n${COUNT_LINE}`
+
+      expect(readUiCounts(body)).toBeUndefined()
+    },
+  )
+
   it('should read nothing when the body carries no count line', () => {
     expect(readUiCounts(UI_CLOSED)).toBeUndefined()
   })
