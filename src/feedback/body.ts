@@ -139,10 +139,10 @@ function surfaceField(body: string): string | undefined {
 }
 
 const DOMAIN_LABELS: readonly { pattern: RegExp; label: string }[] = [
-  { pattern: /\bskills?\b/, label: 'skills' },
-  { pattern: /\b(?:cli)s?\b/, label: 'cli' },
-  { pattern: /\b(?:tooling|seeds?)\b/, label: 'tooling' },
-  { pattern: /\b(?:governance)s?\b/, label: 'governance' },
+  { pattern: /\bskills?\b/, label: 'area: skills' },
+  { pattern: /\b(?:cli)s?\b/, label: 'area: cli' },
+  { pattern: /\b(?:tooling|seeds?)\b/, label: 'area: tooling' },
+  { pattern: /\b(?:governance)s?\b/, label: 'area: governance' },
 ]
 
 /**

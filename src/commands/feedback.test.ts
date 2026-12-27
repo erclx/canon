@@ -200,14 +200,14 @@ describe('deriveTitle', () => {
 })
 
 describe('deriveDomainLabels', () => {
-  it('should map a plugin skill surface to the skills label', () => {
-    expect(deriveDomainLabels(report())).toEqual(['skills'])
+  it('should map a plugin skill surface to the area: skills label', () => {
+    expect(deriveDomainLabels(report())).toEqual(['area: skills'])
   })
 
   it('should map a surface naming two domains to both labels in table order', () => {
     const body = report({ Surface: 'plugin skill and CLI, canon feedback' })
 
-    expect(deriveDomainLabels(body)).toEqual(['skills', 'cli'])
+    expect(deriveDomainLabels(body)).toEqual(['area: skills', 'area: cli'])
   })
 
   it('should map tooling and governance words together', () => {
@@ -215,31 +215,34 @@ describe('deriveDomainLabels', () => {
       Surface: 'tooling config and governance rules, base',
     })
 
-    expect(deriveDomainLabels(body)).toEqual(['tooling', 'governance'])
+    expect(deriveDomainLabels(body)).toEqual([
+      'area: tooling',
+      'area: governance',
+    ])
   })
 
   it('should match the domain word in a near variant of the tooling type', () => {
     const body = report({ Surface: 'tooling sync, base' })
 
-    expect(deriveDomainLabels(body)).toEqual(['tooling'])
+    expect(deriveDomainLabels(body)).toEqual(['area: tooling'])
   })
 
   it('should match the domain word in a near variant of the governance type', () => {
     const body = report({ Surface: 'governance stack, core' })
 
-    expect(deriveDomainLabels(body)).toEqual(['governance'])
+    expect(deriveDomainLabels(body)).toEqual(['area: governance'])
   })
 
   it('should return a label once when two words map to it', () => {
     const body = report({ Surface: 'seed, tooling/claude/seeds/CLAUDE.md' })
 
-    expect(deriveDomainLabels(body)).toEqual(['tooling'])
+    expect(deriveDomainLabels(body)).toEqual(['area: tooling'])
   })
 
   it('should ignore domain words after the first comma', () => {
     const body = report({ Surface: 'CLI, canon tasks list' })
 
-    expect(deriveDomainLabels(body)).toEqual(['cli'])
+    expect(deriveDomainLabels(body)).toEqual(['area: cli'])
   })
 
   it('should return no labels for a surface type the table does not name', () => {
@@ -417,10 +420,10 @@ describe('filing a report', () => {
     'should file with every topic label the repository holds',
     async () => {
       const filed = await file(twoTopics, {
-        labels: ['feedback', 'skills', 'cli'],
+        labels: ['feedback', 'area: skills', 'area: cli'],
       })
 
-      expect(filed.labels).toEqual(['feedback', 'skills', 'cli'])
+      expect(filed.labels).toEqual(['feedback', 'area: skills', 'area: cli'])
     },
     RUN_TIMEOUT_MS,
   )
@@ -428,9 +431,9 @@ describe('filing a report', () => {
   it(
     'should drop only the topic label the repository lacks',
     async () => {
-      const filed = await file(twoTopics, { labels: ['feedback', 'cli'] })
+      const filed = await file(twoTopics, { labels: ['feedback', 'area: cli'] })
 
-      expect(filed.labels).toEqual(['feedback', 'cli'])
+      expect(filed.labels).toEqual(['feedback', 'area: cli'])
       expect(filed.exitCode).toBe(0)
     },
     RUN_TIMEOUT_MS,
@@ -439,9 +442,9 @@ describe('filing a report', () => {
   it(
     'should send the feedback label even when the list does not carry it',
     async () => {
-      const filed = await file(twoTopics, { labels: ['cli'] })
+      const filed = await file(twoTopics, { labels: ['area: cli'] })
 
-      expect(filed.labels).toEqual(['feedback', 'cli'])
+      expect(filed.labels).toEqual(['feedback', 'area: cli'])
     },
     RUN_TIMEOUT_MS,
   )
