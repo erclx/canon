@@ -60,6 +60,11 @@ describe('canon pr post', () => {
   }
   const payload = (): unknown =>
     JSON.parse(readFileSync(join(dir, 'payload.json'), 'utf8'))
+  const payloads = (): unknown[] =>
+    readFileSync(join(dir, 'payloads'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
   const writes = (): string[] =>
     existsSync(join(dir, 'writes'))
       ? readFileSync(join(dir, 'writes'), 'utf8').trim().split('\n')
@@ -75,6 +80,7 @@ describe('canon pr post', () => {
         id: 11,
         url: 'https://github.com/o/r/pull/7#x',
         linked: 0,
+        threads: { opened: [], replied: [], edited: [], kept: [] },
         density: [],
       }),
       exit: 0,
@@ -177,6 +183,181 @@ describe('canon pr post', () => {
       expect(record.linkFailure).toEqual(expect.any(String))
       expect(payload()).toEqual({ body: RESPONSE })
       expect(exit).toBe(0)
+    })
+  })
+
+  describe('threads', () => {
+    const HEAD = 'a'.repeat(40)
+    const link = (lines: string): string =>
+      `[line](https://github.com/o/r/blob/${HEAD}/src/a.ts#${lines})`
+    const inline = (id: number, over: Record<string, unknown> = {}) => ({
+      id,
+      pull_request_review_id: 11,
+      in_reply_to_id: null,
+      path: 'src/a.ts',
+      line: null,
+      start_line: null,
+      original_line: 4,
+      original_start_line: null,
+      body: '**minor**: no.',
+      html_url: `https://github.com/o/r/pull/7#discussion_r${id}`,
+      created_at: '2026-12-27T10:00:00Z',
+      user: { login: 'me' },
+      ...over,
+    })
+
+    it('should post a review with a thread per finding in the diff', async () => {
+      writeFileSync(
+        bodyFile,
+        `## Review\n\n0 critical, 0 should-fix, 3 minor.\n\n**\`src/a.ts\`**\n\n- **minor** (${link('L4')}): one.\n- **minor** (${link('L2-L3')}): two.\n- **minor** (${link('L90')}): far.\n`,
+      )
+
+      const { record } = await runPost([
+        '7',
+        '--body-file',
+        bodyFile,
+        '--review',
+        '--commit',
+        HEAD,
+      ])
+
+      expect(payload()).toEqual({
+        event: 'COMMENT',
+        commit_id: HEAD,
+        body: `## Review\n\n0 critical, 0 should-fix, 3 minor.\n\n**\`src/a.ts\`**\n\n- **minor** (${link('L90')}): far.\n`,
+        comments: [
+          {
+            path: 'src/a.ts',
+            line: 4,
+            side: 'RIGHT',
+            body: '**minor**: one.',
+          },
+          {
+            path: 'src/a.ts',
+            line: 3,
+            side: 'RIGHT',
+            start_line: 2,
+            start_side: 'RIGHT',
+            body: '**minor**: two.',
+          },
+        ],
+      })
+      expect(record.threads).toEqual({
+        opened: [
+          { severity: 'minor', file: 'src/a.ts', line: 4 },
+          { severity: 'minor', file: 'src/a.ts', line: 2 },
+        ],
+        replied: [],
+        edited: [],
+        kept: [{ severity: 'minor', file: 'src/a.ts', line: 90 }],
+      })
+    })
+
+    it('should reply on the original line of its own thread, then post the response', async () => {
+      writeFileSync(
+        join(dir, 'inline.json'),
+        JSON.stringify([
+          inline(30),
+          inline(31, { user: { login: 'stranger' } }),
+        ]),
+      )
+      writeFileSync(
+        bodyFile,
+        '## Review response\n\nFixed.\n\n- **minor**, `a.ts` line 4: declined. It is asked for.\n',
+      )
+
+      const { record } = await runPost(['7', '--body-file', bodyFile])
+
+      expect(writes()).toEqual([
+        'api -X POST repos/{owner}/{repo}/pulls/7/comments/30/replies --input -',
+        'api -X POST repos/{owner}/{repo}/issues/7/comments --input -',
+      ])
+      expect(payloads()).toEqual([
+        {
+          body: 'Declined. It is asked for.\n\n<!-- review-address: reply -->',
+        },
+        { body: '## Review response\n\nFixed.\n' },
+      ])
+      expect(record).toMatchObject({
+        threads: { replied: [{ severity: 'minor', file: 'a.ts', line: 4 }] },
+      })
+    })
+
+    it('should update the reply a response sent when the response is edited', async () => {
+      writeFileSync(
+        join(dir, 'inline.json'),
+        JSON.stringify([
+          inline(30),
+          inline(40, {
+            in_reply_to_id: 30,
+            body: 'Fixed.\n\n<!-- review-address: reply -->',
+          }),
+        ]),
+      )
+      writeFileSync(
+        bodyFile,
+        '## Review response\n\nFixed.\n\n- **minor**, `a.ts` line 4: declined.\n',
+      )
+
+      await runPost(['7', '--body-file', bodyFile, '--edit-comment', '11'])
+
+      expect(writes()).toEqual([
+        'api -X PATCH repos/{owner}/{repo}/pulls/comments/40 --input -',
+        'api -X PATCH repos/{owner}/{repo}/issues/comments/11 --input -',
+      ])
+    })
+
+    it('should name what landed when a reply is refused and send no comment', async () => {
+      writeFileSync(join(dir, 'inline.json'), JSON.stringify([inline(30)]))
+      writeFileSync(join(dir, 'fail'), 'gh: Forbidden (HTTP 403)')
+      writeFileSync(
+        bodyFile,
+        '## Review response\n\n- **minor**, `a.ts` line 4: declined.\n',
+      )
+
+      const { record, exit } = await runPost(['7', '--body-file', bodyFile])
+
+      expect(record).toMatchObject({
+        reason: 'post-failed',
+        mayHaveLanded: false,
+        threads: { replied: [] },
+      })
+      expect(writes()).toHaveLength(1)
+      expect(exit).toBe(1)
+    })
+
+    it('should send one reply to the comment that opened the thread', async () => {
+      writeFileSync(bodyFile, 'It still breaks.\n')
+
+      const { record } = await runPost([
+        '7',
+        '--body-file',
+        bodyFile,
+        '--reply',
+        '44',
+      ])
+
+      expect(record.reason).toBe('posted')
+      expect(writes()).toEqual([
+        'api -X POST repos/{owner}/{repo}/pulls/7/comments/30/replies --input -',
+      ])
+      expect(payload()).toEqual({ body: 'It still breaks.\n' })
+    })
+
+    it.each([
+      ['another pull request', '45'],
+      ['nothing', '46'],
+    ])('should refuse a reply to a comment on %s', async (_name, id) => {
+      const { record } = await runPost([
+        '7',
+        '--body-file',
+        bodyFile,
+        '--reply',
+        id,
+      ])
+
+      expect(record.reason).toBe('bad-input')
+      expect(writes()).toEqual([])
     })
   })
 
@@ -284,7 +465,10 @@ describe('canon pr post', () => {
     ['a pin with no review', ['7', '--commit', PINNED]],
     ['a short commit', ['7', '--review', '--commit', 'abc1234']],
     ['two targets', ['7', '--review', '--edit-comment', '11']],
+    ['a reply beside a review', ['7', '--reply', '44', '--review']],
+    ['a reply beside an edit', ['7', '--reply', '44', '--edit-review', '11']],
     ['a malformed id', ['7', '--edit-comment', '#11']],
+    ['a malformed reply id', ['7', '--reply', 'r44']],
   ])('should refuse %s as bad-input and write nothing', async (_name, args) => {
     const { record, exit } = await runPost([...args, '--body-file', bodyFile])
 

@@ -1,10 +1,26 @@
 import { type BodyScan, scanBody } from '@/labels/body-scan'
 import {
-  type LinkedPost,
+  headingOf,
   linkPost,
   namesIn,
+  OPEN,
   type PostFacts,
+  type PostNames,
+  RESPONSE,
 } from '@/pr/post-links'
+import {
+  answersLines,
+  type DiffFile,
+  type FindingName,
+  findingsIn,
+  markReply,
+  type NewThread,
+  type ReviewThread,
+  splitResponse,
+  splitReview,
+  splitReviewEdit,
+  splitStandingResponse,
+} from '@/pr/threads'
 
 /** Why the verb published nothing it can vouch for. */
 export type PostRefusal =
@@ -17,9 +33,18 @@ export type PostRefusal =
 /** What one write creates or replaces. */
 export type PostTarget =
   | { readonly kind: 'comment' }
-  | { readonly kind: 'review'; readonly commit?: string }
+  | {
+      readonly kind: 'review'
+      readonly commit?: string
+      /** The threads the same call opens, so GitHub takes both or neither. */
+      readonly threads?: readonly NewThread[]
+    }
+  /** A reply in the thread this comment sits in. */
+  | { readonly kind: 'reply'; readonly to: number }
   | { readonly kind: 'edit-comment'; readonly id: number }
   | { readonly kind: 'edit-review'; readonly id: number }
+  /** One comment inside a thread, which only another post's split writes. */
+  | { readonly kind: 'edit-thread'; readonly id: number }
 
 export interface Posted {
   readonly id: number
@@ -48,6 +73,8 @@ export type PostRead<T> =
 export interface PostPull {
   /** The head commit. */
   readonly head: string
+  /** The branch it merges into, absent when GitHub's answer held none. */
+  readonly base?: string
   /** The repository's web address, absent when GitHub's answer held none. */
   readonly repoUrl?: string
 }
@@ -56,6 +83,13 @@ export interface PostedComment {
   /** The number of the thread the comment sits on. */
   readonly thread: number
   readonly createdAt?: string
+}
+
+export interface PostedInline {
+  /** The number of the pull request the thread sits on. */
+  readonly pull: number
+  /** The comment that opened the thread, which is the only one GitHub takes a reply to. */
+  readonly root: number
 }
 
 /** Everything the verb reads or writes, injected so every refusal runs without a network. */
@@ -70,6 +104,11 @@ export interface PostApi {
   readReviews(): Promise<PostRead<PostFacts['reviews']>>
   /** The comments the posting account wrote. */
   readComments(): Promise<PostRead<PostFacts['comments']>>
+  /** What the pull request changes at one commit, against the branch it merges into. */
+  readDiff(base: string, commit: string): Promise<PostRead<readonly DiffFile[]>>
+  /** The threads the posting account opened on a line, oldest first, with every reply in each. */
+  readThreads(): Promise<PostRead<readonly ReviewThread[]>>
+  readInline(id: number): Promise<PostRead<PostedInline>>
   write(target: PostTarget, body: string): Promise<WriteOutcome>
 }
 
@@ -80,10 +119,20 @@ export interface PostOptions {
   readonly target: PostTarget
 }
 
+/** Where each finding of a review or a response went. */
+export interface ThreadReport {
+  readonly opened: readonly FindingName[]
+  readonly replied: readonly FindingName[]
+  readonly edited: readonly FindingName[]
+  readonly kept: readonly FindingName[]
+}
+
 interface RefusedPost {
   readonly isOk: false
   readonly reason: PostRefusal
   readonly scan: BodyScan
+  /** What landed in threads before the failure, present when the post stopped among them. */
+  readonly halted?: ThreadReport
   readonly detail?: string
   /** True only when a failed write got no answer, so the thread may hold it. */
   readonly mayHaveLanded: boolean
@@ -97,6 +146,9 @@ interface SentPost extends Posted {
   readonly linked: number
   /** Why the text went out with no link added, when a read for one failed. */
   readonly linkFailure?: string
+  readonly threads: ThreadReport
+  /** Why every finding stayed in the comment, when a thread was due. */
+  readonly threadFailure?: string
 }
 
 export type PostRecord = SentPost | RefusedPost
@@ -110,32 +162,40 @@ const MAX_BODY = 65_536
 /** Stands in for a read the text did not need. */
 const NOTHING: PostRead<never[]> = { kind: 'read', value: [] }
 
-interface LinkedBody extends LinkedPost {
+/** Turns one text into what is sent, reading each fact the texts share once. */
+interface Linker {
+  link(text: string): { readonly body: string; readonly linked: number }
   readonly failure?: string
 }
 
 /**
- * The text with its links, or as written when a read fails or the links would
- * carry it past GitHub's limit, since a link is never worth the post. Each read
- * runs only when the text names something it settles.
+ * Links each text of one post, or leaves them as written when a read fails or
+ * the links would carry one past GitHub's limit, since a link is never worth the
+ * post. Each read runs only when a text names something it settles.
  */
-async function addLinks(
+async function readLinks(
   api: PostApi,
   number: number,
-  body: string,
+  heading: string,
+  texts: readonly string[],
   repoUrl: string | undefined,
   answeredBy: string | undefined,
-): Promise<LinkedBody> {
-  const names = namesIn(body)
+): Promise<Linker> {
+  const asWritten = (failure?: string): Linker => ({
+    link: (body) => ({ body, linked: 0 }),
+    ...(failure !== undefined && { failure }),
+  })
+  const names = mergeNames(
+    texts.map((text) => namesIn(underHeading(heading, text))),
+  )
   const needsRead =
     names.commits.length > 0 ||
     names.hasFindings ||
     names.hasFiles ||
     names.hasResponse
-  if (!needsRead) return { body, linked: 0 }
+  if (!needsRead) return asWritten()
   if (repoUrl === undefined) {
-    const failure = 'The pull request carried no web address.'
-    return { body, linked: 0, failure }
+    return asWritten('The pull request carried no web address.')
   }
 
   const [commits, changed, reviews, comments] = await Promise.all([
@@ -156,11 +216,9 @@ async function addLinks(
     reviews,
     comments,
   ].find((read) => read.kind === 'failed')
-  if (failed?.kind === 'failed') {
-    return { body, linked: 0, failure: failed.detail }
-  }
+  if (failed?.kind === 'failed') return asWritten(failed.detail)
 
-  const linked = linkPost(body, {
+  const facts: PostFacts = {
     repoUrl,
     number,
     commits: new Map(
@@ -172,34 +230,320 @@ async function addLinks(
     reviews: reviews.kind === 'read' ? reviews.value : [],
     comments: comments.kind === 'read' ? comments.value : [],
     ...(answeredBy !== undefined && { answeredBy }),
-  })
-  if (linked.body.length > MAX_BODY) {
-    const failure = "The links would carry the text past GitHub's limit."
-    return { body, linked: 0, failure }
   }
-  return linked
+  const linkers = texts.map((text) => {
+    const { body, linked } = linkPost(underHeading(heading, text), facts)
+    const own = text.startsWith(heading) ? body : body.slice(heading.length + 1)
+    return [text, { body: own, linked }] as const
+  })
+  if (linkers.some(([, { body }]) => body.length > MAX_BODY)) {
+    return asWritten("The links would carry the text past GitHub's limit.")
+  }
+  const linked = new Map(linkers)
+  return { link: (text) => linked.get(text) ?? { body: text, linked: 0 } }
+}
+
+/** A thread's text as the post it was split from would read, since the heading decides what is linked. */
+function underHeading(heading: string, text: string): string {
+  return text.startsWith(heading) ? text : `${heading}\n${text}`
+}
+
+function mergeNames(names: readonly PostNames[]): PostNames {
+  return {
+    commits: [...new Set(names.flatMap(({ commits }) => commits))],
+    hasFindings: names.some(({ hasFindings }) => hasFindings),
+    hasFiles: names.some(({ hasFiles }) => hasFiles),
+    hasResponse: names.some(({ hasResponse }) => hasResponse),
+  }
+}
+
+/** One write inside a thread, sent ahead of the comment it was split from. */
+interface ThreadWrite {
+  readonly target: Extract<PostTarget, { kind: 'reply' | 'edit-thread' }>
+  readonly text: string
+  readonly finding: FindingName
+  /** What the thread already holds there, so a write that changes nothing is skipped. */
+  readonly standing?: string
+}
+
+/** A post cut into its comment and what goes to threads. */
+interface Arrangement {
+  readonly body: string
+  readonly open: readonly NewThread[]
+  readonly ahead: readonly ThreadWrite[]
+  readonly opened: readonly FindingName[]
+  readonly kept: readonly FindingName[]
+  readonly failure?: string
+}
+
+/** A response or an edit whose threads went unread, so sending it could repeat one. */
+interface Unarranged {
+  readonly unread: string
+}
+
+/** The threads a response or an edit is matched against, or why they went unread. */
+async function threadsFor(
+  api: PostApi,
+): Promise<readonly ReviewThread[] | Unarranged> {
+  const read = await api.readThreads()
+  if (read.kind === 'read') return read.value
+  const detail = read.kind === 'failed' ? ` ${read.detail}` : ''
+  return {
+    unread: `The threads could not be read, so the text might repeat one.${detail}`,
+  }
 }
 
 /**
- * Scans one body and sends that string with its links added, so nothing else
- * can change between the check and the post. The write runs once whatever it answers, since a second
- * one after a timeout would publish the text twice.
+ * Cuts a new review into its comment and the threads it opens. One whose diff
+ * cannot be read goes out whole, which loses no finding.
+ */
+async function arrangeReview(
+  api: PostApi,
+  whole: Arrangement,
+  commit: string,
+  pull: PostPull,
+): Promise<Arrangement> {
+  const findings = findingsIn(whole.body, pull.repoUrl)
+  const kept = findings.map(({ name }) => name)
+  if (!findings.some(({ at }) => at !== undefined)) return { ...whole, kept }
+  if (pull.base === undefined) {
+    const failure = 'The pull request carried no base branch.'
+    return { ...whole, kept, failure }
+  }
+  const files = await api.readDiff(pull.base, commit)
+  if (files.kind !== 'read') {
+    const failure =
+      files.kind === 'failed'
+        ? files.detail
+        : 'GitHub knows no diff at the reviewed commit.'
+    return { ...whole, kept, failure }
+  }
+  const { threads, ...split } = splitReview(whole.body, findings, {
+    commit,
+    files: files.value,
+  })
+  return { ...whole, ...split, open: threads }
+}
+
+/** Cuts an edited review into its comment and new text for the threads it opened. */
+async function arrangeReviewEdit(
+  api: PostApi,
+  whole: Arrangement,
+  review: number,
+  repoUrl: string | undefined,
+): Promise<Arrangement | Unarranged> {
+  const findings = findingsIn(whole.body, repoUrl)
+  if (!findings.some(({ at }) => at !== undefined)) {
+    return { ...whole, kept: findings.map(({ name }) => name) }
+  }
+  const threads = await threadsFor(api)
+  if ('unread' in threads) return threads
+  const own = threads.filter((thread) => thread.review === review)
+  const { edits, ...split } = splitReviewEdit(whole.body, findings, own)
+  return {
+    ...whole,
+    ...split,
+    ahead: edits.map(({ id, body: text, finding }) => ({
+      target: { kind: 'edit-thread', id },
+      text,
+      finding,
+      standing: own.find((thread) => thread.id === id)?.body,
+    })),
+  }
+}
+
+/** Cuts a response into its comment and a reply per thread, or an edit into new text for the replies it sent. */
+async function arrangeResponse(
+  api: PostApi,
+  whole: Arrangement,
+  isEdit: boolean,
+  postedAt: string | undefined,
+): Promise<Arrangement | Unarranged> {
+  if (!answersLines(whole.body)) return whole
+  const threads = await threadsFor(api)
+  if ('unread' in threads) return threads
+
+  if (isEdit) {
+    const { edits, ...split } = splitStandingResponse(
+      whole.body,
+      threads,
+      postedAt,
+    )
+    const replies = threads.flatMap((thread) => thread.replies)
+    return {
+      ...whole,
+      ...split,
+      ahead: edits.map(({ id, body: text, finding }) => ({
+        target: { kind: 'edit-thread', id },
+        text: markReply(text),
+        finding,
+        standing: replies.find((reply) => reply.id === id)?.body,
+      })),
+    }
+  }
+
+  const { replies, ...split } = splitResponse(whole.body, threads)
+  return {
+    ...whole,
+    ...split,
+    ahead: replies.map(({ thread, text, finding }) => {
+      // Only the newest reply counts, since the reviewer answering it asks for another.
+      const last = thread.replies.at(-1)
+      return {
+        target: { kind: 'reply', to: thread.id },
+        text: markReply(text),
+        finding,
+        ...(last?.isResponse === true && { standing: last.body }),
+      }
+    }),
+  }
+}
+
+/** Decides where each finding goes. Only a review and the response to one are ever split. */
+async function arrange(
+  api: PostApi,
+  { body, target }: Pick<PostOptions, 'body' | 'target'>,
+  pull: PostPull,
+  answeredBy: string | undefined,
+): Promise<Arrangement | Unarranged> {
+  const whole = { body, open: [], ahead: [], opened: [], kept: [] }
+  const heading = headingOf(body)
+  if (heading === OPEN && target.kind === 'review') {
+    return arrangeReview(api, whole, target.commit ?? pull.head, pull)
+  }
+  if (heading === OPEN && target.kind === 'edit-review') {
+    return arrangeReviewEdit(api, whole, target.id, pull.repoUrl)
+  }
+  if (heading === RESPONSE && target.kind === 'comment') {
+    return arrangeResponse(api, whole, false, undefined)
+  }
+  if (heading === RESPONSE && target.kind === 'edit-comment') {
+    return arrangeResponse(api, whole, true, answeredBy)
+  }
+  return whole
+}
+
+/** A comment's words alone, so one whose links went out differently still reads as the same text. */
+function wordsOf(text: string): string {
+  return text.replace(/\[(`[^`]+`[^\]]*)\]\([^)\s]*\)/g, '$1').trim()
+}
+
+interface SentAhead {
+  readonly replied: readonly FindingName[]
+  readonly edited: readonly FindingName[]
+  readonly linked: number
+  /** The write that did not land, which stops the rest and the comment after them. */
+  readonly stopped?: Exclude<WriteOutcome, { kind: 'sent' }>
+}
+
+/** Sends each thread write in order, skipping one whose words the thread already holds. */
+async function sendAhead(
+  api: PostApi,
+  ahead: readonly ThreadWrite[],
+  linker: Linker,
+): Promise<SentAhead> {
+  const replied: FindingName[] = []
+  const edited: FindingName[] = []
+  let linked = 0
+  for (const { target, text, finding, standing } of ahead) {
+    if (standing === undefined || wordsOf(standing) !== wordsOf(text)) {
+      const sending = linker.link(text)
+      const outcome = await api.write(target, sending.body)
+      if (outcome.kind !== 'sent') {
+        return { replied, edited, linked, stopped: outcome }
+      }
+      linked += sending.linked
+    }
+    const landed = target.kind === 'reply' ? replied : edited
+    landed.push(finding)
+  }
+  return { replied, edited, linked }
+}
+
+interface SentMain {
+  readonly outcome: WriteOutcome
+  readonly linked: number
+  /** GitHub's reason when it refused a line, so the whole text went out as one review. */
+  readonly refusedLine?: string
+}
+
+/**
+ * Sends the comment or the review, with its threads in the same call. GitHub
+ * refuses the whole review over one line it will not take, so on that refusal
+ * nothing landed and the full text goes out once more with no thread.
+ */
+async function sendMain(
+  api: PostApi,
+  { body: whole, target }: Pick<PostOptions, 'body' | 'target'>,
+  { body, open }: Arrangement,
+  linker: Linker,
+  head: string,
+): Promise<SentMain> {
+  const main = linker.link(body)
+  if (target.kind !== 'review' || open.length === 0) {
+    return {
+      outcome: await api.write(target, main.body),
+      linked: main.linked,
+    }
+  }
+
+  const threads = open.map((thread) => ({
+    thread,
+    text: linker.link(thread.body),
+  }))
+  const commit = target.commit ?? head
+  const outcome = await api.write(
+    {
+      kind: 'review',
+      commit,
+      threads: threads.map(({ thread, text }) => ({
+        ...thread,
+        body: text.body,
+      })),
+    },
+    main.body,
+  )
+  const isLineRefused =
+    outcome.kind === 'refused' &&
+    outcome.status === UNPROCESSABLE &&
+    commit === head
+  if (isLineRefused) {
+    const text = linker.link(whole)
+    return {
+      outcome: await api.write(target, text.body),
+      linked: text.linked,
+      refusedLine: outcome.detail,
+    }
+  }
+  return {
+    outcome,
+    linked: threads.reduce((sum, { text }) => sum + text.linked, main.linked),
+  }
+}
+
+/**
+ * Scans one body and sends that string, its findings split into threads and its
+ * links added, so nothing else can change between the check and the post. Every
+ * write runs once, since a second one after a timeout would publish the text
+ * twice. The one resend follows a refusal, which posted nothing.
  */
 export async function post(
   api: PostApi,
   opts: PostOptions,
 ): Promise<PostRecord> {
-  const { number, body, target } = opts
+  const { number, body } = opts
+  let { target } = opts
   const scan = scanBody({ title: '', body, headRefName: '' })
   const refuse = (
     reason: PostRefusal,
     detail?: string,
-    mayHaveLanded = false,
+    extra: Partial<Pick<RefusedPost, 'mayHaveLanded' | 'halted'>> = {},
   ): RefusedPost => ({
     isOk: false,
     reason,
     scan,
-    mayHaveLanded,
+    mayHaveLanded: false,
+    ...extra,
     ...(detail !== undefined && { detail }),
   })
 
@@ -210,6 +554,7 @@ export async function post(
   const pull = await api.readPull()
   if (pull.kind === 'absent') return refuse('no-pull')
   if (pull.kind === 'failed') return refuse('post-failed', pull.detail)
+  const { head, repoUrl } = pull.value
 
   // A comment's edit endpoint carries no number, so a mistyped id would replace text on another thread.
   let answeredBy: string | undefined
@@ -221,24 +566,68 @@ export async function post(
     }
     answeredBy = comment.value.createdAt
   }
+  if (target.kind === 'reply') {
+    const comment = await api.readInline(target.to)
+    if (comment.kind === 'failed') return refuse('post-failed', comment.detail)
+    if (comment.kind === 'absent' || comment.value.pull !== number) {
+      return refuse('bad-input', notHere('review thread', target.to, number))
+    }
+    target = { kind: 'reply', to: comment.value.root }
+  }
 
-  const { repoUrl } = pull.value
-  const linking = await addLinks(api, number, body, repoUrl, answeredBy)
-  const outcome = await api.write(target, linking.body)
+  const arranged = await arrange(api, { body, target }, pull.value, answeredBy)
+  if ('unread' in arranged) return refuse('post-failed', arranged.unread)
+  const { open, ahead, opened, kept } = arranged
+  const linker = await readLinks(
+    api,
+    number,
+    headingOf(body),
+    [
+      arranged.body,
+      ...open.map((thread) => thread.body),
+      ...ahead.map(({ text }) => text),
+      ...(open.length > 0 ? [body] : []),
+    ],
+    repoUrl,
+    answeredBy,
+  )
+
+  const first = await sendAhead(api, ahead, linker)
+  const { replied, edited, stopped } = first
+  if (stopped !== undefined) {
+    return refuse('post-failed', stopped.detail, {
+      mayHaveLanded: stopped.kind === 'unconfirmed',
+      halted: { opened: [], replied, edited, kept },
+    })
+  }
+
+  const main = await sendMain(api, { body, target }, arranged, linker, head)
+  const { outcome, refusedLine } = main
   if (outcome.kind === 'sent') {
     const isEdit =
       target.kind === 'edit-comment' || target.kind === 'edit-review'
+    const threadFailure = refusedLine ?? arranged.failure
     return {
       isOk: true,
       reason: isEdit ? 'edited' : 'posted',
       ...outcome.posted,
       scan,
-      linked: linking.linked,
-      ...(linking.failure !== undefined && { linkFailure: linking.failure }),
+      linked: first.linked + main.linked,
+      ...(linker.failure !== undefined && { linkFailure: linker.failure }),
+      threads:
+        refusedLine === undefined
+          ? { opened, replied, edited, kept }
+          : {
+              opened: [],
+              replied,
+              edited,
+              kept: findingsIn(body, repoUrl).map(({ name }) => name),
+            },
+      ...(threadFailure !== undefined && { threadFailure }),
     }
   }
   if (outcome.kind === 'unconfirmed') {
-    return refuse('post-failed', outcome.detail, true)
+    return refuse('post-failed', outcome.detail, { mayHaveLanded: true })
   }
   if (target.kind === 'edit-review' && outcome.status === NOT_FOUND) {
     return refuse('bad-input', notHere('review', target.id, number))
@@ -247,7 +636,7 @@ export async function post(
   const isPinRefused =
     target.kind === 'review' &&
     target.commit !== undefined &&
-    target.commit !== pull.value.head &&
+    target.commit !== head &&
     outcome.status === UNPROCESSABLE
   return refuse(isPinRefused ? 'pin-refused' : 'post-failed', outcome.detail)
 }

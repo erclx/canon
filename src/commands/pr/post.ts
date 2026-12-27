@@ -23,19 +23,28 @@ import {
   type PostRead,
   type PostRefusal,
   type PostTarget,
+  type ThreadReport,
   type WriteOutcome,
 } from '@/pr/post'
 import {
   commentRowOf,
+  diffFileOf,
+  INLINE_FIELDS,
+  inlineThreadsOf,
   type RestComment,
+  type RestCompareFile,
+  type RestInline,
   type RestReview,
   reviewRowOf,
+  reviewThreadOf,
 } from '@/pr/rest'
+import type { FindingName, NewThread } from '@/pr/threads'
 
 interface PostCommandOptions extends ReadOptions {
   readonly bodyFile: string
   readonly review?: boolean
   readonly commit?: string
+  readonly reply?: string
   readonly editReview?: string
   readonly editComment?: string
 }
@@ -57,6 +66,9 @@ const POST_REFUSALS: Record<
 const MAY_HAVE_LANDED =
   'No answer came back from GitHub, so the text may have landed. Read the thread before running the verb again, since a second run would post it twice.'
 
+const HALTED =
+  'A write to one thread did not go through, so the comment after it was not sent. Run the verb again, since it skips a thread already holding its text.'
+
 export function registerPost(pr: Command): void {
   pr.command('post')
     .description(
@@ -67,6 +79,7 @@ export function registerPost(pr: Command): void {
     .requiredOption('--body-file <path>', 'The text to post, as markdown')
     .option('--review', 'Post a review as COMMENT rather than a comment')
     .option('--commit <sha>', 'With --review, the full commit it is pinned to')
+    .option('--reply <comment-id>', 'Reply in the thread this comment sits in')
     .option('--edit-review <id>', 'Replace the text of this review')
     .option('--edit-comment <id>', 'Replace the text of this comment')
     .option('--root <path>', 'Repository to post to, defaulting to the cwd')
@@ -78,6 +91,18 @@ export function registerPost(pr: Command): void {
         'Reads the file once, scans it, and sends what it scanned, so the path can',
         'be a variable and the file can be written by the same command. A relative',
         'path resolves against the cwd, not --root.',
+        '',
+        'With --review, a body opening on `## Review` is split. Each finding whose lines',
+        'sit in the diff at the reviewed commit opens a thread there, in the same call,',
+        'and everything else stays in the comment. When GitHub refuses a line, the whole',
+        'text is posted as one review, and `threadFailure` says why.',
+        '',
+        'A `## Review response` comment is split the same way. Each line naming a file',
+        'and a line goes out first as a reply in the one thread the posting account',
+        'opened there. A line matching no thread, or several, stays in the comment.',
+        '',
+        'An edit of either updates the threads and replies it posted. It opens no new',
+        'one, and leaves a thread its text no longer names as it is.',
         '',
         'A review, a response, a close, or a rebase note goes out with links added:',
         '  a commit in backticks           to the commit, when GitHub knows it',
@@ -99,8 +124,13 @@ export function registerPost(pr: Command): void {
         'A write runs once. When no answer comes back, `post-failed` carries',
         '`mayHaveLanded: true`, so read the thread before running it again.',
         '',
-        'Record: number, reason, id, url, linked, density, where `linked` counts the',
-        'links added. A refusal carries `message`, and `detail` where GitHub gave one.',
+        'When a write to a thread fails, the comment is not sent, and `threads` names',
+        'what landed. Run it again, since a thread already holding its text is skipped.',
+        '',
+        'Record: number, reason, id, url, linked, threads, density, where `linked`',
+        'counts the links added. `threads` holds `opened`, `replied`, `edited`, and',
+        '`kept`, each a list of severity, file, and line, and `kept` is what stayed in',
+        'the comment. A refusal carries `message`, and `detail` where GitHub gave one.',
         '',
         'Read `reason` on the JSON record:',
         '  posted        the comment or review is up',
@@ -123,6 +153,7 @@ export function registerPost(pr: Command): void {
         '  canon pr post 1341 --body-file reply.md --json',
         '  canon pr post 1341 --body-file review.md --review --commit <sha> --json',
         '  canon pr post 1341 --body-file reply.md --edit-comment 987 --json',
+        '  canon pr post 1341 --body-file still-open.md --reply 654 --json',
         '',
       ].join('\n'),
     )
@@ -133,20 +164,21 @@ export function registerPost(pr: Command): void {
 
 /** What the flags ask for, or the sentence saying why they ask for nothing. */
 function readTarget(opts: PostCommandOptions): PostTarget | string {
-  const { review = false, commit, editReview, editComment } = opts
-  const modes = [review, editReview !== undefined, editComment !== undefined]
-  if (modes.filter(Boolean).length > 1) {
-    return 'Pass one of --review, --edit-review, and --edit-comment.'
+  const { review = false, commit, reply, editReview, editComment } = opts
+  const ids = [reply, editReview, editComment].filter((id) => id !== undefined)
+  if (ids.length + Number(review) > 1) {
+    return 'Pass one of --review, --reply, --edit-review, and --edit-comment.'
   }
   if (commit !== undefined && !review) return '--commit needs --review.'
   if (commit !== undefined && !/^[0-9a-f]{40}$/i.test(commit)) {
     return `--commit takes the full 40-character commit, not ${JSON.stringify(commit)}.`
   }
 
-  const id = editReview ?? editComment
+  const [id] = ids
   if (id !== undefined && !POSITIVE_WHOLE.test(id)) {
     return `${JSON.stringify(id)} is not a review or comment id, which is a positive whole number.`
   }
+  if (reply !== undefined) return { kind: 'reply', to: Number(reply) }
   if (editReview !== undefined) {
     return { kind: 'edit-review', id: Number(editReview) }
   }
@@ -230,6 +262,16 @@ function isUnknownCommit(status: number | undefined): boolean {
   return status === 404 || status === 422
 }
 
+/** The account every write goes out under. */
+async function readLogin(root: string): Promise<PostRead<string>> {
+  const account = await callGh(root, ['user', '--jq', '{login}'])
+  if (account.kind !== 'answered') {
+    return { kind: 'failed', detail: account.detail }
+  }
+  const { login } = account.row
+  return typeof login === 'string' ? { kind: 'read', value: login } : UNREAD
+}
+
 /**
  * The rows of a listing the posting account wrote. Anyone can post under a
  * review heading on a public repository, so a link never follows a stranger's.
@@ -239,19 +281,16 @@ async function ownRows<T>(
   path: string,
   fields: readonly string[],
 ): Promise<PostRead<readonly T[]>> {
-  const [account, listing] = await Promise.all([
-    callGh(root, ['user', '--jq', '{login}']),
+  const [login, listing] = await Promise.all([
+    readLogin(root),
     listPages<T & { user: { login?: unknown } | null }>(root, path, [
       ...fields,
       'user',
     ]),
   ])
-  if (account.kind !== 'answered') {
-    return { kind: 'failed', detail: account.detail }
-  }
-  const { login } = account.row
-  if (listing.kind === 'refused' || typeof login !== 'string') return UNREAD
-  const value = listing.rows.filter((row) => row.user?.login === login)
+  if (login.kind !== 'read') return login
+  if (listing.kind === 'refused') return UNREAD
+  const value = listing.rows.filter((row) => row.user?.login === login.value)
   return { kind: 'read', value }
 }
 
@@ -310,18 +349,78 @@ function linkReads(
   }
 }
 
+/** The reads that decide which finding goes to a thread. */
+function threadReads(
+  root: string,
+  number: string,
+): Pick<PostApi, 'readDiff' | 'readThreads' | 'readInline'> {
+  return {
+    readDiff: async (base, commit) => {
+      const read = await callGh(root, [
+        `repos/{owner}/{repo}/compare/${encodeURIComponent(base)}...${commit}`,
+        '--jq',
+        '{files: [.files[]? | {filename, patch}]}',
+      ])
+      if (read.kind !== 'answered') {
+        return { kind: 'failed', detail: read.detail }
+      }
+      const files = read.row.files as readonly RestCompareFile[]
+      return { kind: 'read', value: files.map(diffFileOf) }
+    },
+    readThreads: async () => {
+      const [login, listing] = await Promise.all([
+        readLogin(root),
+        listPages<RestInline>(
+          root,
+          `repos/{owner}/{repo}/pulls/${number}/comments`,
+          INLINE_FIELDS,
+        ),
+      ])
+      if (login.kind !== 'read') return login
+      if (listing.kind === 'refused') return UNREAD
+      const value = inlineThreadsOf(listing.rows).flatMap(
+        (thread) => reviewThreadOf(thread, login.value) ?? [],
+      )
+      return { kind: 'read', value }
+    },
+    readInline: async (id) => {
+      const read = await callGh(root, [
+        `repos/{owner}/{repo}/pulls/comments/${id}`,
+      ])
+      if (read.kind !== 'answered') {
+        return read.kind === 'refused' && read.status === 404
+          ? { kind: 'absent' }
+          : { kind: 'failed', detail: read.detail }
+      }
+      const { pull_request_url: pullUrl, in_reply_to_id: opener } = read.row
+      const pull = /\/pulls\/(\d+)$/.exec(String(pullUrl))?.[1]
+      return pull === undefined
+        ? { kind: 'absent' }
+        : {
+            kind: 'read',
+            value: {
+              pull: Number(pull),
+              root: typeof opener === 'number' ? opener : id,
+            },
+          }
+    },
+  }
+}
+
 function postApi(root: string, number: string): PostApi {
   return {
     ...linkReads(root, number),
+    ...threadReads(root, number),
     readPull: async () => {
       const read = await readPull(root, number)
       if (read.kind === 'read') {
-        const { head, html_url: url } = read.row
+        const { base, head, html_url: url } = read.row
         const repoUrl = /^(.+)\/pull\/\d+$/.exec(url ?? '')?.[1]
         return {
           kind: 'read',
           value: {
             head: head?.sha ?? '',
+            ...(base?.ref !== undefined && { base: base.ref }),
             ...(repoUrl !== undefined && { repoUrl }),
           },
         }
@@ -372,7 +471,18 @@ function postApi(root: string, number: string): PostApi {
 interface PostRequest {
   readonly method: 'POST' | 'PUT' | 'PATCH'
   readonly path: string
-  readonly fields?: Record<string, string>
+  readonly fields?: Record<string, unknown>
+}
+
+/** A thread as the review call takes it, on the diff's new side. */
+function draftOf({ path, first, last, body }: NewThread) {
+  return {
+    path,
+    line: last,
+    side: 'RIGHT',
+    ...(first !== last && { start_line: first, start_side: 'RIGHT' }),
+    body,
+  }
 }
 
 function requestFor(target: PostTarget, number: string): PostRequest {
@@ -387,8 +497,18 @@ function requestFor(target: PostTarget, number: string): PostRequest {
         fields: {
           event: 'COMMENT',
           ...(target.commit !== undefined && { commit_id: target.commit }),
+          ...(target.threads !== undefined && {
+            comments: target.threads.map(draftOf),
+          }),
         },
       }
+    case 'reply':
+      return {
+        method: 'POST',
+        path: `${repo}/pulls/${number}/comments/${target.to}/replies`,
+      }
+    case 'edit-thread':
+      return { method: 'PATCH', path: `${repo}/pulls/comments/${target.id}` }
     case 'edit-comment':
       return { method: 'PATCH', path: `${repo}/issues/comments/${target.id}` }
     case 'edit-review':
@@ -423,6 +543,17 @@ function warnScan(scan: BodyScan): void {
       `line ${line} in ${section ?? 'the opening'}: ${kind} (${value} over ${limit})`,
     )
   }
+}
+
+/** Says where the findings went, on a post that had any to place. */
+function logThreads({ opened, replied, edited, kept }: ThreadReport): void {
+  const say = (names: readonly FindingName[], what: string): void => {
+    if (names.length > 0) logInfo(`${plural(names.length, 'finding')} ${what}`)
+  }
+  say(opened, 'opened as threads')
+  say(replied, 'answered in threads')
+  say(edited, 'updated in threads')
+  say(kept, 'kept in the comment')
 }
 
 async function runPost(
@@ -470,11 +601,17 @@ async function runPost(
   const density = record.scan.postDensity
 
   if (!record.isOk) {
-    const { reason, detail, mayHaveLanded } = record
+    const { reason, detail, mayHaveLanded, halted } = record
     if (reason === 'no-pull') {
       return refusePull({ reason, number }, emitJson, root)
     }
-    const message = mayHaveLanded ? MAY_HAVE_LANDED : POST_REFUSALS[reason]
+    if (halted !== undefined) logThreads(halted)
+    const message =
+      halted !== undefined
+        ? HALTED
+        : mayHaveLanded
+          ? MAY_HAVE_LANDED
+          : POST_REFUSALS[reason]
     return refuse(
       reason,
       detail === undefined ? message : `${detail} ${message}`,
@@ -483,21 +620,27 @@ async function runPost(
         ...(detail !== undefined && { detail }),
         ...(reason === 'scan-failed' && hitsOf(record.scan)),
         ...(reason === 'post-failed' && { mayHaveLanded }),
+        ...(halted !== undefined && { threads: halted }),
       },
     )
   }
 
-  const { reason, id, url, linked, linkFailure } = record
+  const { reason, id, url, linked, linkFailure, threads, threadFailure } =
+    record
   logStep(reason === 'posted' ? 'Posted' : 'Edited')
   logInfo(url)
   if (linked > 0) logInfo(plural(linked, 'link'))
   if (linkFailure !== undefined) {
     logWarn(`Sent as written, with no link added. ${linkFailure}`)
   }
+  logThreads(threads)
+  if (threadFailure !== undefined) {
+    logWarn(`Posted whole, with no thread opened. ${threadFailure}`)
+  }
   outro()
   if (emitJson) {
     process.stdout.write(
-      `${JSON.stringify({ root, number: Number(number), reason, id, url, linked, ...(linkFailure !== undefined && { linkFailure }), density })}\n`,
+      `${JSON.stringify({ root, number: Number(number), reason, id, url, linked, ...(linkFailure !== undefined && { linkFailure }), threads, ...(threadFailure !== undefined && { threadFailure }), density })}\n`,
     )
   }
   return 0
