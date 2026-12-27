@@ -956,7 +956,7 @@ describe('canon pr evidence reads the pull request', () => {
     )
   })
 
-  it('should render a base image for a modified path and new for an added one', async () => {
+  it('should pair a modified path with its base and mark an added one new', async () => {
     writeFixture(
       'files.tsv',
       'added\tevidence/dark/hero.png\nmodified\tevidence/dark/nav.png\n',
@@ -965,9 +965,9 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**hero** *(new)*')
+    expect(record.body).toContain('**dark / hero** new screen')
     expect(record.body).toContain(
-      '<summary>Base</summary>\n\n<img src="https://github.com/o/r/blob/cafe01/evidence/dark/nav.png?raw=true" width="1000" alt="nav base">',
+      '| <img src="https://github.com/o/r/blob/cafe01/evidence/dark/nav.png?raw=true" width="400" alt="nav base"> |',
     )
   })
 
@@ -1120,9 +1120,9 @@ describe('canon pr evidence reads the pull request', () => {
         const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
         expect(firstItem(record)).toMatchObject({ withinTolerance: false })
-        expect(record.body).toContain('<summary>dark (1)</summary>')
+        expect(record.body).not.toContain('Within tolerance')
         expect(record.body).toContain('/blob/cafe01/evidence/moved-dark.png')
-        expect(record.body).not.toContain('*(new)*')
+        expect(record.body).not.toContain('new screen')
       })
     })
 
@@ -1155,9 +1155,8 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**moved**\n\n<img ')
+    expect(record.body).toContain('**dark / moved** new screen\n\n<img ')
     expect(record.body).not.toContain('alt="moved base"')
-    expect(record.body).not.toContain('*(new)*')
   })
 
   it('should render a copied path as new', async () => {
@@ -1165,9 +1164,8 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**dup**\n\n<img ')
+    expect(record.body).toContain('**dark / dup** new screen\n\n<img ')
     expect(record.body).not.toContain('alt="dup base"')
-    expect(record.body).not.toContain('*(new)*')
   })
 
   it('should refuse would-empty and print no body when a render holds no cases over a comment that does', async () => {

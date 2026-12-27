@@ -9,13 +9,13 @@ import type { PreviewHeadReason } from '@/pr/preview'
 /** The path segment that marks an image as evidence a pull request should compare. */
 const EVIDENCE_SEGMENT = 'evidence'
 
-/** The most images a comment carries and still opens its states, since past it the page is a wall of screenshots. */
+/** The most images a sample carries and still opens, since past it the page is a wall of screenshots. */
 const EVIDENCE_OPEN_LIMIT = 6
 
 /** The body length past which the per-image blocks fold into the summary form, under GitHub's 65,536-character comment limit with room for the parts that always render whole. */
 const EVIDENCE_SUMMARY_THRESHOLD = 60_000
 
-/** The most images the summary form shows, twice what a comment opens inline. */
+/** The most images the summary form shows, twice what it opens inline. */
 const EVIDENCE_SAMPLE_LIMIT = 12
 
 /** How the line opening the summary form starts. */
@@ -247,7 +247,7 @@ export function readPngWidth(bytes: Uint8Array): number | undefined {
   return width > 0 ? width : undefined
 }
 
-/** A label and an attribute value share one escape, since a stem is a path segment placed in both. The pipe stays escaped, since a label once sat in a table cell. */
+/** A label and an attribute value share one escape, since a stem is a path segment placed in both. The pipe is escaped too, since a pair sits in a table row. */
 function escapeCell(text: string): string {
   return text
     .replaceAll('&', '&amp;')
@@ -266,8 +266,13 @@ function unescapeCell(text: string): string {
     .replaceAll('&amp;', '&')
 }
 
-function evidenceImage(url: string, alt: string, width?: number): string {
-  const shown = Math.min(width ?? IMAGE_WIDTH, IMAGE_WIDTH)
+function evidenceImage(
+  url: string,
+  alt: string,
+  width?: number,
+  ceiling = IMAGE_WIDTH,
+): string {
+  const shown = Math.min(width ?? ceiling, ceiling)
   return `<img src="${url}" width="${shown}" alt="${alt}">`
 }
 
@@ -284,12 +289,12 @@ const HEAD_IMAGE_PATTERN = /<img [^>]*alt="[^"]* head">/g
 /** The form a case name takes when it names a view, a theme, and a width. Anchored on the right, since a view may carry hyphens. */
 const CASE_NAME = /^(.+)-(dark|light)-(\d+)$/
 
-const THEMES = ['dark', 'light'] as const
+const THEMES = ['light', 'dark'] as const
 
 type Theme = (typeof THEMES)[number]
 
-interface ViewCase {
-  readonly item: EvidenceItem
+interface CaseName {
+  readonly view: string
   readonly theme: Theme
   readonly width: string
 }
@@ -298,13 +303,7 @@ function isTheme(value: string): value is Theme {
   return value === 'dark' || value === 'light'
 }
 
-function readCaseName(stem: string):
-  | {
-      readonly view: string
-      readonly theme: Theme
-      readonly width: string
-    }
-  | undefined {
+function readCaseName(stem: string): CaseName | undefined {
   const match = CASE_NAME.exec(stem)
   const view = match?.[1]
   const theme = match?.[2]
@@ -315,59 +314,70 @@ function readCaseName(stem: string):
   return isTheme(theme) ? { view, theme, width } : undefined
 }
 
-function compareWidths(a: string, b: string): number {
-  return Number(a) - Number(b) || a.localeCompare(b)
-}
-
 /** A commit as a link on its short sha. */
 export function commitLink(repo: string, sha: string): string {
   return `[\`${sha.slice(0, SHORT_SHA_LENGTH)}\`](https://github.com/${repo}/commit/${sha})`
 }
 
-/** The base folded under its head, so a reviewer reads the new state first and opens the old one on a click. */
-function baseFold(item: EvidenceItem, repo: string, base: string): string[] {
-  return [
-    '<details>',
-    '<summary>Base</summary>',
-    '',
-    evidenceImage(
-      rawUrl(repo, base, item.basePath ?? item.path),
-      `${escapeCell(item.stem)} base`,
-      item.baseWidth,
-    ),
-    '',
-    '</details>',
-    '',
-  ]
-}
+/** Pixels an image asks for in one of the two columns of a pair, so both fit the comment beside each other. */
+const PAIR_WIDTH = 400
 
-function headImage(item: EvidenceItem, repo: string, head: string): string {
+function headImage(
+  item: EvidenceItem,
+  repo: string,
+  head: string,
+  ceiling?: number,
+): string {
   return evidenceImage(
     rawUrl(repo, head, item.path),
     `${escapeCell(item.stem)} head`,
     item.width,
+    ceiling,
   )
 }
 
+function baseImage(item: EvidenceItem, repo: string, base: string): string {
+  return evidenceImage(
+    rawUrl(repo, base, item.basePath ?? item.path),
+    `${escapeCell(item.stem)} base`,
+    item.baseWidth,
+    PAIR_WIDTH,
+  )
+}
+
+/** A case's label, naming its state and view, since one block gathers cases from every state. */
+function caseLabel(state: string, item: EvidenceItem): string {
+  const name = readCaseName(item.stem)
+  const label =
+    name === undefined
+      ? escapeCell(item.stem)
+      : `${escapeCell(name.view)}, ${name.width} ${name.theme}`
+  return state === '' ? label : `${escapeCell(state)} / ${label}`
+}
+
 /**
- * One case as a label line, its head image, and its base folded beneath. An
- * added case shows its head alone, marked new only beside a block holding a base.
+ * One case under its label. A changed one is a table of before and after, so
+ * the eye compares the two in place, and an added one its picture alone,
+ * marked new since it has no before to show.
  */
 function caseLines(
-  label: string,
+  state: string,
   item: EvidenceItem,
-  hasBase: boolean,
   repo: string,
   base: string,
   head: string,
 ): string[] {
-  const mark = item.added && hasBase ? ' *(new)*' : ''
+  const label = `**${caseLabel(state, item)}**`
+  if (item.added) {
+    return [`${label} new screen`, '', headImage(item, repo, head), '']
+  }
   return [
-    `**${label}**${mark}`,
+    label,
     '',
-    headImage(item, repo, head),
+    '| Before | After |',
+    '| --- | --- |',
+    `| ${baseImage(item, repo, base)} | ${headImage(item, repo, head, PAIR_WIDTH)} |`,
     '',
-    ...(item.added ? [] : baseFold(item, repo, base)),
   ]
 }
 
@@ -385,112 +395,64 @@ function block(
   ].join('\n')
 }
 
-/** One block for the cases of a state that did not name a view, each labeled by its name. */
-function renderFlat(
-  label: string,
-  items: readonly EvidenceItem[],
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string {
-  const hasBase = items.some((item) => !item.added)
-  const cases = items.map((item) =>
-    caseLines(escapeCell(item.stem), item, hasBase, repo, base, head),
-  )
-  return block(opener, `${label} (${items.length})`, cases)
+/** One screen, being a view at a width in each theme it was captured in, or a lone image whose name says neither. */
+interface Screen {
+  readonly state: string
+  readonly items: readonly EvidenceItem[]
 }
 
-/** One block for a view, its cases by width and then dark before light, each labeled by width and theme, so a theme missing at a width renders nothing. */
-function renderView(
-  label: string,
-  cases: readonly ViewCase[],
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string {
-  const hasBase = cases.some((entry) => !entry.item.added)
-  const ordered = [...cases].sort(
-    (a, b) =>
-      compareWidths(a.width, b.width) ||
-      THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme),
-  )
-  const lines = ordered.map((entry) =>
-    caseLines(
-      `${entry.width} · ${entry.theme}`,
-      entry.item,
-      hasBase,
-      repo,
-      base,
-      head,
-    ),
-  )
-  return block(opener, `${label} (${cases.length})`, lines)
-}
-
-/**
- * Renders the blocks of one state: a block per view the case names split
- * into, then one flat block for the names that did not. Nothing is dropped,
- * so a state of unparsed names reads as one flat block.
- */
-function renderState(
-  entry: EvidenceState,
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string[] {
-  const views = new Map<string, ViewCase[]>()
-  const flat: EvidenceItem[] = []
-  const taken = new Set<string>()
+/** The screens of one state, by view and then width, light before dark, with every name outside the form after them. */
+function screensOf(entry: EvidenceState): Screen[] {
+  const views = new Map<string, { name: CaseName; items: EvidenceItem[] }>()
+  const flat: Screen[] = []
   for (const item of entry.items) {
     const name = readCaseName(item.stem)
-    // Two files can share a stem across extensions, and a view cell holds one.
-    const cell =
-      name === undefined ? '' : `${name.view}|${name.theme}|${name.width}`
-    if (name === undefined || taken.has(cell)) {
-      flat.push(item)
+    if (name === undefined) {
+      flat.push({ state: entry.state, items: [item] })
       continue
     }
-    taken.add(cell)
-    const cases = views.get(name.view)
-    const viewCase = { item, theme: name.theme, width: name.width }
-    if (cases === undefined) views.set(name.view, [viewCase])
-    else cases.push(viewCase)
+    const key = `${name.view}|${name.width}`
+    const screen = views.get(key)
+    if (screen === undefined) views.set(key, { name, items: [item] })
+    else screen.items.push(item)
   }
-
-  const prefix = entry.state === '' ? '' : `${escapeCell(entry.state)} / `
-  const blocks = [...views.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([view, cases]) =>
-      renderView(
-        `${prefix}${escapeCell(view)}`,
-        cases,
-        repo,
-        base,
-        head,
-        opener,
-      ),
+  const themeOrder = (item: EvidenceItem): number =>
+    THEMES.indexOf(readCaseName(item.stem)?.theme ?? 'light')
+  const named = [...views.values()]
+    .sort(
+      (a, b) =>
+        a.name.view.localeCompare(b.name.view) ||
+        Number(a.name.width) - Number(b.name.width),
     )
-  if (flat.length > 0) {
-    const label = entry.state === '' ? 'evidence' : escapeCell(entry.state)
-    blocks.push(renderFlat(label, flat, repo, base, head, opener))
-  }
-  return blocks
+    .map(({ items }) => ({
+      state: entry.state,
+      items: items.toSorted((a, b) => themeOrder(a) - themeOrder(b)),
+    }))
+  return [...named, ...flat]
 }
 
-/** A folded case's label, naming its state and view, since the block gathers cases from every state. */
-function foldedLabel(state: string, item: EvidenceItem): string {
-  const name = readCaseName(item.stem)
-  const caseLabel =
-    name === undefined
-      ? escapeCell(item.stem)
-      : `${escapeCell(name.view)} · ${name.width} · ${name.theme}`
-  return state === '' ? caseLabel : `${escapeCell(state)} / ${caseLabel}`
+/** The first screen in the open and the rest under one fold, so the comment shows the change without a wall of pictures. */
+function renderScreens(
+  states: readonly EvidenceState[],
+  repo: string,
+  base: string,
+  head: string,
+): string[] {
+  const [first, ...rest] = states
+    .flatMap(screensOf)
+    .map(({ state, items }) =>
+      items.map((item) => caseLines(state, item, repo, base, head)),
+    )
+  const more = rest.flat()
+  return [
+    ...(first ?? []).flat(),
+    ...(more.length === 0
+      ? []
+      : [block('<details>', `More pictures (${more.length})`, more), '']),
+  ]
 }
 
-/** One closed block for every case whose pixels matched its base, so the open blocks hold only what visibly moved. */
+/** One closed block for every case whose pixels matched its base, so the rest hold only what visibly moved. */
 function renderFolded(
   states: readonly EvidenceState[],
   repo: string,
@@ -498,9 +460,7 @@ function renderFolded(
   head: string,
 ): string {
   const cases = states.flatMap((entry) =>
-    entry.items.map((item) =>
-      caseLines(foldedLabel(entry.state, item), item, false, repo, base, head),
-    ),
+    entry.items.map((item) => caseLines(entry.state, item, repo, base, head)),
   )
   return block('<details>', `${FOLDED_SUMMARY} (${cases.length})`, cases)
 }
@@ -616,7 +576,7 @@ export function evidenceMarker(head: string): string {
 }
 
 /**
- * Every state opens within `EVIDENCE_OPEN_LIMIT` head images. `coveredWidths` names the widths whose reel covers the head, as `canon pr lift` reads the carry.
+ * The Evidence comment, its first screen in the open. `coveredWidths` names the widths whose reel covers the head, as `canon pr lift` reads the carry.
  * A covered width drops its skip line, every owed width covered drops the line naming them all, and any covered reel drops the uncaptured line.
  */
 export function renderEvidenceBody(
@@ -688,12 +648,8 @@ export function renderEvidenceBody(
     0,
   )
 
-  const headCount = open.reduce((total, entry) => total + entry.items.length, 0)
-  const opener =
-    headCount <= EVIDENCE_OPEN_LIMIT ? '<details open>' : '<details>'
-
   const sections = [
-    ...open.flatMap((entry) => renderState(entry, repo, base, head, opener)),
+    ...renderScreens(open, repo, base, head),
     ...(folded.length === 0 ? [] : [renderFolded(folded, repo, base, head)]),
   ]
   const withSections = (middle: readonly string[]): string =>
@@ -789,14 +745,7 @@ function renderSummary(
   const opener =
     sample.length <= EVIDENCE_OPEN_LIMIT ? '<details open>' : '<details>'
   const cases = sample.map((entry) =>
-    caseLines(
-      foldedLabel(entry.state, entry.item),
-      entry.item,
-      true,
-      repo,
-      base,
-      head,
-    ),
+    caseLines(entry.state, entry.item, repo, base, head),
   )
   return [
     `${SUMMARY_PREFIX} the comparison holds ${total} images, more than one comment fits, so ${sample.length} are shown and ${left} not shown. [Full diff](${compare})`,
