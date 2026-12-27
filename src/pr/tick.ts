@@ -191,9 +191,8 @@ export type TickResult =
 
 /**
  * Ticks and stamps the named boxes of a marked body's checklist, folding it once
- * none is open. A refusal
- * writes nothing, so one taste box leaves every box as it was, and a restamp
- * makes a repeat at one head a no-op.
+ * none is open. A refusal writes nothing, so one taste box leaves every box as it
+ * was, and a restamp makes a repeat at one head a no-op.
  */
 export function tickBoxes(
   body: string,

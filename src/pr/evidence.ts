@@ -506,10 +506,9 @@ function reelLines(reel: EvidenceReel): string[] {
 }
 
 /**
- * Why there is no local address or no reel, each a reason code and any one-line
- * message the caller joined to it. The caller leaves `local` out once an address
- * is posted. `reel` names every width, and `reelByWidth` one width each, which
- * governs that width over `reel`.
+ * Why there is no local address or reel, as a reason code and any one-line message.
+ * The caller leaves `local` out once an address is posted. `reel` names every width,
+ * and `reelByWidth` one width each, which governs that width over `reel`.
  */
 export interface EvidenceSkips {
   readonly local?: string
@@ -1201,10 +1200,9 @@ export function owedReelWidths(
 }
 
 /**
- * Folds the checklist of a rendered body once no box is open at `head`, and
- * opens a folded one again when a box is. The fold sits outside the delimiters,
- * so every reader of the boxes sees the same text either way, and a second call
- * at one head changes nothing.
+ * Folds a rendered body's checklist once no box is open at `head`, and opens it
+ * again when one is. The fold sits outside the delimiters, so a reader of the
+ * boxes sees the same text either way, and a repeat at one head changes nothing.
  */
 export function foldChecks(body: string, head: string): string {
   const start = body.indexOf(CHECKLIST_START)

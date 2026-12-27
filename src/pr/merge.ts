@@ -195,10 +195,9 @@ function keptSection(
 }
 
 /**
- * The squash description: Summary, Key changes, and Technical context, in that
- * order whatever order the page takes. Testing, the reviewer requests, and the UI
- * pass line describe the review, so none reaches the trunk, and Key changes loses
- * its fold and its diff links. An empty Technical context leaves no heading.
+ * The squash description: Summary, Key changes without its fold or diff links, and
+ * any Technical context, in that order whatever order the page takes. Every other
+ * section and the UI pass line describe the review, so none reaches the trunk.
  */
 export function composeDescription(body: string): Composed {
   const summary = keptSection(body, 'Summary')
