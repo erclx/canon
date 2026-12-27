@@ -1380,8 +1380,10 @@ async function runScan(opts: ScanOptions): Promise<number> {
     const wide = density.some(({ kind }) => kind === 'fence-width')
     const fenced = density.some(({ kind }) => isFenceKind(kind))
     const counted = density.some(
-      ({ kind }) => kind !== 'fence-width' && !isFenceKind(kind),
+      ({ kind }) =>
+        kind !== 'fence-width' && kind !== 'folded-box' && !isFenceKind(kind),
     )
+    const hidden = density.some(({ kind }) => kind === 'folded-box')
     const remedies = [
       counted
         ? 'Regroup the section under bold labels or split the long item rather than cutting a path.'
@@ -1391,6 +1393,9 @@ async function runScan(opts: ScanOptions): Promise<number> {
         : '',
       fenced
         ? "Name each fence's identifier, and move a command into its own `console` fence and its output into a fence of its kind."
+        : '',
+      hidden
+        ? 'Move each open box above the fold, where the person it waits on sees it.'
         : '',
     ].filter(Boolean)
     logWarn(

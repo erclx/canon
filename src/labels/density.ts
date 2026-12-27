@@ -1,5 +1,5 @@
 import { type DensityKind, densityFindings } from '@/markdown/density'
-import { type BodyLine, bodyLines, FENCE } from '@/markdown/scan'
+import { type BodyLine, bodyLines, FENCE, maskCodeSpans } from '@/markdown/scan'
 import { LIST_ITEM } from '@/markdown/structure'
 
 /**
@@ -132,7 +132,8 @@ export interface PostDensityFinding extends Omit<BodyDensityFinding, 'kind'> {
 }
 
 const LENGTHS: readonly DensityKind[] = ['paragraph-length', 'bullet-length']
-const OPEN_BOX = /^\s*[-*+]\s+\[ \]/
+const OPEN_BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[ \]/
+const FOLD_TAG = /<(\/?)details(?=[\s>])/g
 const CHECKBOX = /^\s*[-*+]\s+\[[ xX]\]/
 const FOOTER = /^🤖/
 
@@ -188,8 +189,8 @@ function opensOnPostHeading(lines: readonly BodyLine[]): boolean {
 }
 
 /**
- * Parts a section into the lines outside `<details>` and the lines inside it.
- * The tags stay outside, where each breaks a paragraph run as raw HTML does.
+ * Parts a section into the lines outside `<details>` and the lines inside it. A
+ * line holding a tag stays outside, where it breaks a paragraph run as raw HTML does.
  */
 function foldedApart(lines: readonly BodyLine[]): {
   outside: BodyLine[]
@@ -200,14 +201,13 @@ function foldedApart(lines: readonly BodyLine[]): {
   let depth = 0
 
   for (const line of lines) {
-    const tag = line.fenced ? '' : line.text.trim()
-    if (tag.startsWith('<details')) {
-      depth++
-      outside.push(line)
-    } else if (tag.startsWith('</details')) {
-      depth = Math.max(0, depth - 1)
-      outside.push(line)
-    } else if (depth > 0) {
+    const tags = line.fenced
+      ? []
+      : [...maskCodeSpans(line.text).matchAll(FOLD_TAG)]
+    for (const [, slash] of tags) {
+      depth = slash === '' ? depth + 1 : Math.max(0, depth - 1)
+    }
+    if (depth > 0 && tags.length === 0) {
       inside.push(line)
     } else {
       outside.push(line)

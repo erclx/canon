@@ -235,6 +235,22 @@ describe('canon labels scan text checks', { timeout: RUN_TIMEOUT_MS }, () => {
     ])
   })
 
+  it('should name the move remedy alone for a body whose only finding is a folded box', async () => {
+    const body = await writeBody(
+      '## Summary\n\nOne.\n\n## Key changes\n\n- a\n\n## Testing\n\n<details>\n<summary>1 check</summary>\n\n- [ ] phone check\n\n</details>\n',
+    )
+
+    const result = await execa(
+      process.execPath,
+      [CLI, 'labels', 'scan', '--title', TITLE, '--body-file', body],
+      { reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr).toContain('Move each open box above the fold')
+    expect(result.stderr).not.toContain('Regroup the section')
+  })
+
   it('should name the wrap remedy alone for a body whose only finding is a fence width', async () => {
     const body = await writeBody(
       `## Summary\n\nOne.\n\n## Key changes\n\n- a\n\n\`\`\`plaintext\n${'x'.repeat(91)}\n\`\`\`\n`,
