@@ -23,7 +23,7 @@ Take the comment whose body carries a `<!-- pr-evidence: head=<sha> -->` marker.
 Flag the change as shipping no screenshot when it paints and the pull request carries any of three comment shapes.
 
 - No marked comment at all
-- A marked comment with no comparison, meaning no `**Base:**` line and no `<details>` block
+- A marked comment with no comparison, meaning no `**Base:**` line, since a folded checklist writes a `<details>` block too
 - Only a checklist posted alone, since `## Evidence` opens every marked comment and the heading alone never means screenshots are present
 
 ### Raising the flag
