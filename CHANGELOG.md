@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.165.0](https://github.com/erclx/canon/compare/v5.164.0...v5.165.0) (2026-12-27)
+
+
+### Features
+
+* **cli:** look up a session by id and skip scratch in the reply check ([#3959](https://github.com/erclx/canon/issues/3959)) ([3b7a404](https://github.com/erclx/canon/commit/3b7a404dd78383f288a267f781d46d130510444a))
+* **inventory:** measure served frames, text styles, and edge cuts ([#3962](https://github.com/erclx/canon/issues/3962)) ([dfd60f8](https://github.com/erclx/canon/commit/dfd60f83e997e992a2cdd1b3f23acdf470ce73d5))
+* **labels:** label pull requests with their size and risk ([#3960](https://github.com/erclx/canon/issues/3960)) ([76a051f](https://github.com/erclx/canon/commit/76a051f546935bf38506b45aa9828d7dab14cbdd))
+* **skills:** add a reviewer ship prompt and state six missing rules ([#3958](https://github.com/erclx/canon/issues/3958)) ([ebf8a62](https://github.com/erclx/canon/commit/ebf8a6287352e898bfd48b90a3d0018c3a7605a3))
+
 ## [5.164.0](https://github.com/erclx/canon/compare/v5.163.0...v5.164.0) (2026-12-25)
 
 
