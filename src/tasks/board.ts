@@ -928,10 +928,9 @@ export interface PlaceOptions {
 }
 
 /**
- * Puts a task under a group from anywhere: another group, the backlog, or no
- * surface. A backlog line is removed in the same call, since a task on both
- * surfaces is the `row-duplicated` finding and a two-step move strands it. A
- * board with no `priority.md` gets one, so a new project needs no hand edit.
+ * Puts a task under a group from anywhere, creating `priority.md` when the
+ * board has none. A backlog line goes in the same call, since a task on both
+ * surfaces is the `row-duplicated` finding and a two-step move strands it.
  */
 export async function placeTask(
   root: string,
@@ -1139,10 +1138,9 @@ function undoPromote(stem: string, waiting: string): string {
 }
 
 /**
- * Moves a row one group closer to `## In flight`, to its bottom. Dispatch runs
- * it after a launch, and `plan-link` once a parked row's plan is linked. A move
- * into In flight stands with no live session, since a launch by hand records
- * one later, and the outcome carries the undo.
+ * Moves a row one group closer to `## In flight`, to its bottom. A move into In
+ * flight with no live session stands and carries its undo, since a launch by
+ * hand records the session later.
  */
 export async function promoteTask(
   root: string,
