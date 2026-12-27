@@ -7,9 +7,9 @@ description: The route and frame walks behind canon inventory, the focus and val
 
 ## Overview
 
-`canon inventory` walks every route a project declares, or the board frame files `--frames` names, and reports one computed property per element, grouped by the answer rather than by the component. The command reports a listing and gates nothing. Start from `canon inventory --help`.
+`canon inventory` walks every route a project declares, or the board frames `--frames` names by address or file, and reports one computed property per element, grouped by the answer rather than by the component. The command reports a listing and gates nothing. Start from `canon inventory --help`.
 
-`focus` reads the ring the `ui-craft` keyboard reference states rules against, over a project's routes alone. `color`, `font-size`, `radius`, `shadow`, and `duration` read every rendered element, and a frame listing closes on its distinct count against `canon/DESIGN.md`.
+`focus` reads the ring the `ui-craft` keyboard reference states rules against, over a project's routes alone. `color`, `font-size`, `radius`, `shadow`, and `duration` read every rendered element, and a frame listing closes on its distinct count against `canon/DESIGN.md`. `text-style` reads text by role and closes on notes instead.
 
 ## Layout
 
@@ -28,8 +28,18 @@ Reads the project's config or resolves the frame files, runs a subject's reader 
 The value subjects and the frame input add a second walk beside the route one.
 
 - The five value subjects share one reader in `values.ts`, and `scale.ts` writes the record's values in the same normalized form, so a change to one side's form is a change to both
+- A record naming properties and holding no value compares against what the frame computed for them, in both themes
 - A frame walk needs no config and refuses `focus`, whose element query only a project declares
 - A frame's dark read sets `data-theme` and emulates the dark scheme, then finishes every CSS transition, since a transition on a color would otherwise report a value between the two themes
+
+### `src/inventory/properties.ts`
+
+Reads what a frame's sheets ask for and whether anything answers, so a total built on a missing color never reads as a measurement.
+
+- A name counts as undefined only where a rendered element uses it with no fallback, and an alias is followed to the name behind it
+- Only a served address reaches the sheets a board layers on a frame, and the browser keeps a linked sheet's rules from a page opened as a file
+- A frame is read at the width its name ends in, as `arm-1-390`, and any other at 1280
+- `text-style.ts` reads each style in the page and `style-notes.ts` compares them outside it, one window width at a time
 
 ### Other folders
 
