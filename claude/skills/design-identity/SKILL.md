@@ -25,6 +25,19 @@ Read these in parallel, skipping any that do not exist:
 
 No signal from any of these is not a stop. Draft against a neutral default, and mark each guessed color and type value with a `/* ? verify */` comment beside its declaration in the `.mark` and `.card` markup, since the design document carries no value to tag.
 
+### Look for sibling logos
+
+A new mark sits beside the ones the operator already has, so find those before drawing. Look in two places alone, and search no other repository.
+
+- Each repository the operator names, for its `logo.svg`, `favicon.svg`, or the image its README opens on
+- The board, for a project an earlier logo pick left, read off `frameboard list` as `${CLAUDE_SKILL_DIR}/../design-pick/references/board.md` states. Take the picked mark from its `00-next` page.
+
+Ask once, through the structured question surface, whether the new mark should match the siblings found or stand apart from them.
+
+- Ask nothing and say nothing where neither place holds one, since a first project has no family to join
+- Where nobody can answer, say the question was skipped, then draft at least one arm that matches and one that stands apart
+- Match by what the siblings share, such as a tile, a stroke weight, or a corner, and never by reusing one's shape
+
 ## Step 2: detect the icon size sequence
 
 Check the project's HTML entry points (`index.html`, `public/index.html`, `src/index.html`) for a `<link rel="icon">` or `<link rel="apple-touch-icon">` tag carrying a `sizes` attribute, and any `manifest.json` or `site.webmanifest` for an `icons` array. Take the union of every size found.
@@ -65,6 +78,7 @@ Follow `${CLAUDE_SKILL_DIR}/../design-pick/SKILL.md` Step 1, with the decision f
 - Draft each arm inside the 1200x630 card frame, mark and type together, and add it with `frameboard frame add <page>/arm-<id> --width 1200 --height 630`, so one pick settles shape and composition
 - Arm 0 is the current mark when the Step 3 folder already holds a logo file (`favicon.svg`, `favicon.ico`, `logo.svg`, or similar). Arms start at 1 otherwise.
 - Structure every arm as a `.mark` element, the inline SVG alone, nested inside a `.card` element, the full composition, so Step 6 can address either
+- Add one more frame named `siblings` where Step 1 found any, with a row per arm holding its mark beside every sibling's, all drawn at one size. It is no arm, so it takes no option in the question.
 - Give every arm a light and a dark set keyed on the `data-theme` attribute, as `design-pick` themes any arm. Step 7 captures the picked card once per theme.
 
 ## Step 5: draft, render, pick, and loop

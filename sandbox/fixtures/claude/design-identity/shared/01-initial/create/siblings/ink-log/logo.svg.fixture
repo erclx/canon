@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ink log">
+  <rect width="64" height="64" rx="4" fill="#2b241c" />
+  <path d="M18 14h6v36h-6zM30 14h16v6H30zM30 29h16v6H30zM30 44h16v6H30z" fill="#faf6f0" />
+</svg>
