@@ -56,7 +56,7 @@ The checkbox stays `- [ ]` followed by the action and the result, since the evid
 
 ### An app with no address
 
-Read `[drive]` in `canon/config/app.toml` before writing a box. When it sets `no-address`, no browser can open the app, so a person runs every box and no driver does.
+Read `[drive]` in `canon/config/app.toml` before writing a box. When `no-address` gives a reason there, no browser can open the app, so a person runs every box and no driver does. An empty reason, or one beside an `access`, a target, or a `[preview]` table, counts as unset, so keep the routes and widths.
 
 - Write each box as `- [ ] <verb> <target> → <expected visual result>`, with no route, width, or device class
 - Open on the step a person takes in the running app, such as "Open the panel from the command palette"
