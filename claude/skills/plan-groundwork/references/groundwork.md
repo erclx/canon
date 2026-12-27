@@ -71,7 +71,7 @@ Carry the opening date as a frontmatter field rather than a sentence in the body
 
 ## Reserved numbers
 
-Five slots carry a fixed meaning, and the rest are free.
+Topic files take `02` to `05` and then `09` upward, and `07` stays unused because older tracks closed on it.
 
 | Number       | Holds                                           | Required                    |
 | ------------ | ----------------------------------------------- | --------------------------- |
@@ -84,7 +84,7 @@ Five slots carry a fixed meaning, and the rest are free.
 
 A folder missing `06` is live, and that is its only status marker.
 
-`08` sits after the closing files because it is an appendix of evidence rather than a topic, and a track closes with or without one.
+`08` holds evidence rather than a topic, so a track closes with or without one.
 
 ## README.md
 
