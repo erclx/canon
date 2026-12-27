@@ -157,4 +157,100 @@ describe('canon pr body', () => {
       exit: 1,
     })
   })
+
+  describe('--reel', () => {
+    const LINK =
+      'https://github.com/o/r/blob/canon/frames/pr-7/reel-1280.webp?raw=true'
+    const EVIDENCE = 'https://github.com/o/r/pull/7#issuecomment-99'
+
+    function writeEvidence(reel: string): void {
+      writeFileSync(
+        join(tempDir, 'comments.json'),
+        JSON.stringify({
+          comments: [
+            {
+              url: EVIDENCE,
+              body: `## Evidence\n\n${reel}\n\n<!-- pr-evidence: head=abc1234 -->`,
+            },
+          ],
+        }),
+      )
+    }
+
+    it('should write the reel under an Outcome of its own and leave the rest', async () => {
+      writeEvidence(`**Reel** filmed at \`abc1234\`: [1280 wide](${LINK})`)
+
+      const outcome = await runBody(['7', '--reel'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'patched', number: 7 }),
+        exit: 0,
+      })
+      expect(readFileSync(written(), 'utf8')).toBe(
+        `body=${LIVE.trimEnd().replace(
+          '## Testing',
+          [
+            '## Outcome',
+            '',
+            '<!-- pr-reel:start -->',
+            '',
+            `<img src="${LINK}" width="960" alt="reel at 1280, filmed at abc1234">`,
+            '',
+            `[Screenshots and checks](${EVIDENCE})`,
+            '',
+            '<!-- pr-reel:end -->',
+            '',
+            '## Testing',
+          ].join('\n'),
+        )}`,
+      )
+    })
+
+    it('should send nothing on a repeat with nothing new', async () => {
+      writeEvidence(`**Reel** filmed at \`abc1234\`: [1280 wide](${LINK})`)
+      await runBody(['7', '--reel'])
+      const placed = readFileSync(written(), 'utf8').slice('body='.length)
+      writeFileSync(join(tempDir, 'pr-body'), placed)
+      rmSync(written())
+
+      const outcome = await runBody(['7', '--reel'])
+
+      expect(outcome.record.reason).toBe('unchanged')
+      expect(existsSync(written())).toBe(false)
+    })
+
+    it('should report no-reel and send nothing when Evidence names none', async () => {
+      writeEvidence('**No reel:** no-checklist')
+
+      const outcome = await runBody(['7', '--reel'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'no-reel', number: 7 }),
+        exit: 0,
+      })
+      expect(existsSync(written())).toBe(false)
+    })
+
+    it('should refuse gh-failed when the thread cannot be read', async () => {
+      const outcome = await runBody(['7', '--reel'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'gh-failed' }),
+        exit: 1,
+      })
+    })
+  })
+
+  it.each([
+    ['neither --file nor --reel', []],
+    ['both', ['--reel', '--file', 'next.md']],
+  ])('should refuse bad-mode on %s', async (_, args) => {
+    const outcome = await runBody(['7', ...args])
+
+    expect(outcome).toEqual({
+      record: expect.objectContaining({ reason: 'bad-mode' }),
+      exit: 1,
+    })
+    expect(existsSync(written())).toBe(false)
+  })
 })

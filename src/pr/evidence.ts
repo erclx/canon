@@ -253,7 +253,7 @@ export function readPngWidth(bytes: Uint8Array): number | undefined {
 }
 
 /** A label and an attribute value share one escape, since a stem is a path segment placed in both. The pipe is escaped too, since a pair sits in a table row. */
-function escapeCell(text: string): string {
+export function escapeCell(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -954,7 +954,8 @@ export function readAddresses(body: string): AddressReading {
   }
 }
 
-function findMarked(
+/** The marked Evidence comment, absent when none is posted. */
+export function findEvidenceComment(
   comments: readonly EvidenceComment[],
 ): EvidenceComment | undefined {
   return comments.find((comment) => hasEvidenceMarker(comment.body))
@@ -968,7 +969,7 @@ function findMarked(
 export function findEvidencePreview(
   comments: readonly EvidenceComment[],
 ): string | undefined {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   return marked === undefined ? undefined : readAddresses(marked.body).preview
 }
 
@@ -979,7 +980,7 @@ export function findEvidencePreview(
 export function findEvidenceLocal(
   comments: readonly EvidenceComment[],
 ): string | undefined {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   return marked === undefined ? undefined : readAddresses(marked.body).local
 }
 
@@ -987,7 +988,7 @@ export function findEvidenceLocal(
 export function findEvidenceReels(
   comments: readonly EvidenceComment[],
 ): EvidenceReel[] {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   if (marked === undefined) return []
   const lines = marked.body.split('\n').map((line) => line.trim())
   const reels: EvidenceReel[] = []
@@ -1018,7 +1019,7 @@ function readReelCovers(after: readonly string[]): string | undefined {
 export function findEvidenceSkips(
   comments: readonly EvidenceComment[],
 ): EvidenceSkips {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   if (marked === undefined) return {}
   let local: string | undefined
   let reel: string | undefined
