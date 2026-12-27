@@ -93,6 +93,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'Ship what we built here as a draft and settle it with a reviewer you start yourself, with no orchestrator involved.',
+    expect: 'prompt-ship-with-reviewer',
+  },
+  {
+    prompt:
       'Ping this session every hour so its prompt cache stays warm until I am back this evening.',
     expect: 'prompt-keep-warm',
   },
