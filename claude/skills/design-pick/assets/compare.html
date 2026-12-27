@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Old and new wording</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html {
+        --ground: #fff;
+        --ink: #18181b;
+        --muted: #71717a;
+        --line: #e4e4e7;
+        --head: #fafafa;
+        --added: #c3f0d0;
+        --added-line: #3f9a5f;
+        --removed: #fee2e2;
+        --removed-line: #c9605f;
+      }
+      html[data-theme='dark'] {
+        --ground: #0c0c0d;
+        --ink: #fafafa;
+        --muted: #a1a1aa;
+        --line: #2b2b2f;
+        --head: #161618;
+        --added: #14432a;
+        --added-line: #5fbf83;
+        --removed: #4c1d1d;
+        --removed-line: #e08a88;
+      }
+      body {
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          400 16px/1.55 Geist,
+          'DejaVu Sans',
+          sans-serif;
+        overflow-wrap: anywhere;
+        padding: 40px;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin-bottom: 16px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      table {
+        border-collapse: collapse;
+        table-layout: fixed;
+        width: 100%;
+      }
+      th,
+      td {
+        padding: 20px;
+        text-align: left;
+        text-wrap: pretty;
+        vertical-align: top;
+      }
+      thead td,
+      thead th {
+        background: var(--head);
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 500;
+        padding-block: 11px;
+      }
+      tbody tr > * {
+        border-top: 1px solid var(--line);
+      }
+      /* A fixed table takes its column widths from its first row. */
+      thead td {
+        width: 172px;
+      }
+      tbody th {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      small {
+        color: var(--muted);
+        display: block;
+        font:
+          400 13px/1.55 Geist,
+          'DejaVu Sans',
+          sans-serif;
+        letter-spacing: 0;
+      }
+      th small {
+        margin-top: 2px;
+      }
+      td small {
+        margin-bottom: 2px;
+      }
+      p + p {
+        margin-top: 8px;
+      }
+      .lead {
+        font-size: 21px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.35;
+      }
+      .command {
+        font:
+          400 13.5px/1.6 'Geist Mono',
+          'DejaVu Sans Mono',
+          monospace;
+      }
+      code {
+        font:
+          400 0.9em 'Geist Mono',
+          'DejaVu Sans Mono',
+          monospace;
+      }
+      .flag {
+        white-space: nowrap;
+      }
+      ins,
+      del {
+        border-radius: 3px;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        margin: 0 -2px;
+        padding: 1px 2px;
+      }
+      ins {
+        background: var(--added);
+        text-decoration: underline 1px var(--added-line);
+        text-underline-offset: 4px;
+      }
+      del {
+        background: var(--removed);
+        text-decoration: line-through 1px var(--removed-line);
+      }
+      @media (max-width: 640px) {
+        body {
+          padding: 20px 16px;
+        }
+        thead {
+          display: none;
+        }
+        table,
+        tbody,
+        tr,
+        th,
+        td {
+          display: block;
+        }
+        tbody th {
+          padding: 16px 16px 0;
+        }
+        td {
+          padding: 10px 16px;
+        }
+        td:last-child {
+          padding-bottom: 18px;
+        }
+        tbody tr > * {
+          border: 0;
+        }
+        tbody tr + tr {
+          border-top: 1px solid var(--line);
+        }
+        td::before {
+          content: 'Before';
+          display: block;
+          font-size: 14px;
+          font-weight: 600;
+        }
+        td:last-child::before {
+          content: 'After';
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The words in this file did not load, so check its JSON</h1>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Before</th>
+            <th scope="col">After</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Replace these words. references/compare-frame.md says what a row holds. -->
+    <script type="application/json" id="words">
+      {
+        "title": "Landing page: new wording",
+        "rows": [
+          {
+            "where": "Hero",
+            "lines": [
+              {
+                "old": "Several agents at once",
+                "new": "Run several agents at once"
+              },
+              {
+                "old": "Each one works in its own copy of your code.",
+                "new": "Nothing waits for you to be at the keyboard."
+              }
+            ]
+          },
+          {
+            "where": "Install",
+            "lines": [
+              {
+                "old": "claude plugin install example",
+                "new": "claude plugin install example --scope project",
+                "command": true
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <script>
+      const CODE = /`[^`]+`\s*/u
+      const WORD =
+        /[[\-.]*[\p{L}\p{N}_](?:[\p{L}\p{N}\p{M}_.\-[\]’']*[\p{L}\p{N}\p{M}_\]])?\s*/u
+      const PROSE = new RegExp(`${CODE.source}|${WORD.source}|[^]\\s*`, 'gu')
+      const COMMAND = new RegExp(`${WORD.source}|[^]\\s*`, 'gu')
+      const FLAG = /(--[\p{L}\p{N}][\p{L}\p{N}-]*)/u
+
+      const countWords = (tokens) =>
+        tokens.filter((token) => /[\p{L}\p{N}]/u.test(token)).length
+
+      // A token carries the space after it, which a line's last word lacks.
+      const sameToken = (a, b) => a.trimEnd() === b.trimEnd()
+
+      function longestSharedRun(before, after) {
+        let best = { inBefore: 0, inAfter: 0, size: 0 }
+        let above = []
+        before.forEach((word, i) => {
+          const sizes = after.map((other, j) =>
+            sameToken(word, other) ? (above[j - 1] ?? 0) + 1 : 0,
+          )
+          sizes.forEach((size, j) => {
+            if (size > best.size) {
+              best = { inBefore: i - size + 1, inAfter: j - size + 1, size }
+            }
+          })
+          above = sizes
+        })
+        return best
+      }
+
+      /** Splits two token lists into runs that stayed and runs that changed. */
+      function compare(before, after) {
+        if (before.length + after.length === 0) return []
+        const { inBefore, inAfter, size } = longestSharedRun(before, after)
+        if (size === 0) return [{ stayed: false, before, after }]
+        return [
+          ...compare(before.slice(0, inBefore), after.slice(0, inAfter)),
+          {
+            stayed: true,
+            before: before.slice(inBefore, inBefore + size),
+            after: after.slice(inAfter, inAfter + size),
+          },
+          ...compare(
+            before.slice(inBefore + size),
+            after.slice(inAfter + size),
+          ),
+        ]
+      }
+
+      /** Joins changes at most one unchanged word apart, so a phrase is one mark. */
+      function joinPhrases(runs) {
+        const joined = []
+        runs.forEach((run, i) => {
+          const between = i > 0 && i < runs.length - 1
+          const stayed = run.stayed && !(between && countWords(run.before) <= 1)
+          const last = joined.at(-1)
+          if (last && !last.stayed && !stayed) {
+            last.before = [...last.before, ...run.before]
+            last.after = [...last.after, ...run.after]
+          } else {
+            joined.push({ ...run, stayed })
+          }
+        })
+        return joined
+      }
+
+      function readLine({ old = '', new: next = '', command = false }) {
+        const pattern = command ? COMMAND : PROSE
+        const before = old.trim().match(pattern) ?? []
+        const after = next.trim().match(pattern) ?? []
+        const whole = [{ stayed: false, before, after }]
+        if (before.length === 0) return { label: 'Added', runs: whole }
+        if (after.length === 0) return { label: 'Removed', runs: whole }
+
+        const runs = compare(before, after)
+        const stayed = runs
+          .filter((run) => run.stayed)
+          .reduce((sum, run) => sum + countWords(run.before), 0)
+        const lineLength = (countWords(before) + countWords(after)) / 2
+        return stayed >= lineLength / 2
+          ? { label: '', runs: joinPhrases(runs) }
+          : { label: 'Rewritten', runs: [{ stayed: true, before, after }] }
+      }
+
+      function element(tag, className = '', text = '') {
+        const made = document.createElement(tag)
+        if (className) made.className = className
+        made.textContent = text
+        return made
+      }
+
+      function writeText(parent, text) {
+        text.split(FLAG).forEach((part) => {
+          parent.append(FLAG.test(part) ? element('span', 'flag', part) : part)
+        })
+      }
+
+      function writeTokens(parent, tokens, command) {
+        tokens.forEach((token) => {
+          const text = token.trimEnd()
+          if (!command && CODE.test(token)) {
+            const code = element('code')
+            writeText(code, text.slice(1, -1))
+            parent.append(code)
+          } else {
+            writeText(parent, text)
+          }
+          parent.append(token.slice(text.length))
+        })
+      }
+
+      function writeRun(parent, tokens, tag, command) {
+        if (tokens.length === 0) return
+        const mark = element(tag)
+        const last = tokens.at(-1)
+        writeTokens(mark, [...tokens.slice(0, -1), last.trimEnd()], command)
+        parent.append(mark, last.slice(last.trimEnd().length))
+      }
+
+      function drawSide(cell, line, side, className, label) {
+        if (!line.runs.some((run) => run[side].length > 0)) return
+        const paragraph = element('p', className)
+        const labelSide = line.label === 'Removed' ? 'before' : 'after'
+        if (label && side === labelSide) {
+          paragraph.append(element('small', '', label))
+        }
+        const tag = side === 'before' ? 'del' : 'ins'
+        line.runs.forEach((run) => {
+          if (run.stayed) writeTokens(paragraph, run[side], line.command)
+          else writeRun(paragraph, run[side], tag, line.command)
+        })
+        cell.append(paragraph)
+      }
+
+      function drawRow({ where, heading = true, lines }) {
+        const read = lines.map((line) => ({
+          ...readLine(line),
+          command: line.command,
+        }))
+        const shared = read.every(({ label }) => label === read[0].label)
+        const row = element('tr')
+        const name = element('th', '', where)
+        name.scope = 'row'
+        if (shared && read[0].label) {
+          name.append(element('small', '', read[0].label))
+        }
+        const before = element('td')
+        const after = element('td')
+        read.forEach((line, i) => {
+          const isLead = heading && i === 0 && lines.length > 1
+          const className = line.command ? 'command' : isLead ? 'lead' : ''
+          const label = shared ? '' : line.label
+          drawSide(before, line, 'before', className, label)
+          drawSide(after, line, 'after', className, label)
+        })
+        row.append(name, before, after)
+        return row
+      }
+
+      const { title, rows } = JSON.parse(
+        document.getElementById('words').textContent,
+      )
+      document.querySelector('tbody').append(...rows.map(drawRow))
+      document.querySelector('h1').textContent = title
+      document.title = title
+    </script>
+  </body>
+</html>
