@@ -37,7 +37,7 @@ Twelve stills leave a longer reel too thinly read. When the last still's `ms` is
 
 - Read the sheet first, then open one still where the sheet is too small to read the state a box names
 - Quote a finding by the still's `ms` off the record, written as `at 4.3 s`
-- Either count lands stills up to about 1.4 seconds apart, the first and last frames included, so a short end state can fall between two of them
+- Either count lands stills at most about 1.4 seconds of movement apart, so a short end state can fall between two of them. A wider gap is a held stretch, which folds into one frame.
 - Before a verdict or a finding rests on a missing state, pull again at `--count 48` into `reel-<width>-dense` with no sheet, and open the stills between the two neighbors
 - On a refusal, such as `engine-missing` or `decode-failed`, the reel is unread. Name the `reason` in the reel line and judge nothing.
 
