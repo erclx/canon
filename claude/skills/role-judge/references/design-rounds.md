@@ -19,6 +19,10 @@ A judge reading the options alone agreed with the operator on about 13 of 21 rec
 - Read each decision the design session reports during the run before the next round, since a pick made an hour ago is precedent for this one
 - Never build a profile of the operator's taste from those lines, since few carry a reason and a profile would invent one
 
+### A surface the record does not cover
+
+Read `${CLAUDE_SKILL_DIR}/../design-taste/SKILL.md` with its `references/kinds.md` and `references/tells.md` when `canon/DESIGN.md` says nothing about the surface a round draws. They rank under the record and the earlier picks and above taste. Say in **Reason** which of them decided.
+
 ### A round that shows product behavior
 
 A round shows product behavior when its arms depict what the product does, as a storyboard, a demo flow, or a prototype does. A round of looks, such as a palette, a type scale, or a layout, shows none and keeps the two reads above alone, which are the reads the agreement figure was measured on.
@@ -29,12 +33,20 @@ A round shows product behavior when its arms depict what the product does, as a 
 
 ## Judge a round
 
-A round arrives as the finding it settles, the arms by frame name, and the options capture's path. Read every arm at every width before picking. A composite too wide to read whole takes each arm's frames one at a time, as `frameboard capture <page>/<frame> --theme <theme> --json`.
+A round arrives as the finding it settles, the arms by frame name, and a folder of pictures, one per frame and theme, with a tall frame cut into sections. Read every arm at every width before picking, from that folder.
+
+Capture a frame that came without a picture, giving the board's own folder, since the bare command finds no board from the repository root:
+
+```bash
+frameboard capture <page>/<frame> --root <main-root>/.canon/board --project <project> --out <folder> --json
+```
+
+Write no script to cut or resize a picture. Ask the design session for a sections capture when a frame is too tall to read, and mark the round `close call` when a capture is refused, such as on a missing font.
 
 Reply with three parts, and a fourth when the round needs one:
 
 - **Pick:** the arm's frame stem with the width dropped, such as `craft-pill-row`, or the current set to keep the surface as shipped
-- **Reason:** one line naming what decided it, being a `DESIGN.md` rule or an earlier pick
+- **Reason:** one line naming what decided it, being a `DESIGN.md` rule, an earlier pick, or a `design-taste` line where neither covers the surface
 - **Confidence:** `clear` or `close call`
 - **Notes:** optional. A fix the pick needs before it ships, a case the arm left undrawn, or a missing arm to draw next, each naming its criteria line, or marked as the judge's read when none does
 
@@ -42,7 +54,7 @@ A note never moves the pick or the confidence, since the agreement figure above 
 
 Mark the round `close call` whenever any of these holds:
 
-- No rule and no earlier pick decides between the arms
+- No rule, earlier pick, or `design-taste` line decides between the arms
 - The capture cuts a frame, or the difference sits below a scrolling frame's first screen, so part of the round went unseen
 - Two arms pass alike and only taste separates them
 
@@ -78,9 +90,11 @@ The design session puts the question to the operator with that read as its sugge
 
 ## The verdict table
 
-Write the verdict table at the path the launch names, being the design session's own `evidence/` or its scratch when it keeps none, filling one row per round as its verdict goes out.
+Write the verdict table at the path the launch names, being the design session's own `evidence/` or its scratch when it keeps none, adding one row per round as its verdict goes out. The file holds that table alone.
 
-The table carries the columns `Round`, `Lean`, `Pick`, `Confidence`, `Reason`, `Notes`, and `Operator`. The design session fills `Lean` before it sends a round and `Operator` at its batch review, and this session fills the rest, leaving `Notes` empty on a reply that carried none.
+The table carries the columns `Round`, `Lean`, `Pick`, `Confidence`, `Reason`, `Notes`, and `Operator`. The design session fills `Lean` after the verdict and `Operator` once the operator answers, and this session fills the rest, leaving `Notes` empty on a reply that carried none.
 
-- Fill the row the design session opened for the round, or add the row when none is there
-- Keep every `Lean` and `Operator` cell as the design session wrote it, since a lean read after the verdict is no lean
+- Leave `Lean` empty in a new row, never ask for it, and keep every `Lean` and `Operator` cell as the design session wrote it
+- Give a numbered change a row reading `change <n>` in `Round` and `agree` or `disagree` in `Pick`, with its reason and no confidence
+- Give a round judged again a new row under the first, reading `<round>, build <n>` in `Round`, or `<round>, redraw` for still frames, and leave the first row as it was
+- Leave an older file holding a findings table too as it stands, and start `findings.md` for new findings

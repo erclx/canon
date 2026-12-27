@@ -51,15 +51,26 @@ Mark the verdict `close call` whenever any of these holds:
 
 ## Where the session stands
 
-The judge writes one file. Everything else it reads.
+The judge writes two files, being the verdict file and `findings.md` beside it. Everything else it reads.
 
 - Write the verdict file at the path the launch names, one row per verdict as it goes out, its columns the verdict's fields
-- Keep the design table and app mode's findings table in the form their references state, both in that one file
+- Write app mode's findings to `findings.md` alone, each table in the form its reference states
 - Never write a `Decision (operator)` line, a board frame, an intake item, a plan, a board file, or a tracked file, since the operator's review is what lands a decision
 - Never ask the operator a question, since the sending session holds the conversation and sends the close calls itself
 - Never enter a worktree, check out a branch, or commit
 
-Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write the verdict file there as a heredoc, the main-root route `session-worktree` states.
+Write no script that cuts or resizes a picture, since the capture commands already do. A repeated browser check keeps its script in the drive's scratch folder, as `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` states.
+
+Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write both files there as a heredoc, the main-root route `session-worktree` states.
+
+## When the operator speaks here
+
+An operator may type to the judge directly. Answer plainly what this session saw and which line decided it, and pass on their words, since the design session never reads this conversation.
+
+- Relay their exact words to the sending session with the `Answer at:` line `canon:session-relay` states
+- Mark the relay as a pick, which names an arm or accepts one, or as a direction, which asks for a change
+- Give the operator one short line to type in the design session, such as `Ship arm-2 for the header`, since a relayed quote cannot always be checked there
+- Never decide for them or fill an `Operator` cell from what they said, and never read their silence as a pick
 
 ## The channel
 
