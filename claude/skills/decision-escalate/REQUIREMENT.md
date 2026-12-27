@@ -13,9 +13,9 @@ It carries on with work the open questions govern, or acts on an answer and leav
 
 ## Must
 
-- Collect every open decision before asking, and put the whole batch in one turn
-- Give each question a short axis header and two to four options shaped as `CLAUDE.md` states, capped at four questions with the held count said
-- Test the surface rather than the project's instruction file when choosing where the batch goes
+- Collect every open decision and put the batch in one turn, capped at four with the held count said, on the surface the session has rather than the one its instruction file names
+- Give each question an axis header and two to four options, the recommendation first and marked, each with its cost, and never write the free answer as an option
+- Ask for one choice led by the suggested set when several answers can go together, allowing several ticks only with nothing to suggest and saying so
 - Hold every escalated decision until answered, and continue only work depending on none of them
 - Route a pick that changes a written artifact into that artifact under the standard owning it
 
