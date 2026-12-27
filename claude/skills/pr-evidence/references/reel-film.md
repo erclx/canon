@@ -27,7 +27,7 @@ Branch on the record's `reason`, never on the exit code.
 | `reel-failed`       | Skip as `reel-failed` with the record's `message`                                                                       |
 | `target-offscreen`  | Add a setup step per the note below the table, then film once more. Skip as `target-offscreen` on a second refusal      |
 | `target-covered`    | Clear the cover per the note below the table, then film once more. Skip as `target-covered` on a second refusal         |
-| `over-cap`          | Drop `beat` and each after it, shorten no `wait`, and film once more. Skip as `over-cap` on a first beat or a second    |
+| `over-cap`          | Drop `beat` and each after it, shorten no `wait`, and refilm. Skip as `over-cap` if `beat` is first or it refuses again |
 | `target-missing`    | Fix the plan off the record's `still` and `beat`, then film once more. A second refusal is owed, per the section below  |
 | `target-ambiguous`  | Narrow the target off the record's `still` to one element, then film once more. Skip as `target-ambiguous` on a second  |
 | `clip-mismatch`     | Skip as `clip-mismatch` with the record's `beat` and `message`, never as `wrong-state`, since the clip came out cropped |

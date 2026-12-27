@@ -63,7 +63,7 @@ canon pr evidence <number> --check --json
 - Skip filming a width whose entry in the record's `reels` has a `head` that is a prefix of the `tip` that `canon pr head <number> --json` reports, since that reel already shows this head
 - With no checklist from either source, skip silently, since nothing names an interaction to film
 
-Read `${CLAUDE_SKILL_DIR}/references/reel.md` and run it with the number, the local `url` or reason, the checklist, and the check record. It films one reel per width, checks each beat's closing still, pushes each reel to `canon/frames`, and hands back a `link` or a skip reason per width.
+Read `${CLAUDE_SKILL_DIR}/references/reel.md` and run it with the number, the local `url` or reason, the local record's `targets` when it carries any, the checklist, and the check record. It films one reel per width, checks each beat's closing still, pushes each reel to `canon/frames`, and hands back a `link` or a skip reason per width.
 
 It reads the filming rules in `ui-film`. Report it rather than proceeding silently when the `ui-film` skill does not resolve, and post the evidence without a reel.
 

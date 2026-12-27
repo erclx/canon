@@ -5,7 +5,7 @@ description: The reel pr-evidence films for an evidence comment with no operator
 
 # Reel
 
-Read by the reel step of `evidence.md`, passing the pull request number, the `url` or reason its `canon pr local` read returned, the checklist text, and the `--check` record.
+Read by the reel step of `evidence.md`, passing the pull request number, the `url` or reason and the `targets` its `canon pr local` read returned, the checklist text, and the `--check` record.
 
 This file films a short reel of what the checklist asks a reviewer to try, hosts it on `canon/frames`, and hands back the link or the reason it skipped. The filming rules are `ui-film`'s, in `${CLAUDE_SKILL_DIR}/../ui-film/references/take-craft.md`, and so is the config's `access` value, in `${CLAUDE_SKILL_DIR}/../ui-film/references/config.md`.
 
@@ -39,7 +39,7 @@ A pull request that overlaps another open one films its reel once, at the head i
 
 ## With no server to film
 
-When the record's `targets` names more than one app, skip this section, since `### Pick the app` reads each width's own server.
+When the `targets` the caller passed off its `canon pr local` record names more than one app, skip this section, since `### Pick the app` reads each width's own server.
 
 A reel the comment already carries goes forward under the older head it names. With no reason beside it, the lift's `reel-unsettled` reads as unexplained, so any local reading other than `ok` films nothing and ends here, a missing one included.
 
@@ -78,7 +78,7 @@ Read `${CLAUDE_SKILL_DIR}/references/reel-widths.md` before ordering the beats, 
 
 ### Pick the app
 
-`canon take` films one address a run, so a reel holds one app. Skip this section unless the `canon pr local` record's `targets` names more than one, and otherwise settle it once per width, before ordering that width's beats.
+`canon take` films one address a run, so a reel holds one app. Skip this section unless the `targets` the caller passed names more than one, and otherwise settle it once per width, before ordering that width's beats.
 
 1. Count the filmable boxes at the width by their `(app: <name>)` mark, giving a box with no mark to the first name in `targets`.
 2. Pick the app with the most, or the earlier name in `targets` on a tie, and order the beats from its boxes alone.
