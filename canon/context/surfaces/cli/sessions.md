@@ -18,7 +18,7 @@ Holds the readers and writers behind `canon pr`, all over REST rather than Graph
 - `rest.ts` is the one boundary where REST payloads take the folder's field names. `post.ts` scans a comment or review through `src/labels/body-scan.ts` and sends that string once, never retrying
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
-- `preview.ts` and `local.ts` write and remove the address line, read off the deploy trigger and off a port then the cwd. `drive-copy.ts` owns a UI pass's copy and server, one per app `preview-target.ts` picks
+- `preview.ts` and `local.ts` write and remove the address line, read off the deploy trigger or a port then cwd. `drive-copy.ts` owns a UI pass's copy and server per app `preview-target.ts` picks
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate
 
 ### `src/listeners/`
