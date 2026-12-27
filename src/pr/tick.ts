@@ -1,3 +1,4 @@
+import { bodyLines } from '@/markdown/scan'
 import type { CarriedAcross, UiCarry } from '@/pr/carry'
 import {
   type ChecklistBox,
@@ -16,6 +17,7 @@ const TESTING_HEADING = /^## Testing\s*$/
 const SECTION_HEADING = /^## /
 const REVIEWER_HEADING = /^## For the reviewer\s*$/
 const KEY_CHANGES_HEADING = /^## Key changes\s*$/
+const FOLD_START = /^<details[\s>]/
 const UI_PASS_HEAD = /at `([0-9a-f]+)`/
 
 /** What the UI pass line reports, either a pass or a reset to a head nobody has driven. */
@@ -103,26 +105,98 @@ function sectionAfterTesting(lines: readonly string[]): number {
   return KEY_CHANGES_HEADING.test(lines[last] ?? '') ? last : -1
 }
 
+/** Where `## Testing` and its first fold open, by index in the body. */
+interface FoldedTesting {
+  readonly heading: number
+  readonly fold: number
+  /** The last box above the fold, absent when the fold holds every one. */
+  readonly box?: number
+}
+
+/** Reads a Testing section that folds its passed checks, skipping what a fence quotes. */
+function findFoldedTesting(body: string): FoldedTesting | undefined {
+  const lines = bodyLines(body).filter((line) => !line.fenced)
+  const heading = lines.findIndex((line) => TESTING_HEADING.test(line.text))
+  if (heading === -1) return undefined
+  const below = lines.slice(heading + 1)
+  const stop = below.findIndex(
+    (line) => SECTION_HEADING.test(line.text) || FOLD_START.test(line.text),
+  )
+  const fold = below[stop]
+  if (fold === undefined || !FOLD_START.test(fold.text)) return undefined
+  const box = below
+    .slice(0, stop)
+    .findLast((line) => parseBoxLine(line.text.trimEnd()) !== undefined)
+  return {
+    heading: (lines[heading]?.number ?? 0) - 1,
+    fold: fold.number - 1,
+    ...(box !== undefined && { box: box.number - 1 }),
+  }
+}
+
+/** Takes one line out, and one of the two blank lines it stood between. */
+function removeLine(lines: string[], at: number): void {
+  const isAlone =
+    lines[at - 1]?.trim() === '' && (lines[at + 1] ?? '').trim() === ''
+  lines.splice(at, isAlone ? 2 : 1)
+}
+
 /**
- * Puts the UI pass line in a pull request body and touches nothing else.
- * The marked line is replaced where it stands, else appended to the end of
- * `## Testing`, which is created where `sectionAfterTesting` says when absent.
+ * Puts the line under the last box above the fold and its text, or first in the section when
+ * none is there. Its blank line below is what lets GitHub render the fold.
+ */
+function insertAboveFold(
+  lines: string[],
+  { heading, fold, box }: FoldedTesting,
+  line: string,
+): void {
+  if (box === undefined) {
+    const first = lines.findIndex(
+      (row, index) => index > heading && row.trim() !== '',
+    )
+    lines.splice(heading + 1, first - heading - 1, '', line, '')
+    return
+  }
+  let at = box + 1
+  for (let row = at; row < fold; row += 1) {
+    const text = lines[row] ?? ''
+    if (text.trim() === '') continue
+    if (row !== at && !/^\s/.test(text)) break
+    at = row + 1
+  }
+  lines.splice(at, 0, line, ...(at === fold ? [''] : []))
+}
+
+/**
+ * Puts the UI pass line in a pull request body and touches nothing else, in the
+ * place `placeUiPassLine` states.
  */
 export function writeUiPassLine(body: string, summary: UiPassSummary): string {
   return placeUiPassLine(body, uiPassLine(summary))
 }
 
 /**
- * Puts a UI pass line already written in a body, in the place
- * `writeUiPassLine` states, so a body carried from the live one keeps the
- * line where a tick would have put it.
+ * Puts a UI pass line above the first fold in `## Testing`, moved from elsewhere if
+ * need be, since a push can open its box again. With no fold it replaces the marked line, or
+ * ends Testing, which is created where `sectionAfterTesting` says when absent.
  */
 export function placeUiPassLine(body: string, line: string): string {
   const lines = body.split('\n')
 
   const marked = lines.findIndex((row) => row.includes(UI_PASS_MARKER))
-  if (marked !== -1) {
+  const folded = findFoldedTesting(body)
+  const isInPlace =
+    folded === undefined || (marked > folded.heading && marked < folded.fold)
+  if (marked !== -1 && isInPlace) {
     lines[marked] = line
+    return lines.join('\n')
+  }
+  if (folded !== undefined) {
+    if (marked !== -1) {
+      removeLine(lines, marked)
+      return placeUiPassLine(lines.join('\n'), line)
+    }
+    insertAboveFold(lines, folded, line)
     return lines.join('\n')
   }
 

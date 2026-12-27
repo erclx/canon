@@ -80,6 +80,30 @@ describe('carryMarkerLines', () => {
       })
     })
 
+    it('should carry a dropped line above the fold a rewrite put its passed checks in', () => {
+      const fold = [
+        '<details>',
+        '<summary>2 checks passed</summary>',
+        '',
+        '- [x] ran',
+        '- [x] ran again',
+        '',
+        '</details>',
+      ]
+      const rest = ['', '## For the reviewer', '', '- look']
+
+      const result = carryMarkerLines(
+        live,
+        body('## Testing', '', ...fold, ...rest),
+      )
+
+      expect(result).toEqual({
+        kind: 'composed',
+        body: body('## Testing', '', PASS, '', ...fold, ...rest),
+        carried: ['ui-pass'],
+      })
+    })
+
     it('should create ## Testing ahead of ## For the reviewer, never at the top, when the file lacks it', () => {
       const file = body(
         '## Summary',

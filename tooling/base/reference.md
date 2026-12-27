@@ -75,7 +75,7 @@ Seeds live in `tooling/base/seeds/`. Sync drops each once on first install and n
 
 - `.lintstagedrc` holds the glob map below.
 - `.github/workflows/verify.yml` runs on pull requests targeting `main` and on `workflow_dispatch`.
-- `.github/pull_request_template.md` has `## Summary`, `## Key changes`, `## Technical context`, `## Outcome`, and `## Testing`, the optional two commented. A project adds its own checklist lines.
+- `.github/pull_request_template.md` has `## Summary`, `## Outcome`, `## Technical context`, `## Testing`, and `## Key changes`, the optional two commented. A project adds its own checklist lines.
 - `canon/context/development/` holds the `setup` and `ci` entries under a folder index. Extend them with project-specific commands and workflows, and keep canonical rationale here.
 - `canon/config/` holds the label map, covering what the toolkit installs, and commented `app.toml` and `context.toml` starters that read as no file until a key is uncommented.
 

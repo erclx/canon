@@ -443,6 +443,76 @@ describe('bodyDensity fence language and prompt', () => {
   })
 })
 
+describe('bodyDensity over a folded Testing section', () => {
+  const folded = (...lines: string[]): string =>
+    body(
+      '## Testing',
+      '',
+      '- [ ] phone check',
+      '',
+      '<details>',
+      '<summary>2 checks passed</summary>',
+      '',
+      ...lines,
+      '',
+      '</details>',
+    )
+
+  it('should pass an open box above a fold of passed ones', () => {
+    expect(bodyDensity(folded('- [x] unit tests', '- [x] types'))).toEqual([])
+  })
+
+  it('should report an open box inside the fold, a nested one included', () => {
+    const result = bodyDensity(folded('- [x] unit tests', '  - [ ] still open'))
+
+    expect(result).toEqual([
+      {
+        section: 'Testing',
+        kind: 'folded-box',
+        line: 9,
+        value: null,
+        limit: null,
+      },
+    ])
+  })
+
+  it('should report a numbered open box inside the fold', () => {
+    expect(
+      bodyDensity(folded('1. [x] unit tests', '2. [ ] still open')).map(
+        (finding) => [finding.kind, finding.line],
+      ),
+    ).toEqual([['folded-box', 9]])
+  })
+
+  it.each([
+    [
+      'a fold closed on the line it opens',
+      '<details><summary>log</summary>text</details>',
+    ],
+    ['a tag named in a code span', 'The log sits in a `<details>` block.'],
+  ])('should pass an open box below %s', (_, line) => {
+    expect(
+      bodyDensity(body('## Testing', '', line, '', '- [ ] phone check')),
+    ).toEqual([])
+  })
+
+  it('should pass an open box below a fold whose last line closes it', () => {
+    const lines = ['<details>', '<summary>log</summary>', 'text</details>']
+
+    expect(
+      bodyDensity(body('## Testing', '', ...lines, '', '- [ ] phone check')),
+    ).toEqual([])
+  })
+
+  it('should pass an open box a fenced example quotes inside the fold', () => {
+    expect(
+      bodyDensity(
+        folded('- [x] prints it', '', '```markdown', '- [ ] a', '```'),
+      ),
+    ).toEqual([])
+  })
+})
+
 describe('bodyDensity in Key changes groups', () => {
   it('should break a bullet run at a bold label longer than the marker width', () => {
     const result = bodyDensity(

@@ -382,6 +382,163 @@ describe('writeUiPassLine', () => {
       `## Testing\n\n- [x] ran it\n${LINE_17}\n`,
     )
   })
+
+  describe('over a Testing section that folds its passed checks', () => {
+    const FOLD = [
+      '<details>',
+      '<summary>2 checks passed</summary>',
+      '',
+      '- [x] unit tests pass, 4 tests',
+      '- [x] types pass',
+      '',
+      '</details>',
+    ]
+    const testing = (...lines: string[]): string =>
+      [
+        '## Testing',
+        '',
+        ...lines,
+        '',
+        '## Key changes',
+        '',
+        '- Add it.',
+        '',
+      ].join('\n')
+
+    it('should insert the line after the open boxes and above the fold', () => {
+      const open = '- [ ] phone check (operator, needs a phone)'
+
+      expect(writeUiPassLine(testing(open, '', ...FOLD), PASSED)).toBe(
+        testing(open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should part the line from a fold that sits straight under the boxes', () => {
+      const open = '- [ ] phone check (operator, needs a phone)'
+
+      expect(writeUiPassLine(testing(open, ...FOLD), PASSED)).toBe(
+        testing(open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should keep a box whole when it wraps onto a second line', () => {
+      const open = ['- [ ] phone check (operator,', '  needs a phone)']
+
+      expect(writeUiPassLine(testing(...open, '', ...FOLD), PASSED)).toBe(
+        testing(...open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should open the section with the line when the fold is all it holds', () => {
+      expect(writeUiPassLine(testing(...FOLD), PASSED)).toBe(
+        testing(LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should open the section with the line ahead of a declined run', () => {
+      const declined = 'Not run: `npm run eval`, declined by the operator.'
+
+      expect(writeUiPassLine(testing(declined, '', ...FOLD), PASSED)).toBe(
+        testing(LINE_17, '', declined, '', ...FOLD),
+      )
+    })
+
+    it('should move a line out of the fold when a push resets it', () => {
+      const folded = FOLD.toSpliced(4, 0, LINE_17)
+
+      const reset = writeUiPassLine(testing(...folded), {
+        kind: 'reset',
+        head: HEAD,
+      })
+
+      expect(reset).toBe(
+        testing(uiPassLine({ kind: 'reset', head: HEAD }), '', ...FOLD),
+      )
+    })
+
+    it('should move up a line an older tick left straight under the fold', () => {
+      expect(writeUiPassLine(testing(...FOLD, LINE_17), PASSED)).toBe(
+        testing(LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should leave one blank line where a line stood alone', () => {
+      const declined = 'Not run: `npm run eval`, declined by the operator.'
+
+      expect(
+        writeUiPassLine(testing(...FOLD, '', LINE_17, '', declined), PASSED),
+      ).toBe(testing(LINE_17, '', ...FOLD, '', declined))
+    })
+
+    it('should rewrite a line already above the fold where it stands', () => {
+      const body = testing(LINE_17, '- [ ] phone check', '', ...FOLD)
+
+      expect(writeUiPassLine(body, PASSED)).toBe(body)
+    })
+
+    it('should keep the reason indented under the last box with its box', () => {
+      const open = ['- [ ] phone check', '', '  It needs a phone.']
+
+      expect(writeUiPassLine(testing(...open, '', ...FOLD), PASSED)).toBe(
+        testing(...open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should step past a fold indented under a box to the checks fold', () => {
+      const open = [
+        '- [ ] phone check',
+        '',
+        '  <details>',
+        '  <summary>Steps</summary>',
+        '',
+        '  Open the app.',
+        '',
+        '  </details>',
+      ]
+
+      expect(writeUiPassLine(testing(...open, '', ...FOLD), PASSED)).toBe(
+        testing(...open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it.each([
+      ['under Outcome', [LINE_17]],
+      ['inside a fenced example', ['```markdown', LINE_17, '```']],
+    ])('should move a line written %s down into Testing', (_, placed) => {
+      const outcome = (...lines: string[]): string =>
+        ['## Outcome', '', '- shows it', ...lines, '', ''].join('\n')
+
+      expect(
+        writeUiPassLine(`${outcome(...placed)}${testing(...FOLD)}`, PASSED),
+      ).toBe(
+        `${outcome(...placed.filter((row) => row !== LINE_17))}${testing(LINE_17, '', ...FOLD)}`,
+      )
+    })
+
+    it('should not read a fold a fenced example quotes as the section folding', () => {
+      const example = ['- [x] prints it', '', '```html', ...FOLD, '```']
+
+      expect(writeUiPassLine(testing(...example), PASSED)).toBe(
+        testing(...example, LINE_17),
+      )
+    })
+
+    it('should not read a box a fenced example quotes as an open one', () => {
+      const lines = ['```markdown', '- [ ] a box', '```', '', ...FOLD]
+
+      expect(writeUiPassLine(testing(...lines), PASSED)).toBe(
+        testing(LINE_17, '', ...lines),
+      )
+    })
+
+    it('should ignore a fold in a later section', () => {
+      const body = `## Testing\n\n- [x] ran it\n\n## Key changes\n\n${FOLD.join('\n')}\n`
+
+      expect(writeUiPassLine(body, PASSED)).toBe(
+        body.replace('- [x] ran it\n', `- [x] ran it\n${LINE_17}\n`),
+      )
+    })
+  })
 })
 
 describe('readUiPassHead', () => {

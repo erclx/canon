@@ -76,6 +76,7 @@ The closing lines end `## Summary`, one `Closes #NNN` per issue and no trailing 
 `## Technical context` is optional and says why, naming the decisions the code can't show and any shortcoming of the approach.
 
 - Omit Technical context for docs, config, or trivial changes
+- Fold the section past 80 words, in the block `pr-examples.md` lays out
 - Take one form per section, never bullets and paragraphs mixed
 - Use bullets when every reason fits one sentence under 200 characters
 - Otherwise write one paragraph per decision, opening on a bold lead-in that ends with a period and runs into the paragraph
@@ -115,8 +116,9 @@ The squash commit carries Summary, Key changes, and Technical context alone, so 
 `## Testing` is optional and names the exact commands or test cases run.
 
 - Omit Testing for docs, config, or trivial sync changes
-- Use checkboxes, never prose, bar the `Not run:` line. See Testing discipline for which box gets ticked.
-- Write one box per command, pointing at a test file rather than listing its cases
+- Use checkboxes, ticked per Testing discipline, and no prose but `Not run:`
+- Write one box per command, naming a test file rather than listing its cases
+- Fold two or more passed boxes, below every open box and any `Not run:` line
 
 ### Performance claims
 
@@ -182,7 +184,7 @@ A live agent session is never the human a box waits on.
 `canon labels scan` fails on a density finding, naming the section, the kind, and the line in the whole body under `density`. Its help lists every limit.
 
 - Every section but Testing holds bullets to 200 characters and 5 in a row, and paragraphs to 350 characters and 2 in a row
-- Any section reports a `subheading`, and Technical context reports a `mixed-form`
+- Any section reports a `subheading`, Technical context a `mixed-form`, and Testing a `folded-box` for an open box inside a fold
 - A fenced line past 90 characters reports a `fence-width` in any section, Testing included
 - A bold label alone on a line breaks a Key changes run, and a bold lead-in starts a new Technical context run
 - Fix a count or heading finding by regrouping or splitting, never by cutting a path, and a `fence-width` by breaking the line by hand or moving a lone message line into a blockquote

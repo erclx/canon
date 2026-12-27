@@ -28,17 +28,28 @@ Closes #<number>
 
 ## Technical context
 
+<details>
+<summary>Decisions and their reasons</summary>
+
 **<Decision in a few words>.** <Why this approach, what the code can't show, and any shortcoming>
 
 **<Next decision>.** <Why>
 
+</details>
+
 ## Testing
 
-- [x] <Command run> <observed result>
-- [x] <Test file run> <observed result>
 - [ ] <Human-only check> (<which human, why>)
 
 Not run: <command>, declined by the operator.
+
+<details>
+<summary><N> checks passed</summary>
+
+- [x] <Command run> <observed result>
+- [x] <Test file run> <observed result>
+
+</details>
 
 ## For the reviewer
 
@@ -61,10 +72,11 @@ Not run: <command>, declined by the operator.
 </details>
 ```
 
-Three notes on what the template leaves open.
+Four notes on what the template leaves open.
 
-- Five bullets or fewer take no fold and no labels, since a fold around them hides more than it saves
-- Put each `<details>` and `<summary>` tag on a line of its own, since `canon pr merge` drops only such a line from the commit, and keep the blank lines around the list so GitHub renders it
+- Five Key changes bullets or fewer take no fold and no labels, and a Technical context of 80 words or fewer or a single passed box takes no fold, since folding so little hides more than it saves
+- An open box is never inside a fold, so a Testing section with nothing passed carries none and one with everything passed is the fold alone
+- Put each `<details>` and `<summary>` tag on a line of its own, since `canon pr merge` drops only such a line from the commit, and keep the blank lines around what it holds so GitHub renders it
 - Leave the reel block out, since `canon pr body --reel` writes it first under Outcome once the pull request exists
 
 ## Correct
@@ -78,17 +90,30 @@ Update auth middleware to enforce jwt expiration checks. # imperative + direct o
 
 ## Technical context
 
-**Stateless sessions.** Expiry lives in the token, so any instance can reject it without a shared store. # bold lead-in + why
+<details>
+<summary>Decisions and their reasons</summary> # past 80 words, so folded
+
+**Stateless sessions.** Expiry lives in the token, so any instance can reject it without a shared store. A revoked token stays valid until it expires, which an hour's lifetime bounds. # bold lead-in + why + shortcoming
 
 **Clock skew.** A 30-second window absorbs drift between instances, so a token can outlive its expiry by that much. # decision + shortcoming
 
+**Missing expiry.** A token with no expiry is rejected rather than given a default, since a default would accept every token an older client signed. Those clients sign in again once after the release. # decision + why + cost
+
+</details>
+
 ## Testing
+
+- [ ] Staging smoke test (release owner, needs staging credentials). # unchecked and in view + which human + why
+
+Not run: `npm run eval:auth`, declined by the operator. # a declined paid run, so no box
+
+<details>
+<summary>2 checks passed</summary> # two or more passed, so folded under what is still open
 
 - [x] `npm run test:auth` passes, 42 tests. # command run + observed result
 - [x] Expired token rejected with a 401 against a local server. # edge case + what happened
-- [ ] Staging smoke test (release owner, needs staging credentials). # unchecked + which human + why
 
-Not run: `npm run eval:auth`, declined by the operator. # a declined paid run, so no box
+</details>
 
 ## For the reviewer
 

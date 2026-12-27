@@ -21,9 +21,15 @@ Closes #198
 
 ## Testing
 
+- [ ] A push reaches a real phone during a live advisory, left to the operator, since it needs a live advisory on the feed.
+
+<details>
+<summary>2 checks passed</summary>
+
 - [x] `bun test src/alerts/queue.test.ts` passes, 6 tests.
 - [x] `bun test src/stations/save-button.test.tsx` passes, 4 tests.
-- [ ] A push reaches a real phone during a live advisory, left to the operator, since it needs a live advisory on the feed.
+
+</details>
 
 ## For the reviewer
 

@@ -291,6 +291,76 @@ describe('composeDescription over a folded file list', () => {
   })
 })
 
+/** The commit's Technical context, from a body whose section holds the lines. */
+function composedContext(...lines: string[]): string {
+  const composed = composeDescription(
+    [
+      SUMMARY_BLOCK,
+      '',
+      '## Technical context',
+      '',
+      ...lines,
+      '',
+      KEY_CHANGES_BLOCK,
+    ].join('\n'),
+  )
+  const description = composed.kind === 'composed' ? composed.description : ''
+  return description.split('\n\n## Technical context\n\n')[1] ?? ''
+}
+
+describe('composeDescription over a folded Technical context', () => {
+  const REASONS =
+    '**One verb.** It holds the order.\n\n**No flag.** Nothing asks for one.'
+
+  it('should keep every reason and drop the fold around them', () => {
+    expect(
+      composedContext(
+        '<details>',
+        '<summary>Decisions and their reasons</summary>',
+        '',
+        REASONS,
+        '',
+        '</details>',
+      ),
+    ).toBe(REASONS)
+  })
+
+  it('should keep reasons nobody folded as written', () => {
+    expect(composedContext(REASONS)).toBe(REASONS)
+  })
+
+  it('should keep the tags a fenced example quotes inside the fold', () => {
+    const example = [
+      '```html',
+      '<details>',
+      '<summary>Base</summary>',
+      '',
+      '',
+      '</details>',
+      '```',
+    ].join('\n')
+
+    expect(
+      composedContext(
+        '<details>',
+        '<summary>Decisions and their reasons</summary>',
+        '',
+        REASONS,
+        '',
+        example,
+        '',
+        '</details>',
+      ),
+    ).toBe(`${REASONS}\n\n${example}`)
+  })
+
+  it('should leave a link to a diff as the reason wrote it', () => {
+    const reason = `**One home.** It sits in [\`src/a.ts\`](${DIFF_URL}).`
+
+    expect(composedContext(reason)).toBe(reason)
+  })
+})
+
 const CLAUDE_CREDIT = 'Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>'
 
 describe('coAuthorLines', () => {
