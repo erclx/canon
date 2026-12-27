@@ -14,7 +14,7 @@ Six domains carry the report. Five answer from a verb that already exists and th
 ## Guards
 
 - `canon` absent from the path: stop. `❌ canon is not on PATH, so no domain can be read.`
-- No `.claude/` directory at the working root: stop. `❌ No .claude/ here, so nothing is installed to check. Run canon init first.`
+- No `.claude/` directory at the working root: stop. `❌ No .claude/ here, so nothing is installed to check. Run canon init first, which leaves the project's own files as they are.`
 - A `claude/skills/` folder at the root, no leading dot: stop. `❌ This is the toolkit itself rather than a target. Ask the orchestrator for a worker per repository to take a change out to the targets.`
   - A target receives skills at `.claude/skills/` and authors none, so the spelling without the dot separates the source from what it installs into
 - Prompt at no point, since every caller is a dispatched worker with nobody to answer. A call with no terminal on stdin already runs headless, so no command takes a prefix.

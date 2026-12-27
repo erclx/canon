@@ -52,10 +52,10 @@ Owns the stage table in `stages.ts`, the scoping and run loop in `sequencer.ts`,
 
 ### `src/init/`
 
-Installs each domain `canon init` runs, as the steps `runDomains` walks in `run.ts`.
+Installs each domain `canon init` runs, as the steps `runDomains` walks in `run.ts`. `existing.ts` reads whether the project already has code, which leaves base tooling out, and any read it cannot take counts as code.
 
 - `runDomains` catches a failed domain and lets init report the ones that worked, so the `check:install` assert loop is the only guard against a silently truncated install
-- Every domain init installs needs at least one asserted path in `scripts/core/install-check.ts`, and a conditional domain needs its condition met in the gate's `canon init --stack base` call
+- Every domain init installs needs at least one asserted path in `scripts/core/install-check.ts`, and a conditional domain needs its condition met there, as base tooling needs a target with no commit
 - `check:install` clones the last commit, so an uncommitted fix is invisible to it
 
 ### `src/process/`

@@ -21,7 +21,7 @@ One skill per phase fails on discrimination, since descriptions covering one job
 
 ## Must not
 
-- Guard against clobbering an existing project's configs, which `canon sync` covers
+- Install tooling over an existing project's own hooks, scripts, or configs without being asked
 - Author a rule or a stack in the target project on the fly, or generate a config the tooling stack ships as a golden file
 - Install Claude Code plugins, which provision a machine rather than a project
 - Fail an unattended scaffold on a server start

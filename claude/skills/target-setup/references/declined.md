@@ -31,7 +31,23 @@ Stop before `detect` when the target holds nothing but `.git`, and hand off to `
 
 ## An existing project
 
-Stop and hand off to `target-check`, which reports what the target already carries before anything is repaired. This chain never reads that, so a per-domain install picked here is a guess against configs nobody read. Name `target-update` when the operator wants the catch-up applied.
+A project is existing when it holds code past what a starter wrote, or its own git hooks or `check` script. A starter's output is fresh, committed or not. Take existing when unsure, since that route replaces nothing. The `covers` list in the version read above says which of the two routes below applies.
+
+### With a stamp
+
+`covers` names a domain, so the toolkit is already here. Stop and hand off to `target-check`, which reports what the target carries before anything is repaired. Name `target-update` when the operator wants the catch-up applied.
+
+### With no stamp
+
+`covers` is empty, so nothing is installed for `target-check` to read. Resolve the stack and extras through `detect`, with no tooling row in the preview, then run `canon init` without `--tooling`:
+
+```bash
+canon init --stack <stack> --add <rules> <target>
+```
+
+It adds the guidance, rules, and settings, and leaves the project's own hooks, scripts, and configs alone. Run the `indexes` phase next, and skip the tooling sync and `verify`.
+
+Report what the run says it left out, with the `canon tooling sync base <target>` command it names. That command lists every change and asks first, so it is the operator's to run.
 
 ## The `.claude/` folder alone
 
@@ -45,4 +61,4 @@ Say so at the preview rather than resolving it here, since the fallback is a wor
 
 ## Route rather than build
 
-Do not add a stack, a mode switch, or an existing-project branch to satisfy one of these. Each destination already exists and routing to it costs a line.
+Do not add a stack, a mode switch, or a guard to satisfy one of these. Each destination already exists and routing to it costs a line.

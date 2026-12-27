@@ -1,5 +1,5 @@
 import { logInfo, logWarn, plural } from '@/cli/ui'
-import { type InitFlags, resolveStack } from '@/init/plan'
+import { type InitFlags, resolveStack, type ToolingPlan } from '@/init/plan'
 import type { DomainStep } from '@/init/run'
 import { GATED_CONFIG_REL, gateScopeRoots } from '@/markdown/gated'
 
@@ -25,11 +25,17 @@ export function buildSteps(
   child: RunFactory,
 ): DomainStep[] {
   const steps: DomainStep[] = [
-    {
-      kind: 'run',
-      label: 'Base tooling',
-      run: child(['tooling', 'sync', 'base', resolved, '--write']),
-    },
+    flags.tooling.kind === 'leave'
+      ? {
+          kind: 'skip',
+          label: 'Base tooling',
+          notice: leftOutNotice(flags.tooling, target),
+        }
+      : {
+          kind: 'run',
+          label: 'Base tooling',
+          run: child(['tooling', 'sync', 'base', resolved, '--write']),
+        },
     {
       kind: 'run',
       label: 'Claude workflow',
@@ -71,6 +77,27 @@ export function buildSteps(
   }
 
   return steps
+}
+
+/** The only sign that hooks and scripts are missing, so it names them and the command that adds them. */
+function leftOutNotice(
+  tooling: Extract<ToolingPlan, { kind: 'leave' }>,
+  target: string,
+): string {
+  if (typeof tooling.reason === 'object') {
+    return `Skipped: base tooling is already installed. Run 'canon tooling sync ${tooling.reason.stack} ${target}' to see what changed and update it.`
+  }
+
+  const cause =
+    tooling.reason === 'has-code'
+      ? 'this project already has code'
+      : 'this project could not be read'
+  const replaces =
+    tooling.replaces === undefined || tooling.replaces.length === 0
+      ? ''
+      : ` They would replace ${tooling.replaces.join(', ')}.`
+
+  return `Left out: base git hooks, scripts, configs, and workflows, since ${cause}.${replaces} Run 'canon tooling sync base ${target}' to see each change and add them.`
 }
 
 /**

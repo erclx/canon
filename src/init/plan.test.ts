@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { type InitFlags, parseSkip, planInit, resolveStack } from '@/init/plan'
+import {
+  type InitFlags,
+  parseSkip,
+  planInit,
+  planTooling,
+  resolveStack,
+} from '@/init/plan'
 
 function flags(overrides: Partial<InitFlags> = {}): InitFlags {
   return {
     skip: parseSkip(undefined),
+    tooling: { kind: 'install', replaces: [] },
     ...overrides,
   }
 }
@@ -163,6 +170,103 @@ describe('planInit', () => {
     expect(texts(planInit(flags({ stack: '' })))).toContain(
       'governance (stack: base)',
     )
+  })
+})
+
+describe('planTooling', () => {
+  it('should install on a fresh project nobody passed the flag for', () => {
+    expect(planTooling({ replaces: [] }, false)).toEqual({
+      kind: 'install',
+      replaces: [],
+    })
+  })
+
+  it('should leave a project with code alone by default', () => {
+    const project = {
+      leave: 'has-code',
+      replaces: ['.husky/pre-push'],
+    } as const
+
+    expect(planTooling(project, false)).toEqual({
+      kind: 'leave',
+      reason: 'has-code',
+      replaces: ['.husky/pre-push'],
+    })
+  })
+
+  it('should install on a project with code once asked, keeping what it replaces', () => {
+    const project = {
+      leave: 'has-code',
+      replaces: ['.husky/pre-push'],
+    } as const
+
+    expect(planTooling(project, true)).toEqual({
+      kind: 'install',
+      replaces: ['.husky/pre-push'],
+    })
+  })
+})
+
+describe('planInit base tooling preview', () => {
+  function toolingLines(tooling: InitFlags['tooling']) {
+    return planInit(flags({ tooling })).preview.filter((line) =>
+      line.text.startsWith('base tooling'),
+    )
+  }
+
+  it('should show one line on a fresh project', () => {
+    expect(toolingLines({ kind: 'install', replaces: [] })).toEqual([
+      { level: 'info', text: 'base tooling (configs, seeds, deps, scripts)' },
+    ])
+  })
+
+  it('should drop left-out tooling from the count', () => {
+    const plan = planInit(
+      flags({ tooling: { kind: 'leave', reason: 'has-code', replaces: [] } }),
+    )
+
+    expect(plan.total).toBe(3)
+  })
+
+  it('should name the flag that adds left-out tooling', () => {
+    const [line] = toolingLines({ kind: 'leave', reason: 'has-code' })
+
+    expect(line).toMatchObject({
+      level: 'warn',
+      text: expect.stringContaining('--tooling'),
+    })
+  })
+
+  it('should name the tooling sync that updates recorded tooling', () => {
+    const [line] = toolingLines({
+      kind: 'leave',
+      reason: { stack: 'vite-react' },
+    })
+
+    expect(line).toMatchObject({
+      level: 'warn',
+      text: expect.stringContaining('canon tooling sync vite-react'),
+    })
+  })
+
+  it('should list what an asked-for install replaces without counting it', () => {
+    const tooling = {
+      kind: 'install',
+      replaces: ['.husky/pre-push', 'package.json:check'],
+    } as const
+
+    expect(toolingLines(tooling)).toContainEqual({
+      level: 'warn',
+      text: 'base tooling replaces .husky/pre-push, package.json:check',
+    })
+    expect(planInit(flags({ tooling })).total).toBe(4)
+  })
+
+  it('should say an install may replace files it could not compare', () => {
+    expect(toolingLines({ kind: 'install' })).toContainEqual({
+      level: 'warn',
+      text: expect.stringContaining('could not be compared'),
+    })
   })
 })
 

@@ -1,3 +1,5 @@
+import type { LeaveReason, ProjectReading } from '@/init/existing'
+
 export const SKIPPABLE_DOMAINS = ['governance', 'records'] as const
 
 export type SkippableDomain = (typeof SKIPPABLE_DOMAINS)[number]
@@ -27,10 +29,32 @@ export interface InitPlan {
   readonly total: number
 }
 
+/** What a run does with base tooling. `replaces` is absent where the project could not be compared. */
+export type ToolingPlan =
+  | { readonly kind: 'install'; readonly replaces?: readonly string[] }
+  | {
+      readonly kind: 'leave'
+      readonly reason: LeaveReason
+      readonly replaces?: readonly string[]
+    }
+
 export interface InitFlags {
   readonly stack?: string
   readonly add?: string
   readonly skip: SkipPlan
+  readonly tooling: ToolingPlan
+}
+
+/** Left out wherever the reading gives a reason to, unless `--tooling` asked for it. */
+export function planTooling(
+  project: ProjectReading,
+  isRequested: boolean,
+): ToolingPlan {
+  const { leave, replaces } = project
+
+  return leave === undefined || isRequested
+    ? { kind: 'install', replaces }
+    : { kind: 'leave', reason: leave, replaces }
 }
 
 /**
@@ -69,7 +93,7 @@ export function parseSkip(csv: string | undefined): SkipPlan {
  */
 export function planInit(flags: InitFlags): InitPlan {
   const preview: PreviewLine[] = [
-    { level: 'info', text: 'base tooling (configs, seeds, deps, scripts)' },
+    ...toolingPreview(flags.tooling),
     { level: 'info', text: 'claude (workflow docs, settings)' },
   ]
 
@@ -100,6 +124,39 @@ export function planInit(flags: InitFlags): InitPlan {
   const total = preview.filter((line) => line.level === 'info').length
 
   return { preview, total }
+}
+
+function leftOutReason(reason: LeaveReason): string {
+  if (reason === 'has-code') {
+    return 'this project already has code, so pass --tooling to add it'
+  }
+  if (reason === 'unread') {
+    return 'this project could not be read, so pass --tooling to add it'
+  }
+  return `already installed, so canon tooling sync ${reason.stack} updates it`
+}
+
+function toolingPreview(tooling: ToolingPlan): PreviewLine[] {
+  if (tooling.kind === 'leave') {
+    const text = `base tooling (skipped, ${leftOutReason(tooling.reason)})`
+    return [{ level: 'warn', text }]
+  }
+
+  const lines: PreviewLine[] = [
+    { level: 'info', text: 'base tooling (configs, seeds, deps, scripts)' },
+  ]
+  if (tooling.replaces === undefined) {
+    lines.push({
+      level: 'warn',
+      text: 'base tooling may replace files here, since this project could not be compared',
+    })
+  } else if (tooling.replaces.length > 0) {
+    lines.push({
+      level: 'warn',
+      text: `base tooling replaces ${tooling.replaces.join(', ')}`,
+    })
+  }
+  return lines
 }
 
 function isSkippable(value: string): value is SkippableDomain {

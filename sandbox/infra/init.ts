@@ -16,9 +16,11 @@ export default scenario({
 
     ctx.log.step('Init sandbox')
     ctx.log.info(
-      'default     : interactive full init (prompts for optional domains)',
+      'default     : interactive init, leaving base tooling out since the scaffold is committed',
     )
-    ctx.log.info('with-flags  : non-interactive init with --stack, --skip')
+    ctx.log.info(
+      'with-flags  : non-interactive init with --stack, --tooling, --skip',
+    )
   },
   arms: {
     default: (ctx) => {
@@ -26,12 +28,15 @@ export default scenario({
       ctx.exec('bun', [join(ctx.root, 'src', 'cli.ts'), 'init', '.'])
     },
     'with-flags': (ctx) => {
-      ctx.log.step('Running: canon init --stack base --skip records .')
+      ctx.log.step(
+        'Running: canon init --stack base --tooling --skip records .',
+      )
       ctx.run('bun', [
         join(ctx.root, 'src', 'cli.ts'),
         'init',
         '--stack',
         'base',
+        '--tooling',
         '--skip',
         'records',
         '.',

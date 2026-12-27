@@ -28,7 +28,7 @@ What `canon sync --check` reports and which states fail CI. `canon docs install-
 - With none it matches the toolkit's git history, where a published version is `stale` and anything else `drifted`. A registry install has no git and reports `historyUnavailable`, apart from seeds.
 - `covers` names the domains the target stamped, and each domain keeps its own anchor
 - Tooling records its stack chain, nearest first, and never counts toward `--exit-code`
-- `tooling.measured: false` means none was recorded. It clears on the next `canon tooling sync`. A workspace root records nothing, so run the check against a package.
+- `tooling.measured: false` means none was recorded, as where `canon init` left tooling out, until the next `canon tooling sync`. A workspace root records nothing, so run the check against a package.
 
 A registry install attributes seeds from the seed history index its package ships, so an older shipped seed reads `stale` there as it does in a clone.
 

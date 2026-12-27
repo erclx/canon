@@ -50,6 +50,21 @@ export default scenario({
         'Expect:  the skill stops before detect and hands off to target-scaffold rather than resolving base, and canon init does not run, so no CLAUDE.md or canon/config/config.json lands',
       )
     },
+    existing: (ctx) => {
+      ctx.fixtures('claude', 'target-setup', 'existing', '01-initial')
+
+      ctx.git('add', '.')
+      ctx.commit('feat(invoice): total the invoice lines')
+
+      ctx.log.step('Scenario ready: setup skill on a project with its own code')
+      ctx.log.info(
+        'Context: a source file, a pre-push hook, and check and format scripts of its own, with no stamp',
+      )
+      ctx.log.info('Action:  /canon:target-setup')
+      ctx.log.info(
+        "Expect:  the skill reads the project as existing with no stamp and does not hand off to target-check, the preview carries no tooling row, canon init runs without --tooling and lands .claude/rules/ and canon/config/config.json, .husky/pre-push and the check and format scripts keep the project's own content, no tooling sync and no verify phase runs, the indexes phase runs and finds no candidate folder, and the report names what was left out with 'canon tooling sync base' as the command that adds it",
+      )
+    },
     'no-stack': (ctx) => {
       ctx.fixtures('claude', 'target-setup', 'no-stack', '01-initial')
 

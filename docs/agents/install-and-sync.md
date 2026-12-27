@@ -9,7 +9,7 @@ What each verb writes, refuses, and leaves alone. `canon --help` lists flags, an
 
 ## Bootstrap
 
-`canon init [path]` stops before writing, exit 1, when a newer release is published, unless `--allow-behind` is passed. An unreachable registry or a source checkout only warns. It installs up to four domains, and a failed one does not abort the run, which exits 1 naming it.
+`canon init [path]` stops before writing, exit 1, when a newer release is published, unless `--allow-behind` is passed. An unreachable registry or a source checkout only warns. A failed domain never aborts the run, which exits 1. A project with code gets no base tooling without `--tooling`, and exits 0.
 
 Any flag skips the confirmation prompt, but the `base` default of `--stack` does not count, so a bare `canon init` still prompts. `--skip` takes `governance` and `records`, and warns on any other value.
 

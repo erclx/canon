@@ -10,7 +10,7 @@ A project outside this repo scaffolds once, adds a domain later, and syncs when 
 
 ## Getting the skills
 
-Install the plugin once per machine. The installed copy stays at its version until you refresh it with `claude plugin marketplace update canon` and `claude plugin update canon@canon`, or turn on auto-update under `/plugin`. The URL form clones over HTTPS, and the `erclx/canon` shorthand resolves to SSH.
+Install the plugin once per machine. The installed copy stays at its version until you refresh it with `claude plugin marketplace update canon` and `claude plugin update canon@canon`, or turn on auto-update under `/plugin`. The URL form clones over HTTPS, and `erclx/canon` uses SSH only when your key works with GitHub.
 
 ```bash
 claude plugin marketplace add https://github.com/erclx/canon
@@ -48,7 +48,7 @@ The chain runs these phases:
 - The `verify` phase runs the installed scripts, starts the app for the end-to-end and screenshot stages, and lists each code folder no context entry names
 - The `indexes` phase bootstraps `index.md` over the project's documentation folders, confirming candidates with you
 
-An existing project goes to `canon:target-check` first, then to `canon:target-update` to apply the catch-up. For the Claude layer alone, run `canon claude init` and then `canon:target-setup indexes`. Run `canon:target-setup verify deep` by hand to repeat the server, end-to-end, and screenshot pass alone.
+A project already on canon goes to `canon:target-check` first, then to `canon:target-update` to apply the catch-up. One that already has code and no canon takes [the section below](#a-project-that-already-has-code). Run `canon:target-setup verify deep` by hand to repeat the server, end-to-end, and screenshot pass alone.
 
 Keep the `## Scripts` table in `canon/context/development/local-loop.md` current as scripts are added. A split entry keeps it in any entry directly under `development/`, grouping a long set into short tables under lead sentences. <!-- audit-ignore-citations: canon/context/development/local-loop.md -->
 
@@ -77,11 +77,43 @@ The default is `base`. Escalate only for a project writing code, and `target-set
 
 ### Core domains and skips
 
-`canon init` installs base tooling, the Claude workflow, and governance. Pass `--stack <name>` for a language stack.
+`canon init` installs base tooling on a fresh project, then the Claude workflow and governance on any project. Pass `--stack <name>` for a language stack, and `--tooling` for base tooling whatever the project holds.
 
 Init then lists each markdown root that already passes the density limits in `canon/config/markdown.toml`, so those folders fail a push from the start. A root carrying a finding is named and left out, and `canon:document-repair` brings it to zero later. An existing config is kept as it is.
 
 - `--skip governance` leaves `.claude/rules/` empty. The run prints the `canon gov install <stack> <path>` command that restores the rules it dropped.
+
+## A project that already has code
+
+Your git hooks, scripts, and configs stay as they are, and the run names what it left out. Commit your work, then run these at the project root.
+
+```bash
+claude plugin marketplace add https://github.com/erclx/canon
+claude plugin install canon@canon
+bun install --global @erclx/canon
+canon init
+```
+
+A project counts as having code when a commit holds more than a readme, a license, and git's own files, or when base tooling would replace one of its files.
+
+### What each command leaves
+
+Only `canon init` writes to the project, and it needs no `canon gov install` after it.
+
+- The plugin commands add skills and hooks to Claude Code, and the install puts `canon` on your `PATH`
+- `canon init` adds rules under `.claude/rules/canon/`, records and settings under `canon/`, and a few `.gitignore` lines
+- It writes `CLAUDE.md` and `.claude/settings.json` only where you have none
+- `/canon:target-setup indexes`, run next in Claude Code, indexes the documentation folders you have
+
+### Add the push check
+
+The plugin's checks now run in Claude Code. No canon check runs yet when you commit, push, or open a pull request, since its git hooks, `check` script, and workflows were left out. One command adds them.
+
+```bash
+canon tooling sync base .
+```
+
+It lists every change before it asks, marking each file or script of yours it may replace with `!`. To keep one such as `.husky/pre-push`, restore it from git afterward and run `canon tooling customize .husky/pre-push`, so later syncs skip it.
 
 ## Add a domain later
 

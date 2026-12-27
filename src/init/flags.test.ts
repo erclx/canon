@@ -60,4 +60,8 @@ describe('flagsProvided', () => {
   it('should read --allow-behind as operator-provided', () => {
     expect(readFlagsProvided(['--allow-behind'])).toBe(true)
   })
+
+  it('should read --tooling as operator-provided', () => {
+    expect(readFlagsProvided(['--tooling'])).toBe(true)
+  })
 })

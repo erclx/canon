@@ -1,0 +1,11 @@
+{
+  "name": "invoice-api",
+  "version": "2.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/lint.js",
+    "format": "prettier --write src",
+    "test": "node --test"
+  }
+}
