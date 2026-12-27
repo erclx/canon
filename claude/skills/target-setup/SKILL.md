@@ -58,7 +58,7 @@ else. Ask only the questions this body and its references name.
 
 ## Declined states
 
-An empty folder, an existing project, the `.claude/` folder alone, and a language with no stack each reach this skill without the chain serving them. Read `${CLAUDE_SKILL_DIR}/references/declined.md` on meeting one, for the destination each routes to rather than a refusal that ends.
+An old `canon` command, an empty folder, an existing project, the `.claude/` folder alone, and a language with no stack each reach this skill without the chain serving them. Read `${CLAUDE_SKILL_DIR}/references/declined.md` before `detect`, for the version read that comes first and the destination each routes to.
 
 ## Phase: detect
 

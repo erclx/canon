@@ -125,7 +125,7 @@ Before executing, output:
 - **Visibility:** public or private, and whether an argument, the operator, or the private default answered it. Omit this row on the `gov` phase.
 - **Planned services:** one row per planned service, with its folder, its stack or a `gap` mark, and its sync command, or `none` with what answered it. Omit this row on the `gov` phase.
 - **shadcn:** yes or no, and what answered it. Omit it on the `gov` phase and with no app root.
-- **Target:** resolved target path
+- **Target:** resolved target path, and the installed and newest `canon` versions, or why the newest is unknown
 - **Commands:** the full chain that will run
 
 ### The root tooling row
