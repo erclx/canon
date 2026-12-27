@@ -203,7 +203,7 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
   let file = ''
   if (opts.file !== undefined) {
     try {
-      file = readFileSync(resolve(opts.file), 'utf8')
+      file = readFileSync(resolve(opts.file), 'utf8').replaceAll('\r\n', '\n')
     } catch {
       return refuseBody('file-missing', { file: opts.file })
     }

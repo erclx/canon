@@ -158,6 +158,35 @@ describe('canon pr body', () => {
     })
   })
 
+  it('should pass an unchanged copy of the live parts saved with CRLF endings', async () => {
+    const live = [
+      '## Summary',
+      '',
+      '- old',
+      '',
+      '## Outcome',
+      '',
+      '<!-- pr-reel:start -->',
+      '',
+      '<img src="https://x/reel.webp" width="960" alt="reel">',
+      '',
+      '<!-- pr-reel:end -->',
+      '',
+    ].join('\n')
+    writeFileSync(join(tempDir, 'pr-body'), live)
+    writeFileSync(
+      bodyFile,
+      live.replace('- old', '- new').replaceAll('\n', '\r\n'),
+    )
+
+    const outcome = await runBody(['7', '--file', bodyFile])
+
+    expect(outcome.record.reason).toBe('patched')
+    expect(readFileSync(written(), 'utf8')).toBe(
+      `body=${live.replace('- old', '- new')}`,
+    )
+  })
+
   describe('--reel', () => {
     const LINK =
       'https://github.com/o/r/blob/canon/frames/pr-7/reel-1280.webp?raw=true'

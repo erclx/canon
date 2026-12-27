@@ -75,11 +75,11 @@ function readReelBlock(body: string): string | undefined {
         .join('\n')
 }
 
-/** Whether a body carries either reel marker outside a fence, a whole block or not. */
-function holdsReelMarker(body: string): boolean {
-  return bodyLines(body).some(
+/** How many reel markers a body carries outside a fence, two for one whole block. */
+function countReelMarkers(body: string): number {
+  return bodyLines(body).filter(
     (line) => !line.fenced && [REEL_START, REEL_END].includes(line.text.trim()),
-  )
+  ).length
 }
 
 function reelImage(reel: EvidenceReel): string {
@@ -206,7 +206,7 @@ export function carryMarkerLines(live: string, file: string): CarryResult {
 
   const liveReel = readReelBlock(live)
   const fileReel = readReelBlock(file)
-  const hasFileReel = holdsReelMarker(file)
+  const fileMarkers = countReelMarkers(file)
 
   const edited: MarkerLine[] = []
   if (
@@ -222,9 +222,11 @@ export function carryMarkerLines(live: string, file: string): CarryResult {
   ) {
     edited.push('fan-in-members')
   }
-  if (hasFileReel && (fileReel === undefined || fileReel !== liveReel)) {
-    edited.push('reel')
-  }
+  const isReelCopied =
+    fileReel !== undefined &&
+    fileReel === liveReel &&
+    fileMarkers <= countReelMarkers(live)
+  if (fileMarkers > 0 && !isReelCopied) edited.push('reel')
   if (edited.length > 0) {
     return { kind: 'refused', reason: 'marker-edited', markers: edited }
   }
@@ -243,7 +245,7 @@ export function carryMarkerLines(live: string, file: string): CarryResult {
     )
     carried.push('fan-in-members')
   }
-  if (liveReel !== undefined && !hasFileReel) {
+  if (liveReel !== undefined && fileMarkers === 0) {
     body = placeReelBlock(body, liveReel)
     carried.push('reel')
   }

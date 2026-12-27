@@ -420,6 +420,11 @@ describe('the reel block across a rewrite', () => {
     ['holds an older copy', live, placeReelBlock(file, NEWER)],
     ['writes one the live body lacks', file, placeReelBlock(file, BLOCK)],
     [
+      'holds the block twice',
+      live,
+      `${placeReelBlock(file, BLOCK)}\n${BLOCK}\n`,
+    ],
+    [
       'cuts the closing marker off',
       live,
       placeReelBlock(file, BLOCK).replace('<!-- pr-reel:end -->', ''),
