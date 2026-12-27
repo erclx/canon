@@ -1131,10 +1131,15 @@ async function namesLiveSession(
   return live?.has(session.sessionId) ?? true
 }
 
-/** The command that returns a promoted row, carrying the blocker In flight has no cell for. */
-function undoPromote(stem: string, waiting: string): string {
+/** The command that returns a promoted row, carrying the blocker and Launch pick In flight has no cell for. */
+function undoPromote({ stem, waiting = '', launch }: PlacedRow): string {
   const kept = checkWaiting(waiting) ? PLANNED_WAITING : waiting
-  return `canon tasks place ${stem} --group up-next --waiting ${shellQuote(kept)}`
+  const place = `canon tasks place ${stem} --group up-next --waiting ${shellQuote(kept)}`
+  if (!launch) return place
+
+  const { role, model, effort, route, override } = launch
+  const pick = `--role ${role} --model ${model} --effort ${effort} --route ${route}${override ? ' --override' : ''}`
+  return `${place} && canon tasks launch ${stem} ${pick}`
 }
 
 /**
@@ -1152,12 +1157,12 @@ export async function promoteTask(
     if (bad) return bad
   }
 
-  let left = ''
+  let left: PlacedRow = { stem, label: stem, waiting: undefined }
   const outcome = await writeBoard(root, stem, (board) => {
     const found = findRow(board, stem)
     if (!found) return refuse('no-row', `${stem} has no row on the board.`)
 
-    left = found.row.waiting ?? ''
+    left = found.row
 
     const target = PROMOTES_TO[found.group]
     if (!target) {
@@ -1187,7 +1192,7 @@ export async function promoteTask(
 
   if (!outcome.ok || outcome.group !== 'In flight') return outcome
   if (await namesLiveSession(root, stem, options.roster)) return outcome
-  return { ...outcome, unrecorded: true, next: undoPromote(stem, left) }
+  return { ...outcome, unrecorded: true, next: undoPromote(left) }
 }
 
 /** What linking a plan did to the task's row, and why when it did nothing. */

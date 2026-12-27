@@ -195,7 +195,9 @@ export function registerBoard(tasks: Command): void {
         '',
         'A row entering In flight whose task names no live session still moves,',
         'with a warning on stderr. The JSON record then carries `unrecorded` as',
-        'true and `next`, the command that puts the row back last in Up next.',
+        'true and `next`, the command that puts the row back last in Up next',
+        'with its Waiting on and Launch cells. When a session is running the',
+        'row, record it through canon tasks session instead.',
         '',
         'To be sure a row sits in Up next, run canon tasks place <task> --group',
         'up-next instead, which changes nothing on a row already there.',
@@ -608,7 +610,7 @@ function launchWarning(stem: string): string {
 }
 
 function unrecordedWarning(stem: string, next: string): string {
-  return `${stem} entered In flight with no live session recorded, so it reads as running when nothing may run it. Put it back with: ${next}`
+  return `${stem} entered In flight with no live session recorded, so it reads as running when nothing may run it. If a session is running it, record it with: canon tasks session <sessionId> ${stem}. If none is, put the row back with: ${next}`
 }
 
 /** What a write left for the caller to settle, printed on stderr in both modes. */

@@ -1174,6 +1174,24 @@ describe('promoteTask', () => {
       })
     })
 
+    it('should carry the Launch pick into the undo, override included', async () => {
+      await seedPlan('one', ['a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'] })
+      await seedBoard(
+        '## Up next',
+        '',
+        '| Task | Touches | Launch | Waiting on |',
+        '| ---- | ------- | ------ | ---------- |',
+        '| [v1.0: One](v1.0-one.md) | `a.ts` | worker, opus, low, hand (operator) | the gate |',
+      )
+
+      const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+      expect(outcome).toMatchObject({
+        next: "canon tasks place v1.0-one --group up-next --waiting 'the gate' && canon tasks launch v1.0-one --role worker --model opus --effort low --route hand --override",
+      })
+    })
+
     it('should warn when the only recorded session has ended', async () => {
       await seedReadyRow(`worker-one (${SESSION})`)
 

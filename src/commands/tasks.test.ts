@@ -391,6 +391,60 @@ describe('canon tasks plan-link --json', () => {
   })
 })
 
+describe('canon tasks promote with no recorded session', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-promote-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+    writeFileSync(
+      join(root, '.canon', 'plans', 'feature-one.md'),
+      '# Feature: One\n\n## Files to touch\n\n- `src/one.ts`: why\n',
+    )
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'v1.0-one.md'),
+      '# v1.0: One\n\nPlan: [feature-one](../plans/feature-one.md)\n',
+    )
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'priority.md'),
+      [
+        '# Priority',
+        '',
+        '## Up next',
+        '',
+        '| Task | Touches | Launch | Waiting on |',
+        '| ---- | ------- | ------ | ---------- |',
+        '| [v1.0: One](v1.0-one.md) | 1 file | worker, opus, high, hand | the gate |',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should name the record and the undo on stderr beside a clean record', async () => {
+    const undo =
+      "canon tasks place v1.0-one --group up-next --waiting 'the gate' && canon tasks launch v1.0-one --role worker --model opus --effort high --route hand"
+
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'promote', 'v1.0-one', '--json', '--root', root],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      group: 'Run now',
+      unrecorded: true,
+      next: undo,
+    })
+    expect(result.stderr).toContain('canon tasks session <sessionId> v1.0-one')
+    expect(result.stderr).toContain(undo)
+  })
+})
+
 describe('canon tasks outcome --reword', () => {
   let root: string
 
