@@ -13,6 +13,12 @@
 - Keep a component's outer size fixed while it animates, or swaps instantly under reduced motion, letting its contents give and take room inside it, so the page around it never moves.
 - Hold no empty space for a component that is off, since the fixed size covers it only while it shows. Place it where appearing moves no control.
 
+## Section in view
+
+- Change a marker naming the section in view when that section's heading clears any fixed header, never when its edge enters the window.
+- Name the last section once the page reaches its bottom, since a short one never climbs to the header.
+- Check the marker by scrolling the whole page down and back up, reading it against the heading on screen.
+
 ## Reduced motion
 
 - Honor `prefers-reduced-motion: reduce` for every animation and transition that conveys no state. Remove it or replace it with an instant change.

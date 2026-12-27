@@ -9,6 +9,8 @@ description: Why the UI behavior practice lives in one skill every role reads by
 
 Without this skill, the UI behavior practice reaches a session only as path rules a target has to sync, so a project holding the plugin without governance builds a component with none of it. A role that plans, builds, or reviews a rendered change has no name to load the practice by, and each one restates the part it remembers.
 
+A session drawing a dialog or menu inside another app's plugin never reads it as a page or a form, so it loads nothing and ships a menu that resizes on every letter typed.
+
 ## Must
 
 - Every rule the retired ui practice rules carried sits in a reference, unchanged in wording, with its source row in a ledger beside the reference
