@@ -115,4 +115,8 @@ Two kinds of result report without holding the review open.
 
 At the time of writing, the gated axe classes are contrast, target size, accessible names, labels, alt text, document title and language, valid ARIA, and nested interactive controls. A rule leaves the list on its first false finding, so `canon drive --help` and the `review-ui` skill carry the current one.
 
-A close posts as `## UI review closed`. The reviewers lift the draft mark on their close, and you merge.
+## How a review reads
+
+A red, yellow, or green callout says how the pass went, and the count of boxes sits under it. What holds the review open follows, then what needs you, and the passed boxes and how the pass was run sit in folds.
+
+A later pass drives every box again and writes out what changed, with a link to the earlier pass that proves the rest. A close takes the callout off the earlier open reviews and posts as `## UI review closed`. The reviewers lift the draft mark on their close, and you merge.
