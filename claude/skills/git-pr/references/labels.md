@@ -13,6 +13,7 @@ description: Path-to-label map format, prefix matching against the changed set, 
 - [Reporting a surface no row reaches](#reporting-a-surface-no-row-reaches)
 - [Matching](#matching)
 - [Applying](#applying)
+- [Size and risk](#size-and-risk)
 - [A label the remote does not carry](#a-label-the-remote-does-not-carry)
 - [Release pull requests](#release-pull-requests)
 - [Labels at run time](#labels-at-run-time)
@@ -96,16 +97,32 @@ Apply labels after the pull request resolves, never as a field on the create. A 
 
 - It binds only when the pull request's head is the current branch and it is open
 - `--check` reports what is owed and writes nothing
-- The record carries `number`, `earned`, `present`, `added`, `owed`, `missingOnRemote`, and `uncovered`
+- The record carries `number`, `earned`, `size`, `risk`, `present`, `added`, `removed`, `stale`, `owed`, `missingOnRemote`, and `uncovered`
 - A pull request opened outside this skill, such as by `gh pr create`, takes the same command, since nothing else labels it
 
 ### When labelling runs
 
-Labelling runs whenever this skill runs and at no other time, recomputing over the whole branch diff. A push made any other way leaves the labels as the last run left them, so an ordinary branch labels once, when the pull request opens.
+Labelling runs when this skill opens or updates a pull request, and again when `git-followup` pushes to one, recomputing over the whole change each time. A push made any other way leaves the labels as the last run left them.
 
-- The review return leg pushes through `git-followup`, which refreshes the body without this skill, so commits answering a review reach no labelling
-- A follow-up reaching a new surface merges under-labelled, a cost worth paying since a review fix rarely opens a surface the branch had not touched
-- The add endpoint never removes, so a hand-applied label stays and a surface the branch has since dropped keeps its label
+- A domain label is never removed, so a hand-applied one stays and a surface the branch has since dropped keeps its label
+- A size or risk label is replaced by another of its own family, and by nothing else
+
+## Size and risk
+
+A project turns on each family with a `[size]` or `[risk]` table in the map, and one declaring neither gets domain labels alone. `canon docs config` states the keys.
+
+- **Size:** `size: S`, `size: M`, or `size: L`, from the changed lines with tests and `[declined]` paths left out. Each run sets it again, so one changed by hand is corrected on the next push.
+- **Risk:** `risk: low`, `risk: medium`, or `risk: high`, being the highest of the level passed, the level already on the pull request, and `high` for a path the table lists. No run lowers it.
+
+### Naming the risk
+
+Pass the level as `pr_risk`, which the final command hands to `canon labels apply --risk`.
+
+1. Take the level from the plan's `**Risk:**` line under `## Weight`, where this branch has a plan carrying one.
+2. Raise it when the diff turned out riskier than the plan expected.
+3. With no plan or no such line, grade the diff by the levels under `### Risk` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`.
+
+Leave `pr_risk` empty when the map has no `[risk]` table.
 
 ## A label the remote does not carry
 
@@ -135,7 +152,7 @@ The labels step of `git-pr` reads from here. Ask the CLI first:
 canon labels audit --base <base> --json
 ```
 
-Join the record's `labels`, the set this branch earns, with commas into `pr_labels`, which the final command takes. Report each `uncovered` path beside the result line, naming the map so the reader knows where a row would go, since an uncovered surface merges bare and nothing else says so.
+Join the record's `labels`, the set this branch earns, with commas into `pr_labels`, which the final command takes. Set `pr_risk` per [Naming the risk](#naming-the-risk). Report each `uncovered` path beside the result line, naming the map so the reader knows where a row would go, since an uncovered surface merges bare and nothing else says so.
 
 ### Reading the reason
 

@@ -59,6 +59,10 @@ Steps 1 to 3 run only when the tree is dirty. A clean tree carrying unpushed com
    - Then read `canon pr evidence <number> --check --json` once, branching on `reason` and `owed` rather than the exit
    - Report anything but `settled` and continue, since a refused deploy would otherwise loop. A binary lacking `--check` reports the thread unread rather than settled.
 
+   Then run `canon labels apply <number> --json`, so the size label follows the push.
+   - Leave `--risk` out, since the risk already on the pull request stays
+   - Report `owed`, `stale`, or a `reason` other than `no-map` and continue, since no label gates the push
+
 6. Check for existing review comments: `gh api 'repos/{owner}/{repo}/pulls/<number>/comments' --jq 'length'`.
 7. Sync the body and title on every invocation, before the routing below decides on the reply.
    - Read the live title and body with `gh api repos/{owner}/{repo}/pulls/<number> --jq '{html_url, title, body}'`

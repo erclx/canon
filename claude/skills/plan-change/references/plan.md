@@ -84,7 +84,7 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | Section                | Holds                                                                     | Required                                          |
 | ---------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
 | `## Summary`           | three to five one-line bullets: the goal, the deliverables, the trade-off | Always                                            |
-| `## Weight`            | how hard the row is to build and review, and the criterion that set it    | Always                                            |
+| `## Weight`            | how hard the row is, how risky it is, and the reason for each             | Always                                            |
 | `## Context read`      | each context entry read and what it settled, per `onboarding.md`          | When the project carries a context folder         |
 | `## Current behavior`  | each command run against the thing being changed and what it showed       | When the change touches something that runs       |
 | `## Constraints`       | durable rules the work must respect                                       | When supplied                                     |
@@ -153,13 +153,14 @@ Prefer a short plan over a padded one. A section filled to look thorough costs t
 
 ### Weight
 
-The weight tells a dispatcher how hard the row is, so the session it launches is sized by difficulty rather than spread. The section holds two labeled fields and names no model and no effort, since that pick belongs to whoever dispatches.
+The weight tells a dispatcher how hard the row is, so the session it launches is sized by difficulty rather than spread. The section holds three labeled fields and names no model and no effort, since that pick belongs to whoever dispatches.
 
 ```markdown
 ## Weight
 
 - **Weight:** <light, medium, or heavy>
 - **Reason:** <the criterion that fired>
+- **Risk:** <low, medium, or high>, <why a mistake costs that much>
 ```
 
 Grade the row from the code the planning pass read. A mechanical change grades light before any other test runs, and any other row takes the first level from the top whose criterion fires. A contract is anything other code consumes, such as an exported type, a verb's flags or record, a route, a file format, or a config key.
@@ -167,6 +168,16 @@ Grade the row from the code the planning pass read. A mechanical change grades l
 - **Heavy:** new behavior across modules, a changed contract whose consumers are not all named, more than a few open decisions, a safety, concurrency, or data-loss risk, or a cause not yet known
 - **Medium:** new logic in one module, a narrow contract change with every consumer named, or a mechanism tests only partly pin, such as processes, locks, timing, caches, or platform differences
 - **Light:** the plan pins the change, or the change is mechanical however many files it touches, such as a rename, a styling sweep, a regenerated baseline, or a docs pass
+
+### Risk
+
+The risk says how much care a reviewer brings, and becomes the pull request's `risk:` label in a project that turns it on. It is separate from the weight, since a one-line change to a delete can be light and high. Take the first level from the top that fits.
+
+- **High:** a mistake can lose work, leak a secret, or reach users before anyone can stop it
+- **Medium:** a mistake changes behavior people rely on, such as a new feature or a changed contract
+- **Low:** a mistake is easy to see and to undo, such as docs, styling, or a small bug fix
+
+The builder confirms the level at ship and can raise it, so grade what the plan knows.
 
 ### Grading rules
 
@@ -419,6 +430,7 @@ Each H3 below shows where a section groups once it passes 5 bullets. A section o
 
 - **Weight:** <light, medium, or heavy>
 - **Reason:** <the criterion that fired>
+- **Risk:** <low, medium, or high>, <why a mistake costs that much>
 
 ## Context read
 

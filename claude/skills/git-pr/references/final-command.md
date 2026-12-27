@@ -54,6 +54,7 @@ The second call reads the branch from the `HEAD:refs/heads/` line that push wrot
 ```bash
 pr_labels="<comma-separated labels, empty when the map resolves to nothing>"
 pr_uncovered="<comma-separated uncovered paths from the audit record, empty when none>"
+pr_risk="<low, medium, or high per labels.md, empty when the map has no [risk] table>"
 pr_draft="<true when the caller passed --draft, empty otherwise>"
 head_branch=$(awk -F'\t' '$1 != "!" && index($2, "HEAD:refs/heads/") == 1 { print substr($2, 17); exit }' .canon/tmp/pr/push.txt 2>/dev/null)
 rm -f .canon/tmp/pr/push.txt
@@ -118,7 +119,7 @@ case "$links" in
   printf 'Removed %s session link(s) from the live body of #%s.\n' "$links" "$pr_number" >&2
   ;;
 esac
-record=$(canon labels apply "$pr_number" --json 2>/dev/null | tail -n 1)
+record=$(canon labels apply "$pr_number" ${pr_risk:+"--risk=$pr_risk"} --json 2>/dev/null | tail -n 1)
 if printf '%s' "$record" | jq -e 'has("earned")' >/dev/null 2>&1; then
   owed=$(printf '%s' "$record" | jq -r '.owed | join(",")')
   missing=$(printf '%s' "$record" | jq -r '.missingOnRemote | join(",")')

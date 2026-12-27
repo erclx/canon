@@ -20,6 +20,7 @@ When a caller asks for a file, write it as Full mode does and name the mode, sin
 
 - **Weight:** <light, medium, or heavy>
 - **Reason:** <the criterion that fired>
+- **Risk:** <low, medium, or high>, <why a mistake costs that much>
 
 ## Files to touch
 

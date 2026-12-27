@@ -199,3 +199,4 @@ canon pr post <number> --body-file <body-file> --review --commit <headRefOid> --
 - `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
 - On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
 - A pass carrying nothing, a withdrawal, or only answered requests takes a close-out body, and only minors keep the full shape, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`
+- Raise a `risk:` label set too low, per `## Raising the risk` in `${CLAUDE_SKILL_DIR}/references/close-out.md`
