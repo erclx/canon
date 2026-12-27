@@ -7,7 +7,8 @@ description: Filename and location, the sections a handoff carries, the write an
 
 Applies to `.canon/tasks/session-<slug>.md`. A session writes one before a compaction, because a compaction keeps conclusions and drops the reasoning that produced them.
 
-- Rewrite it whenever its owner learns something the next session would otherwise re-derive
+- Write it only when the operator asks for a handoff or a compaction is near, never as a running log
+- Keep a grant or a preference given mid-session in the conversation until then
 - It is optional, and a project whose sessions never approach a compaction carries none
 - Any session writes one. The role a session holds decides which sections it adds over the core, never whether it may write.
 

@@ -25,7 +25,7 @@ The drift step reads a start commit nothing on the machine records, so naming th
 - Add a role's section to a map written by a session holding no such role
 - Take the worktree-local copy the editing tools offer in place of the main-root path
 - Summarize the board, the task files, or the shipped work, each of which survives a compaction on its own
-- Write a map outside a git repository, since the filename comes from the branch
+- Write a map mid-session, before the operator asks for a handoff or a compaction is near, or outside a git repository, where no branch names the file
 
 ## Out of scope
 

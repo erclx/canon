@@ -67,9 +67,10 @@ Settle all four steps below before the door writes, so one write carries the cor
    - It sits there because a decision is read against the state it was taken in
 2. Add `## Talk sessions held open` directly after that, one line per open talk session giving its name, its `sessionId`, and its row, or `None.`.
    - The next session reads it to know which sessions it must not retire on a delivery
-3. Add `## Operator preferences` directly after that, carried over unchanged from the prior map or the kickoff, one line per answer with no reasoning.
+3. Add `## Operator preferences` directly after that, one line per answer with no reasoning, from the prior map, the kickoff, and this session.
+   - Record only what the operator chose that differs from a runbook, quoted in their own words, and never a runbook's default
    - Core sections cannot hold them, and the next session would otherwise ask the operator again
-   - Omit the section when the operator never answered the kickoff
+   - Omit the section when no answer differs from a runbook
 4. Close the file with the block below under a `## Resume` heading, resolving each runbook path to an absolute one as you write it.
    - The heading is what keeps the block out of the map's word count
    - Paste `${CLAUDE_SKILL_DIR}/references/orchestrator-resume.md` resolved in place of `<RESUME_RUNBOOK>`

@@ -29,4 +29,4 @@ Two further preferences need no question. The pull after a merge follows `orches
 
 ## Where the answers land
 
-Write the answers into the `## Operator preferences` section of the session map, one line each, with no reasoning, per `orchestrator-handoff.md`. A resumed orchestrator reads that section and asks none of them again.
+Keep the answers in the conversation until the session map is written, then record them in its `## Operator preferences` section per `orchestrator-handoff.md`. A resumed orchestrator reads that section and asks none of them again.
