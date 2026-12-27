@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.167.0](https://github.com/erclx/canon/compare/v5.166.0...v5.167.0) (2026-12-27)
+
+
+### Features
+
+* **design-pick:** show what else a design round changed ([#3975](https://github.com/erclx/canon/issues/3975)) ([1288079](https://github.com/erclx/canon/commit/12880792ac9a0b923fbd745170297ce8317e4282))
+* **init:** keep a project's own hooks and scripts during setup ([#3972](https://github.com/erclx/canon/issues/3972)) ([9272a77](https://github.com/erclx/canon/commit/9272a77e1dd7978a80ef14f04020752a681da443))
+* **pr:** let an app with no address skip the UI review ([#3974](https://github.com/erclx/canon/issues/3974)) ([b567b99](https://github.com/erclx/canon/commit/b567b99720db04823456a0182f3441e36cd13b45))
+* **role-judge:** judge one build per verdict and plan a locked design ([#3971](https://github.com/erclx/canon/issues/3971)) ([9074ab5](https://github.com/erclx/canon/commit/9074ab564f5cebd67bfc32733571bab5b9cd6578))
+* **role-orchestrator:** save where each role runs once per project ([#3976](https://github.com/erclx/canon/issues/3976)) ([cd6b695](https://github.com/erclx/canon/commit/cd6b6957ac4eb01b26b91ead8438a4a5579d616b))
+* **skills:** recheck the operator's first note before done ([#3970](https://github.com/erclx/canon/issues/3970)) ([bdf1a7d](https://github.com/erclx/canon/commit/bdf1a7d33afb66056c8e1f648aa30be30347b0b9))
+
 ## [5.166.0](https://github.com/erclx/canon/compare/v5.165.0...v5.166.0) (2026-12-27)
 
 
