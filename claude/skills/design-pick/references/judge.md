@@ -147,7 +147,7 @@ Then mute each answered round that has a later round below it on its page, renam
 
 Lock the picked frames, and send the controller the pick, only once the judge has passed the finished version, in place of the lock Step 6 of `SKILL.md` runs. A planner reads the lock as final, so a design still changing costs an amended plan.
 
-- Read the version as passed when the frames are the judge's own pick unchanged, or when it has answered `agree` on every numbered change since
+- Read it as passed when the judge's own pick stands unchanged, or it agreed to every numbered change since, an operator's other arm counting as one
 - Lock on the operator's word alone when the run has no judge, when the judge is silent or gone, or when they release the pick over a `disagree`
 
 ### When the picks answer an intake
