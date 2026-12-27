@@ -171,11 +171,9 @@ export function writeUiPassLine(body: string, summary: UiPassSummary): string {
 }
 
 /**
- * Puts a line `uiPassLine` wrote in a body, or carries one from the live body.
- * It goes above the first fold in `## Testing`, since a later push can open its
- * box again, and moves there from inside or below that fold. With no fold the
- * marked line is replaced where it stands, else appended to the end of Testing,
- * which is created where `sectionAfterTesting` says when absent.
+ * Puts a UI pass line above the first fold in `## Testing`, out of it if need be,
+ * since a push can open its box again. With no fold it replaces the marked line, or
+ * ends Testing, which is created where `sectionAfterTesting` says when absent.
  */
 export function placeUiPassLine(body: string, line: string): string {
   const lines = body.split('\n')

@@ -204,10 +204,9 @@ function keptSection(
 }
 
 /**
- * The squash description: Summary, Key changes without its diff links, and any
- * Technical context, the last two without their folds, in that order whatever
- * order the page takes. Every other section and the UI pass line describe the
- * review, so none reaches the trunk.
+ * The squash description: Summary, then Key changes without its diff links and any
+ * Technical context, both without folds, whatever order the page takes. Every other
+ * section and the UI pass line describe the review, so none reaches the trunk.
  */
 export function composeDescription(body: string): Composed {
   const summary = keptSection(body, 'Summary')
