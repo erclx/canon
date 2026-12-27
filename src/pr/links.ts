@@ -51,10 +51,38 @@ const LINK =
   /\[[^\]]*\]\(\s*(<[^>]*>|[^)\s]*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/dg
 const DIFF_DESTINATION = /#diff-[0-9a-f]{64}$/
 
-interface Edit {
+export interface InlineLink {
+  readonly start: number
+  readonly end: number
+  readonly destination: string
+  readonly destinationStart: number
+}
+
+/** Every inline link in the text, a bracket inside a code span never counting. */
+export function findInlineLinks(text: string): InlineLink[] {
+  return [...maskSpans(text).matchAll(LINK)].map((match) => ({
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+    destination: match[1] ?? '',
+    destinationStart: match.indices?.[1]?.[0] ?? 0,
+  }))
+}
+
+export interface Edit {
   readonly start: number
   readonly end: number
   readonly text: string
+}
+
+/** Replaces each range, the edits in order and never overlapping. */
+export function applyEdits(text: string, edits: readonly Edit[]): string {
+  let out = ''
+  let cursor = 0
+  for (const edit of edits) {
+    out += text.slice(cursor, edit.start) + edit.text
+    cursor = edit.end
+  }
+  return out + text.slice(cursor)
 }
 
 /**
@@ -72,12 +100,7 @@ export function linkKeyChanges(
 
   const { text } = located
   const known = new Set(changed)
-  const links = [...maskSpans(text).matchAll(LINK)].map((match) => ({
-    start: match.index ?? 0,
-    end: (match.index ?? 0) + match[0].length,
-    destination: match[1] ?? '',
-    destinationStart: match.indices?.[1]?.[0] ?? 0,
-  }))
+  const links = findInlineLinks(text)
 
   const edits: Edit[] = []
   for (const span of findBacktickSpans(text)) {
@@ -105,17 +128,9 @@ export function linkKeyChanges(
     })
   }
 
-  let out = ''
-  let cursor = 0
-  for (const edit of edits) {
-    out += text.slice(cursor, edit.start) + edit.text
-    cursor = edit.end
-  }
-  out += text.slice(cursor)
-
   return (
     located.whole.slice(0, located.offset) +
-    out +
+    applyEdits(text, edits) +
     located.whole.slice(located.offset + text.length)
   )
 }

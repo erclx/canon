@@ -23,6 +23,14 @@ const REEL_WAIVER_LINE = /^- \*\*Waived reel:\*\*\s*(\S.*)$/
 /** Counts the boxes `review-ui` left undriven rather than naming any, since numbers shift. */
 const UNDRIVEN_WAIVER_LINE = /^- \*\*Waived undriven:\*\* (\d+):\s*\S/
 
+/** Whether a line has a waiver's exact form, so a writer editing a post can leave it alone. */
+export function isWaiverLine(line: string): boolean {
+  const text = line.trimEnd()
+  return [WAIVER_LINE, REEL_WAIVER_LINE, UNDRIVEN_WAIVER_LINE].some((form) =>
+    form.test(text),
+  )
+}
+
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/
 
 /**

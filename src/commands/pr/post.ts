@@ -4,7 +4,10 @@ import type { Command } from 'commander'
 import { execa } from 'execa'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
+  everyChangedPath,
   GH_TIMEOUT_MS,
+  listPages,
+  listPullFiles,
   parsePullNumber,
   POSITIVE_WHOLE,
   type ReadOptions,
@@ -17,10 +20,17 @@ import type { BodyScan } from '@/labels/body-scan'
 import {
   post,
   type PostApi,
+  type PostRead,
   type PostRefusal,
   type PostTarget,
   type WriteOutcome,
 } from '@/pr/post'
+import {
+  commentRowOf,
+  type RestComment,
+  type RestReview,
+  reviewRowOf,
+} from '@/pr/rest'
 
 interface PostCommandOptions extends ReadOptions {
   readonly bodyFile: string
@@ -66,9 +76,18 @@ export function registerPost(pr: Command): void {
       [
         '',
         'Reads the file once, scans it, and sends what it scanned, so the path can',
-        'be a variable and the file can be written by the same command. The text',
-        'goes as written, trailing newlines and marker lines included. A relative',
+        'be a variable and the file can be written by the same command. A relative',
         'path resolves against the cwd, not --root.',
+        '',
+        'A review, a response, a close, or a rebase note goes out with links added:',
+        '  a commit in backticks           to the commit, when GitHub knows it',
+        '  a file and line in a response   to the line the review linked',
+        '  a changed file in a close       to its diff in the pull request',
+        '  "prior findings addressed"      to the newest response',
+        'The review and the response are read from the account posting, and any other',
+        'name stays plain. The heading, a waiver line, a marker line, a quote, and a',
+        'fenced block go as written, and so does all of any other post. When a read',
+        'for a link fails, the text is sent as written and `linkFailure` says why.',
         '',
         'The scan is the one `canon labels scan --body-file` runs. A phase label, a',
         'board identifier, a session link, or a banned character refuses the post.',
@@ -80,8 +99,8 @@ export function registerPost(pr: Command): void {
         'A write runs once. When no answer comes back, `post-failed` carries',
         '`mayHaveLanded: true`, so read the thread before running it again.',
         '',
-        'Record: number, reason, id, url, density. A refusal carries `message`, and',
-        '`detail` where GitHub gave one.',
+        'Record: number, reason, id, url, linked, density, where `linked` counts the',
+        'links added. A refusal carries `message`, and `detail` where GitHub gave one.',
         '',
         'Read `reason` on the JSON record:',
         '  posted        the comment or review is up',
@@ -204,12 +223,108 @@ async function callGh(
   return { kind: 'unconfirmed', detail: 'gh answered with no record.' }
 }
 
+const UNREAD = { kind: 'failed', detail: 'GitHub did not answer.' } as const
+
+/** Whether a commit read's refusal means GitHub knows no such commit. */
+function isUnknownCommit(status: number | undefined): boolean {
+  return status === 404 || status === 422
+}
+
+/**
+ * The rows of a listing the posting account wrote. Anyone can post under a
+ * review heading on a public repository, so a link never follows a stranger's.
+ */
+async function ownRows<T>(
+  root: string,
+  path: string,
+  fields: readonly string[],
+): Promise<PostRead<readonly T[]>> {
+  const [account, listing] = await Promise.all([
+    callGh(root, ['user', '--jq', '{login}']),
+    listPages<T & { user: { login?: unknown } | null }>(root, path, [
+      ...fields,
+      'user',
+    ]),
+  ])
+  if (account.kind !== 'answered') {
+    return { kind: 'failed', detail: account.detail }
+  }
+  const { login } = account.row
+  if (listing.kind === 'refused' || typeof login !== 'string') return UNREAD
+  const value = listing.rows.filter((row) => row.user?.login === login)
+  return { kind: 'read', value }
+}
+
+/** The reads that only a link needs, each failing on its own. */
+function linkReads(
+  root: string,
+  number: string,
+): Pick<
+  PostApi,
+  'readCommit' | 'readChanged' | 'readReviews' | 'readComments'
+> {
+  return {
+    readCommit: async (word): Promise<PostRead<string>> => {
+      const read = await callGh(root, [
+        `repos/{owner}/{repo}/commits/${word}`,
+        '--jq',
+        '{sha}',
+      ])
+      if (read.kind !== 'answered') {
+        return read.kind === 'refused' && isUnknownCommit(read.status)
+          ? { kind: 'absent' }
+          : { kind: 'failed', detail: read.detail }
+      }
+      // The endpoint takes a branch name too, and a branch can be spelled like a sha.
+      const { sha } = read.row
+      return typeof sha === 'string' && sha.startsWith(word)
+        ? { kind: 'read', value: sha }
+        : { kind: 'absent' }
+    },
+    readChanged: async () => {
+      const files = await listPullFiles(root, Number(number))
+      return files === undefined
+        ? UNREAD
+        : { kind: 'read', value: everyChangedPath(files) }
+    },
+    readReviews: async () => {
+      const own = await ownRows<RestReview>(
+        root,
+        `repos/{owner}/{repo}/pulls/${number}/reviews`,
+        ['body', 'submitted_at'],
+      )
+      return own.kind === 'read'
+        ? { kind: 'read', value: own.value.map(reviewRowOf) }
+        : own
+    },
+    readComments: async () => {
+      const own = await ownRows<RestComment>(
+        root,
+        `repos/{owner}/{repo}/issues/${number}/comments`,
+        ['html_url', 'body'],
+      )
+      return own.kind === 'read'
+        ? { kind: 'read', value: own.value.map(commentRowOf) }
+        : own
+    },
+  }
+}
+
 function postApi(root: string, number: string): PostApi {
   return {
-    readHead: async () => {
+    ...linkReads(root, number),
+    readPull: async () => {
       const read = await readPull(root, number)
       if (read.kind === 'read') {
-        return { kind: 'read', value: read.row.head?.sha ?? '' }
+        const { head, html_url: url } = read.row
+        const repoUrl = /^(.+)\/pull\/\d+$/.exec(url ?? '')?.[1]
+        return {
+          kind: 'read',
+          value: {
+            head: head?.sha ?? '',
+            ...(repoUrl !== undefined && { repoUrl }),
+          },
+        }
       }
       return read.reason === 'no-pull'
         ? { kind: 'absent' }
@@ -218,7 +333,7 @@ function postApi(root: string, number: string): PostApi {
             detail: read.stderr?.trim() || 'The pull request was not read.',
           }
     },
-    readCommentThread: async (id) => {
+    readComment: async (id) => {
       const read = await callGh(root, [
         `repos/{owner}/{repo}/issues/comments/${id}`,
       ])
@@ -227,10 +342,17 @@ function postApi(root: string, number: string): PostApi {
           ? { kind: 'absent' }
           : { kind: 'failed', detail: read.detail }
       }
-      const thread = /\/issues\/(\d+)$/.exec(String(read.row.issue_url))?.[1]
+      const { issue_url: issueUrl, created_at: createdAt } = read.row
+      const thread = /\/issues\/(\d+)$/.exec(String(issueUrl))?.[1]
       return thread === undefined
         ? { kind: 'absent' }
-        : { kind: 'read', value: Number(thread) }
+        : {
+            kind: 'read',
+            value: {
+              thread: Number(thread),
+              ...(typeof createdAt === 'string' && { createdAt }),
+            },
+          }
     },
     write: async (target, body) => {
       const { method, path, fields } = requestFor(target, number)
@@ -365,13 +487,17 @@ async function runPost(
     )
   }
 
-  const { reason, id, url } = record
+  const { reason, id, url, linked, linkFailure } = record
   logStep(reason === 'posted' ? 'Posted' : 'Edited')
   logInfo(url)
+  if (linked > 0) logInfo(plural(linked, 'link'))
+  if (linkFailure !== undefined) {
+    logWarn(`Sent as written, with no link added. ${linkFailure}`)
+  }
   outro()
   if (emitJson) {
     process.stdout.write(
-      `${JSON.stringify({ root, number: Number(number), reason, id, url, density })}\n`,
+      `${JSON.stringify({ root, number: Number(number), reason, id, url, linked, ...(linkFailure !== undefined && { linkFailure }), density })}\n`,
     )
   }
   return 0
