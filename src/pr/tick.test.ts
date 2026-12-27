@@ -476,6 +476,45 @@ describe('writeUiPassLine', () => {
       expect(writeUiPassLine(body, PASSED)).toBe(body)
     })
 
+    it('should keep the reason indented under the last box with its box', () => {
+      const open = ['- [ ] phone check', '', '  It needs a phone.']
+
+      expect(writeUiPassLine(testing(...open, '', ...FOLD), PASSED)).toBe(
+        testing(...open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it('should step past a fold indented under a box to the checks fold', () => {
+      const open = [
+        '- [ ] phone check',
+        '',
+        '  <details>',
+        '  <summary>Steps</summary>',
+        '',
+        '  Open the app.',
+        '',
+        '  </details>',
+      ]
+
+      expect(writeUiPassLine(testing(...open, '', ...FOLD), PASSED)).toBe(
+        testing(...open, LINE_17, '', ...FOLD),
+      )
+    })
+
+    it.each([
+      ['under Outcome', [LINE_17]],
+      ['inside a fenced example', ['```markdown', LINE_17, '```']],
+    ])('should move a line written %s down into Testing', (_, placed) => {
+      const outcome = (...lines: string[]): string =>
+        ['## Outcome', '', '- shows it', ...lines, '', ''].join('\n')
+
+      expect(
+        writeUiPassLine(`${outcome(...placed)}${testing(...FOLD)}`, PASSED),
+      ).toBe(
+        `${outcome(...placed.filter((row) => row !== LINE_17))}${testing(LINE_17, '', ...FOLD)}`,
+      )
+    })
+
     it('should not read a fold a fenced example quotes as the section folding', () => {
       const example = ['- [x] prints it', '', '```html', ...FOLD, '```']
 

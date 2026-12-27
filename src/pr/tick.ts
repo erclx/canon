@@ -17,7 +17,7 @@ const TESTING_HEADING = /^## Testing\s*$/
 const SECTION_HEADING = /^## /
 const REVIEWER_HEADING = /^## For the reviewer\s*$/
 const KEY_CHANGES_HEADING = /^## Key changes\s*$/
-const FOLD_START = /^\s*<details[\s>]/
+const FOLD_START = /^<details[\s>]/
 const UI_PASS_HEAD = /at `([0-9a-f]+)`/
 
 /** What the UI pass line reports, either a pass or a reset to a head nobody has driven. */
@@ -142,7 +142,7 @@ function removeLine(lines: string[], at: number): void {
 }
 
 /**
- * Puts the line under the last box above the fold, or first in the section when
+ * Puts the line under the last box above the fold and its text, or first in the section when
  * none is there. Its blank line below is what lets GitHub render the fold.
  */
 function insertAboveFold(
@@ -158,7 +158,12 @@ function insertAboveFold(
     return
   }
   let at = box + 1
-  while (at < fold && lines[at]?.trim() !== '') at += 1
+  for (let row = at; row < fold; row += 1) {
+    const text = lines[row] ?? ''
+    if (text.trim() === '') continue
+    if (row !== at && !/^\s/.test(text)) break
+    at = row + 1
+  }
   lines.splice(at, 0, line, ...(at === fold ? [''] : []))
 }
 
@@ -171,8 +176,8 @@ export function writeUiPassLine(body: string, summary: UiPassSummary): string {
 }
 
 /**
- * Puts a UI pass line above the first fold in `## Testing`, out of it if need be,
- * since a push can open its box again. With no fold it replaces the marked line, or
+ * Puts a UI pass line above the first fold in `## Testing`, moved from elsewhere if
+ * need be, since a push can open its box again. With no fold it replaces the marked line, or
  * ends Testing, which is created where `sectionAfterTesting` says when absent.
  */
 export function placeUiPassLine(body: string, line: string): string {
@@ -180,12 +185,17 @@ export function placeUiPassLine(body: string, line: string): string {
 
   const marked = lines.findIndex((row) => row.includes(UI_PASS_MARKER))
   const folded = findFoldedTesting(body)
-  if (marked !== -1 && (folded === undefined || marked < folded.fold)) {
+  const isInPlace =
+    folded === undefined || (marked > folded.heading && marked < folded.fold)
+  if (marked !== -1 && isInPlace) {
     lines[marked] = line
     return lines.join('\n')
   }
   if (folded !== undefined) {
-    if (marked !== -1) removeLine(lines, marked)
+    if (marked !== -1) {
+      removeLine(lines, marked)
+      return placeUiPassLine(lines.join('\n'), line)
+    }
     insertAboveFold(lines, folded, line)
     return lines.join('\n')
   }
