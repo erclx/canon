@@ -36,7 +36,8 @@ gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled
 
 ## Report
 
-A public run owes the operator two lines beside the setup report.
+A public run owes the operator three lines beside the setup report.
 
 - Each placeholder left, with its file and line
 - The reporting switch as on, failed, or a named follow-up
+- `.github/dependabot.yml` as held out of the root commit, to add in the first pull request

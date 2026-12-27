@@ -9,10 +9,16 @@ The setup report closes on this checklist. Each step writes to the remote, so th
 
 Fill each line for the project that just landed, and drop a line whose condition does not hold.
 
+## Dependabot config
+
+On a public run only, leave `.github/dependabot.yml` out of the root commit and add it in the first pull request, once the root commit is final. Dependabot opens its first pull request within minutes of the config reaching `main`, and a later force of `main` would close it. A private run drops this line.
+
 ## Amend the root commit
 
 A service or fix decided after the root commit goes to a scratch branch first. Push it there, let CI run on it, and force `main` only once that run passes, since an amend forced straight to `main` ships a commit no CI has seen.
 
+- Start the checks with `gh workflow run <workflow> --ref <scratch-branch>`, once per seeded workflow that runs checks, since a push to a scratch branch starts none of them
+- Forcing `main` closes every open pull request, so check that none is open first
 - The route covers the root commit alone, before a ruleset protects `main`
 - A history already pushed under a ruleset takes a pull request instead, never a force push
 
