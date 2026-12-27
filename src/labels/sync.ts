@@ -1,4 +1,15 @@
-import type { DomainRow } from '@/labels/map'
+import { type GradedLabel, RISK_LABELS, SIZE_LABELS } from '@/labels/grade'
+import type { DomainRow, LabelMap } from '@/labels/map'
+
+/** The labels canon names itself, for each graded table the map turns on. */
+export function gradedLabels(
+  map: Extract<LabelMap, { kind: 'map' }>,
+): GradedLabel[] {
+  return [
+    ...(map.size === undefined ? [] : Object.values(SIZE_LABELS)),
+    ...(map.risk === undefined ? [] : Object.values(RISK_LABELS)),
+  ]
+}
 
 /**
  * The labels a map names that the remote does not carry yet, in map order. Only
@@ -33,7 +44,7 @@ export const PALETTE: readonly string[] = [
  * The color a new label takes, being the one its row declares or the palette
  * entry at its index among the map's rows, wrapping past the palette's end.
  */
-export function colorFor(row: DomainRow, index: number): string {
+export function colorFor(row: DomainRow | GradedLabel, index: number): string {
   return row.color ?? PALETTE[index % PALETTE.length]
 }
 

@@ -4,14 +4,26 @@ import { $ } from 'bun'
 import type { Command } from 'commander'
 import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
-import { diffLabels } from '@/labels/apply'
+import { diffLabels, type ReplacedLabel } from '@/labels/apply'
 import { type LabelAuditRefusal, auditLabels } from '@/labels/audit'
 import { scanBody } from '@/labels/body-scan'
 import { checkClosing } from '@/labels/closing'
 import { bodyDensity, isFenceKind, POST_HEADINGS } from '@/labels/density'
 import { resolveScanInput } from '@/labels/event'
 import { checkTitleFormat, type TitleFormatIssue } from '@/labels/format'
-import { MAP_REL, readLabelMap } from '@/labels/map'
+import {
+  type ChangedFile,
+  gradeRisk,
+  gradeSize,
+  isHigherRisk,
+  parseRiskLevel,
+  presentRisk,
+  RISK_LABELS,
+  type RiskLevel,
+  SIZE_LABELS,
+  type SizeLevel,
+} from '@/labels/grade'
+import { type LabelMap, MAP_REL, readLabelMap } from '@/labels/map'
 import {
   checkMeasuredResults,
   checkMeasurement,
@@ -20,7 +32,12 @@ import {
 import { isReleasePullRequest } from '@/labels/phase'
 import { readReleaseType, type ReleaseTypeSkip } from '@/labels/release-type'
 import { checkSections } from '@/labels/sections'
-import { colorFor, driftedLabels, missingLabels } from '@/labels/sync'
+import {
+  colorFor,
+  driftedLabels,
+  gradedLabels,
+  missingLabels,
+} from '@/labels/sync'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 
 interface AuditOptions {
@@ -31,9 +48,30 @@ interface AuditOptions {
 
 interface ApplyOptions extends AuditOptions {
   readonly check?: boolean
+  readonly risk?: string
 }
 
-type ApplyRefusal = 'bad-number' | 'no-branch' | 'gh-failed' | 'head-mismatch'
+type ApplyRefusal =
+  | 'bad-number'
+  | 'bad-risk'
+  | 'no-branch'
+  | 'gh-failed'
+  | 'head-mismatch'
+
+interface RaiseOptions {
+  readonly root?: string
+  readonly json?: boolean
+}
+
+type RaiseRefusal =
+  | 'bad-number'
+  | 'bad-risk'
+  | 'risk-off'
+  | 'not-open'
+  | 'gh-failed'
+  | 'would-lower'
+  | 'missing-on-remote'
+  | 'write-failed'
 
 interface SyncOptions {
   readonly root?: string
@@ -42,6 +80,11 @@ interface SyncOptions {
 }
 
 const GH_TIMEOUT_MS = 30_000
+
+/** The most files GitHub lists for a pull request, past which the rest are unseen. */
+const LISTING_LIMIT = 3000
+
+const PULL_NUMBER = /^[1-9][0-9]*$/
 
 interface ScanOptions {
   readonly event?: string
@@ -94,12 +137,26 @@ const REFUSALS: Record<LabelAuditRefusal, string> = {
 
 const APPLY_REFUSALS: Record<ApplyRefusal, string> = {
   'bad-number': 'The pull request number must be a positive whole number.',
+  'bad-risk': '--risk takes low, medium, or high.',
   'no-branch':
     'This checkout is on no branch, so there is no head to bind the pull request to.',
   'gh-failed':
     'gh could not read the pull request or the labels, so nothing was written.',
   'head-mismatch':
     'That pull request is not open on the current branch. Nothing was written to it.',
+}
+
+const RAISE_REFUSALS: Record<RaiseRefusal, string> = {
+  'bad-number': 'The pull request number must be a positive whole number.',
+  'bad-risk': 'The level must be medium or high.',
+  'risk-off': `${MAP_REL} declares no [risk] table, so this project labels no risk.`,
+  'not-open': 'That pull request is not open, so nothing was written to it.',
+  'gh-failed':
+    'gh could not read the pull request or the labels, so nothing was written.',
+  'would-lower': 'The pull request already carries a higher risk.',
+  'missing-on-remote':
+    'The remote lacks that label, so nothing was written. Create it with: canon labels sync',
+  'write-failed': 'gh could not add the label, so the old one stays.',
 }
 
 export function register(program: Command): void {
@@ -161,7 +218,7 @@ export function register(program: Command): void {
   labels
     .command('apply')
     .description(
-      'Add the labels this branch earns to its open pull request, adding what is missing and never removing',
+      'Add the labels this branch earns to its open pull request, replacing only an older size or risk label',
     )
     .argument('<number>', "This branch's open pull request")
     .helpOption('-h, --help', 'Show this help message')
@@ -170,6 +227,10 @@ export function register(program: Command): void {
       "Read the git range back to this ref instead of the pull request's files",
     )
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
+    .option(
+      '--risk <level>',
+      'Risk the plan or the builder names, as low, medium, or high',
+    )
     .option('--check', 'Report the labels owed and write nothing')
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
@@ -181,18 +242,30 @@ export function register(program: Command): void {
         'when its head is the current branch and it is open, and adds each earned',
         'label the pull request lacks over REST.',
         '',
-        'It adds and never removes, so a label a person applied by hand stays.',
-        'A label the remote does not carry is reported under missingOnRemote and',
-        'skipped, never created. A project declaring no map earns nothing and',
-        'exits 0.',
+        'It never removes a domain label or one the map does not name, so those a',
+        'person applied by hand stay. A label the remote does not carry is reported',
+        'under missingOnRemote and skipped, never created. A project declaring no',
+        'map earns nothing and exits 0.',
         '',
-        'Record: number, earned, present, added, owed, missingOnRemote, uncovered',
+        `Two graded labels are added when ${MAP_REL} declares their table:`,
+        '  [size]  size: S, size: M, or size: L from the changed lines, tests and',
+        '          declined paths left out. Each run replaces the size label, one',
+        '          set by hand included. --base reads no line counts, so it leaves',
+        '          the size as it is',
+        '  [risk]  risk: low, risk: medium, or risk: high, being the highest of',
+        '          --risk, the level already on the pull request, and high for a',
+        '          path the table lists. It is never lowered, and none is added',
+        '          when nothing names one',
+        '',
+        'Record: number, earned, size, risk, present, added, removed, stale, owed,',
+        '        missingOnRemote, uncovered. size and risk are null when not graded,',
+        '        and stale names each replaced label still on the pull request',
         '',
         'Exit codes:',
         '  0  nothing is owed after the run',
         '  1  refused, with the reason on stderr or in the JSON record',
-        '  2  labels are still owed, being any under --check, or a label the',
-        '     remote lacks or a failed add otherwise',
+        '  2  labels are still owed or stale, being any under --check, or a label',
+        '     the remote lacks or a failed write otherwise',
         '',
         'Reasons:',
         '  head-mismatch  the pull request is not open on the current branch, under',
@@ -202,12 +275,57 @@ export function register(program: Command): void {
         '',
         'Examples:',
         '  canon labels apply 123 --json',
+        '  canon labels apply 123 --risk medium --json',
         '  canon labels apply 123 --check',
         '',
       ].join('\n'),
     )
     .action(async (number: string, opts: ApplyOptions) => {
       process.exitCode = await runApply(number, opts)
+    })
+
+  labels
+    .command('raise')
+    .description('Raise the risk label on an open pull request, never lower it')
+    .argument('<number>', 'Open pull request, on any branch')
+    .argument('<level>', 'medium or high')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--root <path>', 'Repository to read, defaulting to the cwd')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'For a reviewer who finds a change riskier than its label. It adds',
+        'risk: medium or risk: high and takes the lower one off, and a later',
+        '`canon labels apply` keeps the raise. The families are risk: low,',
+        'risk: medium, risk: high, and size: S, size: M, size: L, which',
+        '`canon labels apply` sets and this verb never touches.',
+        '',
+        'Asking for the level already there changes nothing and exits 0. To lower',
+        'a risk, take the label off by hand.',
+        '',
+        'Record: number, risk, previous, added, removed, stale',
+        '',
+        'Exit codes:',
+        '  0  the pull request carries the level asked for, alone',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '  2  the level is on, and a lower label could not be taken off',
+        '',
+        'Reasons:',
+        '  risk-off           the map declares no [risk] table',
+        '  would-lower        a higher level is on, named under current',
+        '  missing-on-remote  the label does not exist yet, so run',
+        '                     canon labels sync',
+        '',
+        'Examples:',
+        '  canon labels raise 123 high',
+        '  canon labels raise 123 medium --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (number: string, level: string, opts: RaiseOptions) => {
+      process.exitCode = await runRaise(number, level, opts)
     })
 
   labels
@@ -227,6 +345,9 @@ export function register(program: Command): void {
         'labels over REST, and creates each one the remote lacks. A label already',
         'on the remote is left as it is, and one the map does not name is never',
         'touched. A project declaring no map creates nothing and exits 0.',
+        '',
+        'A [size] table adds size: S, size: M, and size: L, and a [risk] table adds',
+        'risk: low, risk: medium, and risk: high. Recoloring one is never drift.',
         '',
         'A new label takes the color its row declares, as `cli = { paths = [..],',
         'color = "1f6feb" }`, or the palette color at its row position. --check',
@@ -509,6 +630,118 @@ function nonEmptyLines(text: string): string[] {
   return text.split('\n').filter((line) => line !== '')
 }
 
+/** The labels on a pull request and on the remote, null when either is unread. */
+async function readLabelNames(
+  root: string,
+  number: string,
+): Promise<{ present: string[]; remote: string[] } | null> {
+  const list = (path: string): Promise<string | null> =>
+    gh(root, ['api', '--paginate', path, '--jq', '.[].name'])
+  const [present, remote] = await Promise.all([
+    list(`repos/{owner}/{repo}/issues/${number}/labels`),
+    list('repos/{owner}/{repo}/labels'),
+  ])
+  if (present === null || remote === null) return null
+  return { present: nonEmptyLines(present), remote: nonEmptyLines(remote) }
+}
+
+async function addLabels(
+  root: string,
+  number: string,
+  labels: readonly string[],
+): Promise<boolean> {
+  const wrote = await gh(root, [
+    'api',
+    '-X',
+    'POST',
+    `repos/{owner}/{repo}/issues/${number}/labels`,
+    ...labels.flatMap((label) => ['-f', `labels[]=${label}`]),
+    '--silent',
+  ])
+  return wrote !== null
+}
+
+/** Takes each replaced label off and returns the ones that went. */
+async function removeLabels(
+  root: string,
+  number: string,
+  replaced: readonly ReplacedLabel[],
+): Promise<string[]> {
+  const removed: string[] = []
+  for (const { label } of replaced) {
+    const wrote = await gh(root, [
+      'api',
+      '-X',
+      'DELETE',
+      `repos/{owner}/{repo}/issues/${number}/labels/${encodeURIComponent(label)}`,
+      '--silent',
+    ])
+    if (wrote !== null) removed.push(label)
+  }
+  return removed
+}
+
+/** Reads the changed files with their line counts, null when `gh` failed. */
+async function listPullFiles(
+  root: string,
+  number: string,
+): Promise<ChangedFile[] | null> {
+  const listing = await gh(root, [
+    'api',
+    '--paginate',
+    `repos/{owner}/{repo}/pulls/${number}/files`,
+    '--jq',
+    '.[] | {path: .filename, lines: ((.additions // 0) + (.deletions // 0))} | tojson',
+  ])
+  if (listing === null) return null
+  return nonEmptyLines(listing).map((line) => JSON.parse(line) as ChangedFile)
+}
+
+interface GradeInput {
+  /** Undefined on the git route, which reads no line counts. */
+  readonly files?: readonly ChangedFile[]
+  readonly isPartial: boolean
+  readonly paths: readonly string[]
+  readonly present: readonly string[]
+  readonly named?: RiskLevel
+}
+
+interface Grade {
+  readonly size: SizeLevel | null
+  readonly risk: RiskLevel | null
+}
+
+/** Grades each family the map turns on, null for one that is off or unknown. */
+function gradePull(map: LabelMap, input: GradeInput): Grade {
+  if (map.kind === 'refused') return { size: null, risk: null }
+
+  const size =
+    map.size === undefined || input.files === undefined
+      ? null
+      : gradeSize(input.files, {
+          limits: map.size,
+          declined: map.declined.flatMap((row) => row.prefixes),
+          isPartial: input.isPartial,
+        })
+  const risk =
+    map.risk === undefined
+      ? null
+      : (gradeRisk({
+          named: input.named,
+          present: input.present,
+          paths: input.paths,
+          highPrefixes: map.risk.high,
+        }) ?? null)
+
+  if (map.risk === undefined && input.named !== undefined) {
+    logInfo(`${MAP_REL} declares no [risk] table, so --risk is not used.`)
+  }
+  if (map.risk !== undefined && risk === null) {
+    logWarn('No risk is named, so no risk label is added. Pass --risk <level>.')
+  }
+  return { size, risk }
+}
+
 async function runApply(number: string, opts: ApplyOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
@@ -530,7 +763,9 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
     return 1
   }
 
-  if (!/^[1-9][0-9]*$/.test(number)) return refuse('bad-number')
+  if (!PULL_NUMBER.test(number)) return refuse('bad-number')
+  const named = opts.risk === undefined ? undefined : parseRiskLevel(opts.risk)
+  if (opts.risk !== undefined && named === undefined) return refuse('bad-risk')
 
   const branch = await $`git -C ${root} symbolic-ref --short -q HEAD`
     .env(gitEnv())
@@ -544,28 +779,23 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
     'api',
     `repos/{owner}/{repo}/pulls/${number}`,
     '--jq',
-    '"\\(.head.ref) \\(.state)"',
+    '"\\(.head.ref) \\(.state) \\(.changed_files)"',
   ])
   if (target === null) return refuse('gh-failed')
-  if (target.trim() !== `${head} open`) return refuse('head-mismatch')
+  const [headRef, state, changedFiles] = target.trim().split(' ')
+  if (headRef !== head || state !== 'open') return refuse('head-mismatch')
 
   // An explicit --base asks for the git route, and a failed listing otherwise refuses.
-  let paths: string[] | undefined
+  let files: ChangedFile[] | undefined
   if (opts.base === undefined) {
-    const listing = await gh(root, [
-      'api',
-      '--paginate',
-      `repos/{owner}/{repo}/pulls/${number}/files`,
-      '--jq',
-      '.[].filename',
-    ])
+    const listing = await listPullFiles(root, number)
     if (listing === null) return refuse('gh-failed')
-    paths = nonEmptyLines(listing)
+    files = listing
   }
 
   const report = await auditLabels(root, {
     base: opts.base,
-    ...(paths !== undefined && { paths }),
+    ...(files !== undefined && { paths: files.map((file) => file.path) }),
   })
 
   // A project declaring no map is labelled silently, which is an answer and exits clean.
@@ -579,8 +809,12 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
           number: Number(number),
           reason: 'no-map',
           earned: [],
+          size: null,
+          risk: null,
           present: [],
           added: [],
+          removed: [],
+          stale: [],
           owed: [],
           missingOnRemote: [],
           uncovered: [],
@@ -591,41 +825,43 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
   }
   if (report.kind === 'refused') return refuse(report.reason)
 
-  const presentRaw = await gh(root, [
-    'api',
-    '--paginate',
-    `repos/{owner}/{repo}/issues/${number}/labels`,
-    '--jq',
-    '.[].name',
-  ])
-  const remoteRaw = await gh(root, [
-    'api',
-    '--paginate',
-    'repos/{owner}/{repo}/labels',
-    '--jq',
-    '.[].name',
-  ])
-  if (presentRaw === null || remoteRaw === null) return refuse('gh-failed')
+  const names = await readLabelNames(root, number)
+  if (names === null) return refuse('gh-failed')
 
-  const earned = report.coverage.labels
-  const present = nonEmptyLines(presentRaw)
-  const diff = diffLabels(earned, present, nonEmptyLines(remoteRaw))
+  const { present, remote } = names
+  const { size, risk } = gradePull(readLabelMap(root), {
+    files,
+    isPartial: Number(changedFiles) > LISTING_LIMIT,
+    paths: report.changed,
+    present,
+    named,
+  })
+  const earned = [
+    ...report.coverage.labels,
+    ...(size === null ? [] : [SIZE_LABELS[size].label]),
+    ...(risk === null ? [] : [RISK_LABELS[risk].label]),
+  ]
+  const diff = diffLabels(earned, present, remote)
 
-  let added: string[] = []
-  let failed: string[] = []
+  let added: readonly string[] = []
+  let failed: readonly string[] = []
+  let removed: readonly string[] = []
 
-  if (!isCheck && diff.toAdd.length > 0) {
-    const wrote = await gh(root, [
-      'api',
-      '-X',
-      'POST',
-      `repos/{owner}/{repo}/issues/${number}/labels`,
-      ...diff.toAdd.flatMap((label) => ['-f', `labels[]=${label}`]),
-      '--silent',
-    ])
-    if (wrote === null) failed = [...diff.toAdd]
-    else added = [...diff.toAdd]
+  if (!isCheck) {
+    if (diff.toAdd.length > 0) {
+      if (await addLabels(root, number, diff.toAdd)) added = diff.toAdd
+      else failed = diff.toAdd
+    }
+    removed = await removeLabels(
+      root,
+      number,
+      diff.toRemove.filter((each) => !failed.includes(each.replacedBy)),
+    )
   }
+
+  const stale = diff.toRemove
+    .map((each) => each.label)
+    .filter((label) => !removed.includes(label))
 
   logStep('Labels')
   logInfo(earned.length === 0 ? 'this set earns no label' : earned.join(', '))
@@ -636,7 +872,9 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
   } else {
     logStep('Added')
     logInfo(added.length === 0 ? 'no label was added' : added.join(', '))
+    if (removed.length > 0) logInfo(`replaced ${removed.join(', ')}`)
   }
+  for (const label of stale) logWarn(`${label} is out of date and still on.`)
 
   for (const label of diff.missingOnRemote) {
     logWarn(`${label} is not on the remote. Create it with: canon labels sync`)
@@ -658,8 +896,12 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
       `${JSON.stringify({
         number: Number(number),
         earned,
+        size,
+        risk,
         present,
         added,
+        removed,
+        stale,
         owed,
         missingOnRemote: diff.missingOnRemote,
         uncovered: report.coverage.uncovered,
@@ -667,7 +909,108 @@ async function runApply(number: string, opts: ApplyOptions): Promise<number> {
     )
   }
 
-  return owed.length === 0 ? 0 : 2
+  return owed.length === 0 && stale.length === 0 ? 0 : 2
+}
+
+async function runRaise(
+  number: string,
+  value: string,
+  opts: RaiseOptions,
+): Promise<number> {
+  const root = resolve(opts.root ?? process.cwd())
+  const emitJson = opts.json ?? false
+
+  intro('canon labels raise')
+
+  const refuse = (
+    reason: RaiseRefusal | LabelAuditRefusal,
+    current?: RiskLevel,
+  ): number => {
+    const text =
+      reason in RAISE_REFUSALS
+        ? RAISE_REFUSALS[reason as RaiseRefusal]
+        : REFUSALS[reason as LabelAuditRefusal]
+    const message =
+      current === undefined
+        ? text
+        : `${text} It is at ${RISK_LABELS[current].label}.`
+    logStep('Refused')
+    logWarn(message)
+    outro()
+    if (emitJson) {
+      process.stdout.write(
+        `${JSON.stringify({
+          root,
+          reason,
+          message,
+          ...(current !== undefined && { current }),
+        })}\n`,
+      )
+    }
+    return 1
+  }
+
+  if (!PULL_NUMBER.test(number)) return refuse('bad-number')
+  const level = parseRiskLevel(value)
+  if (level === undefined || level === 'low') return refuse('bad-risk')
+
+  const map = readLabelMap(root)
+  if (map.kind === 'refused') return refuse(map.reason)
+  if (map.risk === undefined) return refuse('risk-off')
+
+  const state = await gh(root, [
+    'api',
+    `repos/{owner}/{repo}/pulls/${number}`,
+    '--jq',
+    '.state',
+  ])
+  if (state === null) return refuse('gh-failed')
+  if (state.trim() !== 'open') return refuse('not-open')
+
+  const names = await readLabelNames(root, number)
+  if (names === null) return refuse('gh-failed')
+
+  const previous = presentRisk(names.present)
+  if (previous !== undefined && isHigherRisk(previous, level)) {
+    return refuse('would-lower', previous)
+  }
+
+  const diff = diffLabels(
+    [RISK_LABELS[level].label],
+    names.present,
+    names.remote,
+  )
+  if (diff.missingOnRemote.length > 0) return refuse('missing-on-remote')
+  if (diff.toAdd.length > 0 && !(await addLabels(root, number, diff.toAdd))) {
+    return refuse('write-failed')
+  }
+  const removed = await removeLabels(root, number, diff.toRemove)
+  const stale = diff.toRemove
+    .map((each) => each.label)
+    .filter((label) => !removed.includes(label))
+
+  logStep('Risk')
+  logInfo(
+    diff.toAdd.length === 0
+      ? `already at ${RISK_LABELS[level].label}`
+      : `raised to ${RISK_LABELS[level].label}`,
+  )
+  for (const label of stale) logWarn(`${label} could not be taken off.`)
+  outro()
+
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({
+        number: Number(number),
+        risk: level,
+        previous: previous ?? null,
+        added: diff.toAdd,
+        removed,
+        stale,
+      })}\n`,
+    )
+  }
+  return stale.length === 0 ? 0 : 2
 }
 
 async function runSync(opts: SyncOptions): Promise<number> {
@@ -723,7 +1066,8 @@ async function runSync(opts: SyncOptions): Promise<number> {
   ])
   if (remoteRaw === null) return refuse('gh-failed')
 
-  const labels = map.domains.map((row) => row.label)
+  const rows = [...map.domains, ...gradedLabels(map)]
+  const labels = rows.map((row) => row.label)
   const remote = nonEmptyLines(remoteRaw).map((line) => {
     const [name, color = ''] = line.split('\t')
     return { name, color }
@@ -739,7 +1083,7 @@ async function runSync(opts: SyncOptions): Promise<number> {
   if (!isCheck) {
     for (const label of toCreate) {
       const index = labels.indexOf(label)
-      const color = colorFor(map.domains[index], index)
+      const color = colorFor(rows[index], index)
       const wrote = await gh(root, [
         'api',
         '-X',

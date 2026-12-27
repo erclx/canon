@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { colorFor, driftedLabels, missingLabels } from '@/labels/sync'
+import {
+  colorFor,
+  driftedLabels,
+  gradedLabels,
+  missingLabels,
+} from '@/labels/sync'
 
 describe('missingLabels', () => {
   it('should list each map label the remote lacks, in map order', () => {
@@ -61,5 +66,31 @@ describe('driftedLabels', () => {
 
   it('should report nothing for a declared label the remote lacks', () => {
     expect(driftedLabels(rows, [])).toEqual([])
+  })
+})
+
+describe('gradedLabels', () => {
+  const base = { kind: 'map', domains: [], declined: [] } as const
+  const names = (map: Parameters<typeof gradedLabels>[0]) =>
+    gradedLabels(map).map(({ label }) => label)
+
+  it('should name nothing for a map declaring neither table', () => {
+    expect(names(base)).toEqual([])
+  })
+
+  it('should name the three sizes alone when only sizes are on', () => {
+    expect(names({ ...base, size: { small: 100, medium: 500 } })).toEqual([
+      'size: S',
+      'size: M',
+      'size: L',
+    ])
+  })
+
+  it('should name the three risks alone when only risks are on', () => {
+    expect(names({ ...base, risk: { high: [] } })).toEqual([
+      'risk: low',
+      'risk: medium',
+      'risk: high',
+    ])
   })
 })

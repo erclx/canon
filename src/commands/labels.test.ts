@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa, execaSync } from 'execa'
@@ -520,6 +520,12 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
     readonly added?: string[]
     readonly owed?: string[]
     readonly missingOnRemote?: string[]
+    readonly size?: string | null
+    readonly risk?: string | null
+    readonly removed?: string[]
+    readonly stale?: string[]
+    readonly current?: string
+    readonly previous?: string | null
     readonly exitCode: number
     readonly calls: string[]
   }
@@ -529,8 +535,11 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
     readonly present?: string[]
     readonly remote?: string[]
     /** Files the pull request lists. Set, the run omits --base and reads them. */
-    readonly files?: string[]
+    readonly files?: { path: string; lines: number }[]
     readonly filesFail?: boolean
+    /** Graded tables the seeded map gains. */
+    readonly tables?: string
+    readonly writeFail?: 'POST' | 'DELETE'
   }
 
   let root: string
@@ -583,18 +592,21 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
     return bin
   }
 
-  async function runApply(args: string[], fake: Fake): Promise<ApplyRecord> {
+  async function runVerb(
+    verb: 'apply' | 'raise',
+    args: string[],
+    fake: Fake,
+  ): Promise<ApplyRecord> {
     const bin = await writeFakeGh()
+    if (fake.tables !== undefined) {
+      await appendFile(
+        join(root, 'canon', 'config', 'pr-labels.toml'),
+        fake.tables,
+      )
+    }
     const result = await execa(
       process.execPath,
-      [
-        CLI,
-        'labels',
-        'apply',
-        '--json',
-        ...(fake.files === undefined ? ['--base', 'main'] : []),
-        ...args,
-      ],
+      [CLI, 'labels', verb, '--json', ...args],
       {
         cwd: root,
         reject: false,
@@ -606,7 +618,10 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
           FAKE_LOG: logFile,
           FAKE_TARGET: fake.target ?? 'feat/x open',
           FAKE_PRESENT: (fake.present ?? []).join('\n'),
-          FAKE_FILES: (fake.files ?? []).join('\n'),
+          FAKE_FILES: (fake.files ?? [])
+            .map((file) => JSON.stringify(file))
+            .join('\n'),
+          FAKE_WRITE_FAIL: fake.writeFail ?? 'none',
           FAKE_FILES_FAIL: fake.filesFail ? '1' : '',
           FAKE_REMOTE: (fake.remote ?? ['cli', 'docs']).join('\n'),
         },
@@ -621,6 +636,13 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
       : []
     return { ...record, exitCode: result.exitCode ?? -1, calls }
   }
+
+  const runApply = (args: string[], fake: Fake): Promise<ApplyRecord> =>
+    runVerb(
+      'apply',
+      [...(fake.files === undefined ? ['--base', 'main'] : []), ...args],
+      fake,
+    )
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'canon-labels-apply-'))
@@ -722,7 +744,9 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
   it('should label from the pull request files listing when no base is passed', async () => {
     await seedRepo(true)
 
-    const record = await runApply(['7'], { files: ['docs/new.md'] })
+    const record = await runApply(['7'], {
+      files: [{ path: 'docs/new.md', lines: 1 }],
+    })
 
     expect(record.earned).toEqual(['docs'])
     expect(record.added).toEqual(['docs'])
@@ -734,7 +758,9 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
   it('should read the same listing under --check', async () => {
     await seedRepo(true)
 
-    const record = await runApply(['7', '--check'], { files: ['src/b.ts'] })
+    const record = await runApply(['7', '--check'], {
+      files: [{ path: 'src/b.ts', lines: 1 }],
+    })
 
     expect(record.owed).toEqual(['cli'])
     expect(record.exitCode).toBe(2)
@@ -759,6 +785,212 @@ describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
     expect(record.reason).toBe('gh-failed')
     expect(record.exitCode).toBe(1)
     expect(record.calls.some((call) => call.includes('-X POST'))).toBe(false)
+  })
+  describe('with the graded tables on', () => {
+    const graded = {
+      tables: '\n[size]\n\n[risk]\nhigh = [".github/"]\n',
+      remote: [
+        'cli',
+        'docs',
+        'size: S',
+        'size: M',
+        'size: L',
+        'risk: low',
+        'risk: medium',
+        'risk: high',
+      ],
+      files: [{ path: 'src/b.ts', lines: 120 }],
+    }
+    const deletes = (record: ApplyRecord): string[] =>
+      record.calls.filter((call) => call.includes('-X DELETE'))
+
+    it('should add one size and the risk it is handed', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7', '--risk', 'low'], graded)
+
+      expect(record.size).toBe('M')
+      expect(record.risk).toBe('low')
+      expect(record.added).toEqual(['cli', 'size: M', 'risk: low'])
+      expect(record.exitCode).toBe(0)
+    })
+
+    it('should swap the size a later push changed', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7'], {
+        ...graded,
+        present: ['cli', 'size: S', 'risk: low', 'by-hand'],
+      })
+
+      expect(record.added).toEqual(['size: M'])
+      expect(record.removed).toEqual(['size: S'])
+      expect(deletes(record)).toEqual([
+        expect.stringContaining('issues/7/labels/size%3A%20S'),
+      ])
+    })
+
+    it('should keep a raised risk over the lower one it is handed', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7', '--risk', 'low'], {
+        ...graded,
+        present: ['cli', 'size: M', 'risk: high'],
+      })
+
+      expect(record.risk).toBe('high')
+      expect(record.added).toEqual([])
+      expect(deletes(record)).toEqual([])
+    })
+
+    it('should grade a change past the listing limit as L', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7'], {
+        ...graded,
+        target: 'feat/x open 3001',
+      })
+
+      expect(record.size).toBe('L')
+    })
+
+    it('should leave the size as it is on the git route', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7'], {
+        ...graded,
+        files: undefined,
+        present: ['cli', 'docs', 'size: L'],
+      })
+
+      expect(record.size).toBeNull()
+      expect(deletes(record)).toEqual([])
+    })
+
+    it('should report a stale label under --check and write nothing', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7', '--check'], {
+        ...graded,
+        present: ['cli', 'size: M', 'size: S'],
+      })
+
+      expect(record.owed).toEqual([])
+      expect(record.stale).toEqual(['size: S'])
+      expect(record.exitCode).toBe(2)
+      expect(deletes(record)).toEqual([])
+    })
+
+    it('should keep the old label when the add fails', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7'], {
+        ...graded,
+        present: ['size: S'],
+        writeFail: 'POST',
+      })
+
+      expect(deletes(record)).toEqual([])
+      expect(record.exitCode).toBe(2)
+    })
+
+    it('should refuse a level it does not know before any call', async () => {
+      await seedRepo(true)
+
+      const record = await runApply(['7', '--risk', 'severe'], graded)
+
+      expect(record.reason).toBe('bad-risk')
+      expect(record.exitCode).toBe(1)
+      expect(record.calls).toEqual([])
+    })
+
+    describe('canon labels raise', () => {
+      const runRaise = (level: string, fake: Partial<Fake>) =>
+        runVerb('raise', ['7', level], {
+          ...graded,
+          target: 'open',
+          ...fake,
+        })
+
+      it('should replace the lower risk', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('high', { present: ['risk: low'] })
+
+        expect(record.risk).toBe('high')
+        expect(record.previous).toBe('low')
+        expect(record.added).toEqual(['risk: high'])
+        expect(record.removed).toEqual(['risk: low'])
+        expect(record.exitCode).toBe(0)
+      })
+
+      it('should refuse to lower and name the level it is at', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('medium', { present: ['risk: high'] })
+
+        expect(record.reason).toBe('would-lower')
+        expect(record.current).toBe('high')
+        expect(record.exitCode).toBe(1)
+      })
+
+      it('should change nothing at the level already there', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('high', { present: ['risk: high'] })
+
+        expect(record.added).toEqual([])
+        expect(record.exitCode).toBe(0)
+      })
+
+      it('should refuse low, which raises nothing', async () => {
+        await seedRepo(true)
+
+        expect((await runRaise('low', {})).reason).toBe('bad-risk')
+      })
+
+      it('should refuse in a project with no risk table', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('high', { tables: '\n[size]\n' })
+
+        expect(record.reason).toBe('risk-off')
+      })
+
+      it('should refuse a pull request that is not open', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('high', { target: 'closed' })
+
+        expect(record.reason).toBe('not-open')
+      })
+
+      it('should refuse a label the remote lacks and keep the old one', async () => {
+        await seedRepo(true)
+
+        const record = await runRaise('high', {
+          present: ['risk: low'],
+          remote: ['risk: low'],
+        })
+
+        expect(record.reason).toBe('missing-on-remote')
+        expect(deletes(record)).toEqual([])
+      })
+    })
+  })
+
+  it('should grade nothing and remove nothing for a map with neither table', async () => {
+    await seedRepo(true)
+
+    const record = await runApply(['7', '--risk', 'high'], {
+      files: [{ path: 'src/b.ts', lines: 900 }],
+      present: ['size: S'],
+    })
+
+    expect(record.size).toBeNull()
+    expect(record.risk).toBeNull()
+    expect(record.added).toEqual(['cli'])
+    expect(record.removed).toEqual([])
   })
 })
 
@@ -874,6 +1106,18 @@ describe('canon labels sync', { timeout: RUN_TIMEOUT_MS }, () => {
     expect(record.missing).toEqual(['cli', 'docs'])
     expect(record.exitCode).toBe(2)
     expect(posts(record)).toEqual([])
+  })
+
+  it('should create the graded labels a table turns on in their own colors', async () => {
+    await writeMap('cli = ["src/"]\n\n[risk]\n')
+
+    const record = await runSync([], { remote: ['cli'] })
+
+    expect(record.colored).toEqual([
+      { label: 'risk: low', color: '2da44e' },
+      { label: 'risk: medium', color: 'd29922' },
+      { label: 'risk: high', color: 'cf222e' },
+    ])
   })
 
   it('should report a failed create and exit 2', async () => {

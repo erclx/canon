@@ -109,7 +109,6 @@ export function parseRiskLevel(value: string): RiskLevel | undefined {
   return RISK_ORDER.find((level) => level === value)
 }
 
-export function isHigherRisk(level: RiskLevel, than?: RiskLevel): boolean {
-  if (than === undefined) return true
+export function isHigherRisk(level: RiskLevel, than: RiskLevel): boolean {
   return RISK_ORDER.indexOf(level) > RISK_ORDER.indexOf(than)
 }
