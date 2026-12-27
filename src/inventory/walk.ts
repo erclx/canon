@@ -48,6 +48,7 @@ export interface WalkOptions {
 
 /** A target that answered, and the elements read off it. */
 export interface TargetReading {
+  readonly label: string
   readonly location: string
   readonly elements: number
   readonly width: number
@@ -116,15 +117,15 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
 
   const readInto = async (
     page: Page,
-    location: string,
-    width: number = WINDOW.width,
+    { label, width = WINDOW.width }: WalkTarget,
+    location: string = label,
   ): Promise<void> => {
     const rows = await page.evaluate(options.subject.read, {
       query: options.query,
       subject: options.subject.name,
     })
     for (const row of rows) readings.push({ location, ...row })
-    targets.push({ location, elements: rows.length, width })
+    targets.push({ label, location, elements: rows.length, width })
     if (!options.frames) return
     const gaps = await page.evaluate(readPropertyGaps)
     for (const name of gaps.undefined) undefinedNames.add(name)
@@ -144,7 +145,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
       if (!options.frames) {
         await page.goto(target.url, { waitUntil: 'domcontentloaded' })
         await enterKeyboardModality(page)
-        await readInto(page, target.label)
+        await readInto(page, target)
         continue
       }
 
@@ -162,7 +163,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
           `${target.url} answered ${answer.status()}`,
         )
       }
-      await readInto(page, target.label, target.width)
+      await readInto(page, target)
 
       // The dark read sets both `data-theme` and the media query and finishes each color transition.
       await page.emulateMedia({ colorScheme: 'dark' })
@@ -172,7 +173,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
           if (animation instanceof CSSTransition) animation.finish()
         }
       })
-      await readInto(page, darkLabel(target.label), target.width)
+      await readInto(page, target, darkLabel(target.label))
     }
   } catch (error) {
     return failed(

@@ -48,6 +48,7 @@ describe('styleNotes', () => {
     ).toEqual([
       {
         kind: 'near-sizes',
+        location: 'arm-1.html',
         width: 1280,
         values: ['15px', '16px'],
         samples: ['p.lede', 'p.body'],
@@ -68,6 +69,7 @@ describe('styleNotes', () => {
     ).toEqual([
       {
         kind: 'fractional-size',
+        location: 'arm-1.html',
         width: 1280,
         values: ['13.5px'],
         samples: ['small', 'b'],
@@ -84,6 +86,7 @@ describe('styleNotes', () => {
     ).toEqual([
       {
         kind: 'heading-mismatch',
+        location: 'arm-1.html',
         width: 1280,
         role: 'h2',
         values: ['40px 600', '40px 700'],
@@ -101,12 +104,18 @@ describe('styleNotes', () => {
     ).toEqual([])
   })
 
-  it('should read one frame in two themes as one drawing', () => {
-    const drawn = text({ role: 'h2', size: 40 })
+  it('should never compare text drawn in two frames', () => {
+    const other = 'arm-2.html'
 
-    expect(kinds([drawn, { ...drawn, location: 'arm-1.html (dark)' }])).toEqual(
-      [],
-    )
+    expect(
+      kinds([
+        link({}),
+        link({ underline: true }),
+        link({ weight: 600, location: other }),
+        text({ role: 'h2', size: 40 }),
+        text({ role: 'h2', size: 41, location: other }),
+      ]),
+    ).toEqual([])
   })
 
   it('should note a third link style outside the header and footer', () => {
@@ -119,6 +128,7 @@ describe('styleNotes', () => {
     ).toEqual([
       {
         kind: 'link-styles',
+        location: 'arm-1.html',
         width: 1280,
         values: ['16px 400', '16px 400 underline', '16px 600'],
         samples: ['a.a', 'a.b', 'a.c'],

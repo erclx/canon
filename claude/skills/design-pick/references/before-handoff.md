@@ -76,7 +76,7 @@ canon inventory run text-style --json --frames <frame-address...>
 
 - Answer each note with a fix or a reason, since a scale can hold two near sizes on purpose
 - Skip a note whose samples all sit in the arm's own label
-- Expect a `heading-mismatch` between two arms at one width where the arms vary the heading, and give that as the reason
+- Read `location` on the note for the frame to fix, since each frame is compared with itself alone
 
 ### Accepted values
 

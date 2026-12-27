@@ -14,7 +14,7 @@ export interface TextStyle {
   readonly look: string
 }
 
-/** A text style where it was read, at the window width that decided its size. */
+/** A text style where it was read. `location` names the frame or route, one name for both themes. */
 export interface StyledText extends TextStyle {
   readonly location: string
   readonly width: number
@@ -27,6 +27,7 @@ export interface StyleNote {
     | 'fractional-size'
     | 'heading-mismatch'
     | 'link-styles'
+  readonly location: string
   readonly width: number
   readonly role?: string
   readonly values: readonly string[]
@@ -39,21 +40,23 @@ const NEAR_PX = 1
 /** One style in running text and one for a link standing alone. */
 const LINK_STYLES = 2
 
-/** Reads each width apart, since a size that changes with the window is one style. */
+/** Reads each page at each width apart, since two arms of a round never ship together. */
 export function styleNotes(texts: readonly StyledText[]): StyleNote[] {
-  const widths = [...new Set(texts.map((text) => text.width))]
-  return widths.flatMap((width) => {
-    const drawn = texts.filter((text) => text.width === width)
+  const pages = Map.groupBy(texts, (text) => `${text.location} ${text.width}`)
+  return [...pages.values()].flatMap((drawn) => {
+    const [first] = drawn
+    if (!first) return []
+    const { location, width } = first
     return [
       ...nearSizes(drawn),
       ...fractionalSizes(drawn),
       ...headingMismatches(drawn),
       ...linkStyles(drawn),
-    ].map((note) => ({ ...note, width }))
+    ].map((note) => ({ ...note, location, width }))
   })
 }
 
-type Note = Omit<StyleNote, 'width'>
+type Note = Omit<StyleNote, 'location' | 'width'>
 
 function nearSizes(texts: readonly StyledText[]): Note[] {
   const sizes = [...new Set(texts.map((text) => text.size))].sort(

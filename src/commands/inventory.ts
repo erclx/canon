@@ -120,9 +120,10 @@ export function register(program: Command): void {
         'since a file opens without the sheets the board gives it. A frame whose',
         'name ends in -<px> is read at that width, and any other at 1280. Each',
         `value listing closes on a line comparing its distinct values with what`,
-        `${DESIGN_DOCUMENT} carries, or with what the page computed for the`,
-        'properties it names where it leaves the values to a stylesheet. A read',
-        'sees one state, so a :hover value is never counted.',
+        `${DESIGN_DOCUMENT} carries. Where it leaves the values to a stylesheet,`,
+        'color, radius, and shadow compare with what the page computed for the',
+        'properties it names. A read sees one state, so a :hover value is never',
+        'counted.',
         '',
         'A frame using a custom property nothing defines gets a warning, and its',
         'total is unreliable, since the browser filled the value in. The record',
@@ -131,8 +132,9 @@ export function register(program: Command): void {
         '',
         'text-style compares with no record. It closes on notes, being two sizes',
         'within 1px, a fractional size, one heading level drawn two ways at one',
-        'width, and more than two link styles outside the header and footer. The',
-        'record lists them in notes, and none sets the exit.',
+        'width, and more than two link styles outside the header and footer. Each',
+        'frame is compared with itself alone. The record lists them in notes, and',
+        'none sets the exit.',
         '',
         'It reports a listing and never a verdict. The value is seeing how many',
         'different answers one site gives, and a gate collapses that to one bit.',
@@ -469,13 +471,12 @@ function notesOf(
   readings: readonly Reading[],
   targets: readonly TargetReading[],
 ): StyleNote[] {
-  const widths = new Map(
-    targets.map(({ location, width }) => [location, width]),
-  )
+  const pages = new Map(targets.map((target) => [target.location, target]))
   return styleNotes(
     readings.flatMap(({ location, selector, style }) => {
-      const width = widths.get(location)
-      return style && width ? [{ location, width, selector, ...style }] : []
+      const page = pages.get(location)
+      if (!style || !page) return []
+      return [{ location: page.label, width: page.width, selector, ...style }]
     }),
   )
 }
@@ -492,10 +493,10 @@ function printNotes(notes: readonly StyleNote[]): void {
   if (notes.length === 0) logInfo('no near match')
   for (const note of notes) {
     const role = note.role ? `${note.role}, ` : ''
+    logInfo(`${NOTE_TEXT[note.kind]}: ${role}${note.values.join(', ')}`)
     logInfo(
-      `${NOTE_TEXT[note.kind]} at ${note.width}px: ${role}${note.values.join(', ')}`,
+      `    ${note.samples.join(', ')} on ${note.location} at ${note.width}px`,
     )
-    logInfo(`    ${note.samples.join(', ')}`)
   }
 }
 
