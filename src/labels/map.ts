@@ -32,6 +32,20 @@ export interface DeclinedRow {
   readonly prefixes: readonly string[]
 }
 
+/** The most changed lines a pull request may hold under each size label. */
+export interface SizeLimits {
+  readonly small: number
+  readonly medium: number
+}
+
+/** The limits a bare `[size]` table takes. */
+export const DEFAULT_SIZE_LIMITS: SizeLimits = { small: 100, medium: 500 }
+
+/** The path prefixes that force a high risk, empty when the table lists none. */
+export interface RiskTable {
+  readonly high: readonly string[]
+}
+
 /**
  * Why a map could not be read, which is never the same as a map with no rows.
  * `no-map` is an answer, since a project declaring none is labelled silently by
@@ -44,6 +58,10 @@ export type LabelMap =
       readonly kind: 'map'
       readonly domains: readonly DomainRow[]
       readonly declined: readonly DeclinedRow[]
+      /** Absent when the project declares no `[size]` table, which leaves sizes off. */
+      readonly size?: SizeLimits
+      /** Absent when the project declares no `[risk]` table, which leaves risks off. */
+      readonly risk?: RiskTable
     }
   | { readonly kind: 'refused'; readonly reason: MapRefusal }
 
@@ -113,6 +131,34 @@ function readPrefixes(value: readonly unknown[]): string[] {
   )
 }
 
+function isTable(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isLineCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+}
+
+/** Null when the table is malformed, being a limit no line count can meet or two that cross. */
+function readSize(table: unknown): SizeLimits | null {
+  if (!isTable(table)) return null
+  const {
+    small = DEFAULT_SIZE_LIMITS.small,
+    medium = DEFAULT_SIZE_LIMITS.medium,
+  } = table
+  if (!isLineCount(small) || !isLineCount(medium)) return null
+  return small < medium ? { small, medium } : null
+}
+
+/** Null when the table is malformed, since a dropped path would read a risky change as safe. */
+function readRisk(table: unknown): RiskTable | null {
+  if (!isTable(table)) return null
+  const { high = [] } = table
+  if (!Array.isArray(high)) return null
+  const prefixes = readPrefixes(high)
+  return prefixes.length === high.length ? { high: prefixes } : null
+}
+
 /** Parses map text, so a caller holding the bytes skips the filesystem. */
 export function parseLabelMap(source: string): LabelMap {
   let parsed: Record<string, unknown>
@@ -126,6 +172,12 @@ export function parseLabelMap(source: string): LabelMap {
   if (!read.ok) return { kind: 'refused', reason: 'unreadable-map' }
   if (read.rows.length === 0) return { kind: 'refused', reason: 'no-domains' }
 
+  const size = parsed.size === undefined ? undefined : readSize(parsed.size)
+  const risk = parsed.risk === undefined ? undefined : readRisk(parsed.risk)
+  if (size === null || risk === null) {
+    return { kind: 'refused', reason: 'unreadable-map' }
+  }
+
   return {
     kind: 'map',
     domains: read.rows,
@@ -133,6 +185,8 @@ export function parseLabelMap(source: string): LabelMap {
       reason: key,
       prefixes,
     })),
+    ...(size !== undefined && { size }),
+    ...(risk !== undefined && { risk }),
   }
 }
 

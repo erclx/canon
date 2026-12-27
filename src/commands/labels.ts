@@ -83,7 +83,7 @@ const REFUSALS: Record<LabelAuditRefusal, string> = {
   // silently by design, so a refusal reading as a break would make the map
   // mandatory for every target.
   'no-map': `No ${MAP_REL} here, so this project labels nothing and declares no surfaces to cover.`,
-  'unreadable-map': `${MAP_REL} is not valid TOML, so no row could be read.`,
+  'unreadable-map': `${MAP_REL} is not valid TOML or holds a malformed row or table, so no row could be read. Every key: canon docs config`,
   'no-domains': `${MAP_REL} carries no usable row under [domains], so every path would read as uncovered.`,
   'no-base': 'No base resolves against the trunk. Fetch origin or pass --base.',
   'bad-base':

@@ -108,6 +108,55 @@ docs = ["docs/"]
   })
 })
 
+describe('parseLabelMap graded tables', () => {
+  const withTable = (table: string) =>
+    parseLabelMap(`[domains]\ncli = ["src/"]\n${table}`)
+
+  it('should leave both gradings off when neither table is declared', () => {
+    const map = withTable('')
+
+    expect(map).not.toHaveProperty('size')
+    expect(map).not.toHaveProperty('risk')
+  })
+
+  it('should turn sizes on at 100 and 500 lines for a bare table', () => {
+    expect(withTable('[size]\n')).toMatchObject({
+      size: { small: 100, medium: 500 },
+    })
+  })
+
+  it('should read the limits a table declares', () => {
+    expect(withTable('[size]\nsmall = 50\nmedium = 200\n')).toMatchObject({
+      size: { small: 50, medium: 200 },
+    })
+  })
+
+  it('should turn risks on with no forced path for a bare table', () => {
+    expect(withTable('[risk]\n')).toMatchObject({ risk: { high: [] } })
+  })
+
+  it('should read the paths that force a high risk', () => {
+    expect(withTable('[risk]\nhigh = [".github/"]\n')).toMatchObject({
+      risk: { high: ['.github/'] },
+    })
+  })
+
+  it.each([
+    ['a limit that is not a number', '[size]\nsmall = "100"\n'],
+    ['a limit of zero', '[size]\nsmall = 0\n'],
+    ['a fractional limit', '[size]\nmedium = 200.5\n'],
+    ['limits that cross', '[size]\nsmall = 500\nmedium = 100\n'],
+    ['a risk path list that is a string', '[risk]\nhigh = ".github/"\n'],
+    ['a risk path that is not a string', '[risk]\nhigh = [".github/", 1]\n'],
+    ['an empty risk path', '[risk]\nhigh = [""]\n'],
+  ])('should refuse %s', (_name, table) => {
+    expect(withTable(table)).toEqual({
+      kind: 'refused',
+      reason: 'unreadable-map',
+    })
+  })
+})
+
 describe('readLabelMap', () => {
   let root: string
 
