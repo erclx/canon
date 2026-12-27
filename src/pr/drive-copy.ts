@@ -20,6 +20,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
 import { gitEnv } from '@/git/env'
+import { isLocalPath, toFolder } from '@/pr/health'
 
 /** The variable a preview server reads for the copy root when the project names none. */
 export const DEFAULT_PREVIEW_ENV = 'CANON_PREVIEW_ROOT'
@@ -70,14 +71,37 @@ export interface PreviewConfig {
   readonly port?: number
 }
 
+/** One app's own preview, from a `[preview.targets.<name>]` table. No key falls back to the flat table. */
+export interface PreviewTarget extends PreviewConfig {
+  readonly name: string
+  /** The app's folder relative to the worktree, which its commands run from. */
+  readonly root: string
+  /** Further folders or files whose change counts as this app's. */
+  readonly paths: readonly string[]
+  /** The app's own health paths, empty when it declares none. */
+  readonly health: readonly string[]
+}
+
+/** The name the flat `[preview]` table answers to, which no target may take. */
+export const MAIN_TARGET = 'main'
+
+interface PreviewRefusal {
+  readonly kind: 'refused'
+  readonly reason: 'bad-config' | 'unsafe-path'
+  readonly detail: string
+}
+
 export type PreviewConfigRead =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'read'; readonly config: PreviewConfig }
   | {
-      readonly kind: 'refused'
-      readonly reason: 'bad-config' | 'unsafe-path'
-      readonly detail: string
+      readonly kind: 'read'
+      readonly config: PreviewConfig
+      /** In the order the file lists them, and absent when it declares none. */
+      readonly targets?: readonly PreviewTarget[]
     }
+  /** Targets with no flat table beside them, so a change under none has no preview. */
+  | { readonly kind: 'targets'; readonly targets: readonly PreviewTarget[] }
+  | PreviewRefusal
 
 /**
  * The branch-to-slug transform every branch-derived name shares: a leading type
@@ -100,7 +124,7 @@ function isContained(path: string): boolean {
 }
 
 /** Whether `path` is `parent` or stands below it, both relative to one root. */
-function isWithin(path: string, parent: string): boolean {
+export function isWithin(path: string, parent: string): boolean {
   const rel = relative(join('/', parent), join('/', path))
   return (
     rel === '' ||
@@ -119,7 +143,8 @@ function isArgv(value: unknown): value is readonly string[] {
 
 /**
  * Refuses rather than reading as absent on a bad parse, a path leaving the worktree, a `keep` outside or equal to a
- * `writes` path, or a `serve` with no `port` to wait on.
+ * `writes` path, or a `serve` with no `port` to wait on. A target refuses the
+ * same way under its own key, except that it may leave `writes` out.
  */
 export function loadPreviewConfig(worktree: string): PreviewConfigRead {
   const read = readAppTable(worktree, 'preview')
@@ -140,15 +165,116 @@ export function loadPreviewConfig(worktree: string): PreviewConfigRead {
     }
   }
 
-  const {
-    writes,
-    env,
-    keep = [],
-    seed,
-    install,
-    serve,
-    port,
-  } = parsed as Record<string, unknown>
+  const { targets, ...flat } = parsed as Record<string, unknown>
+  if (targets === undefined) return readPreviewKeys(flat, source, spell)
+
+  const declared = readTargets(targets, source, spell)
+  if (declared.kind === 'refused') return declared
+  if (Object.keys(flat).length === 0) return declared
+  const main = readPreviewKeys(flat, source, spell)
+  return main.kind === 'refused' ? main : { ...main, targets: declared.targets }
+}
+
+/** A target's name becomes a folder beside the copy, so it holds nothing a path would read. */
+const TARGET_NAME = /^[A-Za-z0-9][\w-]*$/
+
+function isTable(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readTargets(
+  value: unknown,
+  source: string,
+  spell: (key: string) => string,
+): Extract<PreviewConfigRead, { kind: 'targets' }> | PreviewRefusal {
+  if (!isTable(value)) {
+    return {
+      kind: 'refused',
+      reason: 'bad-config',
+      detail: `${source} names a "${spell('targets')}" that is not a table of targets.`,
+    }
+  }
+  const targets: PreviewTarget[] = []
+  for (const [name, table] of Object.entries(value)) {
+    const read = readTarget(name, table, source, (key) =>
+      spell(`targets.${name}${key === '' ? '' : `.${key}`}`),
+    )
+    if ('kind' in read) return read
+    targets.push(read)
+  }
+  return { kind: 'targets', targets }
+}
+
+function readTarget(
+  name: string,
+  table: unknown,
+  source: string,
+  spell: (key: string) => string,
+): PreviewTarget | PreviewRefusal {
+  const refuse = (
+    detail: string,
+    reason: PreviewRefusal['reason'] = 'bad-config',
+  ): PreviewRefusal => ({ kind: 'refused', reason, detail })
+
+  if (name === MAIN_TARGET || !TARGET_NAME.test(name)) {
+    return refuse(
+      `${source} names "${spell('')}", and a target's name is letters, digits, "-", or "_", never "${MAIN_TARGET}", which names the flat table.`,
+    )
+  }
+  if (!isTable(table)) {
+    return refuse(`${source} names a "${spell('')}" that is not a table.`)
+  }
+
+  const { root, paths = [], health = [], ...keys } = table
+  if (typeof root !== 'string') {
+    return refuse(`${source} carries no "${spell('root')}" folder.`)
+  }
+  if (
+    !Array.isArray(paths) ||
+    !paths.every((item): item is string => typeof item === 'string')
+  ) {
+    return refuse(
+      `${source} names a "${spell('paths')}" that is not a list of paths.`,
+    )
+  }
+  const unsafe = [root, ...paths].find((item) => !isContained(item))
+  if (unsafe !== undefined) {
+    return refuse(
+      `${source} names "${unsafe}" under "${spell('')}", which leaves the worktree.`,
+      'unsafe-path',
+    )
+  }
+  const folder = toFolder(root)
+  const covered = paths.map(toFolder)
+  if (folder === undefined || covered.includes(undefined)) {
+    return refuse(
+      `${source} needs "${spell('root')}" and each "${spell('paths')}" entry to name something below the repository root.`,
+    )
+  }
+  if (!Array.isArray(health) || !health.every(isLocalPath)) {
+    return refuse(
+      `${source} needs "${spell('health')}" as a list of paths, each starting with a single /.`,
+    )
+  }
+
+  const read = readPreviewKeys({ writes: [], ...keys }, source, spell)
+  if (read.kind === 'refused') return read
+  return {
+    ...read.config,
+    name,
+    root: folder,
+    paths: covered.filter((item) => item !== undefined),
+    health,
+  }
+}
+
+/** The keys the flat table and a target share, judged alike with `spell` naming the table at fault. */
+function readPreviewKeys(
+  table: Record<string, unknown>,
+  source: string,
+  spell: (key: string) => string,
+): { readonly kind: 'read'; readonly config: PreviewConfig } | PreviewRefusal {
+  const { writes, env, keep = [], seed, install, serve, port } = table
   if (
     !Array.isArray(writes) ||
     !writes.every((item): item is string => typeof item === 'string')
@@ -379,17 +505,17 @@ async function runBounded(
 }
 
 /**
- * Runs a project's seed against a rebuilt copy, from the worktree with the copy
- * root in `env`, so metacharacters in its argv run as written.
+ * Runs a project's seed against a rebuilt copy, from `cwd` with the copy root in
+ * `env`, so metacharacters in its argv run as written.
  */
 export function runSeed(
-  worktree: string,
+  cwd: string,
   copyRoot: string,
   seed: readonly string[],
   env: string,
   timeoutMs: number = SEED_TIMEOUT_MS,
 ): Promise<SeedRun> {
-  return runBounded(seed, worktree, { [env]: copyRoot }, timeoutMs)
+  return runBounded(seed, cwd, { [env]: copyRoot }, timeoutMs)
 }
 
 /** How long an install in a pinned checkout may run before it is stopped and refused. */
@@ -421,6 +547,8 @@ export interface PinnedCheckoutInput {
   readonly branch: string
   readonly commit: string
   readonly install: readonly string[]
+  /** The folder in the checkout the install runs from, defaulting to its root. */
+  readonly folder?: string
   readonly timeoutMs?: number
 }
 
@@ -501,7 +629,12 @@ export async function addPinnedCheckout(
   }
 
   const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
-  const run = await runBounded(input.install, path, {}, timeoutMs)
+  const run = await runBounded(
+    input.install,
+    join(path, input.folder ?? ''),
+    {},
+    timeoutMs,
+  )
   if (run.kind === 'ran') return { kind: 'ready', path }
   await removePinnedCheckout(worktree, path)
   return {
@@ -667,6 +800,8 @@ export interface PassStartInput {
   readonly readers?: StartReaders
   /** A pinned checkout to run the server from in place of the worktree, recorded beside the pid. */
   readonly checkout?: string
+  /** The folder in that tree the server runs from, defaulting to its root. */
+  readonly folder?: string
 }
 
 function recordPath(copyRoot: string): string {
@@ -851,7 +986,7 @@ export async function startPassPreview(
   const fd = openSync(log, 'w')
   const [command = '', ...args] = input.serve
   const child = spawn(command, args, {
-    cwd: input.checkout ?? input.worktree,
+    cwd: join(input.checkout ?? input.worktree, input.folder ?? ''),
     env: {
       ...process.env,
       [input.env]: input.copyRoot,
@@ -955,6 +1090,43 @@ export async function stopPassPreview(
   }
   rmSync(path, { force: true })
   return { kind: 'stopped', pid, port, ...checkout }
+}
+
+const TARGETS_FOLDER = 'targets'
+
+/**
+ * The folder one app's copies and server record sit in under a branch's
+ * scratch folder. The main app keeps the folder itself, where every record an
+ * older binary wrote already is.
+ */
+export function previewHome(slugRoot: string, target?: string): string {
+  return target === undefined
+    ? slugRoot
+    : join(slugRoot, TARGETS_FOLDER, target)
+}
+
+export interface EndedPass {
+  /** Absent for the main app's server. */
+  readonly target?: string
+  readonly stop: PassStop
+}
+
+/**
+ * Ends the server of the main app and of every target ever served under
+ * `slugRoot`, read off the folders rather than the config, so a renamed target
+ * or a crash between two passes strands none.
+ */
+export async function stopEveryPass(
+  slugRoot: string,
+): Promise<readonly EndedPass[]> {
+  const folder = join(slugRoot, TARGETS_FOLDER)
+  const targets = existsSync(folder) ? readdirSync(folder).sort() : []
+  return Promise.all(
+    [undefined, ...targets].map(async (target) => ({
+      ...(target === undefined ? {} : { target }),
+      stop: await stopPassPreview(join(previewHome(slugRoot, target), 'pass')),
+    })),
+  )
 }
 
 /**

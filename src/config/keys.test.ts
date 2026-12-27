@@ -266,6 +266,26 @@ describe('a fully uncommented starter read by every reader', () => {
   })
 })
 
+describe('a [preview.targets] table', () => {
+  const target =
+    '[preview.targets.web]\nroot = "web"\npaths = ["packages/ui"]\nhealth = ["/status"]\nserve = ["bun", "run", "preview"]\nport = 4321\n'
+
+  it('should pass a named target with no flat key beside it', () => {
+    expect(checkConfigText(spec('app.toml'), target)).toEqual([])
+  })
+
+  it('should report a target key canon does not read', () => {
+    const text = `${target}launch = "bun run dev"\n`
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([
+      expect.objectContaining({
+        kind: 'unknown-key',
+        message: expect.stringContaining('preview.targets.web.launch'),
+      }),
+    ])
+  })
+})
+
 describe('a [drive.services] table', () => {
   const services =
     '[drive.services.assistant]\nlaunch = "bun run assistant"\ngoals = ["Ask the assistant"]\n'

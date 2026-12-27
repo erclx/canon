@@ -48,6 +48,7 @@ Write each box so a session driving the running app can run it without guessing,
 - **Setup.** State inline the setup the page does not open in and the fixture state it needs. End with `(local only)` when a hosted preview cannot reach it, such as a stopped service.
 - **Fixture.** End with `(needs fixture)` when the drive fixture lacks the state. The builder adds it, or with no `[drive]` table or `app-drive.toml` writes the setup inline and drops the marker.
   - Where `[preview]` in `canon/config/app.toml`, or `preview.json` before it, declares a `seed` command, the builder adds the state there rather than to the fixture
+- **App.** End with `(app: <name>)` when `[preview]` declares `[preview.targets.<name>]` tables, since `/` opens in every app. `main` names the flat table's app.
 
 When the plan's `## Design references` cites a board frame, name it as the comparison on each box for that surface, such as "→ matches `<project>/<page>/<frame>` in light and dark", with the frame drawn at the box's width. The reviewer then judges the build against the accepted design instead of against taste.
 

@@ -24,7 +24,9 @@ import {
   removePinnedCheckout,
   runSeed,
   type StartReaders,
+  previewHome,
   startPassPreview,
+  stopEveryPass,
   stopPassPreview,
 } from '@/pr/drive-copy'
 
@@ -397,6 +399,128 @@ describe('loadPreviewConfig', () => {
         detail: expect.stringContaining('"port"'),
       })
     })
+  })
+
+  describe('with targets', () => {
+    function writeApp(...lines: readonly string[]): void {
+      write('canon/config/app.toml', `${lines.join('\n')}\n`)
+    }
+
+    it('should read a target beside the flat table, each with its own keys', () => {
+      writeApp(
+        '[preview]',
+        'writes = ["board"]',
+        'port = 4173',
+        '[preview.targets.web]',
+        'root = "./web/"',
+        'paths = ["packages/ui"]',
+        'health = ["/status"]',
+        'port = 4321',
+      )
+
+      expect(loadPreviewConfig(worktree)).toEqual({
+        kind: 'read',
+        config: {
+          writes: ['board'],
+          env: 'CANON_PREVIEW_ROOT',
+          keep: [],
+          port: 4173,
+        },
+        targets: [
+          {
+            name: 'web',
+            root: 'web',
+            paths: ['packages/ui'],
+            health: ['/status'],
+            writes: [],
+            env: 'CANON_PREVIEW_ROOT',
+            keep: [],
+            port: 4321,
+          },
+        ],
+      })
+    })
+
+    it('should read targets with no flat table as targets alone', () => {
+      writeApp('[preview.targets.web]', 'root = "web"')
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'targets',
+        targets: [{ name: 'web', root: 'web', health: [] }],
+      })
+    })
+
+    it('should still refuse a flat table that lacks writes beside a target', () => {
+      writeApp(
+        '[preview]',
+        'port = 4173',
+        '[preview.targets.web]',
+        'root = "web"',
+      )
+
+      expect(loadPreviewConfig(worktree)).toMatchObject({
+        kind: 'refused',
+        reason: 'bad-config',
+        detail: expect.stringContaining('"preview.writes"'),
+      })
+    })
+
+    it.each([
+      ['no root', 'port = 4321', 'bad-config', 'preview.targets.web.root'],
+      [
+        'the repository as its root',
+        'root = "."',
+        'bad-config',
+        'preview.targets.web.root',
+      ],
+      [
+        'a root climbing out of the worktree',
+        'root = "../site"',
+        'unsafe-path',
+        '../site',
+      ],
+      [
+        'a paths entry climbing out of the worktree',
+        'root = "web"\npaths = ["../ui"]',
+        'unsafe-path',
+        '../ui',
+      ],
+      [
+        'a health path on another host',
+        'root = "web"\nhealth = ["//host"]',
+        'bad-config',
+        'preview.targets.web.health',
+      ],
+      [
+        'a serve with no port',
+        'root = "web"\nserve = ["bun"]',
+        'bad-config',
+        'preview.targets.web.port',
+      ],
+    ])(
+      'should refuse a target with %s, naming its key',
+      (_label, lines, reason, named) => {
+        writeApp('[preview.targets.web]', lines)
+
+        expect(loadPreviewConfig(worktree)).toEqual({
+          kind: 'refused',
+          reason,
+          detail: expect.stringContaining(named),
+        })
+      },
+    )
+
+    it.each([['main'], ['"../web"'], ['"a/b"']])(
+      'should refuse a target named %s',
+      (name) => {
+        writeApp(`[preview.targets.${name}]`, 'root = "web"')
+
+        expect(loadPreviewConfig(worktree)).toMatchObject({
+          kind: 'refused',
+          reason: 'bad-config',
+        })
+      },
+    )
   })
 })
 
@@ -785,6 +909,60 @@ describe('the pass preview', () => {
     expect(await stopPassPreview(copyRoot)).toEqual({ kind: 'not-running' })
   })
 
+  describe('with a server per target', () => {
+    async function startIn(slugRoot: string, target?: string) {
+      const passRoot = join(previewHome(slugRoot, target), 'pass')
+      mkdirSync(passRoot, { recursive: true })
+      const folder = target ?? ''
+      mkdirSync(join(worktree, folder), { recursive: true })
+      const basePort = 20_000 + Math.floor(Math.random() * 20_000)
+      const started = await startPassPreview({
+        worktree,
+        copyRoot: passRoot,
+        serve: [
+          process.execPath,
+          '-e',
+          `${RUNNER_WATCH}\nBun.serve({ port: ${basePort + PASS_OFFSET_SHIFT}, fetch: () => new Response(process.cwd()) })`,
+        ],
+        env: 'CANON_PREVIEW_ROOT',
+        basePort,
+        worktreeOffset: 0,
+        folder,
+      })
+      if (started.kind === 'failed') throw new Error(started.detail)
+      return started.server
+    }
+
+    it('should run a target from its own folder', async () => {
+      const slugRoot = join(tempDir, 'slug')
+      const web = await startIn(slugRoot, 'web')
+
+      const cwd = await (await fetch(web.url)).text()
+      await stopEveryPass(slugRoot)
+
+      expect(cwd).toBe(realpathSync(join(worktree, 'web')))
+    })
+
+    it('should end the main server and every target server, leaving no record', async () => {
+      const slugRoot = join(tempDir, 'slug')
+      const main = await startIn(slugRoot)
+      const web = await startIn(slugRoot, 'web')
+
+      const ended = await stopEveryPass(slugRoot)
+
+      expect(ended).toEqual([
+        { stop: { kind: 'stopped', pid: main.pid, port: main.port } },
+        {
+          target: 'web',
+          stop: { kind: 'stopped', pid: web.pid, port: web.port },
+        },
+      ])
+      expect([main.pid, web.pid].filter(isGroupAlive)).toEqual([])
+      expect(existsSync(join(slugRoot, 'server.json'))).toBe(false)
+      expect(existsSync(join(slugRoot, 'targets/web/server.json'))).toBe(false)
+    })
+  })
+
   describe('from a pinned checkout', () => {
     let checkout: string
 
@@ -1108,6 +1286,21 @@ describe('the pinned checkout', () => {
     expect(registered()).toContain(
       `worktree ${outcome.path}\nHEAD ${pinned}\ndetached`,
     )
+  })
+
+  it('should install from the named folder of the checkout', async () => {
+    const outcome = await addPinnedCheckout({
+      worktree,
+      branch: 'feat/x',
+      commit: head(),
+      install: INSTALL,
+      folder: 'board',
+    })
+    if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+    made.push(outcome.path)
+
+    expect(existsSync(join(outcome.path, 'board/installed'))).toBe(true)
+    expect(existsSync(join(outcome.path, 'installed'))).toBe(false)
   })
 
   it('should remove the checkout and its registration', async () => {

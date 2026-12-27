@@ -30,7 +30,7 @@ Step 3 reads this section once a rung answers. Read `access` from the `[drive]` 
 A box written to the drivable format reads:
 
 ```plaintext
-- [ ] <route>[, <width>]: <verb> <target> → <expected result>[ (taste)][ (local only)][ (needs fixture)]
+- [ ] <route>[, <width>]: <verb> <target> → <expected result>[ (taste)][ (local only)][ (needs fixture)][ (app: <name>)]
 ```
 
 - **Route.** A path goes through `pw goto <rung><path>`, the rung before the access join. A control name, or "from the page the app opens on", is reached by clicking from the opened address.

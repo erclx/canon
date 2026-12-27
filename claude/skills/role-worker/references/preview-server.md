@@ -17,6 +17,15 @@ Run `canon pr drive-copy --json` before starting `dev`. On `copied`, start it wi
 
 A hand-run `git-ship` or `git-pr` starts no server, since only a worker has a lifetime to own one.
 
+## A project with more than one app
+
+A project declaring `[preview.targets.<name>]` tables gets the server of the app this branch changes. Both verbs above pick it from the branch's changed paths, and each record names it in `target` and every changed app in `targets`.
+
+- Start `dev` from the `root` of the app `target` names, or from the worktree root on `main`, which names the flat table
+- When `targets` lists more than one, run both verbs again with `--target <name>` for each and start its server too, so every changed app has one to open
+- Read every app with `--target <name>` then, `main` included, since a bare read answers for the first app alone
+- `target` null means no declared preview covers the change, so start `dev` as a project with no config does
+
 ## An unpinned UI pass
 
 A UI reviewer messages this session when its pass starts unpinned, naming the head it drives and the `[preview]` keys the project is missing. A push, a commit, or a tracked edit then stops that pass at its head checks with nothing ticked, so hold from that message on.
