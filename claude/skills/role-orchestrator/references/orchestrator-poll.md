@@ -75,7 +75,7 @@ Every classification line names a pull request and a state. A line starting `pol
 
 ### Headings the poll knows
 
-The eight headings the poll knows are written by `review-pr`, `review-address`, `canon pr evidence`, and `review-ui`, and the whole set is stated once in the first. A heading nothing matches reads as a pull request nobody has reviewed.
+The headings the poll knows are written by `review-pr`, `review-address`, `canon pr evidence`, and `review-ui`, and the whole set is stated once in the first. A heading nothing matches reads as a pull request nobody has reviewed.
 
 - The reply family matches by a filter inside `canon pr poll`, so a project posting it under different headings needs that filter changed in the toolkit
 - The review and UI families match inside `canon pr review-state`, which the poll and `review-pr` both read, so renaming one changes the verb

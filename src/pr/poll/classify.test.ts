@@ -7,6 +7,7 @@ import {
   isActionable,
   type Row,
   standingLine,
+  unmatchedState,
 } from '@/pr/poll/classify'
 
 const HEAD = '1111111111111111111111111111111111111111'
@@ -183,5 +184,15 @@ describe('isActionable', () => {
         'CODE-CLOSED #7 at 1111111',
       ]),
     ).toEqual(['HELD      1 line(s) above ended no wait'])
+  })
+})
+
+describe('unmatchedState', () => {
+  it('should count the Preview and Evidence comments as known and a new heading as not', () => {
+    const comments = ['## Preview', '## Evidence', '## Status'].map(
+      (heading) => ({ body: `${heading}\n\nText.` }),
+    )
+
+    expect(unmatchedState(comments)).toEqual({ count: 1, heading: '## Status' })
   })
 })

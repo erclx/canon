@@ -23,7 +23,4 @@ An entry naming `.canon/board/<project>/<page>/<frame>.html` cites the picked fr
 - Never edit, rename, or delete the frame, since the reviewers compare the build against it. Its lock stops a drag on the board alone, and Frameboard's own verbs still write to it.
 - Report a frame that `frameboard list --json` shows with `locked` false as open to change, and build from it as it stands
 
-Once the pull request is open, its description shows the frame beside the built surface, and names each departure with its reason.
-
-- Push each captured theme with `canon pr frames <number> --add <png> --reference <page>/<frame> --pass <stamp> --json`, under a stamp of its own, since one pass holds one image per frame
-- Embed the `link` each push returns
+Post no copy of the frame on the pull request, since the evidence comment already shows the built surface. Name each departure from the frame in the description, in words and with its reason.

@@ -137,6 +137,11 @@ export function linkKeyChanges(
 
 const DIFF_LINK = /\[(`+)([^`]+)\1\]\([^)\s]*#(diff-[0-9a-f]{64})\)/g
 
+/** Turns each path `linkKeyChanges` linked back into its bare code span, leaving every other link. */
+export function unlinkPaths(text: string): string {
+  return text.replaceAll(DIFF_LINK, '$1$2$1')
+}
+
 /**
  * Every Key changes link whose label is a changed path and whose anchor hashes
  * another path. A label that is no changed path is left unjudged, since it can

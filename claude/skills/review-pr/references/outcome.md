@@ -16,7 +16,7 @@ Read the record, output, or config the section names at `<headRefOid>`, through 
 - A field, flag, or line the section shows and the diff does not produce is a `should-fix` under the `**PR body**` block, since a reader takes the section for the new shape
 - A field, flag, or line the diff produces and the section leaves out is a `should-fix` under the same block when a reader writing that shape would need it
 - A placeholder standing where a fixed value sits, or the reverse, is a `minor` under the same block
-- An Outcome showing a UI result is a `minor` under the same block, since the evidence comment carries that result
+- An Outcome showing any other UI result than the reel block is a `minor` under the same block, since the evidence comment carries that result
 
 The fence form takes a finding the scan cannot reach, since it sees a command only by its prompt and reads no JSON.
 
@@ -37,7 +37,7 @@ Read the table against the claim in the Summary instead.
 ## What takes no finding
 
 - A body carrying no Outcome, since the section is optional
+- The reel block between the `pr-reel` markers, alone or above a text shape, since `canon pr body --reel` writes it. A line pointing at the evidence comment takes none either.
 - A changed shape the body leaves without one, since whether to write it is the author's judgment
-- A mixed change showing its text shape and pointing at the evidence comment in one line
 - A fenced line past the width limit, since `canon labels scan` fails it before review
 - A `fence-language`, `fence-prompt`, or `fence-output`, which the same scan fails before review

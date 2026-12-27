@@ -73,14 +73,7 @@ describe('canon pr tick', () => {
   }
 
   function writeMarkedComment(checklist: string | undefined): void {
-    const body = renderEvidenceBody(
-      [],
-      'o/r',
-      'aaaa000',
-      tip,
-      undefined,
-      checklist,
-    )
+    const body = renderEvidenceBody([], 'o/r', 'aaaa000', tip, checklist)
     writeFileSync(
       commentsFile,
       JSON.stringify({

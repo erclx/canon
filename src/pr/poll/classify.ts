@@ -83,9 +83,14 @@ const REPLY_HEADINGS = [
   '## Rebase',
   '## Post-review findings',
 ]
-// An evidence comment answers no review, so it stays out of the reply family
-// and is excluded from the unmatched filter on its own.
-const KNOWN_HEADINGS = [...REVIEW_HEADINGS, ...REPLY_HEADINGS, '## Evidence']
+// Neither an evidence comment nor a preview one answers a review, so both stay out
+// of the reply family and are excluded from the unmatched filter on their own.
+const KNOWN_HEADINGS = [
+  ...REVIEW_HEADINGS,
+  ...REPLY_HEADINGS,
+  '## Evidence',
+  '## Preview',
+]
 
 const firstLine = (body: null | string | undefined): string =>
   (body ?? '').split('\n')[0].replace(/\r$/, '')

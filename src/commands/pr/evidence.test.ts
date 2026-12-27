@@ -13,6 +13,7 @@ import { execa, execaSync } from 'execa'
 import { PNG } from 'pngjs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { countEvidenceCases, renderEvidenceBody } from '@/pr/evidence'
+import { renderPreviewBody } from '@/pr/preview-comment'
 import {
   CLI,
   REEL_LINK,
@@ -61,9 +62,11 @@ describe('canon pr evidence --local', () => {
   let repoRoot: string
   let bin: string
 
-  async function runEvidenceCommand(
-    args: string[],
-  ): Promise<{ readonly reason?: string; readonly body?: string }> {
+  async function runEvidenceCommand(args: string[]): Promise<{
+    readonly reason?: string
+    readonly body?: string
+    readonly previewBody?: string
+  }> {
     const result = await execa(
       process.execPath,
       [CLI, 'pr', 'evidence', '7', '--json', '--root', repoRoot, ...args],
@@ -114,7 +117,7 @@ describe('canon pr evidence --local', () => {
     expect(record.body).toContain('<!-- pr-evidence:')
   })
 
-  it('should render a checklist and a local address together with no evidence image', async () => {
+  it('should render a checklist and hand the local address back as a Preview comment', async () => {
     const record = await runEvidenceCommand([
       '--local',
       'http://localhost:5173',
@@ -123,11 +126,10 @@ describe('canon pr evidence --local', () => {
     ])
 
     expect(record.reason).toBe('ok')
-    expect(record.body?.split('\n').slice(0, 3)).toEqual([
-      '## Evidence',
-      '',
-      '**Local preview:** http://localhost:5173',
-    ])
+    expect(record.body).not.toContain('localhost')
+    expect(record.previewBody).toContain(
+      '| Local | [localhost:5173](http://localhost:5173) |',
+    )
   })
 
   it('should render a reel alone with no evidence image and no checklist', async () => {
@@ -135,11 +137,11 @@ describe('canon pr evidence --local', () => {
 
     expect(record.reason).toBe('ok')
     expect(record.body).toContain('<!-- pr-evidence:')
-    expect(record.body).toMatch(/\*\*Reel\*\* filmed at `[0-9a-f]{7}`:<br>/)
-    expect(record.body).toContain(`<img src="${REEL_LINK}"`)
+    expect(record.body).toMatch(/\*\*Reel\*\* filmed at `[0-9a-f]{7}`: /)
+    expect(record.body).toContain(`[1280 wide](${REEL_LINK})`)
   })
 
-  it('should embed a passed reel under the addresses at the head it renders', async () => {
+  it('should link a passed reel under the heading at the head it renders', async () => {
     const record = await runEvidenceCommand([
       '--local',
       'http://localhost:5173',
@@ -150,9 +152,9 @@ describe('canon pr evidence --local', () => {
     ])
 
     expect(record.reason).toBe('ok')
-    const line = record.body?.split('\n')[4]
-    expect(line).toMatch(/^\*\*Reel\*\* filmed at `[0-9a-f]{7}`:<br>/)
-    expect(line).toContain(`<img src="${REEL_LINK}"`)
+    const line = record.body?.split('\n')[2]
+    expect(line).toMatch(/^\*\*Reel\*\* filmed at `[0-9a-f]{7}`: /)
+    expect(line).toContain(`[1280 wide](${REEL_LINK})`)
   })
 
   it('should put the passed coverage on its own line under the reel', async () => {
@@ -198,9 +200,9 @@ describe('canon pr evidence --local', () => {
         (line) => line.startsWith('**Reel') && line !== '',
       )
       expect(lines).toEqual([
-        expect.stringContaining(`<img src="${NARROW}" width="390"`),
+        expect.stringContaining(`[390 wide](${NARROW})`),
         '**Reel covers:** filmed: Board · left out: none',
-        expect.stringContaining(`<img src="${WIDE}" width="960"`),
+        expect.stringContaining(`[1280 wide](${WIDE})`),
         '**Reel covers:** filmed: Sheet · left out: none',
       ])
     })
@@ -254,8 +256,8 @@ describe('canon pr evidence --local', () => {
         line.startsWith('**Reel** '),
       )
       expect(lines).toEqual([
-        expect.stringContaining(`<img src="${dark}" width="960"`),
-        expect.stringContaining(`<img src="${light}" width="960"`),
+        expect.stringContaining(`[1280 wide](${dark})`),
+        expect.stringContaining(`[1280 wide](${light})`),
       ])
     })
 
@@ -489,7 +491,7 @@ describe('canon pr evidence reports the marked comment', () => {
         REEL_LINK,
       ])
 
-      expect(record.body).toContain('**Local preview:** http://localhost:5173')
+      expect(record.previewBody).toContain('(http://localhost:5173)')
       expect(record.body).toContain('**Reel** filmed at')
       expect(record.body).not.toContain('**No ')
     })
@@ -503,10 +505,8 @@ describe('canon pr evidence reports the marked comment', () => {
       ])
 
       expect(record.body).toContain('**No local preview:** no-server')
-      expect(record.body).not.toContain('http://localhost:5173')
-      expect(record.body).toContain(
-        '**Preview:** https://feat-x.site.pages.dev',
-      )
+      expect(record.previewBody).not.toContain('localhost')
+      expect(record.previewBody).toContain('(https://feat-x.site.pages.dev)')
     })
 
     it('should refuse a skip flag beside --check as check-writes', async () => {
@@ -723,8 +723,8 @@ describe('canon pr evidence reports the marked comment', () => {
       '.github/workflows/deploy.yml': WEB_ONLY_DEPLOY,
     })
 
-    expect(record.body).not.toContain('**Preview:**')
-    expect(record.body).toContain('**Local preview:** http://localhost:5173')
+    expect(record.previewBody).not.toContain('| Hosted |')
+    expect(record.previewBody).toContain('(http://localhost:5173)')
   })
 
   it('should keep an explicit --preview on a branch the deploy does not build from', async () => {
@@ -738,7 +738,7 @@ describe('canon pr evidence reports the marked comment', () => {
       ['--preview', 'https://manual.pages.dev'],
     )
 
-    expect(record.body).toContain('**Preview:** https://manual.pages.dev')
+    expect(record.previewBody).toContain('(https://manual.pages.dev)')
   })
 
   it('should name the head the newest successful deploy built beside a carried preview', async () => {
@@ -762,8 +762,8 @@ describe('canon pr evidence reports the marked comment', () => {
       '.github/workflows/deploy.yml': WEB_ONLY_DEPLOY,
     })
 
-    expect(record.body).toContain(
-      '**Preview:** https://feat-x.site.pages.dev · **Preview built at:** `da60d87`',
+    expect(record.previewBody).toContain(
+      '| Hosted | [feat-x.site.pages.dev](https://feat-x.site.pages.dev) | [`da60d87`]',
     )
   })
 
@@ -777,8 +777,48 @@ describe('canon pr evidence reports the marked comment', () => {
     })
 
     expect(record.reason).toBe('ok')
-    expect(record.body).toContain('**Preview:** https://feat-x.site.pages.dev')
-    expect(record.body).not.toContain('Preview built at')
+    expect(record.previewBody).toContain(
+      '(https://feat-x.site.pages.dev) | Unknown |',
+    )
+  })
+
+  it('should move an older address line out of Evidence and into a Preview comment', async () => {
+    writeComments([markedCommentBody()])
+
+    const record = await runEvidenceRecord({ 'evidence/hero.png': 'png' })
+
+    expect(record.body).not.toContain('feat-x.site.pages.dev')
+    expect(record.previewBody).toContain('(https://feat-x.site.pages.dev)')
+    expect(record).not.toHaveProperty('previewCommentId')
+  })
+
+  it('should name the posted Preview comment and read its links over an older Evidence line', async () => {
+    writeComments([
+      markedCommentBody(),
+      renderPreviewBody({ local: 'http://localhost:4100' }, 'o/r') ?? '',
+    ])
+
+    const record = await runEvidenceRecord({ 'evidence/hero.png': 'png' })
+
+    expect(record.local).toBe('http://localhost:4100')
+    expect(record).not.toHaveProperty('preview')
+    expect(record.previewCommentId).toBe(101)
+  })
+
+  it('should give no Preview body once the last link is dropped, naming the comment left over', async () => {
+    writeComments([
+      renderPreviewBody({ local: 'http://localhost:4100' }, 'o/r') ?? '',
+    ])
+
+    const record = await runEvidenceRecord({ 'evidence/hero.png': 'png' }, [
+      '--local-skip',
+      'no-server',
+    ])
+
+    expect(record.reason).toBe('ok')
+    expect(record).not.toHaveProperty('previewBody')
+    expect(record.previewCommentId).toBe(100)
+    expect(record.body).toContain('**No local preview:** no-server')
   })
 
   it('should omit every field when no comment carries the marker', async () => {
@@ -916,7 +956,7 @@ describe('canon pr evidence reads the pull request', () => {
     )
   })
 
-  it('should render a base image for a modified path and new for an added one', async () => {
+  it('should pair a modified path with its base and mark an added one new', async () => {
     writeFixture(
       'files.tsv',
       'added\tevidence/dark/hero.png\nmodified\tevidence/dark/nav.png\n',
@@ -925,9 +965,9 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**hero** *(new)*')
+    expect(record.body).toContain('**dark / hero** new screen')
     expect(record.body).toContain(
-      '<summary>Base</summary>\n\n<img src="https://github.com/o/r/blob/cafe01/evidence/dark/nav.png?raw=true" width="1000" alt="nav base">',
+      '| <img src="https://github.com/o/r/blob/cafe01/evidence/dark/nav.png?raw=true" width="400" alt="nav base"> |',
     )
   })
 
@@ -1080,9 +1120,9 @@ describe('canon pr evidence reads the pull request', () => {
         const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
         expect(firstItem(record)).toMatchObject({ withinTolerance: false })
-        expect(record.body).toContain('<summary>dark (1)</summary>')
+        expect(record.body).not.toContain('Within tolerance')
         expect(record.body).toContain('/blob/cafe01/evidence/moved-dark.png')
-        expect(record.body).not.toContain('*(new)*')
+        expect(record.body).not.toContain('new screen')
       })
     })
 
@@ -1115,9 +1155,8 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**moved**\n\n<img ')
+    expect(record.body).toContain('**dark / moved** new screen\n\n<img ')
     expect(record.body).not.toContain('alt="moved base"')
-    expect(record.body).not.toContain('*(new)*')
   })
 
   it('should render a copied path as new', async () => {
@@ -1125,9 +1164,8 @@ describe('canon pr evidence reads the pull request', () => {
 
     const record = await runEvidenceRecord(['--preview', 'https://p.dev'])
 
-    expect(record.body).toContain('**dup**\n\n<img ')
+    expect(record.body).toContain('**dark / dup** new screen\n\n<img ')
     expect(record.body).not.toContain('alt="dup base"')
-    expect(record.body).not.toContain('*(new)*')
   })
 
   it('should refuse would-empty and print no body when a render holds no cases over a comment that does', async () => {

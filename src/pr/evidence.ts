@@ -9,13 +9,13 @@ import type { PreviewHeadReason } from '@/pr/preview'
 /** The path segment that marks an image as evidence a pull request should compare. */
 const EVIDENCE_SEGMENT = 'evidence'
 
-/** The most images a comment carries and still opens its states, since past it the page is a wall of screenshots. */
+/** The most images a sample carries and still opens, since past it the page is a wall of screenshots. */
 const EVIDENCE_OPEN_LIMIT = 6
 
 /** The body length past which the per-image blocks fold into the summary form, under GitHub's 65,536-character comment limit with room for the parts that always render whole. */
 const EVIDENCE_SUMMARY_THRESHOLD = 60_000
 
-/** The most images the summary form shows, twice what a comment opens inline. */
+/** The most images the summary form shows, twice what it opens inline. */
 const EVIDENCE_SAMPLE_LIMIT = 12
 
 /** How the line opening the summary form starts. */
@@ -27,24 +27,27 @@ export const SHORT_SHA_LENGTH = 7
 /** Prefix of the trailing marker this module writes and reads back. */
 const MARKER_PREFIX = '<!-- pr-evidence:'
 
-/** How the address line names the branch's preview deployment. */
+/** How the address line of a comment posted before the Preview comment existed names the hosted deployment. */
 const PREVIEW_PREFIX = '**Preview:**'
-
-/** How the segment naming the head the hosted preview was built from opens, which a reader before it drops as unknown. */
-const PREVIEW_BUILT_PREFIX = '**Preview built at:**'
 
 /** How the address line names the branch's server on the operator's own machine, after any hosted segment. */
 const LOCAL_PREFIX = '**Local preview:**'
 
-/** How the reel line under the addresses opens. */
+/** How the reel line under the heading opens. */
 const REEL_PREFIX = '**Reel** filmed at'
 
-/** The reel line as `renderEvidenceBody` writes it, read back for the link and the head label. */
+/**
+ * The reel line, read back for the head label and the link. A comment posted
+ * before the description showed the reel embeds it, and a later one links it.
+ */
 const REEL_LINE =
-  /^\*\*Reel\*\* filmed at `([0-9a-f]{7,40})`:<br><img src="([^"]+)"/
+  /^\*\*Reel\*\* filmed at `([0-9a-f]{7,40})`:(?:<br><img src="([^"]+)"| \[[^\]]*\]\((\S+)\)$)/
 
 /** How the line under the reel naming the checklist groups it films and leaves out opens. */
 const REEL_COVERS_PREFIX = '**Reel covers:**'
+
+/** The line under the heading of a comment left with nothing to show, so it never reads as a broken post. */
+const NOTHING_LINE = 'No picture, reel, or check on this head.'
 
 /** How the line naming why no local address was posted opens. */
 const LOCAL_SKIP_PREFIX = '**No local preview:**'
@@ -60,9 +63,6 @@ const UNCAPTURED_PREFIX = '**Uncaptured:**'
 
 /** How the line over a checklist no driver can run opens. */
 const NO_ADDRESS_PREFIX = '**No address:**'
-
-/** The most pixels a reel asks for in the comment, since one filmed wider is shrunk to fit the column. */
-const REEL_MAX_EMBED = 960
 
 /**
  * The width a reel or a box is taken at when it names none, as the reel step
@@ -95,6 +95,11 @@ const CHECKLIST_HEADING = '## What to look at'
 /** Delimiters around the checklist, so a re-render can read back what a reviewer has already ticked. */
 export const CHECKLIST_START = '<!-- pr-checklist:start -->'
 export const CHECKLIST_END = '<!-- pr-checklist:end -->'
+
+/** What `foldChecks` writes on either side of a settled checklist, matched against the text beside the delimiters. */
+const FOLD_OPENING =
+  /Nothing needs your eyes\.[^\n]*\n\s*<details>\s*<summary>Checks \(\d+\)<\/summary>\s*$/
+const FOLD_CLOSING = /^\s*<\/details>/
 
 /** One checklist line, a list marker then a box that GitHub renders for `x` in either case. */
 const BOX_LINE = /^(\s*[-*+] \[)([ xX])(\] )(.*)$/
@@ -247,8 +252,8 @@ export function readPngWidth(bytes: Uint8Array): number | undefined {
   return width > 0 ? width : undefined
 }
 
-/** A label and an attribute value share one escape, since a stem is a path segment placed in both. The pipe stays escaped, since a label once sat in a table cell. */
-function escapeCell(text: string): string {
+/** A label and an attribute value share one escape, since a stem is a path segment placed in both. The pipe is escaped too, since a pair sits in a table row. */
+export function escapeCell(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -266,8 +271,13 @@ function unescapeCell(text: string): string {
     .replaceAll('&amp;', '&')
 }
 
-function evidenceImage(url: string, alt: string, width?: number): string {
-  const shown = Math.min(width ?? IMAGE_WIDTH, IMAGE_WIDTH)
+function evidenceImage(
+  url: string,
+  alt: string,
+  width?: number,
+  ceiling = IMAGE_WIDTH,
+): string {
+  const shown = Math.min(width ?? ceiling, ceiling)
   return `<img src="${url}" width="${shown}" alt="${alt}">`
 }
 
@@ -284,12 +294,12 @@ const HEAD_IMAGE_PATTERN = /<img [^>]*alt="[^"]* head">/g
 /** The form a case name takes when it names a view, a theme, and a width. Anchored on the right, since a view may carry hyphens. */
 const CASE_NAME = /^(.+)-(dark|light)-(\d+)$/
 
-const THEMES = ['dark', 'light'] as const
+const THEMES = ['light', 'dark'] as const
 
 type Theme = (typeof THEMES)[number]
 
-interface ViewCase {
-  readonly item: EvidenceItem
+interface CaseName {
+  readonly view: string
   readonly theme: Theme
   readonly width: string
 }
@@ -298,13 +308,7 @@ function isTheme(value: string): value is Theme {
   return value === 'dark' || value === 'light'
 }
 
-function readCaseName(stem: string):
-  | {
-      readonly view: string
-      readonly theme: Theme
-      readonly width: string
-    }
-  | undefined {
+function readCaseName(stem: string): CaseName | undefined {
   const match = CASE_NAME.exec(stem)
   const view = match?.[1]
   const theme = match?.[2]
@@ -315,58 +319,70 @@ function readCaseName(stem: string):
   return isTheme(theme) ? { view, theme, width } : undefined
 }
 
-function compareWidths(a: string, b: string): number {
-  return Number(a) - Number(b) || a.localeCompare(b)
-}
-
-function commitLink(repo: string, sha: string): string {
+/** A commit as a link on its short sha. */
+export function commitLink(repo: string, sha: string): string {
   return `[\`${sha.slice(0, SHORT_SHA_LENGTH)}\`](https://github.com/${repo}/commit/${sha})`
 }
 
-/** The base folded under its head, so a reviewer reads the new state first and opens the old one on a click. */
-function baseFold(item: EvidenceItem, repo: string, base: string): string[] {
-  return [
-    '<details>',
-    '<summary>Base</summary>',
-    '',
-    evidenceImage(
-      rawUrl(repo, base, item.basePath ?? item.path),
-      `${escapeCell(item.stem)} base`,
-      item.baseWidth,
-    ),
-    '',
-    '</details>',
-    '',
-  ]
-}
+/** Pixels an image asks for in one of the two columns of a pair, so both fit the comment beside each other. */
+const PAIR_WIDTH = 400
 
-function headImage(item: EvidenceItem, repo: string, head: string): string {
+function headImage(
+  item: EvidenceItem,
+  repo: string,
+  head: string,
+  ceiling?: number,
+): string {
   return evidenceImage(
     rawUrl(repo, head, item.path),
     `${escapeCell(item.stem)} head`,
     item.width,
+    ceiling,
   )
 }
 
+function baseImage(item: EvidenceItem, repo: string, base: string): string {
+  return evidenceImage(
+    rawUrl(repo, base, item.basePath ?? item.path),
+    `${escapeCell(item.stem)} base`,
+    item.baseWidth,
+    PAIR_WIDTH,
+  )
+}
+
+/** A case's label, naming its state and view, since one block gathers cases from every state. */
+function caseLabel(state: string, item: EvidenceItem): string {
+  const name = readCaseName(item.stem)
+  const label =
+    name === undefined
+      ? escapeCell(item.stem)
+      : `${escapeCell(name.view)}, ${name.width} ${name.theme}`
+  return state === '' ? label : `${escapeCell(state)} / ${label}`
+}
+
 /**
- * One case as a label line, its head image, and its base folded beneath. An
- * added case shows its head alone, marked new only beside a block holding a base.
+ * One case under its label. A changed one is a table of before and after, so
+ * the eye compares the two in place, and an added one its picture alone,
+ * marked new since it has no before to show.
  */
 function caseLines(
-  label: string,
+  state: string,
   item: EvidenceItem,
-  hasBase: boolean,
   repo: string,
   base: string,
   head: string,
 ): string[] {
-  const mark = item.added && hasBase ? ' *(new)*' : ''
+  const label = `**${caseLabel(state, item)}**`
+  if (item.added) {
+    return [`${label} new screen`, '', headImage(item, repo, head), '']
+  }
   return [
-    `**${label}**${mark}`,
+    label,
     '',
-    headImage(item, repo, head),
+    '| Before | After |',
+    '| --- | --- |',
+    `| ${baseImage(item, repo, base)} | ${headImage(item, repo, head, PAIR_WIDTH)} |`,
     '',
-    ...(item.added ? [] : baseFold(item, repo, base)),
   ]
 }
 
@@ -384,112 +400,64 @@ function block(
   ].join('\n')
 }
 
-/** One block for the cases of a state that did not name a view, each labeled by its name. */
-function renderFlat(
-  label: string,
-  items: readonly EvidenceItem[],
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string {
-  const hasBase = items.some((item) => !item.added)
-  const cases = items.map((item) =>
-    caseLines(escapeCell(item.stem), item, hasBase, repo, base, head),
-  )
-  return block(opener, `${label} (${items.length})`, cases)
+/** One screen, being a view at a width in each theme it was captured in, or a lone image whose name says neither. */
+interface Screen {
+  readonly state: string
+  readonly items: readonly EvidenceItem[]
 }
 
-/** One block for a view, its cases by width and then dark before light, each labeled by width and theme, so a theme missing at a width renders nothing. */
-function renderView(
-  label: string,
-  cases: readonly ViewCase[],
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string {
-  const hasBase = cases.some((entry) => !entry.item.added)
-  const ordered = [...cases].sort(
-    (a, b) =>
-      compareWidths(a.width, b.width) ||
-      THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme),
-  )
-  const lines = ordered.map((entry) =>
-    caseLines(
-      `${entry.width} · ${entry.theme}`,
-      entry.item,
-      hasBase,
-      repo,
-      base,
-      head,
-    ),
-  )
-  return block(opener, `${label} (${cases.length})`, lines)
-}
-
-/**
- * Renders the blocks of one state: a block per view the case names split
- * into, then one flat block for the names that did not. Nothing is dropped,
- * so a state of unparsed names reads as one flat block.
- */
-function renderState(
-  entry: EvidenceState,
-  repo: string,
-  base: string,
-  head: string,
-  opener: string,
-): string[] {
-  const views = new Map<string, ViewCase[]>()
-  const flat: EvidenceItem[] = []
-  const taken = new Set<string>()
+/** The screens of one state, by view and then width, light before dark, with every name outside the form after them. */
+function screensOf(entry: EvidenceState): Screen[] {
+  const views = new Map<string, { name: CaseName; items: EvidenceItem[] }>()
+  const flat: Screen[] = []
   for (const item of entry.items) {
     const name = readCaseName(item.stem)
-    // Two files can share a stem across extensions, and a view cell holds one.
-    const cell =
-      name === undefined ? '' : `${name.view}|${name.theme}|${name.width}`
-    if (name === undefined || taken.has(cell)) {
-      flat.push(item)
+    if (name === undefined) {
+      flat.push({ state: entry.state, items: [item] })
       continue
     }
-    taken.add(cell)
-    const cases = views.get(name.view)
-    const viewCase = { item, theme: name.theme, width: name.width }
-    if (cases === undefined) views.set(name.view, [viewCase])
-    else cases.push(viewCase)
+    const key = `${name.view}|${name.width}`
+    const screen = views.get(key)
+    if (screen === undefined) views.set(key, { name, items: [item] })
+    else screen.items.push(item)
   }
-
-  const prefix = entry.state === '' ? '' : `${escapeCell(entry.state)} / `
-  const blocks = [...views.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([view, cases]) =>
-      renderView(
-        `${prefix}${escapeCell(view)}`,
-        cases,
-        repo,
-        base,
-        head,
-        opener,
-      ),
+  const themeOrder = (item: EvidenceItem): number =>
+    THEMES.indexOf(readCaseName(item.stem)?.theme ?? 'light')
+  const named = [...views.values()]
+    .sort(
+      (a, b) =>
+        a.name.view.localeCompare(b.name.view) ||
+        Number(a.name.width) - Number(b.name.width),
     )
-  if (flat.length > 0) {
-    const label = entry.state === '' ? 'evidence' : escapeCell(entry.state)
-    blocks.push(renderFlat(label, flat, repo, base, head, opener))
-  }
-  return blocks
+    .map(({ items }) => ({
+      state: entry.state,
+      items: items.toSorted((a, b) => themeOrder(a) - themeOrder(b)),
+    }))
+  return [...named, ...flat]
 }
 
-/** A folded case's label, naming its state and view, since the block gathers cases from every state. */
-function foldedLabel(state: string, item: EvidenceItem): string {
-  const name = readCaseName(item.stem)
-  const caseLabel =
-    name === undefined
-      ? escapeCell(item.stem)
-      : `${escapeCell(name.view)} · ${name.width} · ${name.theme}`
-  return state === '' ? caseLabel : `${escapeCell(state)} / ${caseLabel}`
+/** The first screen in the open and the rest under one fold, so the comment shows the change without a wall of pictures. */
+function renderScreens(
+  states: readonly EvidenceState[],
+  repo: string,
+  base: string,
+  head: string,
+): string[] {
+  const [first, ...rest] = states
+    .flatMap(screensOf)
+    .map(({ state, items }) =>
+      items.map((item) => caseLines(state, item, repo, base, head)),
+    )
+  const more = rest.flat()
+  return [
+    ...(first ?? []).flat(),
+    ...(more.length === 0
+      ? []
+      : [block('<details>', `More pictures (${more.length})`, more), '']),
+  ]
 }
 
-/** One closed block for every case whose pixels matched its base, so the open blocks hold only what visibly moved. */
+/** One closed block for every case whose pixels matched its base, so the rest hold only what visibly moved. */
 function renderFolded(
   states: readonly EvidenceState[],
   repo: string,
@@ -497,14 +465,12 @@ function renderFolded(
   head: string,
 ): string {
   const cases = states.flatMap((entry) =>
-    entry.items.map((item) =>
-      caseLines(foldedLabel(entry.state, item), item, false, repo, base, head),
-    ),
+    entry.items.map((item) => caseLines(entry.state, item, repo, base, head)),
   )
   return block('<details>', `${FOLDED_SUMMARY} (${cases.length})`, cases)
 }
 
-/** A reel embedded in the comment, the width and head it was filmed at, and what it covers when the filming session said. */
+/** A reel the comment names, the width and head it was filmed at, and what it covers when the filming session said. */
 export interface EvidenceReel {
   readonly link: string
   readonly head: string
@@ -518,21 +484,31 @@ export function readReelWidth(link: string): number {
   return width === undefined ? DEFAULT_REEL_WIDTH : Number(width)
 }
 
-/** The reel line, then its coverage line when it carries one, which lives and dies with the reel. */
+/** A URL as a markdown link destination, with the characters that would end the link or a table cell encoded. */
+export function linkTarget(url: string): string {
+  return url
+    .replaceAll('|', '%7C')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')
+}
+
+/**
+ * The reel line, then its coverage line when it carries one, which lives and
+ * dies with the reel. The line links the reel, since the description plays it.
+ */
 function reelLines(reel: EvidenceReel): string[] {
   const head = reel.head.slice(0, SHORT_SHA_LENGTH)
-  const shown = Math.min(reel.width, REEL_MAX_EMBED)
   return [
-    `${REEL_PREFIX} \`${head}\`:<br><img src="${escapeCell(reel.link)}" width="${shown}" alt="reel filmed at ${head}">`,
+    `${REEL_PREFIX} \`${head}\`: [${reel.width} wide](${linkTarget(reel.link)})`,
     '',
     ...skipLines(REEL_COVERS_PREFIX, reel.covers),
   ]
 }
 
 /**
- * Why a render carries no local address or no reel, each a reason code and any
- * one-line message the caller joined to it. `reel` names every width, and
- * `reelByWidth` one width each, which governs that width over `reel`.
+ * Why there is no local address or reel, as a reason code and any one-line message.
+ * The caller leaves `local` out once an address is posted. `reel` names every width,
+ * and `reelByWidth` one width each, which governs that width over `reel`.
  */
 export interface EvidenceSkips {
   readonly local?: string
@@ -604,7 +580,7 @@ export function evidenceMarker(head: string): string {
 }
 
 /**
- * Every state opens within `EVIDENCE_OPEN_LIMIT` head images. `coveredWidths` names the widths whose reel covers the head, as `canon pr lift` reads the carry.
+ * The Evidence comment, its first screen in the open. `coveredWidths` names the widths whose reel covers the head, as `canon pr lift` reads the carry.
  * A covered width drops its skip line, every owed width covered drops the line naming them all, and any covered reel drops the uncaptured line.
  */
 export function renderEvidenceBody(
@@ -612,16 +588,13 @@ export function renderEvidenceBody(
   repo: string,
   base: string,
   head: string,
-  preview?: string,
   checklist?: string,
-  local?: string,
   reels: readonly EvidenceReel[] = [],
   skips: EvidenceSkips = {},
   uncaptured: readonly string[] = [],
   coveredWidths: ReadonlySet<number> = new Set(
     reels.filter((reel) => head.startsWith(reel.head)).map((r) => r.width),
   ),
-  previewBuilt?: string,
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
   undrivable?: string,
 ): string {
@@ -638,20 +611,10 @@ export function renderEvidenceBody(
   const widthSkips = splitSkip
     ? splitWidthSkips(owed, covering, skips)
     : skips.reelByWidth
-  const segments = [
-    ...(preview === undefined ? [] : [`${PREVIEW_PREFIX} ${preview}`]),
-    ...(preview === undefined || previewBuilt === undefined
-      ? []
-      : [
-          `${PREVIEW_BUILT_PREFIX} \`${previewBuilt.slice(0, SHORT_SHA_LENGTH)}\``,
-        ]),
-    ...(local === undefined ? [] : [`${LOCAL_PREFIX} ${local}`]),
-  ]
   const opening = [
     EVIDENCE_HEADING,
     '',
-    ...(segments.length === 0 ? [] : [segments.join(ADDRESS_SEPARATOR), '']),
-    ...(local === undefined ? skipLines(LOCAL_SKIP_PREFIX, skips.local) : []),
+    ...skipLines(LOCAL_SKIP_PREFIX, skips.local),
     ...reels.flatMap(reelLines),
     ...(covered || splitSkip ? [] : skipLines(REEL_SKIP_PREFIX, skips.reel)),
     ...widthSkipLines(widthSkips, covering),
@@ -661,15 +624,22 @@ export function renderEvidenceBody(
     checklist === undefined
       ? []
       : [
-          CHECKLIST_HEADING,
-          '',
-          ...noAddressLines(undrivable),
-          CHECKLIST_START,
-          checklist,
-          CHECKLIST_END,
+          foldChecks(
+            [
+              CHECKLIST_HEADING,
+              '',
+              ...noAddressLines(undrivable),
+              CHECKLIST_START,
+              checklist,
+              CHECKLIST_END,
+            ].join('\n'),
+            head,
+          ),
           '',
         ]
   if (states.length === 0) {
+    const isBare = opening.length === 2 && closing.length === 0
+    if (isBare) opening.push(NOTHING_LINE, '')
     return [...opening, ...closing, evidenceMarker(head)].join('\n')
   }
 
@@ -687,12 +657,8 @@ export function renderEvidenceBody(
     0,
   )
 
-  const headCount = open.reduce((total, entry) => total + entry.items.length, 0)
-  const opener =
-    headCount <= EVIDENCE_OPEN_LIMIT ? '<details open>' : '<details>'
-
   const sections = [
-    ...open.flatMap((entry) => renderState(entry, repo, base, head, opener)),
+    ...renderScreens(open, repo, base, head),
     ...(folded.length === 0 ? [] : [renderFolded(folded, repo, base, head)]),
   ]
   const withSections = (middle: readonly string[]): string =>
@@ -788,14 +754,7 @@ function renderSummary(
   const opener =
     sample.length <= EVIDENCE_OPEN_LIMIT ? '<details open>' : '<details>'
   const cases = sample.map((entry) =>
-    caseLines(
-      foldedLabel(entry.state, entry.item),
-      entry.item,
-      true,
-      repo,
-      base,
-      head,
-    ),
+    caseLines(entry.state, entry.item, repo, base, head),
   )
   return [
     `${SUMMARY_PREFIX} the comparison holds ${total} images, more than one comment fits, so ${sample.length} are shown and ${left} not shown. [Full diff](${compare})`,
@@ -830,12 +789,20 @@ export interface EvidenceComment {
   readonly body: string
 }
 
+/** Whether a body's last written line opens on `marker`, so one quoted above it claims nothing. */
+export function endsWithMarker(body: string, marker: string): boolean {
+  const last = body.trimEnd().split('\n').at(-1) ?? ''
+  return last.trim().startsWith(marker)
+}
+
 function hasEvidenceMarker(body: string): boolean {
-  const lines = body.split('\n')
-  let index = lines.length - 1
-  while (index >= 0 && (lines[index] ?? '').trim() === '') index -= 1
-  if (index < 0) return false
-  return (lines[index] ?? '').trim().startsWith(MARKER_PREFIX)
+  return endsWithMarker(body, MARKER_PREFIX)
+}
+
+/** The REST id of a comment, which a later `PATCH` or `DELETE` names. */
+export function commentIdOf(comment: EvidenceComment): number | undefined {
+  const id = ISSUE_COMMENT_ID.exec(comment.url ?? '')?.[1]
+  return id === undefined ? undefined : Number(id)
 }
 
 /** Whether any comment carries the evidence marker, url or not. */
@@ -923,9 +890,8 @@ export function findEvidenceCommentId(
 ): number | undefined {
   for (const comment of comments) {
     if (!hasEvidenceMarker(comment.body)) continue
-    const match =
-      comment.url === undefined ? null : ISSUE_COMMENT_ID.exec(comment.url)
-    if (match?.[1] !== undefined) return Number(match[1])
+    const id = commentIdOf(comment)
+    if (id !== undefined) return id
   }
   return undefined
 }
@@ -991,7 +957,8 @@ export function readAddresses(body: string): AddressReading {
   }
 }
 
-function findMarked(
+/** The marked Evidence comment, absent when none is posted. */
+export function findEvidenceComment(
   comments: readonly EvidenceComment[],
 ): EvidenceComment | undefined {
   return comments.find((comment) => hasEvidenceMarker(comment.body))
@@ -1005,7 +972,7 @@ function findMarked(
 export function findEvidencePreview(
   comments: readonly EvidenceComment[],
 ): string | undefined {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   return marked === undefined ? undefined : readAddresses(marked.body).preview
 }
 
@@ -1016,22 +983,22 @@ export function findEvidencePreview(
 export function findEvidenceLocal(
   comments: readonly EvidenceComment[],
 ): string | undefined {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   return marked === undefined ? undefined : readAddresses(marked.body).local
 }
 
-/** Every reel the marked comment embeds, in the order it posts them, each with the width and head it was filmed at. */
+/** Every reel the marked comment names, embedded or linked, in the order it posts them, each with the width and head it was filmed at. */
 export function findEvidenceReels(
   comments: readonly EvidenceComment[],
 ): EvidenceReel[] {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   if (marked === undefined) return []
   const lines = marked.body.split('\n').map((line) => line.trim())
   const reels: EvidenceReel[] = []
   for (const [index, line] of lines.entries()) {
     const match = REEL_LINE.exec(line)
-    if (match?.[1] === undefined || match[2] === undefined) continue
-    const link = match[2].replaceAll('&amp;', '&')
+    const link = match?.[3] ?? match?.[2]?.replaceAll('&amp;', '&')
+    if (match?.[1] === undefined || link === undefined) continue
     const reel = { link, head: match[1], width: readReelWidth(link) }
     const covers = readReelCovers(lines.slice(index + 1))
     reels.push(covers === undefined ? reel : { ...reel, covers })
@@ -1055,7 +1022,7 @@ function readReelCovers(after: readonly string[]): string | undefined {
 export function findEvidenceSkips(
   comments: readonly EvidenceComment[],
 ): EvidenceSkips {
-  const marked = findMarked(comments)
+  const marked = findEvidenceComment(comments)
   if (marked === undefined) return {}
   let local: string | undefined
   let reel: string | undefined
@@ -1088,7 +1055,7 @@ export interface PassedReel {
 }
 
 /**
- * The reels a render embeds, the passed ones first in the order given. A
+ * The reels a render names, the passed ones first in the order given. A
  * passed reel replaces the posted one at its width and that one's coverage,
  * and a posted reel at any other width carries forward under its own head.
  */
@@ -1234,6 +1201,46 @@ export function owedReelWidths(
       .filter((width) => classes.includes(deviceClassOf(width))),
   )
   return [...widths].sort((a, b) => a - b)
+}
+
+/**
+ * Folds a rendered body's checklist once no box is open at `head`, and opens it again when one is. The fold sits outside
+ * the delimiters, so a reader of the boxes sees the same text either way. A bare tick closes only a box a person runs,
+ * being a taste one or any under no address, since on a driven box it is the author's own claim.
+ */
+export function foldChecks(body: string, head: string): string {
+  const start = body.indexOf(CHECKLIST_START)
+  const end = body.indexOf(CHECKLIST_END, start)
+  if (start === -1 || end === -1) return body
+
+  const region = body.slice(start, end + CHECKLIST_END.length)
+  const above = body.slice(0, start)
+  const below = body.slice(end + CHECKLIST_END.length)
+  const isFolded = FOLD_OPENING.test(above) && FOLD_CLOSING.test(below)
+  const before = isFolded ? above.replace(FOLD_OPENING, '') : above
+  const after = isFolded ? below.replace(FOLD_CLOSING, '') : below
+
+  const boxes = readChecklistBoxes(region)
+  const isUndrivable = above
+    .split('\n')
+    .some((line) => line.startsWith(NO_ADDRESS_PREFIX))
+  const isPassed = (box: ChecklistBox): boolean =>
+    box.isTicked &&
+    (box.stamp === undefined
+      ? box.isTaste || isUndrivable
+      : head.startsWith(box.stamp))
+  if (boxes.length === 0 || !boxes.every(isPassed)) {
+    return `${before}${region}${after}`
+  }
+  const opening = [
+    `Nothing needs your eyes. Every check passed at \`${head.slice(0, SHORT_SHA_LENGTH)}\`.`,
+    '',
+    '<details>',
+    `<summary>Checks (${boxes.length})</summary>`,
+    '',
+    '',
+  ].join('\n')
+  return `${before}${opening}${region}\n\n</details>${after}`
 }
 
 function hasTasteMarker(text: string): boolean {

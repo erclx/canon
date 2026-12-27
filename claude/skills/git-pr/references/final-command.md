@@ -23,7 +23,7 @@ Labels apply after either path converges, against a pull request that already ex
 
 An update sends the title alone over REST. Every body write after a create goes through `send_body`, being the update's body, the create's linked body, and the session-link strip.
 
-- `send_body` calls `canon pr body`, which carries the UI pass and `Fan-in members:` lines from the live body, so a permission mode allowing the verb and no raw PATCH finishes the run
+- `send_body` calls `canon pr body`, which carries the UI pass line, the `Fan-in members:` line, and the reel block from the live body, so a mode allowing the verb and no raw PATCH finishes the run
 - A binary lacking the verb gets a plain PATCH instead
 - Any other refusal, such as the verb's own session-link scan, prints the error and exits 1
 

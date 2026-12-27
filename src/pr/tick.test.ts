@@ -23,12 +23,79 @@ const CHECKLIST = [
 ].join('\n')
 
 function bodyWith(checklist: string | undefined): string {
-  return renderEvidenceBody([], 'o/r', 'aaaa000', HEAD, undefined, checklist)
+  return renderEvidenceBody([], 'o/r', 'aaaa000', HEAD, checklist)
 }
 
 function readBoxes(body: string) {
   return readChecklistBoxes(findEvidenceChecklist([{ body }]) ?? '')
 }
+
+describe('tickBoxes folding the checks', () => {
+  const FOLD = [
+    'Nothing needs your eyes. Every check passed at `abcdef1`.',
+    '',
+    '<details>',
+    '<summary>Checks (2)</summary>',
+    '',
+    '<!-- pr-checklist:start -->',
+    '- [x] hero settles · passed at `abcdef1`',
+    '- [x] nav wraps · passed at `abcdef1`',
+    '<!-- pr-checklist:end -->',
+    '',
+    '</details>',
+  ].join('\n')
+  const DRIVEN = '- [ ] hero settles\n- [ ] nav wraps'
+
+  function tick(body: string, numbers: number[], head = HEAD): string {
+    const result = tickBoxes(body, numbers, head)
+    if (result.kind !== 'ticked') throw new Error('expected a tick')
+    return result.body
+  }
+
+  it('should fold the list once the last box passes', () => {
+    const partly = tick(bodyWith(DRIVEN), [1])
+    const whole = tick(partly, [2])
+
+    expect(partly).not.toContain('<details>')
+    expect(whole).toContain(FOLD)
+  })
+
+  it('should keep the boxes readable and the fold single on a repeat at a later tip', () => {
+    const later = tick(tick(bodyWith(DRIVEN), [1, 2]), [1, 2], '9999999888')
+
+    expect(later.match(/<details>/g)).toHaveLength(1)
+    expect(later).toContain('Every check passed at `9999999`.')
+    expect(readBoxes(later).map((box) => box.stamp)).toEqual([
+      '9999999',
+      '9999999',
+    ])
+  })
+
+  it('should keep the list open while a taste box waits on the operator', () => {
+    expect(tick(bodyWith(CHECKLIST), [1, 2])).not.toContain('<details>')
+  })
+
+  it('should keep the list open while a driven box was only ticked by hand', () => {
+    const byHand = bodyWith('- [x] hero settles\n- [ ] nav wraps')
+
+    expect(tick(byHand, [2])).not.toContain('<details>')
+  })
+
+  it('should fold once the operator has ticked the taste box by hand', () => {
+    const judged = bodyWith('- [ ] hero settles\n- [x] calm (taste)')
+
+    expect(tick(judged, [1])).toContain('<summary>Checks (2)</summary>')
+  })
+
+  it('should open the list again when a box still names an older head', () => {
+    const folded = tick(bodyWith(DRIVEN), [1, 2])
+
+    const body = tick(folded, [1], '9999999888')
+
+    expect(body).not.toContain('<details>')
+    expect(body).not.toContain('Nothing needs your eyes')
+  })
+})
 
 describe('tickBoxes', () => {
   it('should tick and stamp the named boxes only', () => {
@@ -282,6 +349,25 @@ describe('writeUiPassLine', () => {
         '- look',
         '',
       ].join('\n'),
+    )
+  })
+
+  it('should create Testing ahead of a Key changes section that ends the body', () => {
+    const keyChanges = '## Key changes\n\n- Add `src/a.ts`.\n'
+
+    expect(
+      writeUiPassLine(`## Summary\n\n- did it\n\n${keyChanges}`, PASSED),
+    ).toBe(
+      `## Summary\n\n- did it\n\n## Testing\n\n${LINE_17}\n\n${keyChanges}`,
+    )
+  })
+
+  it('should append Testing when Key changes sits above a later section', () => {
+    const body =
+      '## Summary\n\n- did it\n\n## Key changes\n\n- Add it.\n\n## Technical context\n\nWhy.\n'
+
+    expect(writeUiPassLine(body, PASSED)).toBe(
+      `${body}\n## Testing\n\n${LINE_17}\n`,
     )
   })
 

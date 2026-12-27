@@ -111,6 +111,7 @@ export function bodyDensity(body: string): BodyDensityFinding[] {
  */
 export const POST_HEADINGS = [
   'Evidence',
+  'Preview',
   'Review',
   'Review closed',
   'UI review',

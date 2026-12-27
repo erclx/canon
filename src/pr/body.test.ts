@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { carryMarkerLines } from '@/pr/body'
+import { carryMarkerLines, placeReelBlock, renderReelBlock } from '@/pr/body'
+import { bodyDensity } from '@/labels/density'
 import { UI_PASS_MARKER } from '@/pr/tick'
 
 const PASS = `- [x] UI pass, 2 of 2 boxes passed at \`abc1234\` ${UI_PASS_MARKER}`
@@ -254,5 +255,191 @@ describe('carryMarkerLines', () => {
       ),
       carried: ['ui-pass', 'fan-in-members'],
     })
+  })
+})
+
+const EVIDENCE = 'https://github.com/o/r/pull/7#issuecomment-99'
+const FRAMES = 'https://github.com/o/r/blob/canon/frames/pr-7/abc1234'
+const REEL = {
+  link: `${FRAMES}/reel-1280.webp?raw=true`,
+  head: 'abc1234',
+  width: 1280,
+}
+const NARROW_REEL = {
+  link: `${FRAMES}/reel-390.webp?raw=true`,
+  head: 'abc1234',
+  width: 390,
+}
+const BLOCK = renderReelBlock([REEL], EVIDENCE)
+const NEWER = renderReelBlock([{ ...REEL, head: 'def5678' }], EVIDENCE)
+
+describe('renderReelBlock', () => {
+  it('should play the first reel over a link to Evidence', () => {
+    expect(BLOCK).toBe(
+      [
+        '<!-- pr-reel:start -->',
+        '',
+        `<img src="${REEL.link}" width="960" alt="reel at 1280, filmed at abc1234">`,
+        '',
+        `[Screenshots and checks](${EVIDENCE})`,
+        '',
+        '<!-- pr-reel:end -->',
+      ].join('\n'),
+    )
+  })
+
+  it('should fold every reel past the first under its width', () => {
+    const [open = '', folded = ''] = renderReelBlock(
+      [NARROW_REEL, REEL],
+      EVIDENCE,
+    ).split('<details>')
+
+    expect(open).toContain('width="390"')
+    expect(folded).toContain('<summary>Reel at 1280</summary>')
+    expect(folded).toContain('width="960"')
+  })
+})
+
+describe('placeReelBlock', () => {
+  const SUMMARY = ['## Summary', '', 'Add it.', '', 'Closes #4']
+  const CHANGES = ['## Key changes', '', '- Add `src/a.ts`.']
+
+  it('should make an Outcome after Summary when there is none', () => {
+    expect(placeReelBlock(body(...SUMMARY, '', ...CHANGES), BLOCK)).toBe(
+      body(...SUMMARY, '', '## Outcome', '', BLOCK, '', ...CHANGES),
+    )
+  })
+
+  it('should end a body that holds a Summary alone', () => {
+    expect(placeReelBlock(body(...SUMMARY), BLOCK)).toBe(
+      body(...SUMMARY, '', '## Outcome', '', BLOCK),
+    )
+  })
+
+  it('should go first in an Outcome of its own and keep the text below', () => {
+    const outcome = 'The record gains a field.'
+
+    expect(
+      placeReelBlock(
+        body(...SUMMARY, '', '## Outcome', '', outcome, '', ...CHANGES),
+        BLOCK,
+      ),
+    ).toBe(
+      body(
+        ...SUMMARY,
+        '',
+        '## Outcome',
+        '',
+        BLOCK,
+        '',
+        outcome,
+        '',
+        ...CHANGES,
+      ),
+    )
+  })
+
+  it('should pass over a heading a fenced example quotes', () => {
+    const fence = ['```markdown', '## Outcome', '```']
+    const placed = placeReelBlock(
+      body('## Summary', '', ...fence, '', ...CHANGES),
+      BLOCK,
+    )
+
+    expect(placed).toBe(
+      body(
+        '## Summary',
+        '',
+        ...fence,
+        '',
+        '## Outcome',
+        '',
+        BLOCK,
+        '',
+        ...CHANGES,
+      ),
+    )
+  })
+
+  it('should replace the block where it stands and touch nothing else', () => {
+    const text = (block: string): string =>
+      body(...SUMMARY, '', '## Outcome', '', block, '', 'Text.', '', ...CHANGES)
+
+    expect(placeReelBlock(text(BLOCK), NEWER)).toBe(text(NEWER))
+  })
+
+  it('should leave the text after a stray opening marker alone', () => {
+    const live = body(
+      ...SUMMARY,
+      '',
+      '## Outcome',
+      '',
+      '<!-- pr-reel:start -->',
+      '',
+      'Kept.',
+      '',
+      BLOCK,
+    )
+
+    expect(placeReelBlock(live, NEWER)).toBe(live.replace(BLOCK, NEWER))
+  })
+
+  it('should draw no density finding on the page', () => {
+    const placed = placeReelBlock(
+      body(...SUMMARY, '', ...CHANGES),
+      renderReelBlock([REEL, NARROW_REEL], EVIDENCE),
+    )
+
+    expect(bodyDensity(placed)).toEqual([])
+  })
+})
+
+describe('the reel block across a rewrite', () => {
+  const file = body('## Summary', '', '- new', '', '## Key changes', '', '- y')
+  const live = placeReelBlock(file.replace('- new', '- old'), BLOCK)
+
+  it('should carry a block the file left out', () => {
+    expect(carryMarkerLines(live, file)).toEqual({
+      kind: 'composed',
+      body: placeReelBlock(file, BLOCK),
+      carried: ['reel'],
+    })
+  })
+
+  it('should pass a file that copied the block unchanged', () => {
+    const copied = placeReelBlock(file, BLOCK)
+
+    expect(carryMarkerLines(live, copied)).toEqual({
+      kind: 'composed',
+      body: copied,
+      carried: [],
+    })
+  })
+
+  it.each([
+    ['holds an older copy', live, placeReelBlock(file, NEWER)],
+    ['writes one the live body lacks', file, placeReelBlock(file, BLOCK)],
+    [
+      'holds the block twice',
+      live,
+      `${placeReelBlock(file, BLOCK)}\n${BLOCK}\n`,
+    ],
+    [
+      'cuts the closing marker off',
+      live,
+      placeReelBlock(file, BLOCK).replace('<!-- pr-reel:end -->', ''),
+    ],
+  ])('should refuse a file that %s', (_, liveBody, next) => {
+    expect(carryMarkerLines(liveBody, next)).toEqual({
+      kind: 'refused',
+      reason: 'marker-edited',
+      markers: ['reel'],
+    })
+  })
+
+  it('should pass a file that quotes the markers in a fence', () => {
+    const quoted = `${file}\n\`\`\`markdown\n<!-- pr-reel:start -->\n\`\`\`\n`
+
+    expect(carryMarkerLines(file, quoted)).toMatchObject({ kind: 'composed' })
   })
 })

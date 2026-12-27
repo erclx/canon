@@ -18,7 +18,36 @@ Every section a body may carry, in order.
 
 Closes #<number>
 
+## Outcome
+
+<The command that produces the shape, in a console fence, each line opening on $>
+
+<Its record, in a json fence laid out as jq . prints it, with placeholders for the values>
+
+<The result it writes, in a fence of its own kind such as markdown or yaml>
+
+## Technical context
+
+**<Decision in a few words>.** <Why this approach, what the code can't show, and any shortcoming>
+
+**<Next decision>.** <Why>
+
+## Testing
+
+- [x] <Command run> <observed result>
+- [x] <Test file run> <observed result>
+- [ ] <Human-only check> (<which human, why>)
+
+Not run: <command>, declined by the operator.
+
+## For the reviewer
+
+- <What the reviewing session should confirm>
+
 ## Key changes
+
+<details>
+<summary>Files by area, <N> groups</summary>
 
 **<Area a reviewer opens together>**
 
@@ -29,30 +58,14 @@ Closes #<number>
 
 - <Verb> <specific component/file/function>
 
-## Technical context
-
-**<Decision in a few words>.** <Why this approach, what the code can't show, and any shortcoming>
-
-**<Next decision>.** <Why>
-
-## Outcome
-
-<The command that produces the shape, in a console fence, each line opening on $>
-
-<Its record, in a json fence laid out as jq . prints it, with placeholders for the values>
-
-<The result it writes, in a fence of its own kind such as markdown or yaml>
-
-## Testing
-
-- [x] <Command run> <observed result>
-- [x] <Test file run> <observed result>
-- [ ] <Human-only check> (<which human, why>)
-
-## For the reviewer
-
-- <What the reviewing session should confirm>
+</details>
 ```
+
+Three notes on what the template leaves open.
+
+- Five bullets or fewer take no fold and no labels, since a fold around them hides more than it saves
+- Put each `<details>` and `<summary>` tag on a line of its own, since `canon pr merge` drops only such a line from the commit, and keep the blank lines around the list so GitHub renders it
+- Leave the reel block out, since `canon pr body --reel` writes it first under Outcome once the pull request exists
 
 ## Correct
 
@@ -62,17 +75,6 @@ Each line's comment names the rule it follows.
 ## Summary
 
 Update auth middleware to enforce jwt expiration checks. # imperative + direct object + result
-
-## Key changes
-
-**Validation** # bold label on its own line, no period
-
-- Add `verifyExpiration()` to `src/auth/validators.ts`. # specific function + file path
-- Add the clock skew window to `src/auth/config.ts`. # one change per bullet
-
-**Session handling** # one label per area a reviewer opens together
-
-- Refactor `AuthService.authenticate()` to handle 401 codes. # named component + clear change
 
 ## Technical context
 
@@ -86,9 +88,30 @@ Update auth middleware to enforce jwt expiration checks. # imperative + direct o
 - [x] Expired token rejected with a 401 against a local server. # edge case + what happened
 - [ ] Staging smoke test (release owner, needs staging credentials). # unchecked + which human + why
 
+Not run: `npm run eval:auth`, declined by the operator. # a declined paid run, so no box
+
 ## For the reviewer
 
 - Confirm the 401 and 403 split reads correctly for the public API. # a request, not a test result
+
+## Key changes # last, so the reason and the result come first
+
+<details>
+<summary>Files by area, 2 groups</summary> # past 5 bullets, so grouped and folded
+
+**Validation** # bold label on its own line, no period
+
+- Add `verifyExpiration()` to `src/auth/validators.ts`. # specific function + file path
+- Add the clock skew window to `src/auth/config.ts`. # one change per bullet
+- Reject a token with no expiry in `src/auth/validators.ts`. # a second change to one file, its own bullet
+
+**Session handling** # one label per area a reviewer opens together
+
+- Refactor `AuthService.authenticate()` to handle 401 codes. # named component + clear change
+- Clear the session cookie in `src/auth/session.ts` on a 401. # names the trigger
+- Cover both paths in `src/auth/session.test.ts`. # the test beside its change
+
+</details>
 ```
 
 ## Performance
@@ -100,14 +123,6 @@ A `perf` body carries the headline number, a table under Outcome, and what it tr
 
 Cache the directory walk to cut a repeat scan. A 200-file scan drops from 41 ms to 12 ms.
 
-## Key changes
-
-- Add a walk cache to `src/scan/walk.ts`.
-
-## Technical context
-
-**Stale entries.** The cache holds a walk until the process exits, so a file added mid-run is missed.
-
 ## Outcome
 
 | What was measured        | Result | Baseline | Conditions         |
@@ -115,6 +130,14 @@ Cache the directory walk to cut a repeat scan. A 200-file scan drops from 41 ms 
 | Scan of 200 files, run 1 | 12 ms  | 43 ms    | warm cache, 3 runs |
 | Scan of 200 files, run 2 | 12 ms  | 40 ms    | warm cache, 3 runs |
 | Scan of 200 files, run 3 | 11 ms  | 40 ms    | warm cache, 3 runs |
+
+## Technical context
+
+**Stale entries.** The cache holds a walk until the process exits, so a file added mid-run is missed.
+
+## Key changes
+
+- Add a walk cache to `src/scan/walk.ts`.
 ```
 
 ## Incorrect
@@ -126,7 +149,7 @@ Each line's comment names the rule it breaks.
 
 This PR updates the authentication system to be more robust. # "This PR" opener + buzzword
 
-## Key changes
+## Key changes # ahead of the reason, where it belongs last
 
 ### Middleware # H3 inside a body
 
@@ -143,5 +166,6 @@ The skew window trades precision for no shared store. # mixed with a paragraph i
 
 - Tested manually # no specific command or case
 - [ ] `npm run test:auth` # unchecked box for a check the agent can run
+- [ ] `npm run eval:auth` (the operator declined the spend) # an open box for a run nobody owes
 - [ ] The reviewing session confirms the error split reads correctly # a reviewer request, belongs under `## For the reviewer`
 ```

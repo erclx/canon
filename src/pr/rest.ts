@@ -44,6 +44,11 @@ export interface RestComment {
   readonly body?: string | null
 }
 
+/** One row of `repos/{owner}/{repo}/pulls/<n>/commits`, which GitHub cuts at 250. */
+export interface RestCommit {
+  readonly commit?: { readonly message?: string } | null
+}
+
 /** The head branch, reported head, and base of the pull request a caller named. */
 export interface PullIdentity {
   readonly number: number | undefined

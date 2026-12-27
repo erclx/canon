@@ -34,7 +34,8 @@ The worker never edits a cited board frame, since the reviews compare the build 
 Before the pull request opens, the worker runs two checks.
 
 - `canon:ui-checklist` writes the boxes a reviewer reads beside the captures. Each box is one observable behavior, and a box that needs eyes carries a `(taste)` mark.
-- `canon:pr-evidence` posts the captures and the checklist on the pull request as one comment, which the reviews read.
+- `canon:pr-evidence` posts the captures and the checklist on the pull request as one comment, which the reviews read. A changed screen shows before and after side by side.
+- The links to the running branch take a comment of their own, deleted when the pull request closes.
 
 `canon drive <url> <run>` covers states a first render cannot reach. A run file walks a page through named interactions and measures each state, with probes such as these:
 
@@ -48,7 +49,7 @@ An answer of 400 or above is refused unless the run sets `expectStatus`.
 
 ## The evidence reel
 
-A reel is a short animated clip of the change working, posted on the pull request beside the stills. A still shows a state and a reel shows the path to it, so a reviewer sees what a press did rather than inferring it from two frames.
+A reel is a short animated clip of the change working, played under the summary in the pull request description. A still shows a state and a reel shows the path to it, so a reviewer sees what a press did rather than inferring it from two frames.
 
 ### When a reel is owed
 

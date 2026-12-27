@@ -3,6 +3,7 @@ import {
   type ChecklistBox,
   CHECKLIST_END,
   CHECKLIST_START,
+  foldChecks,
   parseBoxLine,
   readChecklistBoxes,
   SHORT_SHA_LENGTH,
@@ -14,6 +15,7 @@ export const UI_PASS_MARKER = '<!-- pr-ui-pass -->'
 const TESTING_HEADING = /^## Testing\s*$/
 const SECTION_HEADING = /^## /
 const REVIEWER_HEADING = /^## For the reviewer\s*$/
+const KEY_CHANGES_HEADING = /^## Key changes\s*$/
 const UI_PASS_HEAD = /at `([0-9a-f]+)`/
 
 /** What the UI pass line reports, either a pass or a reset to a head nobody has driven. */
@@ -90,9 +92,21 @@ export function readUiPassHead(body: string): string | undefined {
 }
 
 /**
+ * The line a new Testing section goes ahead of, being the reviewer requests or
+ * a Key changes that ends the body, or -1. A Key changes above other sections
+ * is the order bodies took before it moved last, where Testing went at the end.
+ */
+function sectionAfterTesting(lines: readonly string[]): number {
+  const reviewer = lines.findIndex((row) => REVIEWER_HEADING.test(row))
+  if (reviewer !== -1) return reviewer
+  const last = lines.findLastIndex((row) => SECTION_HEADING.test(row))
+  return KEY_CHANGES_HEADING.test(lines[last] ?? '') ? last : -1
+}
+
+/**
  * Puts the UI pass line in a pull request body and touches nothing else.
  * The marked line is replaced where it stands, else appended to the end of
- * `## Testing`, which is created ahead of `## For the reviewer` when absent.
+ * `## Testing`, which is created where `sectionAfterTesting` says when absent.
  */
 export function writeUiPassLine(body: string, summary: UiPassSummary): string {
   return placeUiPassLine(body, uiPassLine(summary))
@@ -114,11 +128,11 @@ export function placeUiPassLine(body: string, line: string): string {
 
   const heading = lines.findIndex((row) => TESTING_HEADING.test(row))
   if (heading === -1) {
-    const reviewer = lines.findIndex((row) => REVIEWER_HEADING.test(row))
-    if (reviewer === -1) {
+    const following = sectionAfterTesting(lines)
+    if (following === -1) {
       return `${body.trimEnd()}\n\n## Testing\n\n${line}\n`
     }
-    lines.splice(reviewer, 0, '## Testing', '', line, '')
+    lines.splice(following, 0, '## Testing', '', line, '')
     return lines.join('\n')
   }
 
@@ -176,9 +190,9 @@ export type TickResult =
   | { readonly kind: 'refused'; readonly reason: TickRefusal }
 
 /**
- * Ticks and stamps the named boxes of a marked body's checklist. A refusal
- * writes nothing, so one taste box leaves every box as it was, and a restamp
- * makes a repeat at one head a no-op.
+ * Ticks and stamps the named boxes of a marked body's checklist, folding it once
+ * none is open. A refusal writes nothing, so one taste box leaves every box as it
+ * was, and a restamp makes a repeat at one head a no-op.
  */
 export function tickBoxes(
   body: string,
@@ -213,6 +227,9 @@ export function tickBoxes(
   }
   return {
     kind: 'ticked',
-    body: `${body.slice(0, from)}${lines.join('\n')}${body.slice(end)}`,
+    body: foldChecks(
+      `${body.slice(0, from)}${lines.join('\n')}${body.slice(end)}`,
+      head,
+    ),
   }
 }

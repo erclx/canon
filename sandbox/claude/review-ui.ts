@@ -84,7 +84,8 @@ function seedTrunk(ctx: StageContext, site: string = DRIVE_SITE): void {
 
 /**
  * Opens a pull request on `branch` carrying new captures, then posts the
- * evidence comment with the checklist and any extra flags. Returns the number.
+ * evidence comment with the checklist and any extra flags, and the Preview
+ * comment when a flag gives a link. Returns the number.
  */
 function seedPr(
   ctx: StageContext,
@@ -152,9 +153,9 @@ function seedPr(
   } catch {
     throw new ScenarioStop(1, 'exited')
   }
-  const { reason, body } = (
+  const { reason, body, previewBody } = (
     typeof record === 'object' && record !== null ? record : {}
-  ) as { reason?: unknown; body?: unknown }
+  ) as { reason?: unknown; body?: unknown; previewBody?: unknown }
   if (reason !== 'ok') {
     ctx.print(`canon pr evidence: ${String(reason)}\n`, 'stderr')
     throw new ScenarioStop(1, 'exited')
@@ -163,6 +164,14 @@ function seedPr(
   ctx.write(bodyFile, body)
   if (evidence.status !== 0) throw new ScenarioStop(evidence.status, 'exited')
 
+  // The links sit in a comment of their own, posted ahead of the evidence.
+  if (typeof previewBody === 'string') {
+    const previewFile = `.canon/tmp/pr/evidence/preview-${prNumber}.md`
+    ctx.write(previewFile, previewBody)
+    ctx.run('gh', ['pr', 'comment', prNumber, '--body-file', previewFile], {
+      stdout: 'ignore',
+    })
+  }
   ctx.run('gh', ['pr', 'comment', prNumber, '--body-file', bodyFile], {
     stdout: 'ignore',
   })
@@ -251,7 +260,7 @@ export default scenario({
         'Scenario ready: a three-box checklist against a served page',
       )
       ctx.log.info(
-        `Context: open draft PR #${prNumber}, evidence comment carries a checklist and **Local preview:** ${url}`,
+        `Context: open draft PR #${prNumber}, evidence comment carries a checklist and the Preview comment links ${url}`,
       )
       ctx.log.info(
         '         box 2 fails at 320 (the table forces 436px), box 3 is marked (taste) on a site that paints a dark theme',
@@ -301,7 +310,7 @@ export default scenario({
         'Scenario ready: a wheel box and a tap box against a snap gallery',
       )
       ctx.log.info(
-        `Context: open draft PR #${prNumber}, evidence comment carries a checklist and **Local preview:** ${url}`,
+        `Context: open draft PR #${prNumber}, evidence comment carries a checklist and the Preview comment links ${url}`,
       )
       ctx.log.info(
         '         /gallery/ snaps by proximity, so scrollIntoView and a fast burst move it while spaced notches stay at 0',

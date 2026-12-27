@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa, type ResultPromise } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { renderPreviewBody } from '@/pr/preview-comment'
 import {
   CLI,
   RUN_TIMEOUT_MS,
@@ -462,6 +463,64 @@ describe('canon pr local', () => {
     expect(outcome).toEqual({
       record: expect.objectContaining({ reason: 'no-comment' }),
       exit: 0,
+    })
+  })
+
+  describe('with a Preview comment', () => {
+    const PREVIEW = renderPreviewBody(
+      { preview: 'https://feat-x.site.pages.dev' },
+      'o/r',
+    )
+
+    function writeThread(...bodies: (string | undefined)[]): void {
+      writeFileSync(
+        commentsFile,
+        JSON.stringify({
+          comments: bodies.map((body, index) => ({
+            url: `https://github.com/o/r/pull/7#issuecomment-${50 + index}`,
+            body,
+          })),
+        }),
+      )
+    }
+
+    it('should delete it on --remove and leave an Evidence comment with no line alone', async () => {
+      writeThread('## Evidence\n\n<!-- pr-evidence: head=abc -->', PREVIEW)
+
+      const outcome = await runLocal(['7', '--remove'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'removed' }),
+        exit: 0,
+      })
+      expect(readFileSync(join(tempDir, 'deletes.log'), 'utf8')).toBe('51\n')
+      expect(existsSync(apiLog)).toBe(false)
+    })
+
+    it('should clear an older Evidence line beside it', async () => {
+      writeThread(
+        '## Evidence\n\n**Local preview:** http://localhost:5173\n\n<!-- pr-evidence: head=abc -->',
+        PREVIEW,
+      )
+
+      await runLocal(['7', '--remove'])
+
+      expect(readFileSync(join(tempDir, 'deletes.log'), 'utf8')).toBe('51\n')
+      expect(readFileSync(apiLog, 'utf8')).toBe(
+        'body=## Evidence\n\n<!-- pr-evidence: head=abc -->',
+      )
+    })
+
+    it('should refuse gh-failed when the delete is refused', async () => {
+      writeThread(PREVIEW)
+      writeFileSync(join(tempDir, 'delete-fail'), '')
+
+      const outcome = await runLocal(['7', '--remove'])
+
+      expect(outcome).toEqual({
+        record: expect.objectContaining({ reason: 'gh-failed' }),
+        exit: 1,
+      })
     })
   })
 

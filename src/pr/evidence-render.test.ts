@@ -5,8 +5,6 @@ import {
   type EvidenceReel,
   type EvidenceState,
   findEvidenceChecklist,
-  findEvidenceLocal,
-  findEvidencePreview,
   findEvidenceReels,
   findEvidenceSkips,
   hasMarkedEvidenceComment,
@@ -16,7 +14,7 @@ import {
 } from '@/pr/evidence'
 
 describe('renderEvidenceBody', () => {
-  it('should render one collapsed section per state, an added case as new, and the trailing marker', () => {
+  it('should render a changed case beside an added one, and end on the marker', () => {
     const body = renderEvidenceBody(
       [
         {
@@ -36,17 +34,17 @@ describe('renderEvidenceBody', () => {
       'bbbb111',
     )
 
-    expect(body).toContain('<summary>dark (2)</summary>')
     expect(body).toContain(
-      '<img src="https://github.com/erclx/annex/blob/aaaa000/web/evidence/dark/hero.png?raw=true" width="1000" alt="hero base">',
+      [
+        '**dark / hero**',
+        '',
+        '| Before | After |',
+        '| --- | --- |',
+        '| <img src="https://github.com/erclx/annex/blob/aaaa000/web/evidence/dark/hero.png?raw=true" width="400" alt="hero base"> | <img src="https://github.com/erclx/annex/blob/bbbb111/web/evidence/dark/hero.png?raw=true" width="400" alt="hero head"> |',
+      ].join('\n'),
     )
-    expect(body).toContain(
-      '<img src="https://github.com/erclx/annex/blob/bbbb111/web/evidence/dark/hero.png?raw=true" width="1000" alt="hero head">',
-    )
-    expect(body).toContain('**new-case** *(new)*')
-    expect(body.trim().endsWith('<!-- pr-evidence: head=bbbb111 -->')).toBe(
-      true,
-    )
+    expect(body).toContain('**dark / new-case** new screen')
+    expect(body.endsWith('<!-- pr-evidence: head=bbbb111 -->')).toBe(true)
   })
 
   describe('image width', () => {
@@ -89,13 +87,13 @@ describe('renderEvidenceBody', () => {
           path: 'evidence/dark/a.png',
           stem: 'a',
           added: false,
-          width: 400,
+          width: 300,
           baseWidth: 38,
         },
       ])
 
       expect(body).toContain('width="38" alt="a base"')
-      expect(body).toContain('width="400" alt="a head"')
+      expect(body).toContain('width="300" alt="a head"')
     })
 
     it('should still count a case whose image carries a narrow width', () => {
@@ -105,108 +103,6 @@ describe('renderEvidenceBody', () => {
 
       expect(countEvidenceCases(body)).toBe(1)
     })
-  })
-
-  describe('head first', () => {
-    const HEAD =
-      '<img src="https://github.com/o/r/blob/bbbb111/evidence/dark/a.png?raw=true" width="1000" alt="a head">'
-    const BASE =
-      '<img src="https://github.com/o/r/blob/aaaa000/evidence/dark/a.png?raw=true" width="1000" alt="a base">'
-
-    it('should show a modified case as its label, its head on its own line, and its base folded under it', () => {
-      const body = renderEvidenceBody(
-        [
-          {
-            state: 'dark',
-            items: [{ path: 'evidence/dark/a.png', stem: 'a', added: false }],
-          },
-        ],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-      )
-
-      expect(body).toContain(
-        [
-          '**a**',
-          '',
-          HEAD,
-          '',
-          '<details>',
-          '<summary>Base</summary>',
-          '',
-          BASE,
-          '',
-          '</details>',
-        ].join('\n'),
-      )
-      expect(body).not.toContain('| ')
-    })
-
-    it('should show an added case as its head alone with no fold beneath it', () => {
-      const body = renderEvidenceBody(
-        [
-          {
-            state: 'dark',
-            items: [{ path: 'evidence/dark/a.png', stem: 'a', added: true }],
-          },
-        ],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-      )
-
-      expect(body).toContain(`**a**\n\n${HEAD}\n\n</details>`)
-      expect(body).not.toContain('<summary>Base</summary>')
-      expect(body).not.toContain('alt="a base"')
-    })
-  })
-
-  it('should drop the new mark for a state whose cases are all added', () => {
-    const body = renderEvidenceBody(
-      [
-        {
-          state: 'dark',
-          items: [
-            { path: 'evidence/dark/a.png', stem: 'a', added: true },
-            { path: 'evidence/dark/b.png', stem: 'b', added: true },
-          ],
-        },
-      ],
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-    )
-
-    expect(body).toContain('**a**\n')
-    expect(body).toContain('**b**\n')
-    expect(body).not.toContain('*(new)*')
-  })
-
-  it('should decide the new mark per state, keeping it only on the added cases of a mixed one', () => {
-    const body = renderEvidenceBody(
-      [
-        {
-          state: 'dark',
-          items: [
-            { path: 'evidence/dark/a.png', stem: 'a', added: true },
-            { path: 'evidence/dark/b.png', stem: 'b', added: false },
-          ],
-        },
-        {
-          state: 'light',
-          items: [{ path: 'evidence/light/a.png', stem: 'a', added: true }],
-        },
-      ],
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-    )
-
-    expect(body.match(/^\*\*a\*\* \*\(new\)\*$/gm)).toHaveLength(1)
-    expect(body.match(/^\*\*b\*\*$/gm)).toHaveLength(1)
-    expect(body.match(/^\*\*a\*\*$/gm)).toHaveLength(1)
-    expect(body.match(/<summary>Base<\/summary>/g)).toHaveLength(1)
   })
 
   it('should escape a stem carrying a pipe or an angle bracket in the label and the alt text', () => {
@@ -222,12 +118,12 @@ describe('renderEvidenceBody', () => {
       'bbbb111',
     )
 
-    expect(body).toContain('**a&#124;&lt;b&gt;&quot;**\n')
+    expect(body).toContain('**dark / a&#124;&lt;b&gt;&quot;** new screen\n')
     expect(body).toContain('alt="a&#124;&lt;b&gt;&quot; head">')
     expect(countEvidenceCases(body)).toBe(1)
   })
 
-  it('should open the body with the heading and the preview address under it', () => {
+  it('should open the body with the heading and the commits under it', () => {
     const body = renderEvidenceBody(
       [
         {
@@ -240,123 +136,27 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      'https://feat-thing.annex.pages.dev',
     )
 
-    expect(body.split('\n').slice(0, 5)).toEqual([
+    expect(body.split('\n').slice(0, 3)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://feat-thing.annex.pages.dev',
       '',
       '**Base:** [`aaaa000`](https://github.com/erclx/annex/commit/aaaa000) · **Head:** [`bbbb111`](https://github.com/erclx/annex/commit/bbbb111)',
     ])
-    expect(body).toContain('<summary>dark (1)</summary>')
   })
 
-  it('should render the heading, the preview, and the marker alone when no evidence changed', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      'https://feat-thing.annex.pages.dev',
-    )
+  it('should say there is nothing to show rather than post a bare heading', () => {
+    const body = renderEvidenceBody([], 'erclx/annex', 'aaaa000', 'bbbb111')
 
     expect(body).toBe(
       [
         '## Evidence',
         '',
-        '**Preview:** https://feat-thing.annex.pages.dev',
+        'No picture, reel, or check on this head.',
         '',
         '<!-- pr-evidence: head=bbbb111 -->',
       ].join('\n'),
     )
-  })
-
-  it('should join the hosted and local addresses on one line when both are given', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      'https://feat-thing.annex.pages.dev',
-      undefined,
-      'http://localhost:5173',
-    )
-
-    expect(body).toBe(
-      [
-        '## Evidence',
-        '',
-        '**Preview:** https://feat-thing.annex.pages.dev · **Local preview:** http://localhost:5173',
-        '',
-        '<!-- pr-evidence: head=bbbb111 -->',
-      ].join('\n'),
-    )
-  })
-
-  describe('the built head', () => {
-    function renderWithBuilt(preview: string | undefined): string {
-      return renderEvidenceBody(
-        [],
-        'erclx/annex',
-        'aaaa000',
-        'bbbb111',
-        preview,
-        undefined,
-        'http://localhost:5173',
-        undefined,
-        {},
-        [],
-        undefined,
-        'cccc2223333444455556666777788889999aaaa',
-      )
-    }
-
-    it('should name the short head the hosted preview was built from beside its address', () => {
-      const body = renderWithBuilt('https://feat-thing.annex.pages.dev')
-
-      expect(body.split('\n')[2]).toBe(
-        '**Preview:** https://feat-thing.annex.pages.dev · **Preview built at:** `cccc222` · **Local preview:** http://localhost:5173',
-      )
-    })
-
-    it('should name no built head when no hosted preview is carried', () => {
-      const body = renderWithBuilt(undefined)
-
-      expect(body).not.toContain('Preview built at')
-    })
-
-    it('should read back the hosted and local addresses rather than the built head', () => {
-      const comments = [
-        { body: renderWithBuilt('https://feat-thing.annex.pages.dev') },
-      ]
-
-      expect(findEvidencePreview(comments)).toBe(
-        'https://feat-thing.annex.pages.dev',
-      )
-      expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
-    })
-  })
-
-  it('should carry the local address alone on the line when no hosted preview is given', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      undefined,
-      '- [ ] the hero settles',
-      'http://localhost:5173',
-    )
-
-    expect(body.split('\n').slice(0, 5)).toEqual([
-      '## Evidence',
-      '',
-      '**Local preview:** http://localhost:5173',
-      '',
-      '## What to look at',
-    ])
   })
 
   it('should render the checklist below the comparison and above the marker', () => {
@@ -372,7 +172,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the hero settles without a jump',
     )
 
@@ -392,7 +191,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the hero settles without a jump',
     )
 
@@ -411,6 +209,67 @@ describe('renderEvidenceBody', () => {
     )
   })
 
+  it('should fold the checks when none is open and read them back unchanged', () => {
+    const checklist =
+      '- [x] the hero settles · passed at `bbbb111`\n- [x] it feels calm (taste)'
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      checklist,
+    )
+
+    expect(body).toContain('<summary>Checks (2)</summary>')
+    expect(findEvidenceChecklist([{ body }])).toBe(checklist)
+  })
+
+  it('should leave the checks open while a taste box waits, with every other box passed', () => {
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      '- [x] the hero settles · passed at `bbbb111`\n- [ ] it feels calm (taste)',
+    )
+
+    expect(body).not.toContain('<details>')
+  })
+
+  it('should fold bare ticks in an app with no address, where a person runs each box', () => {
+    const args = [
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      '- [x] the hero settles',
+    ] as const
+    const desktop = renderEvidenceBody(
+      ...args,
+      [],
+      {},
+      [],
+      undefined,
+      undefined,
+      'a desktop app',
+    )
+
+    expect(desktop).toContain('<summary>Checks (1)</summary>')
+    expect(renderEvidenceBody(...args)).not.toContain('<details>')
+  })
+
+  it('should not fold a checklist that holds no box', () => {
+    const body = renderEvidenceBody(
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      'Nothing to drive.',
+    )
+
+    expect(body).not.toContain('<details>')
+  })
+
   it('should round trip a rendered checklist back through the reader unchanged', () => {
     const checklist =
       '- [x] the hero settles without a jump · passed at `bbbb111`\n- [ ] the nav wraps at 360px'
@@ -419,7 +278,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       checklist,
     )
 
@@ -430,59 +288,73 @@ describe('renderEvidenceBody', () => {
     ).toBe(checklist)
   })
 
-  describe('open by default', () => {
-    function stateOf(
-      name: string,
-      count: number,
-      added: boolean,
-    ): EvidenceState {
-      return {
-        state: name,
-        items: Array.from({ length: count }, (_, index) => ({
-          path: `evidence/${name}/case-${index}.png`,
-          stem: `case-${index}`,
-          added,
-        })),
-      }
+  describe('the open screen and the fold', () => {
+    const FOLD = /<details>\n<summary>More pictures \((\d+)\)<\/summary>/
+
+    function shot(stem: string, added = false): EvidenceItem {
+      return { path: `evidence/${stem}.png`, stem, added }
     }
 
-    it('should open every state when the comment carries exactly six head images, leaving folded bases uncounted', () => {
-      const body = renderEvidenceBody(
-        [stateOf('dark', 4, false), stateOf('light', 2, false)],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-      )
+    function render(...items: EvidenceItem[]): string {
+      return renderEvidenceBody([{ state: '', items }], 'o/r', 'aaaa', 'bbbb')
+    }
 
-      expect(body.match(/^<details open>$/gm)).toHaveLength(2)
-      expect(
-        body.match(/^<details>\n<summary>Base<\/summary>$/gm),
-      ).toHaveLength(6)
+    it('should open the first screen in both themes, light first, and fold the rest', () => {
+      const body = render(
+        shot('menu-dark-1280'),
+        shot('menu-light-1280'),
+        shot('nav-light-1280', true),
+      )
+      const [open = '', folded = ''] = body.split('<details>')
+
+      expect(open.match(/^\*\*.*?\*\*(?: new screen)?$/gm)).toEqual([
+        '**menu, 1280 light**',
+        '**menu, 1280 dark**',
+      ])
+      expect(FOLD.exec(body)?.[1]).toBe('1')
+      expect(folded).toContain('**nav, 1280 light** new screen')
     })
 
-    it('should close every state at seven head images', () => {
-      const body = renderEvidenceBody(
-        [stateOf('dark', 4, false), stateOf('light', 3, true)],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-      )
+    it('should fold another width of the first view', () => {
+      const body = render(shot('menu-light-390'), shot('menu-light-1280'))
+      const [open = '', folded = ''] = body.split('<details>')
 
-      expect(
-        body.match(/^<details>\n<summary>(dark|light) \(\d\)<\/summary>$/gm),
-      ).toHaveLength(2)
-      expect(body).not.toContain('<details open>')
+      expect(open).toContain('**menu, 390 light**')
+      expect(folded).toContain('**menu, 1280 light**')
     })
 
-    it('should open a comment of added rows whose image count is at the limit', () => {
+    it('should write no fold for one screen with a theme missing', () => {
+      const body = render(shot('menu-dark-1280'))
+
+      expect(body).toContain('**menu, 1280 dark**')
+      expect(body).not.toContain('light')
+      expect(body).not.toContain('<details')
+    })
+
+    it('should pair the theme that changed and show the new one alone', () => {
+      const body = render(shot('menu-light-390'), shot('menu-dark-390', true))
+
+      expect(body.match(/^\| Before \| After \|$/gm)).toHaveLength(1)
+      expect(body).toContain('alt="menu-light-390 base"')
+      expect(body).toMatch(
+        /\*\*menu, 390 dark\*\* new screen\n\n<img [^>]*alt="menu-dark-390 head">/,
+      )
+      expect(body).not.toContain('alt="menu-dark-390 base"')
+    })
+
+    it('should count every picture past the first screen, whatever its state', () => {
       const body = renderEvidenceBody(
-        [stateOf('dark', 6, true)],
+        [
+          { state: 'a', items: [shot('one'), shot('two')] },
+          { state: 'b', items: [shot('three', true)] },
+        ],
         'o/r',
-        'aaaa000',
-        'bbbb111',
+        'aaaa',
+        'bbbb',
       )
 
-      expect(body).toContain('<details open>')
+      expect(FOLD.exec(body)?.[1]).toBe('2')
+      expect(countEvidenceCases(body)).toBe(3)
     })
   })
 
@@ -495,7 +367,7 @@ describe('renderEvidenceBody', () => {
       return { path, stem, added: false, withinTolerance: false }
     }
 
-    it('should fold matched cases into one closed block after every state and before the checklist', () => {
+    it('should fold matched cases into one closed block after the screens and before the checklist', () => {
       const body = renderEvidenceBody(
         [
           {
@@ -513,18 +385,15 @@ describe('renderEvidenceBody', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        undefined,
         '- [ ] look',
       )
 
-      const lightBlock = body.indexOf('<summary>light')
       const foldBlock = body.indexOf(
         '<details>\n<summary>Within tolerance (2)</summary>',
       )
       const checklist = body.indexOf('## What to look at')
-      expect(body).toContain('<summary>dark (1)</summary>')
-      expect(lightBlock).toBe(-1)
-      expect(foldBlock).toBeGreaterThan(body.indexOf('<summary>dark (1)'))
+      expect(body).not.toContain('More pictures')
+      expect(foldBlock).toBeGreaterThan(body.indexOf('**dark / b**'))
       expect(checklist).toBeGreaterThan(foldBlock)
     })
 
@@ -545,12 +414,12 @@ describe('renderEvidenceBody', () => {
         'bbbb111',
       )
 
-      expect(body).toContain('**dark / home · 1280 · light**')
+      expect(body).toContain('**dark / home, 1280 light**')
       expect(body).toContain('**dark / stray**')
       expect(body).toContain('**root**')
     })
 
-    it('should keep the head and folded base of a matched case', () => {
+    it('should keep both images of a matched case', () => {
       const body = renderEvidenceBody(
         [{ state: 'dark', items: [folded('evidence/dark/a.png', 'a')] }],
         'o/r',
@@ -562,7 +431,7 @@ describe('renderEvidenceBody', () => {
       expect(body).toContain('alt="a base"')
     })
 
-    it('should leave a compared case that moved in its state block', () => {
+    it('should leave a compared case that moved out of the tolerance fold', () => {
       const body = renderEvidenceBody(
         [{ state: 'dark', items: [moved('evidence/dark/a.png', 'a')] }],
         'o/r',
@@ -570,35 +439,8 @@ describe('renderEvidenceBody', () => {
         'bbbb111',
       )
 
-      expect(body).toContain('<summary>dark (1)</summary>')
+      expect(body).toContain('**dark / a**')
       expect(body).not.toContain('Within tolerance')
-    })
-
-    it('should open six moved cases beside forty folded ones', () => {
-      const body = renderEvidenceBody(
-        [
-          {
-            state: 'dark',
-            items: Array.from({ length: 6 }, (_, index) =>
-              moved(`evidence/dark/m-${index}.png`, `m-${index}`),
-            ),
-          },
-          {
-            state: 'light',
-            items: Array.from({ length: 40 }, (_, index) =>
-              folded(`evidence/light/f-${index}.png`, `f-${index}`),
-            ),
-          },
-        ],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-      )
-
-      expect(body).toContain('<details open>\n<summary>dark (6)</summary>')
-      expect(body).toContain(
-        '<details>\n<summary>Within tolerance (40)</summary>',
-      )
     })
 
     it('should render the folded block alone when every case folds', () => {
@@ -611,7 +453,7 @@ describe('renderEvidenceBody', () => {
 
       expect(body).toContain('**Base:**')
       expect(body).toContain('<summary>Within tolerance (1)</summary>')
-      expect(body).not.toContain('<summary>dark')
+      expect(body).not.toContain('More pictures')
     })
   })
 
@@ -663,7 +505,7 @@ describe('renderEvidenceBody', () => {
       expect(body).toContain('**Moved unchanged:** 2 images')
     })
 
-    it('should render a rename with edits as head over a base read from the old path, with no new mark', () => {
+    it('should render a rename with edits as a pair whose before reads from the old path, with no new mark', () => {
       const body = renderEvidenceBody(
         [{ state: 'dark', items: [renamed('changed')] }],
         'o/r',
@@ -673,7 +515,7 @@ describe('renderEvidenceBody', () => {
 
       expect(body).toContain('/blob/bbbb111/evidence/dark/a.png?raw=true')
       expect(body).toContain('/blob/aaaa000/evidence/a-dark.png?raw=true')
-      expect(body).not.toContain('*(new)*')
+      expect(body).not.toContain('new screen')
       expect(body).not.toContain('Moved unchanged')
     })
 
@@ -706,201 +548,73 @@ describe('renderEvidenceBody', () => {
         'bbbb111',
       )
 
-      expect(body).toContain('**a** *(new)*')
+      expect(body).toContain('**dark / a** new screen')
       expect(body).not.toContain('alt="a base"')
     })
   })
 
-  describe('view grouping', () => {
-    const THEMES = ['dark', 'light'] as const
-    const WIDTHS = [320, 768, 1024, 1440]
+  describe('screens read off the file name', () => {
+    function shot(stem: string, extension = 'png'): EvidenceItem {
+      return { path: `evidence/${stem}.${extension}`, stem, added: true }
+    }
 
-    function viewItems(view: string, added: boolean): EvidenceItem[] {
-      return THEMES.flatMap((theme) =>
-        WIDTHS.map((width) => ({
-          path: `evidence/${view}-${theme}-${width}.png`,
-          stem: `${view}-${theme}-${width}`,
-          added,
-        })),
+    function labels(items: EvidenceItem[], state = ''): string[] {
+      const body = renderEvidenceBody(
+        [{ state, items }],
+        'o/r',
+        'aaaa000',
+        'bbbb111',
       )
-    }
-
-    function render(items: EvidenceItem[], state = ''): string {
-      return renderEvidenceBody([{ state, items }], 'o/r', 'aaaa000', 'bbbb111')
-    }
-
-    function labels(body: string): string[] {
-      return [...body.matchAll(/^\*\*(\d+ · (?:dark|light))\*\*/gm)].map(
+      return [...body.matchAll(/^\*\*(.+)\*\* new screen$/gm)].map(
         (match) => match[1] ?? '',
       )
     }
 
-    it('should render eight view cases as one block labeled by width and theme', () => {
-      const body = render(viewItems('grid', true))
-
-      expect(body.match(/<details/g)).toHaveLength(1)
-      expect(body).toContain('<summary>grid (8)</summary>')
-      expect(labels(body)).toHaveLength(8)
-      expect(countEvidenceCases(body)).toBe(8)
-    })
-
-    it('should order the cases by width numerically and then dark before light', () => {
-      const body = render(viewItems('grid', true))
-
-      expect(labels(body)).toEqual([
-        '320 · dark',
-        '320 · light',
-        '768 · dark',
-        '768 · light',
-        '1024 · dark',
-        '1024 · light',
-        '1440 · dark',
-        '1440 · light',
+    it('should order screens by view, then width as a number, then light before dark', () => {
+      expect(
+        labels([
+          shot('grid-dark-1024'),
+          shot('grid-dark-320'),
+          shot('grid-light-320'),
+          shot('card-dark-1440'),
+        ]),
+      ).toEqual([
+        'card, 1440 dark',
+        'grid, 320 light',
+        'grid, 320 dark',
+        'grid, 1024 dark',
       ])
-      expect(body).toMatch(
-        /\*\*320 · dark\*\*\n\n<img [^>]*alt="grid-dark-320 head">/,
-      )
     })
 
     it('should split a view name that carries a hyphen at the theme rather than the first hyphen', () => {
-      const body = render([
-        {
-          path: 'evidence/menu-open-light-1440.png',
-          stem: 'menu-open-light-1440',
-          added: true,
-        },
+      expect(labels([shot('menu-open-light-1440')])).toEqual([
+        'menu-open, 1440 light',
       ])
-
-      expect(body).toContain('<summary>menu-open (1)</summary>')
-      expect(labels(body)).toEqual(['1440 · light'])
     })
 
-    it('should fold a base under every case when a view already exists at the base', () => {
-      const body = render(viewItems('grid', false))
-
-      expect(body.match(/<summary>Base<\/summary>/g)).toHaveLength(8)
-      expect(body).toMatch(
-        /alt="grid-dark-320 head">\n\n<details>\n<summary>Base<\/summary>\n\n<img [^>]*alt="grid-dark-320 base">/,
-      )
-      expect(countEvidenceCases(body)).toBe(8)
-    })
-
-    it('should mark the theme that is new and fold a base only under the one that is not', () => {
-      const body = render([
-        {
-          path: 'evidence/grid-dark-320.png',
-          stem: 'grid-dark-320',
-          added: false,
-        },
-        {
-          path: 'evidence/grid-light-320.png',
-          stem: 'grid-light-320',
-          added: true,
-        },
+    it('should name the state ahead of the view when the directory is not empty', () => {
+      expect(labels([shot('grid-dark-320')], 'before')).toEqual([
+        'before / grid, 320 dark',
       ])
-
-      expect(body).toContain('**320 · dark**\n')
-      expect(body).toContain('**320 · light** *(new)*\n')
-      expect(body.match(/<summary>Base<\/summary>/g)).toHaveLength(1)
-      expect(body).toContain('alt="grid-dark-320 base"')
-      expect(body).not.toContain('alt="grid-light-320 base"')
-      expect(countEvidenceCases(body)).toBe(2)
     })
 
-    it('should render nothing for a theme missing at a width and still count three cases', () => {
-      const body = render([
-        { path: 'e/g-dark-320.png', stem: 'g-dark-320', added: true },
-        { path: 'e/g-dark-768.png', stem: 'g-dark-768', added: true },
-        { path: 'e/g-light-320.png', stem: 'g-light-320', added: true },
+    it('should land a name outside the form after the views', () => {
+      expect(labels([shot('board'), shot('grid-dark-320')])).toEqual([
+        'grid, 320 dark',
+        'board',
       ])
-
-      expect(labels(body)).toEqual(['320 · dark', '320 · light', '768 · dark'])
-      expect(body).not.toContain('768 · light')
-      expect(countEvidenceCases(body)).toBe(3)
     })
 
-    it('should name a block by its state and view when the state directory is not empty', () => {
-      const body = render(
-        [
-          {
-            path: 'evidence/before/grid-dark-320.png',
-            stem: 'grid-dark-320',
-            added: true,
-          },
-        ],
-        'before',
-      )
-
-      expect(body).toContain('<summary>before / grid (1)</summary>')
+    it('should show both files that share a view, a theme, and a width', () => {
+      expect(
+        labels([shot('grid-dark-320'), shot('grid-dark-320', 'webp')]),
+      ).toEqual(['grid, 320 dark', 'grid, 320 dark'])
     })
 
-    it('should render a single case as one label over its head', () => {
-      const body = render([
-        { path: 'e/g-dark-320.png', stem: 'g-dark-320', added: true },
+    it('should escape the view in the label', () => {
+      expect(labels([shot('a|<b>"-dark-320')])).toEqual([
+        'a&#124;&lt;b&gt;&quot;, 320 dark',
       ])
-
-      expect(labels(body)).toEqual(['320 · dark'])
-      expect(body).toMatch(
-        /\*\*320 · dark\*\*\n\n<img [^>]*alt="g-dark-320 head">/,
-      )
-    })
-
-    it('should escape the view in the summary and the alt text', () => {
-      const body = render([
-        { path: 'e/a.png', stem: 'a|<b>"-dark-320', added: true },
-      ])
-
-      expect(body).toContain('<summary>a&#124;&lt;b&gt;&quot; (1)</summary>')
-      expect(body).toContain('alt="a&#124;&lt;b&gt;&quot;-dark-320 head"')
-      expect(countEvidenceCases(body)).toBe(1)
-    })
-
-    it('should land a name outside the form in a flat fallback block and count it', () => {
-      const body = render([
-        ...viewItems('grid', true).slice(0, 2),
-        { path: 'evidence/board.png', stem: 'board', added: true },
-      ])
-
-      expect(body).toContain('<summary>grid (2)</summary>')
-      expect(body).toContain('<summary>evidence (1)</summary>')
-      expect(body).toContain('**board**\n')
-      expect(countEvidenceCases(body)).toBe(3)
-    })
-
-    it('should send a second file sharing a view cell to the flat block so both still show', () => {
-      const body = render([
-        {
-          path: 'evidence/grid-dark-320.png',
-          stem: 'grid-dark-320',
-          added: true,
-        },
-        {
-          path: 'evidence/grid-dark-320.webp',
-          stem: 'grid-dark-320',
-          added: true,
-        },
-      ])
-
-      expect(body).toContain('<summary>grid (1)</summary>')
-      expect(body).toContain('<summary>evidence (1)</summary>')
-      expect(countEvidenceCases(body)).toBe(2)
-    })
-
-    it('should open every block together while the whole comment is within the image limit', () => {
-      const body = render(viewItems('grid', true).slice(0, 6))
-
-      expect(body.match(/^<details open>$/gm)).toHaveLength(1)
-    })
-
-    it('should count as many cases as the body has head images', () => {
-      const body = render([
-        ...viewItems('grid', false),
-        ...viewItems('card', true),
-        { path: 'evidence/board.png', stem: 'board', added: false },
-      ])
-
-      expect(countEvidenceCases(body)).toBe(17)
-      expect(body.match(/alt="[^"]* head"/g)).toHaveLength(17)
     })
   })
 
@@ -935,34 +649,24 @@ describe('renderEvidenceBody', () => {
       expect(body).toContain(`/blob/${head}/evidence/dark/hero.png?raw=true`)
     })
 
-    it('should read every field back from a body carrying both addresses and a checklist', () => {
+    it('should read every field back from a body carrying a checklist', () => {
       const body = renderEvidenceBody(
         states,
         'o/r',
         'aaaa000',
         'bbbb111',
-        'https://x.dev',
         '- [ ] look',
-        'http://localhost:5173',
       )
 
       const comments = [
         { url: 'https://github.com/o/r/pull/1#issuecomment-9', body },
       ]
-      expect(findEvidencePreview(comments)).toBe('https://x.dev')
-      expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
       expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
       expect(countEvidenceCases(body)).toBe(1)
     })
 
     it('should carry no commit line when there are no states', () => {
-      const body = renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        'https://x.dev',
-      )
+      const body = renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111')
 
       expect(body).not.toContain('**Base:**')
     })
@@ -979,61 +683,47 @@ describe('the reel line', () => {
     },
   ]
 
-  it('should sit under the address line and name the head it was filmed at', () => {
+  it('should sit under the heading and name the head it was filmed at', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the menu opens',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb1112222', width: 1280 }],
     )
 
-    expect(body.split('\n').slice(0, 7)).toEqual([
+    expect(body.split('\n').slice(0, 5)).toEqual([
       '## Evidence',
       '',
-      '**Local preview:** http://localhost:5173',
-      '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${LINK}" width="960" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [1280 wide](${LINK})`,
       '',
       '## What to look at',
     ])
   })
 
-  it('should sit above the Base line and outside the case blocks, adding no case', () => {
+  it('should sit above the Base line and every picture, adding no case', () => {
     const body = renderEvidenceBody(
       states,
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
-      undefined,
       undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     )
     const lines = body.split('\n')
     const reel = lines.findIndex((line) => line.startsWith('**Reel**'))
     const base = lines.findIndex((line) => line.startsWith('**Base:**'))
-    const firstBlock = lines.findIndex((line) => line.startsWith('<details'))
+    const picture = lines.findIndex((line) => line.includes('<img'))
 
     expect(reel).toBeGreaterThan(-1)
     expect(reel).toBeLessThan(base)
-    expect(base).toBeLessThan(firstBlock)
+    expect(base).toBeLessThan(picture)
     expect(countEvidenceCases(body)).toBe(1)
   })
 
   it('should leave a body without a reel exactly as before', () => {
-    const args = [
-      states,
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-      'https://x.dev',
-      '- [ ] look',
-      'http://localhost:5173',
-    ] as const
+    const args = [states, 'o/r', 'aaaa000', 'bbbb111', '- [ ] look'] as const
 
     expect(renderEvidenceBody(...args, undefined)).toBe(
       renderEvidenceBody(...args),
@@ -1047,9 +737,7 @@ describe('the reel line', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     )
 
@@ -1059,8 +747,6 @@ describe('the reel line', () => {
     expect(findEvidenceReels(comments)).toEqual([
       { link: LINK, head: 'bbbb111', width: 1280 },
     ])
-    expect(findEvidencePreview(comments)).toBe('https://x.dev')
-    expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
     expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
     expect(countEvidenceCases(body)).toBe(1)
   })
@@ -1086,9 +772,7 @@ describe('the reel line', () => {
           'o/r',
           'aaaa000',
           'bbbb111',
-          undefined,
           '- [ ] look',
-          undefined,
           [{ link: LINK, head: 'bbbb111', width: 1280 }],
         ),
       },
@@ -1125,23 +809,19 @@ describe('the skip lines', () => {
     return [{ url: 'https://github.com/o/r/pull/1#issuecomment-9', body }]
   }
 
-  it('should render each skip on its own line under the addresses, local first', () => {
+  it('should render each skip on its own line under the heading, local first', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      undefined,
       undefined,
       { local: 'no-server: nothing listens', reel: 'no-server' },
     )
 
-    expect(body.split('\n').slice(0, 9)).toEqual([
+    expect(body.split('\n').slice(0, 7)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://x.dev',
       '',
       '**No local preview:** no-server: nothing listens',
       '',
@@ -1151,32 +831,13 @@ describe('the skip lines', () => {
     ])
   })
 
-  it('should drop the local skip when a local address renders beside it', () => {
-    const body = renderEvidenceBody(
-      [],
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-      undefined,
-      '- [ ] look',
-      'http://localhost:5173',
-      undefined,
-      { local: 'no-server' },
-    )
-
-    expect(body).toContain('**Local preview:** http://localhost:5173')
-    expect(body).not.toContain('No local preview')
-  })
-
   it('should drop the reel skip when a reel filmed at the head renders beside it', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'no-checklist' },
     )
@@ -1191,9 +852,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'cccc222',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'reel-too-large' },
     )
@@ -1208,9 +867,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'cccc222',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'reel-too-large' },
       [],
@@ -1227,9 +884,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] look',
-      undefined,
       undefined,
       { reel: 'film-failed: exit 1\n  <stderr> | tail' },
     )
@@ -1245,9 +900,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     ] as const
 
@@ -1261,9 +914,7 @@ describe('the skip lines', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        'https://x.dev',
         '- [ ] look',
-        undefined,
         undefined,
         { local: 'no-server: a <b> | c', reel: 'no-server' },
       ),
@@ -1273,8 +924,6 @@ describe('the skip lines', () => {
       local: 'no-server: a <b> | c',
       reel: 'no-server',
     })
-    expect(findEvidencePreview(comments)).toBe('https://x.dev')
-    expect(findEvidenceLocal(comments)).toBeUndefined()
     expect(findEvidenceReels(comments)).toEqual([])
     expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
     expect(countEvidenceCases(comments[0]?.body ?? '')).toBe(1)
@@ -1298,9 +947,7 @@ describe('the skip lines', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        undefined,
         '- [ ] look',
-        undefined,
         undefined,
         { local: 'no-server', reel: 'no-server' },
       ),
@@ -1311,7 +958,7 @@ describe('the skip lines', () => {
       readOwed({
         hasEvidenceChange: true,
         hasMarkedComment: hasMarkedEvidenceComment(comments),
-        carriedPreview: findEvidencePreview(comments) !== undefined,
+        carriedPreview: false,
         deployServesChange: false,
       }),
     ).toEqual([])
@@ -1345,9 +992,7 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       head,
-      undefined,
       CHECKLIST,
-      undefined,
       reels,
       skips,
       [],
@@ -1355,7 +1000,7 @@ describe('reels at several widths', () => {
     )
   }
 
-  it('should post a 390 and a 1280 reel, each embedded at its size under its own covers line', () => {
+  it('should post a 390 and a 1280 reel, each linked under its width over its own covers line', () => {
     const body = render('bbbb111', [
       { ...NARROW, covers: 'filmed: Board · left out: none' },
       { ...WIDE, covers: 'filmed: Sheet · left out: Board at 768' },
@@ -1364,11 +1009,11 @@ describe('reels at several widths', () => {
     expect(body.split('\n').slice(0, 10)).toEqual([
       '## Evidence',
       '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${NARROW.link}" width="390" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [390 wide](${NARROW.link})`,
       '',
       '**Reel covers:** filmed: Board · left out: none',
       '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${WIDE.link}" width="960" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [1280 wide](${WIDE.link})`,
       '',
       '**Reel covers:** filmed: Sheet · left out: Board at 768',
       '',
@@ -1412,14 +1057,11 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       CHECKLIST,
-      undefined,
       [WIDE],
       { reel: 'deferred: behind #1' },
       [],
       new Set([1280]),
-      undefined,
       ['desktop'],
     )
 
@@ -1455,9 +1097,7 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] /board, 390: tap → opens\n- [ ] /board, 768: tap → opens\n- [ ] /board: click → opens',
-      undefined,
       [WIDE],
       {
         reel: 'deferred: behind #1',
@@ -1475,8 +1115,6 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
-      undefined,
       undefined,
       [WIDE],
       { reel: 'deferred: behind #1' },
@@ -1513,8 +1151,6 @@ describe('the uncaptured line', () => {
       'o/r',
       'aaaa000',
       head,
-      'https://x.dev',
-      undefined,
       undefined,
       reel === undefined ? [] : [{ ...reel, width: 1280 }],
       {},
@@ -1523,13 +1159,11 @@ describe('the uncaptured line', () => {
     )
   }
 
-  it('should list each uncaptured path on one line under the addresses', () => {
+  it('should list each uncaptured path on one line under the heading', () => {
     const body = render(HEAD, ['src/app.css', 'src/board.tsx'])
 
-    expect(body.split('\n').slice(0, 5)).toEqual([
+    expect(body.split('\n').slice(0, 3)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://x.dev',
       '',
       '**Uncaptured:** `src/app.css`, `src/board.tsx`',
     ])
@@ -1585,11 +1219,5 @@ describe('the uncaptured line', () => {
     const body = render(HEAD, ['src/board.tsx'], undefined, true)
 
     expect(body).toContain('**Uncaptured:** `src/board.tsx`')
-  })
-
-  it('should leave the carried preview readable beside the line', () => {
-    const body = render(HEAD, ['src/board.tsx'])
-
-    expect(findEvidencePreview([{ body }])).toBe('https://x.dev')
   })
 })

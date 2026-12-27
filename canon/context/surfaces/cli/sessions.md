@@ -13,13 +13,21 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 
 ### `src/pr/`
 
-Holds the readers and writers behind `canon pr`, all over REST rather than GraphQL. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the UI pass and `Fan-in members:` lines into a body `canon pr body` sends.
+Holds the readers and writers behind `canon pr`, all over REST rather than GraphQL. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
 
 - `rest.ts` is the one boundary where REST payloads take the folder's field names. `post.ts` scans a comment or review, adds the links `post-links.ts` finds, and sends it once, never retrying
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
-- `preview.ts` and `local.ts` write and remove the address line, read off the deploy trigger or a port then cwd. `drive-copy.ts` owns a UI pass's copy and server per app `preview-target.ts` picks
+- `preview.ts` and `local.ts` find the two addresses, read off the deploy trigger or a port then cwd. `drive-copy.ts` owns a UI pass's copy and server per app `preview-target.ts` picks
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate
+
+### `src/pr/evidence.ts`
+
+Holds the Evidence comment, one of three parts of a pull request page that each have one owner, so no two commands write the same fact.
+
+- `canon pr evidence` renders the Evidence comment, with a before and after table per changed screen. It alone records the reel with its head and width, which the lift reads
+- `canon pr body --reel` plays that reel in the description, in a marked block first under `## Outcome` that no other write changes
+- `canon pr evidence` hands the links back as `previewBody` for the Preview comment, `preview-comment.ts` reads them back, and `canon pr local --remove` deletes it on the close
 
 ### `src/listeners/`
 

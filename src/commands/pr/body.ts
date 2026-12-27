@@ -3,8 +3,15 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { intro, logInfo, logStep, outro } from '@/cli/ui'
 import { scanPhaseLabels } from '@/labels/phase'
-import { carryMarkerLines } from '@/pr/body'
 import {
+  carryMarkerLines,
+  type MarkerLine,
+  placeReelBlock,
+  renderReelBlock,
+} from '@/pr/body'
+import { findEvidenceComment, findEvidenceReels } from '@/pr/evidence'
+import {
+  listComments,
   patchPullBody,
   type ReadOptions,
   readIdentity,
@@ -13,20 +20,27 @@ import {
 } from '@/commands/pr/pull'
 
 interface BodyOptions extends ReadOptions {
-  readonly file: string
+  readonly file?: string
+  readonly reel?: boolean
 }
 
 type BodyReason =
+  | 'bad-mode'
+  | 'gh-failed'
   | 'file-missing'
   | 'marker-edited'
   | 'scan-failed'
   | 'patch-refused'
 
 const BODY_REFUSALS: Record<BodyReason, string> = {
+  'bad-mode':
+    'Pass exactly one of --file, which sends a body, and --reel, which writes the reel block alone.',
+  'gh-failed':
+    'gh could not list the comments on this pull request, so no reel could be read.',
   'file-missing':
     '--file names no readable file, so there is no body to send. Write the body to a file first.',
   'marker-edited':
-    'The file changes a marker line the live body carries, or adds a UI pass line, which only `canon pr tick` writes. Nothing was sent. Drop the line from the file and the verb carries the live one in.',
+    'The file changes a part the live body carries, or adds a UI pass line or a reel block, which only `canon pr tick` and `canon pr body --reel` write. Nothing was sent. Drop the part from the file and the verb carries the live one in.',
   'scan-failed':
     'The composed body carries a phase label, a board identifier, or a session link, which no hook scans on a body edit. Nothing was sent. Delete each hit from the file and run the verb again.',
   'patch-refused':
@@ -36,47 +50,65 @@ const BODY_REFUSALS: Record<BodyReason, string> = {
 export function registerBody(pr: Command): void {
   pr.command('body')
     .description(
-      "Replace a pull request body from a file, carrying the toolkit's marker lines from the live body",
+      "Replace a pull request body from a file, carrying the toolkit's own parts from the live body, or place the newest reel in it",
     )
     .argument('<number>', 'Pull request to edit')
     .helpOption('-h, --help', 'Show this help message')
-    .requiredOption('--file <path>', 'The body to send, as markdown')
+    .option('--file <path>', 'The body to send, as markdown')
+    .option(
+      '--reel',
+      'Write the reel the evidence comment names into the live body, and nothing else',
+    )
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
       'after',
       [
         '',
-        'Sends the file as the new body, so a skill never hand-copies a line',
-        'another verb or a hook owns. Two lines are owned: the UI pass line',
-        '`canon pr tick` keeps in ## Testing, and the `Fan-in members:` line',
-        'the post-merge hook reads. A file that drops either gets the live',
-        'line carried in, the UI pass line where a tick puts it and the member',
-        'line at the end of the section that holds it live. A file that',
-        'changes either is refused, as is one adding a UI pass line.',
+        'Takes exactly one of --file and --reel.',
         '',
-        'The composed body is scanned for phase labels, board identifiers, and',
+        '--file sends the file as the new body, so a skill never hand-copies a',
+        'part another verb or a hook owns. Three are owned: the UI pass line',
+        '`canon pr tick` keeps in ## Testing, the `Fan-in members:` line the',
+        'post-merge hook reads, and the reel block --reel writes. A file that',
+        'drops one gets the live one carried in, the UI pass line where a tick',
+        'puts it, the member line at the end of the section that holds it live,',
+        'and the reel block first under ## Outcome. A file that changes one is',
+        'refused, as is one adding a UI pass line or a reel block.',
+        '',
+        '--reel reads the marked evidence comment and writes the block between',
+        'the pr-reel markers alone: the first reel playing, any other folded',
+        'under its width, and a link to that comment. A block already there is',
+        'replaced where it stands. Otherwise it goes first under ## Outcome, a',
+        'section made after ## Summary when absent. Run it after posting the',
+        'evidence, since a newer reel reaches the description only this way.',
+        '',
+        'A body from --file is scanned for phase labels, board identifiers, and',
         'session links before it is sent, since no hook scans a body edit.',
         'Every refusal sends nothing.',
         '',
         'Read `reason` on the JSON record:',
-        '  patched        the body was sent, with `carried` naming the lines',
+        '  patched        the body was sent, with `carried` naming the parts',
         '                 the live body supplied',
         '  unchanged      the composed body matches the live one, nothing sent',
-        '  marker-edited  the file changes a marker line, with `markers`',
+        '  no-reel        --reel found no reel on the evidence comment, or no',
+        '                 such comment, nothing sent',
+        '  marker-edited  the file changes an owned part, with `markers`',
         '  scan-failed    the scan found a hit, with `hits`',
         '  file-missing   --file names no readable file',
         '  patch-refused  gh could not edit the body',
         '  no-pull        no pull request carries the number',
         '  bad-input      the number is not a positive whole number',
-        '  gh-failed      the pull request could not be read',
+        '  bad-mode       neither or both of --file and --reel were passed',
+        '  gh-failed      the pull request or its comments could not be read',
         '',
         'Exit codes:',
-        '  0  the body was sent, or already matched',
+        '  0  the body was sent or already matched, or there is no reel to place',
         '  1  refused, with the reason on stderr or in the JSON record',
         '',
         'Examples:',
         '  canon pr body 1341 --file .canon/tmp/pr/body.md --json',
+        '  canon pr body 1341 --reel --json',
         '',
       ].join('\n'),
     )
@@ -85,13 +117,79 @@ export function registerBody(pr: Command): void {
     })
 }
 
+type Composed =
+  | {
+      readonly kind: 'composed'
+      readonly body: string
+      readonly carried: readonly MarkerLine[]
+      /** What the body came from, for the line a person reads. */
+      readonly source: string
+    }
+  | { readonly kind: 'no-reel' }
+  | {
+      readonly kind: 'refused'
+      readonly reason: BodyReason
+      readonly extra?: Record<string, unknown>
+    }
+
+/** The file with the live owned parts carried in, refused when it changes one or fails the scan. */
+function composeFromFile(
+  live: string,
+  file: string,
+  path: string,
+  branch: string,
+): Composed {
+  const carry = carryMarkerLines(live, file)
+  if (carry.kind === 'refused') {
+    const { reason, markers } = carry
+    return { kind: 'refused', reason, extra: { markers } }
+  }
+  const scan = scanPhaseLabels({
+    title: '',
+    body: carry.body,
+    headRefName: branch,
+  })
+  const hits = [
+    ...scan.phaseLabels,
+    ...scan.boardReferences,
+    ...scan.sessionLinks,
+  ]
+  return hits.length > 0
+    ? { kind: 'refused', reason: 'scan-failed', extra: { hits } }
+    : { ...carry, source: path }
+}
+
 /**
- * Sends a body file with the live marker lines carried in. Every check runs
- * ahead of the one PATCH, so a refusal leaves the remote body as it was.
+ * The live body with the reel block off the marked evidence comment, which stays
+ * the one record of the reel. No scan runs, since every other line is live already.
+ */
+async function composeReel(
+  root: string,
+  number: number,
+  live: string,
+): Promise<Composed> {
+  const comments = await listComments(root, String(number))
+  if (comments === undefined) return { kind: 'refused', reason: 'gh-failed' }
+  const url = findEvidenceComment(comments)?.url
+  const reels = findEvidenceReels(comments)
+  if (url === undefined || reels.length === 0) return { kind: 'no-reel' }
+  return {
+    kind: 'composed',
+    body: placeReelBlock(live, renderReelBlock(reels, url)),
+    carried: [],
+    source: 'the reel on the evidence comment',
+  }
+}
+
+/**
+ * Sends a body file with the live owned parts carried in, or the live body with
+ * its reel replaced. Every check runs ahead of the one PATCH, so a refusal
+ * leaves the remote body as it was.
  */
 async function runBody(number: string, opts: BodyOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
+  const isReel = opts.reel ?? false
 
   intro('canon pr body')
 
@@ -100,11 +198,15 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
     extra: Record<string, unknown> = {},
   ): number => refuseWith(reason, BODY_REFUSALS[reason], emitJson, root, extra)
 
-  let file: string
-  try {
-    file = readFileSync(resolve(opts.file), 'utf8')
-  } catch {
-    return refuseBody('file-missing', { file: opts.file })
+  if (isReel === (opts.file !== undefined)) return refuseBody('bad-mode')
+
+  let file = ''
+  if (opts.file !== undefined) {
+    try {
+      file = readFileSync(resolve(opts.file), 'utf8').replaceAll('\r\n', '\n')
+    } catch {
+      return refuseBody('file-missing', { file: opts.file })
+    }
   }
 
   const read = await readIdentity(root, number)
@@ -114,42 +216,45 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
   const live = (identity.body ?? '').replaceAll('\r\n', '\n')
   const pullNumber = identity.number ?? Number(number)
 
-  const carry = carryMarkerLines(live, file)
-  if (carry.kind === 'refused') {
-    return refuseBody('marker-edited', { markers: carry.markers })
+  const composed =
+    opts.file === undefined
+      ? await composeReel(root, pullNumber, live)
+      : composeFromFile(live, file, opts.file, identity.branch)
+  if (composed.kind === 'refused') {
+    return refuseBody(composed.reason, composed.extra)
   }
 
-  const scan = scanPhaseLabels({
-    title: '',
-    body: carry.body,
-    headRefName: identity.branch,
-  })
-  const hits = [
-    ...scan.phaseLabels,
-    ...scan.boardReferences,
-    ...scan.sessionLinks,
-  ]
-  if (hits.length > 0) return refuseBody('scan-failed', { hits })
-
-  const report = (reason: 'patched' | 'unchanged'): number => {
-    logStep(reason === 'patched' ? 'Patched' : 'Unchanged')
-    logInfo(
-      carry.carried.length === 0
-        ? `#${pullNumber} body from ${opts.file}`
-        : `#${pullNumber} body from ${opts.file}, carrying ${carry.carried.join(', ')}`,
-    )
+  const report = (
+    reason: 'patched' | 'unchanged' | 'no-reel',
+    title: string,
+    detail: string,
+    carried: readonly MarkerLine[] = [],
+  ): number => {
+    logStep(title)
+    logInfo(`#${pullNumber} ${detail}`)
     outro()
     if (emitJson) {
       process.stdout.write(
-        `${JSON.stringify({ root, number: pullNumber, reason, carried: carry.carried })}\n`,
+        `${JSON.stringify({ root, number: pullNumber, reason, carried })}\n`,
       )
     }
     return 0
   }
 
-  if (carry.body.trimEnd() === live.trimEnd()) return report('unchanged')
-  if (!(await patchPullBody(root, pullNumber, carry.body))) {
+  if (composed.kind === 'no-reel') {
+    return report('no-reel', 'Skipped', 'evidence names no reel to place')
+  }
+  const { body, carried, source } = composed
+  const detail =
+    carried.length === 0
+      ? `body from ${source}`
+      : `body from ${source}, carrying ${carried.join(', ')}`
+
+  if (body.trimEnd() === live.trimEnd()) {
+    return report('unchanged', 'Unchanged', detail, carried)
+  }
+  if (!(await patchPullBody(root, pullNumber, body))) {
     return refuseBody('patch-refused')
   }
-  return report('patched')
+  return report('patched', 'Patched', detail, carried)
 }

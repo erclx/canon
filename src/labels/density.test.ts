@@ -909,6 +909,14 @@ describe('postDensity against restyled samples', () => {
 })
 
 describe('postDensity exemptions', () => {
+  it('should grade a post opening on Preview', () => {
+    expect(
+      postDensity(body('## Preview', '', PARAGRAPH_OVER)).map(
+        (finding) => finding.kind,
+      ),
+    ).toEqual(['paragraph-length'])
+  })
+
   it('should report nothing for a post whose opening heading is not a post heading', () => {
     expect(postDensity(body('## Notes', '', PARAGRAPH_OVER))).toEqual([])
   })

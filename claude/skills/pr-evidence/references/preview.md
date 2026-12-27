@@ -1,11 +1,11 @@
 ---
 title: Preview address
-description: The preview step of pr-evidence, covering when it runs, the Pages deploy the verb dispatches, the two cases it refuses before dispatching, and how to read its record
+description: The preview step of pr-evidence, covering when it runs, the Pages deploy the verb dispatches, the two cases it refuses before dispatching, how to read its record, and how the Preview comment is posted, edited, and deleted
 ---
 
 # Preview address
 
-Read by the preview step of `evidence.md`, passing the pull request number. It runs `canon pr preview` for the pull request, re-renders the evidence body with the hosted address, and hands back the address or the reason the step skipped.
+Read by the preview step of `evidence.md`, passing the pull request number. It runs `canon pr preview` for the pull request, puts the hosted address in the Preview comment, and hands back the address or the reason the step skipped.
 
 The step runs when the evidence step returned `ok`, when the fallback posted a checklist, or when `canon pr evidence <number> --check --json` lists `preview` in `owed`.
 
@@ -29,14 +29,34 @@ The verb dispatches the project's Pages deploy on the pull request's branch and 
 
 Read `reason` on the record rather than the exit code.
 
-- `ok`: re-render the evidence body with the address under `## Evidence`, then post or update it as the evidence step does, through the same tmp file and the record's `commentId`:
+- `ok`: render again with the address, then settle the Preview comment and the evidence comment as the evidence step does, through the same tmp files and the record's `previewCommentId` and `commentId`:
 
 ```bash
 canon pr evidence <number> --preview <url> --json
 ```
 
-The hosted address opens the address line, and a local link already on the comment follows it, carried forward with no flag.
+The address posts the Preview comment when none is up yet, and edits it otherwise. A local link already there stays beside it, carried forward with no flag.
 
 - `no-deploy` or `unserved`: the project deploys nothing a dispatch can start, or its site builds from nothing this branch changed. Say nothing and move on.
 - `unfenced`, `no-alias`, `run-failed`, `timeout`, or a mirrored `gh` refusal: report the record's `message` and move on without stopping the chain
 - A missing link costs the reviewer a click, and a held ship costs the whole chain
+
+## The Preview comment
+
+The hosted and local links sit in one marked comment of their own, and the evidence step settles it ahead of the pictures on every run. Two fields of an `ok` record from `canon pr evidence` say what to do.
+
+| `previewBody` | `previewCommentId` | Do                                                 |
+| ------------- | ------------------ | -------------------------------------------------- |
+| present       | absent             | Post it to the pull request's `comments`           |
+| present       | present            | Edit that comment                                  |
+| absent        | present            | Delete that comment, since no link is left to show |
+| absent        | absent             | Nothing                                            |
+
+Write `previewBody` to `.canon/tmp/pr/evidence/preview-<number>.md` at the main worktree root and send it through the same two calls `evidence.md` gives for `body`. The delete takes no body:
+
+```bash
+gh api -X DELETE repos/{owner}/{repo}/issues/comments/<previewCommentId>
+```
+
+- Delete on an `ok` record alone, since any other reason carries the id with no verdict on the links
+- Report a failed call and move on to the evidence, since a missing link costs the reviewer a click

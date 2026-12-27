@@ -1,6 +1,6 @@
 ---
 name: pr-evidence
-description: Posts the rendered-surface evidence on an open pull request, being the screenshot comparison, the UI checklist, and the preview links, editing one marked comment on each head. Use when asked to "post the evidence" or "refresh the screenshots on the PR". Do NOT use for the PR body, which is `git-pr`.
+description: Posts the rendered-surface evidence on an open pull request, being the screenshot comparison, the UI checklist, the reel, and the preview links, updated on each head. Use when asked to "post the evidence" or "refresh the screenshots on the PR". Do NOT use for the PR body, which is `git-pr`.
 metadata:
   family: after-pr
 ---
@@ -27,11 +27,11 @@ Read `reason` on the record rather than the exit code, since a shell function wr
 
 ## Post the evidence
 
-Read `${CLAUDE_SKILL_DIR}/references/evidence.md` and run its sections in order against the number, being the checklist, the local server, the reel, the evidence comparison, the checklist alone, and the preview address.
+Read `${CLAUDE_SKILL_DIR}/references/evidence.md` and run its sections in order against the number, being the checklist, the local server, the reel, the evidence comparison with the Preview comment ahead of it, the reel in the description, the checklist alone, and the preview address.
 
 - Every post and edit goes through `gh api` over REST rather than `gh pr`, which runs on GraphQL
 - Never judge from the diff whether an evidence image changed, since the verb answers `no-evidence` for a branch that changed none and a session cannot see an image it did not author
-- A lone run on a later head edits the marked comment through the record's `commentId` and passes no `--checklist` for a handoff already deleted, since the verb carries the checklist forward
+- A lone run on a later head edits both marked comments through the ids on the record, and passes no `--checklist` for a handoff already deleted, since the verb carries the checklist forward
 
 ## Report
 
