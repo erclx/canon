@@ -90,10 +90,14 @@ async function checkStopPayload(
     payload.transcriptPath === undefined || payload.promptId === undefined
       ? undefined
       : readTurnLines(payload.transcriptPath, payload.promptId)
+  const [worktree, isLinked] = await Promise.all([
+    currentWorktreeRoot(payload.cwd),
+    isLinkedWorktree(payload.cwd),
+  ])
   return checkReply(payload.reply, {
     root,
-    worktree: await currentWorktreeRoot(payload.cwd),
-    isLinked: await isLinkedWorktree(payload.cwd),
+    worktree,
+    isLinked,
     written: turn === undefined ? [] : writtenPaths(turn),
     exists: existsSync,
     roster: readLiveRoster,
