@@ -43,9 +43,9 @@ The rebase is the one rewrite this session owns, beside that boundary.
 
 Follow `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md` when this build decides against a suggestion. Open the task's `## Findings` line for an override with the bold source-and-date label `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md` fixes.
 
-### The preview server
+### Before a painted pull request opens
 
-A painted pull request needs a server in this worktree for `canon pr local` to find, and this session is the one with a lifetime to own it. Read `${CLAUDE_SKILL_DIR}/references/preview-server.md` before the pull request step on a diff `auto-ship` Step 5 reads as painted, for the start, the drive copy, and the fixture seed.
+A painted pull request needs a server in this worktree for `canon pr local` to find, which this session owns. On a diff `auto-ship` Step 5 reads as painted, read `${CLAUDE_SKILL_DIR}/references/preview-server.md` for the server and `${CLAUDE_SKILL_DIR}/references/first-note.md` to settle the operator's note before the pull request step.
 
 ### Building against design references and images
 
@@ -76,7 +76,7 @@ The controlling session cannot watch this one build, so the messages below are o
 
 ### The pull request announcement
 
-Announce the pull request once `git-pr` returns, after its `pr-evidence` step and ahead of the CI watch, with the number, branch, head, CI state, task, and each plan departure. Point at `## Outcome` for measured numbers. Read `${CLAUDE_SKILL_DIR}/references/first-note.md` before it opens, and name each unmet line.
+Announce the pull request once `git-pr` returns, after its `pr-evidence` step and ahead of the CI watch, carrying the number, the branch, the head sha, the CI state, the task it closes, each departure from the plan, and each unmet line of the note. Point at the `## Outcome` table for measured numbers.
 
 Carry one evidence line read from `canon pr evidence <number> --json`, since a message sent ahead of the comment named boxes nobody had posted. It holds the `boxes` count, `drivable`, the reel filmed or skipped, and the `uncaptured` paths. A diff with no rendered surface reads `Evidence: none`, never dropping the line or holding the message.
 
