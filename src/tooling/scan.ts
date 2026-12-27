@@ -9,6 +9,7 @@ import {
   hashContent,
   hashFile,
   readStamp,
+  stampedChain,
   stampedDispositions,
   stampedHashes,
 } from '@/sync/stamp'
@@ -330,6 +331,33 @@ export function scan(chain: readonly Manifest[], target: string): ScanResult {
     totalChanges,
     warnings: tailwindImportWarnings(chain, target),
   }
+}
+
+/**
+ * A drifted config the project edited, or one no write recorded, is held rather
+ * than replaced, since naming a stack is not consent to lose an edit. A path no
+ * recorded stack ships is a first install and never held; `--replace` takes over.
+ */
+export function heldConfigs(
+  result: ScanResult,
+  replace: ReadonlySet<string>,
+  chain: readonly Manifest[],
+  target: string,
+): ConfigState[] {
+  const recorded = new Set(stampedChain(readStamp(target), 'tooling'))
+  const installed = new Set(
+    chain
+      .filter((manifest) => recorded.has(manifest.name))
+      .flatMap(configFiles),
+  )
+
+  return result.configs.filter(
+    (entry) =>
+      entry.state === 'drifted' &&
+      entry.cause !== 'stale' &&
+      installed.has(entry.rel) &&
+      !replace.has(entry.rel),
+  )
 }
 
 /**

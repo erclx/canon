@@ -16,7 +16,6 @@ import {
 } from '@/tooling/inject'
 import { buildStackSummaries, describeStack } from '@/tooling/list'
 import {
-  configFiles,
   isStackExcluded,
   listStacks,
   loadManifest,
@@ -45,7 +44,7 @@ import {
 } from '@/tooling/disposition'
 import { appRootPath, matchGoldenKey, readAppRoot } from '@/tooling/app-root'
 import { readPackage, resolveScript } from '@/tooling/package'
-import { type ConfigState, scan, type ScanResult } from '@/tooling/scan'
+import { heldConfigs, scan, type ScanResult } from '@/tooling/scan'
 import { recordToolingChain } from '@/tooling/stamp'
 import { subfolderPath } from '@/tooling/subfolder'
 import { scaffoldStack } from '@/tooling/scaffold'
@@ -782,33 +781,6 @@ async function runSync(
 
   outroSuccess('Tooling sync complete')
   return 0
-}
-
-/**
- * A drifted config the project edited, or one no write recorded, is held rather
- * than replaced, since naming a stack is not consent to lose an edit. A path no
- * recorded stack ships is a first install and never held; `--replace` takes over.
- */
-function heldConfigs(
-  result: ScanResult,
-  replace: ReadonlySet<string>,
-  chain: readonly Manifest[],
-  target: string,
-): ConfigState[] {
-  const recorded = new Set(stampedChain(readStamp(target), 'tooling'))
-  const installed = new Set(
-    chain
-      .filter((manifest) => recorded.has(manifest.name))
-      .flatMap(configFiles),
-  )
-
-  return result.configs.filter(
-    (entry) =>
-      entry.state === 'drifted' &&
-      entry.cause !== 'stale' &&
-      installed.has(entry.rel) &&
-      !replace.has(entry.rel),
-  )
 }
 
 /**
