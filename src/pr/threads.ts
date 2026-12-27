@@ -57,6 +57,8 @@ export interface ThreadEdit {
   readonly id: number
   readonly body: string
   readonly finding: FindingName
+  /** The lines it leaves the comment with, for `without`. */
+  readonly item: Item
 }
 
 /** The last line of a reply a response posts, so its later edit finds that reply again. */
@@ -81,11 +83,16 @@ export function isMarkedReply(body: string): boolean {
   return body.trimEnd().endsWith(REPLY_MARKER)
 }
 
+/** What may follow a bullet at the margin and still be no part of it. */
+const NEXT_BLOCK = /^(?:[-*+] |#{1,6} |\*\*.+\*\*\s*$|<)/
+
 /** A bullet with everything indented under it, by line index, `end` exclusive. */
-interface Item {
+export interface Item {
   readonly start: number
   readonly end: number
   readonly lines: readonly string[]
+  /** False when its text runs on at the margin, where a cut would tear it in two. */
+  readonly isWhole: boolean
   /** The bold line above it, as the text between the stars. */
   readonly heading?: { readonly text: string; readonly at: number }
 }
@@ -104,11 +111,17 @@ function itemsIn(body: string, opens: (line: string) => boolean): Item[] {
 
     let end = at + 1
     while (end < lines.length && /^(?:\s|$)/.test(lines[end].text)) end++
+    const next = lines[end]
     while (lines[end - 1].text.trim() === '') end--
+    const isDirect = next !== undefined && lines[end] === next
+    const isWhole =
+      next === undefined ||
+      (!next.fenced && (!isDirect || NEXT_BLOCK.test(next.text)))
     items.push({
       start: at,
       end,
       lines: lines.slice(at, end).map((line) => line.text),
+      isWhole,
       heading,
     })
     at = end - 1
@@ -132,7 +145,7 @@ function textOf(item: Item, lead: string): string {
  * is left under it but waivers, which name their own file, and a gap an item
  * leaves closes up.
  */
-function without(body: string, moved: readonly Item[]): string {
+export function without(body: string, moved: readonly Item[]): string {
   if (moved.length === 0) return body
   const lines = body.split('\n')
   const gone = new Set<number>()
@@ -177,7 +190,7 @@ function isEmptied(
 export interface Finding {
   readonly item: Item
   readonly name: FindingName
-  /** The lines its address names, only under a file's own heading. */
+  /** The lines its address names, only on a whole finding under a file's own heading. */
   readonly at?: ReviewedLines
 }
 
@@ -192,7 +205,7 @@ export function findingsIn(
 
   return itemsIn(body, isFinding).map((item) => {
     const block = item.heading?.text ?? ''
-    const at =
+    const named =
       repoUrl !== undefined && FILE_HEADING.test(block)
         ? readFinding(item.lines[0], repoUrl)
         : undefined
@@ -200,10 +213,10 @@ export function findingsIn(
       item,
       name: {
         severity: severityOf(item.lines[0].slice(2)),
-        file: at?.path ?? block.replace(/^`|`$/g, ''),
-        ...(at !== undefined && { line: at.first }),
+        file: named?.path ?? block.replace(/^`|`$/g, ''),
+        ...(named !== undefined && { line: named.first }),
       },
-      ...(at !== undefined && { at }),
+      ...(named !== undefined && item.isWhole && { at: named }),
     }
   })
 }
@@ -308,7 +321,7 @@ export function splitReviewEdit(
     }
     const [{ id }] = free.splice(match, 1)
     moved.push(item)
-    edits.push({ id, body: threadText(finding), finding: name })
+    edits.push({ id, body: threadText(finding), finding: name, item })
   }
   return { body: without(body, moved), edits, kept }
 }
@@ -345,9 +358,13 @@ function answersIn(body: string): Answer[] {
         file,
         ...(named !== null && { line: Number(named[1]) }),
       },
-      ...(outcome !== undefined && {
-        text: textOf(item, outcome.charAt(0).toUpperCase() + outcome.slice(1)),
-      }),
+      ...(outcome !== undefined &&
+        item.isWhole && {
+          text: textOf(
+            item,
+            outcome.charAt(0).toUpperCase() + outcome.slice(1),
+          ),
+        }),
     }
   })
 }
@@ -359,17 +376,36 @@ export function answersLines(body: string): boolean {
 
 /**
  * The one thread an answer names, or none when no thread or several answer to
- * the name. An answer to a UI box names a line too, and no thread holds one.
+ * the name. A thread of another severity is another finding, and one the review
+ * still lists in its comment has no thread, whatever an older pass opened there.
+ * An answer to a UI box names a line too, and no thread holds one.
  */
 function threadFor(
   { name }: Answer,
   threads: readonly ReviewThread[],
+  listed: readonly Finding[],
 ): ReviewThread | undefined {
   const { severity, file, line } = name
   const isBox =
     severity !== undefined && severityOf(`**${severity}**`) === undefined
   if (line === undefined || isBox) return undefined
-  const matches = threads.filter((at) => isNamedBy({ file, first: line }, at))
+  const isSame = (other: string | undefined): boolean =>
+    severity === undefined || other === undefined || other === severity
+  const isListed = listed.some(
+    ({ name: finding }) =>
+      finding.line !== undefined &&
+      isSame(finding.severity) &&
+      isNamedBy(
+        { file, first: line },
+        { path: finding.file, first: finding.line },
+      ),
+  )
+  if (isListed) return undefined
+  const matches = threads.filter(
+    (thread) =>
+      isNamedBy({ file, first: line }, thread) &&
+      isSame(severityOf(thread.body)),
+  )
   return matches.length === 1 ? matches[0] : undefined
 }
 
@@ -379,39 +415,53 @@ export interface SplitResponse {
     readonly thread: ReviewThread
     readonly text: string
     readonly finding: FindingName
+    /** The lines it leaves the comment with, for `without`. */
+    readonly item: Item
   }[]
   readonly kept: readonly FindingName[]
 }
 
-/** Moves each answer into the thread it names, keeping one that names none or several. */
+/**
+ * Moves each answer into the thread it names, keeping one that names none or
+ * several. `listed` is what the answered review still holds in its comment.
+ */
 export function splitResponse(
   body: string,
   threads: readonly ReviewThread[],
+  listed: readonly Finding[] = [],
 ): SplitResponse {
   const moved: Item[] = []
   const replies: SplitResponse['replies'][number][] = []
   const kept: FindingName[] = []
   for (const answer of answersIn(body)) {
-    const thread = threadFor(answer, threads)
+    const thread = threadFor(answer, threads, listed)
     if (thread === undefined || answer.text === undefined) {
       kept.push(answer.name)
       continue
     }
     moved.push(answer.item)
-    replies.push({ thread, text: answer.text, finding: answer.name })
+    const { item, name, text } = answer
+    replies.push({ thread, text, finding: name, item })
   }
   return { body: without(body, moved), replies, kept }
 }
 
+/** When a posted response and the review it answers went up, each absent when unread. */
+export interface ResponseWindow {
+  readonly postedAt?: string
+  readonly reviewedAt?: string
+}
+
 /**
  * Pairs a posted response's answers with the replies it sent, which went out
- * just before it at `postedAt`. An answer with no such reply stayed in the
- * comment, so it stays there, and a newer thread is none of its business.
+ * between the review it answers and the response itself. An answer with no such
+ * reply stayed in the comment, so it stays there.
  */
 export function splitStandingResponse(
   body: string,
   threads: readonly ReviewThread[],
-  postedAt: string | undefined,
+  { postedAt, reviewedAt }: ResponseWindow,
+  listed: readonly Finding[] = [],
 ): SplitEdit {
   const isBefore = ({ createdAt }: { readonly createdAt: string }): boolean =>
     postedAt === undefined || createdAt <= postedAt
@@ -421,15 +471,19 @@ export function splitStandingResponse(
   const edits: ThreadEdit[] = []
   const kept: FindingName[] = []
   for (const answer of answersIn(body)) {
-    const reply = threadFor(answer, standing)?.replies.findLast(
-      (candidate) => candidate.isResponse && isBefore(candidate),
+    const reply = threadFor(answer, standing, listed)?.replies.findLast(
+      (candidate) =>
+        candidate.isResponse &&
+        isBefore(candidate) &&
+        (reviewedAt === undefined || candidate.createdAt >= reviewedAt),
     )
     if (reply === undefined || answer.text === undefined) {
       kept.push(answer.name)
       continue
     }
     moved.push(answer.item)
-    edits.push({ id: reply.id, body: answer.text, finding: answer.name })
+    const { item, name, text } = answer
+    edits.push({ id: reply.id, body: text, finding: name, item })
   }
   return { body: without(body, moved), edits, kept }
 }

@@ -1,6 +1,8 @@
 import { type BodyScan, scanBody } from '@/labels/body-scan'
 import {
+  answeredReview,
   headingOf,
+  type LinkedPost,
   linkPost,
   namesIn,
   OPEN,
@@ -11,8 +13,10 @@ import {
 import {
   answersLines,
   type DiffFile,
+  type Finding,
   type FindingName,
   findingsIn,
+  type Item,
   markReply,
   type NewThread,
   type ReviewThread,
@@ -20,6 +24,7 @@ import {
   splitReview,
   splitReviewEdit,
   splitStandingResponse,
+  without,
 } from '@/pr/threads'
 
 /** Why the verb published nothing it can vouch for. */
@@ -131,7 +136,7 @@ interface RefusedPost {
   readonly isOk: false
   readonly reason: PostRefusal
   readonly scan: BodyScan
-  /** What landed in threads before the failure, present when the post stopped among them. */
+  /** What landed in threads ahead of a comment that did not, so a rerun is safe. */
   readonly halted?: ThreadReport
   readonly detail?: string
   /** True only when a failed write got no answer, so the thread may hold it. */
@@ -147,7 +152,7 @@ interface SentPost extends Posted {
   /** Why the text went out with no link added, when a read for one failed. */
   readonly linkFailure?: string
   readonly threads: ThreadReport
-  /** Why every finding stayed in the comment, when a thread was due. */
+  /** Why a finding due a thread stayed in the comment. */
   readonly threadFailure?: string
 }
 
@@ -164,7 +169,7 @@ const NOTHING: PostRead<never[]> = { kind: 'read', value: [] }
 
 /** Turns one text into what is sent, reading each fact the texts share once. */
 interface Linker {
-  link(text: string): { readonly body: string; readonly linked: number }
+  link(text: string): LinkedPost
   readonly failure?: string
 }
 
@@ -231,16 +236,15 @@ async function readLinks(
     comments: comments.kind === 'read' ? comments.value : [],
     ...(answeredBy !== undefined && { answeredBy }),
   }
-  const linkers = texts.map((text) => {
+  const link = (text: string): LinkedPost => {
     const { body, linked } = linkPost(underHeading(heading, text), facts)
     const own = text.startsWith(heading) ? body : body.slice(heading.length + 1)
-    return [text, { body: own, linked }] as const
-  })
-  if (linkers.some(([, { body }]) => body.length > MAX_BODY)) {
+    return { body: own, linked }
+  }
+  if (texts.some((text) => link(text).body.length > MAX_BODY)) {
     return asWritten("The links would carry the text past GitHub's limit.")
   }
-  const linked = new Map(linkers)
-  return { link: (text) => linked.get(text) ?? { body: text, linked: 0 } }
+  return { link }
 }
 
 /** A thread's text as the post it was split from would read, since the heading decides what is linked. */
@@ -262,6 +266,8 @@ interface ThreadWrite {
   readonly target: Extract<PostTarget, { kind: 'reply' | 'edit-thread' }>
   readonly text: string
   readonly finding: FindingName
+  /** The lines the comment loses once this lands. */
+  readonly item: Item
   /** What the thread already holds there, so a write that changes nothing is skipped. */
   readonly standing?: string
 }
@@ -343,10 +349,11 @@ async function arrangeReviewEdit(
   return {
     ...whole,
     ...split,
-    ahead: edits.map(({ id, body: text, finding }) => ({
+    ahead: edits.map(({ id, body: text, finding, item }) => ({
       target: { kind: 'edit-thread', id },
       text,
       finding,
+      item,
       standing: own.find((thread) => thread.id === id)?.body,
     })),
   }
@@ -358,41 +365,58 @@ async function arrangeResponse(
   whole: Arrangement,
   isEdit: boolean,
   postedAt: string | undefined,
+  repoUrl: string | undefined,
 ): Promise<Arrangement | Unarranged> {
   if (!answersLines(whole.body)) return whole
   const threads = await threadsFor(api)
   if ('unread' in threads) return threads
+  if (threads.length === 0) {
+    return { ...whole, kept: splitResponse(whole.body, threads).kept }
+  }
+
+  const reviews = await api.readReviews()
+  if (reviews.kind !== 'read') {
+    const detail = reviews.kind === 'failed' ? ` ${reviews.detail}` : ''
+    return {
+      unread: `The review could not be read, so an answer might reach the wrong thread.${detail}`,
+    }
+  }
+  const review = answeredReview(reviews.value, postedAt)
+  const listed: readonly Finding[] = findingsIn(review?.body ?? '', repoUrl)
 
   if (isEdit) {
     const { edits, ...split } = splitStandingResponse(
       whole.body,
       threads,
-      postedAt,
+      { postedAt, reviewedAt: review?.submittedAt ?? undefined },
+      listed,
     )
     const replies = threads.flatMap((thread) => thread.replies)
     return {
       ...whole,
       ...split,
-      ahead: edits.map(({ id, body: text, finding }) => ({
+      ahead: edits.map(({ id, body: text, finding, item }) => ({
         target: { kind: 'edit-thread', id },
         text: markReply(text),
         finding,
+        item,
         standing: replies.find((reply) => reply.id === id)?.body,
       })),
     }
   }
 
-  const { replies, ...split } = splitResponse(whole.body, threads)
+  const { replies, ...split } = splitResponse(whole.body, threads, listed)
   return {
     ...whole,
     ...split,
-    ahead: replies.map(({ thread, text, finding }) => {
+    ahead: replies.map(({ thread, text, finding, item }) => {
       // Only the newest reply counts, since the reviewer answering it asks for another.
       const last = thread.replies.at(-1)
       return {
         target: { kind: 'reply', to: thread.id },
         text: markReply(text),
         finding,
+        item,
         ...(last?.isResponse === true && { standing: last.body }),
       }
     }),
@@ -415,10 +439,10 @@ async function arrange(
     return arrangeReviewEdit(api, whole, target.id, pull.repoUrl)
   }
   if (heading === RESPONSE && target.kind === 'comment') {
-    return arrangeResponse(api, whole, false, undefined)
+    return arrangeResponse(api, whole, false, undefined, pull.repoUrl)
   }
   if (heading === RESPONSE && target.kind === 'edit-comment') {
-    return arrangeResponse(api, whole, true, answeredBy)
+    return arrangeResponse(api, whole, true, answeredBy, pull.repoUrl)
   }
   return whole
 }
@@ -432,11 +456,19 @@ interface SentAhead {
   readonly replied: readonly FindingName[]
   readonly edited: readonly FindingName[]
   readonly linked: number
-  /** The write that did not land, which stops the rest and the comment after them. */
-  readonly stopped?: Exclude<WriteOutcome, { kind: 'sent' }>
+  /** The writes GitHub refused, whose text stays in the comment. */
+  readonly refused: readonly ThreadWrite[]
+  /** GitHub's reason for the first of those. */
+  readonly refusal?: string
+  /** Why no answer came back, which stops the rest and the comment after them. */
+  readonly stopped?: string
 }
 
-/** Sends each thread write in order, skipping one whose words the thread already holds. */
+/**
+ * Sends each thread write in order, skipping one whose words the thread already
+ * holds. A refusal moves on, since it posted nothing and would refuse every
+ * rerun too, while a missing answer stops, since the reply may be up.
+ */
 async function sendAhead(
   api: PostApi,
   ahead: readonly ThreadWrite[],
@@ -444,20 +476,34 @@ async function sendAhead(
 ): Promise<SentAhead> {
   const replied: FindingName[] = []
   const edited: FindingName[] = []
+  const refused: ThreadWrite[] = []
+  let refusal: string | undefined
   let linked = 0
-  for (const { target, text, finding, standing } of ahead) {
+  for (const write of ahead) {
+    const { target, text, finding, standing } = write
     if (standing === undefined || wordsOf(standing) !== wordsOf(text)) {
       const sending = linker.link(text)
       const outcome = await api.write(target, sending.body)
-      if (outcome.kind !== 'sent') {
-        return { replied, edited, linked, stopped: outcome }
+      if (outcome.kind === 'unconfirmed') {
+        return { replied, edited, linked, refused, stopped: outcome.detail }
+      }
+      if (outcome.kind === 'refused') {
+        refused.push(write)
+        refusal ??= outcome.detail
+        continue
       }
       linked += sending.linked
     }
     const landed = target.kind === 'reply' ? replied : edited
     landed.push(finding)
   }
-  return { replied, edited, linked }
+  return {
+    replied,
+    edited,
+    linked,
+    refused,
+    ...(refusal !== undefined && { refusal }),
+  }
 }
 
 interface SentMain {
@@ -592,20 +638,31 @@ export async function post(
   )
 
   const first = await sendAhead(api, ahead, linker)
-  const { replied, edited, stopped } = first
+  const { replied, edited, refused, refusal, stopped } = first
+  const halted: ThreadReport = { opened: [], replied, edited, kept }
   if (stopped !== undefined) {
-    return refuse('post-failed', stopped.detail, {
-      mayHaveLanded: stopped.kind === 'unconfirmed',
-      halted: { opened: [], replied, edited, kept },
-    })
+    return refuse('post-failed', stopped, { mayHaveLanded: true, halted })
   }
 
-  const main = await sendMain(api, { body, target }, arranged, linker, head)
+  // A refused write's text goes back where it stood in the comment.
+  const settled =
+    refused.length === 0
+      ? arranged
+      : {
+          ...arranged,
+          body: without(
+            body,
+            ahead
+              .filter((write) => !refused.includes(write))
+              .map(({ item }) => item),
+          ),
+        }
+  const main = await sendMain(api, { body, target }, settled, linker, head)
   const { outcome, refusedLine } = main
   if (outcome.kind === 'sent') {
     const isEdit =
       target.kind === 'edit-comment' || target.kind === 'edit-review'
-    const threadFailure = refusedLine ?? arranged.failure
+    const threadFailure = refusedLine ?? refusal ?? arranged.failure
     return {
       isOk: true,
       reason: isEdit ? 'edited' : 'posted',
@@ -615,7 +672,12 @@ export async function post(
       ...(linker.failure !== undefined && { linkFailure: linker.failure }),
       threads:
         refusedLine === undefined
-          ? { opened, replied, edited, kept }
+          ? {
+              opened,
+              replied,
+              edited,
+              kept: [...kept, ...refused.map(({ finding }) => finding)],
+            }
           : {
               opened: [],
               replied,
@@ -637,7 +699,9 @@ export async function post(
     target.commit !== undefined &&
     target.commit !== head &&
     outcome.status === UNPROCESSABLE
-  return refuse(isPinRefused ? 'pin-refused' : 'post-failed', outcome.detail)
+  if (isPinRefused) return refuse('pin-refused', outcome.detail)
+  const hasLanded = replied.length > 0 || edited.length > 0
+  return refuse('post-failed', outcome.detail, hasLanded ? { halted } : {})
 }
 
 function notHere(what: string, id: number, number: number): string {

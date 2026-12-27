@@ -209,19 +209,27 @@ export function readFinding(
   }
 }
 
-/**
- * The lines the newest open review's findings link to. Only a commit, a changed
- * path, and line numbers are kept, so no text from the review reaches the post.
- */
-function reviewedLines(facts: PostFacts): ReviewedLines[] {
-  const { answeredBy, repoUrl, reviews } = facts
-  const review = reviews.findLast(
+/** The open review a response answers, being the newest posted before `answeredBy`. */
+export function answeredReview(
+  reviews: readonly ReviewRow[],
+  answeredBy: string | undefined,
+): ReviewRow | undefined {
+  return reviews.findLast(
     ({ body, submittedAt }) =>
       headingOf(body ?? '') === OPEN &&
       (answeredBy === undefined ||
         typeof submittedAt !== 'string' ||
         submittedAt <= answeredBy),
   )
+}
+
+/**
+ * The lines the newest open review's findings link to. Only a commit, a changed
+ * path, and line numbers are kept, so no text from the review reaches the post.
+ */
+function reviewedLines(facts: PostFacts): ReviewedLines[] {
+  const { answeredBy, repoUrl, reviews } = facts
+  const review = answeredReview(reviews, answeredBy)
 
   const changed = new Set(facts.changed)
   return linesOutsideFences(review?.body ?? '').flatMap((line) => {

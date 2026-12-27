@@ -379,7 +379,11 @@ describe('post', () => {
 
       const record = await run(api, { kind: 'comment' }, body)
 
-      expect(record).toMatchObject({ reason: 'posted', linked: 0 })
+      expect(record).toMatchObject({
+        reason: 'posted',
+        linked: 0,
+        linkFailure: expect.any(String),
+      })
       expect(sent.map((write) => write.body)).toEqual([body])
     })
   })
@@ -582,7 +586,15 @@ describe('post', () => {
         '',
       ].join('\n')
       const REPLY = `Fixed in ${COMMIT_LINK}.`
-      const both = [thread(), thread({ id: 31, path: 'src/b.ts', first: 9 })]
+      const both = [
+        thread(),
+        thread({
+          id: 31,
+          path: 'src/b.ts',
+          first: 9,
+          body: '**minor**: no.',
+        }),
+      ]
 
       it('should send each reply first and the comment last', async () => {
         const { api, sent } = fakeApi({ threads: threads(...both) })
@@ -612,7 +624,88 @@ describe('post', () => {
         })
       })
 
-      it('should stop at a reply that fails and say what landed', async () => {
+      it('should keep an answer whose reply GitHub refuses and send the comment', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(...both),
+          write: [refused('gone'), SENT, SENT],
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent.map(({ target }) => target)).toEqual([
+          { kind: 'reply', to: 30 },
+          { kind: 'reply', to: 31 },
+          { kind: 'comment' },
+        ])
+        expect(sent[2].body).toBe(
+          `## Review response\n\nTo the code review: both fixed.\n\n- **should-fix**, \`a.ts\` line 4: fixed in ${COMMIT_LINK}.\n`,
+        )
+        expect(record).toMatchObject({
+          reason: 'posted',
+          threads: { replied: [{ file: 'b.ts' }], kept: [{ file: 'a.ts' }] },
+          threadFailure: 'gone',
+        })
+      })
+
+      it.each<[string, WriteOutcome, object]>([
+        [
+          'say what landed when the comment is refused',
+          { kind: 'refused', status: 403, detail: 'Forbidden' },
+          {
+            mayHaveLanded: false,
+            halted: { replied: [{ file: 'a.ts' }, { file: 'b.ts' }] },
+          },
+        ],
+        [
+          'not call for a rerun when the comment got no answer',
+          { kind: 'unconfirmed', detail: 'timed out' },
+          { mayHaveLanded: true, halted: undefined },
+        ],
+      ])('should %s', async (_name, write, expected) => {
+        const { api } = fakeApi({
+          threads: threads(...both),
+          write: [SENT, SENT, write],
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect({ halted: undefined, ...record }).toMatchObject({
+          reason: 'post-failed',
+          ...expected,
+        })
+      })
+
+      it('should keep an answer to a finding the newest review kept in its comment', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(thread()),
+          reviews: {
+            kind: 'read',
+            value: [{ body: REVIEW, submittedAt: '2026-12-27T12:00:00Z' }],
+          },
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(sent.map(({ target }) => target.kind)).toEqual(['comment'])
+        expect(record).toMatchObject({ threads: { replied: [] } })
+      })
+
+      it('should send nothing when a thread matches and the reviews cannot be read', async () => {
+        const { api, sent } = fakeApi({
+          threads: threads(thread()),
+          reviews: { kind: 'failed', detail: 'HTTP 502' },
+        })
+
+        const record = await run(api, { kind: 'comment' }, RESPONSE)
+
+        expect(record).toMatchObject({
+          reason: 'post-failed',
+          mayHaveLanded: false,
+        })
+        expect(sent).toEqual([])
+      })
+
+      it('should stop at a reply that gets no answer and say what landed', async () => {
         const { api, sent } = fakeApi({
           threads: threads(...both),
           write: [SENT, { kind: 'unconfirmed', detail: 'timed out' }],

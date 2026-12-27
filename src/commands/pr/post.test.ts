@@ -206,6 +206,8 @@ describe('canon pr post', () => {
       ...over,
     })
 
+    beforeEach(() => writeFileSync(join(dir, 'reviews.json'), '[]'))
+
     it('should post a review with a thread per finding in the diff', async () => {
       writeFileSync(
         bodyFile,
@@ -307,7 +309,7 @@ describe('canon pr post', () => {
       ])
     })
 
-    it('should name what landed when a reply is refused and send no comment', async () => {
+    it('should try the comment after a refused reply and claim no reply landed', async () => {
       writeFileSync(join(dir, 'inline.json'), JSON.stringify([inline(30)]))
       writeFileSync(join(dir, 'fail'), 'gh: Forbidden (HTTP 403)')
       writeFileSync(
@@ -320,9 +322,12 @@ describe('canon pr post', () => {
       expect(record).toMatchObject({
         reason: 'post-failed',
         mayHaveLanded: false,
-        threads: { replied: [] },
       })
-      expect(writes()).toHaveLength(1)
+      expect(record).not.toHaveProperty('threads')
+      expect(writes()).toEqual([
+        'api -X POST repos/{owner}/{repo}/pulls/7/comments/30/replies --input -',
+        'api -X POST repos/{owner}/{repo}/issues/7/comments --input -',
+      ])
       expect(exit).toBe(1)
     })
 

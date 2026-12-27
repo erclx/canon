@@ -67,7 +67,7 @@ const MAY_HAVE_LANDED =
   'No answer came back from GitHub, so the text may have landed. Read the thread before running the verb again, since a second run would post it twice.'
 
 const HALTED =
-  'A write to one thread did not go through, so the comment after it was not sent. Run the verb again, since it skips a thread already holding its text.'
+  'The comment was not posted, though a write to a thread before it may be up. Run the verb again, since it skips a thread already holding its text.'
 
 export function registerPost(pr: Command): void {
   pr.command('post')
@@ -99,7 +99,8 @@ export function registerPost(pr: Command): void {
         '',
         'A `## Review response` comment is split the same way. Each line naming a file',
         'and a line goes out first as a reply in the one thread the posting account',
-        'opened there. A line matching no thread, or several, stays in the comment.',
+        'opened there under the same severity. A line matching no thread or several,',
+        'or a finding the newest review still lists in its comment, stays put.',
         '',
         'An edit of either updates the threads and replies it posted. It opens no new',
         'one, and leaves a thread its text no longer names as it is.',
@@ -124,8 +125,10 @@ export function registerPost(pr: Command): void {
         'A write runs once. When no answer comes back, `post-failed` carries',
         '`mayHaveLanded: true`, so read the thread before running it again.',
         '',
-        'When a write to a thread fails, the comment is not sent, and `threads` names',
-        'what landed. Run it again, since a thread already holding its text is skipped.',
+        'A reply GitHub refuses stays in the comment, with why in `threadFailure`. One',
+        'that gets no answer stops the post before the comment. A refusal carrying',
+        '`threads` posted no comment, so run it again. A thread already holding its',
+        'text is skipped.',
         '',
         'Record: number, reason, id, url, linked, threads, density, where `linked`',
         'counts the links added. `threads` holds `opened`, `replied`, `edited`, and',
@@ -635,7 +638,7 @@ async function runPost(
   }
   logThreads(threads)
   if (threadFailure !== undefined) {
-    logWarn(`Posted whole, with no thread opened. ${threadFailure}`)
+    logWarn(`A finding due a thread stayed in the comment. ${threadFailure}`)
   }
   outro()
   if (emitJson) {

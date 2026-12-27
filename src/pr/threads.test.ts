@@ -236,6 +236,29 @@ describe('threads', () => {
       ])
     })
 
+    it.each([
+      ['wraps to the margin', ['and the rest of the sentence.', '  - Fix: it']],
+      ['has a fence at the margin', ['```ts', 'const a = 1', '```']],
+      [
+        'has a fence at the margin after a blank line',
+        ['', '```ts', 'const a = 1', '```'],
+      ],
+    ])('should keep a finding whole when it %s', (_name, rest) => {
+      const body = review(
+        '**`src/a.ts`**',
+        '',
+        `- **minor** (${address('src/a.ts', 'L12')}): it breaks`,
+        ...rest,
+      )
+
+      const result = split(body)
+
+      expect(result).toMatchObject({ body, threads: [] })
+      expect(result.kept).toEqual([
+        { severity: 'minor', file: 'src/a.ts', line: 12 },
+      ])
+    })
+
     it('should read no finding inside a fence', () => {
       const body = review(
         '```markdown',
@@ -277,11 +300,11 @@ describe('threads', () => {
       const result = splitReviewEdit(body, findingsIn(body, REPO), [thread()])
 
       expect(result.edits).toEqual([
-        {
+        expect.objectContaining({
           id: 1,
           body: '**minor**: reworded.',
           finding: { severity: 'minor', file: 'src/a.ts', line: 12 },
-        },
+        }),
       ])
       expect(result.body).toBe(review(MARKER))
     })
@@ -324,11 +347,11 @@ describe('threads', () => {
       ])
 
       expect(result.replies).toEqual([
-        {
+        expect.objectContaining({
           thread: expect.objectContaining({ id: 1 }),
           text: 'Fixed in `abc1234`. It holds.',
           finding: { severity: 'minor', file: 'a.ts', line: 12 },
-        },
+        }),
       ])
       expect(result.body).toBe(response('Docs: none.'))
     })
@@ -376,6 +399,41 @@ describe('threads', () => {
       expect(result.kept).toEqual([
         { severity: 'UI box 3', file: 'a.ts', line: 12 },
       ])
+    })
+
+    it('should keep an answer whose severity is not the thread one', () => {
+      const body = response('- **should-fix**, `a.ts` line 12: fixed.')
+
+      expect(splitResponse(body, [thread()])).toMatchObject({
+        body,
+        replies: [],
+      })
+    })
+
+    it('should tell two threads on one line apart by severity', () => {
+      const { replies } = splitResponse(response(line), [
+        thread({ id: 2, body: '**critical**: no.' }),
+        thread(),
+      ])
+
+      expect(replies.map((reply) => reply.thread.id)).toEqual([1])
+    })
+
+    it('should keep an answer to a finding the answered review still lists', () => {
+      const body = response(line)
+      const listed = findingsIn(
+        review(
+          '**`src/a.ts`**',
+          '',
+          `- **minor** (${address('src/a.ts', 'L12')}): kept.`,
+        ),
+        REPO,
+      )
+
+      expect(splitResponse(body, [thread()], listed)).toMatchObject({
+        body,
+        replies: [],
+      })
     })
 
     it('should keep a finding that names no line', () => {
@@ -427,7 +485,7 @@ describe('threads', () => {
             ],
           }),
         ],
-        POSTED,
+        { postedAt: POSTED },
       )
 
       expect(result.edits.map(({ id, body }) => [id, body])).toEqual([
@@ -443,16 +501,30 @@ describe('threads', () => {
           thread({ replies: [reply(6, POSTED)] }),
           thread({ id: 2, createdAt: '2026-12-27T11:30:00Z' }),
         ],
-        POSTED,
+        { postedAt: POSTED },
       )
 
       expect(edits.map(({ id }) => id)).toEqual([6])
     })
 
+    it('should leave a reply an earlier response sent as it is', () => {
+      const body = response(line)
+
+      const result = splitStandingResponse(
+        body,
+        [thread({ replies: [reply(5, '2026-12-27T10:30:00Z')] })],
+        { postedAt: POSTED, reviewedAt: '2026-12-27T10:45:00Z' },
+      )
+
+      expect(result).toMatchObject({ body, edits: [] })
+    })
+
     it('should keep a line whose thread holds no reply of this response', () => {
       const body = response(line)
 
-      const result = splitStandingResponse(body, [thread()], POSTED)
+      const result = splitStandingResponse(body, [thread()], {
+        postedAt: POSTED,
+      })
 
       expect(result).toMatchObject({ body, edits: [] })
       expect(result.kept).toHaveLength(1)
