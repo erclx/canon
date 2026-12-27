@@ -1,6 +1,6 @@
 ---
 title: Click through a page
-description: The traps a session meets driving a page through canon browser, being the width, the touch session, hover, finding the element, a duplicate hidden at a width, a stale ref, and a refused file address, with the call that avoids each
+description: The traps a session meets driving a page through canon browser, being the width, the touch session, hover, finding the element, a duplicate hidden at a width, a stale ref, a check run again, and a refused file address, with the call that avoids each
 ---
 
 # Click through a page
@@ -54,6 +54,16 @@ A ref names an element in the snapshot that printed it. A re-render replaces tha
 - Run `pw snapshot` before a ref click when the page re-rendered on its own since that call, such as after a timer, a fetch, or an animation ending
 - Click a control that re-renders through a locator rather than a ref, since a locator resolves at the moment of the click
 - Read the page after the click, since a click that hit nothing looks like one that worked until something is read
+
+## Repeat a check
+
+A check typed again by hand differs from its first run, so a difference between two builds can come from the typing. A page left over from the last scenario carries its state into the next one the same way.
+
+- Keep the check as one `async (page) => { }` function in a file under the drive's folder, and run it unchanged with `pw run-code --filename=<file>.js`
+- Give each scenario a fresh page from `page.context().newPage()`, and close it when the scenario ends
+- Collect errors with `p.on('pageerror', ...)` set before `goto`, and return them with the result, since an error on load fires before a later listener hears it
+- Run a scenario that depends on a timer alone, since pages running beside it delay its clicks
+- Run any difference between two builds again alone before reporting it, and drop one that does not repeat
 
 ## Reach the page over http
 

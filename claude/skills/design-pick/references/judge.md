@@ -1,6 +1,6 @@
 ---
 title: Judge routing
-description: The design session's half of a run with a judge beside it, covering a judge named at launch or joining mid-run, each round's route and board labels, hold-all, product questions, app findings, the batch review, and the close
+description: The design session's half of a run with a judge beside it, covering a judge named at launch, started here, or joining mid-run, each round's pictures, route, and board labels, one build per verdict, hold-all, product questions, app findings, the batch review, and the close
 ---
 
 # Judge routing
@@ -18,11 +18,21 @@ A judge reaches the run one of two ways, and both switch it to judge-first.
 
 A talk session waiting on the operator drains no message until the operator next speaks, so a mid-run switch lands on the round after that answer.
 
+### Start a judge from here
+
+An operator may ask this session itself to start a judge. Launch it with the brief under `### Add a judge mid-run` in `${CLAUDE_SKILL_DIR}/../role-orchestrator/references/orchestrator-design-launch.md`, giving this session's sessionId as both the controller and the design session. Send it the next round.
+
 ## Each round
 
-Open the round's row in the judge's verdict table before sending it, writing the round and this session's lean, the arm it would pick, in `Lean`, or `none` when it leans no way. A lean written after the reply reads the judge's pick back as agreement, so the batch review could never show a split.
+Write this session's lean, the arm it would pick or `none`, to `leans.md` beside the verdict file before sending the round. A lean written after the reply reads the judge's pick back as agreement, so the batch review could never show a split.
 
-Then send the judge the finding the round settles, its frames by name, the options capture's path, and this session's sessionId for the reply, through `canon:session-relay`. On a rule round, name it a rule round and list its case frames and each fixed value no record line backs, per `rule-rounds.md` beside this file.
+- Name neither that file nor the lean in anything the judge reads, since a judge that saw the lean cannot be shown to differ from it
+- Copy the lean into the round's `Lean` cell once a pick or a second correction lands, and never on a first correction, since the redraw is still to be judged
+- Add the row and its lean yourself when the judge ends without replying
+
+Then send the judge the finding the round settles, its frames by name, the picture folder below, and this session's sessionId for the reply, through `canon:session-relay`. On a rule round, name it a rule round and list its case frames and each fixed value no record line backs, per `rule-rounds.md` beside this file.
+
+Compare the build a reply names with the one now on the page before routing it. When the reply names an older build, drop its verdict and wait for the one on the current build, since a late `clear` passes a page that is gone.
 
 | Judge's reply | Route                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
@@ -36,6 +46,19 @@ Send the judge each decision the operator makes, so its next verdict reads it as
 - Write no `Decision (operator)` line and apply no pick for a held round, since a pick the operator has not reviewed lands as nothing
 - Fill a close call's `Operator` cell in the verdict table once the operator answers it
 - Stop waiting on a judge gone silent or ended, and ask the operator that round as `drawing.md` states
+
+### Send readable pictures
+
+A composite of a whole round shrinks past reading when a model opens it, so it stays for the operator and the judge gets one picture per frame. Hide earlier rounds first, as `drawing.md` states for a composite.
+
+```bash
+frameboard capture --page <page> --root <board> --project <project> --out <folder> --json
+canon capture <url>/frames/<project>/<page>/<frame>.html --sections --selector body --width <px> --color-scheme <theme> --out <folder>/<frame>-<theme> --json
+```
+
+- Run the first on every round, which writes each frame in both themes
+- Add the second for a frame that scrolls or stands taller than 2,400px, once per width and theme, with `--selector body` since the default skips what sits outside `main`
+- Say that a round about a sticky or fixed part is read from the first command's pictures, since the second hides those parts
 
 ### Carry the notes
 
@@ -56,6 +79,16 @@ Every group already sits in its section from the draw, per `sections.md` beside 
 - Move the tone at once, as `### Ask by outcome` states for an overruled round, when the operator answers a close call mid-run with another arm
 
 A correction carries no pick, so change nothing until the redraw is judged. A Frameboard with no `section` verb takes the route `## Without the verb` in `sections.md` states, and the round goes to the operator with its pick in words.
+
+## One build per verdict
+
+A page that changes while the judge drives it earns a verdict on a build already gone. This section covers a served page or prototype, and a round of still frames alone carries no build number.
+
+- Show a build number on the page, and raise it on every save, never reusing one however close two saves fall
+- Send the build's name with the round and with every later build, as `Build <n>`, and the path of the file behind the page, since the judge gives no verdict on a build no message named
+- Name an app this session cannot number by its commit or release instead, as `Build <commit>`
+- Leave the files the judge drives alone until it sends `Build <name>: drive done`, drawing another round meanwhile. End the hold when the judge goes silent or ends.
+- Make an operator's change at once, since it never waits on a judge. Raise the number and message the judge before saving, so it starts its drive again on the new build.
 
 ## Hold-all
 
@@ -78,19 +111,7 @@ The judge never decides a product question, and nothing about it is held for the
 
 ## App findings
 
-A judge in app mode sends findings on the running app or prototype, beside the pick when the round also has frames. Name the page's live address in the round when it has one. Each finding is the judge's report, never yet a finding of this run.
-
-- Reproduce each finding the way an operator ask is, on the copy when one was made and on the served app only when it writes and shares nothing, then log it with source `judge`
-- Reply to the judge with what this session saw when a finding does not reproduce, and log nothing
-- Drop an unlogged finding the judge retracts, and reply to a retract of a logged one with the reproduction, since the log holds what this session saw
-- Send the judge each redeploy as it goes out, so it re-checks every open finding against the new build
-
-Before it drives, the judge asks what the page writes and who else is connected. Answer both, and make it a throwaway copy where the page writes or shares state.
-
-- Make the copy per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`, with its own data and a stand-in for each write that lands outside it, and send the judge its address
-- Copy the page's folder outside the repository instead when git does not track it, such as a board prototype, since a worktree leaves it out
-- Remake the copy from the build being judged before sending a redeploy or a numbered change, and send its new address, since an old copy reads a shipped fix as still open
-- Stop the copy's server and remove the copy once the judge has its close, making a new one if a later change opens the judge again
+Read `app-findings.md` beside this file before the first message about a running app or prototype. It covers what the judge asks before it drives, the throwaway copy, and how this run logs and answers each finding.
 
 ## The batch review
 
@@ -112,6 +133,14 @@ On an overruled round, move the `picked` tone so the page shows the decision. Cl
 
 Then mute each answered round that has a later round below it on its page, renaming its winner to end on `-picked` first, as `## Tones` in `sections.md` states. The hold kept it bright past the draw that would have muted it.
 
+### Lock the finished version
+
+Lock the picked frames, and send the controller the pick, only once the judge has passed the finished version, in place of the lock Step 6 of `SKILL.md` runs. A planner reads the lock as final, so a design still changing costs an amended plan.
+
+- Read it as passed when the picked frames stand as the judge read them, the operator's pick of another drawn arm included, so that pick locks at once
+- Wait for `agree` on a change that redraws a frame, since the judge has not seen the result
+- Lock on the operator's word alone when the run has no judge, when the judge is silent or gone, or when they release the pick over a `disagree`
+
 ### When the picks answer an intake
 
 A batch review whose picks leave no item unread in an intake folder closes that folder too. Put the grouping and the reach questions in the same call as the outcomes, per `${CLAUDE_SKILL_DIR}/../plan-intake-answer/references/ship-together.md`, and land both in the folder's overview, so the intake walk asks neither again.
@@ -128,6 +157,7 @@ A change made once the design is called locked goes to the judge like any round,
 2. Ask for `agree` or `disagree` on every number. Never ask the judge to write only on a fault, since its silence would then read as approval.
 3. Read a number with no reply as unjudged, and ask for it again by number.
 4. Take a `disagree` to the operator with its reason, since the change was their ask, and send a reworked change under a new number.
-5. Send the close again when the operator ends the session, if a change opened the judge after the last one.
+5. Unlock each frame a change reworks with `frameboard frame lock <ref> --off`, and lock the final frames once that change is agreed.
+6. Send the close again when the operator ends the session, if a change opened the judge after the last one.
 
 Tell the operator which changes are judged and which are not, by number, in every reply that hands over a change and again before the session ends. Report each change as unjudged when the judge session is gone or silent, and never as passed.
