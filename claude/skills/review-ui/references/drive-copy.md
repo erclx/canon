@@ -89,6 +89,8 @@ Any other refusal stops the pass with nothing posted, naming the `reason` and `m
 - `checkout-failed` means no checkout of the head could be added, so name its `commit`
 - `install-failed` means the install failed in that checkout, so name the `install.output` tail. The verb removed the checkout.
 
+- `gh-failed` on a project declaring targets means the changed files could not be read, so no app was picked
+
 A binary that rejects `--serve` as an unknown option predates the pass's server. Re-run the command without it, drive the Step 3 address, and say in the comment that the pass drove the worker's server.
 
 ### Load one page before box 1
@@ -99,6 +101,33 @@ When the record carries `url`, open it in the browser before the first box and r
 - Name a restart as the remedy, since the next pass's `--serve` starts the server fresh on a fresh copy
 - Treat a `preview-stale` refusal from the verb the same way, naming its `path` and `status`. The verb already stopped the server, and `stopped` reads whether it ended.
 
+## Drive each app the change touches
+
+A project declaring `[preview.targets.<name>]` tables gets a record carrying `target`, the app this copy serves, and `targets`, every app the pull request changed. `main` names the flat table. A record with neither key is one app, driven as above.
+
+Drive the boxes that belong to the app `target` names, then serve the next name in `targets` and drive its boxes, until every name has had a turn:
+
+```bash
+canon pr drive-copy <number> --serve --target <name> --json
+```
+
+- Read `tip` off `canon pr head <number> --json` before each further run. Stop the pass with nothing posted when it left `<head>`, since a pinned run would then serve a head the first app never showed.
+- Leave `--baseline` off, since the check below compares against the state before the first app was driven
+- The run ends the last app's server before it starts the next, so finish every box and sweep on one app before moving on
+- A record with no `url` means that app declares no `serve`. Drive the `url` that `canon pr local --root <worktree> --target <name> --json` returns, off the record's `worktree`.
+
+### Which boxes belong to an app
+
+Place a box by the page its line names, never by the diff, which this pass does not read. A box whose page fits no other app is driven on the first, and the verdict names the guess.
+
+- A name in `targets` with no box of its own takes no run. Say so in the comment, so a changed app nobody opened never reads as driven.
+- A refusal on one app stops the whole pass as it does above, since a verdict over one app would cover the head for both
+- Post one verdict over every app once the last is driven, naming under the address line the apps it drove
+
+### No declared preview
+
+`no-config` with `target` null means the project declares targets and none covers the change, with no flat table to fall to. Drive as usual off the Step 3 address, and never pass `--target` to force an app the change left alone.
+
 ## Stop the pass's server
 
 Run the stop on every path out of a pass that started a server, being the post, a stale page, and any stop after `--serve` returned `url`:
@@ -107,8 +136,8 @@ Run the stop on every path out of a pass that started a server, being the post, 
 canon pr drive-copy <number> --stop --json
 ```
 
-- `stopped` and `not-running` continue
-- A `checkout` reading `removed: false` left the pinned checkout on disk, so name its `path` and `detail` in the comment, and leave it for the next `--serve`, which prunes it
+- `stopped` and `not-running` continue. One stop ends every app's server, a crashed pass's included, and `servers` lists each.
+- A `checkout` reading `removed: false`, there or in a `servers` row, is still on disk. Name its `path` and `detail` in the comment, and leave it for the next `--serve`, which prunes it.
 - `stop-failed` means the group survived, so name its `pid` and `port` in the comment, or in the stop message when nothing is posted, and leave it for the dispatcher
 - Any other refusal, such as `gh-failed`, left the server up. Name the `reason` with the `pid` and `port` the `--serve` record carried, the same way.
 
