@@ -43,7 +43,7 @@ A batch launch names several small pull requests, and each still takes a pass of
 - Run `canon pr lift <number> --json` in the background on each close alone, as `### The close` states, so a closed pull request lifts while another in the batch stays open
 - Re-run the pass only for the number a re-review request names, since every other pull request in the batch keeps its own head
 - Skip a pull request whose evidence record carries no checklist as a UI reviewer, and drive the rest
-- Report a batch or wave pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
+- Report a batch or wave-pair pull request found touching a contract another track consumes to the controller and leave it unreviewed, since the diff overturned the reading that admitted it
 
 ## What to read and what to leave
 
@@ -146,5 +146,13 @@ One rung stays here because it differs between roles. A reviewer holds no featur
 - The role runs from the launch to the merge of each pull request it reviewed, across every pass. A re-review comes back from the worker directly, keeping the read the first pass paid for.
 - A session handed a second pull request is a new reviewer under a new launch, since the first one's reading of the change is exactly what the second must not carry.
 - A batch launch is one exception. The controller names its pull requests at launch, and the batch test keeps them small and contract-free, so a reading carried across them costs little.
-- A wave launch is the other. One reviewer takes a wave's rows in turn, each passing the batch test, and its role ends with the wave.
 - Treat this body as possibly older than the branch under review. A plugin skill loads from the marketplace cache rather than from the working tree.
+
+### A wave launch
+
+A wave launch is the other exception. One reviewer, code or UI, takes the wave's pull requests in turn as the controller messages each one, and its role ends with the wave.
+
+- In a wave pair each row passes the batch test. A shared reviewer, whose rows separate workers build, skips it, and takes heavy, `risk: high`, and large pull requests too.
+- A shared reviewer reviews a pull request touching a contract another track consumes, and reports it to the controller as well
+- A UI reviewer drives one at a time, posting its verdict and stopping its server before the next. A re-review asked for meanwhile waits its turn, so tell the worker.
+- Message the controller when a compaction is near, and finish the pull requests already in hand
