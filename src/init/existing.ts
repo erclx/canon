@@ -11,8 +11,11 @@ import { heldConfigs, scan } from '@/tooling/scan'
 /** The stack holding the hooks, scripts, and configs an init lays down. */
 const BASE_TOOLING = 'base'
 
-/** Why base tooling stays out of a project unless the operator asks for it. */
-export type LeaveReason = 'recorded' | 'has-code' | 'unread'
+/**
+ * Why base tooling stays out of a project unless the operator asks for it. A `stack` is the one nearest
+ * the project in the chain it already recorded, which is what a later tooling sync takes.
+ */
+export type LeaveReason = 'has-code' | 'unread' | { readonly stack: string }
 
 export interface ProjectReading {
   /** Absent on a fresh project, the one state where a base sync can lose nothing. */
@@ -47,9 +50,8 @@ function readLeave(
   target: string,
   replaces: readonly string[] | undefined,
 ): LeaveReason | undefined {
-  if (stampedChain(readStamp(target), 'tooling').includes(BASE_TOOLING)) {
-    return 'recorded'
-  }
+  const recorded = stampedChain(readStamp(target), 'tooling')
+  if (recorded.includes(BASE_TOOLING)) return { stack: recorded[0] }
   if (replaces === undefined) return 'unread'
   if (replaces.length > 0) return 'has-code'
 

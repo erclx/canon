@@ -126,15 +126,19 @@ export function planInit(flags: InitFlags): InitPlan {
   return { preview, total }
 }
 
-const LEFT_OUT: Readonly<Record<LeaveReason, string>> = {
-  recorded: 'already installed, so canon sync updates it',
-  'has-code': 'this project already has code, so pass --tooling to add it',
-  unread: 'this project could not be read, so pass --tooling to add it',
+function leftOutReason(reason: LeaveReason): string {
+  if (reason === 'has-code') {
+    return 'this project already has code, so pass --tooling to add it'
+  }
+  if (reason === 'unread') {
+    return 'this project could not be read, so pass --tooling to add it'
+  }
+  return `already installed, so canon tooling sync ${reason.stack} updates it`
 }
 
 function toolingPreview(tooling: ToolingPlan): PreviewLine[] {
   if (tooling.kind === 'leave') {
-    const text = `base tooling (skipped, ${LEFT_OUT[tooling.reason]})`
+    const text = `base tooling (skipped, ${leftOutReason(tooling.reason)})`
     return [{ level: 'warn', text }]
   }
 

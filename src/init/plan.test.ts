@@ -237,6 +237,18 @@ describe('planInit base tooling preview', () => {
     })
   })
 
+  it('should name the tooling sync that updates recorded tooling', () => {
+    const [line] = toolingLines({
+      kind: 'leave',
+      reason: { stack: 'vite-react' },
+    })
+
+    expect(line).toMatchObject({
+      level: 'warn',
+      text: expect.stringContaining('canon tooling sync vite-react'),
+    })
+  })
+
   it('should list what an asked-for install replaces without counting it', () => {
     const tooling = {
       kind: 'install',

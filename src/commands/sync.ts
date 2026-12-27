@@ -272,14 +272,9 @@ function renderTooling(report: CheckReport): void {
 
   if (!tooling.measured) {
     if (tooling.retired.length > 0) return
-    logWarn(
-      tooling.chain.length === 0
-        ? 'Not stamped. No chain recorded, so tooling drift is unmeasured.'
-        : `Recorded chain names no stack this toolkit ships: ${tooling.chain.join(' < ')}.`,
-    )
-    logInfo(
-      'Run `canon tooling sync <stack> --write` to record what this target holds.',
-    )
+    const [state, next] = unmeasuredToolingNotes(tooling.chain)
+    logWarn(state)
+    logInfo(next)
     return
   }
 
@@ -298,6 +293,24 @@ function renderTooling(report: CheckReport): void {
   }
   const next = toolingNextStep(tooling)
   if (next !== undefined) logInfo(next)
+}
+
+/**
+ * What an unmeasured tooling section says, and its next step. A first sync holds no file, so neither
+ * line names `--write`, which would replace a project's own hooks and scripts with no preview.
+ */
+export function unmeasuredToolingNotes(
+  chain: readonly string[],
+): readonly [state: string, next: string] {
+  return chain.length === 0
+    ? [
+        'No tooling recorded, so drift is unmeasured. `canon init` leaves base tooling out of a project that already has code.',
+        'Run `canon tooling sync base` to see which of your files it would replace, then choose.',
+      ]
+    : [
+        `Recorded chain names no stack this toolkit ships: ${chain.join(' < ')}.`,
+        'Run `canon tooling sync <stack>` to see which of your files it would replace, then choose.',
+      ]
 }
 
 /**

@@ -159,10 +159,10 @@ describe('readProject', () => {
   })
 
   describe('on a project with a stamp', () => {
-    it('should leave tooling the stamp records to canon sync', () => {
-      stampTooling(['base'])
+    it('should name the stack nearest the project as the recorded one', () => {
+      stampTooling(['vite-react', 'web', 'base'])
 
-      expect(readProject(target).leave).toBe('recorded')
+      expect(readProject(target).leave).toEqual({ stack: 'vite-react' })
     })
 
     it('should count no held edit as replaced', () => {

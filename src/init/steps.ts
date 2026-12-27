@@ -84,8 +84,8 @@ function leftOutNotice(
   tooling: Extract<ToolingPlan, { kind: 'leave' }>,
   target: string,
 ): string {
-  if (tooling.reason === 'recorded') {
-    return `Skipped: base tooling is already installed. Run 'canon sync ${target}' to update it.`
+  if (typeof tooling.reason === 'object') {
+    return `Skipped: base tooling is already installed. Run 'canon tooling sync ${tooling.reason.stack} ${target}' to see what changed and update it.`
   }
 
   const cause =

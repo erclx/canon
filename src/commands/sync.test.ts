@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { heldHookNotes, toolingNextStep } from '@/commands/sync'
+import {
+  heldHookNotes,
+  toolingNextStep,
+  unmeasuredToolingNotes,
+} from '@/commands/sync'
 import type { ToolingReport } from '@/sync/check'
 
 function drifted(retired: readonly string[]): ToolingReport {
@@ -26,6 +30,26 @@ describe('toolingNextStep', () => {
 
   it('should offer no write while a retired stack is in the chain', () => {
     expect(toolingNextStep(drifted(['go']))).toBeUndefined()
+  })
+})
+
+describe('unmeasuredToolingNotes', () => {
+  it('should send a project with no record to the sync that shows and asks', () => {
+    const notes = unmeasuredToolingNotes([]).join(' ')
+
+    expect(notes).toContain('`canon tooling sync base`')
+    expect(notes).toContain('replace')
+  })
+
+  it('should never name an unasked write on a project with no record', () => {
+    expect(unmeasuredToolingNotes([]).join(' ')).not.toContain('--write')
+  })
+
+  it('should never name an unasked write on a chain nothing ships', () => {
+    const notes = unmeasuredToolingNotes(['gone']).join(' ')
+
+    expect(notes).toContain('gone')
+    expect(notes).not.toContain('--write')
   })
 })
 

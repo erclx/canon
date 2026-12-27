@@ -279,16 +279,16 @@ describe('Base tooling step', () => {
     })
   })
 
-  it('should send recorded tooling to canon sync', () => {
+  it('should send recorded tooling to a sync of the stack it recorded', () => {
     const step = toolingStep({
       kind: 'leave',
-      reason: 'recorded',
+      reason: { stack: 'vite-react' },
       replaces: [],
     })
 
     expect(step).toMatchObject({
       kind: 'skip',
-      notice: expect.stringContaining("'canon sync ../app'"),
+      notice: expect.stringContaining("'canon tooling sync vite-react ../app'"),
     })
   })
 })
