@@ -22,6 +22,27 @@ Landing pages, campaign pages, portfolios. The reader has never used the thing a
 - **Motion is permitted and rationed.** Entrance motion for what genuinely leads the eye, nothing looping forever.
 - **Where a rule from another kind is wrong here:** dense tabular comparison, persistent chrome, and state indicators all read as product UI leaking onto a marketing page.
 
+### The message before the drawing
+
+A round drawn on a message nobody agreed gets thrown away with it, however good the arms were. Settle the words in chat first, in this order.
+
+- **The message comes first.** Agree with the operator what the thing is, who it is for, and why not the nearest alternative.
+- **The section list comes second.** Give each section the one thing it says that no other does. Cut a section with none before it is drawn.
+- **Each shown command gets run.** Run it as a new user would, in a project like theirs, and put what happened on the claim list in the `ui-craft` page copy reference.
+
+Some rounds have nothing to agree, and some have nobody to ask.
+
+- **An agreed message is read back.** Where chat or a note already settled it, say it back in one line and draw.
+- **A small ask skips the question.** A round on one button, or on one section whose message stands, asks only where it changes the message.
+- **A run nobody can answer draws on.** It writes the message and the section list into its output and says neither was agreed.
+
+### Pictures and the page ground
+
+A marketing page drawn from its app's own look reads as one flat tone, with the product lost inside it.
+
+- **The page ground differs from the ground in its pictures.** The product then stands off the page instead of melting into it.
+- **Each theme shows its own pictures.** A dark page shows the product in its dark theme and a light page in its light one.
+
 ## Application and product UI
 
 Dashboards, tools, admin surfaces, agentic and assistant interfaces. The reader is mid-task and already knows the domain.
