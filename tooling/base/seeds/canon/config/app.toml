@@ -16,9 +16,8 @@
 # The path or address that opens the app's start state.
 # access = "/"
 
-# Only for an app no browser can ever open: the reason. It turns the UI
-# review off for the whole repository, and is refused beside access, a
-# target, or [preview].
+# Why no browser can ever open this app. Turns the UI review off for the
+# whole repository, and is refused beside access, a target, or [preview].
 # no-address = "A VS Code extension"
 
 # Scenario files a drive runs first.
