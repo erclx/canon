@@ -35,12 +35,33 @@ describe('checkConfigFolder', () => {
   it('should pass every file holding known keys of the right type', () => {
     write(
       'app.toml',
-      '[drive]\nlaunch = "bun run preview"\nno-address = "A VS Code extension"\n[preview]\nport = 4173\n',
+      '[drive]\nlaunch = "bun run preview"\n[preview]\nport = 4173\n',
     )
     write('context.toml', 'roots = ["src"]\ngate-length = true\n')
     write('markdown.toml', '[markdown]\ngated = ["docs/"]\n')
 
     expect(checkConfigFolder(root)).toEqual([])
+  })
+
+  it('should pass a project declaring it has no address', () => {
+    write('app.toml', '[drive]\nno-address = "A VS Code extension"\n')
+
+    expect(checkConfigFolder(root)).toEqual([])
+  })
+
+  it.each([
+    ['with an empty reason', 'no-address = ""\n'],
+    ['beside an address', 'no-address = "A VS Code extension"\naccess = "/"\n'],
+  ])('should fail no-address %s', (_name, keys) => {
+    write('app.toml', `[drive]\n${keys}`)
+
+    expect(kinds()).toEqual(['fail bad-value canon/config/app.toml'])
+  })
+
+  it('should report a no-address of the wrong type once', () => {
+    write('app.toml', '[drive]\nno-address = true\n')
+
+    expect(kinds()).toEqual(['fail wrong-type canon/config/app.toml'])
   })
 
   it('should skip the files canon writes itself', () => {

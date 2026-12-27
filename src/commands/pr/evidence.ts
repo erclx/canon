@@ -17,7 +17,6 @@ import {
   type EvidenceReading,
   groupEvidence,
   hasMarkedEvidenceComment,
-  noAddressOf,
   isEvidencePath,
   PNG_HEADER_BYTES,
   readChecklistBoxes,
@@ -39,6 +38,7 @@ import {
   readRebasedPaths,
   readUnmergedCommits,
 } from '@/pr/lift'
+import { type NoAddressRead, noAddressFrom } from '@/config/no-address'
 import { isPainted, paintedPatternsOf } from '@/pr/painted'
 import {
   APP_CONFIG_REL,
@@ -333,9 +333,12 @@ export function registerEvidence(pr: Command): void {
         'The ok, no-evidence, and --check records carry `undrivable`, the reason',
         '`no-address` gives under [drive] in canon/config/app.toml at the pull',
         'request head, present only when the project declares it. No browser can',
-        'open that app, so no box is drivable and no reel is owed. An empty',
-        'reason or a config that does not parse is warned about and declares',
-        'nothing, so the boxes stay drivable.',
+        'open that app, so no box is drivable and no reel is owed, and a rendered',
+        'body says so above the checklist. An empty reason, a config that does',
+        'not parse, and a key beside an `access`, a target, or a [preview] table',
+        'are each warned about and declare nothing, so the boxes stay drivable.',
+        'So does a head read that fails, which never takes the key from the',
+        'checkout.',
         '',
         'The ok, no-evidence, and --check records carry `uncaptured`, the',
         'painted paths the pull request changed while no evidence image did, in',
@@ -529,21 +532,14 @@ async function readImage(
 interface JudgedTables {
   readonly painted: AppTableRead
   readonly deviceClasses: AppTableRead
-  readonly drive: AppTableRead
+  readonly noAddress: NoAddressRead
 }
 
 function judgedTables(files: ConfigFiles): JudgedTables {
   return {
     painted: readAppTableFrom(files, 'painted'),
     deviceClasses: readAppTableFrom(files, 'device-classes'),
-    // `no-address` never lived in the old drive file, so asking for it would spend a call on nothing.
-    drive: readAppTableFrom(
-      {
-        ...files,
-        read: (rel) => (rel === APP_CONFIG_REL ? files.read(rel) : undefined),
-      },
-      'drive',
-    ),
+    noAddress: noAddressFrom(files),
   }
 }
 
@@ -953,7 +949,7 @@ async function runEvidence(
   }
   if (headTables.kind === 'failed') {
     logWarn(
-      `${headTables.message}, so the painted globs, device classes, and no-address key come from this checkout and may be stale.`,
+      `${headTables.message}, so the painted globs and device classes come from this checkout and may be stale, and any no-address key is ignored.`,
     )
   }
   const tables =
@@ -971,11 +967,18 @@ async function runEvidence(
     tables.deviceClasses,
     [...pullFiles.present.keys()].filter((path) => isPainted(path, painted)),
   )
-  const noAddress = noAddressOf(tables.drive)
+  // A stale checkout could turn a review off, so only the head's own key counts.
+  const noAddress: NoAddressRead =
+    headTables.kind === 'read' ? headTables.tables.noAddress : { ok: true }
   if (!noAddress.ok) {
     logWarn(`${noAddress.message} Every box still counts as drivable.`)
   }
   const undrivable = noAddress.ok ? noAddress.reason : undefined
+  if (undrivable !== undefined) {
+    logWarn(
+      `The project declares no address (${undrivable}), so no UI review is owed and a person runs each box.`,
+    )
+  }
   const undrivableField = undrivable !== undefined && { undrivable }
   const uncaptured = readUncaptured(
     [...pullFiles.present.keys()],
@@ -1258,6 +1261,7 @@ async function runEvidence(
     coveredWidths,
     previewBuilt,
     deviceClasses,
+    undrivable,
   )
 
   const caseCount = states.reduce((n, s) => n + s.items.length, 0)

@@ -199,6 +199,8 @@ export function toEvidenceGate(
   const reels = readReels(record.reels)
   const reelSkips = readReelSkips(record.reelSkips)
   const defaultWidth = defaultReelWidth(classes)
+  const undrivable =
+    typeof record.undrivable === 'string' ? record.undrivable : undefined
   return {
     isSettled: record.reason === 'settled',
     owed: Array.isArray(record.owed) ? record.owed.map(String) : [],
@@ -214,10 +216,11 @@ export function toEvidenceGate(
       owedWidths: owedReelWidths(
         readChecklistBoxes(record.checklist),
         classes,
-        typeof record.undrivable === 'string' ? record.undrivable : undefined,
+        undrivable,
       ),
     }),
     ...(defaultWidth !== DEFAULT_REEL_WIDTH && { defaultWidth }),
+    ...(undrivable !== undefined && { undrivable }),
   }
 }
 

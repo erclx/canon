@@ -1,4 +1,3 @@
-import type { AppTableRead } from '@/config/app'
 import {
   DEVICE_CLASSES,
   type DeviceClass,
@@ -58,6 +57,9 @@ const REEL_WIDTH_SKIP_LINE = /^\*\*No reel at ([1-9]\d*):\*\*\s*(.*)$/
 
 /** How the line naming the painted paths changed with no capture opens. */
 const UNCAPTURED_PREFIX = '**Uncaptured:**'
+
+/** How the line over a checklist no driver can run opens. */
+const NO_ADDRESS_PREFIX = '**No address:**'
 
 /** The most pixels a reel asks for in the comment, since one filmed wider is shrunk to fit the column. */
 const REEL_MAX_EMBED = 960
@@ -587,6 +589,16 @@ function uncapturedLines(
   return [`${UNCAPTURED_PREFIX} ${paths}`, '']
 }
 
+/** The line telling a reader no UI review runs the boxes below it, or nothing for a project with an address. */
+function noAddressLines(undrivable: string | undefined): string[] {
+  if (undrivable === undefined) return []
+  const reason = undrivable.replace(/\s+/g, ' ').replace(/\.$/, '')
+  return [
+    `${NO_ADDRESS_PREFIX} ${escapeCell(reason)}. No UI review drives this app. A person runs each box below in it.`,
+    '',
+  ]
+}
+
 export function evidenceMarker(head: string): string {
   return `${MARKER_PREFIX} head=${head} -->`
 }
@@ -611,6 +623,7 @@ export function renderEvidenceBody(
   ),
   previewBuilt?: string,
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
+  undrivable?: string,
 ): string {
   const covering = new Set(
     reels.map((reel) => reel.width).filter((width) => coveredWidths.has(width)),
@@ -618,7 +631,7 @@ export function renderEvidenceBody(
   const owed =
     checklist === undefined
       ? []
-      : owedReelWidths(readChecklistBoxes(checklist), classes)
+      : owedReelWidths(readChecklistBoxes(checklist), classes, undrivable)
   const covered =
     covering.size > 0 && owed.every((width) => covering.has(width))
   const splitSkip = covering.size > 0 && !covered
@@ -647,7 +660,15 @@ export function renderEvidenceBody(
   const closing =
     checklist === undefined
       ? []
-      : [CHECKLIST_HEADING, '', CHECKLIST_START, checklist, CHECKLIST_END, '']
+      : [
+          CHECKLIST_HEADING,
+          '',
+          ...noAddressLines(undrivable),
+          CHECKLIST_START,
+          checklist,
+          CHECKLIST_END,
+          '',
+        ]
   if (states.length === 0) {
     return [...opening, ...closing, evidenceMarker(head)].join('\n')
   }
@@ -1178,39 +1199,6 @@ function readBoxWidth(text: string): { width?: number } {
   if (opening === text) return {}
   const width = /, ([1-9]\d*)$/.exec(opening)?.[1]
   return width === undefined ? {} : { width: Number(width) }
-}
-
-export type NoAddressRead =
-  | {
-      readonly ok: true
-      /** Why no browser can open the app, absent when the project declares nothing. */
-      readonly reason?: string
-    }
-  | { readonly ok: false; readonly message: string }
-
-/**
- * The reason `no-address` gives in a `[drive]` table already read. A value the
- * reader cannot trust is refused rather than read as declared, since the key
- * turns a review off.
- */
-export function noAddressOf(read: AppTableRead): NoAddressRead {
-  if (read.kind === 'absent') return { ok: true }
-  if (read.kind === 'unparsable') {
-    return { ok: false, message: `${read.source} ${read.detail}.` }
-  }
-  const { value } = read
-  if (typeof value !== 'object' || value === null) {
-    return { ok: false, message: `${read.source}: drive needs a table.` }
-  }
-  if (!('no-address' in value)) return { ok: true }
-  const reason = value['no-address']
-  if (typeof reason !== 'string' || reason.trim() === '') {
-    return {
-      ok: false,
-      message: `${read.source}: ${read.spell('no-address')} needs a string saying why the app has no address.`,
-    }
-  }
-  return { ok: true, reason: reason.trim() }
 }
 
 /** The viewport width a reel at each device class films at, as `reel-widths.md` passes `--viewport`. */

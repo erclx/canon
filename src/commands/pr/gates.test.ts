@@ -110,7 +110,11 @@ describe('toEvidenceGate', () => {
       undrivable: 'A VS Code extension',
     })
 
-    expect(gate).toMatchObject({ hasDrivableBox: false, owedWidths: [] })
+    expect(gate).toMatchObject({
+      hasDrivableBox: false,
+      owedWidths: [],
+      undrivable: 'A VS Code extension',
+    })
   })
 
   it('should owe no width when the record carries no checklist', () => {
