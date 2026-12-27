@@ -375,10 +375,9 @@ export function answersLines(body: string): boolean {
 }
 
 /**
- * The one thread an answer names, or none when no thread or several answer to
- * the name. A thread of another severity is another finding, and one the review
- * still lists in its comment has no thread, whatever an older pass opened there.
- * An answer to a UI box names a line too, and no thread holds one.
+ * The one thread an answer names, or none when no thread or several match. A UI
+ * box, a finding of another severity, and one the review still lists in its
+ * comment each name a line too, and an older thread there is not theirs.
  */
 function threadFor(
   { name }: Answer,
