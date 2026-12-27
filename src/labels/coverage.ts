@@ -24,7 +24,10 @@ export interface Coverage {
  * prefix census was measured against. A glob would invalidate that measurement,
  * so the rule stays a `startsWith`.
  */
-function matches(path: string, prefixes: readonly string[]): boolean {
+export function matchesPrefix(
+  path: string,
+  prefixes: readonly string[],
+): boolean {
   return prefixes.some((prefix) => path.startsWith(prefix))
 }
 
@@ -42,7 +45,9 @@ export function resolveCoverage(
   const uncovered: string[] = []
 
   for (const path of paths) {
-    const labels = map.domains.filter((row) => matches(path, row.prefixes))
+    const labels = map.domains.filter((row) =>
+      matchesPrefix(path, row.prefixes),
+    )
 
     // A label wins over a decline, since calling a path both tables claim unlabelled would contradict it.
     if (labels.length > 0) {
@@ -50,7 +55,9 @@ export function resolveCoverage(
       continue
     }
 
-    const row = map.declined.find((entry) => matches(path, entry.prefixes))
+    const row = map.declined.find((entry) =>
+      matchesPrefix(path, entry.prefixes),
+    )
     if (row !== undefined) {
       declined.push({ path, reason: row.reason })
       continue
