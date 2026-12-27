@@ -699,6 +699,44 @@ describe('placeTask', () => {
     ).not.toContain(false)
   })
 
+  it('should create the ordering file for the first row on a board carrying none', async () => {
+    await seedTask('v1.0-one', { title: 'v1.0: One' })
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+      waiting: 'Not planned',
+    })
+
+    const text = await readFile(orderingPath(ROOT), 'utf8')
+    expect(outcome).toMatchObject({ ok: true, position: 1, from: undefined })
+    expect(text).toMatch(/^---\ntitle: Priority\n/)
+    expect(text).toContain('| [v1.0: One](v1.0-one.md) | Not planned |')
+  })
+
+  it('should land both rows when two calls create the board at once', async () => {
+    await seedTask('v1.0-one')
+    await seedTask('v1.1-two')
+
+    const outcomes = await Promise.all([
+      placeTask(ROOT, 'v1.0-one', 'Needs a plan', { waiting: 'first' }),
+      placeTask(ROOT, 'v1.1-two', 'Needs a plan', { waiting: 'second' }),
+    ])
+
+    expect(outcomes).toMatchObject([{ ok: true }, { ok: true }])
+    expect((await stemsUnder('Needs a plan')).toSorted()).toEqual([
+      'v1.0-one',
+      'v1.1-two',
+    ])
+  })
+
+  it('should leave no ordering file behind a refused place on a board carrying none', async () => {
+    await seedTask('v1.0-one')
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'In flight')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'group-rule' })
+    expect(existsSync(orderingPath(ROOT))).toBe(false)
+  })
+
   describe('refuses', () => {
     it('an In flight row whose task cites no plan, on plan-unstated', async () => {
       await seedTask('v1.0-one')
@@ -877,6 +915,21 @@ describe('moveToBacklog', () => {
     const text = await readFile(backlogPath(ROOT), 'utf8')
     expect(text).toMatch(/^---\ntitle: Backlog\n/)
     expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
+  })
+
+  it('should create an ordering file of three empty groups for a board carrying none', async () => {
+    await seedTask('v1.0-one', { title: 'v1.0: One' })
+
+    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
+
+    const { groups } = parsed(await readFile(orderingPath(ROOT), 'utf8'))
+    expect(outcome).toMatchObject({ ok: true, from: undefined })
+    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
+    expect(groups).toEqual({
+      'In flight': [],
+      'Up next': [],
+      'Needs a plan': [],
+    })
   })
 
   it('should refuse a task already in the backlog rather than duplicate it', async () => {
@@ -1102,6 +1155,15 @@ describe('promoteTask', () => {
       ok: false,
       reason: 'top-group',
     })
+  })
+
+  it('should refuse a board carrying no ordering file rather than create one', async () => {
+    await seedTask('v1.0-one')
+
+    const outcome = await promoteTask(ROOT, 'v1.0-one')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-ordering' })
+    expect(existsSync(orderingPath(ROOT))).toBe(false)
   })
 
   it('should refuse a task with no row', async () => {

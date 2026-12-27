@@ -723,6 +723,13 @@ export interface Edited {
   readonly launch?: 'derived' | 'none'
 }
 
+export interface WriteOptions {
+  /** Runs under the same lock once the board is written. */
+  readonly settle?: (written: BoardWritten) => Promise<BoardWritten>
+  /** Writes `priority.md` when the board has none, rather than refusing. */
+  readonly creates?: boolean
+}
+
 /**
  * Runs one verb as one read, one render, and one write of `priority.md`, with
  * `settle` under the same lock. A group change is checked against the target
@@ -732,25 +739,30 @@ export async function writeBoard(
   root: string,
   stem: string,
   edit: (board: Board) => Edited | BoardRefused,
-  settle?: (written: BoardWritten) => Promise<BoardWritten>,
+  { settle, creates = false }: WriteOptions = {},
 ): Promise<BoardOutcome> {
-  return withTaskBoard(root, stem, async (path) => {
+  return withTaskBoard(root, stem, creates, async (path) => {
     const outcome = await writeLocked(root, stem, path, edit)
     return outcome.ok && settle ? settle(outcome) : outcome
   })
 }
 
-/** Runs a write under the board lock, refusing first when the board or the task's file is missing. */
+/**
+ * Runs a write under the board lock, refusing first when the board or the
+ * task's file is missing. A missing `priority.md` is refused too, unless the
+ * caller `creates` it.
+ */
 async function withTaskBoard<T>(
   root: string,
   stem: string,
+  creates: boolean,
   run: (path: string) => Promise<T | BoardRefused>,
 ): Promise<T | BoardRefused> {
   const dir = tasksDir(root)
   if (!existsSync(dir)) return refuse('no-board', `No task board at ${dir}.`)
 
   const path = orderingPath(root)
-  if (!existsSync(path)) {
+  if (!creates && !existsSync(path)) {
     return refuse('no-ordering', `No ordering file at ${path}.`)
   }
 
@@ -802,15 +814,29 @@ async function withBoardLock<T>(
   }
 }
 
+/** The board a first `place` starts from, every group following from the render. */
+const NEW_ORDERING = `---
+title: Priority
+description: Execution order by readiness, with the blocker named on every row that carries one
+---
+
+# Priority
+`
+
 interface BoardRead {
   readonly ok: true
-  readonly text: string
+  /** The file as read, undefined when the board has none yet. */
+  readonly text: string | undefined
   readonly board: Board
 }
 
+async function readOrdering(path: string): Promise<string | undefined> {
+  return existsSync(path) ? readFile(path, 'utf8') : undefined
+}
+
 async function readForWrite(path: string): Promise<BoardRead | BoardRefused> {
-  const text = await readFile(path, 'utf8')
-  const parse = parseBoard(text)
+  const text = await readOrdering(path)
+  const parse = parseBoard(text ?? NEW_ORDERING)
   if (!parse.ok) {
     return parse.kind === 'doubled'
       ? refuse(
@@ -831,9 +857,9 @@ async function readForWrite(path: string): Promise<BoardRead | BoardRefused> {
 /** The lock holds off other verbs only, so a hand edit during a render is caught by recompare. */
 async function handEdited(
   path: string,
-  before: string,
+  before: string | undefined,
 ): Promise<BoardRefused | undefined> {
-  if ((await readFile(path, 'utf8')) === before) return undefined
+  if ((await readOrdering(path)) === before) return undefined
 
   return refuse(
     'board-changed',
@@ -898,7 +924,8 @@ export interface PlaceOptions {
 /**
  * Puts a task under a group from anywhere: another group, the backlog, or no
  * surface. A backlog line is removed in the same call, since a task on both
- * surfaces is the `row-duplicated` finding and a two-step move strands it.
+ * surfaces is the `row-duplicated` finding and a two-step move strands it. A
+ * board with no `priority.md` gets one, so a new project needs no hand edit.
  */
 export async function placeTask(
   root: string,
@@ -960,13 +987,16 @@ export async function placeTask(
     }
   }
 
-  return writeBoard(root, stem, edit, async (written) => {
-    const removed = await removeFromBacklog(root, stem)
-    return {
-      ...written,
-      from: written.from ?? (removed ? 'backlog' : undefined),
-      backlog: removed,
-    }
+  return writeBoard(root, stem, edit, {
+    creates: true,
+    settle: async (written) => {
+      const removed = await removeFromBacklog(root, stem)
+      return {
+        ...written,
+        from: written.from ?? (removed ? 'backlog' : undefined),
+        backlog: removed,
+      }
+    },
   })
 }
 
@@ -1023,7 +1053,7 @@ export async function moveToBacklog(
     )
   }
 
-  return withTaskBoard<BacklogWritten>(root, stem, async (path) => {
+  return withTaskBoard<BacklogWritten>(root, stem, true, async (path) => {
     const read = await readForWrite(path)
     if (!read.ok) return read
 
@@ -1036,9 +1066,10 @@ export async function moveToBacklog(
     }
 
     const { task } = await deriveCells(root, { stem, label: stem })
-    const text = found
-      ? await renderBoard(root, withoutRow(read.board, stem))
-      : undefined
+    const text =
+      found || read.text === undefined
+        ? await renderBoard(root, withoutRow(read.board, stem))
+        : undefined
 
     const changed = await handEdited(path, read.text)
     if (changed) return changed

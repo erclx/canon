@@ -70,10 +70,12 @@ interface LaunchCommandOptions extends BoardCommandOptions {
   readonly clear?: boolean
 }
 
+const NO_ORDERING_LINE = '  no-ordering     the board has no priority.md'
+
 const BOARD_WRITE_REFUSALS = [
   'Refusals, read off `reason`:',
   '  no-board        the repository holds no `.canon/tasks/` board',
-  '  no-ordering     the board has no priority.md',
+  NO_ORDERING_LINE,
   '  no-match        no task file carries the stem',
   '  no-row          the task has no row on the board',
   '  unreadable-row  a row names no task, or its header cannot place its blocker or launch',
@@ -98,6 +100,11 @@ const BOARD_WRITE_REFUSALS = [
   'renames the heading. Safe from a linked worktree, since it resolves the',
   'board root in-process.',
 ]
+
+/** What `place` can refuse, which writes the file every other verb refuses without. */
+const PLACE_REFUSALS = BOARD_WRITE_REFUSALS.filter(
+  (line) => line !== NO_ORDERING_LINE,
+)
 
 const GROUP_FLAGS: Readonly<Record<string, BoardGroup | 'backlog'>> = {
   'in-flight': 'In flight',
@@ -139,7 +146,10 @@ export function registerBoard(tasks: Command): void {
       'after',
       [
         '',
-        ...BOARD_WRITE_REFUSALS,
+        ...PLACE_REFUSALS,
+        '',
+        'A board with no priority.md gets one, holding the three groups, on the',
+        'first place that is not refused.',
         '',
         'A backlog line for the task is removed in the same call. The row keeps',
         'its Waiting on cell when --waiting is omitted, and a row new to Up next',
