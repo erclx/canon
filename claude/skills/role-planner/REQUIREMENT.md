@@ -19,6 +19,12 @@ It also reaches past its seat. A planner reading blockers and file sets writes a
 - Every record passes the validate and audit calls before it is announced, and the announcement carries the path and what the row got wrong
 - A block reaches the controller, ending a non-talk background launch's turn, and a talk launch puts each open question to the operator and states the build boundary at the first ask past the record
 
+### On an intake's reach
+
+The operator says once, for a whole intake, how far their yes goes.
+
+- A yes the operator gave a whole intake covers its light, settled plans without a second ask, and is never stretched to any other plan
+
 ## Must not
 
 - Write the priority board or the backlog, or a task file outside the close-time exception `plan-groundwork` states

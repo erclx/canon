@@ -47,7 +47,7 @@ Run `canon tasks plan-answers <plan> --json` and read `launchable` off the recor
 
 ### Refusals and staging
 
-A refusal or a staged plan holds the row as surely as an open question.
+A refusal, a staged plan, or a short reach holds the row too. Read the newest `Reach:` line in the `00-overview.md` of the row's `Intake:` folder, and hold a row that has one until `approved` is set, since `rows` and `plans` leave the build to the operator. An `Approval reach` entry means the cited yes does not cover this plan.
 
 - Any other refusal, or no `launchable` key: treat the row as unverified, name what could not be read, and fall back, since a gate reading nothing is not running
 - A plan still staging batches in one file with `**Batch N**` sub-headings reports an `open` entry labeled `Batch staging`, so the row waits on a split

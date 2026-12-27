@@ -413,6 +413,17 @@ Approved: operator, <YYYY-MM-DD>, in <session name>
 - Keep the line outside `## Questions`, since the planner fills no `- Answer:` slot. A line placed after the first section reads as prose and approves nothing.
 - Under the line, `canon tasks plan-answers` launches a blank `needs your call` question and lists it under `deferred`, for the building session to ask at build. A typed answer still wins.
 
+A plan the operator never read can cite the reach they gave its intake instead, dated as the `Reach:` line it cites:
+
+```markdown
+Approved: operator, <YYYY-MM-DD>, by the reach in `.canon/intake/<nn>-<slug>/00-overview.md`
+```
+
+- Write it only where the newest `Reach:` line under that overview's `## Ready` reads `builds`, the plan grades light, and no question waits on the operator
+- Cite only the folder on the plan's own task's `Intake:` line, since a yes to one intake says nothing about another
+- Drop the line when an amendment raises the weight or opens a question for the operator, and ask them for the plan
+- `canon tasks plan-answers` holds a plan that breaks any of these as `Approval reach` and names which. A plain approval counts at any weight, since the operator read that plan.
+
 ## Template
 
 Each H3 below shows where a section groups once it passes 5 bullets. A section of 5 or fewer drops its H3s and keeps its bullets flat, except `## Risks` and `## Verbatim`, which take an H3 per risk or block at any count.
