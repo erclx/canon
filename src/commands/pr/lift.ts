@@ -149,6 +149,8 @@ export function registerLift(pr: Command): void {
         '            draft, and never reads a release-please or Dependabot pull',
         '            request. The record lists each as `pending` with its run link',
         "            and that run's state, left off when the read fails",
+        '            A project declaring `no-address` binds no box, and the',
+        '            evidence gate carries its reason as `undrivable`',
         '  standing  the head is fresh against the base, not stale or conflicted',
         '  ci        every required check run on the tip passed, waited on up to --wait',
         '',

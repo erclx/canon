@@ -177,6 +177,7 @@ export interface EvidenceCheckRecord {
   readonly owed?: unknown
   readonly checklist?: unknown
   readonly drivable?: unknown
+  readonly undrivable?: unknown
   readonly uncaptured?: unknown
   readonly reels?: unknown
   readonly reelSkip?: unknown
@@ -198,6 +199,8 @@ export function toEvidenceGate(
   const reels = readReels(record.reels)
   const reelSkips = readReelSkips(record.reelSkips)
   const defaultWidth = defaultReelWidth(classes)
+  const undrivable =
+    typeof record.undrivable === 'string' ? record.undrivable : undefined
   return {
     isSettled: record.reason === 'settled',
     owed: Array.isArray(record.owed) ? record.owed.map(String) : [],
@@ -210,9 +213,14 @@ export function toEvidenceGate(
     ...(typeof record.reelSkip === 'string' && { reelSkip: record.reelSkip }),
     ...(reelSkips.size > 0 && { reelSkips }),
     ...(typeof record.checklist === 'string' && {
-      owedWidths: owedReelWidths(readChecklistBoxes(record.checklist), classes),
+      owedWidths: owedReelWidths(
+        readChecklistBoxes(record.checklist),
+        classes,
+        undrivable,
+      ),
     }),
     ...(defaultWidth !== DEFAULT_REEL_WIDTH && { defaultWidth }),
+    ...(undrivable !== undefined && { undrivable }),
   }
 }
 

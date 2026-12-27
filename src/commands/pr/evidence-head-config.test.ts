@@ -13,6 +13,7 @@ import {
   CLI,
   RUN_TIMEOUT_MS,
   initBranchRepo,
+  markedCommentBody,
   writeFakeGh,
 } from '@/commands/pr/fixture'
 
@@ -160,6 +161,75 @@ describe('canon pr evidence reads the app config at the pull request head', () =
     expect(record.reason).toBe('gh-failed')
     expect(record).not.toHaveProperty('deviceClasses')
     expect(stderr).toContain('canon/config/app.toml at head')
+  })
+
+  describe('a head declaring the app has no address', () => {
+    beforeEach(() => {
+      writeFileSync(
+        join(tempDir, 'comments.json'),
+        JSON.stringify({ comments: [{ body: markedCommentBody() }] }),
+      )
+    })
+
+    it('should count no box of a checklist already posted and carry the reason', async () => {
+      commitHeadConfig('[drive]\nno-address = "A VS Code extension"\n')
+
+      const { record } = await runCheck()
+
+      expect(record).toMatchObject({
+        reason: 'settled',
+        drivable: 0,
+        undrivable: 'A VS Code extension',
+      })
+      expect(record.boxes).toHaveLength(2)
+    })
+
+    it.each([
+      ['an empty reason', '[drive]\nno-address = ""\n'],
+      ['a config that does not parse', '[drive\n'],
+      [
+        'an app that has an address',
+        '[drive]\nno-address = "A VS Code extension"\naccess = "/"\n',
+      ],
+    ])('should keep the boxes drivable and warn on %s', async (_name, text) => {
+      commitHeadConfig(text)
+
+      const { record, stderr } = await runCheck()
+
+      expect(record.drivable).toBe(2)
+      expect(record).not.toHaveProperty('undrivable')
+      expect(stderr).toContain('canon/config/app.toml at head')
+      expect(stderr).toContain('still counts as drivable')
+    })
+
+    it('should say so on the comment and on stderr when it renders', async () => {
+      commitHeadConfig('[drive]\nno-address = "A VS Code extension"\n')
+
+      const { record, stderr } = await run([])
+
+      expect(record.body).toContain('**No address:** A VS Code extension.')
+      expect(stderr).toContain('A VS Code extension')
+    })
+
+    it('should ignore the checkout key when the head read fails outside the check', async () => {
+      commitHeadConfig(DESKTOP)
+      writeCheckoutConfig('[drive]\nno-address = "A VS Code extension"\n')
+      writeFileSync(join(tempDir, 'config-fail'), '')
+
+      const { record } = await run([])
+
+      expect(record.drivable).toBe(2)
+      expect(record).not.toHaveProperty('undrivable')
+    })
+
+    it('should not take the key from the checkout when the head leaves it out', async () => {
+      commitHeadConfig(DESKTOP)
+      writeCheckoutConfig('[drive]\nno-address = "A VS Code extension"\n')
+
+      const { record } = await runCheck()
+
+      expect(record.drivable).toBe(2)
+    })
   })
 
   it('should fall back to the checkout and warn when the head read fails outside the check', async () => {

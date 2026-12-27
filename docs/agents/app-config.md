@@ -25,6 +25,11 @@ Read by `app-drive`, `ui-film`, `review-ui`, and `canon intake drive-check`, to 
 | `board-folder`  | string      | `Drives`      | The board's home folder the project files under               |
 | `services`      | tables      | none          | Each extra process the full app needs, named by its own table |
 
+`no-address`, on the flat table alone, says why no browser can open the app:
+
+- It turns the UI review and the reel off for the whole repository, and is refused beside an `access`, a target, or a `[preview]` table
+- A person checks the boxes, and a painted path still owes a capture
+
 A `[drive.services.<name>]` table names a process the app needs beside its `launch`, such as an assistant or voice server. Its `launch` starts that process, and its `goals` lists the `## Goals` bullets it serves, so a drive the brief bars from starting it records those goals as not driven before it builds.
 
 A second app in the same repository takes a `[drive.targets.<name>]` table holding the keys above and `root`, the folder its `launch` runs from. A key it leaves out falls back to the flat key, except `board-project`, which defaults to `<name>-<nn>`, and `services`, which a target names for itself or goes without.
@@ -98,11 +103,11 @@ Read by `canon pr local` before it posts a local preview link.
 
 Read by `canon pr evidence`, `ui-checklist`, and the capture gates, to decide whether a diff changes something a person sees. `canon pr evidence` reads the copy at the pull request head, so a pull request editing its globs is judged by them.
 
-| Key           | Type        | Holds                                                    |
-| ------------- | ----------- | -------------------------------------------------------- |
-| `paths`       | string list | Globs that count as a visible change, beside canon's own |
-| `exclude`     | string list | Globs that never do                                      |
-| `reel-inputs` | string list | Other files a filmed reel depends on                     |
+| Key           | Type        | Holds                                    |
+| ------------- | ----------- | ---------------------------------------- |
+| `paths`       | string list | Visible-change globs, beside canon's own |
+| `exclude`     | string list | Globs that never count as visible        |
+| `reel-inputs` | string list | Other files a filmed reel depends on     |
 
 ## [device-classes]
 

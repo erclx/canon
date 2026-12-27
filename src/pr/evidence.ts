@@ -58,6 +58,9 @@ const REEL_WIDTH_SKIP_LINE = /^\*\*No reel at ([1-9]\d*):\*\*\s*(.*)$/
 /** How the line naming the painted paths changed with no capture opens. */
 const UNCAPTURED_PREFIX = '**Uncaptured:**'
 
+/** How the line over a checklist no driver can run opens. */
+const NO_ADDRESS_PREFIX = '**No address:**'
+
 /** The most pixels a reel asks for in the comment, since one filmed wider is shrunk to fit the column. */
 const REEL_MAX_EMBED = 960
 
@@ -586,6 +589,16 @@ function uncapturedLines(
   return [`${UNCAPTURED_PREFIX} ${paths}`, '']
 }
 
+/** The line telling a reader no UI review runs the boxes below it, or nothing for a project with an address. */
+function noAddressLines(undrivable: string | undefined): string[] {
+  if (undrivable === undefined) return []
+  const reason = undrivable.replace(/\s+/g, ' ').replace(/\.$/, '')
+  return [
+    `${NO_ADDRESS_PREFIX} ${escapeCell(reason)}. No UI review drives this app. A person runs each box below in it.`,
+    '',
+  ]
+}
+
 export function evidenceMarker(head: string): string {
   return `${MARKER_PREFIX} head=${head} -->`
 }
@@ -610,6 +623,7 @@ export function renderEvidenceBody(
   ),
   previewBuilt?: string,
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
+  undrivable?: string,
 ): string {
   const covering = new Set(
     reels.map((reel) => reel.width).filter((width) => coveredWidths.has(width)),
@@ -617,7 +631,7 @@ export function renderEvidenceBody(
   const owed =
     checklist === undefined
       ? []
-      : owedReelWidths(readChecklistBoxes(checklist), classes)
+      : owedReelWidths(readChecklistBoxes(checklist), classes, undrivable)
   const covered =
     covering.size > 0 && owed.every((width) => covering.has(width))
   const splitSkip = covering.size > 0 && !covered
@@ -646,7 +660,15 @@ export function renderEvidenceBody(
   const closing =
     checklist === undefined
       ? []
-      : [CHECKLIST_HEADING, '', CHECKLIST_START, checklist, CHECKLIST_END, '']
+      : [
+          CHECKLIST_HEADING,
+          '',
+          ...noAddressLines(undrivable),
+          CHECKLIST_START,
+          checklist,
+          CHECKLIST_END,
+          '',
+        ]
   if (states.length === 0) {
     return [...opening, ...closing, evidenceMarker(head)].join('\n')
   }
@@ -1196,12 +1218,15 @@ export function defaultReelWidth(
 
 /**
  * The widths a reel is owed at, one per width a drivable box names and the default for a box naming none or a
- * malformed one, narrowest first. A width outside the device classes the project supports is owed nothing.
+ * malformed one, narrowest first. A width outside the device classes the project supports is owed nothing, and
+ * neither is any width under `undrivable`, the reason a project gives for having no address.
  */
 export function owedReelWidths(
   boxes: readonly ChecklistBox[],
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
+  undrivable?: string,
 ): number[] {
+  if (undrivable !== undefined) return []
   const widths = new Set(
     boxes
       .filter((box) => !box.isTaste)
@@ -1217,8 +1242,15 @@ function hasTasteMarker(text: string): boolean {
   return markers.includes(TASTE_MARKER)
 }
 
-/** The boxes a driver can run, being every box but a taste one. */
-export function countDrivable(boxes: readonly ChecklistBox[]): number {
+/**
+ * The boxes a driver can run, being every box but a taste one, and none under
+ * `undrivable`, the reason a project gives for having no address.
+ */
+export function countDrivable(
+  boxes: readonly ChecklistBox[],
+  undrivable?: string,
+): number {
+  if (undrivable !== undefined) return 0
   return boxes.filter((box) => !box.isTaste).length
 }
 

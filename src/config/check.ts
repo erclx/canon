@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { APP_CONFIG_REL, diskFiles } from '@/config/app'
 import {
   CANON_WRITTEN_FILES,
   CONFIG_FILES,
@@ -8,6 +9,7 @@ import {
   type TableSpec,
   type ValueSpec,
 } from '@/config/keys'
+import { noAddressFrom } from '@/config/no-address'
 
 export const CONFIG_DIR_REL = join('canon', 'config')
 
@@ -17,6 +19,7 @@ export type ConfigFindingKind =
   | 'wrong-type'
   | 'unknown-file'
   | 'unmoved'
+  | 'bad-value'
 
 /** A `fail` breaks a reader today, and a `warn` is a file no reader reads. */
 export interface ConfigFinding {
@@ -147,6 +150,25 @@ export function checkConfigText(
 }
 
 /**
+ * A `no-address` whose value has the right type and still cannot stand, since
+ * the spec judges names and types alone.
+ */
+function checkNoAddress(root: string): ConfigFinding[] {
+  const read = noAddressFrom(diskFiles(root))
+  if (read.ok || read.fault === 'unparsable' || read.fault === 'wrong-type') {
+    return []
+  }
+  return [
+    {
+      file: APP_CONFIG_REL,
+      kind: 'bad-value',
+      severity: 'fail',
+      message: read.message,
+    },
+  ]
+}
+
+/**
  * Every file under `canon/config/` at `root`. A missing folder holds no finding, since a project with no config
  * reads every default.
  */
@@ -157,7 +179,7 @@ export function checkConfigFolder(root: string): ConfigFinding[] {
   const names = readdirSync(dir)
     .filter((name) => statSync(join(dir, name)).isFile())
     .sort()
-  return names.flatMap((name): ConfigFinding[] => {
+  const findings = names.flatMap((name): ConfigFinding[] => {
     const file = join(CONFIG_DIR_REL, name)
     const spec = CONFIG_FILES.find((each) => each.name === name)
     if (spec !== undefined) {
@@ -184,4 +206,5 @@ export function checkConfigFolder(root: string): ConfigFinding[] {
       },
     ]
   })
+  return [...findings, ...checkNoAddress(root)]
 }

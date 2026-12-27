@@ -130,6 +130,8 @@ export interface GateResult {
   readonly reelHead?: string
   /** The widths no reel, skip, or waiver settled, narrowest first, named on a `reel-unsettled` refusal. */
   readonly reelWidths?: readonly number[]
+  /** Why no browser can open the app, on an `evidence` gate no box binds because the project declares it. */
+  readonly undrivable?: string
 }
 
 /** How an earlier commit sits against the head, and what changed since. */
@@ -189,6 +191,8 @@ export interface EvidenceGate {
   readonly owedWidths?: readonly number[]
   /** The width a drivable box owes when none survives, the widest supported class's. Absent reads as 1280. */
   readonly defaultWidth?: number
+  /** The reason a project gives for having no address, which leaves no box drivable. */
+  readonly undrivable?: string
 }
 
 export interface EvidenceGateReel {
@@ -609,7 +613,14 @@ export function evidenceGate(
     reelCarriedFrom: firstCarried,
   }
   if (!evidence.hasDrivableBox) {
-    return { ...pass('evidence'), ...lists, ...carriedField }
+    return {
+      ...pass('evidence'),
+      ...lists,
+      ...carriedField,
+      ...(evidence.undrivable !== undefined && {
+        undrivable: evidence.undrivable,
+      }),
+    }
   }
 
   // A drivable box with no width read owes the default, so an unread checklist fails closed.

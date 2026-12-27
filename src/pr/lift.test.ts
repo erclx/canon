@@ -679,6 +679,26 @@ describe('lift', () => {
       expect(record.reason).toBe('lifted')
     })
 
+    it('should pass with no UI review and no reel for a project declaring no address', async () => {
+      const { api } = makeApi({
+        evidence: {
+          hasDrivableBox: readsDrivableBox({
+            checklist: '- [ ] Open the panel → the list shows',
+            drivable: 0,
+          }),
+          undrivable: 'A VS Code extension',
+        },
+        reviews: [CODE_CLOSED],
+      })
+
+      const record = await lift(api, { isCheck: false, waitSeconds: 60 })
+
+      expect(record.reason).toBe('lifted')
+      expect(
+        record.gates.find((gate) => gate.gate === 'evidence')?.undrivable,
+      ).toBe('A VS Code extension')
+    })
+
     it('should refuse ui-missing on a checklist holding one drivable box beside taste ones', async () => {
       const { api } = makeApi({
         evidence: {

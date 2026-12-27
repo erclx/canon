@@ -15,7 +15,7 @@ The checklist is its only statement of intent, so it tests the feature the way a
 
 - No open pull request resolves for the number named or the current branch: stop, `❌ No open PR to drive.`
 - The evidence record carries no `checklist`: stop and post nothing, `No checklist on PR #<number> yet. Relaunch once canon pr evidence <number> --json carries one.`
-- No address resolves under Step 3: stop and post nothing, `❌ No address to drive. PR #<number> carries no preview and no local preview, and the launch named none.`
+- No address resolves under Step 3: stop and post nothing, `❌ No address to drive on PR #<number>. Start its preview. Only for an app no browser can ever open, ask the operator about no-address.`
 - `canon browser` refuses to open the browser because its revision is absent: stop and post nothing, passing its install command to whoever launched the pass. Never install mid-pass.
 
 ### Head and posting

@@ -43,6 +43,27 @@ describe('checkConfigFolder', () => {
     expect(checkConfigFolder(root)).toEqual([])
   })
 
+  it('should pass a project declaring it has no address', () => {
+    write('app.toml', '[drive]\nno-address = "A VS Code extension"\n')
+
+    expect(checkConfigFolder(root)).toEqual([])
+  })
+
+  it.each([
+    ['with an empty reason', 'no-address = ""\n'],
+    ['beside an address', 'no-address = "A VS Code extension"\naccess = "/"\n'],
+  ])('should fail no-address %s', (_name, keys) => {
+    write('app.toml', `[drive]\n${keys}`)
+
+    expect(kinds()).toEqual(['fail bad-value canon/config/app.toml'])
+  })
+
+  it('should report a no-address of the wrong type once', () => {
+    write('app.toml', '[drive]\nno-address = true\n')
+
+    expect(kinds()).toEqual(['fail wrong-type canon/config/app.toml'])
+  })
+
   it('should skip the files canon writes itself', () => {
     write('config.json', '{"version": "1"}')
     write('baseline.json', 'not even json')

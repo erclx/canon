@@ -861,6 +861,53 @@ describe('checklist boxes', () => {
   })
 })
 
+describe('a project declaring no address', () => {
+  const boxes = readChecklistBoxes(
+    '- [ ] Open the panel → the list shows\n- [ ] /, 390: tap → opens',
+  )
+
+  it('should count no drivable box', () => {
+    expect(countDrivable(boxes, 'A VS Code extension')).toBe(0)
+  })
+
+  it('should owe no reel width', () => {
+    expect(
+      owedReelWidths(boxes, ['phone', 'desktop'], 'A VS Code extension'),
+    ).toEqual([])
+  })
+
+  const render = (checklist: string | undefined, undrivable?: string) =>
+    renderEvidenceBody(
+      [],
+      'o/r',
+      'base',
+      'abc1234',
+      undefined,
+      checklist,
+      undefined,
+      [],
+      {},
+      [],
+      new Set(),
+      undefined,
+      undefined,
+      undrivable,
+    )
+
+  it('should name the reason and who runs the boxes above the checklist, outside what a render carries', () => {
+    const body = render('- [ ] Open the panel', 'A VS Code\nextension')
+
+    expect(body).toContain('**No address:** A VS Code extension.')
+    expect(body).toContain('A person runs each box')
+    expect(findEvidenceChecklist([{ body }])).toBe('- [ ] Open the panel')
+  })
+
+  it('should write no such line without a checklist or without the key', () => {
+    expect(render(undefined, 'A VS Code extension')).not.toContain('No address')
+    expect(render('- [ ] opens')).not.toContain('No address')
+  })
+})
+
 describe('owedReelWidths', () => {
   it('should owe each width a drivable box names, narrowest first, and 1280 for a box naming none', () => {
     const boxes = readChecklistBoxes(
