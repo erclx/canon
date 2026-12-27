@@ -88,7 +88,7 @@ A finding is polish when the reel proves every box and still reads poorly.
 
 ## What lands in the body
 
-The reel goes in the `### Reel` section `${CLAUDE_SKILL_DIR}/references/post.md` places, one reel line per reel, then a bullet per filmed box, then a bullet per finding.
+A wrong or badly recorded reel goes in the `### Reel` section `${CLAUDE_SKILL_DIR}/references/post.md` places, and any other goes in its How it was run fold. Either takes one reel line per reel, then a bullet per filmed box, then a bullet per finding.
 
 ```markdown
 **Reel at `<short-sha>`, <width> wide:** <wrong, badly recorded, polish, or clean>, from <n> stills.
@@ -97,7 +97,7 @@ The reel goes in the `### Reel` section `${CLAUDE_SKILL_DIR}/references/post.md`
 - <tier>: <the finding, quoted with its time>
 ```
 
-- With no `reels`, the section holds one line, `**Reel:** none on the record`, followed by the record's `reelSkip`. With neither, the section drops.
+- With no `reels`, the fold holds one line, `**Reel:** none on the record`, followed by the record's `reelSkip`. With neither, the line drops.
 - An unread reel takes `unread, <reason>` in place of the tier, and no box bullets
 - A box left out of the reel is counted on the reel line, as `<n> boxes not filmed`, rather than given a bullet
 - None of this changes a box's verdict or the count line, which the live drive alone sets

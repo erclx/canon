@@ -122,10 +122,11 @@ When Step 1's first read printed an earlier verdict, read `${CLAUDE_SKILL_DIR}/r
 
 ### The callout
 
-The callout is always two lines, its type and one bold sentence, since a third pushes the count line past where the verbs read it. The sentence comes from the first row that applies, in the singular for one.
+The callout is always two lines, its type and one bold sentence. The sentence comes from the first row that applies, in the singular for one.
 
 | Case                    | Type      | Sentence                  |
 | ----------------------- | --------- | ------------------------- |
+| The checklist is empty  | `TIP`     | `No checks to run`        |
 | No box was driven       | `CAUTION` | `No check was run`        |
 | A box failed            | `CAUTION` | `N checks failed`         |
 | Something else holds it | `WARNING` | `1 console error to fix`  |
@@ -133,7 +134,7 @@ The callout is always two lines, its type and one bold sentence, since a third p
 | A close waives a box    | `WARNING` | `N checks not driven`     |
 | Nothing is owed         | `TIP`     | `All N checks passed`     |
 
-The third row names what to settle, such as `Reel to film again`. An empty checklist reads `No checks to run`.
+The `Something else` row names what to settle, such as `Reel to film again`.
 
 ### A loopback address
 

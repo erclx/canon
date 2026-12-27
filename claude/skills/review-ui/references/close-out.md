@@ -64,13 +64,17 @@ A callout on a finished review still reads as something owed. Once a close has p
 gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | select((.body // "") | split("\n") | (.[0] | rtrimstr("\r")) == "## UI review" and ((.[2] // "") | startswith("> [!"))) | .id'
 ```
 
-Write each body back without the callout's two lines and the blank under them, then replace the review:
+Write each body back without the callout's two lines and the blank under them:
 
 ```bash
 gh api 'repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>' --jq '.body | split("\n") | .[0:2] + .[5:] | join("\n")' > <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md
+```
+
+Read the written file. Its third line is the count line, and a file reading otherwise is left unposted. Then replace the review:
+
+```bash
 canon pr post <number> --body-file <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md --edit-review <review-id> --json
 ```
 
 - The edit keeps the heading, the count line, every box, and the marker, so the thread still shows what the pass found
-- Read the written file before the call. Its third line is the count line, and a file reading otherwise is left unposted.
 - A refusal leaves that callout standing. Name the review and the `reason` in the closing output, and never hold the close for it.

@@ -25,10 +25,11 @@ Read them only now, with every box driven, so an old reading never steers a driv
 gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | select((.body // "") | split("\n")[0] | rtrimstr("\r") | . == "## UI review" or . == "## UI review closed") | {html_url, body} | @json'
 ```
 
-A later pass lists only what changed, so a box's last reading may sit further back than the newest verdict. Take the newest pass that lists the box, and point at that one.
+A later pass lists only what changed, so a box's last reading may sit further back than the newest verdict. Take the newest pass that gives the box a verdict or a reading, and point at that one.
 
+- A reel bullet or a guessed wording names a box and proves nothing about it, so read past both
 - Match a box by its text, being the route, the action, and the result it names, and never by its number, since boxes renumber when the checklist is edited
-- A box whose text changed, or that no earlier pass lists, has no last reading
+- A box whose text changed, or that no earlier pass gives a verdict, has no last reading
 - A pass from before this layout lists the same rows in its folded table, so it compares the same way
 
 ## What counts as changed
