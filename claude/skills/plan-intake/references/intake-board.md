@@ -43,6 +43,8 @@ A refusal that ends the board ends the drawing on it rather than the pass. Repor
 
 Read `drawing.md` beside `board.md` before the first frame, for the widths, layout, frame names, and heights. It states pages for a pick and a drive only, so this file fixes the intake's.
 
+Read `content-states.md` and `control-states.md` beside `board.md` before the first frame too, since a judge looks for the states they list. Draw each case the surface can reach, or rule it out by name in the item's caption, such as `no loading: the list is already in memory`.
+
 - Draw one page per item, named `<cluster nn>-<item n>-<topic>`, such as `04-2-new-folder`, since each cluster file numbers its items from 1 and the item number alone repeats
 - Delete the empty page `project add` leaves once the first page holds a frame
 - Name an option frame as a drive's option, `<topic>-<arm>-<px>`

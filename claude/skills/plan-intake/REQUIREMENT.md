@@ -19,6 +19,8 @@ An empty operator slot reads as consent under a blank-means-accept contract, whi
 - Reserve the index number, carry the domain in every other filename, and number a new folder past the highest ordinal across intake and groundwork
 - Confine writes to the intake folder and its own board project, and name the heading and the act beside every path written
 
+A drawn item shows each state a judge looks for, or rules it out in its caption.
+
 ## Must not
 
 - Write a plan, a task file, a standard, a rule, or a source change
