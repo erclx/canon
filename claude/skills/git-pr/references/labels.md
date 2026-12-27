@@ -136,7 +136,7 @@ canon labels sync
 
 It creates every label the map names that the remote lacks, and never edits or deletes one.
 
-- An installed `canon` predating the verb takes `gh label create <name>` per label instead
+- An installed `canon` predating the verb takes `gh label create "<name>"` per label instead
 - Creating a label writes to the repository settings, and a label created from a map typo is harder to notice than a warning
 - So the operator runs the sync on purpose after reading the map, and a run invoked to open a pull request never does
 

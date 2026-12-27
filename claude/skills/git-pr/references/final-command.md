@@ -141,7 +141,7 @@ else
         owed=${owed:+$owed,}$label
       }
     else
-      printf 'Label apply failed: %s is not on the remote. Create it with: gh label create %s\n' "$label" "$label" >&2
+      printf 'Label apply failed: %s is not on the remote. Create it with: gh label create "%s"\n' "$label" "$label" >&2
       owed=${owed:+$owed,}$label
       missing=${missing:+$missing,}$label
     fi

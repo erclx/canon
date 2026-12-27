@@ -1,5 +1,6 @@
 # Labels git-pr adds to a pull request, by path prefix.
-# Create them with canon labels sync. Every key: canon docs config
+# Create them with canon labels sync, but rename an existing one on GitHub
+# first, or a sync adds a second. Every key: canon docs config
 
 [domains]
 "area: tooling" = [
