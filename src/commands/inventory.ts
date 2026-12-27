@@ -61,7 +61,15 @@ const WALK_REFUSALS: Record<WalkRefusal, string> = {
     'The browser could not start its sandbox, as under the AppArmor user namespace restriction or when run as root.',
   'server-unreachable':
     'Nothing answered at the base URL, so no route was read.',
+  'frames-missing': 'The server holds no frame at that address.',
   'walk-failed': 'The walk failed against a running server.',
+}
+
+/** The two refusals that read differently where the walk opened frames. */
+const FRAME_WALK_REFUSALS: Partial<Record<WalkRefusal, string>> = {
+  'server-unreachable':
+    'Nothing answered at the frame address, so start the board, then run this again.',
+  'walk-failed': 'The walk failed while reading the frames.',
 }
 
 export function register(program: Command): void {
@@ -84,7 +92,7 @@ export function register(program: Command): void {
     .addOption(
       new Option(
         '--frames <file...>',
-        'Board frame HTML files to read light and dark, in place of the routes',
+        'Board frames to read light and dark in place of the routes, each a served address or an HTML file',
       ).conflicts('baseUrl'),
     )
     .option('--json', 'Add a machine-readable record on stdout')
@@ -96,8 +104,11 @@ export function register(program: Command): void {
         'each subject runs over, so what gets walked comes from the project',
         'rather than from the toolkit.',
         '',
-        `With --frames it reads each HTML file in both themes instead, needing no`,
-        `${CONFIG_REL} and no server, for the five value subjects alone. Each`,
+        'With --frames it reads each frame in both themes instead, needing no',
+        `${CONFIG_REL}, for the five value subjects alone. Name a frame by the`,
+        'address its board serves, <url>/frames/<project>/<page>/<frame>.html,',
+        'since a file opens without the sheets the board gives it. A frame whose',
+        'name ends in -<px> is read at that width, and any other at 1280. Each',
         `value listing closes on a line comparing its distinct values with what`,
         `${DESIGN_DOCUMENT} carries. A read sees one state, so a :hover value is`,
         'never counted.',
@@ -123,7 +134,7 @@ export function register(program: Command): void {
         '  canon inventory focus',
         '  canon inventory focus --json',
         '  canon inventory focus --base-url http://localhost:3000',
-        '  canon inventory font-size --frames .canon/board/<page>/00-current/*.html',
+        '  canon inventory color --frames http://127.0.0.1:4173/frames/<project>/<page>/<frame>.html',
         '',
       ].join('\n'),
     )
@@ -330,11 +341,7 @@ async function runFrames(
 
   if (result.status === 'failed') {
     logStep('Refused')
-    logWarn(
-      result.reason === 'browser-missing' || result.reason === 'sandbox-blocked'
-        ? WALK_REFUSALS[result.reason]
-        : 'The walk failed while reading the frames.',
-    )
+    logWarn(FRAME_WALK_REFUSALS[result.reason] ?? WALK_REFUSALS[result.reason])
     if (result.reason === 'browser-missing') {
       logWarn(`Install the browser binary with: ${INSTALL_BROWSER}`)
     }
@@ -358,7 +365,9 @@ async function runFrames(
 
   logStep('Frames')
   for (const target of result.targets) {
-    logInfo(`${target.location}  ${plural(target.elements, 'element')}`)
+    logInfo(
+      `${target.location}  ${plural(target.elements, 'element')} at ${target.width}px`,
+    )
   }
 
   if (groups.length === 0) {
@@ -378,9 +387,10 @@ async function runFrames(
   emit(emitJson, {
     root,
     subject: subject.name,
-    frames: result.targets.map(({ location, elements }) => ({
+    frames: result.targets.map(({ location, elements, width }) => ({
       frame: location,
       elements,
+      width,
     })),
     elements: result.readings.length,
     treatments: groups.map(({ treatment, count, locations, samples }) => ({

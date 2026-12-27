@@ -74,8 +74,8 @@ describe.skipIf(!hasBrowser)('walk against a served application', () => {
 
     expect(result.readings).toHaveLength(4)
     expect(result.targets).toEqual([
-      { location: '/', elements: 3 },
-      { location: '/pricing', elements: 1 },
+      { location: '/', elements: 3, width: 1280 },
+      { location: '/pricing', elements: 1, width: 1280 },
     ])
 
     const groups = groupByTreatment(result.readings)
