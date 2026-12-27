@@ -9,8 +9,6 @@ import {
   findEvidenceChecklist,
   findEvidenceCommentId,
   findEvidenceHead,
-  findEvidenceLocal,
-  findEvidencePreview,
   findEvidenceReels,
   findEvidenceSkips,
   type EvidenceItem,
@@ -31,6 +29,11 @@ import {
   SHORT_SHA_LENGTH,
 } from '@/pr/evidence'
 import { isWithinTolerance } from '@/pr/pixels'
+import {
+  findPostedLinks,
+  findPreviewCommentId,
+  renderPreviewBody,
+} from '@/pr/preview-comment'
 import { readReelCarry } from '@/pr/carry'
 import {
   type GitRunner,
@@ -141,7 +144,7 @@ export function registerEvidence(pr: Command): void {
     .option('--json', 'Add a machine-readable record on stdout')
     .option(
       '--preview <url>',
-      'Put this preview address on the line under the heading, from canon pr preview',
+      'Put this hosted address in the Preview comment, from canon pr preview',
     )
     .option(
       '--checklist <path>',
@@ -153,7 +156,7 @@ export function registerEvidence(pr: Command): void {
     )
     .option(
       '--local <url>',
-      "Add this worktree's running server to the address line, from canon pr local",
+      "Put this worktree's running server in the Preview comment, from canon pr local",
     )
     .option(
       '--reel <link>',
@@ -201,9 +204,14 @@ export function registerEvidence(pr: Command): void {
         '  would-empty  the render holds no cases and the marked comment holds',
         '               some, so no body is printed and a person edits the comment',
         '',
-        'Every body opens with `## Evidence`, then one address line joining',
-        'the hosted and local previews with " · ", carrying whichever apply,',
-        'then the Base and Head line when there are screenshots.',
+        'Every body opens with `## Evidence`, then the reel, skip, and uncaptured',
+        'lines that apply, then the commits compared when there are screenshots.',
+        '',
+        'The hosted and local links go in a comment of their own. An ok record',
+        'carries `previewBody`, a `## Preview` table of where, link, and what it',
+        'was built from, only when there is a link, and any record carries',
+        '`previewCommentId` when that comment is posted. Post or edit it ahead of',
+        'the evidence, and delete it when an ok record has the id and no body.',
         '',
         'Each case shows its head image at the comment width under a bold',
         'label, with its base folded beneath in a <details> block, and an',
@@ -224,19 +232,15 @@ export function registerEvidence(pr: Command): void {
         'shows, a sample of up to 12, and a link to the base-to-head compare',
         'view. The marker, the reels, and the checklist stay whole.',
         '',
-        '--preview puts the hosted address on that line. With no evidence in',
-        'the diff, the body is the heading, that line, and the marker alone,',
-        'reported as ok, so the preview still lands in one comment a later',
-        'call can edit. Without --preview, an address the marked comment',
-        'already carries is carried into the new body, so a re-render after a',
+        '--preview gives the hosted row. With no evidence in the diff it still',
+        'reports ok, with a body saying there is nothing else to show. Without',
+        '--preview, a posted address is carried forward, so a re-render after a',
         'push keeps it, unless a deploy workflow resolves and its push path',
-        'filter matches no path the pull request changed, in which case the',
-        'carried hosted address is dropped. An explicit --preview is always',
-        'kept. The address region above the comparison is read for each',
-        'prefix wherever it sits, so a comment that opens on the addresses',
-        'still carries them forward. Beside a hosted address the deploy serves,',
-        'a **Preview built at:** segment names the short head of the newest',
-        'successful deploy run, and is left off when the runs cannot be listed.',
+        'filter matches no path the pull request changed, in which case it is',
+        'dropped. An explicit --preview is always kept. The posted links come',
+        'from the Preview comment, or from the address line of an evidence',
+        'comment posted before there was one. The hosted row names the commit of',
+        'the newest successful deploy run, or Unknown when none can be read.',
         '',
         '--checklist closes the body with a visual checklist, below the',
         'comparison it annotates. A checklist the marked comment already',
@@ -257,12 +261,9 @@ export function registerEvidence(pr: Command): void {
         'no-evidence, so the comment is edited rather than left showing it.',
         'Of --checklist and --no-checklist, the last one passed wins.',
         '',
-        '--local adds a **Local preview:** segment after any hosted one on the',
-        'address line, or carries the line alone, and is carried forward the',
-        'same way. It does not by itself turn no-evidence into ok, so a',
-        'branch with a server running and nothing to show posts no link-only',
-        'comment. Together with --checklist the link and the checklist land in',
-        'one comment.',
+        '--local gives the local row and is carried forward the same way. It',
+        'does not by itself turn no-evidence into ok, so a branch with a server',
+        'running and nothing to show posts no link.',
         '',
         '--reel embeds an animated reel on its own line under the addresses,',
         'labeled with the head this render describes as the one it was filmed',
@@ -286,7 +287,7 @@ export function registerEvidence(pr: Command): void {
         'the wrong reel. The line belongs to its reel: it is carried forward',
         'with a carried reel and dropped when a passed reel replaces it.',
         '',
-        '--local-skip and --reel-skip each put a line under the addresses,',
+        '--local-skip and --reel-skip each put a line under the heading,',
         '**No local preview:** or **No reel:** followed by the text passed, a',
         'reason code and any one-line message joined to it, folded onto one',
         'line. A --reel-skip written <width>=<reason>, such as',
@@ -295,7 +296,7 @@ export function registerEvidence(pr: Command): void {
         'repeats once per width. Without the flag, a skip line the marked',
         'comment already carries is carried forward, and a passed one replaces',
         'only the line for its own width. The local skip line is dropped',
-        'whenever its address renders, passed or carried. A width skip line is',
+        'whenever there is a local address, passed or carried. A width skip line is',
         'dropped by a reel at that width that covers this head, and the line',
         'naming every width only once each width the checklist owes has one,',
         'so it stays beside an earlier reel the lift would not carry. A passed',
@@ -308,10 +309,10 @@ export function registerEvidence(pr: Command): void {
         'naming that head. It touches no other body text, leaves a line already',
         'naming this head alone, and reports `uiPass` as reset or reset-refused.',
         '',
-        'Both reasons carry what the marked comment already posted, each field',
-        'present only when that comment holds it:',
-        '  preview    the hosted **Preview:** address the comment carries',
-        '  local      the **Local preview:** address beside it',
+        'Both reasons carry what the thread already posts, each field present only',
+        'when a marked comment holds it:',
+        '  preview    the hosted address the thread carries, wherever it sits',
+        '  local      the local address beside it',
         '  reels      each embedded reel in posted order, as `link`, the `width`',
         '             and `head` it was filmed at, and `covers` when its coverage',
         '             line is posted',
@@ -324,7 +325,7 @@ export function registerEvidence(pr: Command): void {
         '             trailing markers hold (taste), in any order. Zero binds no',
         '             UI review, so `canon pr lift` and `review-state` leave the',
         '             UI family unbound. It is also zero when `undrivable` is set',
-        'These come from the comment already posted, never from the flags this',
+        'These come from what is already posted, never from the flags this',
         'call passed. A checklist the caller posted raw after a refused render',
         'carries no marker, so the record reports none of these for it. An',
         'unread thread refuses as gh-failed on both reasons rather than',
@@ -353,7 +354,7 @@ export function registerEvidence(pr: Command): void {
         'the ship chain can take a capture.',
         '',
         'A rendered body carries the list as an **Uncaptured:** line under the',
-        'addresses, each path in a code span. A non-empty list opens a comment',
+        'heading, each path in a code span. A non-empty list opens a comment',
         'the way a checklist does, so a head whose only news is an uncaptured',
         'path reports ok rather than no-evidence. The line is computed on every',
         'render and never carried, so it drops once a capture empties the list',
@@ -368,8 +369,8 @@ export function registerEvidence(pr: Command): void {
         'evidence is owed when an evidence image changed and no comment carries',
         'the marker. preview is owed when either holds, a deploy workflow in',
         'this checkout resolves, its push path filter matches a path the pull',
-        'request changed, and the marked comment carries no **Preview:**',
-        'address. A failed deploy reads the same as a skipped one.',
+        'request changed, and the thread carries no hosted address.',
+        'A failed deploy reads the same as a skipped one.',
         'A carried address is read against the branch tip on the remote, the',
         'way `canon pr preview --check` reads it, and reported as',
         '`previewHead` with its `reason`, `built`, `tip`, and `runId`. It is',
@@ -988,9 +989,7 @@ async function runEvidence(
 
   let existingCases = 0
   let commentId: number | undefined
-  let carriedPreview: string | undefined
   let carriedChecklist: string | undefined
-  let carriedLocal: string | undefined
   // Refused ahead of no-evidence, since without it no comment or preview is known.
   const comments = await listComments(root, String(identity.number))
   if (comments === undefined) {
@@ -1003,17 +1002,19 @@ async function runEvidence(
   }
   commentId = findEvidenceCommentId(comments)
   existingCases = findEvidenceCaseCount(comments)
-  carriedPreview = findEvidencePreview(comments)
+  const previewCommentId = findPreviewCommentId(comments)
+  const { preview: carriedPreview, local: carriedLocal } =
+    findPostedLinks(comments)
   // A dropped checklist is not carried, yet the comment holding it still counts.
   const postedChecklist = findEvidenceChecklist(comments)
   carriedChecklist = opts.checklist === false ? undefined : postedChecklist
-  carriedLocal = findEvidenceLocal(comments)
   const carriedReels = findEvidenceReels(comments)
 
   // What the comment already shows, kept apart from this call's flags.
   const carried = {
     ...(carriedPreview !== undefined && { preview: carriedPreview }),
     ...(carriedLocal !== undefined && { local: carriedLocal }),
+    ...(previewCommentId !== undefined && { previewCommentId }),
     ...(carriedReels.length > 0 && {
       reel: carriedReels[0],
       reels: carriedReels,
@@ -1177,7 +1178,7 @@ async function runEvidence(
       : undefined
   if (built?.reason === 'gh-failed') {
     logWarn(
-      'gh could not list the deploy runs, so the preview line names no built head',
+      'gh could not list the deploy runs, so the Preview comment names no built commit',
     )
   }
   const previewBuilt =
@@ -1230,7 +1231,9 @@ async function runEvidence(
   const reelCovers = coveredWidths.size > 0
   const carriedSkips = findEvidenceSkips(comments)
   const skips = {
-    local: opts.localSkip ?? carriedSkips.local,
+    ...(local === undefined && {
+      local: opts.localSkip ?? carriedSkips.local,
+    }),
     reel: passedSkips.every ?? carriedSkips.reel,
     reelByWidth: new Map([
       ...(carriedSkips.reelByWidth ?? []),
@@ -1252,16 +1255,22 @@ async function runEvidence(
     repo,
     base,
     identity.head,
-    preview,
     checklist,
-    local,
     reels,
     skips,
     uncaptured,
     coveredWidths,
-    previewBuilt,
     deviceClasses,
     undrivable,
+  )
+
+  const previewBody = renderPreviewBody(
+    {
+      ...(preview !== undefined && { preview }),
+      ...(local !== undefined && { local }),
+    },
+    repo,
+    previewBuilt,
   )
 
   const caseCount = states.reduce((n, s) => n + s.items.length, 0)
@@ -1318,7 +1327,7 @@ async function runEvidence(
   for (const reel of reels) {
     logInfo(
       reel.head === identity.head
-        ? `${reel.width} reel embedded under the addresses`
+        ? `${reel.width} reel posted`
         : `${reel.width} reel carried forward, filmed at ${reel.head.slice(0, 7)}`,
     )
   }
@@ -1342,6 +1351,7 @@ async function runEvidence(
         base,
         head: identity.head,
         body,
+        ...(previewBody !== undefined && { previewBody }),
         states,
         ...(sized.unread.length > 0 && { widthUnread: sized.unread }),
         ...(uiPass !== undefined && { uiPass }),

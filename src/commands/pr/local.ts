@@ -11,6 +11,7 @@ import {
   type LocalRunner,
   type ScanScope,
 } from '@/pr/local'
+import { findPreviewCommentId } from '@/pr/preview-comment'
 import { type RestReview } from '@/pr/rest'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
@@ -57,13 +58,13 @@ const LOCAL_REFUSALS: Record<
   'unknown-target':
     'The project declares no preview by that name, so no server was looked for.',
   'gh-failed':
-    'gh could not read or edit the marked comment on this pull request.',
+    'gh could not read, edit, or delete a marked comment on this pull request.',
 }
 
 export function registerLocal(pr: Command): void {
   pr.command('local')
     .description(
-      "Find the server this worktree is running and report its localhost address, or remove it from the pull request's evidence comment",
+      "Find the server this worktree is running and report its localhost address, or delete the pull request's Preview comment",
     )
     .argument('[number]', 'Pull request to edit on --remove')
     .helpOption('-h, --help', 'Show this help message')
@@ -71,7 +72,7 @@ export function registerLocal(pr: Command): void {
     .option('--json', 'Add a machine-readable record on stdout')
     .option(
       '--remove',
-      "Drop the evidence comment's preview address line and mask local addresses in UI reviews",
+      'Delete the Preview comment, clear the address line of an older evidence comment, and mask local addresses in UI reviews',
     )
     .option(
       '--target <name>',
@@ -130,12 +131,12 @@ export function registerLocal(pr: Command): void {
         'and `targets`, every app the branch changes, so ask again with --target',
         'for each of the others. --remove reads no target.',
         '',
-        '--remove reads the pull request comment carrying the pr-evidence',
-        'marker and drops its address line, the **Preview:** and **Local',
-        'preview:** segments together, leaving no note in its place. It edits',
-        'the comment itself so a close workflow with no session can call it,',
-        'and drops the hosted link too because the same close deletes the',
-        "branch's preview deployments.",
+        '--remove deletes the comment carrying the pr-preview marker, which holds',
+        'the hosted and local links. An evidence comment posted before that',
+        'comment existed carries them on an address line instead, and that line is',
+        'dropped with no note in its place. The verb writes itself so a close',
+        'workflow with no session can call it, and the hosted link goes too',
+        "because the same close deletes the branch's preview deployments.",
         '',
         'It also rewrites the loopback address on the Driven at line of every',
         'review carrying the review-ui marker to "a local preview", keeping',
@@ -155,14 +156,16 @@ export function registerLocal(pr: Command): void {
         '                      page-only is not a list of relative folders',
         '  unknown-target      --target names no declared preview, with every',
         '                      name there is in `declared`',
-        '  removed             --remove dropped the line',
-        '  no-comment          --remove found no marked comment, a no-op',
-        '  no-line             --remove found no address line, a no-op',
+        '  removed             --remove deleted the Preview comment, dropped the',
+        '                      line, or both',
+        '  no-comment          --remove found neither marked comment, a no-op',
+        '  no-line             --remove found an evidence comment holding no',
+        '                      address line and no Preview comment, a no-op',
         '',
         'Refusals, read off `reason`:',
         '  gh-missing  `--remove` needs `gh` and it is not on the path',
-        '  gh-failed   `--remove` could not read the thread, or edit the',
-        '              comment or a review, after trying every edit',
+        '  gh-failed   `--remove` could not read the thread, delete or',
+        '              edit a comment, or edit a review, after trying them all',
         '',
         'Exit codes:',
         '  0  a server was found, or --remove finished, including a no-op',
@@ -398,7 +401,7 @@ async function readDeclaredPort(
 }
 
 /**
- * Drops the address line on the marked comment and masks the loopback address
+ * Deletes the Preview comment, drops an older address line, and masks the loopback address
  * on every UI review. The verb writes here rather than handing a body back,
  * because its caller is a close workflow with no session to post one.
  */
@@ -430,15 +433,15 @@ async function runLocalRemove(
   }
 
   // A refused read on one side still lets the other side's edits land, counted as a failure.
-  const [evidence, masked] = await Promise.all([
+  const [links, masked] = await Promise.all([
     comments === undefined
-      ? Promise.resolve<EvidenceRemoval>({ kind: 'failed' })
-      : removeEvidenceAddress(root, comments),
+      ? Promise.resolve<LinkRemoval>({ kind: 'failed' })
+      : removeLinks(root, comments),
     reviews.kind === 'refused'
       ? Promise.resolve({ rewritten: 0, failed: true })
       : maskUiReviews(root, resolved.number, reviews.rows),
   ])
-  if (evidence.kind === 'failed' || masked.failed) {
+  if (links.kind === 'failed' || masked.failed) {
     return refuseWith(
       'gh-failed',
       LOCAL_REFUSALS['gh-failed'],
@@ -450,19 +453,19 @@ async function runLocalRemove(
     )
   }
 
-  logStep(evidence.reason === 'removed' ? 'Removed' : 'Skipped')
-  logInfo(evidence.message)
+  logStep(links.reason === 'removed' ? 'Removed' : 'Skipped')
+  logInfo(links.message)
   logInfo(`${masked.rewritten} UI review addresses masked`)
   outro()
   if (emitJson) {
     process.stdout.write(
-      `${JSON.stringify({ root, reason: evidence.reason, reviews: masked.rewritten })}\n`,
+      `${JSON.stringify({ root, reason: links.reason, reviews: masked.rewritten })}\n`,
     )
   }
   return 0
 }
 
-type EvidenceRemoval =
+type LinkRemoval =
   | {
       readonly kind: 'done'
       readonly reason: 'removed' | 'no-comment' | 'no-line'
@@ -470,10 +473,35 @@ type EvidenceRemoval =
     }
   | { readonly kind: 'failed' }
 
+/** Takes the links off both places one can sit, trying the second even when the first fails. */
+async function removeLinks(
+  root: string,
+  comments: readonly { url?: string; body: string }[],
+): Promise<LinkRemoval> {
+  const previewId = findPreviewCommentId(comments)
+  if (previewId === undefined) return removeEvidenceAddress(root, comments)
+  const [deleted, evidence] = await Promise.all([
+    gh(root, [
+      'api',
+      '-X',
+      'DELETE',
+      `repos/{owner}/{repo}/issues/comments/${previewId}`,
+    ]),
+    removeEvidenceAddress(root, comments),
+  ])
+  return deleted === null || evidence.kind === 'failed'
+    ? { kind: 'failed' }
+    : {
+        kind: 'done',
+        reason: 'removed',
+        message: `Preview comment ${previewId} deleted`,
+      }
+}
+
 async function removeEvidenceAddress(
   root: string,
   comments: readonly { url?: string; body: string }[],
-): Promise<EvidenceRemoval> {
+): Promise<LinkRemoval> {
   const commentId = findEvidenceCommentId(comments)
   const marked = comments.find((comment) =>
     comment.url?.endsWith(`#issuecomment-${commentId}`),

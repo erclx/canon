@@ -546,8 +546,8 @@ describe('countEvidenceCases', () => {
     expect(countEvidenceCases(stacked)).toBe(countEvidenceCases(table))
   })
 
-  it('should count zero for a preview-only body', () => {
-    const body = renderEvidenceBody([], 'o/r', 'base', 'head', 'https://x.dev')
+  it('should count zero for a body with nothing to show', () => {
+    const body = renderEvidenceBody([], 'o/r', 'base', 'head')
 
     expect(countEvidenceCases(body)).toBe(0)
   })
@@ -558,7 +558,6 @@ describe('countEvidenceCases', () => {
       'o/r',
       'base',
       'head',
-      undefined,
       '| a | b |\n- [ ] look',
     )
 
@@ -882,14 +881,11 @@ describe('a project declaring no address', () => {
       'o/r',
       'base',
       'abc1234',
-      undefined,
       checklist,
-      undefined,
       [],
       {},
       [],
       new Set(),
-      undefined,
       undefined,
       undrivable,
     )
@@ -970,8 +966,6 @@ describe('reels per width', () => {
       'aaaa000',
       'bbbb111',
       undefined,
-      undefined,
-      undefined,
       [
         { link: NARROW, head: 'bbbb111', width: 390 },
         { link: WIDE, head: 'bbbb111', width: 1280 },
@@ -986,24 +980,15 @@ describe('reels per width', () => {
 
   it('should read every reel back in the order it was posted', () => {
     const comments = marked(
-      renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        undefined,
-        undefined,
-        undefined,
-        [
-          {
-            link: NARROW,
-            head: 'bbbb111',
-            width: 390,
-            covers: 'filmed: Board',
-          },
-          { link: WIDE, head: 'bbbb111', width: 1280 },
-        ],
-      ),
+      renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', undefined, [
+        {
+          link: NARROW,
+          head: 'bbbb111',
+          width: 390,
+          covers: 'filmed: Board',
+        },
+        { link: WIDE, head: 'bbbb111', width: 1280 },
+      ]),
     )
 
     expect(findEvidenceReels(comments)).toEqual([
@@ -1030,19 +1015,10 @@ describe('reels per width', () => {
 
   it('should replace a posted reel at the passed width and carry the other forward', () => {
     const comments = marked(
-      renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        undefined,
-        undefined,
-        undefined,
-        [
-          { link: NARROW, head: 'bbbb111', width: 390, covers: 'old' },
-          { link: WIDE, head: 'bbbb111', width: 1280 },
-        ],
-      ),
+      renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', undefined, [
+        { link: NARROW, head: 'bbbb111', width: 390, covers: 'old' },
+        { link: WIDE, head: 'bbbb111', width: 1280 },
+      ]),
     )
     const fresh = 'https://x/pr-1/cccc222/20261027T120000Z/reel-390.webp'
 
@@ -1054,19 +1030,10 @@ describe('reels per width', () => {
 
   it('should replace every posted reel at a width with a passed pair at it', () => {
     const comments = marked(
-      renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        undefined,
-        undefined,
-        undefined,
-        [
-          { link: NARROW, head: 'bbbb111', width: 390 },
-          { link: WIDE, head: 'bbbb111', width: 1280, covers: 'old' },
-        ],
-      ),
+      renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', undefined, [
+        { link: NARROW, head: 'bbbb111', width: 390 },
+        { link: WIDE, head: 'bbbb111', width: 1280, covers: 'old' },
+      ]),
     )
     const dark = 'https://x/raw/cccc222/assets/loops/readme.gif'
     const light = 'https://x/raw/cccc222/assets/loops/readme-light.gif'
@@ -1082,23 +1049,13 @@ describe('reels per width', () => {
 
   it('should read each per-width skip line back beside the line naming every width', () => {
     const comments = marked(
-      renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        undefined,
-        '- [ ] look',
-        undefined,
-        [],
-        {
-          reel: 'deferred: behind #1',
-          reelByWidth: new Map([
-            [1280, 'wrong-state: beat 1'],
-            [390, 'no-visible-change'],
-          ]),
-        },
-      ),
+      renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', '- [ ] look', [], {
+        reel: 'deferred: behind #1',
+        reelByWidth: new Map([
+          [1280, 'wrong-state: beat 1'],
+          [390, 'no-visible-change'],
+        ]),
+      }),
     )
 
     expect(findEvidenceSkips(comments)).toEqual({
@@ -1242,9 +1199,7 @@ describe('the summary form of a large comparison', () => {
       'o/r',
       BASE,
       HEAD,
-      undefined,
       checklist,
-      undefined,
       [REEL],
     )
   }

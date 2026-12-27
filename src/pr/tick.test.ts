@@ -23,7 +23,7 @@ const CHECKLIST = [
 ].join('\n')
 
 function bodyWith(checklist: string | undefined): string {
-  return renderEvidenceBody([], 'o/r', 'aaaa000', HEAD, undefined, checklist)
+  return renderEvidenceBody([], 'o/r', 'aaaa000', HEAD, checklist)
 }
 
 function readBoxes(body: string) {

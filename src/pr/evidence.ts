@@ -27,11 +27,8 @@ export const SHORT_SHA_LENGTH = 7
 /** Prefix of the trailing marker this module writes and reads back. */
 const MARKER_PREFIX = '<!-- pr-evidence:'
 
-/** How the address line names the branch's preview deployment. */
+/** How the address line of a comment posted before the Preview comment existed names the hosted deployment. */
 const PREVIEW_PREFIX = '**Preview:**'
-
-/** How the segment naming the head the hosted preview was built from opens, which a reader before it drops as unknown. */
-const PREVIEW_BUILT_PREFIX = '**Preview built at:**'
 
 /** How the address line names the branch's server on the operator's own machine, after any hosted segment. */
 const LOCAL_PREFIX = '**Local preview:**'
@@ -45,6 +42,9 @@ const REEL_LINE =
 
 /** How the line under the reel naming the checklist groups it films and leaves out opens. */
 const REEL_COVERS_PREFIX = '**Reel covers:**'
+
+/** The line under the heading of a comment left with nothing to show, so it never reads as a broken post. */
+const NOTHING_LINE = 'No picture, reel, or check on this head.'
 
 /** How the line naming why no local address was posted opens. */
 const LOCAL_SKIP_PREFIX = '**No local preview:**'
@@ -531,9 +531,10 @@ function reelLines(reel: EvidenceReel): string[] {
 }
 
 /**
- * Why a render carries no local address or no reel, each a reason code and any
- * one-line message the caller joined to it. `reel` names every width, and
- * `reelByWidth` one width each, which governs that width over `reel`.
+ * Why there is no local address or no reel, each a reason code and any one-line
+ * message the caller joined to it. The caller leaves `local` out once an address
+ * is posted. `reel` names every width, and `reelByWidth` one width each, which
+ * governs that width over `reel`.
  */
 export interface EvidenceSkips {
   readonly local?: string
@@ -613,16 +614,13 @@ export function renderEvidenceBody(
   repo: string,
   base: string,
   head: string,
-  preview?: string,
   checklist?: string,
-  local?: string,
   reels: readonly EvidenceReel[] = [],
   skips: EvidenceSkips = {},
   uncaptured: readonly string[] = [],
   coveredWidths: ReadonlySet<number> = new Set(
     reels.filter((reel) => head.startsWith(reel.head)).map((r) => r.width),
   ),
-  previewBuilt?: string,
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
   undrivable?: string,
 ): string {
@@ -639,20 +637,10 @@ export function renderEvidenceBody(
   const widthSkips = splitSkip
     ? splitWidthSkips(owed, covering, skips)
     : skips.reelByWidth
-  const segments = [
-    ...(preview === undefined ? [] : [`${PREVIEW_PREFIX} ${preview}`]),
-    ...(preview === undefined || previewBuilt === undefined
-      ? []
-      : [
-          `${PREVIEW_BUILT_PREFIX} \`${previewBuilt.slice(0, SHORT_SHA_LENGTH)}\``,
-        ]),
-    ...(local === undefined ? [] : [`${LOCAL_PREFIX} ${local}`]),
-  ]
   const opening = [
     EVIDENCE_HEADING,
     '',
-    ...(segments.length === 0 ? [] : [segments.join(ADDRESS_SEPARATOR), '']),
-    ...(local === undefined ? skipLines(LOCAL_SKIP_PREFIX, skips.local) : []),
+    ...skipLines(LOCAL_SKIP_PREFIX, skips.local),
     ...reels.flatMap(reelLines),
     ...(covered || splitSkip ? [] : skipLines(REEL_SKIP_PREFIX, skips.reel)),
     ...widthSkipLines(widthSkips, covering),
@@ -671,6 +659,8 @@ export function renderEvidenceBody(
           '',
         ]
   if (states.length === 0) {
+    const isBare = opening.length === 2 && closing.length === 0
+    if (isBare) opening.push(NOTHING_LINE, '')
     return [...opening, ...closing, evidenceMarker(head)].join('\n')
   }
 

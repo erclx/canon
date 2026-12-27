@@ -5,8 +5,6 @@ import {
   type EvidenceReel,
   type EvidenceState,
   findEvidenceChecklist,
-  findEvidenceLocal,
-  findEvidencePreview,
   findEvidenceReels,
   findEvidenceSkips,
   hasMarkedEvidenceComment,
@@ -227,7 +225,7 @@ describe('renderEvidenceBody', () => {
     expect(countEvidenceCases(body)).toBe(1)
   })
 
-  it('should open the body with the heading and the preview address under it', () => {
+  it('should open the body with the heading and the commits under it', () => {
     const body = renderEvidenceBody(
       [
         {
@@ -240,123 +238,28 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      'https://feat-thing.annex.pages.dev',
     )
 
-    expect(body.split('\n').slice(0, 5)).toEqual([
+    expect(body.split('\n').slice(0, 3)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://feat-thing.annex.pages.dev',
       '',
       '**Base:** [`aaaa000`](https://github.com/erclx/annex/commit/aaaa000) · **Head:** [`bbbb111`](https://github.com/erclx/annex/commit/bbbb111)',
     ])
     expect(body).toContain('<summary>dark (1)</summary>')
   })
 
-  it('should render the heading, the preview, and the marker alone when no evidence changed', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      'https://feat-thing.annex.pages.dev',
-    )
+  it('should say there is nothing to show rather than post a bare heading', () => {
+    const body = renderEvidenceBody([], 'erclx/annex', 'aaaa000', 'bbbb111')
 
     expect(body).toBe(
       [
         '## Evidence',
         '',
-        '**Preview:** https://feat-thing.annex.pages.dev',
+        'No picture, reel, or check on this head.',
         '',
         '<!-- pr-evidence: head=bbbb111 -->',
       ].join('\n'),
     )
-  })
-
-  it('should join the hosted and local addresses on one line when both are given', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      'https://feat-thing.annex.pages.dev',
-      undefined,
-      'http://localhost:5173',
-    )
-
-    expect(body).toBe(
-      [
-        '## Evidence',
-        '',
-        '**Preview:** https://feat-thing.annex.pages.dev · **Local preview:** http://localhost:5173',
-        '',
-        '<!-- pr-evidence: head=bbbb111 -->',
-      ].join('\n'),
-    )
-  })
-
-  describe('the built head', () => {
-    function renderWithBuilt(preview: string | undefined): string {
-      return renderEvidenceBody(
-        [],
-        'erclx/annex',
-        'aaaa000',
-        'bbbb111',
-        preview,
-        undefined,
-        'http://localhost:5173',
-        undefined,
-        {},
-        [],
-        undefined,
-        'cccc2223333444455556666777788889999aaaa',
-      )
-    }
-
-    it('should name the short head the hosted preview was built from beside its address', () => {
-      const body = renderWithBuilt('https://feat-thing.annex.pages.dev')
-
-      expect(body.split('\n')[2]).toBe(
-        '**Preview:** https://feat-thing.annex.pages.dev · **Preview built at:** `cccc222` · **Local preview:** http://localhost:5173',
-      )
-    })
-
-    it('should name no built head when no hosted preview is carried', () => {
-      const body = renderWithBuilt(undefined)
-
-      expect(body).not.toContain('Preview built at')
-    })
-
-    it('should read back the hosted and local addresses rather than the built head', () => {
-      const comments = [
-        { body: renderWithBuilt('https://feat-thing.annex.pages.dev') },
-      ]
-
-      expect(findEvidencePreview(comments)).toBe(
-        'https://feat-thing.annex.pages.dev',
-      )
-      expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
-    })
-  })
-
-  it('should carry the local address alone on the line when no hosted preview is given', () => {
-    const body = renderEvidenceBody(
-      [],
-      'erclx/annex',
-      'aaaa000',
-      'bbbb111',
-      undefined,
-      '- [ ] the hero settles',
-      'http://localhost:5173',
-    )
-
-    expect(body.split('\n').slice(0, 5)).toEqual([
-      '## Evidence',
-      '',
-      '**Local preview:** http://localhost:5173',
-      '',
-      '## What to look at',
-    ])
   })
 
   it('should render the checklist below the comparison and above the marker', () => {
@@ -372,7 +275,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the hero settles without a jump',
     )
 
@@ -392,7 +294,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the hero settles without a jump',
     )
 
@@ -419,7 +320,6 @@ describe('renderEvidenceBody', () => {
       'erclx/annex',
       'aaaa000',
       'bbbb111',
-      undefined,
       checklist,
     )
 
@@ -513,7 +413,6 @@ describe('renderEvidenceBody', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        undefined,
         '- [ ] look',
       )
 
@@ -935,34 +834,24 @@ describe('renderEvidenceBody', () => {
       expect(body).toContain(`/blob/${head}/evidence/dark/hero.png?raw=true`)
     })
 
-    it('should read every field back from a body carrying both addresses and a checklist', () => {
+    it('should read every field back from a body carrying a checklist', () => {
       const body = renderEvidenceBody(
         states,
         'o/r',
         'aaaa000',
         'bbbb111',
-        'https://x.dev',
         '- [ ] look',
-        'http://localhost:5173',
       )
 
       const comments = [
         { url: 'https://github.com/o/r/pull/1#issuecomment-9', body },
       ]
-      expect(findEvidencePreview(comments)).toBe('https://x.dev')
-      expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
       expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
       expect(countEvidenceCases(body)).toBe(1)
     })
 
     it('should carry no commit line when there are no states', () => {
-      const body = renderEvidenceBody(
-        [],
-        'o/r',
-        'aaaa000',
-        'bbbb111',
-        'https://x.dev',
-      )
+      const body = renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111')
 
       expect(body).not.toContain('**Base:**')
     })
@@ -979,22 +868,18 @@ describe('the reel line', () => {
     },
   ]
 
-  it('should sit under the address line and name the head it was filmed at', () => {
+  it('should sit under the heading and name the head it was filmed at', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] the menu opens',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb1112222', width: 1280 }],
     )
 
-    expect(body.split('\n').slice(0, 7)).toEqual([
+    expect(body.split('\n').slice(0, 5)).toEqual([
       '## Evidence',
-      '',
-      '**Local preview:** http://localhost:5173',
       '',
       `**Reel** filmed at \`bbbb111\`:<br><img src="${LINK}" width="960" alt="reel filmed at bbbb111">`,
       '',
@@ -1008,8 +893,6 @@ describe('the reel line', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
-      undefined,
       undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     )
@@ -1025,15 +908,7 @@ describe('the reel line', () => {
   })
 
   it('should leave a body without a reel exactly as before', () => {
-    const args = [
-      states,
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-      'https://x.dev',
-      '- [ ] look',
-      'http://localhost:5173',
-    ] as const
+    const args = [states, 'o/r', 'aaaa000', 'bbbb111', '- [ ] look'] as const
 
     expect(renderEvidenceBody(...args, undefined)).toBe(
       renderEvidenceBody(...args),
@@ -1047,9 +922,7 @@ describe('the reel line', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     )
 
@@ -1059,8 +932,6 @@ describe('the reel line', () => {
     expect(findEvidenceReels(comments)).toEqual([
       { link: LINK, head: 'bbbb111', width: 1280 },
     ])
-    expect(findEvidencePreview(comments)).toBe('https://x.dev')
-    expect(findEvidenceLocal(comments)).toBe('http://localhost:5173')
     expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
     expect(countEvidenceCases(body)).toBe(1)
   })
@@ -1086,9 +957,7 @@ describe('the reel line', () => {
           'o/r',
           'aaaa000',
           'bbbb111',
-          undefined,
           '- [ ] look',
-          undefined,
           [{ link: LINK, head: 'bbbb111', width: 1280 }],
         ),
       },
@@ -1125,23 +994,19 @@ describe('the skip lines', () => {
     return [{ url: 'https://github.com/o/r/pull/1#issuecomment-9', body }]
   }
 
-  it('should render each skip on its own line under the addresses, local first', () => {
+  it('should render each skip on its own line under the heading, local first', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      undefined,
       undefined,
       { local: 'no-server: nothing listens', reel: 'no-server' },
     )
 
-    expect(body.split('\n').slice(0, 9)).toEqual([
+    expect(body.split('\n').slice(0, 7)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://x.dev',
       '',
       '**No local preview:** no-server: nothing listens',
       '',
@@ -1151,32 +1016,13 @@ describe('the skip lines', () => {
     ])
   })
 
-  it('should drop the local skip when a local address renders beside it', () => {
-    const body = renderEvidenceBody(
-      [],
-      'o/r',
-      'aaaa000',
-      'bbbb111',
-      undefined,
-      '- [ ] look',
-      'http://localhost:5173',
-      undefined,
-      { local: 'no-server' },
-    )
-
-    expect(body).toContain('**Local preview:** http://localhost:5173')
-    expect(body).not.toContain('No local preview')
-  })
-
   it('should drop the reel skip when a reel filmed at the head renders beside it', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'no-checklist' },
     )
@@ -1191,9 +1037,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'cccc222',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'reel-too-large' },
     )
@@ -1208,9 +1052,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'cccc222',
-      undefined,
       '- [ ] look',
-      undefined,
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
       { reel: 'reel-too-large' },
       [],
@@ -1227,9 +1069,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] look',
-      undefined,
       undefined,
       { reel: 'film-failed: exit 1\n  <stderr> | tail' },
     )
@@ -1245,9 +1085,7 @@ describe('the skip lines', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      'https://x.dev',
       '- [ ] look',
-      'http://localhost:5173',
       [{ link: LINK, head: 'bbbb111', width: 1280 }],
     ] as const
 
@@ -1261,9 +1099,7 @@ describe('the skip lines', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        'https://x.dev',
         '- [ ] look',
-        undefined,
         undefined,
         { local: 'no-server: a <b> | c', reel: 'no-server' },
       ),
@@ -1273,8 +1109,6 @@ describe('the skip lines', () => {
       local: 'no-server: a <b> | c',
       reel: 'no-server',
     })
-    expect(findEvidencePreview(comments)).toBe('https://x.dev')
-    expect(findEvidenceLocal(comments)).toBeUndefined()
     expect(findEvidenceReels(comments)).toEqual([])
     expect(findEvidenceChecklist(comments)).toBe('- [ ] look')
     expect(countEvidenceCases(comments[0]?.body ?? '')).toBe(1)
@@ -1298,9 +1132,7 @@ describe('the skip lines', () => {
         'o/r',
         'aaaa000',
         'bbbb111',
-        undefined,
         '- [ ] look',
-        undefined,
         undefined,
         { local: 'no-server', reel: 'no-server' },
       ),
@@ -1311,7 +1143,7 @@ describe('the skip lines', () => {
       readOwed({
         hasEvidenceChange: true,
         hasMarkedComment: hasMarkedEvidenceComment(comments),
-        carriedPreview: findEvidencePreview(comments) !== undefined,
+        carriedPreview: false,
         deployServesChange: false,
       }),
     ).toEqual([])
@@ -1345,9 +1177,7 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       head,
-      undefined,
       CHECKLIST,
-      undefined,
       reels,
       skips,
       [],
@@ -1412,14 +1242,11 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       CHECKLIST,
-      undefined,
       [WIDE],
       { reel: 'deferred: behind #1' },
       [],
       new Set([1280]),
-      undefined,
       ['desktop'],
     )
 
@@ -1455,9 +1282,7 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
       '- [ ] /board, 390: tap → opens\n- [ ] /board, 768: tap → opens\n- [ ] /board: click → opens',
-      undefined,
       [WIDE],
       {
         reel: 'deferred: behind #1',
@@ -1475,8 +1300,6 @@ describe('reels at several widths', () => {
       'o/r',
       'aaaa000',
       'bbbb111',
-      undefined,
-      undefined,
       undefined,
       [WIDE],
       { reel: 'deferred: behind #1' },
@@ -1513,8 +1336,6 @@ describe('the uncaptured line', () => {
       'o/r',
       'aaaa000',
       head,
-      'https://x.dev',
-      undefined,
       undefined,
       reel === undefined ? [] : [{ ...reel, width: 1280 }],
       {},
@@ -1523,13 +1344,11 @@ describe('the uncaptured line', () => {
     )
   }
 
-  it('should list each uncaptured path on one line under the addresses', () => {
+  it('should list each uncaptured path on one line under the heading', () => {
     const body = render(HEAD, ['src/app.css', 'src/board.tsx'])
 
-    expect(body.split('\n').slice(0, 5)).toEqual([
+    expect(body.split('\n').slice(0, 3)).toEqual([
       '## Evidence',
-      '',
-      '**Preview:** https://x.dev',
       '',
       '**Uncaptured:** `src/app.css`, `src/board.tsx`',
     ])
@@ -1585,11 +1404,5 @@ describe('the uncaptured line', () => {
     const body = render(HEAD, ['src/board.tsx'], undefined, true)
 
     expect(body).toContain('**Uncaptured:** `src/board.tsx`')
-  })
-
-  it('should leave the carried preview readable beside the line', () => {
-    const body = render(HEAD, ['src/board.tsx'])
-
-    expect(findEvidencePreview([{ body }])).toBe('https://x.dev')
   })
 })
