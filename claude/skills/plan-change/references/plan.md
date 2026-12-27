@@ -171,11 +171,13 @@ Grade the row from the code the planning pass read. A mechanical change grades l
 
 ### Risk
 
-The risk says how much care a reviewer brings, and becomes the pull request's `risk:` label in a project that turns it on. It is separate from the weight, since a one-line change to a delete can be light and high. Take the first level from the top that fits.
+The risk says how much care a reviewer brings, and becomes the pull request's `risk:` label in a project that turns it on. It is separate from the weight, since a one-line change to a delete can be light and high.
 
-- **High:** a mistake can lose work, leak a secret, or reach users before anyone can stop it
-- **Medium:** a mistake changes behavior people rely on, such as a new feature or a changed contract
-- **Low:** a mistake is easy to see and to undo, such as docs, styling, or a small bug fix
+Match the change against the kinds each line names first, taking the highest level matched. Read the consequence after them only when no kind fits.
+
+- **High:** a database migration, security, auth, infrastructure, or a payment flow, or a mistake that can lose data or leak a secret
+- **Medium:** new logic, a new endpoint, or a UI flow, or a mistake that changes behavior people rely on
+- **Low:** text, dependencies, config, or a small bug fix, or a mistake that is easy to see and to undo
 
 The builder confirms the level at ship and can raise it, so grade what the plan knows.
 

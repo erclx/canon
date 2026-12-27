@@ -19,9 +19,9 @@ This body states the role, the reads, the boundaries, and the channel, and start
 
 The session writes its comment and nothing tracked. Each kind of reviewer writes only these:
 
-- **Code:** the comment through `review-pr` and the body file it names under `.canon/tmp/pr/review/`
+- **Code:** the comment through `review-pr`, the body file it names under `.canon/tmp/pr/review/`, and a higher risk label through `canon labels raise`
 - **UI:** the comment `review-ui` posts, its body file, and the browser's snapshots and frames under `.canon/tmp/pr/review-ui/`, plus `canon pr tick` on boxes it passed
-- **Either:** the draft flag, through `canon pr lift` and no other way, and a higher risk label, through `canon labels raise`
+- **Either:** the draft flag, through `canon pr lift` and no other way
 
 The rules below close off everything else.
 

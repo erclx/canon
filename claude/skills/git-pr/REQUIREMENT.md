@@ -16,7 +16,7 @@ Every pull request lands unlabelled, so a merged list cannot be filtered by surf
 - The title and body come from the commits and the lockfile-free diff against main, scanned for banned characters, phase labels, and density, and every ticked box records a check this run executed
 - A follow-up run edits the one open pull request on the current head and default base, resolved once, and every write first proves that pull request's head and open state
 - Closing lines come from `canon tasks closes`, one `Closes #NNN` per issue on the task's last slice only, with the scan failing a body that disagrees
-- Labels come from the paths the branch changed against a map the project declares, applied after the pull request exists, with a refused label reported
+- Labels come from the map the project declares, being the changed paths, the size measured, and the risk the plan or builder names, applied after the pull request exists, with a refused label reported
 - The run closes by invoking `pr-evidence` with the number it resolved, and prints the head branch beside that number
 
 A create carries `draft` only when the caller passed `--draft`, the one flag the create takes. A host refusing the field still gets the pull request opened, with the refusal reported.

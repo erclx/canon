@@ -85,11 +85,11 @@ One of `risk: low`, `risk: medium`, and `risk: high`, saying how much care a rev
 | ------ | ----------- | ------- | -------------------------------------------------- |
 | `high` | string list | none    | Path prefixes that make any change under them high |
 
-What each level means:
+The kinds of change each line names decide first, the highest one winning, and the consequence settles a change none of them names:
 
-- **Low:** a mistake is easy to see and to undo, such as docs, styling, or a small bug fix
-- **Medium:** a mistake changes behavior people rely on, such as a new feature or a changed contract
-- **High:** a mistake can lose work, leak a secret, or reach users before anyone can stop it
+- **Low:** text, dependencies, config, or a small bug fix, or a mistake that is easy to see and to undo
+- **Medium:** new logic, a new endpoint, or a UI flow, or a mistake that changes behavior people rely on
+- **High:** a database migration, security, auth, infrastructure, or a payment flow, or a mistake that can lose data or leak a secret
 
 The plan proposes the level and the builder confirms it with `canon labels apply <number> --risk <level>`. A reviewer lifts it with `canon labels raise <number> <level>`. No run lowers a level the pull request already carries, so remove the label by hand to lower one.
 
