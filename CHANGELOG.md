@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.166.0](https://github.com/erclx/canon/compare/v5.165.0...v5.166.0) (2026-12-27)
+
+
+### Features
+
+* **init:** stop when a newer release is published ([#3963](https://github.com/erclx/canon/issues/3963)) ([1f7b76b](https://github.com/erclx/canon/commit/1f7b76b0090e80ff4e8e5dd4ff1b4bbd8736e72a))
+* **pr:** preview and review each app a change touches ([#3969](https://github.com/erclx/canon/issues/3969)) ([1753d66](https://github.com/erclx/canon/commit/1753d6632b24ff8293b0b804c90d7fd85c5cfc60))
+* **skills:** catch design faults before the operator sees them ([#3968](https://github.com/erclx/canon/issues/3968)) ([66a36af](https://github.com/erclx/canon/commit/66a36af2ceb02574c075f5a304a93553a110b43c))
+* **skills:** lead combined questions with a suggested set ([#3964](https://github.com/erclx/canon/issues/3964)) ([d88be1d](https://github.com/erclx/canon/commit/d88be1dc0e1929b426142791ed877f47b3748f3e))
+* **tasks:** ask once how far an intake yes reaches ([#3966](https://github.com/erclx/canon/issues/3966)) ([2d171fd](https://github.com/erclx/canon/commit/2d171fd5cdc4c6f9bac61cf17edcfb0d30b5964d))
+* **tasks:** create a missing board and warn on unrecorded promotes ([#3965](https://github.com/erclx/canon/issues/3965)) ([3da93b4](https://github.com/erclx/canon/commit/3da93b4b2dd1cfc677a14ecaa0b2c51b628c3d8f))
+
 ## [5.165.0](https://github.com/erclx/canon/compare/v5.164.0...v5.165.0) (2026-12-27)
 
 
