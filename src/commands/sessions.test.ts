@@ -613,6 +613,27 @@ describe('canon sessions list from another pid namespace', () => {
   )
 
   it.skipIf(!readable)(
+    'should count a dead foreign record on a --session refusal',
+    async () => {
+      seed(join(DIR, 'gone.sock'), false)
+
+      const result = await runSessions([
+        'list',
+        '--session',
+        'id-4242',
+        '--json',
+      ])
+
+      expect(result.exitCode).toBe(1)
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        reason: 'no-session-row',
+        foreignDead: 1,
+      })
+      expect(result.stderr).toContain('may be live and unread')
+    },
+  )
+
+  it.skipIf(!readable)(
     'should read an empty branch as unverified beside a dead record in the repository',
     async () => {
       seed(join(DIR, 'gone.sock'), false)
