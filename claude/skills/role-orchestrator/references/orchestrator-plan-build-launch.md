@@ -32,7 +32,7 @@ Judge the row from its task file, since no plan exists yet. A fix naming up to 5
 
 ## Which checks bind here
 
-None of the three checks in `orchestrator-dispatch.md` can run at launch, since each reads a plan.
+None of the three checks in `orchestrator-dispatch.md` can run at launch, since each reads a plan. `### A row its intake holds` in `orchestrator-refill.md` does bind, since it reads the task.
 
 - The plan-answer gate runs in the session on the plan it wrote
 - The branch check runs in the session on the same plan, which stops on a claim or an unverified reading

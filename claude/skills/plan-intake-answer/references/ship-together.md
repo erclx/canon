@@ -59,9 +59,10 @@ The answer lands under `## Ready` in `00-overview.md`, never in a `You:` slot, a
 The reach lands as one line under the same `## Ready`, dated today, reading `rows`, `plans`, or `builds`:
 
 ```markdown
-- Reach: <rows, plans, or builds>, agreed by the operator on <YYYY-MM-DD>
+- Reach: <rows, plans, or builds>, covering <n> items, agreed by the operator on <YYYY-MM-DD>
 ```
 
+- Count every item the folder holds, from `canon intake list <slug> --json`, since an item added later ends a `builds` reach until the operator is asked again
 - Type it exactly in that form, since `canon tasks plan-answers` refuses an approval citing a folder with a `Reach:` line it cannot read
 - Add a later answer as a new line below the older one, since the newest date wins and the last line wins within a day
-- Write no line when the operator gave none, which leaves every plan and build waiting for a word
+- Write no line when the operator gave none, so nothing new starts on it

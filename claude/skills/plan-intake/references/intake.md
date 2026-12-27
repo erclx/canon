@@ -125,7 +125,8 @@ A `Reach:` line under `## Ready` records how far the operator's yes on the whole
 
 - `rows` files the items, `plans` writes the plans too, and `builds` also builds a plan graded light with no question left for the operator
 - The newest date wins, and the last line within a day, so a changed mind is a new line below the old one
-- `canon tasks plan-answers` reads it for a plan whose approval cites this folder, and refuses that approval while any `Reach:` line is unreadable
+- The count is every item in the folder when the operator said yes, so a `builds` line stops counting once an item joins
+- Once a line exists, `canon tasks plan-answers` holds every plan from this folder until its approval counts, and an unreadable `Reach:` line refuses each citation
 
 ## Repro versus groundwork
 
@@ -285,7 +286,7 @@ date: <YYYY-MM-DD>
 - <item, grouped by what shipping it costs>
 - Bundle <name>: `NN-<domain>.md` items <n>, <n>, and <n>, sharing `<path/to/file>`, standing in for those items' own rows
 - Bundle <name>: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>, standing in for those items' own rows
-- Reach: <rows, plans, or builds>, agreed by the operator on <YYYY-MM-DD>
+- Reach: <rows, plans, or builds>, covering <n> items, agreed by the operator on <YYYY-MM-DD>
 
 ## Open questions
 

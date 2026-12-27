@@ -419,10 +419,11 @@ A plan the operator never read can cite the reach they gave its intake instead, 
 Approved: operator, <YYYY-MM-DD>, by the reach in `.canon/intake/<nn>-<slug>/00-overview.md`
 ```
 
-- Write it only where the newest `Reach:` line under that overview's `## Ready` reads `builds`, the plan grades light, and no question waits on the operator
+- Write it only where the newest `Reach:` line under that overview's `## Ready` reads `builds` and covers every item there now, the plan grades light, and no question waits on the operator
 - Cite only the folder on the plan's own task's `Intake:` line, since a yes to one intake says nothing about another
 - Drop the line when an amendment raises the weight or opens a question for the operator, and ask them for the plan
-- `canon tasks plan-answers` holds a plan that breaks any of these as `Approval reach` and names which. A plain approval counts at any weight, since the operator read that plan.
+- `canon tasks plan-answers` holds a plan that breaks any of these as `Approval reach` and names which, and holds one with no approval once its intake records a reach
+- Use one of the two forms word for word, since no other wording counts. The session form counts at any weight, since the operator read that plan.
 
 ## Template
 
