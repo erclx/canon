@@ -74,6 +74,7 @@ describe('canon pr post', () => {
         reason: 'posted',
         id: 11,
         url: 'https://github.com/o/r/pull/7#x',
+        linked: 0,
         density: [],
       }),
       exit: 0,
@@ -119,6 +120,62 @@ describe('canon pr post', () => {
     expect(record.reason).toBe('edited')
     expect(writes()).toEqual([call])
     expect(payload()).toEqual({ body: REVIEW })
+  })
+
+  describe('links', () => {
+    const RESPONSE =
+      '## Review response\n\n- `a.ts` line 4: fixed in `bbbbbbb`, not `deadbeef`.\n'
+    const address = (commit: string): string =>
+      `https://github.com/o/r/blob/${commit}/src/a.ts#L4`
+    const review = (commit: string, submitted_at: string) => ({
+      body: `## Review\n\n- **minor** ([line 4](${address(commit)})): no.\n`,
+      submitted_at,
+    })
+    const linkedTo = (commit: string): string =>
+      `## Review response\n\n- [\`a.ts\` line 4](${address(commit)}): fixed in [\`bbbbbbb\`](https://github.com/o/r/commit/${PINNED}), not \`deadbeef\`.\n`
+    const writeReviews = (): void =>
+      writeFileSync(
+        join(dir, 'reviews.json'),
+        JSON.stringify([
+          review('1'.repeat(40), '2026-12-27T10:00:00Z'),
+          review('2'.repeat(40), '2026-12-27T12:00:00Z'),
+        ]),
+      )
+
+    beforeEach(() => writeFileSync(bodyFile, RESPONSE))
+
+    it('should post a response linked and count its links', async () => {
+      writeReviews()
+
+      const { record } = await runPost(['7', '--body-file', bodyFile])
+
+      expect(record).toMatchObject({ reason: 'posted', linked: 2 })
+      expect(payload()).toEqual({ body: linkedTo('2'.repeat(40)) })
+    })
+
+    it('should link an edited response to the review it answered', async () => {
+      writeReviews()
+
+      const { record } = await runPost([
+        '7',
+        '--body-file',
+        bodyFile,
+        '--edit-comment',
+        '11',
+      ])
+
+      expect(record).toMatchObject({ reason: 'edited', linked: 2 })
+      expect(payload()).toEqual({ body: linkedTo('1'.repeat(40)) })
+    })
+
+    it('should post the text as written when the reviews cannot be read', async () => {
+      const { record, exit } = await runPost(['7', '--body-file', bodyFile])
+
+      expect(record).toMatchObject({ reason: 'posted', linked: 0 })
+      expect(record.linkFailure).toEqual(expect.any(String))
+      expect(payload()).toEqual({ body: RESPONSE })
+      expect(exit).toBe(0)
+    })
   })
 
   it('should send the text it scanned when the file changes after the read', async () => {

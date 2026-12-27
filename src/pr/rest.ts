@@ -8,6 +8,7 @@ import type { ReviewRow } from '@/pr/review-scope'
 /** One row of `repos/{owner}/{repo}/pulls/<n>` or of the pulls listing. */
 export interface RestPull {
   readonly number?: number
+  readonly html_url?: string
   readonly title?: string
   readonly body?: string | null
   readonly head?: {
