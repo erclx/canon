@@ -17,8 +17,13 @@ Cache each station's week of tides on the device to open the station page withou
 
 ## Testing
 
+<details>
+<summary>2 checks passed</summary>
+
 - [x] `bun test src/tides/cache.test.ts` passes, 5 tests.
 - [x] `bun run perf:week --runs 10` reports the medians in the table.
+
+</details>
 
 ## Key changes
 

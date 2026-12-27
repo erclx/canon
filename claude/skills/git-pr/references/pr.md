@@ -76,6 +76,7 @@ The closing lines end `## Summary`, one `Closes #NNN` per issue and no trailing 
 `## Technical context` is optional and says why, naming the decisions the code can't show and any shortcoming of the approach.
 
 - Omit Technical context for docs, config, or trivial changes
+- Fold the section past 80 words, in the block `pr-examples.md` lays out
 - Take one form per section, never bullets and paragraphs mixed
 - Use bullets when every reason fits one sentence under 200 characters
 - Otherwise write one paragraph per decision, opening on a bold lead-in that ends with a period and runs into the paragraph
@@ -115,8 +116,9 @@ The squash commit carries Summary, Key changes, and Technical context alone, so 
 `## Testing` is optional and names the exact commands or test cases run.
 
 - Omit Testing for docs, config, or trivial sync changes
-- Use checkboxes, never prose, bar the `Not run:` line. See Testing discipline for which box gets ticked.
-- Write one box per command, pointing at a test file rather than listing its cases
+- Use checkboxes, ticked per Testing discipline, and no prose but `Not run:`
+- Write one box per command, naming a test file rather than listing its cases
+- Fold two or more passed boxes, below every open box and any `Not run:` line
 
 ### Performance claims
 
