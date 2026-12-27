@@ -5,7 +5,9 @@ description: Sources for claude/skills/ui-craft/references/page-copy.md, one row
 
 # Page copy reference ledger
 
-The field is content design, with usability research beside it for how people read a page. The authorities are the GOV.UK writing guidelines, the Microsoft Writing Style Guide, and the Nielsen Norman Group's research articles. Each page was fetched and read on 2026-11-19.
+The field is content design, with usability research beside it for how people read a page. The authorities are the GOV.UK writing guidelines, the Microsoft Writing Style Guide, and the Nielsen Norman Group's research articles, with the FTC's advertising guidance behind the claim check.
+
+Each page was fetched and read on 2026-11-19, except where a row is dated later.
 
 A scoped search over those domains ran beside an open one, whose results were marketing guides the scoped pages outrank.
 
@@ -42,13 +44,49 @@ The reference came out of a measurement rather than a complaint. Over half of ca
 | One idea, opened on | [How users read on the web](https://www.nngroup.com/articles/how-users-read-on-the-web/): "one idea per paragraph (users will skip over any additional ideas if they are not caught by the first few words in the paragraph)"       | 2026-11-19 |
 | A second idea moves | [Concise, scannable, and objective](https://www.nngroup.com/articles/concise-scannable-and-objective-how-to-write-for-the-web/): "Several participants, while scanning text, would read only the first sentence of each paragraph." | 2026-11-19 |
 
+## How one line leads to the next
+
+| Bullet                       | Source                                                                                                                                                                                                                     | Read       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Pick up where the last ended | House choice: the operator picked the reworded line when shown both, on a landing page reworked that week, where each section had opened as if nothing came before it                                                      | 2026-12-27 |
+| Each heading clear alone     | [Microcontent](https://www.nngroup.com/articles/microcontent-how-to-write-headlines-page-titles-and-subject-lines/): "Headline text has to stand on its own and make sense when the rest of the content is not available." | 2026-12-27 |
+| When before what             | House choice: a condition placed last makes the reader hold an outcome with nothing to attach it to, and the operator picked the reworded line when shown both, on a landing page reworked that week                       | 2026-12-27 |
+| Name who, and keep the order | House choice: "it" with no name before it, or a step told out of turn, sends a reader back up the page, and the operator picked the reworded line when shown both, on a landing page reworked that week                    | 2026-12-27 |
+| Join where no longer         | House choice: the operator picked the reworded line when shown both, on a landing page reworked that week. The length bound keeps two sentences glued with "and" from passing as a join                                    | 2026-12-27 |
+| Cut one otherwise            | House choice: a pair that only joins into something longer usually holds a sentence the page can lose                                                                                                                      | 2026-12-27 |
+
+## What a line may say
+
+| Bullet               | Source                                                                                                                                                                                                                                                                | Read       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Promise no more      | [Advertising FAQs](https://www.ftc.gov/business-guidance/resources/advertising-faqs-guide-small-business): "Before a company runs an ad, it has to have a "reasonable basis" for the claims."                                                                         | 2026-12-27 |
+| Swap an unknown word | [Use clear language](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/): "Avoid government ‘buzzwords’ and jargon." The brackets inside a quote are a house choice, so the reader sees the words were changed | 2026-12-27 |
+
+## The cold read
+
+| Bullet                   | Source                                                                                                                                                                                                                                                                | Read       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Open every closed part   | House choice: a judge on one landing page read only the open tab, so insider lines in three closed tabs were found last                                                                                                                                               | 2026-12-27 |
+| Read each string alone   | [Cognitive walkthroughs](https://www.nngroup.com/articles/cognitive-walkthroughs/): the technique judges a system "from the perspective of a new user". Reading one string at a time is a house choice, from [issue 3926](https://github.com/erclx/canon/issues/3926) | 2026-12-27 |
+| Fix what the table flags | House choice: the six flags are the failures [issue 3926](https://github.com/erclx/canon/issues/3926) reports over three rounds of one page, where no word list reached any of them                                                                                   | 2026-12-27 |
+
+## The claim check
+
+| Bullet                         | Source                                                                                                                                                                              | Read       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| List each claim with its proof | [Advertising FAQs](https://www.ftc.gov/business-guidance/resources/advertising-faqs-guide-small-business): "The law requires that advertisers have proof before the ad runs."       | 2026-12-27 |
+| Cut or reword without proof    | [Advertising FAQs](https://www.ftc.gov/business-guidance/resources/advertising-faqs-guide-small-business): "A "reasonable basis" means objective evidence that supports the claim." | 2026-12-27 |
+| Skip a claim about feel        | House choice: calm or simple is a reader's verdict, so a list holding it asks for proof nobody can give                                                                             | 2026-12-27 |
+| Hand over, check again         | House choice: a box saying every claim is true was ticked on a page holding several false ones, so the list is what makes somebody look                                             | 2026-12-27 |
+
 ## Where it applies
 
-| Bullet                 | Source                                                                                                                                                                           | Read       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Pages a stranger reads | House choice: the measurement that drove the reference read landing pages, and long-form body text keeps the reference register the `write-human` skill sets                     | 2026-11-19 |
-| `copy.md` stays        | House choice: a headline is a rendered heading, so casing and punctuation stay with `copy.md` and this reference adds none of its own                                            | 2026-11-19 |
-| `write-human` stays    | House choice: page copy is still prose a person reads, so the voice and word rules `write-human` states for every surface stay in force, and this reference adds none of its own | 2026-11-19 |
+| Bullet                      | Source                                                                                                                                                                           | Read       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Pages a stranger reads      | House choice: the measurement that drove the reference read landing pages, and long-form body text keeps the reference register the `write-human` skill sets                     | 2026-11-19 |
+| `copy.md` stays             | House choice: a headline is a rendered heading, so casing and punctuation stay with `copy.md` and this reference adds none of its own                                            | 2026-11-19 |
+| `write-human` stays         | House choice: page copy is still prose a person reads, so the voice and word rules `write-human` states for every surface stay in force, and this reference adds none of its own | 2026-11-19 |
+| A joined sentence wins here | House choice: the operator picked the reworded line when shown both, on a landing page reworked that week, and `write-human` keeps one claim per sentence on every other surface | 2026-12-27 |
 
 ## Declined
 

@@ -30,6 +30,10 @@
 
 - Keep small uppercase labels above headings to `ceil(sections / 3)`, the first screen counting as one. Delete the extra labels, since position already names a section.
 
+## Repeated labels
+
+- Put a bold label repeated across a set of cards on its own line as a heading, never as a bold word and a period opening each card's text.
+
 ## Where it applies
 
 - Apply the same casing to interface copy kept outside the globs, such as a locale file, which this rule never fires on.
