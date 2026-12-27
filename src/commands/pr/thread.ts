@@ -9,6 +9,18 @@ import {
   refusePull,
   refuseWith,
 } from '@/commands/pr/pull'
+import { readThreadStates, type ThreadState } from '@/commands/pr/resolve'
+import {
+  INLINE_FIELDS,
+  type InlineThread,
+  inlineThreadsOf,
+  type RestInline,
+} from '@/pr/rest'
+import { severityOf } from '@/pr/threads'
+
+interface ThreadOptions extends ReadOptions {
+  readonly threads?: boolean
+}
 
 interface ReviewRow {
   readonly body: string | null
@@ -28,6 +40,7 @@ export function registerThread(pr: Command): void {
     )
     .argument('<number>', 'Pull request to read')
     .helpOption('-h, --help', 'Show this help message')
+    .option('--threads', 'Add the threads opened on lines of the diff')
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
@@ -41,6 +54,14 @@ export function registerThread(pr: Command): void {
         '',
         'Record: number, reviews (body, commitId, submittedAt), comments (body,',
         'createdAt). A pending review carries a null submittedAt.',
+        '',
+        '`--threads` adds `threads`, each with id, url, author, path, line,',
+        'startLine, originalLine, originalStartLine, severity, state, body,',
+        'createdAt, and replies (id, author, body, createdAt), oldest first. The id is',
+        'the comment that opened the thread, which `canon pr post --reply` and',
+        '`canon pr resolve` take. `line` is null once a push changed it, and the',
+        'original lines never move. `severity` is null on a thread no review opened,',
+        'and `state` is `open` or `resolved`, read over GraphQL since REST has none.',
         '',
         'Refusals, read off `reason`:',
         '  bad-input     the number named is not a positive whole number,',
@@ -58,15 +79,66 @@ export function registerThread(pr: Command): void {
         'Examples:',
         '  canon pr thread 3348',
         '  canon pr thread 3348 --json',
+        '  canon pr thread 3348 --threads --json',
         '',
       ].join('\n'),
     )
-    .action(async (number: string, opts: ReadOptions) => {
+    .action(async (number: string, opts: ThreadOptions) => {
       process.exitCode = await runThread(number, opts)
     })
 }
 
-async function runThread(number: string, opts: ReadOptions): Promise<number> {
+/** One thread of the record, open when no state names it, since only a newer thread is missing. */
+function threadRecord(
+  { root, replies }: InlineThread,
+  states: ReadonlyMap<number, ThreadState>,
+) {
+  return {
+    id: root.id,
+    url: root.html_url,
+    author: root.user?.login ?? null,
+    path: root.path,
+    line: root.line,
+    startLine: root.start_line,
+    originalLine: root.original_line,
+    originalStartLine: root.original_start_line,
+    severity: severityOf(root.body ?? '') ?? null,
+    state: states.get(root.id)?.isResolved === true ? 'resolved' : 'open',
+    body: root.body,
+    createdAt: root.created_at,
+    replies: replies.map((reply) => ({
+      id: reply.id,
+      author: reply.user?.login ?? null,
+      body: reply.body,
+      createdAt: reply.created_at,
+    })),
+  }
+}
+
+type ThreadRecord = ReturnType<typeof threadRecord>
+
+/** Every thread on the pull request, or the reason one of its two reads failed. */
+async function readThreads(
+  root: string,
+  number: string,
+): Promise<readonly ThreadRecord[] | keyof typeof LISTING_REFUSALS> {
+  const [listing, states] = await Promise.all([
+    listPages<RestInline>(
+      root,
+      `repos/{owner}/{repo}/pulls/${number}/comments`,
+      INLINE_FIELDS,
+    ),
+    readThreadStates(root, number),
+  ])
+  if (listing.kind === 'refused') return listing.reason
+  if (states === undefined) return 'gh-failed'
+  const byComment = new Map(states.map((state) => [state.comment, state]))
+  return inlineThreadsOf(listing.rows).map((thread) =>
+    threadRecord(thread, byComment),
+  )
+}
+
+async function runThread(number: string, opts: ThreadOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
@@ -84,7 +156,7 @@ async function runThread(number: string, opts: ReadOptions): Promise<number> {
     )
   }
 
-  const [reviews, comments] = await Promise.all([
+  const [reviews, comments, threads] = await Promise.all([
     listPages<ReviewRow>(
       root,
       `repos/{owner}/{repo}/pulls/${parsed.number}/reviews`,
@@ -95,16 +167,22 @@ async function runThread(number: string, opts: ReadOptions): Promise<number> {
       `repos/{owner}/{repo}/issues/${parsed.number}/comments`,
       ['body', 'created_at'],
     ),
+    opts.threads === true ? readThreads(root, parsed.number) : undefined,
   ])
   const refuse = (reason: keyof typeof LISTING_REFUSALS): number =>
     refuseWith(reason, LISTING_REFUSALS[reason], emitJson, root)
   if (reviews.kind === 'refused') return refuse(reviews.reason)
   if (comments.kind === 'refused') return refuse(comments.reason)
+  if (typeof threads === 'string') return refuse(threads)
 
   logStep('Thread')
   logInfo(
     `#${parsed.number} carries ${reviews.rows.length} review(s) and ${comments.rows.length} comment(s)`,
   )
+  if (threads !== undefined) {
+    const open = threads.filter(({ state }) => state === 'open').length
+    logInfo(`${threads.length} thread(s), ${open} open`)
+  }
   outro()
 
   if (emitJson) {
@@ -121,6 +199,7 @@ async function runThread(number: string, opts: ReadOptions): Promise<number> {
           body: row.body,
           createdAt: row.created_at,
         })),
+        ...(threads !== undefined && { threads }),
       })}\n`,
     )
   }
