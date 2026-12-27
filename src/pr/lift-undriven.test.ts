@@ -48,6 +48,23 @@ describe('uiGate over undriven boxes', () => {
     expect(gate).toEqual(REFUSED)
   })
 
+  it.each([
+    [
+      'a blank line above it',
+      ['', '> [!WARNING]', '> **9 checks not driven**'],
+    ],
+    ['a third line', ['> [!WARNING]', '> **9 checks not driven**', '> More.']],
+  ])(
+    'should refuse the same close under a callout with %s',
+    async (_, callout) => {
+      const gate = await read({
+        reviews: [uiClosed([...callout, '', PARTLY_DRIVEN])],
+      })
+
+      expect(gate).toEqual(REFUSED)
+    },
+  )
+
   it('should pass a close whose waiver counts every box not driven', async () => {
     const gate = await read({
       reviews: [uiClosed([PARTLY_DRIVEN, WAIVED_NINE])],

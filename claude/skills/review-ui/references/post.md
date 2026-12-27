@@ -1,6 +1,6 @@
 ---
 title: Post the UI review
-description: Step 7 of review-ui, which picks the heading, gives the body shape, ends every body on the head marker, and scans and posts it as a pull request review in one call
+description: Step 7 of review-ui, which picks the heading and callout, puts what is owed above the folds, ends the body on the head marker, and scans and posts it in one call
 ---
 
 # Post the UI review
@@ -28,9 +28,9 @@ A needs-eyes box leaves the review closed, and so does a box not driven for a ca
 
 A pass with 0 failed, 0 need your eyes, 0 passed, and any box not driven looked at nothing, so it has not covered the head. It takes `## UI review` whatever the cause, including a checklist of only `(local only)` boxes on a hosted preview.
 
-- Put a line naming the cause directly under the count line, such as the addresses tried and what each returned, ahead of the address line, naming a loopback address as A loopback address says
-- The cure is a re-drive on an address that answers, which Step 1 of `review-ui` allows past this verdict
-- Message the controller with the cause and send the worker no `review-address`, since the verdict holds no box a fix worker could change
+- Name the cause on a line directly under the count line, such as the addresses tried and what each returned
+- Drop every fold, since one would read as proof, and put any worktree or server line still owed under the cause
+- Message the controller with the cause and send the worker no `review-address`, since only a re-drive on an address that answers cures it
 - `canon pr lift` refuses a close of this shape as `ui-undriven`, waived or not, so a violation holds the draft mark
 - A checklist with no box at all, which counts 0 not driven too, is an empty pass and takes the closed heading
 
@@ -41,8 +41,10 @@ Write it to `.canon/tmp/pr/review-ui/body-<number>-<short-sha>.md` at the main w
 ```markdown
 <## UI review, or ## UI review closed, by the rule above>
 
+> [!<CAUTION, WARNING, or TIP>]
+> **<the callout sentence>**
+
 F failed · E need your eyes · P passed · N not driven
-Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
 ### Failed
 
@@ -51,11 +53,13 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
 ![box <n>](link)
 
+### Found in the sweep
+
+- <route>, <width>, <theme>: <console error, overflow, refused `httpStatus`, or axe gate rule, with its detail>
+
 ### Reel
 
-**Reel at `<short-sha>`, <width> wide:** <wrong, badly recorded, polish, or clean>, from <n> stills.
-
-- <a verdict per filmed box, then a bullet per finding, as reel.md gives them>
+<a wrong or badly recorded reel, as reel.md gives it>
 
 ### Changed in the worktree
 
@@ -63,11 +67,11 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
 ### Needs your eyes
 
-**<n>. <box> (taste)**
+**<n>. <what the box asks, as a question>**
 
-| Dark             | Light             |
-| ---------------- | ----------------- |
-| ![](<dark link>) | ![](<light link>) |
+| Light             | Dark             |
+| ----------------- | ---------------- |
+| ![](<light link>) | ![](<dark link>) |
 
 ### Not driven
 
@@ -83,11 +87,15 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 </details>
 
 <details>
-<summary>Sweep and guessed wording</summary>
+<summary>How it was run</summary>
 
-**Sweep**
+Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
-- <route>, <width>, <theme>: <console error, overflow, refused `httpStatus`, axe gate rule, probe reading to confirm, or a theme not driven since both painted one background>
+<a clean, polish, unread, or missing reel, as reel.md gives it>
+
+**Readings to confirm**
+
+- <route>, <width>, <theme>: <probe reading, or a theme not driven since both painted one background>
 
 **Guessed wording**
 
@@ -95,28 +103,46 @@ Driven at `<short-sha>` on <address>, rendered by <renderer>.
 
 </details>
 
-🤖 Driven by Claude Code
-
 <!-- review-ui: head=<head> -->
 ```
 
-The post takes the length limits alone, with a box's reason under 350 characters and split into the reading and its cause where it runs longer, and keeps its H3 verdict groups and tables.
+The post takes the length limits alone, with a box's reason split into the reading and its cause past 350 characters, and keeps its H3 groups and tables.
 
-The body opens on its count line, in that order, so the operator reads what they owe before anything else. The second line carries the address, the head, and the renderer, and says the address was driven unverified when it came from the local rung or the launch.
+### The order
 
-- Drop each section holding no box, along with its heading. The order is fixed as Failed, Reel, Changed in the worktree, Needs your eyes, Not driven, then the folded blocks.
-- Keep the Reel section whenever the record carries `reels` or a `reelSkip`, since it holds a reel rather than a box
+What holds the review open comes first, then what the operator owes, then the folds.
+
+- Drop each section holding nothing, along with its heading, and keep the order above
+- Move Not driven ahead of Needs your eyes when one of its boxes holds the review open
 - A box takes exactly one section by its verdict, so a box that fails and also carries `(taste)` appears once, under Failed
+- Never fold a finding that opens the heading or leave it as a mention alone. Its own section carries the detail.
 - Quote page text in backticks as content, never as the pass's own words
+
+When Step 1's first read printed an earlier verdict, read `${CLAUDE_SKILL_DIR}/references/later-pass.md` for what stands in for the Passed fold.
+
+### The callout
+
+The callout is always two lines, its type and one bold sentence. The sentence comes from the first row that applies, in the singular for one.
+
+| Case                    | Type      | Sentence                  |
+| ----------------------- | --------- | ------------------------- |
+| The checklist is empty  | `TIP`     | `No checks to run`        |
+| No box was driven       | `CAUTION` | `No check was run`        |
+| A box failed            | `CAUTION` | `N checks failed`         |
+| Something else holds it | `WARNING` | `1 console error to fix`  |
+| A box needs eyes        | `WARNING` | `N checks need your eyes` |
+| A close waives a box    | `WARNING` | `N checks not driven`     |
+| Nothing is owed         | `TIP`     | `All N checks passed`     |
+
+The `Something else` row names what to settle, such as `Reel to film again`.
 
 ### A loopback address
 
-A loopback address has `localhost`, `127.0.0.1`, `0.0.0.0`, or `[::1]` as its host, with any port. It never appears in the post, so the second line reads ``Driven at `<short-sha>` on a local preview, unverified, rendered by <renderer>.`` instead.
+A loopback address has `localhost`, `127.0.0.1`, `0.0.0.0`, or `[::1]` as its host, with any port. It never appears in the post, so the address line reads ``Driven at `<short-sha>` on a local preview, unverified, rendered by <renderer>.`` instead.
 
 - The cause line of a pass that drove no box, and every Not driven entry, name a loopback address it tried as a local preview with its port, such as `a local preview on port 4211`
 - A hosted address posts as written, since it outlives the session, and the close drops it from the evidence comment
 - `<address>` is always the rung before the access join, followed by `behind the config's access` when one was joined, per `## The access join` in `${CLAUDE_SKILL_DIR}/references/driving.md`
-- The evidence comment carries the local link while the pull request is open, for an operator on the same machine
 - `canon pr local --remove` masks a loopback address left on a review's `Driven at` line when the pull request closes
 
 ### A failed box
@@ -124,62 +150,42 @@ A loopback address has `localhost`, `127.0.0.1`, `0.0.0.0`, or `[::1]` as its ho
 A box in a section opens on its number and the box as written, in bold, with the reading beneath it in words. A failed box that rests on a read has no image.
 
 - A failed box resting on a frame shows it inline under its heading, the `![box <n>](link)` embed with the link exactly as `canon pr frames` returned it
-- That link names the frame's path on the frames branch, which stays put while other pull requests' frames are dropped and carries this pass's stamp
-- A later pass therefore never changes the image
+- That link names the frame's path on the frames branch, under this pass's stamp, so a later pass never changes the image
 
 ### The drive copy and the worktree check
 
-The two `canon pr drive-copy` reads at the start of Steps 4 and 7 each leave a mark on the body, so the operator knows what the drives touched.
+The two `canon pr drive-copy` reads at the start of Steps 4 and 7 each leave a mark on the body.
 
-- When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` on its own line under the address line, each path in backticks
-- Add `drive-copy.md`'s pinned line under it, else under the address line
+- When Step 4 read `copied`, add `Drove a throwaway copy of <copied paths>.` on its own line under the folded address line, each path in backticks
+- Add `drive-copy.md`'s pinned line under it, else under the address line. Every other line that page adds folds there too, bar the two below.
 - When Step 7's check read `changed`, list each of its `paths` under Changed in the worktree, in backticks, no reading. The heading opens and nothing is ticked, unless every `--serve` gave `checkout`.
-- When either read refused, add `Worktree check did not run, <reason>.` on its own line under the address line, so a skipped check never reads as clean
+- When either read refused, add `### Worktree check` as the last section above the folds, holding `Did not run, <reason>.`, so a skipped check never reads as clean
 
 ### A needs-eyes box
 
-A needs-eyes box shows its dark and light shots in a two-cell table ahead of anything else it carries, since the operator decides from them without opening the app. A box whose evidence holds one theme still renders both cells.
+A needs-eyes box shows its light and dark shots in a two-cell table right under its question, since the operator decides from them without opening the app. A box whose evidence holds one theme still renders both cells.
 
-- A cell is the `link` Step 5 pushed, or for a theme the worker's evidence shows, `https://github.com/<owner>/<repo>/blob/<head>/<path>?raw=true`
-- `<path>` there is the matching state item's `path` off the evidence record
+- A cell is the `link` Step 5 pushed, or for a theme the worker's evidence shows, `https://github.com/<owner>/<repo>/blob/<head>/<path>?raw=true` with the matching state item's `path` off the record
 - A refused push leaves its cell reading `not shown, <reason>`, so the table keeps its shape, and the box's line names what the frame showed
-- Never cite the local frame path, since a path under `.canon/` is a board identifier the label scan rejects
 
-### The folded blocks
+### The folds
 
-The Passed block holds one row per passed box, with its measurement and the evidence stem it matched in backticks, so every reading stays one click away. A row citing a stem links it as the evidence image in the form above when the record holds the item.
+The Passed fold holds one row per passed box, with its measurement and the evidence stem it matched in backticks. A row citing a stem links it as the evidence image in the form above when the record holds the item.
 
-- Omit the Passed block when nothing passed, and the Sweep block when it found nothing
+- Omit the Passed fold and each bold label when it holds nothing
 - Read the light and dark pass of one step at one route and width carrying one `background` as a page that never answered `prefers-color-scheme`, and name dark not driven
-- Omit the Guessed wording block when every box named its route and width, and drop the folded block when both are empty
 
-### An all-pass body
-
-A pass where every box passed is the heading, the count line, the folded Passed block, and the marker, with no empty headings:
-
-```markdown
-## UI review closed
-
-0 failed · 0 need your eyes · 8 passed · 0 not driven
-Driven at `<short-sha>` on <address>, rendered by <renderer>.
-
-<details>
-<summary>Passed (8)</summary>
-
-...
-
-</details>
-```
+### The count line
 
 The count line is read by two verbs, `canon pr tick` for the passed count and `canon pr lift` for the driven test, so keep it exactly in the form `F failed · E need your eyes · P passed · N not driven`. A line that drifts reads as no counts, and both checks then stand down.
 
-The count line and the sections beneath it hold the same totals, and Step 10's printed line is the same four counts. A pass where every box needs eyes and nothing else is owed takes the closed heading.
+It sits on its own line one blank line under the callout, never bold and never in a table. Step 10's printed line is the same four counts, which total the boxes beneath it.
 
 ## The marker
 
 End every body on `<!-- review-ui: head=<head> -->`, carrying the full sha Step 1 resolved. A body that replaces a standing close by `PUT` carries it too, at the head this pass drove.
 
-The orchestrator's poll reads it off the last non-empty line to decide whether the verdict covers the current head. The submission stamp cannot answer that, since a close-out rewrite keeps its first post's stamp and a refused pin lands it on the tip.
+The orchestrator's poll reads it off the last non-empty line to decide whether the verdict covers the current head. The submission stamp cannot, since a rewrite keeps its first post's stamp.
 
 ## Posting
 
@@ -187,6 +193,7 @@ The orchestrator's poll reads it off the last non-empty line to decide whether t
 
 - Post a review, never an issue comment, an approval, or a change request, since the poll reads none of those
 - Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead of posting when Step 1's newest verdict reads `## UI review closed` at an older head and this pass closes too
+- After a close posts, clear the earlier callouts per `## Clear the earlier callouts` in that file
 - Record the instant just before the post, in UTC, as `<posted-at>`, since Step 9 keeps only later review-event runs and the code review fires one too
 
 ```bash
@@ -200,4 +207,3 @@ Branch on `reason`:
 - On `pin-refused`, unless `detail` names another cause, a rewrite dropped `<head>`, so say that above the marker, which still names the driven head, and run it again without `--commit`
 - `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
 - On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
-- The ticks come after the post, in Step 8, so both report the same `<head>`. A pass that stops before posting ticks nothing.

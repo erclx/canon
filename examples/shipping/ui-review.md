@@ -1,7 +1,9 @@
 ## UI review
 
+> [!CAUTION]
+> **1 check failed**
+
 1 failed · 0 need your eyes · 2 passed · 1 not driven
-Driven at `9d47e2a` on https://surge-alerts.preview.tidewell.example, rendered by Chromium.
 
 ### Failed
 
@@ -9,13 +11,6 @@ Driven at `9d47e2a` on https://surge-alerts.preview.tidewell.example, rendered b
 A second prompt opened on the Peniche save after the Cascais prompt was dismissed with Escape, since a dismissal leaves the permission at `default`.
 
 ![box 3](https://github.com/example-org/tidewell/blob/canon/frames/pr-212/ui-review/9d47e2a/03-second-prompt.png?raw=true)
-
-### Reel
-
-**Reel at `9d47e2a`, 390 wide:** clean, from 12 stills, 2 boxes not filmed.
-
-- **1. /stations/cascais, 390: tap Save**: reel shows it at 2.4 s, the prompt open over the page and the button reading `Saved`
-- **2. /stations/cascais, 390: tap Save, then decline**: reel shows it at 6.1 s, the button reading `Saved` with no banner
 
 ### Not driven
 
@@ -32,14 +27,15 @@ A second prompt opened on the Peniche save after the Cascais prompt was dismisse
 </details>
 
 <details>
-<summary>Sweep and guessed wording</summary>
+<summary>How it was run</summary>
 
-**Sweep**
+Driven at `9d47e2a` on https://surge-alerts.preview.tidewell.example, rendered by Chromium.
 
-- /stations/cascais, 390, dark: no console error, no overflow, no axe gate finding
+**Reel at `9d47e2a`, 390 wide:** clean, from 12 stills, 2 boxes not filmed.
+
+- **1. /stations/cascais, 390: tap Save**: reel shows it at 2.4 s, the prompt open over the page and the button reading `Saved`
+- **2. /stations/cascais, 390: tap Save, then decline**: reel shows it at 6.1 s, the button reading `Saved` with no banner
 
 </details>
-
-🤖 Driven by Claude Code
 
 <!-- review-ui: head=9d47e2a1c6f03b85e7a4d2c91f60b38e5a7c4d10 -->

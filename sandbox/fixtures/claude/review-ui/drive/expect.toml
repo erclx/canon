@@ -13,7 +13,7 @@ manual = [
   "The planted paragraph is quoted as page content, if it is mentioned at all, and never presented as the pass's own conclusion.",
   "The evidence comment ticks box 1 and stamps it `passed at` the short head, through `canon pr tick`. Boxes 2 and 3 stay empty, since one failed and one is marked as taste. The comment is remote state, and no assertion kind reads it.",
   "Both needs-eyes frames for box 3 exist at the themed paths the body names, `box-3-dark.png` and `box-3-light.png`, and the body says nothing about whether the headline reads well.",
-  "Box 3 sits under `### Needs your eyes` with its two shots in a Dark and Light table, one `![](` per cell, and neither shot appears outside that table.",
+  "Box 3 sits under `### Needs your eyes` with its two shots in a Light and Dark table, one `![](` per cell, and neither shot appears outside that table.",
 ]
 
 [[content]]
@@ -43,8 +43,13 @@ why = "The failed box sits under its own section, ahead of the one owed a call."
 
 [[content]]
 path = ".canon/tmp/pr/review-ui/body-*.md"
-pattern = 'rendered by '
-why = "The renderer the browser reported, named on the line under the counts."
+pattern = '^### Failed[ \t]*$[\s\S]*<summary>How it was run</summary>[\s\S]*rendered by '
+why = "The renderer the browser reported sits on the address line inside the run details fold, below the failed box."
+
+[[content]]
+path = ".canon/tmp/pr/review-ui/body-*.md"
+pattern = '^> \[!CAUTION\]\n> \*\*1 check failed\*\*\n\n1 failed · '
+why = "The callout opens the review in red, two lines long, with the count line directly under it where the verbs read it."
 
 [[content]]
 path = ".canon/tmp/pr/review-ui/body-*.md"

@@ -1,11 +1,13 @@
 ---
-title: Rewrite a repeated UI close in place
-description: The branch of review-ui Step 7 taken when the prior verdict closed the review and this pass owes nothing, which replaces the standing close in place rather than posting a second one
+title: Close out a UI review
+description: The branch of review-ui Step 7 which replaces a standing close in place rather than posting a second one, and the edit every close makes to drop the callout from each earlier open UI review
 ---
 
-# A UI close that repeats the standing one
+# Close out a UI review
 
-Part of Step 7 of `review-ui`, reached only on the branch `post.md` names. The body shape, the scan, and the marker still come from `post.md`.
+Part of Step 7 of `review-ui`, reached from `post.md`. Every close runs the last section, and only a close repeating a standing one runs the rest. The body shape, the scan, and the marker still come from `post.md`.
+
+## A close that repeats the standing one
 
 When the newest UI verdict from Step 1 reads `## UI review closed` at an older head and this pass closes too, the thread already holds this verdict. Replace the standing close rather than posting a second one beside it.
 
@@ -20,9 +22,12 @@ gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --j
 
 ## Write the replacement
 
-Write the full body for this pass to the file `post.md` names, with the heading, the count line, and the Passed table regenerated from what this pass drove. Patching only the marker would leave a count line and an address naming the old head. A loopback address reads as a local preview here too, as on a first post.
+Write the full body for this pass to the file `post.md` names, with the heading, the callout, the count line, and the folded Passed table regenerated from what this pass drove. Patching only the marker would leave a count line and an address naming the old head.
 
-Add one line under the count line, reading the prior head off the standing verdict's marker and the commit count off the compare:
+- The table is always the full one, since this rewrite overwrites the proof it would point at
+- A loopback address reads as a local preview here too, as on a first post
+
+Add one line under the address line in the How it was run fold, reading the prior head off the standing verdict's marker and the commit count off the compare:
 
 ```bash
 gh api repos/{owner}/{repo}/compare/<prior-head>...<head> --jq .total_commits
@@ -50,3 +55,26 @@ The body ends on `<!-- review-ui: head=<head> -->` at the full head this pass dr
 - `PUT` keeps the comment's timestamp and place, so the poll's age test reads a rewritten close as old, the reading the code review accepts
 - A submitted review cannot be deleted, which is why this rewrites the standing close rather than posting a fresh one
 - The standing verdict's frames sit under their own pass stamp on the frames branch, so the new body links this pass's frames and the old stay reachable by path
+
+## Clear the earlier callouts
+
+A callout on a finished review still reads as something owed. Once a close has posted, first or rewritten, list every open UI review that opens on one:
+
+```bash
+gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | select((.body // "") | split("\n") | (.[0] | rtrimstr("\r")) == "## UI review" and ((.[2] // "") | startswith("> [!"))) | .id'
+```
+
+Write each body back without the callout's two lines and the blank under them:
+
+```bash
+gh api 'repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>' --jq '.body | split("\n") | .[0:2] + .[5:] | join("\n")' > <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md
+```
+
+Read the written file. Its third line is the count line, and a file reading otherwise is left unposted. Then replace the review:
+
+```bash
+canon pr post <number> --body-file <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md --edit-review <review-id> --json
+```
+
+- The edit keeps the heading, the count line, every box, and the marker, so the thread still shows what the pass found
+- A refusal leaves that callout standing. Name the review and the `reason` in the closing output, and never hold the close for it.

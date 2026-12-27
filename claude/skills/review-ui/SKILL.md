@@ -142,9 +142,9 @@ A console error, an overflow, a `wrong-status` refusal, or an axe finding whose 
 
 ## Step 7: post
 
-Run the worktree check in `${CLAUDE_SKILL_DIR}/references/drive-copy.md` first. Read `${CLAUDE_SKILL_DIR}/references/post.md` for the heading rule, the body shape, the marker every body ends on, and the post command. Each box lands in the section its verdict names, and the `link` its Step 5 push returned goes as given into that box's own entry.
+Run the worktree check in `${CLAUDE_SKILL_DIR}/references/drive-copy.md` first. Read `${CLAUDE_SKILL_DIR}/references/post.md` for the heading rule, the body shape, the marker, and the post command. Each box lands in the section its verdict names, and the `link` its Step 5 push returned goes as given into that box's own entry.
 
-That file sends a pass closing under a prior `## UI review closed` at an older head on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites the standing close in place.
+That file sends a pass after an earlier verdict on to `${CLAUDE_SKILL_DIR}/references/later-pass.md`, and a close to `${CLAUDE_SKILL_DIR}/references/close-out.md`.
 
 ## Step 8: tick the passed boxes
 
