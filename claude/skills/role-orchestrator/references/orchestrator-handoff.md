@@ -70,6 +70,7 @@ Settle all four steps below before the door writes, so one write carries the cor
 3. Add `## Operator preferences` directly after that, one line per answer with no reasoning, from the prior map, the kickoff, and this session.
    - Record only what the operator chose that differs from a runbook, quoted in their own words, and never a runbook's default
    - Core sections cannot hold them, and the next session would otherwise ask the operator again
+   - Leave out where each role runs, which `.canon/dispatch/launch.md` holds, and record only a spoken change still covering a live wave
    - Omit the section when no answer differs from a runbook
 4. Close the file with the block below under a `## Resume` heading, resolving each runbook path to an absolute one as you write it.
    - The heading is what keeps the block out of the map's word count

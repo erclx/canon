@@ -53,6 +53,8 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - List every struck outcome in the report's `Struck:` line, so the work is carried by a named owner rather than lost to the strike
    - Then run `canon sessions reap <stem> --remove --json` for each merged task, archived or not, so its worker and reviewers stop, leave the agent view, and the view keeps to live work
    - The verb skips an interactive, talk, or controller session, the caller, one a live task still records, and a busy one on a task whose pull request has not landed
+   - Pass `--keep <sessionId>` for a planner `.canon/dispatch/launch.md` keeps open, since it takes rows filed later
+   - List the wave's hand-launched sessions on the `Close by hand:` line once, after its last row merges or leaves it, and leave a kept planner off
    - Read each row's `sessions[].outcome` and `reason` rather than stopping a session by hand, since a stop reads `merged` or `planned` where the task alone showed it finished
    - Treat a stop reading `shell-dwell` as unproven, since only a long-held shell showed it, and relaunch the session when its work is unfinished
    - List what it stopped in the report's `Reaped:` line, naming each `shell-dwell`, any `failed` row with its `detail`, and each listener the record's `listeners` ended, by port and path
@@ -69,6 +71,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - A candidate held by something outside the tree stays put whatever the check shows, since clearing a conflict leaves an external condition standing
 8. Write a plan for each newly promoted task with `plan-change`, carrying the in-flight constraint that `## The loop` in the skill body states, then fill the picks the link left blank and report:
    - Run `canon tasks validate --json` and record a pick through `canon tasks launch` for each `launch-unstated` row, per `## Pick the model` in `orchestrator-dispatch.md`
+   - Take its route from `.canon/dispatch/launch.md`, where that file names the role
    - Run it after the links, since a promoted row gets its plan only at this step
    - The finding refuses nothing, so a row left unfilled still waits on its pick before it dispatches
    - Run `canon tasks waves --json` once the plans are linked, since a row with no plan reads as unplanned. It writes nothing, so a row's place and its `Waiting on` cell stay here.
@@ -92,6 +95,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
 Findings placed: <finding> → <destination>
 Archived: <task>
 Reaped: <session names stopped, with any shell-dwell reason>, failed <session: detail> or none, listeners ended <port in path>, unread, or none
+Close by hand: <session names, once the wave has no row left>, or not yet
 Struck: <outcome>, owed by <operator or repository>, <reason>
 Operator checks: <outcome>, left unticked on <task>
 Launch filled: <task>, <role, model, effort, route> or none

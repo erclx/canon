@@ -23,6 +23,7 @@ interface AddOptions extends RootOptions {
   readonly effort: string
   readonly controller: string
   readonly pr?: string
+  readonly wave?: string
   readonly plan?: string
   readonly planFirst?: boolean
   readonly anySize?: boolean
@@ -31,6 +32,7 @@ interface AddOptions extends RootOptions {
 }
 
 interface RemoveOptions extends RootOptions {
+  readonly wave?: string
   readonly role?: string
   readonly plan?: string
 }
@@ -40,7 +42,8 @@ const REFUSALS_HELP = [
   '  bad-input  a flag carries a value the queue cannot hold, --plan-first or',
   '             --any-size off a worker row, --any-size without --plan-first,',
   '             --plan-first on a task that already links a plan, or --plan',
-  '             off a plain worker row',
+  '             off a plain worker row, a reviewer row with neither --pr nor',
+  '             --wave, or --wave beside a task, --pr, or another role',
   '  no-task    no live task under .canon/tasks/ matches the argument',
   '  no-plan    a plain worker row whose task links no plan file, links several',
   '             with no --plan naming one, or does not link the one named',
@@ -98,10 +101,14 @@ function mergeLine(order: string | null, dropped: boolean): void {
   }
 }
 
-async function runAdd(task: string, opts: AddOptions): Promise<number> {
+async function runAdd(
+  task: string | undefined,
+  opts: AddOptions,
+): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
   const outcome = await addPrompt(root, {
     task,
+    wave: opts.wave,
     role: opts.role,
     model: opts.model,
     effort: opts.effort,
@@ -145,9 +152,17 @@ async function runAdd(task: string, opts: AddOptions): Promise<number> {
   )
 }
 
-async function runRemove(task: string, opts: RemoveOptions): Promise<number> {
+async function runRemove(
+  task: string | undefined,
+  opts: RemoveOptions,
+): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
-  const outcome = await removePrompts(root, task, opts.role, opts.plan)
+  const outcome = await removePrompts(root, {
+    task,
+    wave: opts.wave,
+    role: opts.role,
+    plan: opts.plan,
+  })
 
   return report(
     'canon dispatch prompts rm',
@@ -158,7 +173,8 @@ async function runRemove(task: string, opts: RemoveOptions): Promise<number> {
       logStep(outcome.path)
       if (outcome.removed.length === 0) {
         const plan = opts.plan === undefined ? '' : ` on ${opts.plan}`
-        logInfo(`Nothing queued for ${task}${plan}, so nothing was removed.`)
+        const target = task ?? `wave-${opts.wave}`
+        logInfo(`Nothing queued for ${target}${plan}, so nothing was removed.`)
       }
       for (const entry of outcome.removed) {
         const plan = entry.plan === undefined ? '' : ` on ${entry.plan}`
@@ -208,8 +224,8 @@ export function register(program: Command): void {
     .command('add')
     .description('Queue one session prompt for a task, replacing a queued one')
     .argument(
-      '<task>',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6',
+      '[task]',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave',
     )
     .helpOption('-h, --help', 'Show this help message')
     .requiredOption('--role <role>', `One of ${PROMPT_ROLES.join(', ')}`)
@@ -227,7 +243,11 @@ export function register(program: Command): void {
     )
     .option(
       '--pr <number>',
-      'Pull request a reviewer row reviews, required for that role',
+      'Pull request a reviewer or ui-reviewer row reviews, required without --wave',
+    )
+    .option(
+      '--wave <n>',
+      'Queue one reviewer or ui-reviewer shared by a wave, in place of the task and --pr',
     )
     .option(
       '--plan <path>',
@@ -257,19 +277,28 @@ export function register(program: Command): void {
       [
         '',
         'A worker row runs /canon:auto-ship on the plan the task links, a planner',
-        'row runs plan-change on the task, and a reviewer row runs review-pr on',
-        '--pr. A worker row with --plan-first runs /canon:auto-ship --plan-first',
-        'on the task instead, and takes its branch from the plan the task links',
-        'once that session writes one, naming the row by label under claimUnread',
-        'until then. Each fence carries the command, then Controller:, then each',
-        '--line. A task and role already queued is replaced, so a retried call',
-        'lands once. A task split into several plans takes one worker row per',
-        'plan, each queued with --plan, and a repeat replaces that plan alone.',
+        'row runs plan-change on the task, a reviewer row runs review-pr on --pr,',
+        'and a ui-reviewer row runs review-ui on it. With --wave either reviewer',
+        'row names no task and no pull request, sits under its own wave-<n>',
+        'heading, and waits for the controller to message each number, so it can',
+        'be queued before the first one opens.',
+        '',
+        'A worker row with --plan-first runs /canon:auto-ship --plan-first on the',
+        'task instead, and takes its branch from the plan the task links once that',
+        'session writes one, naming the row by label under claimUnread until then.',
+        'Each fence carries the command, then Controller:, then each --line. A',
+        'task and role already queued is replaced, so a retried call lands once,',
+        'and a wave and role the same way. A task split into several plans takes',
+        'one worker row per plan, each queued with --plan, and a repeat replaces',
+        'that plan alone.',
+        '',
         'Each row carries a Name: line and a name field, <role>-<project>-<slug>,',
         'the name a background launch passes to -n. The project is the root',
         'basename, the slug the plan slug for a worker, the task stem past its',
         'label for a planner or a plan-first worker, and the --pr number for a',
-        'reviewer. The operator passes it to claude -n or /rename.',
+        'reviewer or wave<n> with --wave. A ui-reviewer row opens on reviewer-ui.',
+        'The operator passes it to claude -n or /rename.',
+        '',
         'Every add reads the claim on each worker branch, refusing a new row whose',
         'branch is held and dropping a queued one, named under dropped. A claim it',
         'cannot read keeps the row and names the branch under claimUnread.',
@@ -287,10 +316,12 @@ export function register(program: Command): void {
         '    --model opus --effort high --controller <sessionId> --json',
         '  canon dispatch prompts add v199.6 --role reviewer --pr 3230 \\',
         '    --model opus --effort high --controller <sessionId>',
+        '  canon dispatch prompts add --wave 2 --role ui-reviewer \\',
+        '    --model sonnet --effort high --controller <sessionId> --json',
         '',
       ].join('\n'),
     )
-    .action(async (task: string, opts: AddOptions) => {
+    .action(async (task: string | undefined, opts: AddOptions) => {
       process.exitCode = await runAdd(task, opts)
     })
 
@@ -298,13 +329,17 @@ export function register(program: Command): void {
     .command('rm')
     .description("Drop a task's queued prompts once their sessions launched")
     .argument(
-      '<task>',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6',
+      '[task]',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option(
       '--role <role>',
       `Drop one role alone, one of ${PROMPT_ROLES.join(', ')}`,
+    )
+    .option(
+      '--wave <n>',
+      "Drop a wave's shared reviewer rows, in place of the task",
     )
     .option(
       '--plan <path>',
@@ -322,7 +357,8 @@ export function register(program: Command): void {
         'launched to leave the other rows queued.',
         '',
         'Refusals:',
-        '  bad-input  --role names no role, or --plan off a worker row',
+        '  bad-input  --role names no role, --plan off a worker row, neither a task',
+        '             nor --wave, both, or --wave with a worker or planner role',
         '  malformed  a hand edit broke the prompts file, which is left as it is',
         '',
         ...EXIT_HELP,
@@ -330,11 +366,12 @@ export function register(program: Command): void {
         'Examples:',
         '  canon dispatch prompts rm v199.6 --role worker',
         '  canon dispatch prompts rm v199.8 --role worker --plan second-slice',
+        '  canon dispatch prompts rm --wave 2 --role reviewer',
         '  canon dispatch prompts rm v199.6 --json',
         '',
       ].join('\n'),
     )
-    .action(async (task: string, opts: RemoveOptions) => {
+    .action(async (task: string | undefined, opts: RemoveOptions) => {
       process.exitCode = await runRemove(task, opts)
     })
 

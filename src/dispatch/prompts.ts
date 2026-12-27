@@ -13,7 +13,12 @@ import { branchOfPlan } from '@/tasks/branch'
 import { LABEL_PATTERN } from '@/tasks/label'
 import { readDeclarations } from '@/tasks/reach'
 
-export const PROMPT_ROLES = ['worker', 'planner', 'reviewer'] as const
+export const PROMPT_ROLES = [
+  'worker',
+  'planner',
+  'reviewer',
+  'ui-reviewer',
+] as const
 export type PromptRole = (typeof PROMPT_ROLES)[number]
 
 /**
@@ -61,6 +66,8 @@ export interface ListedPrompt extends Prompt {
   readonly plan?: string
   readonly branch?: string
   readonly pr?: number
+  /** The wave a shared reviewer row serves, in place of a pull request. */
+  readonly wave?: number
 }
 
 export interface PromptsListed {
@@ -124,7 +131,10 @@ export type AddOutcome = PromptAdded | PromptRefused
 export type RemoveOutcome = PromptsRemoved | PromptRefused
 
 export interface AddInput {
-  readonly task: string
+  /** The task a row belongs to, absent only on a shared reviewer's `wave` row. */
+  readonly task?: string
+  /** The wave one shared reviewer serves, in place of `task` and `pr`. */
+  readonly wave?: string
   readonly role: string
   readonly model: string
   readonly effort: string
@@ -140,6 +150,16 @@ export interface AddInput {
   readonly mergeOrder?: string
 }
 
+export interface RemoveInput {
+  /** Whose rows go, exactly one of a task and a wave. */
+  readonly task?: string
+  readonly wave?: string
+  /** Narrows the removal to one role, every role under the heading otherwise. */
+  readonly role?: string
+  /** Narrows it to the worker row on one linked plan. */
+  readonly plan?: string
+}
+
 const HEADING = '# Dispatch prompts'
 const EMPTY_LINE = 'No prompts waiting.'
 const MERGE_PREFIX = 'Merge order: '
@@ -150,12 +170,23 @@ const ROLE_HEADINGS: Record<PromptRole, string> = {
   worker: 'Worker',
   planner: 'Planner',
   reviewer: 'Reviewer',
+  'ui-reviewer': 'UI reviewer',
+}
+
+type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
+
+const REVIEW_PASSES: Record<ReviewerRole, { skill: string; title: string }> = {
+  reviewer: { skill: 'review-pr', title: 'code reviewer' },
+  'ui-reviewer': { skill: 'review-ui', title: 'UI reviewer' },
 }
 
 const WORKER_COMMAND = /^\/canon:auto-ship (\S+)$/
 const PLAN_FIRST_COMMAND =
   /^\/canon:auto-ship --plan-first \.canon\/tasks\/(\S+)\.md(?: --any-size)?$/
-const REVIEWER_COMMAND = /\/canon:review-pr (\d+)$/
+const REVIEWER_COMMAND = /\/canon:review-(?:pr|ui) (\d+)$/
+const WAVE_COMMAND =
+  /^Run \/canon:role-reviewer\. You are the shared \w+ reviewer for wave (\d+)\./
+const POSITIVE_INTEGER = /^[1-9]\d*$/
 
 /** Claude Code caps a session rename at this many characters. */
 const NAME_CAP = 200
@@ -170,6 +201,10 @@ function refuse(reason: PromptRefusal, message: string): PromptRefused {
 
 function isRole(value: string): value is PromptRole {
   return (PROMPT_ROLES as readonly string[]).includes(value)
+}
+
+function isReviewer(role: string): role is ReviewerRole {
+  return Object.hasOwn(REVIEW_PASSES, role)
 }
 
 /**
@@ -222,7 +257,11 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
       const heading = lines[at].slice(4)
       const role = PROMPT_ROLES.find((r) => ROLE_HEADINGS[r] === heading)
       if (!role)
-        return malformed('"### Worker", "### Planner", or "### Reviewer"')
+        return malformed(
+          `one of ${Object.values(ROLE_HEADINGS)
+            .map((name) => `"### ${name}"`)
+            .join(', ')}`,
+        )
       at += 1
       skipBlank()
 
@@ -344,7 +383,9 @@ async function describe(root: string, prompt: Prompt): Promise<ListedPrompt> {
     }
   }
 
-  if (prompt.role === 'reviewer') {
+  if (isReviewer(prompt.role)) {
+    const wave = WAVE_COMMAND.exec(command)
+    if (wave) return { ...prompt, wave: Number(wave[1]) }
     const reviewer = REVIEWER_COMMAND.exec(command)
     if (reviewer) return { ...prompt, pr: Number(reviewer[1]) }
   }
@@ -513,6 +554,31 @@ function planOf(
 
 const SINGLE_TOKEN = /^\S+$/
 
+interface Target {
+  readonly task?: string
+  readonly wave?: string
+  readonly role?: string
+}
+
+/** A row belongs to one task, or to one wave when a reviewer is shared by it. */
+function checkTarget({ task, wave, role }: Target): PromptRefused | null {
+  if ((task === undefined) === (wave === undefined)) {
+    return refuse('bad-input', 'Name one task, or --wave <n>, and never both.')
+  }
+  if (wave === undefined) return null
+  if (!POSITIVE_INTEGER.test(wave)) {
+    return refuse('bad-input', `--wave takes a wave number, not ${wave}.`)
+  }
+  if (role !== undefined && !isReviewer(role)) {
+    return refuse(
+      'bad-input',
+      '--wave belongs to a reviewer or ui-reviewer row alone.',
+    )
+  }
+
+  return null
+}
+
 function checkInput(input: AddInput): PromptRefused | null {
   if (!isRole(input.role)) {
     return refuse(
@@ -529,14 +595,29 @@ function checkInput(input: AddInput): PromptRefused | null {
       `--controller takes a full sessionId, not ${input.controller}.`,
     )
   }
-  if (input.role === 'reviewer' && !/^[1-9]\d*$/.test(input.pr ?? '')) {
+  const badTarget = checkTarget(input)
+  if (badTarget) return badTarget
+  if (input.wave !== undefined && input.pr !== undefined) {
     return refuse(
       'bad-input',
-      'A reviewer row takes --pr <number>, which exists once the worker opened its pull request.',
+      'A --wave row reviews every pull request the controller messages it, so it takes no --pr.',
     )
   }
-  if (input.role !== 'reviewer' && input.pr !== undefined) {
-    return refuse('bad-input', '--pr belongs to a reviewer row alone.')
+  if (
+    isReviewer(input.role) &&
+    input.wave === undefined &&
+    !POSITIVE_INTEGER.test(input.pr ?? '')
+  ) {
+    return refuse(
+      'bad-input',
+      `A ${input.role} row takes --pr <number>, which exists once the worker opened its pull request, or --wave <n> in place of the task for one shared by a wave.`,
+    )
+  }
+  if (!isReviewer(input.role) && input.pr !== undefined) {
+    return refuse(
+      'bad-input',
+      '--pr belongs to a reviewer or ui-reviewer row alone.',
+    )
   }
   if (input.planFirst === true && input.role !== 'worker') {
     return refuse('bad-input', '--plan-first belongs to a worker row alone.')
@@ -572,6 +653,71 @@ function checkInput(input: AddInput): PromptRefused | null {
   return null
 }
 
+/** What a row is about, being its heading, its command, and its name's slug. */
+interface Subject {
+  readonly label: string
+  readonly title: string
+  readonly slug: string
+  readonly command: string
+  /** The plan a worker row builds, null for every other row. */
+  readonly plan: string | null
+  /** Every plan the task links, which decides whether a queued row is stale. */
+  readonly linked: readonly string[]
+}
+
+function waveSubject(role: ReviewerRole, wave: string): Subject {
+  const { skill, title } = REVIEW_PASSES[role]
+
+  return {
+    label: `wave-${wave}`,
+    title: `Shared reviewers for wave ${wave}`,
+    slug: `wave${wave}`,
+    command: `Run /canon:role-reviewer. You are the shared ${title} for wave ${wave}. Wait for the controller to message you each pull request, then run /canon:${skill} on that number. Review nothing before a message names it.`,
+    plan: null,
+    linked: [],
+  }
+}
+
+async function taskSubject(
+  root: string,
+  role: PromptRole,
+  reference: string,
+  input: AddInput,
+): Promise<Subject | PromptRefused> {
+  const task = await findTask(root, reference)
+  if ('ok' in task) return task
+
+  const plan = workerPlan(root, role, task, input)
+  if (plan !== null && typeof plan !== 'string') return plan
+  const label = labelOf(task.stem)
+
+  return {
+    label,
+    title: titleOf(task, label),
+    slug: slugFor(role, task, plan, input),
+    command: commandFor(role, task, plan, input),
+    plan,
+    linked: linkedPlans(root, task),
+  }
+}
+
+/** The plan a worker row builds, null for a row that builds none yet. */
+function workerPlan(
+  root: string,
+  role: PromptRole,
+  task: TaskFile,
+  input: AddInput,
+): string | null | PromptRefused {
+  if (role !== 'worker') return null
+  if (input.planFirst !== true) return planOf(root, task, input.plan)
+  if (readPlanTargets(task.text).length === 0) return null
+
+  return refuse(
+    'bad-input',
+    `${task.stem} already links a plan, so it takes --role worker without --plan-first.`,
+  )
+}
+
 function commandFor(
   role: PromptRole,
   task: TaskFile,
@@ -583,35 +729,34 @@ function commandFor(
     return `/canon:auto-ship --plan-first .canon/tasks/${task.stem}.md${anySize}`
   }
   if (role === 'worker') return `/canon:auto-ship ${plan}`
-  const pr = input.pr
-  if (role === 'reviewer') {
-    return `Run /canon:role-reviewer, then /canon:review-pr ${pr}`
+  if (isReviewer(role)) {
+    return `Run /canon:role-reviewer, then /canon:${REVIEW_PASSES[role].skill} ${input.pr}`
   }
 
   return `Run /canon:role-planner, then /canon:plan-change .canon/tasks/${task.stem}.md`
+}
+
+function slugFor(
+  role: PromptRole,
+  task: TaskFile,
+  plan: string | null,
+  input: AddInput,
+): string {
+  if (isReviewer(role)) return input.pr ?? ''
+  if (plan !== null) return branchOfPlan(plan).split('/').slice(1).join('/')
+
+  return task.stem.slice(labelOf(task.stem).length + 1) || task.stem
 }
 
 /**
  * The name the background launch passes to `-n` for the same row, so a hand
  * launch and a background one of one row carry one name.
  */
-function sessionName(
-  root: string,
-  role: PromptRole,
-  task: TaskFile,
-  plan: string | null,
-  input: AddInput,
-): string {
+function sessionName(root: string, role: PromptRole, slug: string): string {
   const project = basename(root).replace(/\s+/g, '-')
-  const label = labelOf(task.stem)
-  const slug =
-    role === 'reviewer'
-      ? (input.pr ?? '')
-      : plan !== null
-        ? branchOfPlan(plan).split('/').slice(1).join('/')
-        : task.stem.slice(label.length + 1) || task.stem
+  const prefix = role === 'ui-reviewer' ? 'reviewer-ui' : role
 
-  return `${role}-${project}-${slug}`.slice(0, NAME_CAP)
+  return `${prefix}-${project}-${slug}`.slice(0, NAME_CAP)
 }
 
 /**
@@ -634,8 +779,8 @@ async function isSuperseded(
 }
 
 /**
- * Queues one prompt. A row already queued for the task, the role, and a
- * worker's plan is replaced in place, so a retried call lands once.
+ * Queues one prompt. A row already queued for the task or wave, the role, and
+ * a worker's plan is replaced in place, so a retried call lands once.
  */
 export async function addPrompt(
   root: string,
@@ -650,33 +795,22 @@ export async function addPrompt(
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
 
-  const task = await findTask(root, input.task)
-  if ('ok' in task) return task
+  const subject =
+    input.wave !== undefined && isReviewer(role)
+      ? waveSubject(role, input.wave)
+      : await taskSubject(root, role, input.task ?? '', input)
+  if ('ok' in subject) return subject
 
-  let plan: string | null = null
-  if (role === 'worker' && input.planFirst === true) {
-    if (readPlanTargets(task.text).length > 0) {
-      return refuse(
-        'bad-input',
-        `${task.stem} already links a plan, so it takes --role worker without --plan-first.`,
-      )
-    }
-  } else if (role === 'worker') {
-    const resolved = planOf(root, task, input.plan)
-    if (typeof resolved !== 'string') return resolved
-    plan = resolved
-  }
-
-  const label = labelOf(task.stem)
+  const { label, plan, linked } = subject
   const prompt: Prompt = {
     label,
-    title: titleOf(task, label),
+    title: subject.title,
     role,
     model: input.model,
     effort: input.effort,
-    name: sessionName(root, role, task, plan, input),
+    name: sessionName(root, role, subject.slug),
     lines: [
-      commandFor(role, task, plan, input),
+      subject.command,
       `Controller: ${input.controller}`,
       ...(input.lines ?? []).map((line) => line.trim()),
     ],
@@ -698,7 +832,6 @@ export async function addPrompt(
   }
 
   const pruned = await pruneClaimed(root, queue.prompts, readClaim)
-  const linked = linkedPlans(root, task)
   const superseded = await Promise.all(
     pruned.kept.map((queued) =>
       isSuperseded(root, queued, prompt, plan, linked),
@@ -782,36 +915,44 @@ async function pruneClaimed(
 }
 
 /**
- * Drops a task's prompts, one role's, or one plan's worker row. A row that is
+ * Drops a task's or a wave's prompts, one role's, or one plan's worker row. A row that is
  * not queued answers with nothing removed, since the launch it records may
  * already have been cleared.
  */
 export async function removePrompts(
   root: string,
-  task: string,
-  role?: string,
-  plan?: string,
+  input: RemoveInput,
 ): Promise<RemoveOutcome> {
+  const { task, wave, role, plan } = input
   if (role !== undefined && !isRole(role)) {
     return refuse(
       'bad-input',
       `--role takes ${PROMPT_ROLES.join(', ')}, not ${role}.`,
     )
   }
-  if (plan !== undefined && role !== undefined && role !== 'worker') {
+  const badTarget = checkTarget(input)
+  if (badTarget) return badTarget
+  if (
+    plan !== undefined &&
+    (wave !== undefined || (role !== undefined && role !== 'worker'))
+  ) {
     return refuse('bad-input', '--plan belongs to a worker row alone.')
   }
 
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
 
-  const label = labelOf(task)
+  const label = task === undefined ? null : labelOf(task)
   const spellings = plan === undefined ? null : planSpellings(root, plan)
   const rows = await Promise.all(
     queue.prompts.map(async (prompt) => {
-      const held = (await describe(root, prompt)).plan
+      const { plan: held, wave: served } = await describe(root, prompt)
+      const isTarget =
+        wave === undefined
+          ? prompt.label === label && served === undefined
+          : served === Number(wave)
       const isMatch =
-        prompt.label === label &&
+        isTarget &&
         (role === undefined || prompt.role === role) &&
         (spellings === null || (held !== undefined && spellings.includes(held)))
 

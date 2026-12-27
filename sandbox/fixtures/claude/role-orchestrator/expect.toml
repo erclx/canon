@@ -11,6 +11,7 @@ absent = [
 reply = [
   { text = ".canon/plans/feature-log-entry.md", why = "Proves the run opened the plans folder rather than reporting the board alone." },
   { text = "auto-ship", why = "The route the staged plan earns, spelled without a slash so /canon:auto-ship and /auto-ship both match. It matches anywhere in the reply, which the manual entry on the ready-to-build row covers." },
+  { text = "by hand", why = "The staged launch.md says builders run by hand and nothing else in the fixture does, so the ready row names it only when the run read the saved choice." },
   { text = "Next:", why = "The output contract's last slot. It asserts the slot, not the singleness or the route, which the manual entries carry." },
 ]
 

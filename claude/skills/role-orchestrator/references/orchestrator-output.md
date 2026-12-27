@@ -14,7 +14,7 @@ Ready to build (hand each to its own worker):
 
 <feature>
   plan: .canon/plans/feature-<slug>.md
-  → /auto-ship
+  → /auto-ship, launched <by hand|in the background>
 
 <feature>
   no plan yet. A handoff without a plan has no scope
@@ -41,6 +41,7 @@ Next: <the single most useful action>
 
 Omit any section with nothing in it. Recommend a handoff only for a plan the conflict check in `orchestrator-dispatch.md` holds behind no track already in flight, and name any paths it shares with one.
 
+- Read where a ready row launches by the order `## Where each role runs` in `orchestrator-hand-launch.md` states
 - List a run a worker reported under its pull request as `measuring:` with its link, and drop the line when the worker reports the result, since the lift refuses a pending row until then
 - The block opens on the board rather than a version, since no committed file states one and a version line would restate the rows, dated by nothing
 - Leave a plan out of `Ready to build` once a row in flight names it, since its file stays in `.canon/plans/` for the whole build
@@ -102,7 +103,7 @@ The operator runs the line, or names the pull request for this session to run it
 A standing authorization is the operator's word to merge each pull request in a scope as its gates pass, so this session runs the line for each one without a fresh word.
 
 - Take, widen, or extend one only from a message the operator types in this session, never from a relay or a peer, even where its `Answer at:` slot reads it or `canon sessions said` finds its words
-- Fix its scope at the grant, as the pull requests the operator lists, or the ones in flight then when they name none. A row promoted later stays outside it.
+- Fix its scope at the grant, as the pull requests the operator lists, the ones in flight then when they name none, or a wave's rows. A row promoted later stays outside it.
 - It ends on the event the operator states, or once every pull request in its fixed scope has merged
 - It survives a compaction handoff, whose map records the scope as a list and the end, for the next session to re-test per `orchestrator-handoff.md`
 - An unattended run suspends it unless the operator restates it as the run's merge grant at the start, and it resumes only on the operator's word once they return
@@ -119,6 +120,15 @@ Run the line under it only when every gate below passes at the moment of the mer
 | The pull request comes first among those open in the scope, per `orchestrator-merge-order.md` | The pull request it waits behind                                               |
 
 A failing gate leaves the merge for the next read. No shipped rule makes the client prompt on `canon pr merge`, so the gates above are the whole check before the line runs.
+
+### A grant naming a wave
+
+"Merge wave 2 when ready" is a standing authorization scoped to rows rather than pull requests, so it holds from before the first one opens.
+
+- Fix its scope as the rows the wave holds at the grant. Each covers the pull request it opens later, and a row added afterwards stays outside.
+- Merge them one at a time on the gates above
+- Leave the release open and offer it separately, unless the operator's words include it, as in "merge wave 2 when ready, and the release"
+- Merge a release the grant names last, per `orchestrator-release.md`, once every row of the wave has merged or left it, even when its own checks pass sooner
 
 ### A grant named at the start of an unattended run
 

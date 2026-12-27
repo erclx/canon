@@ -1,9 +1,17 @@
 ---
 title: Orchestrator reviewer launch runbook
-description: The launch shapes that start a reviewer rather than a builder, being the code reviewer, the UI reviewer driving a pull request's checklist, and the batch shapes holding several small pull requests
+description: The launch shapes that start a reviewer rather than a builder, being the code reviewer, the UI reviewer driving a pull request's checklist, the batch shapes holding several small pull requests, and one reviewer of either kind shared by a wave of separate builders
 ---
 
 Run this once `orchestrator-review-dispatch.md` has sent a pull request to a dispatched reviewer. The build, review-address, and planning shapes, and the rules every launch shares, stay in `orchestrator-launch.md`.
+
+## Contents
+
+- [Dispatch to review a pull request](#dispatch-to-review-a-pull-request)
+- [Dispatch to drive a pull request's checklist](#dispatch-to-drive-a-pull-requests-checklist)
+- [Dispatch a batch to one reviewer](#dispatch-a-batch-to-one-reviewer)
+- [Share one reviewer across a wave](#share-one-reviewer-across-a-wave)
+- [Share one UI reviewer across a wave](#share-one-ui-reviewer-across-a-wave)
 
 ## Dispatch to review a pull request
 
@@ -82,3 +90,60 @@ The UI reviewer takes `reviewer-ui-<project>-<n1>-<n2>` and `review-ui` once per
 
 - The model and the effort follow `## Pick the model` and `### Effort`, as for the single UI shape
 - `canon pr lift` runs once per number on that number's `## UI review closed`, unless the reason names the code review as still open or missing
+
+## Share one reviewer across a wave
+
+Take this shape when the `Code reviewer` line of `.canon/dispatch/launch.md` reads `shared by the wave`. Each row keeps a worker of its own, unlike the pair in `orchestrator-wave-pair.md`, and one reviewer reads every pull request they open.
+
+Launch it from `### The reviewer's launch` in `orchestrator-wave-pair.md` when the wave's first pull request opens, with two changes to that brief:
+
+- "the wave reviewer" becomes "the shared code reviewer"
+- The sentence on a contract becomes "Review a pull request touching a contract another track consumes, and report it to the controller too."
+
+When the role runs by hand, its prompt is queued with the wave per `orchestrator-hand-launch.md`, so start none here. Hand over each pull request with the message under `## The row loop` in `orchestrator-wave-pair.md`.
+
+### What the shared reviewer takes
+
+It takes every pull request of the wave, a heavy or `risk: high` row and one of any size included, since only the limit below starts another. The batch test does not bar a row.
+
+- Record it on every row of the wave with `canon tasks session <reviewer-id> <stem> --json`, a row joining later included, so a merged row's reap skips it while another row is live
+- Hand over a `risk: high` row with its plan's risk reason and a pointer to that plan's Review focus, so the reviewer looks harder there
+- It stays the wave's reviewer when the builders launch in parts, and ends with the wave
+
+### When a wave gets another
+
+Read `contextTokens` on the reviewer's row in `canon sessions list --json` before handing over the next pull request, never partway through one. Start another only at 90 percent of the point where that session's compaction runs, which sits a little below its auto-compact window.
+
+- Take the window from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, then the `--autocompact` flag, then the highest-precedence settings file setting one, capped at the model's own window
+- Inside one settings file, the model's entry under `modelSettings` wins over `autoCompactWindow`
+- With none set, take the model's default from Claude Code's model configuration docs, which also list the sessions given a larger one
+- Read the point compaction runs at for that window from the same docs, since no `canon` command reports either and both move
+
+Crossing that limit adds a reviewer and stops none.
+
+- Past it, or on the reviewer's message that a compaction is near, it finishes the pull requests it holds and their re-reviews
+- Start the next one, or queue its prompt when the role runs by hand, and never ask or warn the operator about how full a session is
+- Read an absent or `null` figure as unread, and rely on the reviewer's own message
+- Both carry one name, so address each by its sessionId, and record the new one on each row whose pull request it will take
+- The last one recorded takes new pull requests, and the first keeps only its re-reviews
+
+## Share one UI reviewer across a wave
+
+Take this shape when the `UI reviewer` line reads `shared by the wave`. It follows the shared code reviewer, the limit and the record on every row included, and is always a session of its own, since neither pass may hear the other's result.
+
+In the background it starts when the wave's first pull request with a drivable box is ready. By hand its prompt is queued with the wave.
+
+```bash
+claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-ui-<project>-wave<n>" "Run /canon:role-reviewer. You are the shared UI reviewer for wave <n>. Wait for the controller to message you each pull request, with its number and the sessionId of the worker holding its branch, then run /canon:review-ui on that number. Drive one at a time, posting its verdict and stopping its server before you open the next. Your controller is the session whose sessionId is <dispatcher-id>. Resolve each addressee's current name from its id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When a pass posts under ## UI review, message the worker to run review-address, carrying your own sessionId and the number, and send it to the controller instead when the worker does not resolve. When a pass posts ## UI review closed, run canon pr lift <that number> --json with run_in_background and, on its wake, message the controller with the number, the heading, the count line, and the reason the verb returned, unless that reason names the code review as still open or missing. Message the controller again if you stop on a question."
+```
+
+### What the shared UI reviewer takes
+
+It drives one pull request at a time, so hand over the one next in merge order first.
+
+```plaintext
+Drive #<number>, row <stem>. The worker holding its branch is the session whose sessionId is <worker-id>.
+```
+
+- A heavy or `risk: high` row takes no UI reviewer of its own, since this pass reads no code
+- A re-review asked for while it drives another waits its turn, and the reviewer tells the worker so

@@ -59,7 +59,7 @@ Dispatch every pull request's review to a reviewer under `role-reviewer`, first 
 
 A pull request whose evidence record counts a drivable box takes a second reviewer, a UI reviewer under `review-ui`, dispatched beside the code reviewer so the two passes run at once, bar the `OVERLAP` deferral below. Read the record with `canon pr evidence <number> --json` and branch on `drivable` above zero rather than on the exit code.
 
-The record decides this dispatch rather than the worker's announcement, since it reads the checklist `pr-evidence` posted and a message carries only what its sender read.
+The record decides this dispatch rather than the worker's announcement, since it reads the checklist `pr-evidence` posted and a message carries only what its sender read. Hand the pull request to the wave's live UI reviewer first, where its task's `Sessions:` line names one.
 
 - A record carrying no checklist dispatches no UI reviewer yet, since the pass would stop on arrival, whatever the proof table read
   - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE`, `MOVED`, or `CODE-CLOSED` line, and launch the UI reviewer once it counts a drivable box
@@ -106,7 +106,7 @@ The lift gates CI on the required checks alone, so the poll holds READY while th
 
 ## A batch of small pull requests
 
-Small pull requests landing together can share one reviewer pair rather than taking a pair each. Rows stay one per fix, so only the review is batched, and this session decides the batch without asking the operator. One reviewer across a whole wave of rows is a different shape, launched on the operator's word per `orchestrator-wave-pair.md`.
+Small pull requests landing together can share one reviewer pair rather than taking a pair each. Rows stay one per fix, so only the review is batched, and this session decides the batch without asking the operator. One reviewer across a wave is another shape, per `orchestrator-wave-pair.md` or `orchestrator-reviewer-launch.md`.
 
 ### The batch test
 
@@ -149,7 +149,7 @@ A pull request whose Testing section names a billed run waits on the operator's 
 Take the reviewer shape in `orchestrator-reviewer-launch.md`, or its UI reviewer shape for a pull request whose `drivable` count is above zero.
 
 - Check `canon sessions list --json` first for a live `reviewer-<project>-` or `reviewer-ui-<project>-` session whose trailing numbers include `<number>`, and message it instead of launching
-- Hand a wave row's pull request to the live wave reviewer its task's `Sessions:` line names, per `orchestrator-wave-pair.md`, since that name carries no number
+- Hand a wave row's pull request to the live wave reviewer its task's `Sessions:` line names, the last recorded where it names two, since that name carries no number
 - Match a number among the trailing ones rather than the whole name, since a batch reviewer's name lists every pull request it holds
 - Two reviewers on one pull request post two verdicts
 - The re-review after a worker's address pass reaches the reviewer from the worker, and this session sends it only as the fallback `orchestrator-handback.md` states

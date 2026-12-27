@@ -557,7 +557,7 @@ describe('claimed branches', () => {
 
 describe('removePrompts', () => {
   it('should answer ok with nothing removed for a row not queued', async () => {
-    const outcome = await removePrompts(ROOT, 'v1.1')
+    const outcome = await removePrompts(ROOT, { task: 'v1.1' })
 
     expect(outcome).toMatchObject({ ok: true, removed: [] })
   })
@@ -566,7 +566,10 @@ describe('removePrompts', () => {
     await add(buildInput())
     await add(buildInput({ role: 'reviewer', pr: '7' }))
 
-    const outcome = await removePrompts(ROOT, 'v1.1-alpha', 'worker')
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.1-alpha',
+      role: 'worker',
+    })
 
     expect(outcome).toMatchObject({
       ok: true,
@@ -583,7 +586,7 @@ describe('removePrompts', () => {
       buildInput({ task: 'v1.2', mergeOrder: 'v1.1 first, then v1.2.' }),
     )
 
-    const outcome = await removePrompts(ROOT, 'v1.2')
+    const outcome = await removePrompts(ROOT, { task: 'v1.2' })
 
     expect(outcome).toMatchObject({ mergeOrder: null, mergeOrderDropped: true })
   })
@@ -591,7 +594,7 @@ describe('removePrompts', () => {
   it('should leave an emptied queue reading no prompts waiting with no lead line', async () => {
     await add(buildInput())
 
-    await removePrompts(ROOT, 'v1.1')
+    await removePrompts(ROOT, { task: 'v1.1' })
 
     expect(await readQueueFile()).toBe(
       '# Dispatch prompts\n\nNo prompts waiting.\n',
@@ -701,7 +704,11 @@ describe('a task split into several plans', () => {
     await add(splitInput({ plan: ALPHA }))
     await add(splitInput({ plan: GAMMA }))
 
-    const outcome = await removePrompts(ROOT, 'v1.6', 'worker', 'alpha')
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.6',
+      role: 'worker',
+      plan: 'alpha',
+    })
 
     expect(outcome).toMatchObject({
       ok: true,
@@ -716,13 +723,17 @@ describe('a task split into several plans', () => {
     await add(splitInput({ plan: ALPHA }))
     await add(splitInput({ plan: GAMMA }))
 
-    await removePrompts(ROOT, 'v1.6', 'worker')
+    await removePrompts(ROOT, { task: 'v1.6', role: 'worker' })
 
     expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
   })
 
   it('should refuse to remove a planner row by plan', async () => {
-    const outcome = await removePrompts(ROOT, 'v1.6', 'planner', ALPHA)
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.6',
+      role: 'planner',
+      plan: ALPHA,
+    })
 
     expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
   })
@@ -755,5 +766,155 @@ describe('listPrompts', () => {
         { label: 'v1.3', role: 'worker', branch: 'feat/gamma' },
       ],
     })
+  })
+})
+
+describe('ui-reviewer rows', () => {
+  it('should queue the UI review command under the name a background launch takes', async () => {
+    const outcome = await add(buildInput({ role: 'ui-reviewer', pr: '3230' }))
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      prompt: {
+        role: 'ui-reviewer',
+        pr: 3230,
+        name: `reviewer-ui-${basename(ROOT)}-3230`,
+        lines: [
+          'Run /canon:role-reviewer, then /canon:review-ui 3230',
+          `Controller: ${CONTROLLER}`,
+        ],
+      },
+    })
+  })
+
+  it('should refuse a row with no pull request number', async () => {
+    const outcome = await add(buildInput({ role: 'ui-reviewer' }))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+
+  it('should sit beside the code reviewer row of one task', async () => {
+    await add(buildInput({ role: 'reviewer', pr: '7' }))
+
+    const outcome = await add(buildInput({ role: 'ui-reviewer', pr: '7' }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'added' })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { label: 'v1.1', role: 'reviewer', pr: 7 },
+        { label: 'v1.1', role: 'ui-reviewer', pr: 7 },
+      ],
+    })
+  })
+})
+
+describe('shared wave reviewer rows', () => {
+  const waveInput = (overrides: Partial<AddInput> = {}): AddInput =>
+    buildInput({ task: undefined, wave: '2', role: 'reviewer', ...overrides })
+
+  it.each([
+    ['reviewer', 'reviewer-{p}-wave2', 'shared code reviewer', 'review-pr'],
+    ['ui-reviewer', 'reviewer-ui-{p}-wave2', 'shared UI reviewer', 'review-ui'],
+  ])(
+    'should queue a %s that waits for each pull request',
+    async (role, name, title, pass) => {
+      const outcome = await add(waveInput({ role }))
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        prompt: {
+          label: 'wave-2',
+          wave: 2,
+          name: name.replace('{p}', basename(ROOT)),
+          lines: [
+            `Run /canon:role-reviewer. You are the ${title} for wave 2. Wait for the controller to message you each pull request, then run /canon:${pass} on that number. Review nothing before a message names it.`,
+            `Controller: ${CONTROLLER}`,
+          ],
+        },
+      })
+    },
+  )
+
+  it('should hold both roles of one wave under one heading', async () => {
+    await add(waveInput())
+    await add(waveInput({ role: 'ui-reviewer' }))
+
+    const text = await readQueueFile()
+
+    expect(text.match(/^## wave-2: /gm)).toHaveLength(1)
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { label: 'wave-2', role: 'reviewer' },
+        { label: 'wave-2', role: 'ui-reviewer' },
+      ],
+    })
+  })
+
+  it('should replace the row of the same wave and role', async () => {
+    await add(waveInput())
+
+    const outcome = await add(waveInput({ effort: 'low' }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+  })
+
+  it.each([
+    ['a task', { task: 'v1.1' }],
+    ['--pr', { pr: '7' }],
+    ['a worker role', { role: 'worker' }],
+    ['a planner role', { role: 'planner' }],
+    ['a value that is no wave number', { wave: '0' }],
+    ['no wave and no task', { wave: undefined, pr: '7' }],
+  ])('should refuse %s', async (_, overrides) => {
+    const outcome = await add(waveInput(overrides))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it('should drop one role of a wave and leave the rest queued', async () => {
+    await add(buildInput())
+    await add(waveInput())
+    await add(waveInput({ role: 'ui-reviewer' }))
+
+    const outcome = await removePrompts(ROOT, { wave: '2', role: 'reviewer' })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'wave-2', role: 'reviewer' }],
+    })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { label: 'v1.1', role: 'worker' },
+        { label: 'wave-2', role: 'ui-reviewer' },
+      ],
+    })
+  })
+
+  it('should leave the rows of a task whose stem reads like the wave', async () => {
+    await writeTask('wave-2', 'Oddly named row')
+    await add(buildInput({ task: 'wave-2', role: 'planner' }))
+    await add(waveInput())
+
+    const outcome = await removePrompts(ROOT, { wave: '2' })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'wave-2', role: 'reviewer' }],
+    })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [{ label: 'wave-2', role: 'planner' }],
+    })
+  })
+
+  it.each([
+    ['a task beside the wave', { wave: '2', task: 'v1.1' }],
+    ['neither a task nor a wave', {}],
+    ['a worker role', { wave: '2', role: 'worker' }],
+    ['a plan', { wave: '2', plan: 'alpha' }],
+  ])('should refuse to remove by %s', async (_, input) => {
+    const outcome = await removePrompts(ROOT, input)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
   })
 })
