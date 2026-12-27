@@ -27,7 +27,8 @@ const ADDRESSED = /\bprior findings? addressed\b/g
 /** A finding's own line in a review, whose first link is the address it was read at. */
 const FINDING = /^\s*- \*\*[^*]+\*\* \(\[[^\]]*\]\((\S+)\)\)/
 
-const LINE_ANCHOR = /^(.+)#L(\d+)(?:-L(\d+))?$/
+/** What follows `/blob/` in a reviewed address: a full commit, a path, and its lines. */
+const REVIEWED_AT = /^([0-9a-f]{40})\/(.+)#L(\d+)(?:-L(\d+))?$/
 
 /** Something a post names, and the range of the line a link would wrap. */
 type Named = { readonly start: number; readonly end: number } & (
@@ -59,9 +60,9 @@ export interface PostFacts {
   /** Each word GitHub knows as a commit, mapped to the full sha. */
   readonly commits: ReadonlyMap<string, string>
   readonly changed: readonly string[]
-  /** Every review on the pull request, oldest first. */
+  /** The reviews the posting account wrote, oldest first. */
   readonly reviews: readonly ReviewRow[]
-  /** Every comment on the pull request, oldest first. */
+  /** The comments the posting account wrote, oldest first. */
   readonly comments: readonly { readonly url?: string; readonly body: string }[]
   /** When an edited response was first posted, so a review after it is not the one it answers. */
   readonly answeredBy?: string
@@ -121,7 +122,8 @@ function namedIn(line: string, heading: string): Named[] {
 
 /**
  * Walks each line a link may enter, skipping the heading, a fenced block, a
- * waiver, and a hidden marker, since a command reads each of those as written.
+ * quote, which can hold a fence of its own, and the waiver and marker lines a
+ * command reads as written.
  */
 function namedByLine(body: string): Map<number, Named[]> {
   const heading = headingOf(body)
@@ -133,7 +135,7 @@ function namedByLine(body: string): Map<number, Named[]> {
       number === 1 ||
       fenced ||
       isWaiverLine(text) ||
-      text.trimStart().startsWith('<!--')
+      /^\s*(?:<!--|>)/.test(text)
     if (isKept) continue
     const named = namedIn(text, heading)
     if (named.length > 0) out.set(number, named)
@@ -174,9 +176,20 @@ function decodePath(path: string): string {
   }
 }
 
+/** The path as an address spells it, with the parentheses that would end a markdown link escaped. */
+function encodePath(path: string): string {
+  return path
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')
+}
+
 /**
- * The lines the newest open review's findings link to. An address outside the
- * repository is dropped, since anyone can post under the review's heading.
+ * The lines the newest open review's findings link to. Each link is built again
+ * from its commit, a changed path, and its lines, so no text from the review
+ * reaches the post.
  */
 function reviewedLines(facts: PostFacts): ReviewedLines[] {
   const { answeredBy, repoUrl, reviews } = facts
@@ -188,22 +201,21 @@ function reviewedLines(facts: PostFacts): ReviewedLines[] {
         submittedAt <= answeredBy),
   )
 
+  const changed = new Set(facts.changed)
   const blob = `${repoUrl}/blob/`
   return linesOutsideFences(review?.body ?? '').flatMap((line) => {
-    const url = FINDING.exec(line)?.[1]
-    if (url === undefined || !url.startsWith(blob)) return []
-    const anchored = LINE_ANCHOR.exec(url.slice(blob.length))
-    const [, target = '', first, last = first] = anchored ?? []
-    const slash = target.indexOf('/')
-    if (slash === -1) return []
-    return [
-      {
-        url,
-        path: decodePath(target.slice(slash + 1)),
-        first: Number(first),
-        last: Number(last),
-      },
-    ]
+    const address = FINDING.exec(line)?.[1]
+    if (address === undefined || !address.startsWith(blob)) return []
+    const parts = REVIEWED_AT.exec(address.slice(blob.length))
+    if (parts === null) return []
+    const [, commit, spelled, start, end = start] = parts
+    const path = decodePath(spelled)
+    if (!changed.has(path)) return []
+    const first = Number(start)
+    const last = Number(end)
+    const lines = last === first ? `L${first}` : `L${first}-L${last}`
+    const url = `${blob}${commit}/${encodePath(path)}#${lines}`
+    return [{ url, path, first, last }]
   })
 }
 

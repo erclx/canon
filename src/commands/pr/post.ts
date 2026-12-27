@@ -6,9 +6,8 @@ import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
   everyChangedPath,
   GH_TIMEOUT_MS,
-  listComments,
+  listPages,
   listPullFiles,
-  listReviews,
   parsePullNumber,
   POSITIVE_WHOLE,
   type ReadOptions,
@@ -26,7 +25,12 @@ import {
   type PostTarget,
   type WriteOutcome,
 } from '@/pr/post'
-import { reviewRowOf } from '@/pr/rest'
+import {
+  commentRowOf,
+  type RestComment,
+  type RestReview,
+  reviewRowOf,
+} from '@/pr/rest'
 
 interface PostCommandOptions extends ReadOptions {
   readonly bodyFile: string
@@ -80,8 +84,9 @@ export function registerPost(pr: Command): void {
         '  a file and line in a response   to the line the review linked',
         '  a changed file in a close       to its diff in the pull request',
         '  "prior findings addressed"      to the newest response',
-        'Any other name stays plain. The heading, a waiver line, a marker line, and',
-        'a fenced block go as written, and so does all of any other post. When a read',
+        'The review and the response are read from the account posting, and any other',
+        'name stays plain. The heading, a waiver line, a marker line, a quote, and a',
+        'fenced block go as written, and so does all of any other post. When a read',
         'for a link fails, the text is sent as written and `linkFailure` says why.',
         '',
         'The scan is the one `canon labels scan --body-file` runs. A phase label, a',
@@ -225,6 +230,31 @@ function isUnknownCommit(status: number | undefined): boolean {
   return status === 404 || status === 422
 }
 
+/**
+ * The rows of a listing the posting account wrote. Anyone can post under a
+ * review heading on a public repository, so a link never follows a stranger's.
+ */
+async function ownRows<T>(
+  root: string,
+  path: string,
+  fields: readonly string[],
+): Promise<PostRead<readonly T[]>> {
+  const [account, listing] = await Promise.all([
+    callGh(root, ['user', '--jq', '{login}']),
+    listPages<T & { user: { login?: unknown } | null }>(root, path, [
+      ...fields,
+      'user',
+    ]),
+  ])
+  if (account.kind !== 'answered') {
+    return { kind: 'failed', detail: account.detail }
+  }
+  const { login } = account.row
+  if (listing.kind === 'refused' || typeof login !== 'string') return UNREAD
+  const value = listing.rows.filter((row) => row.user?.login === login)
+  return { kind: 'read', value }
+}
+
 /** The reads that only a link needs, each failing on its own. */
 function linkReads(
   root: string,
@@ -258,14 +288,24 @@ function linkReads(
         : { kind: 'read', value: everyChangedPath(files) }
     },
     readReviews: async () => {
-      const read = await listReviews(root, number)
-      return read.kind === 'refused'
-        ? UNREAD
-        : { kind: 'read', value: read.rows.map(reviewRowOf) }
+      const own = await ownRows<RestReview>(
+        root,
+        `repos/{owner}/{repo}/pulls/${number}/reviews`,
+        ['body', 'submitted_at'],
+      )
+      return own.kind === 'read'
+        ? { kind: 'read', value: own.value.map(reviewRowOf) }
+        : own
     },
     readComments: async () => {
-      const comments = await listComments(root, number)
-      return comments === undefined ? UNREAD : { kind: 'read', value: comments }
+      const own = await ownRows<RestComment>(
+        root,
+        `repos/{owner}/{repo}/issues/${number}/comments`,
+        ['html_url', 'body'],
+      )
+      return own.kind === 'read'
+        ? { kind: 'read', value: own.value.map(commentRowOf) }
+        : own
     },
   }
 }

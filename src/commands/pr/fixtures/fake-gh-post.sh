@@ -2,7 +2,7 @@
 # Fake gh for `canon pr post`. Keeps each write's call and stdin under FAKE_GH_DIR,
 # and fails a write with the stderr in `$FAKE_GH_DIR/fail` when that file is there,
 # printing `$FAKE_GH_DIR/fail-body` on stdout first, as gh prints a refusal's JSON.
-# Knows the commit `bbbbbbb`, and lists the reviews in `$FAKE_GH_DIR/reviews.json`,
+# Is logged in as `me`, knows the commit `bbbbbbb`, and lists the reviews in `$FAKE_GH_DIR/reviews.json`,
 # failing that read when the file is absent.
 dir="$FAKE_GH_DIR"
 case "$*" in
@@ -22,6 +22,8 @@ case "$*" in
   echo 'gh: No commit found for SHA (HTTP 422)' >&2
   exit 1
   ;;
+'api user '*) printf '{"login":"me"}' ;;
+*pulls/7/files*) printf '[{"filename":"src/a.ts","status":"modified"}]' ;;
 *pulls/7/reviews*)
   if [ ! -f "$dir/reviews.json" ]; then
     echo 'gh: Bad Gateway (HTTP 502)' >&2

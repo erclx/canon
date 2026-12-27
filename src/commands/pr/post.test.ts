@@ -127,7 +127,8 @@ describe('canon pr post', () => {
       '## Review response\n\n- `a.ts` line 4: fixed in `bbbbbbb`, not `deadbeef`.\n'
     const address = (commit: string): string =>
       `https://github.com/o/r/blob/${commit}/src/a.ts#L4`
-    const review = (commit: string, submitted_at: string) => ({
+    const review = (commit: string, submitted_at: string, login = 'me') => ({
+      user: { login },
       body: `## Review\n\n- **minor** ([line 4](${address(commit)})): no.\n`,
       submitted_at,
     })
@@ -139,12 +140,13 @@ describe('canon pr post', () => {
         JSON.stringify([
           review('1'.repeat(40), '2026-12-27T10:00:00Z'),
           review('2'.repeat(40), '2026-12-27T12:00:00Z'),
+          review('3'.repeat(40), '2026-12-27T10:30:00Z', 'stranger'),
         ]),
       )
 
     beforeEach(() => writeFileSync(bodyFile, RESPONSE))
 
-    it('should post a response linked and count its links', async () => {
+    it('should link a response to the newest review its own account posted', async () => {
       writeReviews()
 
       const { record } = await runPost(['7', '--body-file', bodyFile])

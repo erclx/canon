@@ -253,6 +253,7 @@ describe('post', () => {
     const RESPONSE =
       '## Review response\n\n- `a.ts` line 4: fixed in `bbbbbbb`.\n'
     const COMMIT_LINK = `[\`bbbbbbb\`](${REPO}/commit/${OLD})`
+    const CHANGED: Answers['changed'] = { kind: 'read', value: ['src/a.ts'] }
     const REVIEWS: Answers['reviews'] = {
       kind: 'read',
       value: [
@@ -262,7 +263,10 @@ describe('post', () => {
     }
 
     it('should send a response linked and count its links', async () => {
-      const { api, reads, sent } = fakeApi({ reviews: REVIEWS })
+      const { api, reads, sent } = fakeApi({
+        reviews: REVIEWS,
+        changed: CHANGED,
+      })
 
       const record = await run(api, { kind: 'comment' }, RESPONSE)
 
@@ -270,12 +274,13 @@ describe('post', () => {
       expect(sent.map(({ body }) => body)).toEqual([
         `## Review response\n\n- [\`a.ts\` line 4](${line('2'.repeat(40))}): fixed in ${COMMIT_LINK}.\n`,
       ])
-      expect(reads).toEqual(['pull', 'commit', 'reviews'])
+      expect(reads).toEqual(['pull', 'commit', 'changed', 'reviews'])
     })
 
     it('should link an edited response to the review it answered', async () => {
       const { api, sent } = fakeApi({
         reviews: REVIEWS,
+        changed: CHANGED,
         comment: {
           kind: 'read',
           value: { thread: 7, createdAt: '2026-12-27T11:00:00Z' },
@@ -336,6 +341,7 @@ describe('post', () => {
     it('should leave a word that is no commit plain and link the rest', async () => {
       const { api, sent } = fakeApi({
         reviews: REVIEWS,
+        changed: CHANGED,
         commit: { kind: 'absent' },
       })
 
@@ -346,7 +352,7 @@ describe('post', () => {
     })
 
     it('should send the text as written when its links pass the size limit', async () => {
-      const { api, sent } = fakeApi({ reviews: REVIEWS })
+      const { api, sent } = fakeApi({ reviews: REVIEWS, changed: CHANGED })
       const body = `${RESPONSE}\n${'word\n'.repeat(13_090)}`
 
       const record = await run(api, { kind: 'comment' }, body)

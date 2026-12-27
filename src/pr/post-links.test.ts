@@ -106,27 +106,48 @@ describe('linkPost', () => {
         },
       ]
 
-      expect(linkLine('## Review response', line, { reviews })).toBe(line)
+      expect(
+        linkLine('## Review response', line, {
+          reviews,
+          changed: ['a/index.md', 'b/index.md'],
+        }),
+      ).toBe(line)
     })
 
-    it('should read a path holding parentheses', () => {
+    it('should escape a path holding parentheses', () => {
       const path = 'app/(site)/page.tsx'
       const reviews = [{ body: review(finding(path, 'L9')) }]
+      const escaped = 'app/%28site%29/page.tsx'
 
       expect(
-        linkLine('## Review response', '`page.tsx` line 9', { reviews }),
-      ).toBe(`[\`page.tsx\` line 9](${blob(path, 'L9')})`)
+        linkLine('## Review response', '`page.tsx` line 9', {
+          reviews,
+          changed: [path],
+        }),
+      ).toBe(`[\`page.tsx\` line 9](${blob(escaped, 'L9')})`)
     })
 
-    it('should never copy an address outside the repository', () => {
-      const line = '`x.md` line 4'
-      const reviews = [
-        {
-          body: review(
-            `- **minor** ([line 4](https://evil.example/blob/${READ_AT}/x.md#L4)): no.`,
-          ),
-        },
-      ]
+    it.each([
+      [
+        'an address in another repository',
+        `https://evil.example/blob/${READ_AT}/${COPY}#L4`,
+      ],
+      [
+        'an address that carries a second link',
+        `${REPO}/blob/${READ_AT}/${COPY}#L4)[here](https://evil.example/${COPY}#L4`,
+      ],
+      [
+        'an address that climbs out of the repository',
+        `${REPO}/blob/../../../../evil/repo/blob/main/${COPY}#L4`,
+      ],
+      ['a branch for a commit', `${REPO}/blob/main/${COPY}#L4`],
+      [
+        'a file the pull request did not change',
+        blob('other/drive-copy.md', 'L4'),
+      ],
+    ])('should leave a line plain when its review holds %s', (_name, url) => {
+      const line = '`drive-copy.md` line 4'
+      const reviews = [{ body: review(`- **minor** ([line 4](${url})): no.`) }]
 
       expect(linkLine('## Review response', line, { reviews })).toBe(line)
     })
@@ -218,6 +239,7 @@ describe('linkPost', () => {
       ['an undriven waiver', '- **Waived undriven:** 2: held by `798646c04`'],
       ['a marker', '<!-- review-pr: commit=`798646c04` read-at=x -->'],
       ['a fenced line', '```text\n`798646c04`\n```'],
+      ['a quoted fence', '> ```text\n> `798646c04`\n> ```'],
       ['a linked commit', '[`798646c04`](https://example.com/a)'],
       ['a commit inside a longer label', '[at `798646c04` now](https://x.io)'],
     ])('should not touch %s', (_name, line) => {

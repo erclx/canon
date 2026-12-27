@@ -66,7 +66,9 @@ export interface PostApi {
   readCommit(word: string): Promise<PostRead<string>>
   /** Every path the pull request changed. */
   readChanged(): Promise<PostRead<PostFacts['changed']>>
+  /** The reviews the posting account wrote, since anyone can review a public repository. */
   readReviews(): Promise<PostRead<PostFacts['reviews']>>
+  /** The comments the posting account wrote. */
   readComments(): Promise<PostRead<PostFacts['comments']>>
   write(target: PostTarget, body: string): Promise<WriteOutcome>
 }
@@ -143,7 +145,7 @@ async function addLinks(
         read: await api.readCommit(word),
       })),
     ),
-    names.hasFiles ? api.readChanged() : NOTHING,
+    names.hasFiles || names.hasFindings ? api.readChanged() : NOTHING,
     names.hasFindings ? api.readReviews() : NOTHING,
     names.hasResponse ? api.readComments() : NOTHING,
   ])
