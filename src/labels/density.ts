@@ -21,6 +21,7 @@ export type BodyDensityKind =
   | 'subheading'
   | 'mixed-form'
   | 'fence-width'
+  | 'folded-box'
   | FenceKind
 
 const FENCE_KINDS = ['fence-language', 'fence-prompt', 'fence-output'] as const
@@ -70,7 +71,10 @@ export function bodyDensity(body: string): BodyDensityFinding[] {
   for (const section of sectionsOf(bodyLines(body))) {
     found.push(...subheadings(section))
     found.push(...fenceFindings(section))
-    if (section.name === 'Testing') continue
+    if (section.name === 'Testing') {
+      found.push(...foldedBoxes(section))
+      continue
+    }
 
     const chunks =
       section.name === 'Key changes'
@@ -128,6 +132,7 @@ export interface PostDensityFinding extends Omit<BodyDensityFinding, 'kind'> {
 }
 
 const LENGTHS: readonly DensityKind[] = ['paragraph-length', 'bullet-length']
+const OPEN_BOX = /^\s*[-*+]\s+\[ \]/
 const CHECKBOX = /^\s*[-*+]\s+\[[ xX]\]/
 const FOOTER = /^🤖/
 
@@ -210,6 +215,19 @@ function foldedApart(lines: readonly BodyLine[]): {
   }
 
   return { outside, inside }
+}
+
+/** Every open box inside a fold, where the person it waits on never sees it. */
+function foldedBoxes(section: Section): BodyDensityFinding[] {
+  return foldedApart(section.lines)
+    .inside.filter((line) => !line.fenced && OPEN_BOX.test(line.text))
+    .map((line) => ({
+      section: section.name,
+      kind: 'folded-box' as const,
+      line: line.number,
+      value: null,
+      limit: null,
+    }))
 }
 
 function sectionsOf(lines: readonly BodyLine[]): Section[] {
