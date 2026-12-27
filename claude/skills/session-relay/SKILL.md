@@ -34,8 +34,10 @@ Read this session's own name from `canon sessions list --self --json`. A message
 
 The caller names the addressee as a `sessionId` or a branch, never as a name. A name follows what a session is doing and goes stale inside a build, so resolve it at the moment of sending rather than at launch.
 
-- From a `sessionId`: run `canon sessions list --json`, find the row carrying that id, and take the `name` on it
-- From a branch: take the row whose `branch` matches. Nothing renames a session when it takes a role, so an id is the stronger key and a branch the fallback.
+- From a `sessionId`: run `canon sessions list --session <sessionId> --json` with the full id, and take the `name` on the one row it returns
+  - `no-session-row` means no live row carries the id, so go to `### When nothing resolves`
+  - An unknown option, from an older release, means running `canon sessions list --json` and finding the row carrying that id
+- From a branch: run `canon sessions list --json` and take the row whose `branch` matches. Nothing renames a session when it takes a role, so an id is the stronger key and a branch the fallback.
 
 ### Refuse another repository
 

@@ -613,6 +613,27 @@ describe('canon sessions list from another pid namespace', () => {
   )
 
   it.skipIf(!readable)(
+    'should count a dead foreign record on a --session refusal',
+    async () => {
+      seed(join(DIR, 'gone.sock'), false)
+
+      const result = await runSessions([
+        'list',
+        '--session',
+        'id-4242',
+        '--json',
+      ])
+
+      expect(result.exitCode).toBe(1)
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        reason: 'no-session-row',
+        foreignDead: 1,
+      })
+      expect(result.stderr).toContain('may be live and unread')
+    },
+  )
+
+  it.skipIf(!readable)(
     'should read an empty branch as unverified beside a dead record in the repository',
     async () => {
       seed(join(DIR, 'gone.sock'), false)
@@ -967,6 +988,60 @@ describe('canon sessions list and usage-limit stops', () => {
       expect(result.stderr).toContain('may be missing')
     },
   )
+
+  it('should list the one row --session names', async () => {
+    seedRow(process.pid, STOP_ID, 'asked-row')
+    seedRow(process.ppid, OTHER_ID, 'other-row')
+
+    const result = await runSessions(['list', '--session', STOP_ID, '--json'])
+
+    expect(result.exitCode).toBe(0)
+    const record = JSON.parse(result.stdout)
+    expect(record.sessions.map((row: { name: string }) => row.name)).toEqual([
+      'asked-row',
+    ])
+    expect(record).toMatchObject({ foreignDead: 0, stopsUnread: 1 })
+  })
+
+  it.each([
+    ['a prefix of a live id', 'id-stop'],
+    ['an empty id', ''],
+  ])('should refuse %s under --session', async (_, id) => {
+    seedRow(process.pid, STOP_ID, 'asked-row')
+
+    const result = await runSessions(['list', '--session', id, '--json'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      reason: 'no-session-row',
+      sessions: [],
+    })
+  })
+
+  it('should leave out the --session row when it holds another --branch', async () => {
+    seedRow(process.pid, STOP_ID, 'asked-row')
+
+    const held = await runSessions([
+      'list',
+      '--session',
+      STOP_ID,
+      '--branch',
+      'main',
+      '--json',
+    ])
+    const elsewhere = await runSessions([
+      'list',
+      '--session',
+      STOP_ID,
+      '--branch',
+      'feat/none-such',
+      '--json',
+    ])
+
+    expect(JSON.parse(held.stdout).sessions).toHaveLength(1)
+    expect(elsewhere.exitCode).toBe(0)
+    expect(JSON.parse(elsewhere.stdout).sessions).toEqual([])
+  })
 
   it('should keep the claim reading the whole roster under --stopped', async () => {
     seedRow(process.pid, OTHER_ID, 'answered-row')

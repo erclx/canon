@@ -10,6 +10,7 @@ import {
   type ResolvedSession,
   resolveSessions,
   selfOf,
+  sessionOf,
 } from '@/sessions/resolve'
 
 let DIR: string
@@ -623,6 +624,24 @@ describe('selfOf', () => {
     })
 
     expect(report.kind === 'unresolved' && report.reason).toBe('no-row')
+  })
+})
+
+describe('sessionOf', () => {
+  it('should return the row carrying the full identifier', () => {
+    const rows = [row(100, 'abc-1'), row(200, 'abc-2')]
+
+    expect(sessionOf(rows, 'abc-2')).toBe(rows[1])
+  })
+
+  it.each([
+    ['a prefix of a real identifier', 'abc'],
+    ['an empty identifier', ''],
+    ['an identifier no row carries', 'zzz'],
+  ])('should match nothing on %s', (_, id) => {
+    const rows = [row(100, null), row(200, 'abc-1')]
+
+    expect(sessionOf(rows, id)).toBeUndefined()
   })
 })
 
