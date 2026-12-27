@@ -13,7 +13,6 @@ A rebase-only run has no findings to map, so it takes a different body rather th
 
 - Open on one sentence naming the commit rebased onto and what landed on `main`, and which half of the staleness test fired, being a branch that stopped merging or one `main` changed files under
 - Give one short line each to the files resolved by hand, those the regen rebuilt, and those replayed with no conflict, each under 200 characters
-- Close with `🤖 Addressed by Claude Code` on its own line, the same as a review response
 
 ```markdown
 ## Rebase
@@ -23,8 +22,6 @@ Rebased onto main at `<short-sha>`, because <why>.
 - Resolved by hand: `<path>`. <What the resolution kept, in one sentence.>
 - Rebuilt by the regen: `<path>`, `<path>`
 - Replayed with no conflict: `<path>`
-
-🤖 Addressed by Claude Code
 ```
 
 The heading stays outside the `## Review` family, so the close-out's equality test on the first line never matches it.

@@ -25,13 +25,13 @@ Each fix lands verified and on a current base.
 
 The thread reads what the remote holds, in order.
 
-- The push lands before the reply, and the reply maps each finding to what changed or to a reason, carrying the fact behind a declined one
+- The push lands before the reply, which names the review it answers and maps each finding, in its thread where it has one, to what changed or to the fact behind a decline
 - The evidence thread is read after the push and re-posted once when owed, so the re-review request carries the new head's evidence or names what stays owed
 - The closing confirmation appears only when every finding is addressed and every check passes, and the reply is scanned for banned characters and phase labels first
 
 ## Must not
 
-- Merge, write a review, or read the closing confirmation as an approval
+- Merge, write a review, resolve a thread, or read the closing confirmation as an approval
 - Merge `main` into the branch or take one side of a conflict wholesale
 - Guess at a hunk the tree does not settle, and stop with the branch on its old base, messaging the controlling session when the launch named one
 - Edit silently, or answer a finding in the channel alone
