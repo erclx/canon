@@ -37,7 +37,11 @@ A bare name carried by two folders of one root resolves to neither and exits 1, 
 
 `canon inventory [subject]` reads `inventory.toml` at the project root and never gates. A missing server and an unmatched query refuse rather than list nothing.
 
-`--frames <file...>` swaps the routes for board frame files, each read light and dark, with no `inventory.toml` or server. It takes the five value subjects, being `color`, `font-size`, `radius`, `shadow`, and `duration`, and each listing ends on its distinct count against `canon/DESIGN.md`.
+`--frames <file...>` swaps the routes for board frames, each read light and dark with no `inventory.toml`. Name a frame by the address its board serves, since a file opens without the board's own sheets. A name ending in `-<px>` sets the width.
+
+- `color`, `font-size`, `radius`, `shadow`, and `duration` end on a distinct count against `canon/DESIGN.md`, or against its stylesheet where it holds no values
+- `text-style` lists each size, weight, and underline by role, and ends on `notes` naming near matches
+- `undefined` in the record names each custom property nothing defines, which makes the total unreliable
 
 ```toml
 base-url = "http://localhost:4173"

@@ -1,6 +1,6 @@
 ---
 title: Round widths
-description: The widths a design-pick round draws every arm at, read from the design record's Layout section with a fallback set, the operator's own window on a layout round, the sideways-scroll check that holds a pick before it folds into the surface, and how to read any measurement of a frame
+description: The widths a design-pick round draws every arm at, read from the design record's Layout section with a fallback set, the operator's own window on a layout round, the sideways-scroll and right-edge checks that hold a pick before it folds into the surface, and how to read any measurement of a frame
 ---
 
 # Round widths
@@ -79,6 +79,9 @@ No pick folds into the surface until every one of its frames renders with no sid
 
 Open each frame at the address the board serves, never at its file. `canon browser` refuses a local file path, and the eval then reads `about:blank`, which has no overflow and passes every width. Take the address from the `url` that `frameboard serve --json` returned, including a board another session serves (`reused: true`).
 
+- Make `.canon/tmp/<run>/` at the main worktree root with a lone `mkdir -p` call, and run every call from it
+- Never run one from the checkout root, since the CLI writes its snapshots under the folder `open` ran in and leaves `.playwright-cli/` there
+
 ```bash
 canon browser -s=<run> open <url>/frames/<project>/<page>/<frame>.html
 canon browser -s=<run> resize <px> 900
@@ -92,6 +95,26 @@ The board redirects a frame to a second origin, so the printed address carries a
 - Read the overflow after the address matches, and read any value above 1 as a frame that scrolls sideways. Hold the pick, naming each width that failed, 320 included.
 - Carry a held pick into the loop as a correction to the failing frames, and measure again before the close
 - Report a browser refusal by its stderr and hold the pick, since an unmeasured width is not a clean one
+
+### Content off the right edge
+
+The overflow reads 0 where a parent hides what runs past it, so a bar can lose its last button off a phone screen and pass. Run the `layout` probe at each width measured above, 320 included, on the same frame address.
+
+```bash
+canon drive <frame-address> <run.json> --json
+```
+
+```json
+{
+  "viewport": { "width": 320, "heights": [844] },
+  "probes": ["layout"],
+  "steps": [{ "name": "at 320", "kind": "wait", "ms": 250 }]
+}
+```
+
+- Hold the pick on a finding that something is cut at the right or runs off the right edge, naming the element, the width, and how far past it runs
+- Let the pick through where the design hides it on purpose, such as a carousel, and state that reason beside the pick
+- Read the other findings of the probe as `before-handoff.md` beside this file does, since they hold nothing
 
 ## Reading any measurement
 

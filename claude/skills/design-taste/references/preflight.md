@@ -41,6 +41,16 @@ The surface reads as one product from top to bottom.
 - [ ] One copy register
 - [ ] Every shadow falls the same way and is tinted toward its ground
 
+### Text
+
+One job reads as one style. `canon inventory run text-style` lists each style by role and notes the last four, and a stated reason ticks a box its note leaves open.
+
+- [ ] Text doing one job takes one size, weight, and underline across the surface
+- [ ] No two sizes sit within 1px of each other at one width
+- [ ] No size is a fraction of a pixel
+- [ ] Headings of one level match at one width
+- [ ] Links outside the header and footer take at most two styles
+
 ### Controls and motion
 
 What the reader operates or watches behaves alike wherever it appears.

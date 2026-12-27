@@ -1,6 +1,6 @@
 ---
 title: Before the handoff
-description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, and stray-value measures, and a test of a behavior round's arms against the requirements record's non-goals
+description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, stray-value, and text-style measures, and a test of a behavior round's arms against the requirements record's non-goals
 ---
 
 # Before the handoff
@@ -26,7 +26,7 @@ A tell is a look a model reaches for by default, and one arm showing it spends a
 
 ## The measures
 
-A capture shows uneven spacing to an eye already looking for it. These two commands read it off every frame of the round, and neither holds the round.
+A capture shows uneven spacing to an eye already looking for it. These commands read it off every frame of the round, and none holds the round.
 
 ### Spacing and overlap
 
@@ -50,18 +50,33 @@ canon drive <frame-address> <run.json> --json
 
 ### Values off the record
 
-Run the three value subjects over the same frames, and read `scale.offRecord` from each record:
+Run the three value subjects over the same frame addresses, and read `scale.offRecord` from each record. A file opens without the sheets the board gives a frame, so its colors come back wrong.
 
 ```bash
-canon inventory run font-size --json --frames <frame.html...>
-canon inventory run radius --json --frames <frame.html...>
-canon inventory run color --json --frames <frame.html...>
+canon inventory run font-size --json --frames <frame-address...>
+canon inventory run radius --json --frames <frame-address...>
+canon inventory run color --json --frames <frame-address...>
 ```
+
+Read `undefined` first. A name there means the browser filled a value in, so fix the frame and run again before trusting the total.
 
 - Drop each value the accepted list already holds, then swap a stray one for the nearest recorded value
 - Name each new value the arm keeps in the round's question, with its arm and what it is for, so the pick accepts it knowingly
+- Read a `scale.kind` of `stylesheet` the same way, since it holds what the page computed for the properties the record names
 - Where `scale.kind` reads `no-values`, compare `treatments` with the stylesheet the record's lead names, by reading that file
 - Where the project keeps no record or stylesheet, list the values the arms do not share and call none of them stray
+
+### Text styles
+
+Run the text subject over the same addresses, and read `notes` from the record. It lists each size, weight, and underline by the role of its text.
+
+```bash
+canon inventory run text-style --json --frames <frame-address...>
+```
+
+- Answer each note with a fix or a reason, since a scale can hold two near sizes on purpose
+- Skip a note whose samples all sit in the arm's own label
+- Expect a `heading-mismatch` between two arms at one width where the arms vary the heading, and give that as the reason
 
 ### Accepted values
 
@@ -72,7 +87,7 @@ The operator accepts a value by picking an arm whose question named it. Keep eac
 
 ### A measure that did not run
 
-Name a refusal from either command beside the link with its reason, since a frame nobody measured is not a clean one.
+Name a refusal from any of these commands beside the link with its reason, since a frame nobody measured is not a clean one.
 
 ## The non-goals
 
