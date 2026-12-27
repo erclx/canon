@@ -29,8 +29,8 @@ const ENGINE = 'src/take/'
 const DEFAULT_FIXTURE = 'motion'
 const FIXTURES = `${ENGINE}fixtures/`
 
-/** The most filmed seconds the beats of every fixture may sum to. */
-export const REEL_CAP_SECONDS = 15
+/** The most filmed seconds the beats of every fixture may sum to, a stop for a runaway and never a length to fill. */
+export const REEL_CAP_SECONDS = 30
 
 export type Selection =
   | { readonly kind: 'untouched' }

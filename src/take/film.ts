@@ -344,7 +344,7 @@ async function filmBeats(request: {
     if (request.maxSeconds !== undefined && frames > request.maxSeconds * FPS) {
       return failed(
         'over-cap',
-        `the beats through ${beat.name} run ${(frames / FPS).toFixed(2)} s, past the ${request.maxSeconds} s cap`,
+        `the beats through ${beat.name} run ${(frames / FPS).toFixed(2)} s, past the ${request.maxSeconds} s cap. Drop ${beat.name} and every beat after it, and shorten no wait to fit.`,
         beat.name,
       )
     }

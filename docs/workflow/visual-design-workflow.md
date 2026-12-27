@@ -81,7 +81,7 @@ Two keys in a beat of the take plan change the camera, and `canon take --help` c
 
 ### A reel and a composed film
 
-An evidence reel is a record for the reviewers. The worker films it, and it runs at most 15 seconds. A composed film is a product video with captions and an edit, made through `canon:ui-film` from the same `canon take` verb. This section covers the first only, and `canon:ui-film` covers the second.
+An evidence reel is a record for the reviewers. The worker films it, and a 30 second limit stops a runaway one. A composed film is a product video with captions and an edit, made through `canon:ui-film` from the same `canon take` verb. This section covers the first only, and `canon:ui-film` covers the second.
 
 ## Review
 

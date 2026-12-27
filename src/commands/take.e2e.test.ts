@@ -113,7 +113,13 @@ describe('canon take filming', () => {
         expect(result).toMatchObject({
           exitCode: 1,
           timedOut: false,
-          record: { reason: 'over-cap', beat: 'press go' },
+          record: {
+            reason: 'over-cap',
+            beat: 'press go',
+            message: expect.stringMatching(
+              /drop press go and every beat after it, and shorten no wait/i,
+            ),
+          },
         })
         expect(existsSync(join(out, '02-press-again'))).toBe(false)
         expect(existsSync(join(out, 'take.json'))).toBe(false)

@@ -16,7 +16,7 @@ rm -rf .canon/tmp/pr/reel/<number>/<width>/takes
 ```
 
 ```bash
-canon take <url> .canon/tmp/pr/reel/<number>/<width>/plan.json --out .canon/tmp/pr/reel/<number>/<width>/takes --reel .canon/tmp/pr/reel/<number>/<width>/reel.webp --viewport <width>x<height> --max-seconds 15 --json
+canon take <url> .canon/tmp/pr/reel/<number>/<width>/plan.json --out .canon/tmp/pr/reel/<number>/<width>/takes --reel .canon/tmp/pr/reel/<number>/<width>/reel.webp --viewport <width>x<height> --max-seconds 30 --json
 ```
 
 Branch on the record's `reason`, never on the exit code.
@@ -27,7 +27,7 @@ Branch on the record's `reason`, never on the exit code.
 | `reel-failed`       | Skip as `reel-failed` with the record's `message`                                                                       |
 | `target-offscreen`  | Add a setup step per the note below the table, then film once more. Skip as `target-offscreen` on a second refusal      |
 | `target-covered`    | Clear the cover per the note below the table, then film once more. Skip as `target-covered` on a second refusal         |
-| `over-cap`          | Drop `beat` and each beat after it, then film once more. Skip as `over-cap` if `beat` is first or it refuses again      |
+| `over-cap`          | Drop `beat` and each after it, shorten no `wait`, and refilm. Skip as `over-cap` if `beat` is first or it refuses again |
 | `target-missing`    | Fix the plan off the record's `still` and `beat`, then film once more. A second refusal is owed, per the section below  |
 | `target-ambiguous`  | Narrow the target off the record's `still` to one element, then film once more. Skip as `target-ambiguous` on a second  |
 | `clip-mismatch`     | Skip as `clip-mismatch` with the record's `beat` and `message`, never as `wrong-state`, since the clip came out cropped |
