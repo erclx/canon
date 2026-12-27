@@ -58,11 +58,11 @@ Branch on `reason` rather than on the exit code.
 
 Read the same record for what a worker's push costs this pass, and say it in the turn before the browser opens.
 
-| The `--serve` record carries | The pass                         | Keys missing under `[preview]` |
-| ---------------------------- | -------------------------------- | ------------------------------ |
-| `checkout`                   | Pinned to the head               | None                           |
-| `url` and no `checkout`      | Unpinned, on its own server      | `install`                      |
-| Neither, on the local rung   | Unpinned, on the worker's server | `serve`, `port`, and `install` |
+| The `--serve` record carries | The pass                         | Keys missing from the app's table |
+| ---------------------------- | -------------------------------- | --------------------------------- |
+| `checkout`                   | Pinned to the head               | None                              |
+| `url` and no `checkout`      | Unpinned, on its own server      | `install`                         |
+| Neither, on the local rung   | Unpinned, on the worker's server | `serve`, `port`, and `install`    |
 
 An unpinned pass stops at the head checks below on a worker's push, and one on the worker's server is lost to a restart of that server too.
 
@@ -88,7 +88,6 @@ Any other refusal stops the pass with nothing posted, naming the `reason` and `m
 - `serve-failed` means the server never came up, so nothing fresh is left to drive. Name `serve.cause` and the `serve.output` tail.
 - `checkout-failed` means no checkout of the head could be added, so name its `commit`
 - `install-failed` means the install failed in that checkout, so name the `install.output` tail. The verb removed the checkout.
-
 - `gh-failed` on a project declaring targets means the changed files could not be read, so no app was picked
 
 A binary that rejects `--serve` as an unknown option predates the pass's server. Re-run the command without it, drive the Step 3 address, and say in the comment that the pass drove the worker's server.
@@ -116,11 +115,25 @@ canon pr drive-copy <number> --serve --target <name> --json
 - The run ends the last app's server before it starts the next, so finish every box and sweep on one app before moving on
 - A record with no `url` means that app declares no `serve`. Drive the `url` that `canon pr local --root <worktree> --target <name> --json` returns, off the record's `worktree`.
 
+### Every app on the local rung
+
+A hosted or launch-named address shows one app, and nothing on the record says which. When `targets` names more than one, take the local rung for all of them, and run the first command again with `--serve` when Step 3 took another.
+
+On `no-worktree` the apps go unread. Stop with nothing posted when the boxes carry more than one `(app: <name>)` marker, since the one address cannot show them all.
+
+### The pin of each app
+
+One app's `install` never reaches another's, so read `### Pinned or unpinned` off every `--serve` record and give each app its own line in the comment. Before opening an unpinned app after the first:
+
+1. Send the worker the start message, unless an earlier app already sent it.
+2. Stop with nothing posted when the first record read `atHead: false`, since the worktree this app serves was off the head then.
+3. Run the `--check` command below, and stop with nothing posted on `head-moved` or `changed`, since this app then serves a tree the head does not hold.
+
 ### Which boxes belong to an app
 
-Place a box by the page its line names, never by the diff, which this pass does not read. A box whose page fits no other app is driven on the first, and the verdict names the guess.
+Place a box by its `(app: <name>)` marker. Where a box carries none, place it by the page its line names, never by the diff, which this pass does not read. One that fits several apps is driven on each, and the verdict names the guess.
 
-- A name in `targets` with no box of its own takes no run. Say so in the comment, so a changed app nobody opened never reads as driven.
+- Serve an app with no box of its own too. Load the page it opens on, run the Step 6 sweep there, and say in the comment that no box covered it, so a changed app never closes unopened.
 - A refusal on one app stops the whole pass as it does above, since a verdict over one app would cover the head for both
 - Post one verdict over every app once the last is driven, naming under the address line the apps it drove
 
@@ -160,5 +173,5 @@ canon pr drive-copy <number> --check --json
 
 - On the local rung it stops the pass with nothing posted, since the boxes ran across two commits. Name `from`, `to`, and any `paths` to the dispatcher, leaving each path as it stands.
 - On a hosted rung or a launch-named address it continues, since neither read the worktree. Read its `paths` as `clean` when empty and as `changed` otherwise.
-- On a pass whose `--serve` record carried `checkout`, `head-moved` and `changed` both continue, since nothing the pass ran touches the worktree
+- On a pass where every app's `--serve` record carried `checkout`, `head-moved` and `changed` both continue, since nothing the pass ran touches the worktree
 - Read the moved head and any `paths` there as the worker's own fixes, named in the comment, and tick boxes as usual

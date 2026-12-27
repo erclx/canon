@@ -23,7 +23,7 @@ A project declaring `[preview.targets.<name>]` tables gets the server of the app
 
 - Start `dev` from the `root` of the app `target` names, or from the worktree root on `main`, which names the flat table
 - When `targets` lists more than one, run both verbs again with `--target <name>` for each and start its server too, so every changed app has one to open
-- Read every app with `--target <name>` then, `main` included, since a bare read takes `main` off any listener in the worktree
+- Read every app with `--target <name>` then, `main` included, since a bare read answers for the first app alone
 - `target` null means no declared preview covers the change, so start `dev` as a project with no config does
 
 ## An unpinned UI pass
