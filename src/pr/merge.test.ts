@@ -254,6 +254,33 @@ describe('composeDescription over a folded file list', () => {
     expect(composedKeyChanges(bullet)).toBe(bullet)
   })
 
+  it.each([
+    ['a tag with its summary on one line', '<details><summary>Files</summary>'],
+    ['an open tag', '<details open>'],
+    ['a tag carrying attributes', '<details class="files" open>'],
+  ])('should drop %s', (_, opening) => {
+    expect(
+      composedKeyChanges(opening, '', '- Add `src/a.ts`.', '', '</details>'),
+    ).toBe('- Add `src/a.ts`.')
+  })
+
+  it('should leave out an attribution line that ends the description', () => {
+    expect(
+      composedKeyChanges(
+        '- Add `src/a.ts`.',
+        '',
+        '🤖 Generated with [Claude Code](https://claude.com/claude-code)',
+        '',
+      ),
+    ).toBe('- Add `src/a.ts`.')
+  })
+
+  it('should keep a bullet that names the attribution line', () => {
+    const bullet = '- Drop the `🤖 Generated with` line.'
+
+    expect(composedKeyChanges(bullet)).toBe(bullet)
+  })
+
   it('should refuse missing-key-changes when the fold holds nothing', () => {
     const body = `${SUMMARY_BLOCK}\n\n## Key changes\n\n<details>\n<summary>Files</summary>\n\n</details>\n`
 

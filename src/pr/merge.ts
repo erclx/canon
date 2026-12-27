@@ -147,9 +147,12 @@ export type Composed =
       readonly reason: 'missing-summary' | 'missing-key-changes'
     }
 
-/** A line holding nothing but the tags that fold a list on the page. */
+/** A line holding nothing but the tags that fold a list on the page, one or several. */
 const FOLD_LINE =
-  /^\s*(?:<details(?: open)?>|<\/details>|<summary>.*<\/summary>)\s*$/
+  /^\s*(?:(?:<details(?:\s[^>]*)?>|<\/details>|<summary(?:\s[^>]*)?>.*?<\/summary>)\s*)+$/
+
+/** The lines a tool signs the description with, which land in whichever section ends it. */
+const ATTRIBUTION_TAIL = /(?:^|\n)(?:🤖[^\n]*\s*)+$/u
 
 /**
  * Key changes as plain text for the commit, since a log renders neither a fold
@@ -188,7 +191,9 @@ function keptSection(
             .split('\n')
             .filter((line) => !line.includes(UI_PASS_MARKER))
             .join('\n'),
-        ).trim()
+        )
+          .replace(ATTRIBUTION_TAIL, '')
+          .trim()
   return text === undefined || text === ''
     ? undefined
     : `## ${title}\n\n${text}`
