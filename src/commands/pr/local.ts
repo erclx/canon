@@ -15,7 +15,6 @@ import { type RestReview } from '@/pr/rest'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
   loadPreviewConfig,
-  MAIN_TARGET,
   type PreviewConfig,
   type PreviewConfigRead,
   readWorktreeOffset,
@@ -125,7 +124,8 @@ export function registerLocal(pr: Command): void {
         'or the one --target names, with `main` naming the flat table. A',
         "target's own `port` and `health` are used in place of the flat port and",
         'the [health] table, and its scan reads only listeners running under its',
-        '`root`. --target main scans only listeners outside every target. The',
+        '`root`. The main app scans only listeners outside every target, except',
+        'on a branch that changed nothing, whose scan reads them all. The',
         'record adds `target`, null when no declared preview covers the change,',
         'and `targets`, every app the branch changes, so ask again with --target',
         'for each of the others. --remove reads no target.',
@@ -366,9 +366,9 @@ async function resolveSearch(
     scope:
       app !== undefined
         ? { within: app.root }
-        : named === MAIN_TARGET
-          ? { outside: targetRoots(read) }
-          : {},
+        : chosen === undefined || chosen.isStandIn
+          ? {}
+          : { outside: targetRoots(read) },
     fields: choice.kind === 'unread' ? {} : { ...choice.fields },
   }
 }

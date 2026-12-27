@@ -357,6 +357,42 @@ describe('canon pr local', () => {
       })
     })
 
+    it('should find the site from the whole scan on a branch that changed nothing', async () => {
+      const port = await serveSite()
+      mkdirSync(join(repoRoot, 'canon', 'config'), { recursive: true })
+      writeFileSync(
+        join(repoRoot, 'canon/config/app.toml'),
+        '[preview]\nwrites = ["board"]\n[preview.targets.web]\nroot = "web"\n',
+      )
+      const git = (...args: string[]) =>
+        execa(
+          'git',
+          ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', repoRoot].concat(
+            args,
+          ),
+        )
+      await git('add', '.')
+      await git('commit', '-q', '-m', 'config')
+      await git('branch', '-f', 'main')
+
+      const outcome = await runLocal([])
+
+      expect(outcome.record).toMatchObject({ reason: 'ok', port })
+    })
+
+    it("should never report the site's server as the main app's when the branch changes both", async () => {
+      const port = await serveSite()
+      writeApp(port)
+      writeFileSync(join(repoRoot, 'app.ts'), '')
+
+      const outcome = await runLocal([])
+
+      expect(outcome.record).toMatchObject({
+        reason: 'no-server',
+        target: 'main',
+      })
+    })
+
     it('should pick the main app first when the branch changes both', async () => {
       const port = await serveSite()
       writeApp(port)

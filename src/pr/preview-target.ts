@@ -56,6 +56,8 @@ export type PreviewChoice =
       readonly config: PreviewConfig
       /** The target `config` came from, absent when the flat table was chosen. */
       readonly app?: PreviewTarget
+      /** Whether the flat table stands in for a branch that changed nothing, so nothing says which app is meant. */
+      readonly isStandIn: boolean
       readonly fields: TargetFields
       /** Changed paths no declared preview shows, empty wherever a flat table takes them. */
       readonly uncovered: readonly string[]
@@ -103,12 +105,19 @@ export async function choosePreview(
     return {
       kind: 'chosen',
       ...found,
+      isStandIn: false,
       fields: targets.length === 0 ? {} : { target: named, targets: [named] },
       uncovered: [],
     }
   }
   if (main !== undefined && targets.length === 0) {
-    return { kind: 'chosen', config: main, fields: {}, uncovered: [] }
+    return {
+      kind: 'chosen',
+      config: main,
+      isStandIn: false,
+      fields: {},
+      uncovered: [],
+    }
   }
 
   const changed = await readChanged()
@@ -121,6 +130,7 @@ export async function choosePreview(
     : {
         kind: 'chosen',
         ...found,
+        isStandIn: changed.length === 0,
         fields: { target: first, targets: names },
         uncovered: main === undefined ? uncovered : [],
       }
