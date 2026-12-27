@@ -11,7 +11,7 @@ Run this on an empty board, one with no `priority.md` rows, task files, plans, o
 
 1. Read the kickoff note at `.canon/tmp/kickoff/next-session.md` when `target-scaffold` left one.
    - Without a note, ask the operator where the plan behind the project lives, and file nothing before the answer.
-2. Ask the four preferences below in one structured question, and record the answers before any launch.
+2. Ask the four preferences below in one structured question, and take the answers before any launch.
 3. File the first rows through `orchestrator-filing.md`, only on the operator's word.
 4. Run groundwork on every row whose current state is unknown, before planning it.
 5. Build design and the backend foundation in parallel, once their plans land.
