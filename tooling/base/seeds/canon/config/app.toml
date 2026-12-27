@@ -16,6 +16,10 @@
 # The path or address that opens the app's start state.
 # access = "/"
 
+# Only for an app no browser can open: the reason. It turns the UI review
+# and the reel off for the whole repository.
+# no-address = "A VS Code extension"
+
 # Scenario files a drive runs first.
 # scripts = ["canon/drive/basics.md"]
 

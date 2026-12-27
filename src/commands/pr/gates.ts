@@ -177,6 +177,7 @@ export interface EvidenceCheckRecord {
   readonly owed?: unknown
   readonly checklist?: unknown
   readonly drivable?: unknown
+  readonly undrivable?: unknown
   readonly uncaptured?: unknown
   readonly reels?: unknown
   readonly reelSkip?: unknown
@@ -210,7 +211,11 @@ export function toEvidenceGate(
     ...(typeof record.reelSkip === 'string' && { reelSkip: record.reelSkip }),
     ...(reelSkips.size > 0 && { reelSkips }),
     ...(typeof record.checklist === 'string' && {
-      owedWidths: owedReelWidths(readChecklistBoxes(record.checklist), classes),
+      owedWidths: owedReelWidths(
+        readChecklistBoxes(record.checklist),
+        classes,
+        typeof record.undrivable === 'string' ? record.undrivable : undefined,
+      ),
     }),
     ...(defaultWidth !== DEFAULT_REEL_WIDTH && { defaultWidth }),
   }

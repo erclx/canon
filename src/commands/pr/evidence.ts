@@ -17,6 +17,7 @@ import {
   type EvidenceReading,
   groupEvidence,
   hasMarkedEvidenceComment,
+  noAddressOf,
   isEvidencePath,
   PNG_HEADER_BYTES,
   readChecklistBoxes,
@@ -322,12 +323,19 @@ export function registerEvidence(pr: Command): void {
         '  drivable   how many boxes a driver can run, every box but one whose',
         '             trailing markers hold (taste), in any order. Zero binds no',
         '             UI review, so `canon pr lift` and `review-state` leave the',
-        '             UI family unbound',
+        '             UI family unbound. It is also zero when `undrivable` is set',
         'These come from the comment already posted, never from the flags this',
         'call passed. A checklist the caller posted raw after a refused render',
         'carries no marker, so the record reports none of these for it. An',
         'unread thread refuses as gh-failed on both reasons rather than',
         'reporting the fields absent.',
+        '',
+        'The ok, no-evidence, and --check records carry `undrivable`, the reason',
+        '`no-address` gives under [drive] in canon/config/app.toml at the pull',
+        'request head, present only when the project declares it. No browser can',
+        'open that app, so no box is drivable and no reel is owed. An empty',
+        'reason or a config that does not parse is warned about and declares',
+        'nothing, so the boxes stay drivable.',
         '',
         'The ok, no-evidence, and --check records carry `uncaptured`, the',
         'painted paths the pull request changed while no evidence image did, in',
@@ -521,12 +529,21 @@ async function readImage(
 interface JudgedTables {
   readonly painted: AppTableRead
   readonly deviceClasses: AppTableRead
+  readonly drive: AppTableRead
 }
 
 function judgedTables(files: ConfigFiles): JudgedTables {
   return {
     painted: readAppTableFrom(files, 'painted'),
     deviceClasses: readAppTableFrom(files, 'device-classes'),
+    // `no-address` never lived in the old drive file, so asking for it would spend a call on nothing.
+    drive: readAppTableFrom(
+      {
+        ...files,
+        read: (rel) => (rel === APP_CONFIG_REL ? files.read(rel) : undefined),
+      },
+      'drive',
+    ),
   }
 }
 
@@ -936,7 +953,7 @@ async function runEvidence(
   }
   if (headTables.kind === 'failed') {
     logWarn(
-      `${headTables.message}, so the painted globs and device classes come from this checkout and may be stale.`,
+      `${headTables.message}, so the painted globs, device classes, and no-address key come from this checkout and may be stale.`,
     )
   }
   const tables =
@@ -954,6 +971,12 @@ async function runEvidence(
     tables.deviceClasses,
     [...pullFiles.present.keys()].filter((path) => isPainted(path, painted)),
   )
+  const noAddress = noAddressOf(tables.drive)
+  if (!noAddress.ok) {
+    logWarn(`${noAddress.message} Every box still counts as drivable.`)
+  }
+  const undrivable = noAddress.ok ? noAddress.reason : undefined
+  const undrivableField = undrivable !== undefined && { undrivable }
   const uncaptured = readUncaptured(
     [...pullFiles.present.keys()],
     painted,
@@ -992,7 +1015,8 @@ async function runEvidence(
       reel: carriedReels[0],
       reels: carriedReels,
     }),
-    ...(carriedChecklist !== undefined && checklistFields(carriedChecklist)),
+    ...(carriedChecklist !== undefined &&
+      checklistFields(carriedChecklist, undrivable)),
   }
 
   // An unserved change makes a carried hosted link show none of it.
@@ -1073,6 +1097,7 @@ async function runEvidence(
           owed,
           deviceClasses,
           ...uncapturedField,
+          ...undrivableField,
           ...(reelSkip !== undefined && { reelSkip }),
           ...(reelSkips.length > 0 && { reelSkips }),
           ...(commentId !== undefined && { commentId }),
@@ -1119,6 +1144,7 @@ async function runEvidence(
           ...(identity.number !== undefined && { number: identity.number }),
           reason: 'no-evidence',
           ...uncapturedField,
+          ...undrivableField,
           ...carried,
         })}\n`,
       )
@@ -1316,6 +1342,7 @@ async function runEvidence(
         ...(sized.unread.length > 0 && { widthUnread: sized.unread }),
         ...(uiPass !== undefined && { uiPass }),
         ...uncapturedField,
+        ...undrivableField,
         ...(commentId !== undefined && { commentId }),
         ...carried,
       })}\n`,
@@ -1349,11 +1376,14 @@ function readPassedReelSkips(values: readonly string[]): {
 }
 
 /** The record fields a checklist carries, with `drivable` counting the boxes a driver can run. */
-function checklistFields(checklist: string): {
+function checklistFields(
+  checklist: string,
+  undrivable: string | undefined,
+): {
   checklist: string
   boxes: ChecklistBox[]
   drivable: number
 } {
   const boxes = readChecklistBoxes(checklist)
-  return { checklist, boxes, drivable: countDrivable(boxes) }
+  return { checklist, boxes, drivable: countDrivable(boxes, undrivable) }
 }

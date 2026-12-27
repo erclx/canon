@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readAppTableFrom } from '@/config/app'
 import {
   carryTicks,
   countDrivable,
@@ -15,6 +16,7 @@ import {
   hasMarkedEvidenceComment,
   type OwedInput,
   nextEvidenceReels,
+  noAddressOf,
   owedReelWidths,
   readChecklistBoxes,
   readOwed,
@@ -858,6 +860,57 @@ describe('checklist boxes', () => {
       undefined,
       undefined,
     ])
+  })
+})
+
+describe('noAddressOf', () => {
+  const read = (text: string) =>
+    noAddressOf(readAppTableFrom({ read: () => text }, 'drive'))
+
+  it('should read the reason a project declares', () => {
+    expect(read('[drive]\nno-address = "A VS Code extension"\n')).toEqual({
+      ok: true,
+      reason: 'A VS Code extension',
+    })
+  })
+
+  it('should read a [drive] table without the key as declaring nothing', () => {
+    expect(read('[drive]\nlaunch = "bun run dev"\n')).toEqual({ ok: true })
+  })
+
+  it('should read a missing table as declaring nothing', () => {
+    expect(noAddressOf({ kind: 'absent' })).toEqual({ ok: true })
+  })
+
+  it.each([
+    ['an empty reason', '[drive]\nno-address = ""\n'],
+    ['a blank reason', '[drive]\nno-address = "  "\n'],
+    ['a reason that is not a string', '[drive]\nno-address = true\n'],
+  ])('should refuse %s, naming the key', (_name, text) => {
+    expect(read(text)).toEqual({
+      ok: false,
+      message: expect.stringContaining('drive.no-address'),
+    })
+  })
+
+  it('should refuse a config that does not parse', () => {
+    expect(read('[drive\n')).toMatchObject({ ok: false })
+  })
+})
+
+describe('a project declaring no address', () => {
+  const boxes = readChecklistBoxes(
+    '- [ ] Open the panel → the list shows\n- [ ] /, 390: tap → opens',
+  )
+
+  it('should count no drivable box', () => {
+    expect(countDrivable(boxes, 'A VS Code extension')).toBe(0)
+  })
+
+  it('should owe no reel width', () => {
+    expect(
+      owedReelWidths(boxes, ['phone', 'desktop'], 'A VS Code extension'),
+    ).toEqual([])
   })
 })
 

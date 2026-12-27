@@ -1,3 +1,4 @@
+import type { AppTableRead } from '@/config/app'
 import {
   DEVICE_CLASSES,
   type DeviceClass,
@@ -1179,6 +1180,39 @@ function readBoxWidth(text: string): { width?: number } {
   return width === undefined ? {} : { width: Number(width) }
 }
 
+export type NoAddressRead =
+  | {
+      readonly ok: true
+      /** Why no browser can open the app, absent when the project declares nothing. */
+      readonly reason?: string
+    }
+  | { readonly ok: false; readonly message: string }
+
+/**
+ * The reason `no-address` gives in a `[drive]` table already read. A value the
+ * reader cannot trust is refused rather than read as declared, since the key
+ * turns a review off.
+ */
+export function noAddressOf(read: AppTableRead): NoAddressRead {
+  if (read.kind === 'absent') return { ok: true }
+  if (read.kind === 'unparsable') {
+    return { ok: false, message: `${read.source} ${read.detail}.` }
+  }
+  const { value } = read
+  if (typeof value !== 'object' || value === null) {
+    return { ok: false, message: `${read.source}: drive needs a table.` }
+  }
+  if (!('no-address' in value)) return { ok: true }
+  const reason = value['no-address']
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    return {
+      ok: false,
+      message: `${read.source}: ${read.spell('no-address')} needs a string saying why the app has no address.`,
+    }
+  }
+  return { ok: true, reason: reason.trim() }
+}
+
 /** The viewport width a reel at each device class films at, as `reel-widths.md` passes `--viewport`. */
 const CLASS_REEL_WIDTHS: Readonly<Record<DeviceClass, number>> = {
   phone: 390,
@@ -1196,12 +1230,15 @@ export function defaultReelWidth(
 
 /**
  * The widths a reel is owed at, one per width a drivable box names and the default for a box naming none or a
- * malformed one, narrowest first. A width outside the device classes the project supports is owed nothing.
+ * malformed one, narrowest first. A width outside the device classes the project supports is owed nothing, and
+ * neither is any width under `undrivable`, the reason a project gives for having no address.
  */
 export function owedReelWidths(
   boxes: readonly ChecklistBox[],
   classes: readonly DeviceClass[] = DEVICE_CLASSES,
+  undrivable?: string,
 ): number[] {
+  if (undrivable !== undefined) return []
   const widths = new Set(
     boxes
       .filter((box) => !box.isTaste)
@@ -1217,8 +1254,15 @@ function hasTasteMarker(text: string): boolean {
   return markers.includes(TASTE_MARKER)
 }
 
-/** The boxes a driver can run, being every box but a taste one. */
-export function countDrivable(boxes: readonly ChecklistBox[]): number {
+/**
+ * The boxes a driver can run, being every box but a taste one, and none under
+ * `undrivable`, the reason a project gives for having no address.
+ */
+export function countDrivable(
+  boxes: readonly ChecklistBox[],
+  undrivable?: string,
+): number {
+  if (undrivable !== undefined) return 0
   return boxes.filter((box) => !box.isTaste).length
 }
 

@@ -102,6 +102,17 @@ describe('toEvidenceGate', () => {
     expect(gate).toMatchObject({ owedWidths: [], defaultWidth: 390 })
   })
 
+  it('should bind no review and owe no width for a record declaring no address', () => {
+    const gate = toEvidenceGate({
+      reason: 'settled',
+      checklist: CHECKLIST,
+      drivable: 0,
+      undrivable: 'A VS Code extension',
+    })
+
+    expect(gate).toMatchObject({ hasDrivableBox: false, owedWidths: [] })
+  })
+
   it('should owe no width when the record carries no checklist', () => {
     const gate = toEvidenceGate({ reason: 'owed', owed: ['evidence'] })
 

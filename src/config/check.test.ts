@@ -35,7 +35,7 @@ describe('checkConfigFolder', () => {
   it('should pass every file holding known keys of the right type', () => {
     write(
       'app.toml',
-      '[drive]\nlaunch = "bun run preview"\n[preview]\nport = 4173\n',
+      '[drive]\nlaunch = "bun run preview"\nno-address = "A VS Code extension"\n[preview]\nport = 4173\n',
     )
     write('context.toml', 'roots = ["src"]\ngate-length = true\n')
     write('markdown.toml', '[markdown]\ngated = ["docs/"]\n')

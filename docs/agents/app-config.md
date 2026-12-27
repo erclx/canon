@@ -25,6 +25,12 @@ Read by `app-drive`, `ui-film`, `review-ui`, and `canon intake drive-check`, to 
 | `board-folder`  | string      | `Drives`      | The board's home folder the project files under               |
 | `services`      | tables      | none          | Each extra process the full app needs, named by its own table |
 
+`no-address` is a string on the flat table alone, giving the reason no browser can open the app, such as `"A VS Code extension"`. `canon pr evidence` reads it at the pull request head, and a person checks the boxes instead.
+
+- It turns the UI review and the reel off for the whole repository, so leave it out when any app in it has an address
+- A changed painted path still owes a capture or a waiver
+- An empty reason or a config that does not parse is warned about, and the review stays on
+
 A `[drive.services.<name>]` table names a process the app needs beside its `launch`, such as an assistant or voice server. Its `launch` starts that process, and its `goals` lists the `## Goals` bullets it serves, so a drive the brief bars from starting it records those goals as not driven before it builds.
 
 A second app in the same repository takes a `[drive.targets.<name>]` table holding the keys above and `root`, the folder its `launch` runs from. A key it leaves out falls back to the flat key, except `board-project`, which defaults to `<name>-<nn>`, and `services`, which a target names for itself or goes without.
