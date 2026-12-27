@@ -1,3 +1,5 @@
+import type { TextStyle } from '@/inventory/style-notes'
+
 /**
  * How many elements a row names before it stops naming them. A row exists to
  * say how many answers a site gives, and the elements under it are there to
@@ -25,6 +27,7 @@ export interface Reading {
   readonly location: string
   readonly selector: string
   readonly treatment: string
+  readonly style?: TextStyle
 }
 
 /** One answer the site gives, and what carries it. */

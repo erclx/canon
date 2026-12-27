@@ -262,4 +262,21 @@ describe.skipIf(!hasBrowser)('walk over served frames', () => {
       computed: ['rgba(0, 0, 0, 0.1) 0px 1px 2px 0px'],
     })
   }, 120_000)
+
+  it('should list how each role draws its text', async () => {
+    const result = await readServed('text-style', 'landing/hero/text.html')
+
+    expect(treatments(result)).toEqual([
+      'button 16px 600',
+      'code 13px 400',
+      'field 17px 400',
+      'footer link 12px 400',
+      'h1 48px 600',
+      'h2 30px 700',
+      'header link 14px 400',
+      'link 16px 400',
+      'link 16px 400 underline',
+      'text 16px 400',
+    ])
+  }, 120_000)
 })

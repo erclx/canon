@@ -12,6 +12,7 @@ import { resolveFrames } from '@/inventory/frames'
 import {
   abbreviate,
   groupByTreatment,
+  type Reading,
   type TreatmentGroup,
 } from '@/inventory/group'
 import {
@@ -20,12 +21,17 @@ import {
   recordProperties,
   type Scale,
   stylesheetScale,
-  VALUE_SUBJECTS,
   type ValueSubject,
 } from '@/inventory/scale'
-import { findSubject, type Subject, SUBJECTS } from '@/inventory/subjects'
+import { type StyleNote, styleNotes } from '@/inventory/style-notes'
+import {
+  findSubject,
+  FRAME_SUBJECTS,
+  type Subject,
+  SUBJECTS,
+} from '@/inventory/subjects'
 import type { PropertyGaps } from '@/inventory/properties'
-import type { WalkRefusal } from '@/inventory/walk'
+import type { TargetReading, WalkRefusal } from '@/inventory/walk'
 import {
   intro,
   logError,
@@ -109,7 +115,7 @@ export function register(program: Command): void {
         'rather than from the toolkit.',
         '',
         'With --frames it reads each frame in both themes instead, needing no',
-        `${CONFIG_REL}, for the five value subjects alone. Name a frame by the`,
+        `${CONFIG_REL}, for every subject but focus. Name a frame by the`,
         'address its board serves, <url>/frames/<project>/<page>/<frame>.html,',
         'since a file opens without the sheets the board gives it. A frame whose',
         'name ends in -<px> is read at that width, and any other at 1280. Each',
@@ -122,6 +128,11 @@ export function register(program: Command): void {
         'total is unreliable, since the browser filled the value in. The record',
         'lists those names in undefined, and in unreadable each stylesheet of',
         'another origin, whose rules the page cannot read.',
+        '',
+        'text-style compares with no record. It closes on notes, being two sizes',
+        'within 1px, a fractional size, one heading level drawn two ways at one',
+        'width, and more than two link styles outside the header and footer. The',
+        'record lists them in notes, and none sets the exit.',
         '',
         'It reports a listing and never a verdict. The value is seeing how many',
         'different answers one site gives, and a gate collapses that to one bit.',
@@ -269,6 +280,11 @@ async function runInventory(
   }
 
   printTreatments(groups, result.readings.length)
+  const notes =
+    subjectName === 'text-style'
+      ? notesOf(result.readings, result.targets)
+      : undefined
+  if (notes) printNotes(notes)
   outro()
 
   emit(emitJson, {
@@ -286,6 +302,7 @@ async function runInventory(
       routes: locations,
       samples,
     })),
+    ...(notes ? { notes } : {}),
     durationMs: result.durationMs,
   })
   return 0
@@ -303,12 +320,12 @@ async function runFrames(
   emitJson: boolean,
 ): Promise<number> {
   const name = subject.name
-  if (!isValueSubject(name)) {
+  if (!FRAME_SUBJECTS.includes(name)) {
     return refuse(
       emitJson,
       root,
       'frames-need-value-subject',
-      `${subject.name} reads the elements a project's ${CONFIG_REL} names, so it cannot run over frames. Run a value subject: ${VALUE_SUBJECTS.join(', ')}.`,
+      `${subject.name} reads the elements a project's ${CONFIG_REL} names, so it cannot run over frames. Run one of these: ${FRAME_SUBJECTS.join(', ')}.`,
     )
   }
 
@@ -349,7 +366,7 @@ async function runFrames(
     subject,
     query: '',
     frames: true,
-    named: recordProperties(document, name),
+    named: isValueSubject(name) ? recordProperties(document, name) : [],
   })
 
   if (result.status === 'failed') {
@@ -393,13 +410,18 @@ async function runFrames(
   }
 
   printTreatments(groups, result.readings.length)
-  const scale = compareScale(
-    relative(root, document),
-    name,
-    groups,
-    recordScale(document, name, result.computed),
-  )
-  logInfo(scale.line)
+  const scale = isValueSubject(name)
+    ? compareScale(
+        relative(root, document),
+        name,
+        groups,
+        recordScale(document, name, result.computed),
+      )
+    : undefined
+  if (scale) logInfo(scale.line)
+  const notes =
+    name === 'text-style' ? notesOf(result.readings, result.targets) : undefined
+  if (notes) printNotes(notes)
   warnOfGaps(result)
   outro()
 
@@ -418,7 +440,8 @@ async function runFrames(
       frames: locations,
       samples,
     })),
-    scale: scale.record,
+    ...(scale ? { scale: scale.record } : {}),
+    ...(notes ? { notes } : {}),
     undefined: result.undefined,
     unreadable: result.unreadable,
     durationMs: result.durationMs,
@@ -439,6 +462,40 @@ function printTreatments(
     logInfo(
       `      ${abbreviate(group.samples, group.count)} on ${abbreviate(group.locations, group.locations.length)}`,
     )
+  }
+}
+
+function notesOf(
+  readings: readonly Reading[],
+  targets: readonly TargetReading[],
+): StyleNote[] {
+  const widths = new Map(
+    targets.map(({ location, width }) => [location, width]),
+  )
+  return styleNotes(
+    readings.flatMap(({ location, selector, style }) => {
+      const width = widths.get(location)
+      return style && width ? [{ location, width, selector, ...style }] : []
+    }),
+  )
+}
+
+const NOTE_TEXT: Record<StyleNote['kind'], string> = {
+  'near-sizes': 'two sizes within 1px',
+  'fractional-size': 'a fractional size',
+  'heading-mismatch': 'one heading level drawn more than one way',
+  'link-styles': 'more than two link styles outside the header and footer',
+}
+
+function printNotes(notes: readonly StyleNote[]): void {
+  logStep('Notes')
+  if (notes.length === 0) logInfo('no near match')
+  for (const note of notes) {
+    const role = note.role ? `${note.role}, ` : ''
+    logInfo(
+      `${NOTE_TEXT[note.kind]} at ${note.width}px: ${role}${note.values.join(', ')}`,
+    )
+    logInfo(`    ${note.samples.join(', ')}`)
   }
 }
 
