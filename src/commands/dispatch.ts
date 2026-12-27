@@ -147,7 +147,11 @@ async function runAdd(task: string, opts: AddOptions): Promise<number> {
 
 async function runRemove(task: string, opts: RemoveOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
-  const outcome = await removePrompts(root, task, opts.role, opts.plan)
+  const outcome = await removePrompts(root, {
+    task,
+    role: opts.role,
+    plan: opts.plan,
+  })
 
   return report(
     'canon dispatch prompts rm',

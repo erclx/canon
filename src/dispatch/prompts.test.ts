@@ -557,7 +557,7 @@ describe('claimed branches', () => {
 
 describe('removePrompts', () => {
   it('should answer ok with nothing removed for a row not queued', async () => {
-    const outcome = await removePrompts(ROOT, 'v1.1')
+    const outcome = await removePrompts(ROOT, { task: 'v1.1' })
 
     expect(outcome).toMatchObject({ ok: true, removed: [] })
   })
@@ -566,7 +566,10 @@ describe('removePrompts', () => {
     await add(buildInput())
     await add(buildInput({ role: 'reviewer', pr: '7' }))
 
-    const outcome = await removePrompts(ROOT, 'v1.1-alpha', 'worker')
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.1-alpha',
+      role: 'worker',
+    })
 
     expect(outcome).toMatchObject({
       ok: true,
@@ -583,7 +586,7 @@ describe('removePrompts', () => {
       buildInput({ task: 'v1.2', mergeOrder: 'v1.1 first, then v1.2.' }),
     )
 
-    const outcome = await removePrompts(ROOT, 'v1.2')
+    const outcome = await removePrompts(ROOT, { task: 'v1.2' })
 
     expect(outcome).toMatchObject({ mergeOrder: null, mergeOrderDropped: true })
   })
@@ -591,7 +594,7 @@ describe('removePrompts', () => {
   it('should leave an emptied queue reading no prompts waiting with no lead line', async () => {
     await add(buildInput())
 
-    await removePrompts(ROOT, 'v1.1')
+    await removePrompts(ROOT, { task: 'v1.1' })
 
     expect(await readQueueFile()).toBe(
       '# Dispatch prompts\n\nNo prompts waiting.\n',
@@ -701,7 +704,11 @@ describe('a task split into several plans', () => {
     await add(splitInput({ plan: ALPHA }))
     await add(splitInput({ plan: GAMMA }))
 
-    const outcome = await removePrompts(ROOT, 'v1.6', 'worker', 'alpha')
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.6',
+      role: 'worker',
+      plan: 'alpha',
+    })
 
     expect(outcome).toMatchObject({
       ok: true,
@@ -716,13 +723,17 @@ describe('a task split into several plans', () => {
     await add(splitInput({ plan: ALPHA }))
     await add(splitInput({ plan: GAMMA }))
 
-    await removePrompts(ROOT, 'v1.6', 'worker')
+    await removePrompts(ROOT, { task: 'v1.6', role: 'worker' })
 
     expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
   })
 
   it('should refuse to remove a planner row by plan', async () => {
-    const outcome = await removePrompts(ROOT, 'v1.6', 'planner', ALPHA)
+    const outcome = await removePrompts(ROOT, {
+      task: 'v1.6',
+      role: 'planner',
+      plan: ALPHA,
+    })
 
     expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
   })

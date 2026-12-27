@@ -140,6 +140,14 @@ export interface AddInput {
   readonly mergeOrder?: string
 }
 
+export interface RemoveInput {
+  readonly task: string
+  /** Narrows the removal to one role, every role of the task otherwise. */
+  readonly role?: string
+  /** Narrows it to the worker row on one linked plan. */
+  readonly plan?: string
+}
+
 const HEADING = '# Dispatch prompts'
 const EMPTY_LINE = 'No prompts waiting.'
 const MERGE_PREFIX = 'Merge order: '
@@ -788,10 +796,9 @@ async function pruneClaimed(
  */
 export async function removePrompts(
   root: string,
-  task: string,
-  role?: string,
-  plan?: string,
+  input: RemoveInput,
 ): Promise<RemoveOutcome> {
+  const { task, role, plan } = input
   if (role !== undefined && !isRole(role)) {
     return refuse(
       'bad-input',
