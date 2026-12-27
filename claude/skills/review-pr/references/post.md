@@ -38,7 +38,7 @@ A finding bound to a line links to it, so a reader skips the hunt:
 - A span anchors as `#L12-L14`, with no spaces and no en dash, and a single line as `#L12`
 - Take the line number from the file read at `<headRefOid>`, `git show <headRefOid>:<path>`, never from another checkout
 - The URL carries the full 40-character `<headRefOid>`, never `<short-sha>`, `HEAD`, or the branch name, so the link survives a push
-- A later pass restating an open finding links it again at its own `<headRefOid>` rather than copying the old bullet
+- A later pass restates a finding only when it has no thread, linked again at its own `<headRefOid>`
 
 ### Findings with no link
 
@@ -56,12 +56,15 @@ The comment is a rendered-for-human GitHub surface, so load the `write-human` sk
 ```markdown
 ## Review
 
+> [!WARNING]
+> **3 findings to fix**
+
 X critical, Y should-fix, Z minor. Reviewed against project docs and the board.
 
 **`path/to/file.ext`**
 
 - **should-fix** ([line 12](<repo-url>/blob/<headRefOid>/path/to/file.ext#L12)): what breaks, in one sentence.
-  - one fact of evidence, with its link
+  - the fact that proves it, with its link
   - Fix: the change
 - **minor** ([lines 30-34](<repo-url>/blob/<headRefOid>/path/to/file.ext#L30-L34)): what breaks, in one sentence.
   - Fix: the change
@@ -75,8 +78,6 @@ X critical, Y should-fix, Z minor. Reviewed against project docs and the board.
 
 </details>
 
-🤖 Reviewed by Claude Code
-
 <!-- review-pr: commit=<headRefOid> read-at=<read-at> -->
 ```
 
@@ -85,6 +86,9 @@ A later pass carrying findings keeps that shape and changes only the summary lin
 ```markdown
 ## Review
 
+> [!CAUTION]
+> **1 critical finding to fix**
+
 Re-reviewed `<short-sha>`, N commits since the prior pass. X critical, Y should-fix, Z minor.
 
 **`path/to/file.ext`**
@@ -92,19 +96,16 @@ Re-reviewed `<short-sha>`, N commits since the prior pass. X critical, Y should-
 - **should-fix** ([line 12](<repo-url>/blob/<headRefOid>/path/to/file.ext#L12)): what breaks, in one sentence.
   - Fix: the change
 
-🤖 Reviewed by Claude Code
-
 <!-- review-pr: commit=<headRefOid> read-at=<read-at> -->
 ```
 
 ### The finding shape
 
-A reader decides from the first line of a finding whether to open the rest, so the subject carries the failure alone.
+Read `${CLAUDE_SKILL_DIR}/references/threads.md` before writing a finding, since the post opens each one on a line in the diff as a thread there.
 
 - The subject is one sentence under 200 characters, naming what breaks rather than how the pass found it
-- Each nested bullet carries one fact of evidence with its link, and the last one opens on `Fix:`
+- At most one nested bullet carries the fact that proves it, with its link, and the last one opens on `Fix:`
 - A nested bullet stays under 200 characters too, since `canon labels scan` measures it as a bullet of its own
-- A finding with nothing to add past its subject takes the `Fix:` bullet alone
 
 A Testing question or a `## For the reviewer` bullet Step 3 read takes its own block after the file blocks, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`. A request or a focus case that fails leaves `<details>` and becomes a finding.
 
@@ -117,7 +118,7 @@ Run `canon labels scan --title "<title>" --body "<body>" --head <headRefName>` a
 - Name the token quoted from the title or body for a phase label, a board identifier, or a session link
 - Name the broken rule, being `structure`, a casing issue, or `length`, for a title-format hit
 - A heading in `sections.outside` or `sections.missing`, an entry in `density`, or a character in `bannedCharacters`, is a hit of the same weight, naming the heading, the line and kind, or the character
-- This reads the pull request under review, distinct from the comment this pass posts, which `canon pr post` scans later in this step
+- This reads the pull request under review, not the comment this pass posts
 
 ### Why the threshold ignores the grade
 
@@ -141,10 +142,9 @@ A minor the dispatched worker declines needs a surface that survives the merge, 
 Name the scope in every summary line after the first pass, since a reader cannot otherwise tell a narrow read from a full one. When the fallback in Step 2 fired, replace the commit count with `Re-reviewed the full change, the prior pass's commit is no longer on the branch`.
 
 - Do not append the PR number to either heading, which GitHub already renders above the comment
-- State each finding in the shape above, never as a paragraph of reasoning
 - Omit files with no findings and do not lecture on process. The integration, contract, and consumer lenses stay as findings, not asides.
 - Leave `What is right` out unless the author asked a direct question it answers, then cap it at three bullets
-- Close with `🤖 Reviewed by Claude Code` on its own line, so the review reads as an independent machine pass, not a human sign-off
+- Open on the two-line callout `${CLAUDE_SKILL_DIR}/references/body-variants.md` picks, with one bold sentence
 
 ## The marker, the scan, and the post
 
@@ -156,7 +156,7 @@ End every body with this line, carrying `<headRefOid>` and `<read-at>` from Step
 <!-- review-pr: commit=<headRefOid> read-at=<read-at> -->
 ```
 
-Every body this step writes carries it, being the full body under either heading, both ✅ close-out lines, a withdrawal body, and the rewrite in `close-out.md`. A body missing it reads as a pre-marker pass, so the next reader falls back to the stamps and the pass loses its coverage.
+Every body this step writes carries it, being the full body under either heading, both close-out bodies, a withdrawal body, and the rewrite in `close-out.md`. A body missing it reads as a pre-marker pass, so the next reader falls back to the stamps and the pass loses its coverage.
 
 - Last is load-bearing, since `canon pr review-state` reads the last non-empty line and searches nowhere else
 - That position also lets a finding quote the format safely, even in a fence, since a quotation is never the line the reader takes
@@ -195,7 +195,7 @@ Do not run the command below when `<prior-heading>` from Step 2 reads `## Review
 canon pr post <number> --body-file <body-file> --review --commit <headRefOid> --json
 ```
 
-- `posted` carries the `url`. `--commit` pins the review to the read head, so on `pin-refused`, unless `detail` names another cause, say a rewrite dropped it above the footer and rerun unpinned.
+- `--commit` pins the review to the read head, so on `pin-refused`, unless `detail` names another cause, say above the marker that a rewrite dropped it and rerun unpinned
 - `post-failed` with `mayHaveLanded` may be on the thread, so read that before a second run
 - On `unknown command 'post'`, run `canon labels scan --body-file` and send the file with `gh api` to `pulls/<number>/reviews`, as `event=COMMENT` with `commit_id`
 - A pass carrying nothing, a withdrawal, or only answered requests takes a close-out body, and only minors keep the full shape, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`
