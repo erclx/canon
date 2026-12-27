@@ -173,7 +173,7 @@ Grade the row from the code the planning pass read. A mechanical change grades l
 
 The risk says how much care a reviewer brings, and becomes the pull request's `risk:` label in a project that turns it on. It is separate from the weight, since a one-line change to a delete can be light and high.
 
-Match the change against the kinds each line names first, taking the highest level matched. Read the consequence after them only when no kind fits.
+A mistake that can lose data or leak a secret is high whatever the kind of change. Otherwise match the kinds each line names, taking the highest level matched, and read the consequence only when no kind fits.
 
 - **High:** a database migration, security, auth, infrastructure, or a payment flow, or a mistake that can lose data or leak a secret
 - **Medium:** new logic, a new endpoint, or a UI flow, or a mistake that changes behavior people rely on

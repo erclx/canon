@@ -85,7 +85,7 @@ One of `risk: low`, `risk: medium`, and `risk: high`, saying how much care a rev
 | ------ | ----------- | ------- | -------------------------------------------------- |
 | `high` | string list | none    | Path prefixes that make any change under them high |
 
-The kinds of change each line names decide first, the highest one winning, and the consequence settles a change none of them names:
+A mistake that can lose data or leak a secret is high whatever the kind of change. Otherwise the kinds each line names decide, the highest one winning, and the consequence settles a change none of them names:
 
 - **Low:** text, dependencies, config, or a small bug fix, or a mistake that is easy to see and to undo
 - **Medium:** new logic, a new endpoint, or a UI flow, or a mistake that changes behavior people rely on
