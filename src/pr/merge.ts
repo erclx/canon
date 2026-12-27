@@ -155,10 +155,14 @@ const FOLD_LINE =
 const ATTRIBUTION_TAIL = /(?:^|\n)(?:🤖[^\n]*\s*)+$/u
 
 /**
- * Key changes as plain text for the commit, since a log renders neither a fold
- * nor a diff link. A fenced example keeps every line, tags included.
+ * A section without the tags that fold it, since a log renders none. A fenced
+ * example keeps every line, tags included, and `rewrite` reaches only the lines
+ * outside one.
  */
-function plainKeyChanges(text: string): string {
+function withoutFolds(
+  text: string,
+  rewrite: (line: string) => string = (line) => line,
+): string {
   const kept: string[] = []
   let isAfterBlank = false
   for (const line of bodyLines(text)) {
@@ -170,7 +174,7 @@ function plainKeyChanges(text: string): string {
     if (FOLD_LINE.test(line.text)) continue
     const isBlank = line.text.trim() === ''
     if (isBlank && isAfterBlank) continue
-    kept.push(unlinkPaths(line.text))
+    kept.push(rewrite(line.text))
     isAfterBlank = isBlank
   }
   return kept.join('\n')
@@ -200,19 +204,22 @@ function keptSection(
 }
 
 /**
- * The squash description: Summary, Key changes without its fold or diff links, and
- * any Technical context, in that order whatever order the page takes. Every other
- * section and the UI pass line describe the review, so none reaches the trunk.
+ * The squash description: Summary, Key changes without its diff links, and any
+ * Technical context, the last two without their folds, in that order whatever
+ * order the page takes. Every other section and the UI pass line describe the
+ * review, so none reaches the trunk.
  */
 export function composeDescription(body: string): Composed {
   const summary = keptSection(body, 'Summary')
   if (summary === undefined)
     return { kind: 'refused', reason: 'missing-summary' }
-  const keyChanges = keptSection(body, KEY_CHANGES, plainKeyChanges)
+  const keyChanges = keptSection(body, KEY_CHANGES, (text) =>
+    withoutFolds(text, unlinkPaths),
+  )
   if (keyChanges === undefined) {
     return { kind: 'refused', reason: 'missing-key-changes' }
   }
-  const context = keptSection(body, 'Technical context')
+  const context = keptSection(body, 'Technical context', withoutFolds)
   return {
     kind: 'composed',
     description: [summary, keyChanges, context]
