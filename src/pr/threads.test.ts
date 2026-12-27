@@ -182,6 +182,17 @@ describe('threads', () => {
       expect(result.kept).toEqual([{ severity: 'should-fix', file: 'PR body' }])
     })
 
+    it('should keep the callout above the counts', () => {
+      const lead =
+        '## Review\n\n> [!WARNING]\n> **1 finding owed**\n\n0 critical, 0 should-fix, 1 minor.\n\n'
+
+      const { body } = split(
+        `${lead}**\`src/a.ts\`**\n\n- **minor** (${address('src/a.ts', 'L12')}): no.\n\n${MARKER}\n`,
+      )
+
+      expect(body).toBe(`${lead}${MARKER}\n`)
+    })
+
     it('should keep the heading of a file with a finding left under it', () => {
       const left = `- **minor** (${address('src/a.ts', 'L20')}): stays.`
       const body = review(

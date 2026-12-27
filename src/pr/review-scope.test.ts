@@ -5,6 +5,7 @@ import {
   type ReviewRow,
   resolveReviewScope,
   resolveUiScope,
+  standingPasses,
 } from '@/pr/review-scope'
 
 const READ = 'a0cf1a39aa1d0d510e16360e98a18129a8fddc78'
@@ -193,6 +194,26 @@ describe('resolveReviewScope', () => {
 
     expect(scope.heading).toBe('## Review closed')
   })
+
+  it.each([
+    ['## Review', 'open', '> [!CAUTION]\n> **1 critical finding**'],
+    ['## Review', 'open', '> [!WARNING]\n> **2 findings owed**'],
+    ['## Review closed', 'closed', '> [!TIP]\n> **All 3 findings fixed**'],
+  ])(
+    'should read %s as %s under a callout with a line to spare',
+    (heading, state, callout) => {
+      const commit = 'c'.repeat(40)
+      const body = `${heading}\n\n\n${callout}\n\n\n0 critical, 2 should-fix, 0 minor.\n\n<!-- review-pr: commit=${commit} read-at=2026-12-27T10:00:00Z -->\n`
+
+      expect(resolveReviewScope({ reviews: [{ body }] })).toMatchObject({
+        heading,
+        state,
+        commit,
+        source: 'marker',
+      })
+      expect(standingPasses([{ body }])).toEqual([{ body }])
+    },
+  )
 
   it('should ignore a marker quoted inside a finding', () => {
     const quoted = `## Review
