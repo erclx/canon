@@ -73,6 +73,24 @@ Say in the question when a round is about a size far from the operator's window,
 
 Draw a tablet frame only when the project supports tablet. Draw it in the desktop form first. Fall back to the phone form at that width only when the desktop form scrolls sideways there, and say which form the frame took.
 
+## Wide screens
+
+A picture that runs edge to edge can look right at 1280 and fall apart on a large monitor, where it is cropped or stretched most. Measure a frame holding one at 1920, 2560, and 3440 before the round goes out, and skip this for a frame with no full-width picture.
+
+Open the frame at its board address as the hold below states, then resize and take a picture at each width:
+
+```bash
+canon browser -s=<run> resize 3440 1440
+canon browser -s=<run> screenshot
+```
+
+- Look at both edges, for a gap beside the picture, a hard cut, or a blurred stretch
+- Look at the text over the picture, which must stay off the subject, such as a face or a product, as the crop moves
+- Measure the contrast of that text against the part of the picture behind it at each width, at 4.5:1, or 3:1 for large text
+- Fix the arm and measure again before handing over, and name a fault in arm `0` beside the link instead
+
+Draw no frame at these widths, since the measure answers the question and three more frames per arm would not.
+
 ## Holding a pick that scrolls sideways
 
 No pick folds into the surface until every one of its frames renders with no sideways scroll, per [WCAG 2.2 Reflow](https://www.w3.org/TR/WCAG22/#reflow). Measure each of the picked arm's frames at the width it was drawn at, and the phone frame again at 320 where one was drawn.

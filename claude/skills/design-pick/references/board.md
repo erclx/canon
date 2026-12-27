@@ -33,6 +33,22 @@ frameboard serve --root <board> --no-open --tokens <stylesheet> --json
 - `reused: true` means a server was already up, so this run did not start it and its close leaves it running
 - Report a refusal's `error.code` and stop, since no file stands in for a board
 
+## The edit link
+
+The address `serve` and `show` return opens a tab that can only look, and a selection needs one that can edit. Get that link when the first handover goes out:
+
+```bash
+frameboard open --root <board> --no-open --ttl 60 --json
+```
+
+- Give `writeUrl` beside the page address, saying it works once and the time `expiresAt` names, in the operator's own time zone
+- Say what each is for, since the page address goes to the frames and keeps working after the edit link is spent
+- Get a new one when the operator asks, or when a selection reads `tabs: 0`, and leave it out of every other handover
+- Run it against the server already up, another session's included, and restart nothing
+- Keep the link in chat alone, never in a file, a pull request, or a message to another session, since whoever holds it can write to the board
+
+On a refusal, hand over the page address, name the refusal's `error.code`, and take the answer in chat.
+
 ## Home folders
 
 The board's home lists every project, and a home folder gathers the projects of one kind of run so the operator finds a past drive without scrolling past every round. Each kind of run takes one folder, never one per project.
@@ -79,7 +95,7 @@ A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the 
 | Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                 |
 | A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick        |
 | A frame named `states-<k>-<px>` or `siblings-<n>`                | No answer, since a strip the whole round shares is no arm |
-| `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand the address over and ask again  |
+| `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand both links over and ask again   |
 
 Every round of a question shares its page, so tell the rows apart by the arm.
 
