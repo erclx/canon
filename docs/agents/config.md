@@ -5,7 +5,7 @@ description: Every file a project writes under canon/config/, the keys of each b
 
 # Config
 
-A project configures canon through files under `canon/config/`. `canon init` seeds a commented starter for `app.toml` and `context.toml` beside the label map, and an unedited starter reads exactly as no file does. Uncomment a table header and the keys under it to turn a setting on.
+A project configures canon through files under `canon/config/`. On a fresh project `canon init` seeds a commented starter for `app.toml` and `context.toml` beside the label map, and an unedited starter reads exactly as no file does. Uncomment a table header and the keys under it to turn a setting on.
 
 | File             | Holds                                                   | Seeded              |
 | ---------------- | ------------------------------------------------------- | ------------------- |
