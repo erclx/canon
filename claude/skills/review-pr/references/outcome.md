@@ -37,8 +37,7 @@ Read the table against the claim in the Summary instead.
 ## What takes no finding
 
 - A body carrying no Outcome, since the section is optional
-- The reel block between the `pr-reel` markers, alone or above a text shape, since `canon pr body --reel` writes it and refuses a hand edit
+- The reel block between the `pr-reel` markers, alone or above a text shape, since `canon pr body --reel` writes it. A line pointing at the evidence comment takes none either.
 - A changed shape the body leaves without one, since whether to write it is the author's judgment
-- A mixed change showing its text shape, with or without a line pointing at the evidence comment
 - A fenced line past the width limit, since `canon labels scan` fails it before review
 - A `fence-language`, `fence-prompt`, or `fence-output`, which the same scan fails before review

@@ -61,7 +61,11 @@ Not run: <command>, declined by the operator.
 </details>
 ```
 
-Five bullets or fewer take no fold and no labels. The reel block is left out, since `canon pr body --reel` writes it first under Outcome once the pull request exists.
+Three notes on what the template leaves open.
+
+- Five bullets or fewer take no fold and no labels, since a fold around them hides more than it saves
+- Put each `<details>` and `<summary>` tag on a line of its own, since `canon pr merge` drops only such a line from the commit, and keep the blank lines around the list so GitHub renders it
+- Leave the reel block out, since `canon pr body --reel` writes it first under Outcome once the pull request exists
 
 ## Correct
 

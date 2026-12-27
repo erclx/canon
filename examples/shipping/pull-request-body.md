@@ -4,19 +4,15 @@ Push a surge advisory to every follower of a saved station so a closed app still
 
 Closes #198
 
-## Key changes
+## Outcome
 
-**Send path**
+<!-- pr-reel:start -->
 
-- Add `lifted` to the advisory record in `src/alerts/feed.ts`, so a lift arrives as a field.
-- Add `src/alerts/queue.ts`, which queues one push per follower with a time to live at the advisory's effective time.
-- Cover the lifted and expired cases in `src/alerts/queue.test.ts`.
+<img src="https://github.com/example-org/tidewell/blob/canon/frames/pr-212/reel-390.webp?raw=true" width="390" alt="reel at 390, filmed at 9d47e2a">
 
-**Device side**
+[Screenshots and checks](https://github.com/example-org/tidewell/pull/212#issuecomment-3401827755)
 
-- Add `public/sw.js` to show a surge notification and open the station on a tap.
-- Ask for notification permission on the first save in `src/stations/save-button.tsx`, saving the station whatever the answer.
-- Cover the declined and repeated prompts in `src/stations/save-button.test.tsx`.
+<!-- pr-reel:end -->
 
 ## Technical context
 
@@ -33,3 +29,22 @@ Closes #198
 
 - Confirm the save button keeps its shape and position on the station page in both themes, against the evidence comment.
 - Confirm a tap on a notification for an unsaved station opens the station page.
+
+## Key changes
+
+<details>
+<summary>Files by area, 2 groups</summary>
+
+**Send path**
+
+- Add `lifted` to the advisory record in `src/alerts/feed.ts`, so a lift arrives as a field.
+- Add `src/alerts/queue.ts`, which queues one push per follower with a time to live at the advisory's effective time.
+- Cover the lifted and expired cases in `src/alerts/queue.test.ts`.
+
+**Device side**
+
+- Add `public/sw.js` to show a surge notification and open the station on a tap.
+- Ask for notification permission on the first save in `src/stations/save-button.tsx`, saving the station whatever the answer.
+- Cover the declined and repeated prompts in `src/stations/save-button.test.tsx`.
+
+</details>

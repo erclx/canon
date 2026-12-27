@@ -1,6 +1,6 @@
 ---
 title: Rendered-surface evidence
-description: How pr-evidence finds the UI checklist and the local server, films a reel of the checklist's interactions, posts the evidence comparison or the checklist alone as the fallback for a git refusal, and adds the preview address, for a change that touches a rendered surface
+description: How pr-evidence finds the UI checklist and the local server, films a reel of the checklist's interactions, posts the preview links and the evidence comparison or the checklist alone as the fallback for a git refusal, plays the reel in the description, and adds the hosted address
 ---
 
 # Rendered-surface evidence
@@ -13,6 +13,7 @@ The procedure of `pr-evidence`, run in order against one pull request number. It
 - [Find the local server](#find-the-local-server)
 - [Film the reel](#film-the-reel)
 - [Post the evidence comparison](#post-the-evidence-comparison)
+- [Play the reel in the description](#play-the-reel-in-the-description)
 - [Post the UI checklist alone](#post-the-ui-checklist-alone)
 - [Post the preview address](#post-the-preview-address)
 
@@ -27,7 +28,7 @@ The procedure of `pr-evidence`, run in order against one pull request number. It
 
 ## Find the local server
 
-A reviewer on the operator's machine can open the branch's running dev server, which screenshots and a checklist cannot stand in for. Ask the verb before the evidence step, so the first evidence comment already carries the link:
+A reviewer on the operator's machine can open the branch's running dev server, which screenshots and a checklist cannot stand in for. Ask the verb before the evidence step, so the first run already posts the link:
 
 ```bash
 canon pr local --json
@@ -45,9 +46,10 @@ The verb reports the lowest port serving an HTML page whose process runs inside 
 
 Pass `--local` to the evidence step only on an `ok`. The binary answering `ok` is the one carrying the flag, so a binary lacking the verb never meets a flag it would reject.
 
-- With a checklist, a diff carrying no evidence image still renders `ok`, and the link rides on the address line under `## Evidence`, above the checklist
+- The link goes in the Preview comment, a table of the hosted and local addresses, and never in the evidence comment
+- With a checklist, a diff carrying no evidence image still renders `ok`, so the link posts beside it
 - A link with neither an evidence image nor a checklist still reports `no-evidence`, so a branch changing no rendered surface gets no comment holding a link alone
-- A seeded workflow drops the whole address line once the pull request closes, hosted and local together, so neither link outlives its branch
+- A seeded workflow deletes the Preview comment once the pull request closes, so neither link outlives its branch
 
 ## Film the reel
 
@@ -67,7 +69,7 @@ Read `${CLAUDE_SKILL_DIR}/references/reel.md` and run it with the number, the lo
 
 It reads the filming rules in `ui-film`. Report it rather than proceeding silently when the `ui-film` skill does not resolve, and post the evidence without a reel.
 
-- Hold each width's `link` for the evidence step, which embeds each under the addresses at its own width
+- Hold each width's `link` for the evidence step, which links each under its own width
 - Pass a film the pull request commits as its change, such as a dark and light pair, as `--reel` with its raw URL at the head, one flag per file and all of them on every render
 - Hold a skip's reason and message for the closing report and for the evidence step's `--reel-skip`, which a silent skip never passes
 - A skip never stops the chain, and a reel already on the comment carries forward under the older head it names
@@ -98,13 +100,14 @@ One call answers both questions because a checklist decides `no-evidence`. A dif
 Read `reason` on the record rather than the exit code.
 
 - `no-evidence`: nothing changed under an `evidence/` segment and no checklist was passed. Say nothing about the evidence and move on.
-- `ok`: write `body` to `.canon/tmp/pr/evidence/body-<number>.md` at the main worktree root, then post or update the comment:
+- `ok`: settle the Preview comment first, per `## The Preview comment` in `preview.md` beside this file, so the links sit above the pictures
+- On that same `ok`, write `body` to `.canon/tmp/pr/evidence/body-<number>.md` at the main worktree root, and post or update the evidence comment:
 
 ```bash
 gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@<main-root>/.canon/tmp/pr/evidence/body-<number>.md --silent
 ```
 
-Both posts in this file use the REST issue-comments endpoint rather than the `gh pr` subcommands, which run on GraphQL.
+Every post in this file uses the REST issue-comments endpoint rather than the `gh pr` subcommands, which run on GraphQL.
 
 When the record carries a `commentId`, edit that comment in place instead of posting a second. The body reads from the tmp file with `@`, which needs `-F`, since `-f` posts the path itself as the body:
 
@@ -115,6 +118,8 @@ gh api -X PATCH repos/{owner}/{repo}/issues/comments/<commentId> -F body=@<main-
 Delete the handoff file and the tmp body once that call reports success, per the cleanup below, since the checklist now lives on the pull request.
 
 A refresh too large for one comment renders a summary in place of the per-image blocks, being a count of each kind of image, a sample, and a link to the full diff. It keeps the marker, the reels, and the checklist whole, so it settles the evidence gate the same as the full form.
+
+- Edit a body reading `No picture, reel, or check on this head.` onto a `commentId`, and never post it as a new comment, since it has nothing to compare
 
 ### Painted paths with no capture
 
@@ -130,6 +135,19 @@ An `ok` or `no-evidence` record can carry `uncaptured`, the painted paths this p
 Any other `reason` is a mirrored git refusal, being `gh-missing`, `gh-failed`, `no-base`, `unreadable-changes`, or `would-empty`. Report it and move on without stopping the chain, since a branch that rarely carries evidence images should not fail on a transient read.
 
 Fall through to the checklist step, which posts the checklist alone rather than losing it.
+
+## Play the reel in the description
+
+Run this once the evidence comment is posted, since the verb reads the reel off it. It writes one block under `## Outcome` and touches nothing else, so a newer reel replaces the older one on the page.
+
+```bash
+canon pr body <number> --reel --json
+```
+
+- `patched` or `unchanged`: the newest reel plays under the summary
+- `no-reel`: the comment names none, so there is no block to place. Say nothing and move on.
+- Any refusal: report its `message` and move on. The reel stays one click away in the evidence comment, and a later run places it.
+- On a binary reporting `unknown option '--reel'`, report the older `canon` and move on
 
 ## Post the UI checklist alone
 
@@ -162,4 +180,4 @@ rmdir <main-root>/.canon/tmp/handoff/ui-checklist 2>/dev/null || true
 
 Run this step when the evidence step returned `ok`, the fallback posted a checklist, or `canon pr evidence <number> --check --json` lists `preview` in `owed`. Otherwise skip it silently.
 
-Read `${CLAUDE_SKILL_DIR}/references/preview.md` and run it with the number. It dispatches the Pages deploy, reads the record, and re-renders the evidence body with the hosted address.
+Read `${CLAUDE_SKILL_DIR}/references/preview.md` and run it with the number. It dispatches the Pages deploy, reads the record, and puts the hosted address in the Preview comment.

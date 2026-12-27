@@ -52,7 +52,7 @@ A body describes the new behavior and nothing the diff or the commits already sa
 
 ## Sections
 
-A body runs Summary, Outcome, Technical context, Testing, For the reviewer, then Key changes, so a reader meets the reason and the result ahead of the file list. `canon pr merge` puts the commit in its own order whatever order the body takes.
+A body runs Summary, Outcome, Technical context, Testing, For the reviewer, then Key changes. `canon pr merge` keeps its own order in the commit.
 
 - `## Summary`: one paragraph following `<Action Verb> <Direct Object> to <Result>`, then the closing lines
   - Add a second sentence naming what was broken, or what triggered the change, when the result alone does not show it, since the summary becomes the squash commit a later reader searches for the reason
@@ -61,10 +61,7 @@ A body runs Summary, Outcome, Technical context, Testing, For the reviewer, then
 
 ### Key changes groups
 
-Past 5 bullets, group Key changes under bold labels, 5 bullets a group at most, and fold the groups together in one `<details>` block. Five bullets or fewer stay open and ungrouped, since a fold around them hides more than it saves.
-
-- Write the summary line as `Files by area, <N> groups`, with a blank line after it and one before the closing tag, so GitHub renders the list
-- Put each tag on a line of its own, since `canon pr merge` drops only such a line from the commit
+Past 5 bullets, group Key changes under bold labels, 5 bullets a group at most, and fold the groups in one `<details>` block, as `pr-examples.md` lays out. Five bullets or fewer stay open.
 
 - A label sits on its own line, names the area a reviewer opens together, and ends with no period
 - Write a label in plain words, since a code span inside bold renders unbolded
@@ -110,8 +107,8 @@ A command, its output, and the result it writes are different kinds, and GitHub 
 
 The squash commit carries Summary, Key changes, and Technical context alone, so Outcome stays on the pull request.
 
-- Keep a UI change's result in the evidence comment `pr-evidence` posts, never in the body, bar the reel. A mixed change shows its text shape here, below the reel.
-- Leave the reel to `canon pr body <number> --reel`, which writes the block between the `pr-reel` markers and makes the section when it is absent. Never write or edit that block, and never add an Outcome to hold it.
+- Keep a UI change's result in the evidence comment, never in the body, bar the reel. A mixed change shows its text shape below it.
+- Leave the reel to `canon pr body <number> --reel`, which owns the block between the `pr-reel` markers and makes the section when it is absent.
 
 ### Testing section
 
@@ -165,13 +162,7 @@ Leave a box unchecked only when a human is required, and name which human and wh
 - A human is required by a capability the agent lacks, never the cost of the run. Authorizing a spend is the operator's and performing the run is not.
 - An arm the repository ships a harness for gets driven once the operator has cleared the spend, and the box records what it returned
 - A tool refusal that actually fired is a capability gap, and the line names the refusal rather than the cost. A refusal predicted and never met is not one.
-
-### Declined runs
-
-An open box always means a check still owed. A paid run the operator declined is owed to nobody, so it takes a plain line under the boxes instead: `Not run: <command>, declined by the operator.`
-
-- Keep the box for a run nobody put to the operator, since that one is still owed
-- Never write the line for a run that failed or was skipped by the session's own choice
+- A paid run the operator declined takes a plain line under the boxes, `Not run: <command>, declined by the operator.` An open box always means a check still owed.
 
 ### Live sessions and reviewer requests
 
