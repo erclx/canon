@@ -4,13 +4,16 @@ import {
   buildIssueArgs,
   buildIssueListArgs,
   buildIssueReadArgs,
+  buildLabelListArgs,
   commentFailureMessage,
   failureDetail,
   issueFailureMessage,
   issueListFailureMessage,
   issueReadFailureMessage,
+  keepExistingLabels,
   parseIssueList,
   parseIssueRead,
+  parseLabelList,
 } from '@/feedback/github-format'
 
 describe('buildIssueArgs', () => {
@@ -190,6 +193,51 @@ describe('parseIssueList', () => {
     const stdout = JSON.stringify([{ title: 'x', url: 'y' }])
 
     expect(parseIssueList(stdout)).toMatchObject({ ok: false })
+  })
+})
+
+describe('buildLabelListArgs', () => {
+  it('should list label names in the toolkit repository past the default page', () => {
+    const args = buildLabelListArgs()
+    const limit = Number(args[args.indexOf('--limit') + 1])
+
+    expect(args.slice(0, 2)).toEqual(['label', 'list'])
+    expect(limit).toBeGreaterThan(30)
+    expect(args.slice(-2)).toEqual(['--repo', 'erclx/canon'])
+  })
+})
+
+describe('parseLabelList', () => {
+  it('should read each label name', () => {
+    const stdout = JSON.stringify([{ name: 'feedback' }, { name: 'cli' }])
+
+    expect(parseLabelList(stdout)).toEqual({
+      ok: true,
+      labels: ['feedback', 'cli'],
+    })
+  })
+
+  it.each([
+    ['output that is not JSON', 'not json'],
+    ['a record that is not an array', '{"name":"cli"}'],
+    ['an entry carrying no name', '[{"color":"d29922"}]'],
+  ])('should fail on %s', (_case, stdout) => {
+    expect(parseLabelList(stdout)).toMatchObject({
+      ok: false,
+      reason: 'command-failed',
+    })
+  })
+})
+
+describe('keepExistingLabels', () => {
+  it('should drop a label the repository lacks and keep the order', () => {
+    expect(
+      keepExistingLabels(['skills', 'cli', 'tooling'], ['tooling', 'skills']),
+    ).toEqual(['skills', 'tooling'])
+  })
+
+  it('should match a name whatever its case, as GitHub does', () => {
+    expect(keepExistingLabels(['cli'], ['CLI'])).toEqual(['cli'])
   })
 })
 

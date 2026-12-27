@@ -6,14 +6,17 @@ import {
   buildIssueArgs,
   buildIssueListArgs,
   buildIssueReadArgs,
+  buildLabelListArgs,
   failureDetail,
   parseIssueList,
   parseIssueRead,
+  parseLabelList,
   type CreateIssueOptions,
   type CreateIssueResult,
   type IssueFailure,
   type IssueList,
   type IssueRead,
+  type LabelList,
 } from '@/feedback/github-format'
 
 const GH_TIMEOUT_MS = 30_000
@@ -70,6 +73,12 @@ export async function listFeedbackIssues(): Promise<IssueList | IssueFailure> {
   const result = await runGh(buildIssueListArgs())
   if (!result.ok) return result
   return parseIssueList(result.stdout)
+}
+
+export async function listRepoLabels(): Promise<LabelList | IssueFailure> {
+  const result = await runGh(buildLabelListArgs())
+  if (!result.ok) return result
+  return parseLabelList(result.stdout)
 }
 
 export function postIssueComment(

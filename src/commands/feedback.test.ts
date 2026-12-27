@@ -1,6 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { execa } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   FOLLOW_UP_FIELDS,
@@ -359,4 +368,93 @@ describe('feedbackRoute', () => {
 
     expect(feedbackRoute(project)).toBe('issues')
   })
+})
+
+describe('filing a report', () => {
+  const RUN_TIMEOUT_MS = 30_000
+  const twoTopics = report({ Surface: 'plugin skill and CLI, canon feedback' })
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'feedback-file-'))
+    const gh = join(root, 'gh')
+    copyFileSync(join(import.meta.dirname, 'fixtures', 'gh-feedback.sh'), gh)
+    chmodSync(gh, 0o755)
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  async function file(
+    body: string,
+    fake: { labels?: string[]; listFail?: boolean },
+  ): Promise<{ stdout: string; exitCode?: number; labels: string[] }> {
+    const log = join(root, 'labels.log')
+    const result = await execa(
+      process.execPath,
+      [join(PROJECT_ROOT, 'src', 'cli.ts'), 'feedback'],
+      {
+        cwd: root,
+        input: body,
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+        env: {
+          PATH: `${root}:${process.env.PATH ?? ''}`,
+          FAKE_LOG: log,
+          FAKE_LABELS: JSON.stringify(
+            (fake.labels ?? []).map((name) => ({ name })),
+          ),
+          FAKE_LIST_FAIL: fake.listFail ? '1' : '',
+        },
+      },
+    )
+    const labels = readFileSync(log, 'utf8').split('\n').filter(Boolean)
+    return { stdout: result.stdout, exitCode: result.exitCode, labels }
+  }
+
+  it(
+    'should file with every topic label the repository holds',
+    async () => {
+      const filed = await file(twoTopics, {
+        labels: ['feedback', 'skills', 'cli'],
+      })
+
+      expect(filed.labels).toEqual(['feedback', 'skills', 'cli'])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should drop only the topic label the repository lacks',
+    async () => {
+      const filed = await file(twoTopics, { labels: ['feedback', 'cli'] })
+
+      expect(filed.labels).toEqual(['feedback', 'cli'])
+      expect(filed.exitCode).toBe(0)
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should send the feedback label even when the list does not carry it',
+    async () => {
+      const filed = await file(twoTopics, { labels: ['cli'] })
+
+      expect(filed.labels).toEqual(['feedback', 'cli'])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should still file, with feedback alone, when the label list cannot be read',
+    async () => {
+      const filed = await file(twoTopics, { listFail: true })
+
+      expect(filed.labels).toEqual(['feedback'])
+      expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
+      expect(filed.exitCode).toBe(0)
+    },
+    RUN_TIMEOUT_MS,
+  )
 })
