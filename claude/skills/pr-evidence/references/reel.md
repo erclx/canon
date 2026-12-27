@@ -1,6 +1,6 @@
 ---
 title: Reel
-description: The reel pr-evidence films for an evidence comment with no operator present, covering the beat choice from the checklist, the length cap, the still check that stands in for approval, the reel flag, and the push to the frames branch
+description: The reel pr-evidence films for an evidence comment with no operator present, covering the beat choice from the checklist, the length stop, the still check that stands in for approval, the reel flag, and the push to the frames branch
 ---
 
 # Reel
@@ -101,7 +101,11 @@ Two keys on a beat set how the take frames it.
 
 The negative test is a judgment over the box's text. A misread box costs a weaker reel and never a wrong pass, since the still check below guards the footage and the UI reviewer drives every box regardless.
 
-Keep the whole reel at or under 15 seconds, which the take below enforces. Each beat opens and closes on a 0.6 s hold, so give each action's `wait` only what its result needs to settle.
+### Set the waits
+
+Give each action's `wait` the time its result needs to settle and then be read, at least one second where the box names a state. A hover or a key press with nothing to read needs almost none, since each beat opens and closes on a 0.6 s hold.
+
+The take below stops a reel at 30 seconds, which catches a runaway and is never a length to fill. Shorten no `wait` to fit under it, since a result that flashes past fails the UI review, and drop the last beat instead.
 
 ## Film and check the reel
 

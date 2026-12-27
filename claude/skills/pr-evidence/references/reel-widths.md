@@ -19,7 +19,7 @@ A box films at the width its `<route>, <width>:` opening names, even one outside
 
 Run `### Order the beats` in `reel.md` over each width's boxes on their own. Each reel takes up to three beats, so a width never drops out because another width spent the cap.
 
-- Keep each reel at or under 15 seconds, since the take enforces the cap per reel
+- Read the 30 second stop as per reel, since the take enforces it on each one alone
 - Write each width's plan, takes, stills, and reel under `.canon/tmp/pr/reel/<number>/<width>/`, so a refilm of one width leaves the others alone
 - Check every reel's stills and timing before pushing any of them
 
