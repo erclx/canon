@@ -13,13 +13,15 @@ import {
   type MergeRefusal,
   type MergeRequest,
 } from '@/pr/merge'
+import type { RestCommit } from '@/pr/rest'
 import { settleTask, type TaskSettlement } from '@/tasks/settle'
-import { intro, logInfo, logStep, outro } from '@/cli/ui'
+import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
   GH_TIMEOUT_MS,
   PULL_REFUSALS,
   ReadOptions,
   gitRunner,
+  listPages,
   noteRateLimit,
   rateLimitMessage,
   refuseWith,
@@ -63,8 +65,16 @@ export function registerMerge(pr: Command): void {
         'The title is the pull request title plus ` (#<number>)`. The',
         "description is the body's `## Summary`, `## Key changes`, and",
         '`## Technical context`, in that order under their headings, with the',
-        'UI pass line dropped. Technical context is optional. Testing, the',
-        'reviewer requests, and every other section stay out of the trunk.',
+        'UI pass line dropped, whatever order the page takes. Technical context',
+        'is optional. Testing, the reviewer requests, and every other section',
+        'stay out of the trunk. Outside a fence, Key changes loses the',
+        '`<details>` and `<summary>` lines that fold it, and each path linked to',
+        'its diff goes back to a code span.',
+        '',
+        'The description ends on each `Co-Authored-By:` line the last paragraph',
+        "of the branch's commits carries, once per address. Canon writes no",
+        'credit of its own, and commits that could not be read warn on stderr',
+        'and merge with none.',
         '',
         'A results row of the `## Outcome` table reading `pending` in its Result',
         'column refuses `measurement-pending` with the rows as `pending`, read',
@@ -324,6 +334,25 @@ async function putSquashMerge(
 const UNREAD_MERGE =
   'GitHub answered the merge with a body that names no merged commit'
 
+/** The branch's commit messages, warning when unread, since the squash then credits nobody. */
+async function readCommitMessages(
+  root: string,
+  number: string,
+): Promise<string[] | undefined> {
+  const read = await listPages<RestCommit>(
+    root,
+    `repos/{owner}/{repo}/pulls/${number}/commits`,
+    ['commit'],
+  )
+  if (read.kind === 'refused') {
+    logWarn(
+      "GitHub could not list the branch's commits, so the squash message credits no co-author",
+    )
+    return undefined
+  }
+  return read.rows.flatMap((row) => row.commit?.message ?? [])
+}
+
 function mergeApi(root: string, number: string): MergeApi {
   return {
     readPull: async () => {
@@ -365,6 +394,7 @@ function mergeApi(root: string, number: string): MergeApi {
             head,
             `origin/${base}`,
           ),
+    readCommitMessages: () => readCommitMessages(root, number),
     putMerge: (request) => putSquashMerge(root, number, request),
     pullMain: () => fastForwardMain(root),
     // The board lives at the main root, which --root names a linked worktree of.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { diffAnchor, findMislinked, linkKeyChanges } from '@/pr/links'
+import {
+  diffAnchor,
+  findMislinked,
+  linkKeyChanges,
+  unlinkPaths,
+} from '@/pr/links'
 
 const FILES = 'https://github.com/acme/widgets/pull/7/files'
 
@@ -152,5 +157,15 @@ describe('findMislinked', () => {
       `- Edit [\`new.ts\`](${FILES}#${diffAnchor('src/new.ts')}) and [\`verify()\`](${FILES}#${diffAnchor('src/new.ts')}).`,
     )
     expect(findMislinked(input, ['src/new.ts'])).toEqual([])
+  })
+})
+
+describe('unlinkPaths', () => {
+  it('should undo every link linkKeyChanges writes', () => {
+    const input = body('- Move `src/a.ts` into `src/b.ts:12`.')
+    const linked = linkKeyChanges(input, ['src/a.ts', 'src/b.ts'], FILES)
+
+    expect(linked).not.toBe(input)
+    expect(unlinkPaths(linked)).toBe(input)
   })
 })

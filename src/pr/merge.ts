@@ -4,8 +4,10 @@ import {
   type PendingMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
+import { bodyLines } from '@/markdown/scan'
 import { advisoryOf, type BaseReading, type ChecksGate } from '@/pr/lift'
-import { readSection } from '@/pr/paths'
+import { unlinkPaths } from '@/pr/links'
+import { KEY_CHANGES, readSection } from '@/pr/paths'
 import { UI_PASS_MARKER } from '@/pr/tick'
 import type { TaskSettlement } from '@/tasks/settle'
 
@@ -91,6 +93,8 @@ export interface MergeApi {
   readChecks(head: string): Promise<ChecksGate | undefined>
   /** The lift's own standing read, so the two verbs never disagree about one head. */
   readStanding(head: string, base: string): Promise<BaseReading>
+  /** The branch's commit messages, undefined when unread, which costs the credit and never the merge. */
+  readCommitMessages(): Promise<readonly string[] | undefined>
   putMerge(request: MergeRequest): Promise<MergeOutcome>
   /** Runs only after a merge landed, so its outcome never decides the merge's. */
   pullMain(): Promise<MainPull>
@@ -143,13 +147,48 @@ export type Composed =
       readonly reason: 'missing-summary' | 'missing-key-changes'
     }
 
+/** A line holding nothing but the tags that fold a list on the page. */
+const FOLD_LINE =
+  /^\s*(?:<details(?: open)?>|<\/details>|<summary>.*<\/summary>)\s*$/
+
+/**
+ * Key changes as plain text for the commit, since a log renders neither a fold
+ * nor a diff link. A fenced example keeps every line, tags included.
+ */
+function plainKeyChanges(text: string): string {
+  const kept: string[] = []
+  let isAfterBlank = false
+  for (const line of bodyLines(text)) {
+    if (line.fenced) {
+      kept.push(line.text)
+      isAfterBlank = false
+      continue
+    }
+    if (FOLD_LINE.test(line.text)) continue
+    const isBlank = line.text.trim() === ''
+    if (isBlank && isAfterBlank) continue
+    kept.push(unlinkPaths(line.text))
+    isAfterBlank = isBlank
+  }
+  return kept.join('\n')
+}
+
 /** A section's text with the UI pass line dropped, or undefined when nothing is left. */
-function keptSection(body: string, title: string): string | undefined {
-  const text = readSection(body, title)
-    ?.split('\n')
-    .filter((line) => !line.includes(UI_PASS_MARKER))
-    .join('\n')
-    .trim()
+function keptSection(
+  body: string,
+  title: string,
+  rewrite: (text: string) => string = (text) => text,
+): string | undefined {
+  const section = readSection(body, title)
+  const text =
+    section === undefined
+      ? undefined
+      : rewrite(
+          section
+            .split('\n')
+            .filter((line) => !line.includes(UI_PASS_MARKER))
+            .join('\n'),
+        ).trim()
   return text === undefined || text === ''
     ? undefined
     : `## ${title}\n\n${text}`
@@ -157,14 +196,15 @@ function keptSection(body: string, title: string): string | undefined {
 
 /**
  * The squash description: Summary, Key changes, and Technical context, in that
- * order. Testing, the reviewer requests, and the UI pass line describe the
- * review, so none reaches the trunk. An empty Technical context leaves no heading.
+ * order whatever order the page takes. Testing, the reviewer requests, and the UI
+ * pass line describe the review, so none reaches the trunk, and Key changes loses
+ * its fold and its diff links. An empty Technical context leaves no heading.
  */
 export function composeDescription(body: string): Composed {
   const summary = keptSection(body, 'Summary')
   if (summary === undefined)
     return { kind: 'refused', reason: 'missing-summary' }
-  const keyChanges = keptSection(body, 'Key changes')
+  const keyChanges = keptSection(body, KEY_CHANGES, plainKeyChanges)
   if (keyChanges === undefined) {
     return { kind: 'refused', reason: 'missing-key-changes' }
   }
@@ -175,6 +215,33 @@ export function composeDescription(body: string): Composed {
       .filter((block) => block !== undefined)
       .join('\n\n'),
   }
+}
+
+const CO_AUTHOR = /^co-authored-by:\s*(.*?)\s*<([^<>\s]+)>\s*$/i
+
+/**
+ * Each co-author the commits credit, once per address and in commit order. Only
+ * a message's last paragraph is read, where git reads a trailer, so a line quoted
+ * in prose credits nobody.
+ */
+export function coAuthorLines(messages: readonly string[]): string[] {
+  const byAddress = new Map<string, string>()
+  for (const message of messages) {
+    const paragraphs = message
+      .replaceAll('\r\n', '\n')
+      .trim()
+      .split(/\n\s*\n/)
+    for (const line of paragraphs.at(-1)?.split('\n') ?? []) {
+      const [, name, address] = CO_AUTHOR.exec(line) ?? []
+      if (address === undefined || byAddress.has(address.toLowerCase()))
+        continue
+      byAddress.set(
+        address.toLowerCase(),
+        `Co-Authored-By: ${name} <${address}>`,
+      )
+    }
+  }
+  return [...byAddress.values()]
 }
 
 const RELEASE_BRANCH = 'release-please--branches--'
@@ -338,17 +405,25 @@ export async function merge(
     })
   }
 
+  const credit = coAuthorLines((await api.readCommitMessages()) ?? [])
+  const credited = {
+    title,
+    description: [composed.description, credit.join('\n')]
+      .filter((part) => part !== '')
+      .join('\n\n'),
+  }
+
   if (opts.isDryRun) {
     return {
       reason: 'dry-run',
       isOk: true,
       number,
-      ...message,
+      ...credited,
       ...advisoryOf(checks),
     }
   }
 
-  const outcome = await api.putMerge({ ...message, sha: pull.head })
+  const outcome = await api.putMerge({ ...credited, sha: pull.head })
   if (outcome.kind === 'merged') {
     const pull: MergePullRecord =
       opts.isPull === false
@@ -358,7 +433,7 @@ export async function merge(
       reason: 'merged',
       isOk: true,
       number,
-      ...message,
+      ...credited,
       sha: outcome.sha,
       ...advisoryOf(checks),
       pull,
@@ -368,6 +443,6 @@ export async function merge(
   return refused(
     outcome.kind === 'failed' ? 'gh-failed' : outcome.kind,
     number,
-    { ...message, failure: { step: 'merge', ...outcome.answer } },
+    { ...credited, failure: { step: 'merge', ...outcome.answer } },
   )
 }

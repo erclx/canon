@@ -3,6 +3,7 @@ import type { MainPull } from '@/git/worktree'
 import type { BaseReading, ChecksGate } from '@/pr/lift'
 import {
   botKind,
+  coAuthorLines,
   composeBotDescription,
   composeDescription,
   merge,
@@ -161,6 +162,172 @@ describe('composeDescription', () => {
       kind: 'refused',
       reason: 'missing-key-changes',
     })
+  })
+})
+
+const DIFF_URL = `https://github.com/acme/widgets/pull/7/files#diff-${'a'.repeat(64)}`
+
+/** The Key changes text a body composes to, without its heading. */
+function composedKeyChanges(...lines: string[]): string {
+  const composed = composeDescription(
+    [SUMMARY_BLOCK, '', '## Key changes', '', ...lines].join('\n'),
+  )
+  const description = composed.kind === 'composed' ? composed.description : ''
+  return description.slice(`${SUMMARY_BLOCK}\n\n## Key changes\n\n`.length)
+}
+
+describe('composeDescription over a folded file list', () => {
+  it('should drop the fold tags and the summary line and keep every group', () => {
+    const text = composedKeyChanges(
+      '<details>',
+      '<summary>Files by area, 2 groups</summary>',
+      '',
+      '**Commands**',
+      '',
+      '- Add `src/a.ts`.',
+      '',
+      '**Tests**',
+      '',
+      '- Cover `src/a.test.ts`.',
+      '',
+      '</details>',
+    )
+
+    expect(text).toBe(
+      '**Commands**\n\n- Add `src/a.ts`.\n\n**Tests**\n\n- Cover `src/a.test.ts`.',
+    )
+  })
+
+  it('should leave one blank line where two folds met', () => {
+    const text = composedKeyChanges(
+      '<details>',
+      '<summary>One</summary>',
+      '',
+      '- Add `src/a.ts`.',
+      '',
+      '</details>',
+      '',
+      '<details>',
+      '<summary>Two</summary>',
+      '',
+      '- Add `src/b.ts`.',
+      '',
+      '</details>',
+    )
+
+    expect(text).toBe('- Add `src/a.ts`.\n\n- Add `src/b.ts`.')
+  })
+
+  it('should keep the tags a fenced example quotes, with its blank lines', () => {
+    const example = [
+      '```html',
+      '<details>',
+      '<summary>Base</summary>',
+      '',
+      '',
+      '</details>',
+      '```',
+    ].join('\n')
+
+    expect(composedKeyChanges('- Print a fold.', '', example)).toBe(
+      `- Print a fold.\n\n${example}`,
+    )
+  })
+
+  it('should keep a bullet that names a tag in its own words', () => {
+    const bullet = '- Drop `<details>` and </details> from the commit.'
+
+    expect(composedKeyChanges(bullet)).toBe(bullet)
+  })
+
+  it('should turn a path linked to its diff back into a code span', () => {
+    expect(
+      composedKeyChanges(
+        `- Move [\`src/a.ts\`](${DIFF_URL}) into [\`src/b.ts:12\`](${DIFF_URL}).`,
+      ),
+    ).toBe('- Move `src/a.ts` into `src/b.ts:12`.')
+  })
+
+  it('should keep a link that points anywhere but a diff', () => {
+    const bullet = '- Follow [`git trailers`](https://git-scm.com/docs).'
+
+    expect(composedKeyChanges(bullet)).toBe(bullet)
+  })
+
+  it('should refuse missing-key-changes when the fold holds nothing', () => {
+    const body = `${SUMMARY_BLOCK}\n\n## Key changes\n\n<details>\n<summary>Files</summary>\n\n</details>\n`
+
+    expect(composeDescription(body)).toEqual({
+      kind: 'refused',
+      reason: 'missing-key-changes',
+    })
+  })
+})
+
+const CLAUDE_CREDIT = 'Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>'
+
+describe('coAuthorLines', () => {
+  it('should credit one address once across commits, by its first spelling', () => {
+    expect(
+      coAuthorLines([
+        `feat: one\n\nWhy.\n\n${CLAUDE_CREDIT}`,
+        'fix: two\n\nco-authored-by: Claude <NoReply@anthropic.com>',
+      ]),
+    ).toEqual([CLAUDE_CREDIT])
+  })
+
+  it('should keep each address in commit order beside another trailer', () => {
+    expect(
+      coAuthorLines([
+        `feat: one\n\nSigned-off-by: Sam <sam@example.com>\n${CLAUDE_CREDIT}`,
+        'fix: two\r\n\r\nCo-authored-by: Ada <ada@example.com>\r\n',
+      ]),
+    ).toEqual([CLAUDE_CREDIT, 'Co-Authored-By: Ada <ada@example.com>'])
+  })
+
+  it('should credit nobody for a line quoted above the last paragraph', () => {
+    expect(
+      coAuthorLines([
+        `docs: explain credit\n\n${CLAUDE_CREDIT}\n\nThat line is an example.`,
+      ]),
+    ).toEqual([])
+  })
+
+  it('should credit nobody when no commit carries the line', () => {
+    expect(coAuthorLines(['feat: one', 'fix: two\n\nWhy.'])).toEqual([])
+  })
+})
+
+describe('merge crediting co-authors', () => {
+  it('should end the squash message on the credit the commits carry', async () => {
+    const { api, puts } = harness({
+      commits: [`feat: one\n\n${CLAUDE_CREDIT}`],
+    })
+
+    await merge(api, { number: 2544, isDryRun: false })
+
+    expect(puts[0]?.description).toBe(
+      `${SUMMARY_BLOCK}\n\n${KEY_CHANGES_BLOCK}\n\n${CONTEXT_BLOCK}\n\n${CLAUDE_CREDIT}`,
+    )
+  })
+
+  it('should show the credit on a dry run', async () => {
+    const { api } = harness({ commits: [`feat: one\n\n${CLAUDE_CREDIT}`] })
+
+    const record = await merge(api, { number: 2544, isDryRun: true })
+
+    expect(record.description?.endsWith(`\n\n${CLAUDE_CREDIT}`)).toBe(true)
+  })
+
+  it('should merge with no credit when the commits could not be read', async () => {
+    const { api, puts } = harness({ commits: null })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ reason: 'merged', isOk: true })
+    expect(puts[0]?.description).toBe(
+      `${SUMMARY_BLOCK}\n\n${KEY_CHANGES_BLOCK}\n\n${CONTEXT_BLOCK}`,
+    )
   })
 })
 
@@ -360,6 +527,8 @@ interface Fixture {
   mainPull?: MainPull
   board?: TaskSettlement
   standing?: BaseReading
+  /** The branch's commit messages, or null for a read GitHub refused. */
+  commits?: readonly string[] | null
 }
 
 interface Harness {
@@ -401,6 +570,8 @@ function harness(fixture: Fixture = {}): Harness {
       standings.push({ head, base })
       return fixture.standing ?? { standing: 'fresh' }
     },
+    readCommitMessages: async () =>
+      fixture.commits === null ? undefined : (fixture.commits ?? []),
     putMerge: async (request) => {
       puts.push(request)
       return fixture.outcome ?? { kind: 'merged', sha: MERGED_SHA }
