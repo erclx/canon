@@ -105,6 +105,7 @@ Holds `canon pr poll`, which reads GitHub through the `canon pr` readers in proc
 
 - The poll keeps its baseline at `.canon/tmp/pr/poll/baseline.txt` under the main worktree root, read as the first twelve space-separated fields, and `--no-record` skips the write
 - `RESPONSE` needs a new reply count and a reply newer than the last pass, and `canon pr review-state` is the only parser of the `review-pr` and `review-ui` markers
+- A code finding is a thread on its line, replacing the link-only choice of #2195, which left the problem, the code, and the fix in three places
 - `STALE` and `OVERLAP` read the base from the pull request's diff against `git merge-base`, and `OVERLAP` merges only pairs sharing a written path
 - `canon pr poll --check <number>` rereads base and head without writing, since the draft lift cannot trust a baseline as old as the last run
 

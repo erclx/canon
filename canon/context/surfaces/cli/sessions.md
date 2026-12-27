@@ -13,9 +13,9 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 
 ### `src/pr/`
 
-Holds the readers and writers behind `canon pr`, all over REST rather than GraphQL. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
+Holds the readers and writers behind `canon pr`, over REST wherever GitHub offers it. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
 
-- `rest.ts` is the one boundary where REST payloads take the folder's field names. `post.ts` scans a comment or review, adds the links `post-links.ts` finds, and sends it once, never retrying
+- `rest.ts` is the one boundary where REST payloads take the folder's field names
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
 - `preview.ts` and `local.ts` find the two addresses, read off the deploy trigger or a port then cwd. `drive-copy.ts` owns a UI pass's copy and server per app `preview-target.ts` picks
@@ -28,6 +28,15 @@ Holds the Evidence comment, one of three parts of a pull request page that each 
 - `canon pr evidence` renders the Evidence comment, with a before and after table per changed screen. It alone records the reel with its head and width, which the lift reads
 - `canon pr body --reel` plays that reel in the description, in a marked block first under `## Outcome` that no other write changes
 - `canon pr evidence` hands the links back as `previewBody` for the Preview comment, `preview-comment.ts` reads them back, and `canon pr local --remove` deletes it on the close
+
+### Posts and threads in `src/pr/`
+
+Holds what `canon pr post`, `thread --threads`, and `resolve` stand on. Only a thread's state and its resolve go over GraphQL, beside the draft flips, since REST carries neither.
+
+- `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, which posted nothing.
+- `threads.ts` decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
+- A reply matches on the original line, since GitHub nulls the current one after a push, and a line matching two threads stays in the comment
+- A reply a response sent ends on a hidden marker, since the reviewer and the worker post from one account and a later edit has to find its own
 
 ### `src/listeners/`
 
