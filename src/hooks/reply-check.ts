@@ -1,5 +1,5 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, isAbsolute, relative, sep } from 'node:path'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
 
 /** The fields of a Claude Code `Stop` payload the check reads. */
@@ -52,6 +52,8 @@ export interface ReplyCheck {
 export interface ReplyCheckInputs {
   /** The main worktree root, which a relative link resolves against. */
   readonly root: string
+  /** The working tree the session runs in, the same as `root` outside a linked worktree. */
+  readonly worktree: string
   /** Every path the turn wrote or edited. */
   readonly written: readonly string[]
   readonly exists: (path: string) => boolean
@@ -60,6 +62,7 @@ export interface ReplyCheckInputs {
 }
 
 const WORKTREE_SEGMENT = '/.claude/worktrees/'
+const SCRATCH_SEGMENT = '/.canon/tmp/'
 
 // A session id reaches a reply as its first 8 hex characters, standing alone
 // between characters that are not letters, digits, or a slash, so an id inside a
@@ -191,6 +194,26 @@ export function writtenPaths(lines: readonly string[]): string[] {
   return [...paths].sort()
 }
 
+/** The path from `root` down to `path`, or undefined when it sits outside. */
+function pathWithin(root: string, path: string): string | undefined {
+  const inner = relative(root, path)
+  return inner === '..' || inner.startsWith(`..${sep}`) || isAbsolute(inner)
+    ? undefined
+    : inner
+}
+
+/**
+ * Whether a reader of the project would look for the file. Scratch is matched
+ * below the tree holding the path, so a project under a scratch folder keeps its own files.
+ */
+function isProjectFile(path: string, root: string, worktree: string): boolean {
+  const inner = pathWithin(worktree, path) ?? pathWithin(root, path)
+  return inner !== undefined && !`/${inner}`.includes(SCRATCH_SEGMENT)
+}
+
+const isLinkedWrite = (path: string, root: string): boolean =>
+  path.includes(WORKTREE_SEGMENT) || pathWithin(root, path) === undefined
+
 /**
  * A worktree path must appear whole, since a relative form resolves against no
  * editor root. Elsewhere the basename is enough, unless two written paths share
@@ -199,6 +222,7 @@ export function writtenPaths(lines: readonly string[]): string[] {
 function unnamedWrites(
   reply: string,
   written: readonly string[],
+  root: string,
 ): ReplyFinding[] {
   const counts = new Map<string, number>()
   for (const path of written) {
@@ -206,7 +230,7 @@ function unnamedWrites(
   }
   return written.flatMap((path) => {
     const expected =
-      path.includes(WORKTREE_SEGMENT) || (counts.get(basename(path)) ?? 0) > 1
+      isLinkedWrite(path, root) || (counts.get(basename(path)) ?? 0) > 1
         ? path
         : basename(path)
     return reply.includes(expected)
@@ -233,15 +257,18 @@ function bareSessions(
 }
 
 /**
- * Runs the three reply checks on one final reply: every written path named,
+ * Runs the three reply checks on one final reply: every project file written named,
  * every link resolving, and every live session named rather than given by id.
  */
 export async function checkReply(
   reply: string,
   inputs: ReplyCheckInputs,
 ): Promise<ReplyCheck> {
+  const written = inputs.written.filter((path) =>
+    isProjectFile(path, inputs.root, inputs.worktree),
+  )
   const findings: ReplyFinding[] = [
-    ...unnamedWrites(reply, inputs.written),
+    ...unnamedWrites(reply, written, inputs.root),
     ...findMissingReplyLinks(reply, inputs.root, inputs.exists).map(
       (missing) => ({ kind: 'missing-link' as const, ...missing }),
     ),
@@ -255,7 +282,7 @@ export async function checkReply(
     else findings.push(...bareSessions(reply, ids, roster))
   }
 
-  const message = formatReplyCheck(findings, unchecked)
+  const message = formatReplyCheck(findings, unchecked, inputs.root)
   return {
     ok: findings.length === 0,
     findings,
@@ -268,6 +295,7 @@ export async function checkReply(
 function formatReplyCheck(
   findings: readonly ReplyFinding[],
   unchecked: readonly UncheckedCheck[],
+  root: string,
 ): string | undefined {
   const sections: string[] = []
 
@@ -277,7 +305,7 @@ function formatReplyCheck(
       [
         'This turn wrote or edited a file the final reply did not name:',
         ...writes.map((finding) =>
-          finding.path.includes(WORKTREE_SEGMENT)
+          isLinkedWrite(finding.path, root)
             ? `- ${finding.path} (a linked worktree path, so name it in this absolute form)`
             : `- ${finding.path}`,
         ),

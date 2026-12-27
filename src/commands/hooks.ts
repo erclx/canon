@@ -40,7 +40,7 @@ import { reviewPostScan } from '@/hooks/review-post-scan'
 import { scratchGuard } from '@/hooks/scratch-guard'
 import { searchReminder } from '@/hooks/search-reminder'
 import { standardsAudit } from '@/hooks/standards-audit'
-import { mainWorktreeRoot } from '@/git/worktree'
+import { currentWorktreeRoot, mainWorktreeRoot } from '@/git/worktree'
 
 interface PostMergeOptions {
   readonly root?: string
@@ -78,7 +78,7 @@ async function readLiveRoster(): Promise<RosterSession[] | undefined> {
 }
 
 /** Runs the reply checks on the turn a Stop payload closes, resolving links against `root`. */
-function checkStopPayload(
+async function checkStopPayload(
   payload: StopPayload,
   root: string,
 ): Promise<ReplyCheck> {
@@ -88,6 +88,7 @@ function checkStopPayload(
       : readTurnLines(payload.transcriptPath, payload.promptId)
   return checkReply(payload.reply, {
     root,
+    worktree: await currentWorktreeRoot(payload.cwd),
     written: turn === undefined ? [] : writtenPaths(turn),
     exists: existsSync,
     roster: readLiveRoster,
@@ -336,8 +337,12 @@ export function register(program: Command): void {
         '  unnamed-write  a path the turn wrote or edited, read from the transcript',
         '                 from the first line stamped with prompt_id, is absent',
         '                 from the reply. A path under .claude/worktrees/ must',
-        '                 appear whole, and so must two paths sharing a basename.',
-        '                 Any other path passes on its basename.',
+        '                 appear whole, and so must one in a worktree outside the',
+        '                 main root and two paths sharing a basename.',
+        '                 Any other path passes on its basename. A path under',
+        '                 a .canon/tmp/ folder is skipped, and so is one outside',
+        '                 both the main worktree root and the working tree the',
+        '                 payload cwd belongs to.',
         '  missing-link   a markdown link names nothing on disk, as reply-links',
         '                 checks it',
         '  bare-session   an 8-character id prefix of a live session appears',

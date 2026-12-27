@@ -1,5 +1,11 @@
 import { execa } from 'execa'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -24,6 +30,7 @@ const REVIEWER: RosterSession = {
 function inputs(overrides: Partial<ReplyCheckInputs> = {}): ReplyCheckInputs {
   return {
     root: ROOT,
+    worktree: ROOT,
     written: [],
     exists: () => false,
     roster: () => Promise.resolve([]),
@@ -100,6 +107,59 @@ describe('checkReply', () => {
       const check = await checkReply(
         `**Modified:**\n${written}`,
         inputs({ written: [written] }),
+      )
+
+      expect(check.ok).toBe(true)
+    })
+
+    it.each([
+      ['a system temp file', '/tmp/claude-1000/notes.md'],
+      ['a file under the home folder', '/home/dev/.claude/jobs/1/out.md'],
+      ['a file beside the project sharing its prefix', '/main-old/src/a.ts'],
+      ['a scratch file', '/main/.canon/tmp/demo/draft.md'],
+      [
+        'a scratch file in a linked worktree',
+        `${WORKTREE}/.canon/tmp/demo/draft.md`,
+      ],
+    ])('should pass %s the reply leaves out', async (_, written) => {
+      const check = await checkReply('Done.', inputs({ written: [written] }))
+
+      expect(check).toEqual({ ok: true, findings: [] })
+    })
+
+    it('should flag a file in a project that itself sits under a scratch folder', async () => {
+      const root = '/main/.canon/tmp/sandbox'
+      const check = await checkReply(
+        'Done.',
+        inputs({ root, worktree: root, written: [`${root}/a.ts`] }),
+      )
+
+      expect(check.findings).toEqual([
+        { kind: 'unnamed-write', path: `${root}/a.ts`, expected: 'a.ts' },
+      ])
+    })
+
+    it('should require the absolute path of a write in a worktree outside the main root', async () => {
+      const written = '/trees/demo/src/a.ts'
+      const check = await checkReply(
+        'Wrote src/a.ts.',
+        inputs({ worktree: '/trees/demo', written: [written] }),
+      )
+
+      expect(check.findings).toEqual([
+        { kind: 'unnamed-write', path: written, expected: written },
+      ])
+      expect(check.message).toContain(
+        `${written} (a linked worktree path, so name it in this absolute form)`,
+      )
+    })
+
+    it('should pass a project file on its basename when a scratch file shares it', async () => {
+      const check = await checkReply(
+        'Wrote index.md.',
+        inputs({
+          written: ['/main/.canon/tmp/demo/index.md', '/main/docs/index.md'],
+        }),
       )
 
       expect(check.ok).toBe(true)
@@ -363,6 +423,24 @@ describe('canon hooks reply-check', () => {
 
   it('should pass a reply naming the write and linking nothing missing', async () => {
     const result = await verb(stop('Wrote written.ts.'))
+
+    expect(JSON.parse(result.stdout)).toEqual({ ok: true, findings: [] })
+    expect(result.exitCode).toBe(0)
+  })
+
+  it('should skip a write outside the working tree the payload names', async () => {
+    const elsewhere = join(dir, 'elsewhere')
+    mkdirSync(elsewhere)
+
+    const result = await execa(
+      'bun',
+      [CLI, 'hooks', 'reply-check', '--json', '--root', elsewhere],
+      {
+        cwd: dir,
+        input: stop('Done.', { cwd: elsewhere }),
+        reject: false,
+      },
+    )
 
     expect(JSON.parse(result.stdout)).toEqual({ ok: true, findings: [] })
     expect(result.exitCode).toBe(0)
