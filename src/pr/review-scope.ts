@@ -136,8 +136,8 @@ export interface UiScope {
 const UI_MARKER = /^<!--\s*review-ui:\s*head=([0-9a-f]{7,40})\s*-->$/
 
 /**
- * The count line `review-ui`'s `post.md` fixes as the verdict's first line
- * under the heading. It is model-written prose, so a body that drifts from the
+ * The count line `review-ui`'s `post.md` fixes directly under the verdict's
+ * two-line callout. It is model-written prose, so a body that drifts from the
  * form reads as no counts and a caller treats that as unchecked.
  */
 const UI_COUNTS =

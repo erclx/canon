@@ -367,6 +367,20 @@ describe('readUiCounts', () => {
     })
   })
 
+  it.each(['CAUTION', 'WARNING', 'TIP'])(
+    'should read the counts under a two-line %s callout',
+    (type) => {
+      const body = `## UI review\n\n> [!${type}]\n> **2 checks to settle**\n\n${COUNT_LINE}\n\n### Failed`
+
+      expect(readUiCounts(body)).toEqual({
+        failed: 0,
+        eyes: 0,
+        passed: 9,
+        notDriven: 2,
+      })
+    },
+  )
+
   it('should read nothing when the body carries no count line', () => {
     expect(readUiCounts(UI_CLOSED)).toBeUndefined()
   })
