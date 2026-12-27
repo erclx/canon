@@ -184,7 +184,8 @@ const WORKER_COMMAND = /^\/canon:auto-ship (\S+)$/
 const PLAN_FIRST_COMMAND =
   /^\/canon:auto-ship --plan-first \.canon\/tasks\/(\S+)\.md(?: --any-size)?$/
 const REVIEWER_COMMAND = /\/canon:review-(?:pr|ui) (\d+)$/
-const WAVE_LABEL = /^wave-(\d+)$/
+const WAVE_COMMAND =
+  /^Run \/canon:role-reviewer\. You are the shared \w+ reviewer for wave (\d+)\./
 const POSITIVE_INTEGER = /^[1-9]\d*$/
 
 /** Claude Code caps a session rename at this many characters. */
@@ -383,7 +384,7 @@ async function describe(root: string, prompt: Prompt): Promise<ListedPrompt> {
   }
 
   if (isReviewer(prompt.role)) {
-    const wave = WAVE_LABEL.exec(prompt.label)
+    const wave = WAVE_COMMAND.exec(command)
     if (wave) return { ...prompt, wave: Number(wave[1]) }
     const reviewer = REVIEWER_COMMAND.exec(command)
     if (reviewer) return { ...prompt, pr: Number(reviewer[1]) }
@@ -941,13 +942,17 @@ export async function removePrompts(
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
 
-  const label = task === undefined ? `wave-${wave}` : labelOf(task)
+  const label = task === undefined ? null : labelOf(task)
   const spellings = plan === undefined ? null : planSpellings(root, plan)
   const rows = await Promise.all(
     queue.prompts.map(async (prompt) => {
-      const held = (await describe(root, prompt)).plan
+      const { plan: held, wave: served } = await describe(root, prompt)
+      const isTarget =
+        wave === undefined
+          ? prompt.label === label && served === undefined
+          : served === Number(wave)
       const isMatch =
-        prompt.label === label &&
+        isTarget &&
         (role === undefined || prompt.role === role) &&
         (spellings === null || (held !== undefined && spellings.includes(held)))
 

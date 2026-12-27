@@ -891,6 +891,22 @@ describe('shared wave reviewer rows', () => {
     })
   })
 
+  it('should leave the rows of a task whose stem reads like the wave', async () => {
+    await writeTask('wave-2', 'Oddly named row')
+    await add(buildInput({ task: 'wave-2', role: 'planner' }))
+    await add(waveInput())
+
+    const outcome = await removePrompts(ROOT, { wave: '2' })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'wave-2', role: 'reviewer' }],
+    })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [{ label: 'wave-2', role: 'planner' }],
+    })
+  })
+
   it.each([
     ['a task beside the wave', { wave: '2', task: 'v1.1' }],
     ['neither a task nor a wave', {}],
