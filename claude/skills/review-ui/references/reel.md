@@ -35,10 +35,13 @@ canon take stills reel-<width>.webp --out reel-<width> --count 12 --sheet reel-<
 
 Twelve stills leave a longer reel too thinly read. When the last still's `ms` is past 15000, pull again at `--count 24 --overwrite` and read that sheet instead.
 
+A held stretch folds into one frame, so a gap well past 1.4 seconds between two stills can hide a state that stayed up for seconds. Pull every frame as below for any such gap, even when no box is missing its state.
+
 - Read the sheet first, then open one still where the sheet is too small to read the state a box names
 - Quote a finding by the still's `ms` off the record, written as `at 4.3 s`
-- Either count lands stills at most about 1.4 seconds of movement apart, so a short end state can fall between two of them. A wider gap is a held stretch, which folds into one frame.
-- Before a verdict or a finding rests on a missing state, pull again at `--count 48` into `reel-<width>-dense` with no sheet, and open the stills between the two neighbors
+- Either count lands stills at most about 1.4 seconds of movement apart, so a short end state can fall between two of them
+- Before a verdict or a finding rests on a missing state, pull every frame with `--count <frames>` off the record into `reel-<width>-dense`, with no sheet
+  - Between the two neighbors, open the still with the longest wait before the next `ms`, then any other needed. A smaller count can skip a held frame.
 - On a refusal, such as `engine-missing` or `decode-failed`, the reel is unread. Name the `reason` in the reel line and judge nothing.
 
 The click log stays in the filming worktree and never reaches the frames branch, so the stills are spaced evenly rather than per click. Match each still to its beat by the state it shows against the states this pass drove.
