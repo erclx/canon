@@ -1,13 +1,75 @@
 ---
 title: Orchestrator hand launch
-description: The prompts queue `canon dispatch prompts` owns when the operator launches sessions by hand, with the calls that fill and clear it, the shape the verb writes, and how a launch is recorded
+description: The saved choice of where each role runs and what a spoken ask does to it, then the prompts queue `canon dispatch prompts` owns when the operator launches sessions by hand, with the calls that fill and clear it, the shape the verb writes, and how a launch is recorded
 ---
 
-Run this when the operator launches sessions by hand rather than through `claude --bg`. The rules every launch shares stay in `orchestrator-launch.md`.
+Run this to settle where a role's sessions start, and when the operator launches them by hand rather than through `claude --bg`. The rules every launch shares stay in `orchestrator-launch.md`.
 
 # Hand launch
 
-When the operator launches sessions by hand, queue every prompt through `canon dispatch prompts`, which owns one file at `.canon/dispatch/prompts.md`. Never write or edit that file yourself.
+## Contents
+
+- [Where each role runs](#where-each-role-runs)
+- [The prompts queue](#the-prompts-queue)
+- [Queue a prompt](#queue-a-prompt)
+- [Record a launch](#record-a-launch)
+- [Reporting the queue](#reporting-the-queue)
+
+## Where each role runs
+
+`.canon/dispatch/launch.md` at the main worktree root saves which roles the operator starts by hand and which sessions stay open. Read it on invocation and before each launch. It is personal, since it rests on one person's accounts and desktop, so a teammate's checkout holds its own.
+
+```markdown
+# Launch
+
+Builders: by hand
+Planner: background, kept open
+Code reviewer: background, shared by the wave
+UI reviewer: background, shared by the wave
+```
+
+- Each line opens on `by hand` or `background`. A role with no line, or a project with no file, runs in the background, and nobody is asked.
+- `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
+- `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
+- Write the file only on the operator's word, through the main-root route `session-worktree` states, and never into the session map. The file wins where an older map differs.
+
+### A spoken change
+
+A change the operator speaks covers the wave it names and leaves the file as it is. "From now on", or any words making it the default, rewrites the file. Say in the reply which of the two happened.
+
+- Store a worker's or planner's change on its row, through `canon tasks launch` with `--route` and `--override`
+- Hold a reviewer's change in this session, since no row stores one, and carry it to the map while its wave is live
+
+### What each ask does
+
+Each short ask reads one way, so the operator names the wave and nothing else.
+
+| The operator says                          | What this session does                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| "Launch wave 2"                            | Clears the operator's hold on its rows, runs the dispatch checks, then queues or starts each by the file |
+| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest                |
+| "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`          |
+| "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                   |
+| "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                           |
+
+The word reaches only what the operator can settle, and a match rests on a live session.
+
+- "Launch wave 2" clears the wait for the operator, never a dependency, so a row behind an unmerged one stays held
+- On "Launched", read `canon dispatch prompts list --json` against `canon sessions list --json`, matching a worker row by its branch and any other by its `Name:` line
+- A pasted session that never started matches nothing, so its row stays queued and the reply names it
+- An unattended run leaves a `by hand` row waiting and reports it, unless the operator said background for that run
+
+### Move a row between the two
+
+Only a row not yet started moves. One already building stays where it runs, whatever the ask covers.
+
+- To the background, first run `canon dispatch prompts rm <task> --role worker --json`, so the row cannot start twice
+- Then run `canon tasks launch` with `--route background --override`, and dispatch the row
+- To a hand launch, run `canon tasks launch` with `--route hand --override`, then queue the prompt as below
+
+## The prompts queue
+
+Queue every prompt the operator will paste through `canon dispatch prompts`, which owns one file at `.canon/dispatch/prompts.md`. Never write or edit that file yourself.
 
 - The verb replaces a task and role already queued, or one plan's row on a split task, so a retried call lands once
 - It refuses `malformed` on a hand edit that broke the shape rather than writing over it
@@ -24,7 +86,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
 - `--role planner` writes the `role-planner` then `plan-change` command for the task
-- `--role reviewer` takes `--pr <number>` and writes the `role-reviewer` then `review-pr` command. Add the sibling facts `orchestrator-reviewer-launch.md` lists as lines.
+- `--role reviewer` and `--role ui-reviewer` take `--pr <number>` and write the `role-reviewer` command, then `review-pr` or `review-ui`. A code reviewer takes sibling facts as lines.
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never the answer-slot default or another fact the plan states.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
@@ -54,6 +116,18 @@ canon dispatch prompts add <task> --role worker --plan <path> --model <model> --
 - Without it the verb refuses `no-plan` and lists the linked plans, since a guess launches the wrong branch
 - The rows sit under one task heading, told apart by the plan in the fence and the slug in `Name:`
 - A reviewer row stays one per task, so clear the first slice's before queuing the next one's
+
+### A reviewer shared by the wave
+
+A shared reviewer of either kind is queued when the wave launches, before any pull request exists, so every hand prompt sits in the one file.
+
+```bash
+canon dispatch prompts add --wave <n> --role <reviewer|ui-reviewer> --model <model> --effort <effort> --controller <sessionId> --json
+```
+
+- The row takes no task and no `--pr`, and sits under its own `## wave-<n>` heading
+- The session waits for messages, so hand it each pull request as `orchestrator-reviewer-launch.md` states, and start no second reviewer when the first one opens
+- Clear it with `canon dispatch prompts rm --wave <n> --role <role> --json` once it is live, and record its sessionId on every row of the wave
 
 ### The shape the verb writes
 
@@ -85,7 +159,7 @@ The `Name:` line is the name the background form passes to `-n` for the same row
 
 - The operator starts the session with `claude -n "<name>"`, or runs `/rename <name>` in a session already open
 - Never add the rename to the fence, since a pasted prompt runs as one message and a `/rename` line after the command never runs
-- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, and a reviewer its pull request number
+- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, and a reviewer its pull request number or `wave<n>`
 - A row an older binary queued carries no `Name:` line and still reads as valid
 
 ## Record a launch
@@ -104,7 +178,7 @@ The promote is the same call a background launch makes, and nothing else moves a
 - On a split task, pass `--plan <path>` to `rm` so the other rows stay queued, reading the slug off the launched session's name, and promote on the first launch alone
 - The promote carries the model and effort from the row's `Launch` cell into its `Session` cell, so write that cell with `--route hand` when the prompt is queued
 - `rm` answers `ok` with nothing removed for a row no longer queued, so a second clear is harmless
-- The wave after a worker's pull request opens queues `--role reviewer` for that row alone, since the worker's prompt is already gone
+- Once a worker's pull request opens, queue `--role reviewer` for that row alone, since the worker's prompt is already gone. A wave with a shared reviewer queues none.
 
 ## Reporting the queue
 

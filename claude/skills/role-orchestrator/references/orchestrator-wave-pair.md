@@ -3,7 +3,7 @@ title: Orchestrator wave pair runbook
 description: Running a wave's rows in order through one worker and one reviewer, being when the pair runs, the test each row passes, both launch shapes, the messages that move the wave between rows, and the context read that sizes the next wave
 ---
 
-Read this when the operator asks for one worker and one reviewer across a wave, or when every row of a wave passes the test below and the pair is worth offering. Every other wave launches a fresh worker and reviewer per row.
+Read this when the operator asks for one worker and one reviewer across a wave, or when every row of a wave passes the test below and the pair is worth offering. Every other wave launches a fresh worker per row, and a fresh reviewer too unless `.canon/dispatch/launch.md` says the wave shares one, per `orchestrator-reviewer-launch.md`.
 
 ## Contents
 
@@ -81,7 +81,7 @@ One row is in hand at a time, and each step below waits on the one before it.
 Review #<number>, row <stem>, as a fresh change. The worker holding its branch is the session whose sessionId is <worker-id>. <cross-branch facts and uncaptured paths, or nothing>
 ```
 
-A pull request with a drivable box still takes its own UI reviewer per `## The UI reviewer` in `orchestrator-review-dispatch.md`, since the wave reviewer reads code alone.
+A pull request with a drivable box still takes a UI reviewer per `## The UI reviewer` in `orchestrator-review-dispatch.md`, the wave's shared one where `.canon/dispatch/launch.md` says so and its own otherwise, since the wave reviewer reads code alone.
 
 ## The merge
 

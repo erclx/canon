@@ -18,6 +18,8 @@ The channel fails at every hand-off. A finding or a reply stays in a thread nobo
 - A start and a resume hold the filing runbook, a finding or reply lands on its owner, and a merged task's operator-only or cross-repository outcomes are struck with a reason and listed in the sweep
 - A dispatch launches the cleared branch under a `worker-` name carrying its `sessionId`, hands review to `role-reviewer` once any named spend goes to the operator, and states the wave's cost
   - One worker and reviewer pair takes a wave only on the operator's word, and never carries into the next wave
+  - Each role starts where the operator's saved choice says, and a spoken change covers one wave unless they make it the default
+  - Hand-launched sessions are listed for closing once, when their wave ends
 - A report and the pre-compact handoff lead with state, open decisions, and next action, the handoff carries its own resume invocation and poll restart, and every runbook ships inside the skill
 
 ## Must not

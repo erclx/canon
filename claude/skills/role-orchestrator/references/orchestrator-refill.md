@@ -53,6 +53,8 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - List every struck outcome in the report's `Struck:` line, so the work is carried by a named owner rather than lost to the strike
    - Then run `canon sessions reap <stem> --remove --json` for each merged task, archived or not, so its worker and reviewers stop, leave the agent view, and the view keeps to live work
    - The verb skips an interactive, talk, or controller session, the caller, one a live task still records, and a busy one on a task whose pull request has not landed
+   - Pass `--keep <sessionId>` for a planner `.canon/dispatch/launch.md` keeps open, since it takes rows filed later
+   - List the wave's hand-launched sessions on the `Close by hand:` line once, after its last row merges or leaves it, and leave a kept planner off
    - Read each row's `sessions[].outcome` and `reason` rather than stopping a session by hand, since a stop reads `merged` or `planned` where the task alone showed it finished
    - Treat a stop reading `shell-dwell` as unproven, since only a long-held shell showed it, and relaunch the session when its work is unfinished
    - List what it stopped in the report's `Reaped:` line, naming each `shell-dwell`, any `failed` row with its `detail`, and each listener the record's `listeners` ended, by port and path
@@ -92,6 +94,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
 Findings placed: <finding> → <destination>
 Archived: <task>
 Reaped: <session names stopped, with any shell-dwell reason>, failed <session: detail> or none, listeners ended <port in path>, unread, or none
+Close by hand: <session names, once the wave has no row left>, or not yet
 Struck: <outcome>, owed by <operator or repository>, <reason>
 Operator checks: <outcome>, left unticked on <task>
 Launch filled: <task>, <role, model, effort, route> or none

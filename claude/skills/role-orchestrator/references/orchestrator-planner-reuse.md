@@ -62,6 +62,16 @@ The session that closed a groundwork track or an app drive is the default planne
 - Launch a cold planner for such a row only on a close message handing off with a reason `role-planner` states, or on the operator's ask
 - Hold all planning of a row any other talk session has said by message it is planning, whether by a launch or by `plan-change` here, unless the operator asks for a cold planner
 
+### A planner kept open
+
+A `Planner` line reading `kept open` in `.canon/dispatch/launch.md` sends each row filed later to the live planner rather than to a cold one.
+
+- Launch the first from the talk shape in `orchestrator-talk-launch.md`, which leaves the question tool on, since the operator answers in that session
+- Before naming the next row back, read how full it is by the limit `### When a wave gets another` in `orchestrator-reviewer-launch.md` states
+- Past that limit it finishes the rows it holds, and another starts with no question or warning to the operator
+- A row filed while it is busy waits its turn, unless the operator wants it sooner
+- It ends at that limit or when the operator closes it, and a merged row's reap passes `--keep` for it, per `orchestrator-refill.md`
+
 ## Reviving a stopped planner
 
 A planner the roster no longer lists comes back only through the operator attaching it, since `claude --resume` on an id that is already running starts a copy under a new id sharing the original's transcript and write scope.

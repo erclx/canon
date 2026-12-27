@@ -12,6 +12,7 @@ Resume as orchestrator after a compaction. Read the board and the groundwork beh
    - Read its `## Operator preferences` as standing answers and ask none of them again
    - Check each of those lines against the runbook it touches, and follow the runbook unless the line quotes the operator, since a paraphrase drifts into a rule nobody set
    - Read the running mode from its `## Decisions taken under delegated authority`, and re-enter an attended or unattended run per `orchestrator-unattended.md`, telling the operator once that it is running
+   - Read `.canon/dispatch/launch.md` for where each role runs, per `orchestrator-hand-launch.md`, and follow it over a map line that differs
 3. Read the task file for every entry under `## In flight`, plus any entry a live pull request names.
    - Run `canon tasks flight --json` for where each of those rows stands, and branch on each row's `stage`
    - Re-read a row whose `stage` is `unread` rather than taking it as stopped, since the verb guesses no stage it could not read

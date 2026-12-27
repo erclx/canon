@@ -17,8 +17,8 @@ This skill holds the framing, the board procedure, and the dispatch, and every b
 Read the board in parallel, resolving the paths at the main worktree root the way `session-worktree` does:
 
 - `.canon/tasks/priority.md`: execution order and what each task is waiting on
-- `.canon/tasks/backlog.md`: what is not being scheduled, when the file exists
-- `.canon/tasks/index.md`: what is queued
+- `.canon/tasks/index.md` and `backlog.md`: what is queued, and what is not
+- `.canon/dispatch/launch.md`: where each role runs, when the file exists
 - `.canon/plans/*.md`: features already planned and ready to hand off
 - open PRs via `gh pr list --json number,title,headRefName,isDraft`
 
@@ -37,7 +37,7 @@ Every runbook named here resolves under `${CLAUDE_SKILL_DIR}/references/`. On an
 | Learn that a pull request moved          | `orchestrator-poll.md`            |
 | Route a posted pass back                 | `orchestrator-handback.md`        |
 | Launch a planner, fix pass, or small row | `orchestrator-launch.md`          |
-| Write prompts for a hand launch          | `orchestrator-hand-launch.md`     |
+| Set where roles run, or launch by hand   | `orchestrator-hand-launch.md`     |
 | Order merges sharing a file or server    | `orchestrator-merge-order.md`     |
 | Refill the ready queue after a merge     | `orchestrator-refill.md`          |
 | Widen a wave                             | `orchestrator-inbound.md`         |
