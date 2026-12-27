@@ -173,4 +173,59 @@ describe.skipIf(!hasBrowser)('walk over served frames', () => {
 
     expect(result).toMatchObject({ status: 'failed', reason: 'frames-missing' })
   }, 120_000)
+
+  it('should name each color a rendered element uses and nothing defines', async () => {
+    const result = await readServed('color', 'landing/hero/names.html')
+
+    expect(result).toMatchObject({
+      undefined: [
+        '--color-behind-alias',
+        '--color-dark-only',
+        '--color-gone',
+        '--color-in-fallback',
+        '--color-in-pseudo',
+        '--color-inline',
+        '--color-nested',
+      ],
+      unreadable: [],
+    })
+  }, 120_000)
+
+  it('should name no color on a frame whose sheet defines them all', async () => {
+    const result = await readServed('color', 'landing/hero/arm-1-390.html')
+
+    expect(result).toMatchObject({ undefined: [], unreadable: [] })
+  }, 120_000)
+
+  it('should name once a sheet of another origin the page cannot read', async () => {
+    const other = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response('p { color: var(--color-gone) }', {
+          headers: { 'content-type': 'text/css' },
+        }),
+    })
+    const sheet = `http://127.0.0.1:${other.port}/font.css`
+    const framed = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response(
+          `<!doctype html><link rel="stylesheet" href="${sheet}"><p>Copy</p>`,
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    })
+    const subject = findSubject('color')
+    if (!subject) throw new Error('no color subject')
+
+    const result = await walk({
+      targets: [{ label: 'arm', url: `http://127.0.0.1:${framed.port}/` }],
+      subject,
+      query: '',
+      frames: true,
+    })
+    other.stop(true)
+    framed.stop(true)
+
+    expect(result).toMatchObject({ undefined: [], unreadable: [sheet] })
+  }, 120_000)
 })

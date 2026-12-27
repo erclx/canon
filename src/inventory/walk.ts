@@ -9,6 +9,7 @@ import {
   launchSandboxFix,
 } from '@/browser/engine'
 import type { Reading } from '@/inventory/group'
+import { readPropertyGaps, type PropertyGaps } from '@/inventory/properties'
 import type { Subject } from '@/inventory/subjects'
 
 /**
@@ -57,12 +58,12 @@ export type WalkRefusal =
   | 'walk-failed'
 
 export type WalkResult =
-  | {
+  | ({
       readonly status: 'read'
       readonly readings: readonly Reading[]
       readonly targets: readonly TargetReading[]
       readonly durationMs: number
-    }
+    } & PropertyGaps)
   | {
       readonly status: 'failed'
       readonly reason: WalkRefusal
@@ -101,6 +102,8 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
 
   const readings: Reading[] = []
   const targets: TargetReading[] = []
+  const undefinedNames = new Set<string>()
+  const unreadable = new Set<string>()
 
   const readInto = async (
     page: Page,
@@ -113,6 +116,10 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     })
     for (const row of rows) readings.push({ location, ...row })
     targets.push({ location, elements: rows.length, width })
+    if (!options.frames) return
+    const gaps = await page.evaluate(readPropertyGaps)
+    for (const name of gaps.undefined) undefinedNames.add(name)
+    for (const sheet of gaps.unreadable) unreadable.add(sheet)
   }
 
   try {
@@ -166,6 +173,8 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     status: 'read',
     readings,
     targets,
+    undefined: [...undefinedNames].sort(),
+    unreadable: [...unreadable].sort(),
     durationMs: Date.now() - started,
   }
 }

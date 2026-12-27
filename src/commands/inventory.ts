@@ -21,6 +21,7 @@ import {
   type ValueSubject,
 } from '@/inventory/scale'
 import { findSubject, type Subject, SUBJECTS } from '@/inventory/subjects'
+import type { PropertyGaps } from '@/inventory/properties'
 import type { WalkRefusal } from '@/inventory/walk'
 import {
   intro,
@@ -112,6 +113,11 @@ export function register(program: Command): void {
         `value listing closes on a line comparing its distinct values with what`,
         `${DESIGN_DOCUMENT} carries. A read sees one state, so a :hover value is`,
         'never counted.',
+        '',
+        'A frame using a custom property nothing defines gets a warning, and its',
+        'total is unreliable, since the browser filled the value in. The record',
+        'lists those names in undefined, and in unreadable each stylesheet of',
+        'another origin, whose rules the page cannot read.',
         '',
         'It reports a listing and never a verdict. The value is seeing how many',
         'different answers one site gives, and a gate collapses that to one bit.',
@@ -382,6 +388,7 @@ async function runFrames(
   printTreatments(groups, result.readings.length)
   const scale = compareScale(root, name, groups)
   logInfo(scale.line)
+  warnOfGaps(result)
   outro()
 
   emit(emitJson, {
@@ -400,6 +407,8 @@ async function runFrames(
       samples,
     })),
     scale: scale.record,
+    undefined: result.undefined,
+    unreadable: result.unreadable,
     durationMs: result.durationMs,
   })
   return 0
@@ -417,6 +426,20 @@ function printTreatments(
     logInfo(`  ${group.count}x  ${group.treatment}`)
     logInfo(
       `      ${abbreviate(group.samples, group.count)} on ${abbreviate(group.locations, group.locations.length)}`,
+    )
+  }
+}
+
+/** Says what makes the total above unreliable, since a missing color still counts as a value. */
+function warnOfGaps(gaps: PropertyGaps): void {
+  if (gaps.undefined.length > 0) {
+    logWarn(
+      `Nothing defines ${gaps.undefined.join(', ')}, so the values above include the browser's own and the total is unreliable. Name each frame by the address its board serves.`,
+    )
+  }
+  if (gaps.unreadable.length > 0) {
+    logWarn(
+      `The page cannot read ${gaps.unreadable.join(', ')}, so a name used there and defined nowhere goes unreported.`,
     )
   }
 }
