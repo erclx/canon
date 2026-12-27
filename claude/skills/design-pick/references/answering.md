@@ -11,10 +11,21 @@ Read at Step 4 before the pick question goes out, and again as each answer lands
 
 A run with a judge holds the operator's question until the judge's reply on that round, and `judge.md` beside this file routes the reply. A round sent to both at once gets picked before the verdict can help.
 
-- Start a 20 minute timer in the background as the round goes to the judge, such as `sleep 1200` with a tool timeout past it, since a session that ended its turn wakes on nothing else
-- Stop the timer when the reply lands
+- Ask for the one-time idle notice on the message that carries the round, which is `notify_when_idle` on the `SendMessage` tool. It arrives by itself when the judge finishes its turn or exits.
+- End the turn after the send, since the reply or the notice wakes the session
+- Treat a question from the judge as a reply. Answer it, and ask for the notice again on that message, since each request brings one notice.
+- Read the reply when both land, and ask the operator when the notice comes with neither a verdict nor a question
+- Read a notice saying the subscription expired as a timer that ended, and take the steps below from there
+
+### Without the notice
+
+Take a timer instead where the client offers no such notice, or the judge runs on another machine, which the notice does not reach.
+
+- Start a 20 minute timer in the background as the round goes out, such as `sleep 1200` with a tool timeout past it, and stop it when the reply lands
 - When the timer ends first, read the judge's row in `canon sessions list --json`. Give a judge reading `busy` one more timer, and ask the operator now on any other reading.
 - Ask the operator when the second timer ends, whatever the row reads, and at once when the judge has ended
+
+### Asking with no verdict
 
 The question then goes out without the verdict, and a late one can still arrive.
 

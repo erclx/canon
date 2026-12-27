@@ -33,6 +33,13 @@ References come from real sites and are gathered before the first arm.
 
 Every question keeps one page. Each round is a row on it, every arm sits in a named section, and older rounds are dimmed so the newest is the bright one. The board shows this, and a captured image does not.
 
+### What a round tells you
+
+On a page that already ships, a round also lists what else changed besides the thing it asked about. New wording is shown as old beside new, with the changed words marked, and a rewrite of a README section waits on your yes the same way.
+
+- The first handover carries two links. One opens the frames to look at, and the other opens a board you can select on, works once, and ends within the hour. Ask for a new one when you need it.
+- A round that decides a page's look shows each option from header to footer
+
 ### Taste, the close, and prototypes
 
 The round also asks for your taste at its start and keeps its work at its close, and an app surface can get a prototype early.

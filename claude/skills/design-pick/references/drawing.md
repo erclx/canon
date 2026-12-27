@@ -16,7 +16,7 @@ Draw every frame at the widths `widths.md` beside this file resolves, one per de
 
 ## Pages
 
-A page is what the operator opens, so its name and its place in the order say what it holds.
+A page is what the operator opens, so its name and its place in the order say what it holds. States or rules follow `reference-pages.md`.
 
 | Run               | Pages                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -161,7 +161,7 @@ The parts of a drive's names come from the drive itself.
 A frame's height follows whether the board draws a device around it.
 
 - A frame drawn in a device holds that device's screen height and scrolls, taking `--scroll` on its add. Never fit it, since a fit stretches the device body to the content's full length.
-- A frame with no device, such as a component or a drive's whole page, is fitted with `frameboard frame fit <frame>` after it is written
+- A frame with no device, such as a component, a drive's whole page, or a look round's per `look-rounds.md`, is fitted with `frameboard frame fit <frame>` after it is written
 - Where a scroll-driven or pinned section defeats the fit, measure its `scrollHeight` at that width and set it with `frameboard frame resize`
 - Look at the capture for a frame cut at the bottom before handing anything over, since a cut frame reads as a broken design
 
@@ -172,7 +172,7 @@ A composite capture draws a scrolling frame at its first screen. An arm whose di
 Ask one finding or one round per question, never several picks batched into one prompt. A question naming frames on three pages sends the operator hunting. A run with a judge sends each round to it first and closes on one batch review of the picks it held, as `judge.md` beside this file states.
 
 1. Run `frameboard show <page>/<frame>...` on the frames under decision, every width and case frame of each, so the open board marks them.
-2. Put the page address `show` returned in the turn's text and again in the question, with the frames it marks.
+2. Put the page address `show` returned, and on a first handover the edit link per `board.md`, in the turn's text and again in the question, with the frames it marks.
 3. Name in each option the frame it stands for, such as `craft-pill-row-1280`.
 
 `show` returns the page's address, and no Frameboard verb returns one opening on the marked frames alone. Name the page and the frames until Frameboard ships that address, then put it in the question instead.

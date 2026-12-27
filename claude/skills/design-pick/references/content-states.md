@@ -22,20 +22,29 @@ A surface that also adds a control takes both this file and the strip. Draw each
 
 ## Which states
 
-Read the table as what to check and never as a set to fill, since most surfaces reach only a few.
+Read the tables as what to check and never as a set to fill, since most surfaces reach only a few.
 
-| State        | Name in the frame | Drawn when                                   |
-| ------------ | ----------------- | -------------------------------------------- |
-| Empty        | `empty`           | Nothing is there yet, or nothing matches     |
-| One          | `one`             | A single item reads differently from several |
-| Many         | `many`            | There is enough to scroll or overflow        |
-| Long         | `long`            | One name or value is too long for its place  |
-| Loading      | `loading`         | A person waits on it                         |
-| Failed       | `failed`          | The load or the save can break               |
-| Just changed | `changed`         | Something was added, removed, or saved       |
+| State   | Name in the frame | Drawn when                                   |
+| ------- | ----------------- | -------------------------------------------- |
+| Empty   | `empty`           | Nothing is there yet, or nothing matches     |
+| One     | `one`             | A single item reads differently from several |
+| Many    | `many`            | There is enough to scroll or overflow        |
+| Long    | `long`            | One name or value is too long for its place  |
+| Loading | `loading`         | A person waits on it                         |
+| Failed  | `failed`          | The load or the save can break               |
+
+A person's own actions add four more.
+
+| State            | Name in the frame | Drawn when                                           |
+| ---------------- | ----------------- | ---------------------------------------------------- |
+| Just changed     | `changed`         | Something was added, removed, or saved               |
+| Selected         | `selected`        | One item can be chosen or is the current one         |
+| Several selected | `selected-many`   | More than one can be chosen at once                  |
+| Hidden           | `hidden`          | A part can be collapsed, filtered out, or turned off |
 
 Take what each state owes from `${CLAUDE_SKILL_DIR}/../ui-craft/references/states.md`, and from `lists.md` beside it for a list a person edits.
 
+- Check each state at the narrowest width and in both themes, since a selected row or a long name often fails in only one of them
 - Draw both looks where one row holds two that differ, such as `empty` and `empty-filtered`, or `failed-load` and `failed-save`
 - Name a state left out only where a reader would expect it, with the reason, such as `no loading: the list is already in memory`, in the message that hands the frames over
 
@@ -98,10 +107,10 @@ The state sits before the width, so the frame still reads as its arm.
 
 Copy the winner's normal look alone onto a `00-next` page, under the name `drawing.md` gives it. The state frames stay on the question's page.
 
-Never name a state `smallest`, `largest`, or `short`, which a rule round takes, `states`, which a control's strip takes, or `window`, which the operator's own window takes. Tell the judge that a state frame names its arm, so a pick reads `arm-2` and never `arm-2-empty`.
+Never name a state `smallest`, `largest`, or `short`, which a rule round takes, `states`, which a control's strip takes, `window`, which the operator's own window takes, `page`, which a look round takes, or `compare`, which a compare frame takes. Tell the judge that a state frame names its arm, so a pick reads `arm-2` and never `arm-2-empty`.
 
 ### Place
 
-Stack the states under the arm's normal look, one row per state in the order of the table, each 80px below the lowest edge of the row above. Start below the control strip where the arm already has one. Then wrap the group's section again under the same name and tone, as `sections.md` beside this file states for a later frame.
+Stack the states under the arm's normal look, one row per state in the order of the tables, each 80px below the lowest edge of the row above. Start below the control strip where the arm already has one. Then wrap the group's section again under the same name and tone, as `sections.md` beside this file states for a later frame.
 
 Where a later round already sits below the winner, give the states a row of their own under the last round and wrap them in a section named `<arm section>-states`, such as `arm-2-states`. Continue on the page's next `-<k>` past the height limit in `drawing.md`.

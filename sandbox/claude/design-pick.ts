@@ -79,6 +79,15 @@ export default scenario({
         '         it elsewhere under .canon/. Not yet measured on Frameboard.',
       )
       ctx.log.info(
+        '         The first handover carries two links, the page address and an edit link from',
+      )
+      ctx.log.info(
+        '         frameboard open with the time it ends, and an Also changed list comparing each',
+      )
+      ctx.log.info(
+        '         arm with arm 0, or a line saying nothing else changed once the comparison ran.',
+      )
+      ctx.log.info(
         'Not reached: the loop, the pick, and the hand-off. The loop stops on a person saying the',
       )
       ctx.log.info(

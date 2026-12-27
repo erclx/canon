@@ -65,6 +65,8 @@ A composite capture draws neither a section nor a tone, so only the live board s
 
 A section reaches past its frames, by 238px above and 78px below for a device group on Frameboard 0.76.1. A round spaced from frames alone puts its own section inside the box above. Read the page's `sections` from `frameboard list --json`, each carrying a `box` and the `frames` it wraps.
 
+The steps say round, and they hold for any groups stacked on a page, such as the kinds on a reference page.
+
 - Take the lowest edge of the round before as the lowest of its section box bottoms and its frame bottoms, so an unwrapped group still counts
 - Take the top padding as the lowest `y` among a section's wrapped frames minus its box `y`, and the largest one on the page where they differ
 - Reserve 240px as the top padding on a page holding no section yet
