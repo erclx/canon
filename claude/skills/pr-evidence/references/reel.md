@@ -23,7 +23,7 @@ This file films a short reel of what the checklist asks a reviewer to try, hosts
 
 No operator is present, so the run is unattended end to end.
 
-- Film the address the caller passed, joined to the config's `access` value, and start no server
+- Film the address the caller passed, or the one `### Pick the app` reads, joined to the config's `access` value, and start no server
 - Approve nothing. The beats come from a checklist a reviewer already reads, and the still check below is the guard against posting a wrong take.
 - Compose nothing, since the reel is the product
 - Write inside `.canon/tmp/pr/reel/<number>/` at the current worktree's root, since a reel is thrown away once posted
@@ -40,6 +40,8 @@ A pull request that overlaps another open one films its reel once, at the head i
 ## With no server to film
 
 A reel the comment already carries goes forward under the older head it names. With no reason beside it, the lift's `reel-unsettled` reads as unexplained, so any local reading other than `ok` films nothing and ends here, a missing one included.
+
+When the record's `targets` names more than one app, skip this section, since `### Pick the app` reads each width's own server.
 
 - When the record's `reels` holds one whose head the caller found trailing the tip, skip as `no-server: <local reason>`, naming the reason the local read returned
 - When the local step held no record at all, as an older binary answers, skip as `no-server: unread` on a trailing reel
@@ -74,12 +76,23 @@ A checklist with one group gives up to three beats from it. A checklist with fou
 
 Read `${CLAUDE_SKILL_DIR}/references/reel-widths.md` before ordering the beats, since each width its boxes name films a reel of its own, and run everything below once per width.
 
+### Pick the app
+
+`canon take` films one address a run, so a reel holds one app. Skip this section unless the `canon pr local` record's `targets` names more than one, and otherwise settle it once per width, before ordering that width's beats.
+
+1. Count the filmable boxes at the width by their `(app: <name>)` mark, giving a box with no mark to the first name in `targets`.
+2. Pick the app with the most, or the earlier name in `targets` on a tie, and order the beats from its boxes alone.
+3. Run `canon pr local --target <name> --json` and film at the `url` it returns, `main` included.
+
+When that read refuses, skip the width as `<width>=no-server: <reason>` off its record, whether or not a reel trails. Never film the next app in its place, since the refusal is a server the builder still has to start.
+
 ### Hold the coverage
 
 A reviewer watching three beats cannot tell whether the reel skipped a group or the group had nothing to film. Once the beats are ordered, hold two lists of group labels, in checklist order:
 
 - Filmed: each group with at least one beat
 - Left out: each other group, whether the filter emptied it or the cap of three ran out first
+- Left out as `<label> (<app>)`: each group holding a box of an app the reel did not film, beside its plain label under filmed when the group spans both
 
 Write the two as one line, `filmed: <labels> · left out: <labels>`, joining labels with a comma and writing `none` for an empty list. A checklist with one group and three beats reads `filmed: Board · left out: none`, and one with four groups names the fourth as left out.
 
