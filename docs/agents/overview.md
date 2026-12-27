@@ -39,7 +39,8 @@ A bare name carried by two folders of one root resolves to neither and exits 1, 
 
 `--frames <file...>` swaps the routes for board frames, each read light and dark with no `inventory.toml`. Name a frame by the address its board serves, since a file opens without the board's own sheets. A name ending in `-<px>` sets the width.
 
-- `color`, `font-size`, `radius`, `shadow`, and `duration` end on a distinct count against `canon/DESIGN.md`, or against its stylesheet where it holds no values
+- `color`, `font-size`, `radius`, `shadow`, and `duration` end on a distinct count against `canon/DESIGN.md`
+- `color`, `radius`, and `shadow` compare with its stylesheet instead where the record holds no values
 - `text-style` lists each size, weight, and underline by role, and ends on `notes` naming near matches
 - `undefined` in the record names each custom property nothing defines, which makes the total unreliable
 

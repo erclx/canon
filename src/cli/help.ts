@@ -102,7 +102,7 @@ const EXAMPLES = [
   'canon docs list --json',
   'canon docs agents',
   'canon capture web/public/previews/design-tokens/index.html --selector body --out assets/evidence',
-  'canon inventory font-size --frames .canon/board/<page>/00-current/*.html --json',
+  'canon inventory color --frames http://127.0.0.1:4173/frames/<project>/<page>/<frame>.html --json',
   'canon drive http://localhost:4173 run.json --json',
   'canon take http://localhost:4173 plan.json --out takes --json',
   'pbpaste | canon feedback',
