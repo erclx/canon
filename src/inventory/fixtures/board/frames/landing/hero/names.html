@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Every way a frame names a color</title>
+    <link rel="stylesheet" href="/tokens.css" />
+    <style>
+      :root {
+        --empty: ;
+        --alias: var(--color-behind-alias);
+        --unused-alias: var(--color-never-read);
+      }
+      .gone {
+        color: var(--color-gone);
+      }
+      .loses {
+        color: var(--color-overruled);
+      }
+      .loses.on {
+        color: #111111;
+      }
+      .settles {
+        color: var(--color-in-transition);
+        transition: color 4s;
+      }
+      .two {
+        border: var(--border-width-gone) solid var(--border-color-gone);
+      }
+      .fallback {
+        color: var(--color-optional, red);
+      }
+      .nested-fallback {
+        color: var(--color-optional, var(--color-in-fallback));
+      }
+      .inner {
+        --color-inner: #0000ff;
+      }
+      .inner p {
+        color: var(--color-inner);
+      }
+      .aliased {
+        color: var(--alias);
+      }
+      .filtered {
+        filter: var(--empty) blur(0);
+      }
+      .hovered:hover {
+        color: var(--color-on-hover);
+      }
+      .no-such-element {
+        color: var(--color-unmatched);
+      }
+      .badge::after {
+        content: 'new';
+        background: linear-gradient(var(--color-in-pseudo), #ffffff);
+      }
+      .outer {
+        & .deep {
+          color: var(--color-nested);
+        }
+      }
+      @media print {
+        body {
+          color: var(--color-in-print);
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          border-color: var(--color-dark-only);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="gone">Gone</p>
+    <p class="loses on">Loses the cascade</p>
+    <p class="settles">In transition</p>
+    <p class="two">Two names in one value</p>
+    <p class="fallback">Fallback</p>
+    <p class="nested-fallback">Nested fallback</p>
+    <div class="inner"><p>Defined above, not at the root</p></div>
+    <p class="aliased">Aliased</p>
+    <p class="filtered">Defined as empty</p>
+    <p class="hovered">Hovered</p>
+    <p class="badge">Badge</p>
+    <div class="outer"><p class="deep">Deep</p></div>
+    <p style="color: var(--color-inline)">Inline</p>
+  </body>
+</html>

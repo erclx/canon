@@ -4,7 +4,7 @@ import type { Browser, Page } from 'playwright-core'
 import { probeLayout } from '@/driver/probes/layout'
 
 /**
- * Pins the four faults against one fixture and the shapes that only resemble
+ * Pins the faults against one fixture and the shapes that only resemble
  * them against another. It skips without a browser binary, so green is no
  * evidence it passed.
  */
@@ -155,6 +155,142 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
 
     expect(findings.map((finding) => finding.selector)).toEqual(['button#save'])
   }, 120_000)
+
+  it.each([
+    [
+      'a button past a clip inside the page',
+      `<div style="overflow-x:clip"><div style="display:flex;width:1000px">
+         <button id="off" style="margin-left:900px;width:90px">Send</button>
+       </div></div>`,
+      'button#off',
+      '190px',
+    ],
+    [
+      'words a hidden parent cuts',
+      `<div style="width:200px;overflow:hidden">
+         <p id="off" style="margin:0;white-space:nowrap"><span style="display:inline-block;width:190px"></span>These words run on</p>
+       </div>`,
+      'p#off',
+      'past the edge',
+    ],
+    [
+      'a button a locked page cuts',
+      `<body style="overflow-x:hidden">
+         <button id="off" style="margin-left:750px;width:90px">Send</button>`,
+      'button#off',
+      '40px',
+    ],
+    [
+      'the last button of a strip that itself runs off',
+      `<div style="overflow-x:clip"><div style="width:900px;overflow-x:auto"><div style="width:1500px">
+         <button id="off" style="margin-left:1400px;width:100px">Send</button>
+       </div></div></div>`,
+      'button#off',
+      '100px',
+    ],
+  ])(
+    'should report %s at the right edge',
+    async (_case, html, selector, measured) => {
+      const findings = await read(`<style>body{margin:0}</style>${html}`)
+
+      expect(findings.map((finding) => finding.selector)).toEqual([selector])
+      expect(findings[0]?.detail).toContain('nothing scrolls')
+      expect(findings[0]?.measured).toContain(measured)
+    },
+    120_000,
+  )
+
+  it('should report words an element cuts with its own overflow', async () => {
+    const findings = await read(
+      `<style>body{margin:0}</style><h2 id="off" style="width:200px;overflow:hidden;white-space:nowrap">A heading far longer than the box it sits in</h2>`,
+    )
+
+    expect(findings).toMatchObject([
+      {
+        selector: 'h2#off',
+        detail: expect.stringContaining('nothing scrolls'),
+      },
+    ])
+  }, 120_000)
+
+  it.each([
+    [
+      'an open menu in a clipped page',
+      `<div style="position:relative;overflow-x:clip;height:200px">
+         <div style="position:absolute;left:810px;width:200px"><a id="off" href="#">Home</a></div>
+       </div>`,
+    ],
+    [
+      'a fixed bar',
+      `<div style="position:fixed;top:0;left:805px;width:200px"><a id="off" href="#">Buy</a></div>`,
+    ],
+  ])(
+    'should say %s waits whole past the edge',
+    async (_case, html) => {
+      const findings = await read(`<style>body{margin:0}</style>${html}`)
+
+      expect(findings).toMatchObject([
+        {
+          selector: 'a#off',
+          detail: expect.stringContaining('waits whole past the right edge'),
+        },
+      ])
+    },
+    120_000,
+  )
+
+  it('should name what makes an unclipped page scroll sideways', async () => {
+    const findings = await read(
+      `<body style="margin:0"><button id="wide" style="width:950px">Send</button>`,
+    )
+
+    expect(findings).toMatchObject([
+      {
+        selector: 'button#wide',
+        detail: expect.stringContaining('scrolls sideways'),
+        measured: '150px of it is past the edge',
+      },
+    ])
+  }, 120_000)
+
+  it.each([
+    [
+      'links in a strip that scrolls',
+      `<div style="overflow-x:auto"><div style="width:1500px">
+         <a href="#" style="margin-left:1400px">Last</a>
+       </div></div>`,
+    ],
+    [
+      'a menu hidden from view',
+      `<div style="overflow-x:clip"><nav style="visibility:hidden;margin-left:900px;width:200px">
+         <a href="#">Home</a>
+       </nav></div>`,
+    ],
+    [
+      'a menu hidden from assistive technology',
+      `<div style="overflow-x:clip"><nav aria-hidden="true" style="margin-left:900px;width:200px">
+         <a href="#">Home</a>
+       </nav></div>`,
+    ],
+    [
+      'words nested in a wrapper only a screen reader gets',
+      `<div style="position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap"><span>Hidden from sight</span></div>`,
+    ],
+    [
+      'a picture with no text',
+      `<div style="overflow-x:clip"><div style="width:1200px;height:80px;background:#ccc"></div></div>`,
+    ],
+    [
+      'a line cut with an ellipsis',
+      `<p style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A long line of words that is <a href="#">cut on purpose</a></p>`,
+    ],
+  ])(
+    'should leave out %s at the right edge',
+    async (_case, html) => {
+      expect(await read(`<style>body{margin:0}</style>${html}`)).toEqual([])
+    },
+    120_000,
+  )
 
   it('should group the repeats of one container into one finding', async () => {
     const card =

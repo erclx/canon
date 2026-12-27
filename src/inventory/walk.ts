@@ -9,6 +9,11 @@ import {
   launchSandboxFix,
 } from '@/browser/engine'
 import type { Reading } from '@/inventory/group'
+import {
+  readNamedValues,
+  readPropertyGaps,
+  type PropertyGaps,
+} from '@/inventory/properties'
 import type { Subject } from '@/inventory/subjects'
 
 /**
@@ -24,6 +29,7 @@ import type { Subject } from '@/inventory/subjects'
 export interface WalkTarget {
   readonly label: string
   readonly url: string
+  readonly width?: number
 }
 
 /**
@@ -36,27 +42,37 @@ export interface WalkOptions {
   readonly subject: Subject
   readonly query: string
   readonly frames: boolean
+  /** Custom properties to compute on each frame, for a record holding no value itself. */
+  readonly named?: readonly string[]
 }
 
 /** A target that answered, and the elements read off it. */
 export interface TargetReading {
+  readonly label: string
   readonly location: string
   readonly elements: number
+  readonly width: number
 }
+
+/** The window every target opens at, unless a frame names the width it was drawn at. */
+const WINDOW = { width: 1280, height: 720 } as const
 
 export type WalkRefusal =
   | 'browser-missing'
   | 'sandbox-blocked'
   | 'server-unreachable'
+  | 'frames-missing'
   | 'walk-failed'
 
 export type WalkResult =
-  | {
+  | ({
       readonly status: 'read'
       readonly readings: readonly Reading[]
       readonly targets: readonly TargetReading[]
+      /** What `named` computed to across every frame and theme, each once. */
+      readonly computed: readonly string[]
       readonly durationMs: number
-    }
+    } & PropertyGaps)
   | {
       readonly status: 'failed'
       readonly reason: WalkRefusal
@@ -95,31 +111,59 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
 
   const readings: Reading[] = []
   const targets: TargetReading[] = []
+  const undefinedNames = new Set<string>()
+  const unreadable = new Set<string>()
+  const computed = new Set<string>()
 
-  const readInto = async (page: Page, location: string): Promise<void> => {
+  const readInto = async (
+    page: Page,
+    { label, width = WINDOW.width }: WalkTarget,
+    location: string = label,
+  ): Promise<void> => {
     const rows = await page.evaluate(options.subject.read, {
       query: options.query,
       subject: options.subject.name,
     })
     for (const row of rows) readings.push({ location, ...row })
-    targets.push({ location, elements: rows.length })
+    targets.push({ label, location, elements: rows.length, width })
+    if (!options.frames) return
+    const gaps = await page.evaluate(readPropertyGaps)
+    for (const name of gaps.undefined) undefinedNames.add(name)
+    for (const sheet of gaps.unreadable) unreadable.add(sheet)
+    if (!options.named) return
+    const values = await page.evaluate(readNamedValues, {
+      subject: options.subject.name,
+      named: options.named,
+    })
+    for (const value of values) computed.add(value)
   }
 
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({ viewport: WINDOW })
 
     for (const target of options.targets) {
       if (!options.frames) {
         await page.goto(target.url, { waitUntil: 'domcontentloaded' })
         await enterKeyboardModality(page)
-        await readInto(page, target.label)
+        await readInto(page, target)
         continue
       }
 
       // A frame's stylesheets and fonts change what computes, so the read waits for load.
       await page.emulateMedia({ colorScheme: 'light' })
-      await page.goto(target.url, { waitUntil: 'load' })
-      await readInto(page, target.label)
+      await page.setViewportSize({
+        ...WINDOW,
+        width: target.width ?? WINDOW.width,
+      })
+      const answer = await page.goto(target.url, { waitUntil: 'load' })
+      // A missing frame answers with a page of its own, which would read as a clean one.
+      if (answer && answer.status() >= 400) {
+        return failed(
+          'frames-missing',
+          `${target.url} answered ${answer.status()}`,
+        )
+      }
+      await readInto(page, target)
 
       // The dark read sets both `data-theme` and the media query and finishes each color transition.
       await page.emulateMedia({ colorScheme: 'dark' })
@@ -129,7 +173,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
           if (animation instanceof CSSTransition) animation.finish()
         }
       })
-      await readInto(page, darkLabel(target.label))
+      await readInto(page, target, darkLabel(target.label))
     }
   } catch (error) {
     return failed(
@@ -145,6 +189,9 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     status: 'read',
     readings,
     targets,
+    undefined: [...undefinedNames].sort(),
+    unreadable: [...unreadable].sort(),
+    computed: [...computed],
     durationMs: Date.now() - started,
   }
 }

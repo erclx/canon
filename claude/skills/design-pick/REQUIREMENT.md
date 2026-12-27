@@ -27,7 +27,7 @@ Every round puts real candidates in front of the operator at every width the sur
 - References are gathered before drafting, and each arm names the kept reference it draws on and what it takes, or says none backs it
 - Every arm is rendered, passes the `design-taste` preflight, and is judged against a stated bar before handover, and a missing browser or a board that will not start is reported as a refusal
 
-Every frame is measured before handover for uneven spacing, overlapping or cut controls, and values off the design record. Each finding is fixed or reported with a reason, none holds the round, and a value the operator accepted is not raised again.
+Every frame is measured before handover for uneven spacing, overlapping or cut controls, values off the design record, and text styles that nearly match. Each finding is fixed or reported with a reason, none holds the round, and a value the operator accepted is not raised again.
 
 ### Controls and windows
 
@@ -51,7 +51,7 @@ A rule round, whose answer many surfaces follow, also draws each arm at its smal
 
 The pick lands only once it holds at every width, and the run leaves a record of what lost.
 
-- No pick folds into the surface while any of its frames scrolls sideways at the width it was drawn at or at 320, and the hold names that width
+- No pick folds into the surface while any of its frames scrolls sideways, or cuts a control or text off the right edge by accident, at the width it was drawn at or at 320, and the hold names that width
 - The pick comes through the structured question surface with the recommendation first and every option's cost, and the winner lands in one change
 - With a judge live, the question waits for its verdict or says it is missing, and a silent judge never holds it for good
 - A pick given in the operator's own words is restated in one sentence before a redraw, and a reopened question names the earlier arms that already meet the new wish

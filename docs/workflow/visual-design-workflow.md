@@ -40,7 +40,7 @@ Before the pull request opens, the worker runs two checks.
 
 - `focus` reads where keyboard focus lands and whether it shows
 - `details` reads disclosure state
-- `axe` runs the accessibility engine, and `layout` reads uneven spacing, overlapping controls, and a cut one, each only when named
+- `axe` runs the accessibility engine, and `layout` reads uneven spacing, overlapping controls, a cut one, and content off the right edge, each only when named
 
 Run `canon drive --help` for the step kinds and the run file shape. A run file naming `"colorScheme": ["light", "dark"]` drives every viewport once per theme, and each pass and finding then carries its `colorScheme`. A run naming none renders the page's default theme alone.
 

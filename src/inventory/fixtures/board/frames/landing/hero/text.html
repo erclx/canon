@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Text by role</title>
+    <style>
+      body {
+        font: 400 16px sans-serif;
+      }
+      h1 {
+        font-size: 48px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 30px;
+        font-weight: 700;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      main p a {
+        text-decoration: underline;
+      }
+      .cta {
+        padding: 8px 16px;
+        background: #121212;
+        color: #ffffff;
+        font-weight: 600;
+      }
+      code {
+        font-size: 13px;
+      }
+      nav a {
+        font-size: 14px;
+      }
+      footer a {
+        font-size: 12px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        font-size: 99px;
+      }
+      .closed {
+        display: none;
+        font-size: 98px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav><a href="#">Docs</a></nav>
+    </header>
+    <main>
+      <article>
+        <header><a href="#">In an article</a></header>
+        <h1>Ship it</h1>
+        <h2><a href="#">A linked heading</a></h2>
+        <p>
+          Read <a href="#"><span>the guide</span></a> and run
+          <code>canon</code>.
+        </p>
+        <a class="cta" href="#">Start</a>
+        <input style="font-size: 17px" value="Name" />
+        <span class="sr-only">Hidden from sight</span>
+        <div class="sr-only"><span style="font-size: 97px">Nested</span></div>
+        <div class="closed"><p>Not open</p></div>
+      </article>
+    </main>
+    <footer><a href="#">Terms</a></footer>
+  </body>
+</html>

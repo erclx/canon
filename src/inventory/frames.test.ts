@@ -71,4 +71,37 @@ describe('resolveFrames', () => {
       paths: ['round/gone.html', 'round'],
     })
   })
+
+  it('should take a served address as given, labeled by its path on the board', () => {
+    const url = 'http://127.0.0.1:4173/frames/landing/01-hero/arm-1.html'
+
+    const result = resolveFrames([url], root)
+
+    expect(result).toEqual({
+      kind: 'resolved',
+      frames: [{ label: 'landing/01-hero/arm-1.html', url }],
+    })
+  })
+
+  it('should keep a file and an address in the order they were named', () => {
+    const file = frame('round/arm-1.html')
+    const url = 'http://localhost:4173/other/arm-2.html'
+
+    const result = resolveFrames([url, file], root)
+
+    expect(
+      result.kind === 'resolved' && result.frames.map((entry) => entry.label),
+    ).toEqual(['other/arm-2.html', 'arm-1.html'])
+  })
+
+  it.each([
+    ['arm-1-390.html', 390],
+    ['arm-1-window-1600.html', 1600],
+    ['arm-1.html', undefined],
+    ['drive-241.html', undefined],
+  ])('should read the width %s names as %s', (name, width) => {
+    const result = resolveFrames([frame(`round/${name}`)], root)
+
+    expect(result.kind === 'resolved' && result.frames[0]?.width).toBe(width)
+  })
 })

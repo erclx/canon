@@ -71,7 +71,7 @@ const PROBE_NOTES: Record<ProbeName, string> = {
   'diagram-strokes': 'an SVG label a stroke crosses, in either paint order',
   axe: 'axe-core on WCAG 2.2 A and AA, frames excluded, run only when named',
   layout:
-    'uneven padding or gaps, overlap, or a cut control, run only when named',
+    'uneven padding or gaps, overlap, a cut control, or a control or text off the right edge, run only when named',
 }
 
 export function register(program: Command): void {
