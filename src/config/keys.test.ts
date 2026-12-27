@@ -221,6 +221,15 @@ describe('an unedited starter read by every reader', () => {
       'area: docs',
     ])
   })
+
+  it('should read the label map with size and risk labels on', () => {
+    const map = parseLabelMap(starterText(spec('pr-labels.toml')))
+
+    expect(map).toMatchObject({
+      size: { small: 100, medium: 500 },
+      risk: { high: ['.github/'] },
+    })
+  })
 })
 
 describe('a fully uncommented starter read by every reader', () => {

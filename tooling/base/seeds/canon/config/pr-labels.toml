@@ -32,13 +32,13 @@ release-managed = ["CHANGELOG.md", ".release-please-manifest.json"]
 
 # One size label from the changed lines, tests and declined paths left out.
 # Each limit is the most lines that size holds, and above medium is L.
-
-# [size]
+# Delete the table to turn size labels off.
+[size]
 # small = 100
 # medium = 500
 
 # One risk label the plan or the builder names, never lowered by a push.
 # A change under a high path is always high.
-
-# [risk]
-# high = [".github/"]
+# Delete the table to turn risk labels off.
+[risk]
+high = [".github/"]

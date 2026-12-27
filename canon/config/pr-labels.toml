@@ -14,7 +14,7 @@ paths = [
   "internal/rules/",
   "internal/governance.toml",
 ]
-color = "2da44e"
+color = "1b7c83"
 
 [domains."area: tooling"]
 paths = ["tooling/"]
@@ -23,7 +23,7 @@ color = "a371f7"
 [domains."area: cli"]
 # A new scripts/ folder goes bare until canon labels audit names it.
 paths = ["src/", "scripts/eval/"]
-color = "d29922"
+color = "0a3069"
 
 [domains."area: sandbox"]
 paths = ["sandbox/", "src/sandbox/"]
@@ -57,7 +57,7 @@ paths = [
   ".claude/hooks/",
   ".claude/settings.json",
 ]
-color = "6e7781"
+color = "6e1e78"
 
 [domains."area: context"]
 # The context entries and the design record, with the hand-drawn brand
@@ -69,7 +69,7 @@ paths = [
   "CLAUDE.md",
   "assets/brand/",
 ]
-color = "56d364"
+color = "f778ba"
 
 [domains."area: repo"]
 # Repository configuration belonging to no domain, this map included.

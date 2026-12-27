@@ -27,14 +27,14 @@ export function missingLabels(
 /** The approved colors for a new label, in the order the map assigns them. */
 export const PALETTE: readonly string[] = [
   '1f6feb',
-  '2da44e',
+  '1b7c83',
   'a371f7',
-  'd29922',
+  '0a3069',
   'bf3989',
   '0598bc',
   'e16f24',
-  '6e7781',
-  '56d364',
+  '6e1e78',
+  'f778ba',
   'd2a8ff',
   '79c0ff',
   'ffa657',

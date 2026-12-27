@@ -1,10 +1,24 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { RISK_LABELS, SIZE_LABELS } from '@/labels/grade'
+import { readLabelMap } from '@/labels/map'
 import {
   colorFor,
   driftedLabels,
   gradedLabels,
   missingLabels,
+  PALETTE,
 } from '@/labels/sync'
+
+const REPO = join(import.meta.dirname, '..', '..')
+const STARTER = join(REPO, 'tooling', 'base', 'seeds')
+
+/** The color each topic label takes from a shipped map, failing on a map that does not load. */
+function shippedColors(root: string): string[] {
+  const map = readLabelMap(root)
+  if (map.kind !== 'map') throw new Error(`${root} holds no readable label map`)
+  return map.domains.map(colorFor)
+}
 
 describe('missingLabels', () => {
   it('should list each map label the remote lacks, in map order', () => {
@@ -41,6 +55,21 @@ describe('colorFor', () => {
     expect(
       colorFor({ label: 'cli', prefixes: ['src/'], color: 'abcdef' }, 3),
     ).toBe('abcdef')
+  })
+})
+
+describe('a topic color beside the size and risk colors', () => {
+  const graded = [
+    ...Object.values(SIZE_LABELS),
+    ...Object.values(RISK_LABELS),
+  ].map(({ color }) => color)
+
+  it.each([
+    ['the palette', () => PALETTE],
+    ["this repository's map", () => shippedColors(REPO)],
+    ["the starter's map", () => shippedColors(STARTER)],
+  ])('should never match one in %s', (_, colors) => {
+    expect(colors().filter((color) => graded.includes(color))).toEqual([])
   })
 })
 
