@@ -33,9 +33,9 @@ Holds the Evidence comment, one of three parts of a pull request page that each 
 
 Holds the split behind `canon pr post`, `thread --threads`, and `resolve`. Only a thread's state and its resolve go over GraphQL, beside the draft flips, since REST carries neither.
 
-- `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, which posted nothing.
+- `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, and a refused reply goes back into the comment.
 - The module decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
-- A reply matches on the original line, since GitHub nulls the current one after a push, and a line matching two threads stays in the comment
+- A reply matches on severity and the original line, since GitHub nulls the current one after a push. Two matches, or a finding the review still lists, keep it in the comment.
 - A reply a response sent ends on a hidden marker, since the reviewer and the worker post from one account and a later edit has to find its own
 
 ### `src/listeners/`
