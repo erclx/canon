@@ -143,6 +143,13 @@ On an overruled round, move the `picked` tone so the page shows the decision. Cl
 
 Then mute each answered round that has a later round below it on its page, renaming its winner to end on `-picked` first, as `## Tones` in `sections.md` states. The hold kept it bright past the draw that would have muted it.
 
+### Lock the finished version
+
+Lock the picked frames, and send the controller the pick, only once the judge has passed the finished version, in place of the lock Step 6 of `SKILL.md` runs. A planner reads the lock as final, so a design still changing costs an amended plan.
+
+- Read the version as passed when the frames are the judge's own pick unchanged, or when it has answered `agree` on every numbered change since
+- Lock on the operator's word alone when the run has no judge, when the judge is silent or gone, or when they release the pick over a `disagree`
+
 ### When the picks answer an intake
 
 A batch review whose picks leave no item unread in an intake folder closes that folder too. Put the grouping and the reach questions in the same call as the outcomes, per `${CLAUDE_SKILL_DIR}/../plan-intake-answer/references/ship-together.md`, and land both in the folder's overview, so the intake walk asks neither again.
@@ -159,6 +166,7 @@ A change made once the design is called locked goes to the judge like any round,
 2. Ask for `agree` or `disagree` on every number. Never ask the judge to write only on a fault, since its silence would then read as approval.
 3. Read a number with no reply as unjudged, and ask for it again by number.
 4. Take a `disagree` to the operator with its reason, since the change was their ask, and send a reworked change under a new number.
-5. Send the close again when the operator ends the session, if a change opened the judge after the last one.
+5. Unlock each frame a change reworks with `frameboard frame lock <ref> --off`, and lock the final frames once that change is agreed.
+6. Send the close again when the operator ends the session, if a change opened the judge after the last one.
 
 Tell the operator which changes are judged and which are not, by number, in every reply that hands over a change and again before the session ends. Report each change as unjudged when the judge session is gone or silent, and never as passed.

@@ -1,6 +1,6 @@
 ---
 title: Orchestrator design launch
-description: The launch for a design session, being an app drive, a sketch round, or an intake pass that will draw, run under the planner role, always as a talk session, the name it takes, the judge launched beside it or added mid-run on the operator's ask, and how a pick reaches a worker
+description: The launch for a design session, being an app drive, a sketch round, or an intake pass that will draw, run under the planner role, always as a talk session, the name it takes, the judge launched beside it or added mid-run on the operator's ask, and how a final pick reaches a planner and a worker
 ---
 
 # Dispatch a design session
@@ -10,7 +10,7 @@ A design session is a planner whose record is an app drive under `app-drive`, a 
 Launch it as a talk session every time, since the operator judges a design by looking and only the operator can make a round's pick. The talk sentence and the `-talk` suffix come from `orchestrator-talk-launch.md`.
 
 ```bash
-claude --bg --model <model> --effort <effort> -n "planner-<project>-design-<topic>-talk" "Run /canon:role-planner, then /canon:design-pick <ask>. This is a talk session: the operator will talk with you here, so run your role's talk clause, and message your controller when the operator ends the conversation. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it when the pick is made, carrying the winning arm's frame refs and the page ref, and message it again if you stop on a question."
+claude --bg --model <model> --effort <effort> -n "planner-<project>-design-<topic>-talk" "Run /canon:role-planner, then /canon:design-pick <ask>. This is a talk session: the operator will talk with you here, so run your role's talk clause, and message your controller when the operator ends the conversation. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it when the pick is final and its frames are locked, carrying the winning arm's frame refs and the page ref, and message it again if you stop on a question."
 ```
 
 A drive swaps the middle of the brief to `/canon:app-drive <target>` and asks for the ready list in place of the pick, which that skill's close sends.
@@ -91,5 +91,13 @@ Judge the <outcome> the session whose sessionId is <sender-id> sends you, agains
 ## Landing the pick
 
 A design session never applies its pick, per `role-planner`. On the pick message, file the build itself as the row, with no row ahead of it to land the design. Its plan cites the winning frames under `## Design references`, and its worker carries their values through `design-record` in the same pull request.
+
+### Wait for the lock
+
+A design still being judged changes under its plan, so send the cited frames to a planner only once they are final. Read each one's `locked` field from `frameboard list --root <main-root>/.canon/board --json`.
+
+- Wait for the design session's next message while any cited frame reads `false` or is missing from the list, and tell the operator which one holds the plan
+- Send the plan sooner when the operator asks, and write in the task that the look is still open
+- Take the design session's word that the pick is final when it reports a Frameboard with no lock verb
 
 The `ui-audit` and `ui-performance` skills take no launch of their own, since each runs inside another skill.
