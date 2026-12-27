@@ -357,13 +357,18 @@ export function answersLines(body: string): boolean {
   return answersIn(body).some(({ name }) => name.line !== undefined)
 }
 
-/** The one thread an answer names, or none when no thread or several answer to the name. */
+/**
+ * The one thread an answer names, or none when no thread or several answer to
+ * the name. An answer to a UI box names a line too, and no thread holds one.
+ */
 function threadFor(
   { name }: Answer,
   threads: readonly ReviewThread[],
 ): ReviewThread | undefined {
-  const { file, line } = name
-  if (line === undefined) return undefined
+  const { severity, file, line } = name
+  const isBox =
+    severity !== undefined && severityOf(`**${severity}**`) === undefined
+  if (line === undefined || isBox) return undefined
   const matches = threads.filter((at) => isNamedBy({ file, first: line }, at))
   return matches.length === 1 ? matches[0] : undefined
 }

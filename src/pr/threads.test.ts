@@ -365,6 +365,19 @@ describe('threads', () => {
       })
     })
 
+    it('should keep an answer to a UI box on a line a thread sits on', () => {
+      const body = response(
+        '- **UI box 3**, `a.ts` line 12: fixed in `abc1234`.',
+      )
+
+      const result = splitResponse(body, [thread()])
+
+      expect(result).toMatchObject({ body, replies: [] })
+      expect(result.kept).toEqual([
+        { severity: 'UI box 3', file: 'a.ts', line: 12 },
+      ])
+    })
+
     it('should keep a finding that names no line', () => {
       const body = response('- **minor**, `PR body`: the box is unticked.')
 
