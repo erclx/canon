@@ -20,7 +20,7 @@ canon pr local --json
 
 - Skip the server read when the check record carries no `reels`, since the lift owes no re-film there
 - On `ok`, push as Step 6 states
-- On any other reason, follow `### The preview server` in `role-worker`, which names the reasons that start one and the wait, then push whatever the verb reads after it
+- On any other reason, follow `${CLAUDE_SKILL_DIR}/../role-worker/references/preview-server.md`, which names the reasons that start one and the wait, then push whatever the verb reads after it
 
 ## A server that will not start
 

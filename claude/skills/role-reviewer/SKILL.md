@@ -55,6 +55,8 @@ The code reviewer reads the artifact and the contract it answers to, and stops t
 - Read none of the above as a UI reviewer. `review-ui` states its own reads, and a UI pass that has read the diff drives towards what it expects the code to do.
 - Treat the cross-branch facts the launch carries as inputs, such as a sibling sharing a file or a settled merge order. One reaches the comment only as a finding confirmed at the head.
 
+As the code reviewer of a pull request that changes a screen, settle the operator's note on the first pass per `${CLAUDE_SKILL_DIR}/../role-worker/references/first-note.md`, taking it from the task or what that links. On a later pass, recheck only the lines still open. Never post `## Review closed` over a line left unexplained.
+
 ## The board is read-only
 
 - Never write `.canon/tasks/priority.md`, `.canon/tasks/backlog.md`, a task file, or a plan. Each is gitignored, so an overwrite drops content no history holds.

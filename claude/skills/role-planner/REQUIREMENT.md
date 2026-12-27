@@ -16,7 +16,7 @@ It also reaches past its seat. A planner reading blockers and file sets writes a
 - One role covers `plan-change`, `plan-groundwork`, `plan-intake`, `app-drive`, and `design-pick`, writing records and never source, with each scope's exceptions left to its own skill
 - The in-flight read composes the session roster with open pull requests once per task, and never counts a branch or a worktree as evidence
 - A plan rests on the task file's findings and the source files rather than on counts quoted from the row, and a correction to the dispatcher carries its evidence
-- Every record passes the validate and audit calls before it is announced, and the announcement carries the path and what the row got wrong
+- Every record passes the validate and audit calls before its announcement, which carries the path, what the row got wrong, and each unmet line of the operator's note
 - A block reaches the controller, ending a non-talk background launch's turn, and a talk launch puts each open question to the operator and states the build boundary at the first ask past the record
 
 ### On an intake's reach
