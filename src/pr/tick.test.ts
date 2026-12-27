@@ -75,6 +75,18 @@ describe('tickBoxes folding the checks', () => {
     expect(tick(bodyWith(CHECKLIST), [1, 2])).not.toContain('<details>')
   })
 
+  it('should keep the list open while a driven box was only ticked by hand', () => {
+    const byHand = bodyWith('- [x] hero settles\n- [ ] nav wraps')
+
+    expect(tick(byHand, [2])).not.toContain('<details>')
+  })
+
+  it('should fold once the operator has ticked the taste box by hand', () => {
+    const judged = bodyWith('- [ ] hero settles\n- [x] calm (taste)')
+
+    expect(tick(judged, [1])).toContain('<summary>Checks (2)</summary>')
+  })
+
   it('should open the list again when a box still names an older head', () => {
     const folded = tick(bodyWith(DRIVEN), [1, 2])
 

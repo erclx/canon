@@ -236,6 +236,28 @@ describe('renderEvidenceBody', () => {
     expect(body).not.toContain('<details>')
   })
 
+  it('should fold bare ticks in an app with no address, where a person runs each box', () => {
+    const args = [
+      [],
+      'erclx/annex',
+      'aaaa000',
+      'bbbb111',
+      '- [x] the hero settles',
+    ] as const
+    const desktop = renderEvidenceBody(
+      ...args,
+      [],
+      {},
+      [],
+      undefined,
+      undefined,
+      'a desktop app',
+    )
+
+    expect(desktop).toContain('<summary>Checks (1)</summary>')
+    expect(renderEvidenceBody(...args)).not.toContain('<details>')
+  })
+
   it('should not fold a checklist that holds no box', () => {
     const body = renderEvidenceBody(
       [],

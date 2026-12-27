@@ -624,11 +624,15 @@ export function renderEvidenceBody(
     checklist === undefined
       ? []
       : [
-          CHECKLIST_HEADING,
-          '',
-          ...noAddressLines(undrivable),
           foldChecks(
-            [CHECKLIST_START, checklist, CHECKLIST_END].join('\n'),
+            [
+              CHECKLIST_HEADING,
+              '',
+              ...noAddressLines(undrivable),
+              CHECKLIST_START,
+              checklist,
+              CHECKLIST_END,
+            ].join('\n'),
             head,
           ),
           '',
@@ -1200,9 +1204,9 @@ export function owedReelWidths(
 }
 
 /**
- * Folds a rendered body's checklist once no box is open at `head`, and opens it
- * again when one is. The fold sits outside the delimiters, so a reader of the
- * boxes sees the same text either way, and a repeat at one head changes nothing.
+ * Folds a rendered body's checklist once no box is open at `head`, and opens it again when one is. The fold sits outside
+ * the delimiters, so a reader of the boxes sees the same text either way. A bare tick closes only a box a person runs,
+ * being a taste one or any under no address, since on a driven box it is the author's own claim.
  */
 export function foldChecks(body: string, head: string): string {
   const start = body.indexOf(CHECKLIST_START)
@@ -1217,8 +1221,14 @@ export function foldChecks(body: string, head: string): string {
   const after = isFolded ? below.replace(FOLD_CLOSING, '') : below
 
   const boxes = readChecklistBoxes(region)
+  const isUndrivable = above
+    .split('\n')
+    .some((line) => line.startsWith(NO_ADDRESS_PREFIX))
   const isPassed = (box: ChecklistBox): boolean =>
-    box.isTicked && (box.stamp === undefined || head.startsWith(box.stamp))
+    box.isTicked &&
+    (box.stamp === undefined
+      ? box.isTaste || isUndrivable
+      : head.startsWith(box.stamp))
   if (boxes.length === 0 || !boxes.every(isPassed)) {
     return `${before}${region}${after}`
   }
