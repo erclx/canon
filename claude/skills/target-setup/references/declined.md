@@ -1,11 +1,29 @@
 ---
 title: Declined states
-description: The four states that reach target-setup without the chain serving them, and the destination each routes to
+description: The five states that reach target-setup without the chain serving them, and the destination each routes to
 ---
 
 # Declined states
 
-Four states reach this skill that the chain does not serve. Name the destination for each, so the refusal routes rather than ends.
+Five states reach this skill that the chain does not serve. Name the destination for each, so the refusal routes rather than ends.
+
+## An old command
+
+Read the version first, ahead of the catalogs, since an old command also lists old stacks and installs files a later release retired.
+
+```bash
+canon sync --check --json 2>/dev/null
+```
+
+Take the `skew` object, which reads the same in a project holding nothing yet, and keep it for the preview's **Target** row.
+
+- `behind`: stop, name both versions, and route to the remedy below, then run this skill again
+- `unknown`: go on, and carry its `reason` into the preview
+- `current`: go on
+
+On `behind`, run `canon sync --check` without `--json` and take the remedy its version line names, since the record cannot tell an install from a source checkout. An install takes `canon upgrade`, and a source checkout takes a pull.
+
+Pass `--allow-behind` to `canon init` only when the operator asks to go on with the old command.
 
 ## An empty folder
 

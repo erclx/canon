@@ -31,6 +31,11 @@ export const INIT_OPTIONS: readonly InitOptionSpec[] = [
     flags: '--skip <list>',
     description: `Skip core domains: ${SKIPPABLE_DOMAINS.join(', ')}`,
   },
+  {
+    key: 'allowBehind',
+    flags: '--allow-behind',
+    description: 'Install even when a newer canon release is published',
+  },
 ]
 
 /** Declares every init option on the command, defaults included. */

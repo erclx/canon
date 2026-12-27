@@ -57,4 +57,7 @@ describe('flagsProvided', () => {
   it('should read an explicitly passed add list as operator-provided', () => {
     expect(readFlagsProvided(['--add', 'shadcn'])).toBe(true)
   })
+  it('should read --allow-behind as operator-provided', () => {
+    expect(readFlagsProvided(['--allow-behind'])).toBe(true)
+  })
 })

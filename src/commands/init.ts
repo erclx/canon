@@ -5,9 +5,13 @@ import { applyInitOptions, flagsProvided } from '@/init/flags'
 import { type InitFlags, parseSkip, planInit } from '@/init/plan'
 import { runDomains } from '@/init/run'
 import { buildSteps } from '@/init/steps'
+import { decideVersion } from '@/init/version'
 import { resolveTarget } from '@/targets/validate'
+import { detectManager } from '@/version/manager'
+import { describeSkew, readSkew } from '@/version/skew'
 import {
   intro,
+  logError,
   logInfo,
   logStep,
   logWarn,
@@ -21,6 +25,7 @@ interface InitOptions {
   readonly stack: string
   readonly add?: string
   readonly skip?: string
+  readonly allowBehind?: boolean
 }
 
 export function register(program: Command): void {
@@ -35,7 +40,13 @@ export function register(program: Command): void {
       'after',
       [
         '',
-        'Passing any option skips the confirmation prompt.',
+        'Passing any option skips the confirmation prompt, `--allow-behind` included.',
+        '',
+        'Reads the newest published release first, and stops before writing when',
+        'this command is older, since it would install files a later release',
+        'retired. Run `canon upgrade`, or pass `--allow-behind` to go on. A',
+        'registry it cannot reach only warns, as does a copy no package manager',
+        'installed.',
         '',
         'Runs `canon tooling sync base --write` first, which replaces every',
         'base golden config the target holds, then `canon claude init`,',
@@ -44,7 +55,8 @@ export function register(program: Command): void {
         '',
         'Exit codes:',
         '  0  every domain installed, or the prompt was cancelled',
-        '  1  the target was refused, or a domain failed, named on stderr',
+        '  1  the target was refused, this command is behind the newest release,',
+        '     or a domain failed, named on stderr',
         '',
         'Examples:',
         '  canon init',
@@ -68,6 +80,11 @@ async function runInit(
 
   const resolved = resolveTarget(target, PROJECT_ROOT)
   if (typeof resolved === 'number') return resolved
+
+  if (!(await passesVersion(options.allowBehind ?? false))) {
+    outro()
+    return 1
+  }
 
   const skip = parseSkip(options.skip)
   for (const value of skip.unknown) {
@@ -127,4 +144,27 @@ async function runInit(
     `${YELLOW}! Project initialized with ${failed.length} failure(s): ${failed.join(', ')}${NC}\n`,
   )
   return 1
+}
+
+/** Reports the running version against the newest release, and whether the run may write. */
+async function passesVersion(allowBehind: boolean): Promise<boolean> {
+  const skew = await readSkew()
+  const decision = decideVersion({
+    skew,
+    allowBehind,
+    isManaged: detectManager(PROJECT_ROOT) !== undefined,
+  })
+
+  logStep('Toolkit version')
+  const line = describeSkew(skew)
+
+  if (decision === 'stop') {
+    logError(line)
+    logInfo('Nothing was written. Pass `--allow-behind` to install anyway.')
+    return false
+  }
+
+  if (decision === 'warn') logWarn(line)
+  else logInfo(line)
+  return true
 }
