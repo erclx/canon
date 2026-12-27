@@ -5,6 +5,7 @@ import {
   type EvidenceComment,
   findEvidenceLocal,
   findEvidencePreview,
+  linkTarget,
 } from '@/pr/evidence'
 
 /**
@@ -21,13 +22,10 @@ export interface PreviewLinks {
   readonly local?: string
 }
 
-/** The address as a table link, with the characters that would end the cell or the link encoded. */
+/** The address as a table link, labeled without its scheme. */
 function linkCell(url: string): string {
-  const safe = url
-    .replaceAll('|', '%7C')
-    .replaceAll('(', '%28')
-    .replaceAll(')', '%29')
-  return `[${safe.replace(/^https?:\/\//, '').replace(/\/$/, '')}](${safe})`
+  const target = linkTarget(url)
+  return `[${target.replace(/^https?:\/\//, '').replace(/\/$/, '')}](${target})`
 }
 
 /**

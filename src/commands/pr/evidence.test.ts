@@ -137,11 +137,11 @@ describe('canon pr evidence --local', () => {
 
     expect(record.reason).toBe('ok')
     expect(record.body).toContain('<!-- pr-evidence:')
-    expect(record.body).toMatch(/\*\*Reel\*\* filmed at `[0-9a-f]{7}`:<br>/)
-    expect(record.body).toContain(`<img src="${REEL_LINK}"`)
+    expect(record.body).toMatch(/\*\*Reel\*\* filmed at `[0-9a-f]{7}`: /)
+    expect(record.body).toContain(`[1280 wide](${REEL_LINK})`)
   })
 
-  it('should embed a passed reel under the heading at the head it renders', async () => {
+  it('should link a passed reel under the heading at the head it renders', async () => {
     const record = await runEvidenceCommand([
       '--local',
       'http://localhost:5173',
@@ -153,8 +153,8 @@ describe('canon pr evidence --local', () => {
 
     expect(record.reason).toBe('ok')
     const line = record.body?.split('\n')[2]
-    expect(line).toMatch(/^\*\*Reel\*\* filmed at `[0-9a-f]{7}`:<br>/)
-    expect(line).toContain(`<img src="${REEL_LINK}"`)
+    expect(line).toMatch(/^\*\*Reel\*\* filmed at `[0-9a-f]{7}`: /)
+    expect(line).toContain(`[1280 wide](${REEL_LINK})`)
   })
 
   it('should put the passed coverage on its own line under the reel', async () => {
@@ -200,9 +200,9 @@ describe('canon pr evidence --local', () => {
         (line) => line.startsWith('**Reel') && line !== '',
       )
       expect(lines).toEqual([
-        expect.stringContaining(`<img src="${NARROW}" width="390"`),
+        expect.stringContaining(`[390 wide](${NARROW})`),
         '**Reel covers:** filmed: Board · left out: none',
-        expect.stringContaining(`<img src="${WIDE}" width="960"`),
+        expect.stringContaining(`[1280 wide](${WIDE})`),
         '**Reel covers:** filmed: Sheet · left out: none',
       ])
     })
@@ -256,8 +256,8 @@ describe('canon pr evidence --local', () => {
         line.startsWith('**Reel** '),
       )
       expect(lines).toEqual([
-        expect.stringContaining(`<img src="${dark}" width="960"`),
-        expect.stringContaining(`<img src="${light}" width="960"`),
+        expect.stringContaining(`[1280 wide](${dark})`),
+        expect.stringContaining(`[1280 wide](${light})`),
       ])
     })
 

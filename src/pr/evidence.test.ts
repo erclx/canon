@@ -959,7 +959,7 @@ describe('reels per width', () => {
     expect([NARROW, WIDE, LEGACY].map(readReelWidth)).toEqual([390, 1280, 1280])
   })
 
-  it('should embed a reel at its filmed width up to the 960 column', () => {
+  it('should link each reel under its filmed width and embed none', () => {
     const body = renderEvidenceBody(
       [],
       'o/r',
@@ -972,10 +972,11 @@ describe('reels per width', () => {
       ],
     )
 
-    expect(body.match(/<img [^>]*width="(\d+)"/g)).toEqual([
-      `<img src="${NARROW}" width="390"`,
-      `<img src="${WIDE}" width="960"`,
+    expect(body.match(/^\*\*Reel\*\*.*$/gm)).toEqual([
+      `**Reel** filmed at \`bbbb111\`: [390 wide](${NARROW})`,
+      `**Reel** filmed at \`bbbb111\`: [1280 wide](${WIDE})`,
     ])
+    expect(body).not.toContain('<img')
   })
 
   it('should read every reel back in the order it was posted', () => {

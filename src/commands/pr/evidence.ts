@@ -126,7 +126,7 @@ const EVIDENCE_REFUSALS: Record<EvidenceRefusal, string> = {
   'reel-covers-unpaired':
     'The --reel-covers count differs from the --reel count, so a coverage line would land under the wrong reel or none. The Nth --reel-covers describes the Nth --reel, so pass one per reel or none at all.',
   'reel-repeated':
-    'One --reel link was passed twice, so the comment would embed one reel twice. Pass each link once.',
+    'One --reel link was passed twice, so the comment would name one reel twice. Pass each link once.',
   'unreadable-changes':
     'GitHub could not list what this pull request changed, so the set is unknown.',
   'would-empty':
@@ -160,7 +160,7 @@ export function registerEvidence(pr: Command): void {
     )
     .option(
       '--reel <link>',
-      'Embed this reel under the address line, filmed at the head, from canon pr frames --reel, once per width',
+      'Link this reel under the heading, filmed at the head, from canon pr frames --reel, once per width',
       collect,
     )
     .option(
@@ -174,7 +174,7 @@ export function registerEvidence(pr: Command): void {
     )
     .option(
       '--reel-skip <reason>',
-      'Name why no reel is embedded, from the reason pr-evidence holds for canon pr frames --reel, as <width>=<reason> for one width',
+      'Name why there is no reel, from the reason pr-evidence holds for canon pr frames --reel, as <width>=<reason> for one width',
       collect,
     )
     .option(
@@ -265,15 +265,16 @@ export function registerEvidence(pr: Command): void {
         'does not by itself turn no-evidence into ok, so a branch with a server',
         'running and nothing to show posts no link.',
         '',
-        '--reel embeds an animated reel on its own line under the addresses,',
+        '--reel links an animated reel on its own line under the heading, since',
+        '`canon pr body --reel` plays it in the description. The line is',
         'labeled with the head this render describes as the one it was filmed',
         'at, and repeats once per width. The width is read off the',
         'reel-<width>.webp name canon pr frames --reel writes, any other link',
-        'reading as 1280, and each reel embeds at that width up to 960. Two',
-        'different links at one width both embed, such as a dark and light',
+        'reading as 1280, and the link names that width. Two',
+        'different links at one width both post, such as a dark and light',
         'pair, and one link passed twice refuses as reel-repeated. Passed',
         'reels post in the order given. A reel the marked comment already',
-        'embeds is carried forward under the head it names unless a passed one',
+        'names is carried forward under the head it names unless a passed one',
         'shares its width, so a stale reel never reads as current. Unlike',
         '--local, a passed reel opens a render alone, so a branch whose',
         'evidence is a filmed reel posts it with no checklist or comparison. A',
@@ -313,7 +314,7 @@ export function registerEvidence(pr: Command): void {
         'when a marked comment holds it:',
         '  preview    the hosted address the thread carries, wherever it sits',
         '  local      the local address beside it',
-        '  reels      each embedded reel in posted order, as `link`, the `width`',
+        '  reels      each reel in posted order, as `link`, the `width`',
         '             and `head` it was filmed at, and `covers` when its coverage',
         '             line is posted',
         '  reel       the first entry of `reels`, kept for one release for a',

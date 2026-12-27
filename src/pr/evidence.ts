@@ -33,12 +33,15 @@ const PREVIEW_PREFIX = '**Preview:**'
 /** How the address line names the branch's server on the operator's own machine, after any hosted segment. */
 const LOCAL_PREFIX = '**Local preview:**'
 
-/** How the reel line under the addresses opens. */
+/** How the reel line under the heading opens. */
 const REEL_PREFIX = '**Reel** filmed at'
 
-/** The reel line as `renderEvidenceBody` writes it, read back for the link and the head label. */
+/**
+ * The reel line, read back for the head label and the link. A comment posted
+ * before the description showed the reel embeds it, and a later one links it.
+ */
 const REEL_LINE =
-  /^\*\*Reel\*\* filmed at `([0-9a-f]{7,40})`:<br><img src="([^"]+)"/
+  /^\*\*Reel\*\* filmed at `([0-9a-f]{7,40})`:(?:<br><img src="([^"]+)"| \[[^\]]*\]\((\S+)\)$)/
 
 /** How the line under the reel naming the checklist groups it films and leaves out opens. */
 const REEL_COVERS_PREFIX = '**Reel covers:**'
@@ -60,9 +63,6 @@ const UNCAPTURED_PREFIX = '**Uncaptured:**'
 
 /** How the line over a checklist no driver can run opens. */
 const NO_ADDRESS_PREFIX = '**No address:**'
-
-/** The most pixels a reel asks for in the comment, since one filmed wider is shrunk to fit the column. */
-const REEL_MAX_EMBED = 960
 
 /**
  * The width a reel or a box is taken at when it names none, as the reel step
@@ -505,7 +505,7 @@ function renderFolded(
   return block('<details>', `${FOLDED_SUMMARY} (${cases.length})`, cases)
 }
 
-/** A reel embedded in the comment, the width and head it was filmed at, and what it covers when the filming session said. */
+/** A reel the comment names, the width and head it was filmed at, and what it covers when the filming session said. */
 export interface EvidenceReel {
   readonly link: string
   readonly head: string
@@ -519,12 +519,22 @@ export function readReelWidth(link: string): number {
   return width === undefined ? DEFAULT_REEL_WIDTH : Number(width)
 }
 
-/** The reel line, then its coverage line when it carries one, which lives and dies with the reel. */
+/** A URL as a markdown link destination, with the characters that would end the link or a table cell encoded. */
+export function linkTarget(url: string): string {
+  return url
+    .replaceAll('|', '%7C')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')
+}
+
+/**
+ * The reel line, then its coverage line when it carries one, which lives and
+ * dies with the reel. The line links the reel, since the description plays it.
+ */
 function reelLines(reel: EvidenceReel): string[] {
   const head = reel.head.slice(0, SHORT_SHA_LENGTH)
-  const shown = Math.min(reel.width, REEL_MAX_EMBED)
   return [
-    `${REEL_PREFIX} \`${head}\`:<br><img src="${escapeCell(reel.link)}" width="${shown}" alt="reel filmed at ${head}">`,
+    `${REEL_PREFIX} \`${head}\`: [${reel.width} wide](${linkTarget(reel.link)})`,
     '',
     ...skipLines(REEL_COVERS_PREFIX, reel.covers),
   ]
@@ -1018,7 +1028,7 @@ export function findEvidenceLocal(
   return marked === undefined ? undefined : readAddresses(marked.body).local
 }
 
-/** Every reel the marked comment embeds, in the order it posts them, each with the width and head it was filmed at. */
+/** Every reel the marked comment names, embedded or linked, in the order it posts them, each with the width and head it was filmed at. */
 export function findEvidenceReels(
   comments: readonly EvidenceComment[],
 ): EvidenceReel[] {
@@ -1028,8 +1038,8 @@ export function findEvidenceReels(
   const reels: EvidenceReel[] = []
   for (const [index, line] of lines.entries()) {
     const match = REEL_LINE.exec(line)
-    if (match?.[1] === undefined || match[2] === undefined) continue
-    const link = match[2].replaceAll('&amp;', '&')
+    const link = match?.[3] ?? match?.[2]?.replaceAll('&amp;', '&')
+    if (match?.[1] === undefined || link === undefined) continue
     const reel = { link, head: match[1], width: readReelWidth(link) }
     const covers = readReelCovers(lines.slice(index + 1))
     reels.push(covers === undefined ? reel : { ...reel, covers })
@@ -1086,7 +1096,7 @@ export interface PassedReel {
 }
 
 /**
- * The reels a render embeds, the passed ones first in the order given. A
+ * The reels a render names, the passed ones first in the order given. A
  * passed reel replaces the posted one at its width and that one's coverage,
  * and a posted reel at any other width carries forward under its own head.
  */

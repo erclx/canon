@@ -881,7 +881,7 @@ describe('the reel line', () => {
     expect(body.split('\n').slice(0, 5)).toEqual([
       '## Evidence',
       '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${LINK}" width="960" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [1280 wide](${LINK})`,
       '',
       '## What to look at',
     ])
@@ -1185,7 +1185,7 @@ describe('reels at several widths', () => {
     )
   }
 
-  it('should post a 390 and a 1280 reel, each embedded at its size under its own covers line', () => {
+  it('should post a 390 and a 1280 reel, each linked under its width over its own covers line', () => {
     const body = render('bbbb111', [
       { ...NARROW, covers: 'filmed: Board · left out: none' },
       { ...WIDE, covers: 'filmed: Sheet · left out: Board at 768' },
@@ -1194,11 +1194,11 @@ describe('reels at several widths', () => {
     expect(body.split('\n').slice(0, 10)).toEqual([
       '## Evidence',
       '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${NARROW.link}" width="390" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [390 wide](${NARROW.link})`,
       '',
       '**Reel covers:** filmed: Board · left out: none',
       '',
-      `**Reel** filmed at \`bbbb111\`:<br><img src="${WIDE.link}" width="960" alt="reel filmed at bbbb111">`,
+      `**Reel** filmed at \`bbbb111\`: [1280 wide](${WIDE.link})`,
       '',
       '**Reel covers:** filmed: Sheet · left out: Board at 768',
       '',
