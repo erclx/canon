@@ -32,6 +32,8 @@ Write this session's lean, the arm it would pick or `none`, to `leans.md` beside
 
 Then send the judge the finding the round settles, its frames by name, the picture folder below, and this session's sessionId for the reply, through `canon:session-relay`. On a rule round, name it a rule round and list its case frames and each fixed value no record line backs, per `rule-rounds.md` beside this file.
 
+Compare the build a reply names with the one now on the page before routing it. When the reply names an older build, drop its verdict and wait for the one on the current build, since a late `clear` passes a page that is gone.
+
 | Judge's reply | Route                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
 | A correction  | Redraw as named and send it back, asking nobody                                  |
@@ -83,9 +85,10 @@ A correction carries no pick, so change nothing until the redraw is judged. A Fr
 A page that changes while the judge drives it earns a verdict on a build already gone. This section covers a served page or prototype, and a round of still frames alone carries no build number.
 
 - Show a build number on the page, and raise it on every save, never reusing one however close two saves fall
-- Send the number with the round and the path of the file behind the page, and send each later build too, since the judge gives no verdict on a number no message named
-- Leave the files the judge drives alone until it replies, drawing another round meanwhile, and end the hold when the judge goes silent or ends
-- Make an operator's change at once, since it never waits on a judge. Raise the number and message the judge before saving, so it repeats what the change touched.
+- Send the build's name with the round and with every later build, as `Build <n>`, and the path of the file behind the page, since the judge gives no verdict on a build no message named
+- Name an app this session cannot number by its commit or release instead, as `Build <commit>`
+- Leave the files the judge drives alone until it sends `Build <name>: drive done`, drawing another round meanwhile. End the hold when the judge goes silent or ends.
+- Make an operator's change at once, since it never waits on a judge. Raise the number and message the judge before saving, so it starts its drive again on the new build.
 
 ## Hold-all
 
@@ -108,20 +111,7 @@ The judge never decides a product question, and nothing about it is held for the
 
 ## App findings
 
-A judge in app mode sends findings on the running app or prototype, beside the pick when the round also has frames. Each finding is the judge's report, never yet a finding of this run. Read them from `findings.md` beside the verdict file, and cite each by its `F` number, since a bare number is a round's or a change's.
-
-- Name the page's live address in the round when it has one, with the operator's note on it word for word, since the judge checks the page against that note before clearing it
-- Reproduce each finding the way an operator ask is, on the copy when one was made and on the served app only when it writes and shares nothing, then log it with source `judge`
-- Reply to the judge with what this session saw when a finding does not reproduce, and log nothing
-- Drop an unlogged finding the judge retracts, and reply to a retract of a logged one with the reproduction, since the log holds what this session saw
-- Send the judge each redeploy as it goes out, so it re-checks every open finding against the new build
-
-Before it drives, the judge asks what the page writes and who else is connected. Answer both, and make it a throwaway copy where the page writes or shares state.
-
-- Make the copy per `${CLAUDE_SKILL_DIR}/../app-drive/references/isolate.md`, with its own data and a stand-in for each write that lands outside it, and send the judge its address
-- Copy the page's folder outside the repository instead when git does not track it, such as a board prototype, since a worktree leaves it out
-- Remake the copy from the build being judged before sending a redeploy or a numbered change, and send its new address, since an old copy reads a shipped fix as still open
-- Stop the copy's server and remove the copy once the judge has its close, making a new one if a later change opens the judge again
+Read `app-findings.md` beside this file before the first message about a running app or prototype. It covers what the judge asks before it drives, the throwaway copy, and how this run logs and answers each finding.
 
 ## The batch review
 
@@ -147,7 +137,8 @@ Then mute each answered round that has a later round below it on its page, renam
 
 Lock the picked frames, and send the controller the pick, only once the judge has passed the finished version, in place of the lock Step 6 of `SKILL.md` runs. A planner reads the lock as final, so a design still changing costs an amended plan.
 
-- Read it as passed when the judge's own pick stands unchanged, or it agreed to every numbered change since, an operator's other arm counting as one
+- Read it as passed when the picked frames stand as the judge read them, the operator's pick of another drawn arm included, so that pick locks at once
+- Wait for `agree` on a change that redraws a frame, since the judge has not seen the result
 - Lock on the operator's word alone when the run has no judge, when the judge is silent or gone, or when they release the pick over a `disagree`
 
 ### When the picks answer an intake

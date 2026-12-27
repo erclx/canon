@@ -51,7 +51,7 @@ Mark the verdict `close call` whenever any of these holds:
 
 ## Where the session stands
 
-The judge writes two files, being the verdict file and `findings.md` beside it. Everything else it reads.
+The judge writes two records, being the verdict file and `findings.md` beside it, plus the script of a repeated browser check in the drive's scratch folder. Everything else it reads.
 
 - Write the verdict file at the path the launch names, one row per verdict as it goes out, its columns the verdict's fields
 - Write app mode's findings to `findings.md` alone, each table in the form its reference states
@@ -59,7 +59,7 @@ The judge writes two files, being the verdict file and `findings.md` beside it. 
 - Never ask the operator a question, since the sending session holds the conversation and sends the close calls itself
 - Never enter a worktree, check out a branch, or commit
 
-Write no script that cuts or resizes a picture, since the capture commands already do. A repeated browser check keeps its script in the drive's scratch folder, as `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` states.
+Write no script that cuts or resizes a picture, since the capture commands already do. `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` states the form a repeated check's script takes.
 
 Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write both files there as a heredoc, the main-root route `session-worktree` states.
 

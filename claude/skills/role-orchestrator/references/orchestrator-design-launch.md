@@ -94,7 +94,7 @@ A design session never applies its pick, per `role-planner`. On the pick message
 
 ### Wait for the lock
 
-A design still being judged changes under its plan, so send the cited frames to a planner only once they are final. Read each one's `locked` field from `frameboard list --root <main-root>/.canon/board --json`.
+A design still being judged changes under its plan, so send the frames a `design-pick` run picked to a planner only once they are final. An app drive and an intake pass lock no frame, so take the operator's written answer in their record as final instead. Read each one's `locked` field from `frameboard list --root <main-root>/.canon/board --json`.
 
 - Wait for the design session's next message while any cited frame reads `false` or is missing from the list, and tell the operator which one holds the plan
 - Send the plan sooner when the operator asks, and write in the task that the look is still open

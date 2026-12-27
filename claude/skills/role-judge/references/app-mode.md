@@ -31,13 +31,15 @@ Drive the served page as it stands when it writes nothing and shares nothing. Ot
 
 ## One build per verdict
 
-The page can change under a drive, so every reply opens on the build it is about, as `Build <n>`. The build number is the one the page shows. A page that shows none takes the first seven characters of its file's hash instead.
+The page can change under a drive, so every reply opens on the build it is about, as `Build <name>`. The name is the one the design session sent, being the build number the page shows, or a commit or release for an app it cannot number. Ask for a name when none came.
 
-- Read the build number and the file's hash before and after each run, with `sha256sum` on the file the message named, or on the served page through `curl -sL <address>`
-- Give no verdict when the page shows a number no message named, or its hash moved under one number. Ask the design session which build to judge.
-- Repeat on the new build whatever a swap touched, once a message has named that build, and never report a run that spans two
-- Go by the number alone on an app whose served page hashes differently on two reads in a row, since it writes something new into each load
-- Stop a run when the design session says an operator's change is coming, and start it again on the build that follows
+- Read the build number and a hash before and after each run, both times from the same source, being `sha256sum` on the file the message named or on the page `curl -sL <address>` returns
+- Give no verdict when the page shows a number no message named, or its hash moved under one name. Ask the design session which build to judge.
+- Start the whole run again when the build changed under it, once a message has named the new one, since a shared stylesheet can touch every screen
+- Skip the hash on a page that hashes differently on two reads in a row, since it writes something new into each load, and go by the name sent
+- Stop a run when the design session says an operator's change is coming, and start the whole run again on the build that follows
+
+End every finished drive on its own line, `Build <name>: drive done`, whether or not it found anything. The design session leaves its files alone until that line, so a drive that ends without it holds the page for nothing.
 
 ## Drive both themes
 
