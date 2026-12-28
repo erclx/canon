@@ -16,6 +16,36 @@ export const CODE_CLOSED: ReviewRow = {
   body: `## Review closed\n\nclean\n<!-- review-pr: commit=${HEAD} read-at=${READ_AT} -->`,
 }
 
+export const MOVED = '1111111111111111111111111111111111111111'
+export const REEL_AT_HEAD = [{ width: 1280, head: HEAD }]
+
+export const REEL_AT_MOVED = [{ width: 1280, head: MOVED }]
+
+export const CODE_OPEN: ReviewRow = {
+  body: `## Review\n\n1 should-fix\n<!-- review-pr: commit=${HEAD} read-at=${READ_AT} -->`,
+}
+export const UI_CLOSED: ReviewRow = {
+  body: `## UI review closed\n\nall boxes\n<!-- review-ui: head=${HEAD} -->`,
+}
+
+export const UI_CLOSED_AT_MOVED: ReviewRow = {
+  body: `## UI review closed\n\nall boxes\n<!-- review-ui: head=${MOVED} -->`,
+}
+
+// A close rewritten in place by a `PUT`: GitHub keeps the stamp on the head the
+// comment was first posted against, and the body's marker names the new head.
+export const CODE_CLOSED_EDITED: ReviewRow = {
+  body: CODE_CLOSED.body,
+  commit: { oid: MOVED },
+}
+export const UI_CLOSED_EDITED: ReviewRow = {
+  body: UI_CLOSED.body,
+  commit: { oid: MOVED },
+}
+
+export const PENDING: ChecksGate = { state: 'pending', isConflicted: false }
+export const PASSING: ChecksGate = { state: 'passing', isConflicted: false }
+
 export interface Fixture {
   pull?: Partial<PullState>
   tip?: string
