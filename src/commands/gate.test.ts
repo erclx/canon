@@ -2,9 +2,10 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { gateRecord } from '@/commands/gate'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { gateRecord, runGate } from '@/commands/gate'
 import { type StageResult, summarize } from '@/gate/sequencer'
+import type { Stage } from '@/gate/stages'
 import { gitEnv } from '@/git/env'
 
 const CLI = join(import.meta.dirname, '..', 'cli.ts')
@@ -135,10 +136,171 @@ function recordOf(results: StageResult[]) {
     ok: !results.some((result) => result.status === 'failed'),
     root: '/tmp/gate-fixture',
     changed: { scoped: false, files: [] },
+    remembered: false,
     summary: summarize(results),
     results,
   })
 }
+
+describe('a repeat of a passed run', () => {
+  let root: string
+  let ran: string[]
+  let failure: string | undefined
+  let unmeasured: string | undefined
+
+  const counting: Stage = {
+    id: 'counting',
+    label: 'Counting',
+    checks: [
+      {
+        kind: 'measure',
+        measure: async () => {
+          ran.push('counting')
+          return { emissions: [], failure, unmeasured }
+        },
+      },
+    ],
+  }
+
+  const git = (...args: string[]) =>
+    execa('git', args, {
+      cwd: root,
+      env: {
+        ...gitEnv(),
+        GIT_AUTHOR_NAME: 'T',
+        GIT_AUTHOR_EMAIL: 't@example.com',
+        GIT_COMMITTER_NAME: 'T',
+        GIT_COMMITTER_EMAIL: 't@example.com',
+      },
+      extendEnv: false,
+    })
+
+  const run = async (
+    opts: Parameters<typeof runGate>[0] = {},
+    project: { ci?: boolean; install?: string } = {},
+  ): Promise<{ code: number; record: { [key: string]: unknown } }> => {
+    const written: string[] = []
+    const stdout = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation((chunk) => {
+        written.push(String(chunk))
+        return true
+      })
+    try {
+      const code = await runGate(
+        { json: true, ...opts },
+        { root, install: root, ci: false, stages: [counting], ...project },
+      )
+      return { code, record: JSON.parse(written.join('')) }
+    } finally {
+      stdout.mockRestore()
+    }
+  }
+
+  beforeEach(async () => {
+    ran = []
+    failure = undefined
+    unmeasured = undefined
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'canon-gate-repeat-')))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'own' }))
+    await git('init', '-q', '--initial-branch=main')
+    await git('add', '--all')
+    await git('commit', '-q', '-m', 'first')
+    await git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('should run no stage and mark the record remembered', async () => {
+    const first = await run()
+    const second = await run()
+
+    expect(first.record.remembered).toBe(false)
+    expect(second.code).toBe(0)
+    expect(second.record).toMatchObject({
+      ok: true,
+      root,
+      remembered: true,
+      stages: [],
+    })
+    expect(ran).toHaveLength(1)
+  })
+
+  it('should run again after an edit', async () => {
+    await run()
+    writeFileSync(join(root, 'new.ts'), 'edited\n')
+    const second = await run()
+
+    expect(second.record.remembered).toBe(false)
+    expect(ran).toHaveLength(2)
+  })
+
+  it('should run again once the merge base moves', async () => {
+    await run()
+    await git('commit', '-q', '--allow-empty', '-m', 'second')
+    await git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    await run()
+
+    expect(ran).toHaveLength(2)
+  })
+
+  it('should run again under --force and remember that pass', async () => {
+    await run()
+    const forced = await run({ force: true })
+    const third = await run()
+
+    expect(forced.record.remembered).toBe(false)
+    expect(third.record.remembered).toBe(true)
+    expect(ran).toHaveLength(2)
+  })
+
+  it('should forget an earlier pass when a forced run fails', async () => {
+    await run()
+    failure = 'broken'
+    const forced = await run({ force: true })
+    const third = await run()
+
+    expect(forced.code).toBe(1)
+    expect(third.code).toBe(1)
+    expect(ran).toHaveLength(3)
+  })
+
+  it('should keep no pass from a run with an unmeasured stage', async () => {
+    unmeasured = 'no input'
+    await run()
+    await run()
+
+    expect(ran).toHaveLength(2)
+  })
+
+  it.each([
+    ['--all', { all: true }, {}],
+    ['--nested', { nested: true }, {}],
+    ['--skip', { skip: ['counting'] }, {}],
+    ['CI', {}, { ci: true }],
+    ['the stages of another checkout', {}, { install: '/elsewhere/canon' }],
+  ])(
+    'should neither keep nor read a pass under %s',
+    async (_, opts, project) => {
+      await run(opts, project)
+      const plain = await run()
+      const again = await run(opts, project)
+
+      expect(plain.record.remembered).toBe(false)
+      expect(again.record.remembered).toBe(false)
+    },
+  )
+
+  it('should run every time where no merge base resolves', async () => {
+    await git('update-ref', '-d', 'refs/remotes/origin/main')
+    await run()
+    await run()
+
+    expect(ran).toHaveLength(2)
+  })
+})
 
 describe('the gate record', () => {
   it('should carry a failed stage output so a caller can name the failing test', () => {

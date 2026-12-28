@@ -1,5 +1,6 @@
 import type { Command } from 'commander'
 import {
+  type ChangedSet,
   cliRunner,
   collectChangedFiles,
   commandRunner,
@@ -10,8 +11,9 @@ import {
   runStages,
   summarize,
 } from '@/gate/sequencer'
-import { stagesFor } from '@/gate/stages'
-import { checkoutMismatchWarning } from '@/roots/project'
+import { openPass, type Pass } from '@/gate/pass'
+import { type Stage, stagesFor } from '@/gate/stages'
+import { checkoutMismatchWarning, PROJECT_ROOT } from '@/roots/project'
 import {
   intro,
   logError,
@@ -28,6 +30,7 @@ import { repairBareFlag } from '@/worktrees/bare-flag'
 
 interface RunCommandOptions {
   readonly all?: boolean
+  readonly force?: boolean
   readonly nested?: boolean
   readonly json?: boolean
   readonly skip?: readonly string[]
@@ -49,6 +52,7 @@ export function register(program: Command): void {
       '--all',
       'Run every stage instead of scoping shell, types, and tests to changed files',
     )
+    .option('--force', 'Run again on content that already passed')
     .option(
       '--nested',
       'Suppress the outer frame when another script opened one',
@@ -70,6 +74,12 @@ export function register(program: Command): void {
         'every stage, and any other project runs the stages that fit any',
         'project, so run it from the project root.',
         '',
+        "Canon's own checkout remembers its last pass per worktree, so a second",
+        'run of the same content against the same merge base runs no stage. The',
+        'record then reads remembered: true with an empty stages list. An edit, a',
+        'changed tool version, or --force runs the stages again. A run under CI,',
+        '--all, --skip, or --nested neither reads nor keeps a pass.',
+        '',
         'A failing stage does not halt the run, so one run reports every failing',
         'stage it can reach. A failure holds the Tests stage alone, recorded as',
         'skipped, since the suite is the slow stage and a broken tree proves',
@@ -85,6 +95,7 @@ export function register(program: Command): void {
         'Examples:',
         '  canon gate run',
         '  canon gate run --all',
+        '  canon gate run --force',
         '  canon gate run --json',
         '  canon gate run --all --skip tests',
         '',
@@ -95,15 +106,35 @@ export function register(program: Command): void {
     })
 }
 
-async function runGate(opts: RunCommandOptions): Promise<number> {
-  // The directory typed in, so a target's verify runner gates the target.
+export interface GatedProject {
+  readonly root: string
+  /** The checkout the stages were loaded from. */
+  readonly install: string
+  readonly stages: readonly Stage[]
+  readonly ci: boolean
+}
+
+/** The directory typed in, so a target's verify runner gates the target. */
+function typedProject(): GatedProject {
   const root = process.cwd()
+  return {
+    root,
+    install: PROJECT_ROOT,
+    stages: stagesFor(root),
+    ci: process.env.CI === 'true',
+  }
+}
+
+export async function runGate(
+  opts: RunCommandOptions,
+  project: GatedProject = typedProject(),
+): Promise<number> {
+  const { root, stages, ci } = project
   // Stages load from this install, so another canon checkout is warned.
   const mismatch = checkoutMismatchWarning(root)
   const emitJson = opts.json ?? false
   const nested = opts.nested ?? false
   const run = commandRunner(root)
-  const stages = stagesFor(root)
 
   const unknown = (opts.skip ?? []).filter(
     (id) => !stages.some((stage) => stage.id === id),
@@ -120,15 +151,24 @@ async function runGate(opts: RunCommandOptions): Promise<number> {
   const repair = await repairBareFlag(root)
   if (repair.message !== null) logWarn(repair.message)
 
-  const changed = opts.all
+  const pass = remembers(opts, project)
+    ? await openPass({ root, run, stagedPathspecs: driftPathspecs(stages) })
+    : undefined
+
+  const changed: ChangedSet = opts.all
     ? { scoped: false, files: [] }
     : await collectChangedFiles(run)
   if (!emitJson && changed.notice !== undefined) logWarn(changed.notice)
   if (mismatch !== undefined) logWarn(mismatch)
 
+  if (!opts.force && changed.base !== undefined && pass?.holds(changed.base)) {
+    return reportRemembered({ root, changed, emitJson })
+  }
+  pass?.drop()
+
   const ctx: GateContext = {
     root,
-    ci: process.env.CI === 'true',
+    ci,
     run,
     cli: cliRunner(root),
     skip: new Set(opts.skip),
@@ -149,6 +189,7 @@ async function runGate(opts: RunCommandOptions): Promise<number> {
   )
   const summary = summarize(results)
   const code = exitCodeFor(results)
+  const forgotten = await keepPass(pass, changed.base, summary)
 
   if (emitJson) {
     // Diagnostics reach stderr in every mode, beside the record.
@@ -159,14 +200,81 @@ async function runGate(opts: RunCommandOptions): Promise<number> {
     }
     process.stdout.write(
       `${JSON.stringify(
-        gateRecord({ ok: code === 0, root, changed, summary, results }),
+        gateRecord({
+          ok: code === 0,
+          root,
+          changed,
+          remembered: false,
+          summary,
+          results,
+        }),
       )}\n`,
     )
     return code
   }
 
+  if (forgotten !== undefined) {
+    logInfo(`This pass is not remembered, since ${forgotten}`)
+  }
+
   if (!nested) close(summary, code)
   return code
+}
+
+/**
+ * Whether a run may skip on an earlier pass and keep its own. Only a checkout
+ * running its own stages may, since its key then holds their code. CI and
+ * `--all` prove every stage, and `--skip` and `--nested` prove part of a run.
+ */
+function remembers(opts: RunCommandOptions, project: GatedProject): boolean {
+  const isPartial = opts.nested === true || (opts.skip ?? []).length > 0
+  return (
+    !project.ci && !opts.all && !isPartial && project.install === project.root
+  )
+}
+
+function driftPathspecs(stages: readonly Stage[]): readonly string[] {
+  return stages.flatMap((stage) =>
+    stage.checks.flatMap((check) =>
+      check.kind === 'drift' ? [check.pathspec] : [],
+    ),
+  )
+}
+
+/** Keeps a clean run's pass, answering why where it passed and cannot be kept. */
+async function keepPass(
+  pass: Pass | undefined,
+  base: string | undefined,
+  summary: Summary,
+): Promise<string | undefined> {
+  if (pass === undefined || summary.failed > 0) return undefined
+  if (base === undefined) return 'no merge base says what changed'
+  if (summary.unmeasured > 0) return 'a stage measured nothing'
+  return pass.keep(base)
+}
+
+interface RememberedRun {
+  readonly root: string
+  readonly changed: ChangedSet
+  readonly emitJson: boolean
+}
+
+function reportRemembered({ root, changed, emitJson }: RememberedRun): number {
+  if (emitJson) {
+    const record = gateRecord({
+      ok: true,
+      root,
+      changed,
+      remembered: true,
+      summary: summarize([]),
+      results: [],
+    })
+    process.stdout.write(`${JSON.stringify(record)}\n`)
+    return 0
+  }
+  logInfo('This content already passed, so no stage ran. Pass --force to rerun')
+  outroSuccess('Verification already passed')
+  return 0
 }
 
 /** Lines of a failed stage's output the record keeps, counted from the end. */
@@ -179,6 +287,8 @@ interface GateRecordInput {
     readonly scoped: boolean
     readonly files: readonly string[]
   }
+  /** True where an earlier pass covered this content, so no stage ran. */
+  readonly remembered: boolean
   readonly summary: Summary
   readonly results: readonly StageResult[]
 }
@@ -188,12 +298,13 @@ interface GateRecordInput {
  * caller learns which test failed without a rerun or a parse of one runner.
  */
 export function gateRecord(input: GateRecordInput) {
-  const { ok, root, changed, summary, results } = input
+  const { ok, root, changed, remembered, summary, results } = input
   return {
     ok,
     root,
     scoped: changed.scoped,
     changed: changed.files.length,
+    remembered,
     summary,
     ms: results.reduce((total, result) => total + result.ms, 0),
     stages: results.map(
