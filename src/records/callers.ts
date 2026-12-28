@@ -179,7 +179,7 @@ function changedVerbs(root: string, file: CommandFile): string[] | undefined {
 
   const isAdded = (spelled: string): boolean =>
     file.markedNew.includes(spelled) &&
-    !held.some((verb) => namesVerb(spelled, verb))
+    !held.some((verb) => isUnder(verb, spelled))
   const own = file.spelled.filter((spelled) => isUnder(spelled, family))
   const changed = own.filter((spelled) => !isAdded(spelled))
   if (own.length > 0 && changed.length === 0) return []

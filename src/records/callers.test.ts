@@ -355,6 +355,18 @@ describe('checkCallers', () => {
       ])
     })
 
+    it('asks nothing about a new command under a file that is its own command', () => {
+      write('src/commands/census.ts', 'export const x = 1\n')
+      write('claude/skills/counter/SKILL.md', 'Run `canon census`.\n')
+
+      expect(
+        subjects('- `src/commands/census.ts`: a new `canon census history`'),
+      ).toEqual([])
+      expect(
+        subjects('- `src/commands/census.ts`: a new `canon census`'),
+      ).toEqual(['claude/skills/counter'])
+    })
+
     it('still asks about a file with a folder and commands of its own', () => {
       write(file, "pr.command('lift')\npr.command('list')\n")
 
