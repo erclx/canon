@@ -34,7 +34,7 @@ The line lets a merge close its own task. `canon tasks archive --pull-request <n
 
 - `canon tasks session <sessionId> <task>` writes it, or `--plan <slug>` in place of the stem, so it is never hand-edited
 - The verb reads the name off the live roster. A session that already exited takes `--name`, since the roster no longer lists it.
-- The id is the key. A repeat call for a listed id keeps the name first recorded, so two callers recording one worker write it once.
+- The id is the key. A repeat call for a listed id writes no second entry and replaces a name the session no longer goes by, so two callers recording one worker write it once.
 - The dispatcher records each worker and reviewer it launches, and `git-pr` records the session opening the pull request, which covers a hand launch
 
 The line sits below the origin, `Pull request:`, and `Pending branch:` lines. `canon tasks validate` reports a line that does not parse as name and id pairs as `sessions-misshapen`.

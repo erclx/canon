@@ -5,6 +5,7 @@ import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
 import {
   appendPlanLink,
+  cellHolder,
   describeUnmatchedStem,
   fenceMask,
   linkTo,
@@ -17,6 +18,7 @@ import {
   readPlanTargets,
   readPullRequest,
   readSessions,
+  type SessionEntry,
   SESSION_ID_PATTERN,
   SESSIONS_PREFIX,
   tasksDir,
@@ -104,9 +106,13 @@ export interface SessionRecorded {
   readonly stem: string
   readonly path: string
   readonly sessionId: string
-  /** The name the line carries for the id, which a repeat call never renames. */
+  /** The name the line carries for the id once the call is done. */
   readonly name: string
-  readonly action: Exclude<LineAction, 'corrected'>
+  readonly action: LineAction
+  /** The name the line carried before a correction. Undefined unless it changed. */
+  readonly replaced: string | undefined
+  /** The name asked for that the line did not take, per `renameSession`. */
+  readonly unwritten: string | undefined
 }
 
 export type SessionOutcome = SessionRecorded | RecordRefused
@@ -262,22 +268,62 @@ export function clearPendingBranch(
 }
 
 /**
+ * Renames one entry without changing which session `cellHolder` reads as the
+ * row's builder, since it tells a reviewer by its name. A reviewer renamed past
+ * that prefix moves ahead of the builder. Undefined when no order keeps it.
+ */
+function renameSession(
+  entries: readonly SessionEntry[],
+  renamed: SessionEntry,
+): readonly SessionEntry[] | undefined {
+  const isRenamed = (entry: SessionEntry) =>
+    entry.sessionId === renamed.sessionId
+  const inPlace = entries.map((entry) => (isRenamed(entry) ? renamed : entry))
+  const ahead = [renamed, ...entries.filter((entry) => !isRenamed(entry))]
+  const builder = cellHolder(entries)?.sessionId
+
+  return [inPlace, ahead].find(
+    (order) => cellHolder(order)?.sessionId === builder,
+  )
+}
+
+/**
  * Names a session on the `Sessions:` line, keyed on the id, so a dispatcher and
- * `git-pr` recording one worker write it once. The line sits below every other
- * line above the outcomes, so a pull request recorded later lands above it.
+ * `git-pr` recording one worker write it once and a later name replaces the old
+ * one. The line sits below every other line above the outcomes, so a pull
+ * request recorded later lands above it.
  */
 export function writeSessionsLine(
   text: string,
   name: string,
   sessionId: string,
-): { readonly text: string; readonly action: SessionRecorded['action'] } {
+): {
+  readonly text: string
+  readonly action: SessionRecorded['action']
+  readonly replaced?: string
+} {
   const entry = `${name} (${sessionId})`
   const lines = text.split('\n')
   const existing = lines.findIndex((line) => line.startsWith(SESSIONS_PREFIX))
 
   if (existing !== -1) {
     if (lines[existing].includes(`(${sessionId})`)) {
-      return { text, action: 'unchanged' }
+      const entries = readSessions(text)
+      const listed = entries.find((entry) => entry.sessionId === sessionId)
+      if (listed === undefined || listed.name === name) {
+        return { text, action: 'unchanged' }
+      }
+
+      const renamed = renameSession(entries, { name, sessionId })
+      if (renamed === undefined) return { text, action: 'unchanged' }
+
+      const body = renamed.map((one) => `${one.name} (${one.sessionId})`)
+      lines[existing] = `${SESSIONS_PREFIX} ${body.join(', ')}`
+      return {
+        text: lines.join('\n'),
+        action: 'corrected',
+        replaced: listed.name,
+      }
     }
     lines[existing] = `${lines[existing].trimEnd()}, ${entry}`
     return { text: lines.join('\n'), action: 'appended' }
@@ -937,13 +983,17 @@ export async function recordSession(
     (entry) => entry.sessionId === sessionId,
   )
 
+  const recorded = listed?.name
+
   return {
     ok: true,
     stem,
     path,
     sessionId,
-    name: listed?.name ?? trimmed,
+    name: recorded ?? trimmed,
     action: written.action,
+    replaced: written.replaced,
+    unwritten: recorded === trimmed ? undefined : trimmed,
   }
 }
 

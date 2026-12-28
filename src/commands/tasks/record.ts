@@ -292,6 +292,8 @@ function reportSession(
         sessionId: outcome.sessionId,
         name: outcome.name,
         action: outcome.action,
+        replaced: outcome.replaced,
+        unwritten: outcome.unwritten,
       })}\n`,
     )
     return 0
@@ -300,6 +302,12 @@ function reportSession(
   intro('canon tasks session')
   logStep(outcome.action === 'unchanged' ? 'Already recorded' : 'Recorded')
   logInfo(`${outcome.stem} names ${outcome.name} (${outcome.sessionId})`)
+  if (outcome.replaced !== undefined) logInfo(`was ${outcome.replaced}`)
+  if (outcome.unwritten !== undefined) {
+    logWarn(
+      `kept that name over ${outcome.unwritten}, which would change the row's builder or sits on a line that does not parse`,
+    )
+  }
   if (outcome.action !== 'unchanged') logAdd(relative(root, outcome.path))
   outro()
 
@@ -955,14 +963,20 @@ export function registerRecord(tasks: Command): void {
         '  ambiguous-id  two live sessions start with the 8-character id',
         '',
         'Exit codes:',
-        '  0  the session was added, appended, or already listed',
+        '  0  the session was added, appended, corrected, or already listed',
         '  1  refused, with the reason on stderr or in the JSON record',
         '',
         'It writes Sessions: <name> (<sessionId>) below the origin, Pull',
         'request:, and Pending branch: lines, and appends to the line when one',
-        'exists. The id is the key, so a session already listed is reported',
-        'unchanged under the name it was first recorded with. Safe from a',
-        'linked worktree, since it resolves the board root in-process.',
+        'exists. The id is the key, so a session listed under an older name',
+        'takes the new one, reported as `corrected` with the old name in',
+        '`replaced`. Safe from a linked worktree, since it resolves the board',
+        'root in-process.',
+        '',
+        'A rename never changes which session the row reads as its builder. A',
+        'reviewer renamed to a name not opening on reviewer- moves ahead of',
+        'the builder on the line, and with no builder there it keeps its old',
+        'name, with the one it did not take in `unwritten`.',
         '',
         'An 8-character id resolves to the full id it prefixes on the live',
         'roster, polling each second for up to 15 seconds while a session',
