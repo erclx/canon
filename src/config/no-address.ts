@@ -27,22 +27,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The first thing in the config that gives the app, or a second one, an address. */
-function addressIn(
+/** The first thing in the config a UI review can judge, being an address or a proof command. */
+function reviewableIn(
   drive: Record<string, unknown>,
   preview: AppTableRead,
+  prove: AppTableRead,
 ): string | undefined {
   if ('access' in drive) return 'drive.access'
   if (isRecord(drive.targets) && Object.keys(drive.targets).length > 0) {
     return 'drive.targets'
   }
-  return preview.kind === 'absent' ? undefined : '[preview]'
+  if (preview.kind !== 'absent') return '[preview]'
+  return prove.kind === 'absent' ? undefined : '[prove]'
 }
 
 /**
  * The reason `[drive]` gives for the app having no address. The key turns a
- * review off, so a value that cannot be trusted, or one beside an address, is
- * refused rather than read as declared.
+ * review off, so a value that cannot be trusted, or one beside an address or a
+ * proof command, is refused rather than read as declared.
  */
 export function noAddressFrom(files: ConfigFiles): NoAddressRead {
   // The key never lived in the old drive file, so asking for that file would spend a read on nothing.
@@ -76,11 +78,15 @@ export function noAddressFrom(files: ConfigFiles): NoAddressRead {
       ': drive.no-address needs a reason saying why no browser can open the app.',
     )
   }
-  const address = addressIn(drive.value, readAppTableFrom(files, 'preview'))
-  if (address !== undefined) {
+  const reviewable = reviewableIn(
+    drive.value,
+    readAppTableFrom(files, 'preview'),
+    readAppTableFrom(files, 'prove'),
+  )
+  if (reviewable !== undefined) {
     return refuse(
       'has-address',
-      `: drive.no-address turns the UI review off for the whole repository, and ${address} says an app in it has an address. Remove one.`,
+      `: drive.no-address turns the UI review off for the whole repository, and ${reviewable} says that review has something to judge. Remove one.`,
     )
   }
   return { ok: true, reason: reason.trim() }

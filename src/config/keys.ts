@@ -92,6 +92,12 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
           }),
         ),
       }),
+      prove: table({
+        run: 'string-list',
+        install: 'string-list',
+        pictures: 'string-list',
+        clips: 'string-list',
+      }),
       health: table({ paths: 'string-list', 'page-only': 'string-list' }),
       painted: table({
         paths: 'string-list',

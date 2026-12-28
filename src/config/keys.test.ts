@@ -82,7 +82,7 @@ function sectionOf(text: string, heading: string): string {
 }
 
 /**
- * Where a config file's keys are documented. `app.toml` has a page of its own
+ * Where a config file's keys are documented. `app.toml` has two pages of its own
  * with a heading per table, and every other file is one section of the config page.
  */
 function docsSectionOf(name: string): {
@@ -93,7 +93,7 @@ function docsSectionOf(name: string): {
     readFileSync(join(REPO, 'docs', 'agents', page), 'utf8')
   if (name === 'app.toml') {
     return {
-      file: read('app-config.md'),
+      file: `${read('app-config.md')}\n${read('preview-config.md')}`,
       tableHeading: (table) => `## [${table}]`,
     }
   }
@@ -296,6 +296,26 @@ describe('a [preview.targets] table', () => {
       expect.objectContaining({
         kind: 'unknown-key',
         message: expect.stringContaining('preview.targets.web.launch'),
+      }),
+    ])
+  })
+})
+
+describe('a [prove] table', () => {
+  const prove =
+    '[prove]\nrun = ["bun", "run", "screenshot"]\ninstall = ["bun", "install"]\npictures = ["e2e/evidence/**/*.png"]\nclips = ["test-results/**/*.webm"]\n'
+
+  it('should pass a table holding every key', () => {
+    expect(checkConfigText(spec('app.toml'), prove)).toEqual([])
+  })
+
+  it('should report a command written as one string', () => {
+    const text = prove.replace(/^run = .*$/m, 'run = "bun run screenshot"')
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([
+      expect.objectContaining({
+        kind: 'wrong-type',
+        message: expect.stringContaining('prove.run'),
       }),
     ])
   })

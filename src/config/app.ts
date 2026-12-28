@@ -13,7 +13,7 @@ export const LEGACY_APP_TABLES = [
   'device-classes',
 ] as const
 
-export const APP_TABLES = [...LEGACY_APP_TABLES] as const
+export const APP_TABLES = [...LEGACY_APP_TABLES, 'prove'] as const
 
 export type LegacyAppTable = (typeof LEGACY_APP_TABLES)[number]
 

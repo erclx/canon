@@ -41,6 +41,11 @@ describe('noAddressFrom', () => {
       'drive.targets',
     ],
     ['a preview', `${DECLARED}[preview]\nport = 4173\n`, '[preview]'],
+    [
+      'a proof command',
+      `${DECLARED}[prove]\nrun = ["bun", "run", "shots"]\n`,
+      '[prove]',
+    ],
   ])('should refuse the key beside %s, naming it', (_name, text, named) => {
     expect(read(text)).toEqual({
       ok: false,
