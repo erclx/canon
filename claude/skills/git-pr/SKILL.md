@@ -67,8 +67,16 @@ Output the preview first.
 - **Title:** <title>
 - **Files changed:** <count>
 - **Analysis:** <brief summary of impact>
+- **Claims:** <each claim beside its proof, on a title a release carries>
 
 After outputting the preview, execute the final command immediately. Claude Code's tool permission dialog is the confirmation gate. Do not wait for user input.
+
+### Prove what a release will carry
+
+Release notes start from the title and the `## Summary` lines. When the title's type reaches the changelog, run the claim check in `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` on both before the preview.
+
+- Set each claim beside the command, file, or count that proves it, and reword one with none
+- Skip a title whose type cuts no release entry, such as `ci` or `test`
 
 ### Testing checkboxes
 
