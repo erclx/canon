@@ -3,6 +3,7 @@ extends = ""
 # `canon` or `claude` reaches no project until it is added here or proposed by
 # `canon gov detect`. Every other rule is opt-in.
 rules = [
+  "routing",
   "output",
   "scratch",
   "worktrees",
