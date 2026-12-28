@@ -1,0 +1,46 @@
+<div class="bar" role="region" aria-label="Prototype versions">
+  <span class="tag">Prototype</span>
+  <div class="step">
+    <button type="button" class="prev" aria-label="Older version">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m15 6-6 6 6 6" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="now"
+      aria-expanded="false"
+      aria-controls="versions"
+    >
+      <b></b>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+    <button type="button" class="next" aria-label="Newer version">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </button>
+  </div>
+  <p class="note" aria-live="polite"></p>
+  <button type="button" class="back" hidden><i></i><span></span></button>
+  <button
+    type="button"
+    class="try"
+    aria-expanded="false"
+    aria-controls="scenarios"
+    hidden
+  >
+    Scenarios
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </button>
+  <button type="button" class="over" aria-label="Start over">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5" />
+    </svg>
+    <span>Start over</span>
+  </button>
+  <ol class="versions" id="versions" hidden></ol>
+  <ol class="scenarios" id="scenarios" hidden></ol>
+</div>

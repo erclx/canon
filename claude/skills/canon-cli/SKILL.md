@@ -48,6 +48,7 @@ Each verb here has a skill that owns the job. Load the skill rather than driving
 | Render an HTML source to a PNG               | `canon capture`            | `canon:design-identity`     |
 | Shoot a page as one PNG per section          | `canon capture --sections` | none                        |
 | Serve a directory and print the link         | `canon serve`              | none                        |
+| Publish a board prototype and its bar        | `canon prototype`          | `canon:design-pick`         |
 | Count computed values on routes or frames    | `canon inventory`          | `canon:target-check`        |
 | Walk a page through interactions and measure | `canon drive`              | `canon:ui-performance`      |
 | Drive the pinned agent browser               | `canon browser`            | `canon:review-ui`           |

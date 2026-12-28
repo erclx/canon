@@ -1,0 +1,280 @@
+/**
+ * Runs the version bar of one prototype. The bar sits in a shadow root, so the
+ * page's styles never reach it and a count of the page's styles never reads it.
+ */
+;(() => {
+  const host = document.querySelector('prototype-bar')
+  const shadow = host.shadowRoot
+  const root = document.documentElement
+  const find = (selector) => shadow.querySelector(selector)
+  const bar = find('.bar')
+  const { rows, folder } = JSON.parse(find('.data').textContent)
+
+  const newest = rows[0].n
+  let latest = newest
+  let open = 0
+  let view = null
+  let scenarios = []
+  let release = () => {}
+
+  makeRoom()
+  const setVersions = menu(find('.now'), find('.versions'))
+  const setScenarios = menu(find('.try'), find('.scenarios'))
+  rows.forEach((row, index) => {
+    const date = index === 0 ? `${row.date}, newest` : row.date
+    const lines = [
+      ['b', `Version ${row.n}`],
+      ['span', row.what],
+      ['small', date],
+    ]
+    find('.versions').append(
+      item(lines, () => {
+        show(index)
+        setVersions(false)
+        find('.now').focus()
+      }),
+    )
+  })
+  find('.prev').addEventListener('click', () => show(open + 1))
+  find('.next').addEventListener('click', () => show(open - 1))
+  find('.over').addEventListener('click', () =>
+    open > 0 ? show(open) : restart(),
+  )
+  find('.back').addEventListener('click', () => {
+    if (latest > newest) return restart()
+    show(0)
+    find('.now').focus()
+  })
+  new MutationObserver(paint).observe(root, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  show(0)
+
+  document.addEventListener('DOMContentLoaded', listScenarios)
+  window.addEventListener('load', runChosen)
+  window.addEventListener('focus', lookForNewer)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) lookForNewer()
+  })
+
+  /** Adds to what the page asks for itself, so its own padding holds. */
+  function makeRoom() {
+    const height = `${bar.offsetHeight}px`
+    const { paddingTop, scrollPaddingTop } = getComputedStyle(root)
+    root.style.setProperty('--prototype-bar', height)
+    root.style.paddingTop = `calc(${paddingTop} + ${height})`
+    if (scrollPaddingTop === 'auto') root.style.scrollPaddingTop = height
+  }
+
+  function item(lines, run) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    for (const [tag, text] of lines) {
+      const line = document.createElement(tag)
+      line.textContent = text
+      button.append(line)
+    }
+    button.insertAdjacentHTML(
+      'beforeend',
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>',
+    )
+    button.addEventListener('click', run)
+    // The pointer moves the focus, so one row is lit and never two.
+    button.addEventListener('pointermove', () => {
+      if (shadow.activeElement !== button) button.focus({ preventScroll: true })
+    })
+    const row = document.createElement('li')
+    row.append(button)
+    return row
+  }
+
+  /**
+   * Opens on the current row. While open it keeps the keys it handles from the
+   * page, and closed it takes none.
+   */
+  function menu(button, list) {
+    const set = (on) => {
+      button.setAttribute('aria-expanded', String(on))
+      list.hidden = !on
+      if (!on) return
+      const current =
+        list.querySelector('[aria-current]') ?? list.querySelector('button')
+      current?.focus({ preventScroll: true })
+      if (current) list.scrollTop = current.offsetTop - 4
+    }
+    const move = (event) => {
+      const items = [...list.querySelectorAll('button')]
+      const at = items.indexOf(shadow.activeElement)
+      const to = {
+        ArrowDown: at + 1,
+        ArrowUp: at - 1,
+        Home: 0,
+        End: items.length - 1,
+      }[event.key]
+      if (to === undefined) return false
+      items.at(to % items.length).focus()
+      return true
+    }
+    bar.addEventListener('keydown', (event) => {
+      if (list.hidden) return
+      if (event.key === 'Tab') return set(false)
+      if (event.key === 'Escape') {
+        set(false)
+        button.focus({ preventScroll: true })
+      } else if (!move(event)) return
+      event.preventDefault()
+      event.stopPropagation()
+    })
+    button.addEventListener('click', () => set(list.hidden))
+    document.addEventListener('pointerdown', (event) => {
+      const path = event.composedPath()
+      if (!path.includes(list) && !path.includes(button)) set(false)
+    })
+    // A press inside an open older version reaches this page only as a blur.
+    window.addEventListener('blur', () => set(false))
+    return set
+  }
+
+  function show(index) {
+    open = index
+    view?.remove()
+    view = null
+    if (index > 0) openView(rows[index].n)
+    holdPage(index > 0)
+    render()
+  }
+
+  function openView(number) {
+    const name = `v${String(number).padStart(2, '0')}.html`
+    view = document.createElement('iframe')
+    view.className = 'view'
+    view.title = `Version ${number}`
+    view.src = `${folder}${name}`
+    view.addEventListener('load', () => {
+      dressView()
+      paint()
+    })
+    bar.before(view)
+  }
+
+  /** Hands over the fonts and values a board adds to its frames and not to a saved copy. */
+  function dressView() {
+    const head = view?.contentDocument?.head
+    const added = document.querySelectorAll('style[data-frameboard]')
+    head?.prepend(...[...added].map((style) => style.cloneNode(true)))
+  }
+
+  /** Stops the page behind an older version from scrolling or taking focus. */
+  function holdPage(on) {
+    release()
+    if (!on) return
+    const { overflow } = root.style
+    const held = [...document.body.children].filter(
+      (element) => element !== host && !element.inert,
+    )
+    root.style.overflow = 'hidden'
+    for (const element of held) element.inert = true
+    release = () => {
+      root.style.overflow = overflow
+      for (const element of held) element.inert = false
+      release = () => {}
+    }
+  }
+
+  function paint() {
+    const theme = root.dataset.theme ?? ''
+    bar.dataset.theme = theme
+    if (!view) return
+    view.dataset.theme = theme
+    const inside = view.contentDocument?.documentElement
+    if (!inside || !theme) return
+    inside.dataset.theme = theme
+    inside.style.colorScheme = theme
+    inside.classList.toggle('dark', theme === 'dark')
+    inside.classList.toggle('light', theme === 'light')
+  }
+
+  function render() {
+    const row = rows[open]
+    const old = open > 0
+    const newer = latest > newest
+    const focused = shadow.activeElement
+    bar.classList.toggle('old', old || newer)
+    bar.classList.toggle('newer', newer)
+    find('.now b').textContent = `Version ${row.n} of ${latest}`
+    find('.note').textContent =
+      newer && !old ? 'A newer version is out.' : row.what
+    const [verb, target] = newer
+      ? ['Open ', `version ${latest}`]
+      : ['Back to ', 'newest']
+    find('.back i').textContent = verb
+    find('.back span').textContent = target
+    find('.back').setAttribute('aria-label', `${verb}${target}`)
+    find('.back').hidden = !old && !newer
+    find('.prev').disabled = open === rows.length - 1
+    find('.next').disabled = !old
+    find('.try').hidden = old || scenarios.length === 0
+    find('.versions')
+      .querySelectorAll('button')
+      .forEach((button, index) => {
+        if (index === open) button.setAttribute('aria-current', 'true')
+        else button.removeAttribute('aria-current')
+      })
+    paint()
+    // A button that turned off drops its focus to the page.
+    if (focused?.disabled) find('.now').focus()
+  }
+
+  /** Loads the page again as if it were just opened, at the top. */
+  function restart() {
+    history.scrollRestoration = 'manual'
+    history.replaceState(null, '', location.pathname + location.search)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    location.reload()
+  }
+
+  /** The page's own `scenarios.js` sets the list, and a page without one has none. */
+  function listScenarios() {
+    scenarios = (window.SCENARIOS ?? []).filter(
+      (scenario) => !scenario.when || scenario.when(),
+    )
+    for (const { name, where } of scenarios) {
+      const lines = [['b', name]]
+      if (where) lines.push(['small', where])
+      find('.scenarios').append(
+        item(lines, () => {
+          setScenarios(false)
+          sessionStorage.setItem(chosenKey(), name)
+          restart()
+        }),
+      )
+    }
+    render()
+  }
+
+  function chosenKey() {
+    return `prototype-scenario:${location.pathname}`
+  }
+
+  /** Runs the scenario picked before the reload, which is what makes its start clean. */
+  function runChosen() {
+    const name = sessionStorage.getItem(chosenKey())
+    if (!name) return
+    sessionStorage.removeItem(chosenKey())
+    scenarios.find((scenario) => scenario.name === name)?.run()
+  }
+
+  /** A page opened from a file cannot read the list, so it says nothing. */
+  async function lookForNewer() {
+    if (location.protocol === 'file:') return
+    const answer = await fetch(`${folder}versions.json`, {
+      cache: 'no-store',
+    }).catch(() => undefined)
+    if (!answer?.ok) return
+    const [first] = await answer.json()
+    if (first.n <= latest) return
+    latest = first.n
+    render()
+  }
+})()

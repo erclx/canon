@@ -1,0 +1,259 @@
+/* The version bar, a tool above the page and never part of it. Its values are
+   its own, so it looks the same on every prototype. `all: initial` stops the
+   page's inherited text styles at the edge of the bar. */
+:host {
+  display: contents !important;
+}
+.bar {
+  all: initial;
+  --fill: #ededeb;
+  --ink: #2b2b29;
+  --quiet: #63625e;
+  --line: #d6d6d1;
+  --press: rgb(18 18 18 / 0.07);
+  --panel: #fff;
+  --panel-ink: #121212;
+  --panel-quiet: #63625e;
+  --panel-line: #d6d6d1;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  background: var(--fill);
+  color: var(--ink);
+  color-scheme: light;
+  border-bottom: 1px solid var(--line);
+  font:
+    500 14px/1.4 Geist,
+    'DejaVu Sans',
+    sans-serif;
+}
+.bar[data-theme='dark'] {
+  --fill: #262624;
+  --ink: #eae9e5;
+  --quiet: #b0aea7;
+  --line: #3d3d39;
+  --press: rgb(255 255 255 / 0.1);
+  --panel: #1b1b19;
+  --panel-ink: #f4f4f2;
+  --panel-quiet: #b0aea7;
+  --panel-line: #3d3d39;
+  color-scheme: dark;
+}
+
+/* An older version is open, or a newer one is out. */
+.bar.old {
+  --fill: #f6e3b8;
+  --ink: #4a3200;
+  --quiet: #4a3200;
+  --line: #e2c98d;
+  --panel-line: #dcdcd8;
+}
+.bar.old[data-theme='dark'] {
+  --fill: #46340f;
+  --ink: #f7e2b0;
+  --quiet: #f7e2b0;
+  --line: #66501f;
+  --panel-line: #3d3d39;
+}
+
+.bar * {
+  box-sizing: border-box;
+}
+.bar [hidden] {
+  display: none !important;
+}
+button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button[aria-expanded='true'] {
+  background: var(--press);
+}
+svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tag {
+  font-weight: 600;
+}
+.step {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.prev,
+.next {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back {
+  gap: 0;
+  background: var(--press);
+}
+.back i {
+  font-style: normal;
+  white-space: pre;
+}
+
+/* The lists, with a check on the current row and a fill only under the pointer
+   or the keyboard. */
+ol {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 12px;
+  width: min(400px, 100vw - 24px);
+  max-height: min(60vh, 440px);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--panel);
+  color: var(--panel-ink);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+.scenarios {
+  right: 12px;
+  left: auto;
+  width: min(280px, 100vw - 24px);
+}
+li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  gap: 1px 12px;
+  width: 100%;
+  height: auto;
+  padding: 7px 8px;
+  border-radius: 5px;
+  text-align: left;
+  white-space: normal;
+}
+li b {
+  font-weight: 500;
+}
+li span,
+li small {
+  grid-column: 1;
+  color: var(--panel-quiet);
+  font-size: 13px;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+li small {
+  font-size: 12px;
+}
+li svg {
+  grid-area: 1 / 2;
+  visibility: hidden;
+}
+li [aria-current] svg {
+  visibility: visible;
+}
+li button:focus,
+li button:focus-visible {
+  background: var(--press);
+  outline: 0;
+}
+@media (hover: hover) {
+  button:not(:disabled, li *):hover {
+    background: var(--press);
+  }
+}
+
+/* An older version, opened under the bar and over the page. */
+.view {
+  position: fixed;
+  inset: 44px 0 0;
+  z-index: 2147483646;
+  width: 100%;
+  height: calc(100% - 44px);
+  border: 0;
+  background: #fff;
+}
+.view[data-theme='dark'] {
+  background: #0d0d0c;
+}
+
+@media (max-width: 640px) {
+  .bar {
+    justify-content: space-between;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .tag,
+  .note,
+  .over span,
+  .back i,
+  .newer .try {
+    display: none;
+  }
+  .back {
+    text-transform: capitalize;
+  }
+  button {
+    height: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .bar {
+    gap: 0;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  button {
+    gap: 3px;
+    padding: 0 5px;
+  }
+  .prev,
+  .next {
+    width: 28px;
+    padding: 0;
+  }
+}

@@ -20,8 +20,13 @@ export type SectionCheck =
       readonly selector: string
     }
 
+/** The section a page shows alone, named by `data-only` on its body. */
+export function sectionId(page: string): string | undefined {
+  return page.match(/<body\b[^>]*\bdata-only=["']?([\w-]+)/i)?.[1]
+}
+
 export function checkSection(page: string): SectionCheck {
-  const id = page.match(/<body\b[^>]*\bdata-only=["']?([\w-]+)/i)?.[1]
+  const id = sectionId(page)
   if (!id) return { kind: 'whole' }
 
   const markup = marked(page, `<!-- section: ${id} -->`, `<!-- end: ${id} -->`)
