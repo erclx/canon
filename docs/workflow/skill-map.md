@@ -117,3 +117,5 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:document-repair` | Rewrite a failing docs folder to the limits and gate it |
 | `canon:canon-feedback`  | The toolkit is broken, missing, or off                  |
 | `canon:session-retro`   | Run by name, to find what a session is worth filing     |
+
+Both feedback skills file through `canon feedback`, which picks where a report lands. On a machine holding a toolkit checkout with a task board, it becomes a task on that board's backlog and nothing public is written. Everywhere else it opens a GitHub issue, and `--github` asks for one by name.
