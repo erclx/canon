@@ -53,7 +53,7 @@ From the conversation so far, identify:
 
 - Target project name or kind, never its path, which names one machine's folder and nothing triage routes on
   - On the board route, write the project's name, since the report stays on this machine
-  - On the public route, name a private project by kind, such as `a Next.js app`
+  - On the public route, name a private project by kind, per `### Before a public send`
 - Toolkit surface and its type (plugin skill, tooling config, governance rule, seed, or CLI). The type leads `### Surface`, ahead of the first comma, since the CLI labels from it alone.
 - Specific toolkit file or name when the session cites one
 
@@ -102,8 +102,10 @@ command -v canon >/dev/null 2>&1
 
 ### Before a public send
 
-These two checks run on the public route and on every follow-up. Skip both on the board route, which writes nothing public.
+These checks run on the public route and on every follow-up. Skip them on the board route, which writes nothing public.
 
+- Name a private project by kind in every field, such as `a Next.js app`, and leave out its paths and its links
+  - A follow-up has no project field, so read its Observed and Links sections for a name
 - Hold the report and ask when the operator has marked it sensitive, and never send it on a guess
 - Run the scan in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` against the composed block, phase-label half included. Nothing else checks what reaches the remote, so this scan is the only gate.
 
