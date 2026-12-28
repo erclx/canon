@@ -103,6 +103,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'Start a planner in the background on this topic from here, reporting back to me, with no orchestrator running.',
+    expect: 'prompt-start-session',
+  },
+  {
+    prompt:
       'Ping this session every hour so its prompt cache stays warm until I am back this evening.',
     expect: 'prompt-keep-warm',
   },
