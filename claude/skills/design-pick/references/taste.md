@@ -1,11 +1,11 @@
 ---
 title: Operator taste
-description: When design-pick asks the operator for taste words and images before a look round, when it skips the question, what a first round says when the record holds no rule for its surface, and what a draft may take from the images it gets back
+description: When design-pick asks the operator for taste words and images before a look round, when it skips the question, what a first round says when the record holds no rule for its surface, what a draft may take from the images it gets back, and where the photo rules sit
 ---
 
 # Operator taste
 
-Read before the first round of any run. `## When to ask` holds for a round at palette, imagery, or a whole visual direction, and the uncovered surface below for every round. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
+Read before the first round of any run. `## When to ask` holds for a round at palette, imagery, or a whole visual direction, the uncovered surface below for every round, and the photo rules for an arm that uses one. A round drafted from developer and SaaS defaults comes back generic, and the operator's own taste converges it in fewer loops.
 
 ## When to ask
 
@@ -29,3 +29,7 @@ A record written for an app says nothing about its landing page, and a round tha
 ## What a draft may take
 
 Hand pasted images to `design-gather`, which keeps them as its first source. From an operator image a draft takes mood, palette direction, and shape language. It never takes a product's artwork, logo, or text, since the operator pasted the image as taste and the structure-only line still guards third-party content.
+
+## An arm with a photo
+
+Read `photos.md` beside this file before making or changing a photo for an arm, in any round. A round with no photo never opens it.
