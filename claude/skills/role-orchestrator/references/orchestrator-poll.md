@@ -31,10 +31,10 @@ The orchestrator starts the poll on that condition and stops re-arming it on the
 
 ## The prompt
 
-Start the poll in the background, act on what it prints when it exits by the block below, then start it again. It reads every 180 seconds by itself and exits on a line that routes to an act, so an idle board costs no turn. The block is read on every wake, so edit it here and never from memory.
+Start the poll in the background, act on its exit by the block below, read again on every wake, then restart it. It reads every 180 seconds, so an idle board costs no turn. Run this when every open pull request's builder and reviewer messages this session, and `canon pr poll --wait 1200` otherwise.
 
 ```bash
-canon pr poll --wait 1200
+canon pr poll --wait 3600 --reported
 ```
 
 - Run it with the client's background option, `run_in_background` here, and start the next one as the last step of every wake, a `No movement.` at the cap included
