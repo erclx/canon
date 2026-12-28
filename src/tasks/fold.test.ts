@@ -430,6 +430,21 @@ describe('foldTask what the row waited on', () => {
 
     expect(await fold()).toMatchObject({ ok: true, waitedOn: undefined })
   })
+
+  it('should return a shared cell the lead loses on gaining the plan', async () => {
+    await seedTask(LEAD)
+    await seedTask(ROW, { origins: [PLAN] })
+    await seedTask('v03.0-first')
+    await seedBoard({
+      next: { [ROW]: 'After v03.0' },
+      unplanned: { [LEAD]: 'After v03.0', 'v03.0-first': 'A plan' },
+    })
+
+    expect(await fold()).toMatchObject({
+      board: { moved: true },
+      waitedOn: 'After v03.0',
+    })
+  })
 })
 
 describe('foldTask placing a lead with no row', () => {

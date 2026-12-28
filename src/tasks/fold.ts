@@ -418,7 +418,17 @@ async function refreshLead(
   }
 }
 
-/** The fold as written, with the lead's text for the board refresh that follows it. */
+/** The lead's cell as the refresh left it, since a lead moved to `## Up next` loses the one it had. */
+async function leadCell(
+  root: string,
+  stem: string,
+): Promise<string | undefined> {
+  const board = await readOrdering(root)
+
+  return 'ok' in board ? undefined : findRow(board, stem)?.row.waiting
+}
+
+/** The fold as written, with the lead's text and the row's own cell for the refresh that follows. */
 interface Folded extends Omit<FoldSuccess, 'board'> {
   readonly text: string
 }
@@ -463,9 +473,6 @@ async function foldLocked(
   if ('ok' in merged) return merged
 
   const waiting = await rowsWaitingOn(root, board, stem)
-  const cell = placed?.row.waiting
-  const waitedOn =
-    cell && cell !== findRow(board, into)?.row.waiting ? cell : undefined
   if (merged.text !== lead) await writeFile(path, merged.text)
 
   const declined = await declineTask(
@@ -485,7 +492,7 @@ async function foldLocked(
     ...merged.carried,
     declined,
     waiting,
-    waitedOn,
+    waitedOn: placed?.row.waiting || undefined,
   }
 }
 
@@ -514,9 +521,9 @@ export async function foldTask(
   )
   if (!folded.ok) return folded
 
-  const { text, ...outcome } = folded
-  return {
-    ...outcome,
-    board: await refreshLead(root, into, text, folded.waitedOn),
-  }
+  const { text, waitedOn, ...outcome } = folded
+  const board = await refreshLead(root, into, text, waitedOn)
+  const isHeld = (await leadCell(root, into)) === waitedOn
+
+  return { ...outcome, board, waitedOn: isHeld ? undefined : waitedOn }
 }
