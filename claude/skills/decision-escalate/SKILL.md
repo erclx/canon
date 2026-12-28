@@ -40,6 +40,15 @@ Each entry carries a short header naming the axis, the question itself, and two 
 
 Cap the batch at four. A structured question tool takes four, and a batch past that is a session asking to be redesigned rather than answered. When more than four are open, send the four blocking the most work and say in one line how many are held.
 
+### A question settled by looking
+
+Options judged by eye are drawn before they are asked about, since a described option hides what the operator would be choosing. Any session asking one follows this, a planner included.
+
+- Draft and render the options through `canon:design-pick`, whose pick question becomes an entry in this batch. A question escalated here counts as one the operator has to make.
+- Name the page and each option's frame in the question and its options, so nothing depends on the message above it
+- With neither `frameboard` nor `bunx` on PATH, show one picture holding every option, and say the board was not available
+- Ask in words, and draw nothing, when the options have no visible form, such as a name or a limit
+
 ### Answers that go together
 
 When several answers can go together, ask for one choice whose first option is the suggested set. A question with several ticks and no set leaves the operator to build the combination, and they answer by asking what you suggest.
