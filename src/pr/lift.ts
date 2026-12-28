@@ -3,7 +3,12 @@ import {
   type PendingMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
-import { EXAMPLES_DIR, EXAMPLES_INDEX, stampedStandards } from '@/gate/examples'
+import {
+  EXAMPLES_DIR,
+  isStampedBy,
+  parseStamps,
+  STAMPS_DIR,
+} from '@/gate/examples'
 import type { FailedCheck, StalledRun } from '@/pr/checks'
 import {
   coversHead,
@@ -1092,14 +1097,24 @@ function nonEmptyLines(output: string): string[] {
   return output.split('\n').filter((line) => line !== '')
 }
 
+/** A file that cannot be read or parsed answers undefined, never an empty list. */
+async function readStampFile(
+  git: GitRunner,
+  commit: string,
+  stampPath: string,
+): Promise<readonly string[] | undefined> {
+  const source = await git(['show', `${commit}:${stampPath}`])
+  if (source === undefined) return undefined
+  return parseStamps(source)?.map(({ standard }) => standard)
+}
+
 /**
- * The standards the examples gate stage stamps at the head, for a branch writing
- * an example, since a base edit to one fails that stage after the merge. A head
- * with no index stamps nothing, and a failed read answers undefined.
+ * The standards stamped at one commit for each example the branch writes, since
+ * a base edit to one fails the examples stage after the merge.
  */
 async function readStampedPaths(
   git: GitRunner,
-  head: string,
+  commit: string,
   writes: readonly string[],
 ): Promise<readonly string[] | undefined> {
   if (!writes.some((path) => path.startsWith(`${EXAMPLES_DIR}/`))) return []
@@ -1107,23 +1122,64 @@ async function readStampedPaths(
   // Listed first, since `git show` fails alike on an absent file and a failed read.
   const listed = await git([
     'ls-tree',
+    '-r',
     '--full-tree',
     '--name-only',
-    head,
+    commit,
     '--',
-    EXAMPLES_INDEX,
+    STAMPS_DIR,
   ])
   if (listed === undefined) return undefined
-  if (nonEmptyLines(listed).length === 0) return []
 
-  const source = await git(['show', `${head}:${EXAMPLES_INDEX}`])
-  return source === undefined ? undefined : stampedStandards(source)
+  const touched = nonEmptyLines(listed).filter((stampPath) =>
+    writes.some((path) => isStampedBy(path, stampPath)),
+  )
+  const standards: string[] = []
+  for (const stampPath of touched) {
+    const stamped = await readStampFile(git, commit, stampPath)
+    if (stamped === undefined) return undefined
+    standards.push(...stamped)
+  }
+  return standards
+}
+
+/**
+ * The stamp files the base wrote since the fork point that stamp a standard the
+ * branch writes, since the branch could not restamp an example it never saw.
+ */
+async function readOutdatedStamps(
+  git: GitRunner,
+  forkPoint: string,
+  ref: string,
+  writes: readonly string[],
+): Promise<readonly string[] | undefined> {
+  const listed = await git([
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=d',
+    forkPoint,
+    ref,
+    '--',
+    STAMPS_DIR,
+  ])
+  if (listed === undefined) return undefined
+
+  const outdated: string[] = []
+  for (const stampPath of nonEmptyLines(listed)) {
+    const stamped = await readStampFile(git, ref, stampPath)
+    if (stamped === undefined) return undefined
+    if (stamped.some((standard) => writes.includes(standard))) {
+      outdated.push(stampPath)
+    }
+  }
+  return outdated
 }
 
 /**
  * The orchestrator poll's read, through merge-tree since `mergeable_state` is
- * unknown while computed. Only a base change to a path the branch writes, or a
- * standard its examples stamp, makes it stale.
+ * unknown while computed. Only a base change to a path the branch writes, a
+ * standard its examples stamp, or a stamp on a standard it writes makes it stale.
  */
 export async function readBaseStanding(
   git: GitRunner,
@@ -1177,8 +1233,13 @@ export async function readBaseReading(
   const paths = nonEmptyLines(written)
   if (paths.length === 0) return { standing: 'fresh' }
 
-  const stamped = await readStampedPaths(git, head, paths)
-  if (stamped === undefined) return { standing: 'unknown' }
+  // Read at both commits, since a head forked before an example's stamp file holds none.
+  const atHead = await readStampedPaths(git, head, paths)
+  const atBase = await readStampedPaths(git, ref, paths)
+  const outdated = await readOutdatedStamps(git, forkPoint, ref, paths)
+  if (atHead === undefined || atBase === undefined || outdated === undefined) {
+    return { standing: 'unknown' }
+  }
 
   const moved = await git([
     '--literal-pathspecs',
@@ -1188,12 +1249,11 @@ export async function readBaseReading(
     forkPoint,
     ref,
     '--',
-    ...paths,
-    ...stamped,
+    ...new Set([...paths, ...atHead, ...atBase]),
   ])
   if (moved === undefined) return { standing: 'unknown' }
 
-  const changed = nonEmptyLines(moved)
+  const changed = [...new Set([...nonEmptyLines(moved), ...outdated])]
   return changed.length > 0
     ? { standing: 'stale', moved: changed }
     : { standing: 'fresh' }
