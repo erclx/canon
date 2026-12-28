@@ -10,11 +10,10 @@ A project outside this repo scaffolds once, adds a domain later, and syncs when 
 
 ## Getting the skills
 
-Install the plugin once per machine. The installed copy stays at its version until you refresh it with `claude plugin marketplace update canon` and `claude plugin update canon@canon`, or turn on auto-update under `/plugin`. The URL form clones over HTTPS, and `erclx/canon` uses SSH only when your key works with GitHub.
+Install the plugin once per machine. The installed copy stays at its version until you refresh it with `claude plugin marketplace update canon` and `claude plugin update canon@canon`, or turn on auto-update under `/plugin`. The one command adds the marketplace and installs from it, on Claude Code 2.1.292 or later.
 
 ```bash
-claude plugin marketplace add https://github.com/erclx/canon
-claude plugin install canon@canon
+claude plugin install canon --marketplace erclx/canon
 ```
 
 A machine that installed the plugin under its previous name re-registers once, uninstalling before removing the marketplace.
@@ -22,8 +21,7 @@ A machine that installed the plugin under its previous name re-registers once, u
 ```bash
 claude plugin uninstall aitk@aitk
 claude plugin marketplace remove aitk
-claude plugin marketplace add https://github.com/erclx/canon
-claude plugin install canon@canon
+claude plugin install canon --marketplace erclx/canon
 ```
 
 Skills invoke the `canon` CLI, which the marketplace install does not put on `PATH`.
@@ -88,8 +86,7 @@ Init then lists each markdown root that already passes the density limits in `ca
 Your git hooks, scripts, and configs stay as they are, and the run names what it left out. Commit your work, then run these at the project root.
 
 ```bash
-claude plugin marketplace add https://github.com/erclx/canon
-claude plugin install canon@canon
+claude plugin install canon --marketplace erclx/canon
 bun install --global @erclx/canon
 canon init
 ```
