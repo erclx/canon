@@ -35,6 +35,10 @@ Holds the one engine `gov` installs and syncs through, the workflow `canon sync`
 
 Lists each settings entry the seed dropped, for the `permissions` side section. Its test compares the list with the seed's git history, so dropping an entry from the seed owes a row there.
 
+### `src/sync/user-settings.ts`
+
+Names what an older `canon claude setup` left in the user's own settings, for the `userSettings` side section. It shares `isEmptyAttribution` with setup, so the check and the fix cannot disagree. It describes the machine, so it fills on an unmanaged target too and never counts in `hasDrift`.
+
 ### `src/targets/`
 
 Owns the machine-level index of target projects, kept under `stateDir()`.

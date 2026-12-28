@@ -1,6 +1,6 @@
 ---
 title: Drift report
-description: What canon sync --check reports, being the drift states, the nine side sections no sync applies, and version skew
+description: What canon sync --check reports, being the drift states, the ten side sections no sync applies, and version skew
 ---
 
 # Drift report
@@ -34,7 +34,7 @@ A registry install attributes seeds from the seed history index its package ship
 
 ## Side sections
 
-Nine sections sit outside the per-domain scan, and no sync applies them. Each returns empty when `managed` is false. A managed target holds `.claude/`, a `CLAUDE.md`, or a root-layout domain, and an unmanaged one is routed to `canon init`.
+Ten sections sit outside the per-domain scan, and no sync applies them. Each but `userSettings`, which describes the machine, returns empty when `managed` is false. A managed target holds `.claude/`, a `CLAUDE.md`, or a root-layout domain, and an unmanaged one is routed to `canon init`.
 
 | Section           | Reports                                                                            | Exit |
 | ----------------- | ---------------------------------------------------------------------------------- | ---- |
@@ -47,6 +47,7 @@ Nine sections sit outside the per-domain scan, and no sync applies them. Each re
 | `reverse`         | `unclaimed` folders the toolkit once shipped                                       | No   |
 | `hooks`           | Hook `writes` and `held` scripts, unwired hooks, and `retired` entries still wired | Yes  |
 | `permissions`     | `leftovers`, settings entries the toolkit once wrote and dropped                   | No   |
+| `userSettings`    | `leftovers`, values an older canon left in your own user settings                  | No   |
 
 The Exit column marks what counts toward `--exit-code`, which for `hooks` is a write, an unwired hook, or an `unreadable` state. `canon migrate surface-roots` closes `unmovedSurfaces`, `canon gov install` closes `newRules`, and `canon sync` closes `hooks`. A `reverse` entry is attributed `dropped`, `project`, or `unattributed`.
 
@@ -59,6 +60,12 @@ A `hooks.held` entry in state `waiting` is a script the sync will delete and can
 ### Leftover permissions
 
 Each `permissions.leftovers` entry carries its `list`, the `entry`, and a `removal` naming the hand edit and what it changes. No command removes one, since a project may have typed the same entry on purpose. An `unreadable` state means the lists were never read, so it says nothing about leftovers.
+
+### Leftover user settings
+
+`userSettings` reads `settings.json` under `CLAUDE_CONFIG_DIR`, or `~/.claude` when that is unset or empty, and names the file in `path`. Its `state` is `read`, `absent`, or `unreadable`, and the last carries a `reason` and says nothing about leftovers.
+
+Each leftover carries its `key`, the `effect` it has, and the `command` that clears it. The one key is `attribution`, set to a pair of empty strings that hides Claude's credit. A person who wants no credit sets it to `false` instead, which the check leaves alone.
 
 ## Starter file causes
 
