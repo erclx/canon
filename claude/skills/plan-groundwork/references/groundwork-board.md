@@ -66,3 +66,7 @@ Keep the project the README names, `groundwork-<nn>` or its `-<slug>` fallback, 
 
 - Name the project and its board in the README's file map, beside the `evidence/` and `scripts/` paths that hold the copies
 - Keep the pages a `design-pick` round drew inside the track, since that skill's close deletes none
+
+### A pick after the close
+
+A later `design-pick` round on a surface this track drew adds a page to its project, per `project-name.md`. It also adds a dated part to `06-decision.md`, a picture under `evidence/`, and the page in the README's file map, per `from-finding.md`. The track stays closed, so read that part as a later decision and resume nothing.
