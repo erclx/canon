@@ -22,6 +22,9 @@ import {
   logTail,
   removePinnedCheckout,
 } from '@/pr/drive-copy'
+import { type ClipReel, renderClipReel } from '@/take/clip-reel'
+import { FfmpegMissing, requireFfmpeg } from '@/take/encode'
+import { writeReelBeats } from '@/take/strings'
 
 /** How long a proof command may run, long enough for a first run that downloads the app it opens. */
 export const PROVE_TIMEOUT_MS = 900_000
@@ -76,6 +79,8 @@ export interface ProofRun {
 interface Ran {
   readonly config: ProveConfig
   readonly run: ProofRun
+  /** Whether the commit declares a `[preview]` too, which the command stands in for. */
+  readonly hasPreview: boolean
 }
 
 /** What one run came to. Every kind but `proved` and `absent` is a run nothing may be judged from. */
@@ -225,6 +230,7 @@ async function proveIn(checkout: string, input: ProveInput): Promise<Proof> {
   const read = loadProveConfig(checkout)
   if (read.kind !== 'read') return read
   const { config } = read
+  const hasPreview = readAppTable(checkout, 'preview').kind !== 'absent'
   const { signal } = input
   const spawnIn = (argv: readonly string[], timeoutMs: number) =>
     runLogged(argv, checkout, join(input.out, PROVE_LOG), timeoutMs, signal)
@@ -232,7 +238,9 @@ async function proveIn(checkout: string, input: ProveInput): Promise<Proof> {
   if (config.install !== undefined) {
     const run = await spawnIn(config.install, INSTALL_TIMEOUT_MS)
     if (signal?.aborted) return { kind: 'interrupted' }
-    if (run.exit !== 0) return { kind: 'failed', stage: 'install', config, run }
+    if (run.exit !== 0) {
+      return { kind: 'failed', stage: 'install', config, run, hasPreview }
+    }
   }
 
   const before = stampsOf(checkout, config)
@@ -258,13 +266,56 @@ async function proveIn(checkout: string, input: ProveInput): Promise<Proof> {
       }
     })
 
-  const ran = { config, run }
+  const ran = { config, run, hasPreview }
   if (run.exit !== 0) {
     return { kind: 'failed', stage: 'run', ...ran, pictures, clips }
   }
   return pictures.length + clips.length === 0
     ? { kind: 'empty', ...ran }
     : { kind: 'proved', ...ran, pictures, clips }
+}
+
+export type ProofReel =
+  | (ClipReel & {
+      readonly kind: 'made'
+      readonly path: string
+      /** Whether the clip's text sits beside the reel, which a push scans and refuses a reel without. */
+      readonly postable: boolean
+    })
+  | {
+      readonly kind: 'skipped'
+      readonly reason: 'no-clip' | 'ffmpeg-missing' | 'reel-failed'
+      readonly message: string
+    }
+
+/** Makes the first clip into `reel.webp` under `out`, with its text beside it when the command left any. */
+export async function makeProofReel(
+  clips: readonly ProofClip[],
+  out: string,
+): Promise<ProofReel> {
+  const [clip] = clips
+  if (clip === undefined) {
+    return {
+      kind: 'skipped',
+      reason: 'no-clip',
+      message: 'The command left no clip, so there is nothing to play.',
+    }
+  }
+  const path = join(out, 'reel.webp')
+  try {
+    await requireFfmpeg()
+    const reel = await renderClipReel(clip.path, path)
+    if (clip.text !== undefined) {
+      writeReelBeats(path, [{ name: clip.name, strings: clip.text }])
+    }
+    return { kind: 'made', path, ...reel, postable: clip.text !== undefined }
+  } catch (error) {
+    return {
+      kind: 'skipped',
+      reason: error instanceof FfmpegMissing ? 'ffmpeg-missing' : 'reel-failed',
+      message: error instanceof Error ? error.message : String(error),
+    }
+  }
 }
 
 /**
