@@ -79,6 +79,20 @@ export function callersOf(index: CallerIndex, verb: string): Caller[] {
   return index.lines.filter((caller) => spelled.test(caller.text))
 }
 
+/** The skill folder a caller sits in, as a plan's `## Callers` bullet names it. */
+export function skillDirOf(file: string): string {
+  return file.split('/').slice(0, 3).join('/')
+}
+
+/**
+ * One `## Callers` bullet per skill, its verdict left blank. A blank verdict fails
+ * `canon records validate plans`, so a pasted draft cannot pass unread.
+ */
+export function planBullets(callers: readonly Caller[]): string[] {
+  const dirs = new Set(callers.map((caller) => skillDirOf(caller.file)))
+  return [...dirs].map((dir) => `- \`${dir}\`:`)
+}
+
 /**
  * The verbs a command file owns. A file in a family folder registers verbs
  * under that family, and a top-level file is the family itself, so a family

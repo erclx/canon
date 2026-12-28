@@ -90,6 +90,8 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | `## Current behavior`  | each command run against the thing being changed and what it showed       | When the change touches something that runs       |
 | `## Constraints`       | durable rules the work must respect                                       | When supplied                                     |
 | `## Files to touch`    | each file with a one-line reason                                          | Always                                            |
+| `## Counterparts`      | what happens to the other copy of each file kept in two places            | When a listed file has a seeded or mirrored copy  |
+| `## Callers`           | what happens to each skill or script that runs a changed command          | When a listed file changes a command others run   |
 | `## Verbatim`          | settled wording that lands unchanged in a file, one H3 per block          | When wording is settled                           |
 | `## Deferred`          | each piece of scope left for a later row, under its filed task's stem     | When the plan leaves scope for a later row        |
 | `## Design references` | the picked board frames to build from, with their surface                 | When Files to touch names a rendered-surface file |
@@ -146,6 +148,17 @@ Give every `## Files to touch` entry a backticked path and something said about 
 Give an entry creating a new server, runtime, harness, or agent loop one more line, its build or adopt call with the reason, so a reviewer reads the call beside the file it governs.
 
 Group the entries by area under H3s once they pass 5, each H3 opening on the reason its files share. Every entry still names its full path, since the parsers read the bullet and never the heading above it.
+
+### Counterparts and callers
+
+A change to one copy or one command often owes a change on the other side. These two sections make the plan say what happens there, so a builder never finds the other side at review.
+
+- Write a counterpart as `` `<path>`: here ``, `` `<path>`: none, <reason> ``, or `` `<path>`: filed `<task stem>` ``, where a folder covers every file under it
+- Write a caller as `` `<path>`: here, <what changes in it> `` or `` `<path>`: none, <why it needs no change> ``
+- Name a command in place of a path, as `` `<command>`: none, <why> ``, when no caller of it needs a change
+- List the callers by searching for the command, never from memory, and leave either section out when nothing calls for it
+
+`canon records validate plans` reports `counterpart-unstated` and `callers-unstated` for a side no bullet covers in a project where it can tell, and `counterpart-malformed` and `callers-malformed` for a bullet it cannot read.
 
 ### Measured claims
 
@@ -493,6 +506,16 @@ The rules below protect <what>.
 The files below share <the reason>.
 
 - `<path/to/file>`: <reason>
+
+## Counterparts
+
+- `<path/to/file>`: here
+- `<path/to/file>`: none, <reason>
+
+## Callers
+
+- `<path/to/caller>`: here, <what changes in it>
+- `<path/to/caller>`: none, <why it needs no change>
 
 ## Verbatim
 

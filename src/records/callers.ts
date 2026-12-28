@@ -4,6 +4,7 @@ import {
   type CallerIndex,
   callersOf,
   readCallerIndex,
+  skillDirOf,
   verbsOfCommandFile,
 } from '@/claude/skills-callers'
 import {
@@ -131,10 +132,6 @@ function namesVerb(spelled: string, verb: string): boolean {
   return isUnder(verb, spelled) || isUnder(spelled, verb)
 }
 
-function skillDirOf(file: string): string {
-  return file.split('/').slice(0, 3).join('/')
-}
-
 function coversSkill(stated: string, dir: string): boolean {
   return covers(stated, dir) || stated.startsWith(`${dir}/`)
 }
@@ -166,7 +163,7 @@ function unstatedCallers(
       findings.push({
         kind: 'callers-unstated',
         subject: dir,
-        message: `runs canon ${verb} at ${caller.file}:${caller.line}, and no ## Callers bullet states what happens to it. List callers with canon claude skills callers "${verb}". ${BULLET_FORM}`,
+        message: `runs canon ${verb} at ${caller.file}:${caller.line}, and no ## Callers bullet states what happens to it. Draft a bullet per skill with canon claude skills callers "${verb}" --plan. ${BULLET_FORM}`,
       })
     }
   }
