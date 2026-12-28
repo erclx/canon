@@ -20,6 +20,7 @@ import {
   type UnrunScenario,
 } from '@/intake/drive-check'
 import { isUnread } from '@/intake/items'
+import { type OverviewWritten, writeOverview } from '@/intake/overview'
 import {
   intro,
   logAdd,
@@ -42,6 +43,11 @@ const SELECTION = /^(\d+[a-z]*)=([\s\S]*)$/i
 interface ListCommandOptions {
   readonly json?: boolean
   readonly unread?: boolean
+  readonly root?: string
+}
+
+interface FolderCommandOptions {
+  readonly json?: boolean
   readonly root?: string
 }
 
@@ -185,6 +191,56 @@ export function register(program: Command): void {
     )
     .action(async (slug: string, opts: AnswerCommandOptions) => {
       process.exitCode = await runAnswer(slug, opts)
+    })
+
+  intake
+    .command('overview')
+    .description("Build a folder's overview from its items")
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Writes four sections of 00-overview.md and copies the rest through:',
+        '  ## Clusters        the table of files, item counts, and open counts',
+        '  ## Verdicts        the Suggested: and Answered: count lines',
+        '  ## Ready           a row for each item to plan outside a bundle',
+        '  ## Open questions  a link to each question still waiting',
+        '',
+        'Prose, headings, group rows, and reach lines inside those sections',
+        'stay, and so do the Holds cell and the wording of a row or question',
+        'that still applies. A row whose items are all settled or bundled, and a',
+        'question already answered, are taken out and listed under `dropped`.',
+        '',
+        'A folder with no overview gets one, with its description and opening',
+        'line left as <slots> to write. Its reach is never guessed at.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '  no-item         the folder holds no item',
+        '  unreadable      a section is one this command would lose text from,',
+        '                  such as a table with other columns, a group row',
+        '                  naming no item, or a section that appears twice',
+        '  busy            another command held the overview throughout',
+        '  changed         the overview was edited while this ran',
+        '',
+        'Exit codes:',
+        '  0  the overview matches its items, with `written` false on no change',
+        '  1  refused with nothing written, the reason on stderr or in the record',
+        '',
+        'Examples:',
+        '  canon intake overview toolkit-overview',
+        '  canon intake overview toolkit-overview --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: FolderCommandOptions) => {
+      process.exitCode = await runOverview(slug, opts)
     })
 
   intake
@@ -408,6 +464,27 @@ async function runAnswer(
   return reportAnswer(outcome, emitJson, root)
 }
 
+/** The local day, since a record is stamped beside answers a person dates by their own clock. */
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+async function runOverview(
+  slug: string,
+  opts: FolderCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await writeOverview(root, slug, today())
+
+  return outcome.ok
+    ? reportOverview(outcome, emitJson, root)
+    : reportRefusal('canon intake overview', outcome, emitJson, root)
+}
+
 async function runDriveCheck(
   slug: string,
   opts: DriveCheckCommandOptions,
@@ -575,6 +652,31 @@ function reportAnswer(
   }
 
   logAdd(relative(root, outcome.path))
+  outro()
+
+  return 0
+}
+
+function reportOverview(
+  outcome: OverviewWritten,
+  emitJson: boolean,
+  root: string,
+): number {
+  const path = relative(root, outcome.path)
+
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root, path })}\n`)
+    return 0
+  }
+
+  intro('canon intake overview')
+  logStep(outcome.written ? 'Built' : 'Already up to date')
+  logInfo(
+    `${outcome.items} item(s), ${outcome.open} open, ${outcome.unread} unread`,
+  )
+  for (const row of outcome.dropped) logWarn(`Taken out: ${row}`)
+  if (outcome.created) logWarn('Its description and opening line are unwritten')
+  logAdd(path)
   outro()
 
   return 0

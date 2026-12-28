@@ -210,3 +210,47 @@ export function isPendingPick(item: IntakeItem): boolean {
 export function isMalformed(item: IntakeItem): boolean {
   return item.answerLine === undefined
 }
+
+/**
+ * What an item comes to. `other` is an answer or a verdict in words no token
+ * covers, which a caller reports rather than guesses at.
+ */
+export type Call =
+  | 'unread'
+  | 'pending'
+  | 'plan'
+  | 'ask'
+  | 'later'
+  | 'decline'
+  | 'other'
+
+const CALL_TOKENS = ['plan', 'ask', 'later', 'decline'] as const
+const WORTH: readonly (readonly [RegExp, Call])[] = [
+  [/^yes\b/i, 'plan'],
+  [/^later\b/i, 'later'],
+  [/^no\b/i, 'decline'],
+]
+
+function callWord(text: string | undefined): Call | undefined {
+  return CALL_TOKENS.find((token) =>
+    new RegExp(`^${token}d?\\b`, 'i').test(text ?? ''),
+  )
+}
+
+/** What the filing suggests, off the `Suggested:` token and then the `Worth it:` verdict. */
+export function suggestedCall(item: IntakeItem): Call {
+  return (
+    callWord(item.suggested) ??
+    WORTH.find(([pattern]) => pattern.test(item.worth ?? ''))?.[1] ??
+    'other'
+  )
+}
+
+/** What the operator's answer comes to, where `ok` takes the filing's own call. */
+export function answeredCall(item: IntakeItem): Call {
+  if (item.answer === undefined) return 'unread'
+  if (isPendingPick(item)) return 'pending'
+  if (/^ok(?:ay)?\b/i.test(item.answer)) return suggestedCall(item)
+  if (/^not worth\b/i.test(item.answer)) return 'decline'
+  return callWord(item.answer) ?? 'other'
+}

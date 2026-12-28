@@ -21,14 +21,13 @@ export interface BundleReport {
   readonly unresolved: readonly BundleUnresolved[]
 }
 
-const ROW = /^-\s+Bundle\s+([^:]+):\s*(.*)$/
+const ROW = /^-\s+(?:Bundle\s+([^:]+)|Kept apart):\s*(.*)$/
 const CLUSTER_REF = /`(\d+-[\w.-]+\.md)`/g
 const NUMBER = '\\d+[a-z]*'
 const SPAN = `${NUMBER}(?:\\s+to\\s+\\d+)?`
-const ITEM_LIST = new RegExp(
-  `^items?\\s+(${SPAN}(?:(?:,\\s*(?:and\\s+)?|\\s+and\\s+)${SPAN})*)$`,
-  'i',
-)
+/** The source matching a list of item labels, such as `1, 3a, and 5 to 7`. */
+export const LABEL_LIST = `${SPAN}(?:(?:,\\s*(?:and\\s+)?|\\s+and\\s+)${SPAN})*`
+const ITEM_LIST = new RegExp(`^items?\\s+(${LABEL_LIST})$`, 'i')
 const SHARING = /\bsharing\s+((?:`[^`]+`(?:,?\s+and\s+|,\s*)?)+)/i
 const AGREED = /,\s*agreed by the operator on \d{4}-\d{2}-\d{2}\b/i
 const CODE_SPAN = /`([^`]+)`/g
@@ -38,7 +37,7 @@ function codeSpans(text: string): string[] {
 }
 
 /** Item labels a list names, with each `a to b` range expanded to every number in it. */
-function expandLabels(list: string): string[] {
+export function expandLabels(list: string): string[] {
   const labels: string[] = []
   for (const part of list.split(/,\s*(?:and\s+)?|\s+and\s+/i)) {
     const range = /^(\d+)\s+to\s+(\d+)$/i.exec(part.trim())
@@ -53,9 +52,9 @@ function expandLabels(list: string): string[] {
   return labels
 }
 
-interface Reference {
+export interface Reference {
   readonly file: string
-  readonly labels: string[]
+  readonly labels: readonly string[]
 }
 
 /** The cluster references on a row's left side, or the reason it cannot be read. */
@@ -146,6 +145,49 @@ function resolveItems(
   return { kind: 'ok', cited }
 }
 
+/** A `Bundle` row, or a `Kept apart` row, which carries no name. */
+export interface GroupRow {
+  readonly name: string | undefined
+  readonly refs: readonly Reference[]
+  readonly agreed: boolean
+  /** The text of the paths after `sharing`, absent on a row that names none. */
+  readonly sharing: string | undefined
+}
+
+/** A group row whose items or clause cannot be read, with the reason. */
+export interface GroupRowFailed {
+  readonly name: string | undefined
+  readonly failed: string
+}
+
+/** Reads one line as a group row, or undefined when it is any other line. */
+export function readGroupRow(
+  text: string,
+): GroupRow | GroupRowFailed | undefined {
+  const row = ROW.exec(text)
+  if (!row) return undefined
+
+  const name = row[1]?.trim()
+  const body = row[2]
+  const sharing = SHARING.exec(body)
+  const agreed = AGREED.exec(body)
+  const clause = sharing ?? agreed
+  if (!clause) {
+    return {
+      name,
+      failed:
+        'names no shared file after `sharing` and no `agreed by the operator on <YYYY-MM-DD>`',
+    }
+  }
+
+  const refs = readReferences(
+    body.slice(0, clause.index).replace(/[,\s]+$/, ''),
+  )
+  if (typeof refs === 'string') return { name, failed: refs }
+
+  return { name, refs, agreed: agreed !== null, sharing: sharing?.[1] }
+}
+
 /**
  * Reads each `Bundle` row against the cluster files it names. Unless the operator agreed
  * to it on a stated date, every named item must cite one path that is a file, never a folder.
@@ -160,44 +202,30 @@ export function checkBundles(
   for (const line of bodyLines(overview)) {
     if (line.fenced) continue
 
-    const row = ROW.exec(line.text)
-    if (!row) continue
+    const row = readGroupRow(line.text)
+    if (row?.name === undefined) continue
 
-    const name = row[1].trim()
-    const body = row[2]
+    const { name } = row
     const fail = (message: string) =>
       unresolved.push({
         line: line.number,
         message: `Bundle ${name} ${message}`,
       })
 
-    const sharing = SHARING.exec(body)
-    const agreed = AGREED.exec(body)
-    const clause = sharing ?? agreed
-    if (!clause) {
-      fail(
-        'names no shared file after `sharing` and no `agreed by the operator on <YYYY-MM-DD>`',
-      )
+    if ('failed' in row) {
+      fail(row.failed)
       continue
     }
 
-    const refs = readReferences(
-      body.slice(0, clause.index).replace(/[,\s]+$/, ''),
-    )
-    if (typeof refs === 'string') {
-      fail(refs)
-      continue
-    }
-
-    const resolved = resolveItems(refs, clusters)
+    const resolved = resolveItems(row.refs, clusters)
     if (resolved.kind === 'unresolved') {
       fail(resolved.message)
       continue
     }
 
-    if (agreed || !sharing) continue
+    if (row.agreed || row.sharing === undefined) continue
 
-    const paths = codeSpans(sharing[1]).filter((path) => !path.endsWith('/'))
+    const paths = codeSpans(row.sharing).filter((path) => !path.endsWith('/'))
     const common = paths.some((path) =>
       resolved.cited.every((text) => cites(text, path)),
     )

@@ -32,6 +32,13 @@ export const INTAKE_REFUSALS = [
   'bad-input',
   'undecided',
   'undrawn',
+  'no-overview',
+  'unreadable',
+  'unread',
+  'declined',
+  'grouped',
+  'busy',
+  'changed',
 ] as const
 
 export type IntakeRefusal = (typeof INTAKE_REFUSALS)[number]
@@ -95,7 +102,7 @@ export interface Selection {
   readonly answer: string
 }
 
-function refuse(
+export function refuse(
   reason: IntakeRefusal,
   message: string,
   detail: readonly string[] = [],
