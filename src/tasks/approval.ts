@@ -41,7 +41,7 @@ export function isReach(value: string): value is Reach {
  * Whether the operator approved the plan itself. A name holding an intake
  * folder's is a yes to the intake, whatever words stand around it.
  */
-function isPlainApproval(root: string, approved: string): boolean {
+export function isPlainApproval(root: string, approved: string): boolean {
   const name = PLAIN_APPROVAL.exec(approved)?.[1]
   if (name === undefined || OPENS_ON_ARTICLE.test(name)) return false
 

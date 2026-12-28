@@ -5,8 +5,14 @@ import { listChangedFiles, resolveBaseRef } from '@/git/files'
 import { recordDir } from '@/roots/record'
 import { splitPlanSections } from '@/records/validate'
 import { type AnswersRefused, resolvePlanReference } from '@/tasks/answers'
-import { tasksDir } from '@/tasks/archive'
-import { orderingPath, readBoard, rowPlan } from '@/tasks/validate'
+import { readPlanTargets, tasksDir } from '@/tasks/archive'
+import { readWaveNumber } from '@/tasks/even-waves'
+import {
+  type BoardRow,
+  orderingPath,
+  readBoard,
+  rowPlan,
+} from '@/tasks/validate'
 
 const PLANS = 'plans'
 const MARKDOWN = '.md'
@@ -14,6 +20,9 @@ const NONE_IDENTIFIED = 'None identified.'
 
 /** The one group a dispatch reads, per `claude/skills/task-create/references/board.md`. */
 const DISPATCH_GROUP = 'In flight'
+
+/** The group a planned row waits in before its dispatch. */
+const WAITING_GROUP = 'Up next'
 
 export const REACH_REFUSALS = [
   'no-plan',
@@ -45,6 +54,10 @@ export interface Holder {
    * holder. It narrows a search, since a plan without a row may be unarchived.
    */
   readonly rowed?: boolean
+  /** Set when a holding plan's row waits, so the plan is queued rather than unarchived. */
+  readonly group?: typeof WAITING_GROUP
+  /** The wave that row's `Waiting on` cell opens with, absent when it states none. */
+  readonly wave?: number
 }
 
 /**
@@ -182,20 +195,50 @@ export async function otherPlans(
   return plans
 }
 
+/** One plan whose row waits under `## Up next`. */
+interface WaitingPlan {
+  readonly stem: string
+  readonly wave: number | undefined
+}
+
+/** A task may link several plans, and its one row places each of them. */
+async function waitingPlans(
+  rows: readonly BoardRow[],
+  dir: string,
+): Promise<WaitingPlan[]> {
+  const read = await Promise.all(
+    rows
+      .filter((row) => row.group === WAITING_GROUP && row.stem !== undefined)
+      .map(async (row) => {
+        const file = join(dir, `${row.stem}.md`)
+        if (!existsSync(file)) return []
+
+        const wave = readWaveNumber(row.waiting ?? '')
+        return readPlanTargets(await readFile(file, 'utf8')).map((target) => ({
+          stem: stemOf(target),
+          wave,
+        }))
+      }),
+  )
+
+  return read.flat()
+}
+
 /**
- * Every `## In flight` cell beside this branch's own row. A cell is copied from a
- * plan's own list, so the board catches a row whose plan is absent and the
- * plans folder catches a claim no cell carried.
+ * Every `## In flight` cell beside this branch's own row, and the plans waiting
+ * behind them. A cell is copied from a plan's own list, so the board catches a
+ * row whose plan is absent and the plans folder a claim no cell carried.
  */
-async function dispatchRows(
+async function readRows(
   root: string,
   own: string,
 ): Promise<{
   read: boolean
   rows: { label: string; plan: string | undefined; touches: string[] }[]
+  waiting: WaitingPlan[]
 }> {
   const ordering = orderingPath(root)
-  if (!existsSync(ordering)) return { read: false, rows: [] }
+  if (!existsSync(ordering)) return { read: false, rows: [], waiting: [] }
 
   const { rows } = readBoard(await readFile(ordering, 'utf8'))
   const ownStem = stemOf(own)
@@ -217,6 +260,7 @@ async function dispatchRows(
   return {
     read: true,
     rows: running.filter((row) => row.plan !== ownStem),
+    waiting: await waitingPlans(rows, dir),
   }
 }
 
@@ -233,17 +277,21 @@ function holdersOf(
     plan: string | undefined
     touches: readonly string[]
   }[],
+  waiting: readonly WaitingPlan[],
 ): Holder[] {
   const holders: Holder[] = []
 
   for (const plan of plans) {
     const declaration = plan.declared.find((entry) => covers(entry, path))
     if (declaration !== undefined) {
+      const queued = waiting.find((row) => row.stem === plan.stem)
       holders.push({
         name: plan.stem,
         source: 'plan',
         declaration,
         rowed: rows.some((row) => row.plan === plan.stem),
+        ...(queued && { group: WAITING_GROUP }),
+        ...(queued?.wave !== undefined && { wave: queued.wave }),
       })
     }
   }
@@ -291,13 +339,13 @@ export async function planReach(
 
   const declared = readDeclarations(await readFile(resolved.path, 'utf8'))
   const plans = await otherPlans(root, resolved.path)
-  const board = await dispatchRows(root, resolved.path)
+  const board = await readRows(root, resolved.path)
 
   const claimed: Claim[] = []
   const undeclared: string[] = []
 
   for (const path of changed) {
-    const holders = holdersOf(path, plans, board.rows)
+    const holders = holdersOf(path, plans, board.rows, board.waiting)
     if (holders.length > 0) claimed.push({ path, holders })
     if (!declared.some((entry) => covers(entry, path))) undeclared.push(path)
   }

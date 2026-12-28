@@ -86,7 +86,7 @@ export function checkCeiling(
 
     seen.add(target)
     const stated =
-      tail.includes(IN_PLACE_PHRASE) ||
+      tail.toLowerCase().includes(IN_PLACE_PHRASE) ||
       rest.some((path) => isMarkdown(path) && path !== target)
     if (stated) continue
 

@@ -709,3 +709,193 @@ describe('canon tasks waves', () => {
     expect(boardText()).toBe(before)
   })
 })
+
+describe('canon tasks plan-reach', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-reach-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should print where each holding plan waits and no row only off the board', async () => {
+    const plans = ['mine', 'waved', 'bare', 'adrift']
+    for (const slug of plans) {
+      writeFileSync(
+        join(root, '.canon', 'plans', `feature-${slug}.md`),
+        `# Feature: ${slug}\n\n## Files to touch\n\n- \`${slug}.ts\`: why\n`,
+      )
+      writeFileSync(
+        join(root, '.canon', 'tasks', `${slug}.md`),
+        `# ${slug}\n\nPlan: [p](../plans/feature-${slug}.md)\n`,
+      )
+    }
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'priority.md'),
+      '# Priority\n\n## Up next\n\n| Task | Touches | Launch | Waiting on |\n| --- | --- | --- | --- |\n| [waved](waved.md) | 1 file |  | Wave 7. Ready |\n| [bare](bare.md) | 1 file |  | Ready |\n',
+    )
+    const git = (...args: string[]) =>
+      execa(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd: root },
+      )
+    await git('init', '-b', 'main')
+    await git('commit', '--allow-empty', '-m', 'base')
+    await git('checkout', '-b', 'feat/mine')
+    for (const slug of plans) writeFileSync(join(root, `${slug}.ts`), '')
+    await git('add', '*.ts')
+    await git('commit', '-m', 'work')
+
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'plan-reach', 'mine', '--root', root],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.stderr).toContain('feature-waved (plan, Up next, wave 7)')
+    expect(result.stderr).toContain('feature-bare (plan, Up next)')
+    expect(result.stderr).toContain('feature-adrift (plan, no row)')
+  })
+})
+
+describe('canon tasks plan-approve', () => {
+  const SESSION_ID = '0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0'
+  const PLAN = '# Feature: A gate\n\nWhy.\n\n## Summary\n\n- x\n'
+  let root: string
+
+  const planText = () =>
+    readFileSync(join(root, '.canon', 'plans', 'feature-gate.md'), 'utf8')
+
+  /** Runs with only the identity passed, so the session running the suite never stands in. */
+  async function runApprove(plan: string, identity: Record<string, string>) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'plan-approve', plan, '--json', '--root', root],
+      {
+        cwd: root,
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+        env: {
+          PATH: process.env.PATH,
+          HOME: root,
+          CLAUDE_CONFIG_DIR: join(root, 'config'),
+          ...identity,
+        },
+        extendEnv: false,
+      },
+    )
+    return {
+      exitCode: result.exitCode,
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+    }
+  }
+
+  /** Registers this test's own process as a live session. */
+  function seedSession(name: string) {
+    const registry = join(root, 'config', 'sessions')
+    mkdirSync(registry, { recursive: true })
+    writeFileSync(
+      join(registry, `${process.pid}.json`),
+      JSON.stringify({
+        pid: process.pid,
+        sessionId: SESSION_ID,
+        cwd: root,
+        name,
+        kind: 'interactive',
+        status: 'idle',
+        startedAt: 1,
+      }),
+    )
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-approve-cli-'))
+    mkdirSync(join(root, '.canon', 'plans', 'archive'), { recursive: true })
+    writeFileSync(join(root, '.canon', 'plans', 'feature-gate.md'), PLAN)
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it("should write the session's current name and report the check and the gate", async () => {
+    seedSession('planner-renamed')
+
+    const { record } = await runApprove('gate', {
+      CLAUDE_CODE_SESSION_ID: SESSION_ID,
+    })
+
+    expect(record).toMatchObject({
+      ok: true,
+      action: 'added',
+      launchable: true,
+      open: [],
+    })
+    expect(record.findings).toBeInstanceOf(Array)
+    expect(planText()).toMatch(
+      new RegExp(
+        `^Approved: operator, \\d{4}-\\d{2}-\\d{2}, in planner-renamed \\(${SESSION_ID}\\)$`,
+        'm',
+      ),
+    )
+  })
+
+  it('should exit 2 when the approved plan still carries a finding', async () => {
+    seedSession('planner-canon')
+
+    const { exitCode, record } = await runApprove('gate', {
+      CLAUDE_CODE_SESSION_ID: SESSION_ID,
+    })
+
+    expect(record.findings).not.toEqual([])
+    expect(exitCode).toBe(2)
+  })
+
+  it('should refuse and write nothing when the environment names no session', async () => {
+    seedSession('planner-canon')
+
+    const { exitCode, record } = await runApprove('gate', {})
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'no-self-identity' })
+    expect(planText()).toBe(PLAN)
+  })
+
+  it('should refuse and write nothing when no live session is this one', async () => {
+    const { exitCode, record } = await runApprove('gate', {
+      CLAUDE_CODE_SESSION_ID: SESSION_ID,
+    })
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'no-self-row' })
+    expect(planText()).toBe(PLAN)
+  })
+
+  it('should refuse a missing plan', async () => {
+    seedSession('planner-canon')
+
+    const { exitCode, record } = await runApprove('gone', {
+      CLAUDE_CODE_SESSION_ID: SESSION_ID,
+    })
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'no-plan' })
+  })
+
+  it('should refuse an archived plan and leave it alone', async () => {
+    seedSession('planner-canon')
+    const archived = join(root, '.canon', 'plans', 'archive', 'feature-old.md')
+    writeFileSync(archived, PLAN)
+
+    const { exitCode, record } = await runApprove(
+      '.canon/plans/archive/feature-old.md',
+      { CLAUDE_CODE_SESSION_ID: SESSION_ID },
+    )
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'archived' })
+    expect(readFileSync(archived, 'utf8')).toBe(PLAN)
+  })
+})

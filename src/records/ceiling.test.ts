@@ -39,6 +39,12 @@ describe('checkCeiling', () => {
     expect(checkCeiling(entries, read(files))).toEqual([])
   })
 
+  it('accepts the phrase opening a sentence', () => {
+    const entries = ['- `notes/near.md`: replaces a clause. Adds no line.']
+
+    expect(checkCeiling(entries, read(files))).toEqual([])
+  })
+
   it('accepts a second path and the phrase together once', () => {
     const entries = [
       '- `notes/near.md`: adds no line, mirrors `notes/other.md`',

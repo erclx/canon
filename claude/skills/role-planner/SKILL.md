@@ -136,7 +136,7 @@ The operator in a talk session can take this one for the session that builds, an
 
 ### A whole-plan approval
 
-When the operator approves the plan whole here, or its intake's reach covers it, write its `Approved:` line in the matching form under `### Approval` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`. Cite that line in the landing announcement's `Answer at:` line, since no slot holds it.
+When the operator approves the plan whole here, run `canon tasks plan-approve <plan>`, and where only its intake's reach covers it, type the intake form under `### Approval` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`. Cite that line in the landing announcement's `Answer at:` line, since no slot holds it.
 
 ## Refusing is part of the job
 

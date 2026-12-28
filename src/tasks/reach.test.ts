@@ -53,6 +53,31 @@ async function writeBoard(rows: readonly string[]): Promise<void> {
   await writeFile(orderingPath(ROOT), body, 'utf8')
 }
 
+/** Seeds one Up next row whose task links the named plan. */
+async function writeWaiting(waiting: string, slug = 'theirs'): Promise<void> {
+  const dir = recordDir(ROOT, 'tasks')
+  mkdirSync(dir, { recursive: true })
+  await writeFile(
+    join(dir, 't1.md'),
+    `# t1\n\nPlan: [feature-${slug}](../plans/feature-${slug}.md)\n`,
+    'utf8',
+  )
+  await writeFile(
+    orderingPath(ROOT),
+    [
+      '# Tasks',
+      '',
+      '## Up next',
+      '',
+      '| Task | Touches | Waiting on |',
+      '| ---- | ------- | ---------- |',
+      `| [t1](t1.md) | \`src/b.ts\` | ${waiting} |`,
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+}
+
 function assertOk(
   outcome: ReachOutcome,
 ): asserts outcome is Extract<ReachOutcome, { ok: true }> {
@@ -258,6 +283,57 @@ describe('planReach', () => {
 
     assertOk(outcome)
     expect(outcome.claimed[0]?.holders[0]?.rowed).toBe(false)
+  })
+
+  it('should name the wave of a holding plan whose row waits under Up next', async () => {
+    await writePlan('mine', ['`src/a.ts`: mine.'])
+    await writePlan('theirs', ['`src/b.ts`: theirs.'])
+    await writeWaiting('Wave 7. After the reader lands.')
+    changed.mockResolvedValue(['src/b.ts'])
+
+    const outcome = await planReach(ROOT, 'mine')
+
+    assertOk(outcome)
+    expect(outcome.claimed[0]?.holders).toEqual([
+      {
+        name: 'feature-theirs',
+        source: 'plan',
+        declaration: 'src/b.ts',
+        rowed: false,
+        group: 'Up next',
+        wave: 7,
+      },
+    ])
+    expect(outcome.rows).toBe(0)
+  })
+
+  it('should name the group alone when a waiting row opens on no wave', async () => {
+    await writePlan('mine', ['`src/a.ts`: mine.'])
+    await writePlan('theirs', ['`src/b.ts`: theirs.'])
+    await writeWaiting('After the reader lands.')
+    changed.mockResolvedValue(['src/b.ts'])
+
+    const outcome = await planReach(ROOT, 'mine')
+
+    assertOk(outcome)
+    const holder = outcome.claimed[0]?.holders[0]
+    expect(holder?.group).toBe('Up next')
+    expect(holder?.wave).toBeUndefined()
+  })
+
+  it('should name no group for a holding plan off the board', async () => {
+    await writePlan('mine', ['`src/a.ts`: mine.'])
+    await writePlan('theirs', ['`src/b.ts`: theirs.'])
+    await writePlan('others', ['`src/c.ts`: elsewhere.'])
+    await writeWaiting('Wave 7. After the reader lands.', 'others')
+    changed.mockResolvedValue(['src/b.ts'])
+
+    const outcome = await planReach(ROOT, 'mine')
+
+    assertOk(outcome)
+    const holder = outcome.claimed[0]?.holders[0]
+    expect(holder?.rowed).toBe(false)
+    expect(holder?.group).toBeUndefined()
   })
 
   it('should report one claim per path when two plans hold it', async () => {

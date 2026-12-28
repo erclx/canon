@@ -1613,8 +1613,58 @@ describe('writeSessionsLine', () => {
     )
   })
 
-  it('should leave the text untouched for an id already listed under another name', () => {
+  it('should rename a listed id in place and leave the others on the line', () => {
+    const text = `# A task\n\nSessions: worker-canon-a (${WORKER_ID}), reviewer-canon-12 (${REVIEWER_ID})\n`
+
+    const result = writeSessionsLine(text, 'renamed-worker', WORKER_ID)
+
+    expect(result).toEqual({
+      text: `# A task\n\nSessions: renamed-worker (${WORKER_ID}), reviewer-canon-12 (${REVIEWER_ID})\n`,
+      action: 'corrected',
+      replaced: 'worker-canon-a',
+    })
+  })
+
+  it('should rename an entry whose old name holds a comma and parentheses', () => {
+    const text = `Sessions: reviewer-canon-12 (${REVIEWER_ID}), fix (draft), take two (${WORKER_ID})\n`
+
+    const result = writeSessionsLine(text, 'renamed-worker', WORKER_ID)
+
+    expect(result).toEqual({
+      text: `Sessions: reviewer-canon-12 (${REVIEWER_ID}), renamed-worker (${WORKER_ID})\n`,
+      action: 'corrected',
+      replaced: 'fix (draft), take two',
+    })
+  })
+
+  it('should leave the text untouched for an id listed under the same name', () => {
     const text = `# A task\n\nSessions: worker-canon-a (${WORKER_ID})\n`
+
+    const result = writeSessionsLine(text, 'worker-canon-a', WORKER_ID)
+
+    expect(result).toEqual({ text, action: 'unchanged' })
+  })
+
+  it('should keep the builder last when a reviewer loses its reviewer name', () => {
+    const text = `Sessions: worker-canon-a (${WORKER_ID}), reviewer-canon-12 (${REVIEWER_ID})\n`
+
+    const { text: written } = writeSessionsLine(text, 'wave talk', REVIEWER_ID)
+
+    expect(written).toBe(
+      `Sessions: wave talk (${REVIEWER_ID}), worker-canon-a (${WORKER_ID})\n`,
+    )
+  })
+
+  it('should keep the old name when renaming a lone reviewer would make it the builder', () => {
+    const text = `Sessions: reviewer-canon-12 (${REVIEWER_ID})\n`
+
+    const result = writeSessionsLine(text, 'wave talk', REVIEWER_ID)
+
+    expect(result).toEqual({ text, action: 'unchanged' })
+  })
+
+  it('should leave a line that does not parse as entries untouched', () => {
+    const text = `Sessions: worker-canon-a (${WORKER_ID}) by hand\n`
 
     const result = writeSessionsLine(text, 'renamed-worker', WORKER_ID)
 
@@ -1695,24 +1745,52 @@ describe('recordSession', () => {
     )
   })
 
-  it('should report the first name and leave the file alone on a repeat under a new name', async () => {
+  it('should correct a renamed session and change nothing on a repeat call', async () => {
     const stem = await seedTask({ plan: 'feature-task-sessions-line' })
     await recordSession(ROOT, { kind: 'stem', stem }, WORKER_ID, 'first')
-    const before = await readTask(stem)
 
-    const outcome = await recordSession(
+    const renamed = await recordSession(
+      ROOT,
+      { kind: 'stem', stem },
+      WORKER_ID,
+      'second',
+    )
+    const corrected = await readTask(stem)
+    const repeat = await recordSession(
       ROOT,
       { kind: 'stem', stem },
       WORKER_ID,
       'second',
     )
 
-    expect(outcome).toMatchObject({
+    expect(renamed).toMatchObject({
       ok: true,
-      name: 'first',
-      action: 'unchanged',
+      name: 'second',
+      action: 'corrected',
+      replaced: 'first',
     })
-    await expect(readTask(stem)).resolves.toBe(before)
+    expect(corrected).toContain(`Sessions: second (${WORKER_ID})\n`)
+    expect(repeat).toMatchObject({ name: 'second', action: 'unchanged' })
+    await expect(readTask(stem)).resolves.toBe(corrected)
+  })
+
+  it('should report the name a lone reviewer did not take', async () => {
+    const stem = await seedTask({ plan: 'feature-task-sessions-line' })
+    const selector = { kind: 'stem', stem } as const
+    await recordSession(ROOT, selector, REVIEWER_ID, 'reviewer-a')
+
+    const outcome = await recordSession(
+      ROOT,
+      selector,
+      REVIEWER_ID,
+      'wave talk',
+    )
+
+    expect(outcome).toMatchObject({
+      name: 'reviewer-a',
+      action: 'unchanged',
+      unwritten: 'wave talk',
+    })
   })
 
   it('should refuse a short id as bad input and write nothing', async () => {

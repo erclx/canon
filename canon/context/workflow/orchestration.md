@@ -45,7 +45,7 @@ Owns the plan shape that a planner writes and a worker or controller reads.
 Owns the `canon tasks` verbs that validate, archive, derive from, and write the board. `board.ts` refuses a row naming no task or one whose blocker its header cannot place, since a render would drop or rewrite it in a gitignored file, and checks a group move against the predicates `validate.ts` exports.
 
 - `plan-branch` is the one branch derivation, called by the dispatcher and by `auto-ship` Step 0, and its type is a constant because the type is cosmetic
-- `plan-answers` holds an empty `needs your call` slot unless an `Approved:` line defers it, and an unpushed fan-in set. `approval.ts` parses `Reach:` by exact form, so a reworded line refuses plans.
+- `plan-answers` holds an empty `needs your call` slot no `Approved:` line defers, and an unpushed fan-in set. `approval.ts` reads `Reach:` and the `Approved:` line `approve.ts` writes by exact form.
 - `resolvePlanReference` tries the project root and then the board directory, and an archived plan refuses as `archived`
 - The overlap checks read a row's paths from its plans, since a `Touches` cell only counts them. `sharesPath` collides a folder a plan declares with every file under it on purpose.
 - `plan-reach` lists what a branch wrote past its plan. `waves` groups rows by declared path and suggests an even split with held rows, and only its `--apply` writes. `validate` warns on a fairer one.
