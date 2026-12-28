@@ -106,9 +106,16 @@ Write one item per issue in the intake item format, one cluster file per domain 
 - `Suggested:` opens with exactly one of those tokens, then the reason
 - `You:` ships empty
 
-Write `00-overview.md` last, per the intake standard. It carries the counts by token, the ready list, an open-questions list linking each item, the commit measured against, every issue skipped in Step 2 with its carrier, and the left-over count from Step 3.
+Run `canon intake overview <nn>-<slug>-triage --json` last. It builds the counts by token, the ready list, and the open-questions list linking each item. Where the installed binary carries no such subcommand, write `00-overview.md` by hand per the intake standard.
 
-Build the ready list the way the intake standard's `## 00-overview.md` section states it.
+Then write by hand what no item holds, which a later run of the command keeps:
+
+- The description and the opening line, naming the commit measured against
+- A `## Skipped and left over` section, with every issue skipped in Step 2 beside its carrier and the left-over count from Step 3
+
+### Bundle rows
+
+Add a bundle row under `## Ready` where one applies, and run the command again so it takes those items' own rows out.
 
 - Name a bundle row for items whose `Fix:` lines name a shared file, in the form the intake standard's template fixes, and leave two fixes in one skill folder with no common file as separate rows
 - Treat a bundle as a proposal the operator answers, and fill no `You:` slot from it

@@ -33,9 +33,18 @@ The controller runs `canon tasks from-plan <plan>` on each plan a planner lands,
 
 - A row already filed is filled when it holds no outcome, or only the placeholder that repeats its title
 - A plan with no row gets a new task file. Pass `--intake`, `--groundwork`, and `--issue` for the origins the landing message names, then place the row through `canon tasks place`.
-- Pass `--issue` only for the row that closes the issue, since the verb cannot tell which of several plans does
+- Pass `--issue` only for the row that closes the issue, per `### Which row closes an issue` below
 - On `already-filed`, the task holds an outcome its title did not supply, so read it against the plan and change it through `canon tasks outcome`
 - On `no-outcomes`, or a CLI without the verb, write the outcomes the landing message lists with `canon tasks outcome <stem> --reword 1=<first> --add <next>`
+
+### Which row closes an issue
+
+An issue split over several items closes with the last of them to ship. Run `canon intake issues <folder> --json` before putting a number on a task, and read each item and task under that issue.
+
+- Pass the number when every other item under it is declined or already shipped
+- Hold it back while another item is unread, waiting on a pick, or still to ship under its own row
+- Check the board and its archive for an accepted item reading `holds` with no live task, since a task carrying no `Issue:` line is not seen
+- On a CLI without the verb, read the item headings closing on that number with `canon intake list <folder> --json`
 
 ## Filing a bundle
 

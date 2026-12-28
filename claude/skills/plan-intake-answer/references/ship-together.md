@@ -1,6 +1,6 @@
 ---
 title: Ship together
-description: Which answered items count as small, the question that offers to ship them as one pull request, the question on how far the yes reaches, and the overview rows both answers land as
+description: Which answered items count as small, the question that offers to ship them as one pull request, the question on how far the yes reaches, and the command that records both answers in the overview
 ---
 
 # Ship together
@@ -42,27 +42,33 @@ Say with the options that a merge and a paid run still take their own word, whic
 
 ### The grouping
 
-The answer lands under `## Ready` in `00-overview.md`, never in a `You:` slot, and only from words the operator gave. Date it today.
+The answer lands under `## Ready` in `00-overview.md` through `canon intake agree`, never in a `You:` slot. The command infers nothing, so pass it only what the operator said.
 
-- Write one `Bundle` row per group agreed, in the agreed form the intake standard's template shows, and delete the own row of each item it names
-- Write one `Kept apart` row for the small items left out of every group, which no check reads and a reopened folder needs
-- Rewrite a shared-file bundle row in place when the answer covers its items, so no item sits in two bundles
-- Write the overview back whole at the main root, per `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md`
-- Run `canon records validate intake <slug> --json`, and fix a new row it reports as `bundle-unshared` or `bundle-unresolved`
-
-```markdown
-- Kept apart: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>
+```bash
+canon intake agree <slug> --group "<name>" --item <NN-domain>.md=<n>,<n> --item <NN-domain>.md=<n> --json
+canon intake agree <slug> --apart --item <NN-domain>.md=<n>,<n> --json
 ```
+
+- Run it once per group agreed. It dates the `Bundle` row today, takes out the own row of each item it names, and replaces a shared-file bundle nobody agreed to.
+- Run it once with `--apart` for the small items left out of every group, which a reopened folder needs and no check reads
+- Read `reason` on a refusal. It names an item that is missing, unread, declined, waiting on a pick, or already in an agreed row, and writes nothing.
+- On `no-overview`, run `canon intake overview <slug>` first
 
 ### The reach
 
-The reach lands as one line under the same `## Ready`, dated today, reading `rows`, `plans`, or `builds`:
+The reach lands as one line under the same `## Ready`, through the same command:
 
-```markdown
-- Reach: <rows, plans, or builds>, covering <n> items, agreed by the operator on <YYYY-MM-DD>
+```bash
+canon intake agree <slug> --reach <rows, plans, or builds> --json
 ```
 
-- Count every item the folder holds, from `canon intake list <slug> --json`, since an item added later ends a `builds` reach until the operator is asked again
-- Type it exactly in that form, since `canon tasks plan-answers` refuses an approval citing a folder with a `Reach:` line it cannot read
-- Add a later answer as a new line below the older one, since the newest date wins and the last line wins within a day
-- Write no line when the operator gave none, so nothing new starts on it
+- It counts every item the folder holds, since an item added later ends a `builds` reach until the operator is asked again
+- It adds a later answer below the older one, since the newest date wins and the last line wins within a day
+- Never run it when the operator gave no reach, so nothing new starts on a silence
+
+### Without the command
+
+Where the installed binary carries no `agree` subcommand, write the rows by hand in the forms the template in `${CLAUDE_SKILL_DIR}/../plan-intake/references/intake.md` fixes. Then run `canon records validate intake <slug> --json`, and fix a row it reports as `bundle-unshared` or `bundle-unresolved`.
+
+- Type the `Reach:` line exactly in that form, since `canon tasks plan-answers` refuses an approval citing a folder whose line it cannot read
+- Delete the own row of each item a group names, so no item sits in two rows

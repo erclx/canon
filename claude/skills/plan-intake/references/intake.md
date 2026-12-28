@@ -104,8 +104,29 @@ The index. It points at items and answers nothing itself.
 - The answer contract stated out loud, since it inverts the plan file's
 - A cluster table of file, what it holds, item count, and open count
 - The verdict counts across the folder
-- A ready list with one row per fix, grouped by what shipping one actually costs, and a named bundle row standing in for the rows of items that share a file or were agreed to ship together
+- A ready list with one row per fix, sorted under headings where that helps a reader, and a named bundle row standing in for the rows of items that share a file or were agreed to ship together
 - The open questions, each a labeled markdown link to its owning item's heading anchor
+
+### Built and written parts
+
+`canon intake overview <slug>` builds four sections from the items, and a second run refreshes them. Everything else is written by a person or a session, and the command copies it through.
+
+| Section             | Built                                           | Written, and kept                            |
+| ------------------- | ----------------------------------------------- | -------------------------------------------- |
+| `## Clusters`       | The table's files, item counts, and open counts | The Holds cell, and prose around the table   |
+| `## Verdicts`       | The `Suggested:` and `Answered:` count lines    | Any other line                               |
+| `## Ready`          | A row per item to plan that sits in no bundle   | A row's wording, headings, and bundle rows   |
+| `## Open questions` | A link per question still waiting               | A link's wording, and prose around the list  |
+| Everything else     | Nothing                                         | The frontmatter, opening, and other sections |
+
+A rebuild changes only what an item now says.
+
+- Open counts the items whose question still waits on an answer or a pick, so it falls as the folder is answered
+- A row or a question its item no longer supports is taken out and named in the record's `dropped`
+- `canon intake agree` writes the agreed bundle, `Kept apart`, and `Reach:` rows, so nobody types their form
+- A section the command cannot read refuses the run as `unreadable`, with nothing written
+
+### What the index leaves out
 
 The index carries no answer slot. One question in two answerable places has no rule for which wins, and retrieval walks item headings, so an answer typed into the index is found by nothing and lost silently.
 
@@ -279,13 +300,15 @@ date: <YYYY-MM-DD>
 
 ## Verdicts
 
-<counts across the folder>
+- Suggested: <n> plan, <n> later, <n> decline
+- Answered: <n> of <n>, as <n> plan, <n> decline
 
 ## Ready
 
-- <item, grouped by what shipping it costs>
+- `NN-<domain>.md` item <n>, <title>
 - Bundle <name>: `NN-<domain>.md` items <n>, <n>, and <n>, sharing `<path/to/file>`, standing in for those items' own rows
 - Bundle <name>: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>, standing in for those items' own rows
+- Kept apart: `NN-<domain>.md` items <n> and <n>, agreed by the operator on <YYYY-MM-DD>
 - Reach: <rows, plans, or builds>, covering <n> items, agreed by the operator on <YYYY-MM-DD>
 
 ## Open questions

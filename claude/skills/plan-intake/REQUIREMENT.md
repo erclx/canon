@@ -16,7 +16,7 @@ An empty operator slot reads as consent under a blank-means-accept contract, whi
 - Route each item on whether the repository can answer it today, sending experiments to `plan-groundwork` and decided work to `plan-change`
 - Measure every problem line against the tree, running a defect's one-command repro read-only or marking it not reproduced here
 - Close every item with a verdict and a suggested pick on each question, and treat an empty operator slot as unread
-- Reserve the index number, carry the domain in every other filename, and number a new folder past the highest ordinal across intake and groundwork
+- Reserve the index number, build its counts and links through the CLI, carry the domain in every other filename, and number a new folder past the highest ordinal across intake and groundwork
 - Confine writes to the intake folder and its own board project, and name the heading and the act beside every path written
 
 A drawn item shows each state a judge looks for, or rules it out in its caption.
