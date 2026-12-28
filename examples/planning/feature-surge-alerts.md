@@ -47,7 +47,7 @@ Measured against `a41c0e9` on 2026-03-11.
 The files below carry an advisory from the feed to a queued push.
 
 - `src/alerts/feed.ts`: add `lifted` to the advisory record, so a lift arrives as a field rather than a gap
-- `src/alerts/queue.ts`: new, queue one push per follower and set its time to live at the advisory's `effective` time
+- `src/alerts/queue.ts`: new, queue one push per follower who allows notifications, drop it on a lift, and set its time to live at the advisory's `effective` time
 - `src/alerts/queue.test.ts`: new, a lifted advisory sends nothing and an expired push is never retried
 
 ### The device side
@@ -80,9 +80,9 @@ A prompt dismissed without an answer leaves the permission at `default`, so the 
 
 ## Review focus
 
-- An advisory lifted between enqueue and send: the queue must drop it rather than send a stale push
-- A follower who declined notifications: the queue must skip them without failing the batch
-- A tap on a notification for a station since unsaved: the app must open the station page and not an empty state
+- An advisory lifted between enqueue and send: the queue must drop it rather than send a stale push, handled by `src/alerts/queue.ts`
+- A follower who declined notifications: the queue must skip them without failing the batch, handled by `src/alerts/queue.ts`
+- A tap on a notification for a station since unsaved: the app must open the station page and not an empty state, handled by `public/sw.js`
 
 ## Questions
 
