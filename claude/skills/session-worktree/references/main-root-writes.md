@@ -1,6 +1,6 @@
 ---
 title: Main-root write routing
-description: Which tools the isolation refusal covers, the route each kind of main-root write takes, the fallback when a heredoc is refused, and the index cost a shell write carries
+description: Which tools the isolation refusal covers, the route each kind of main-root write takes, the temp folder route for a long file, what to do when a write is refused, and the index cost a shell write carries
 ---
 
 Shared session scratch, being `.canon/plans/`, `.canon/review/`, and `.canon/tasks/`, lives at the main worktree root. Resolve that root with `git worktree list --porcelain | grep -m 1 '^worktree ' | cut -d' ' -f2-`, the first `worktree` entry, falling back to `pwd` outside a git repository.
@@ -16,25 +16,52 @@ Shared session scratch, being `.canon/plans/`, `.canon/review/`, and `.canon/tas
 
 Each kind of write takes one route, and none of them is a stream editor.
 
-| Write                | Route                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Whole-file create    | One plain `Bash` command carrying a heredoc                                                                    |
-| Change inside a file | A `canon` verb resolving the main root in-process, such as `canon tasks outcome` or `canon tasks pull-request` |
-| Delete or move       | One plain `rm` or `mv` per call rather than chained                                                            |
+| Write                                   | Route                                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Short whole file                        | One plain `Bash` command carrying a heredoc                                                                    |
+| Long file, or one edited more than once | Written under `$CLAUDE_JOB_DIR/tmp`, edited there, then copied with a two-argument `cp`                        |
+| Change inside a file                    | A `canon` verb resolving the main root in-process, such as `canon tasks outcome` or `canon tasks pull-request` |
+| Delete or move                          | One plain `rm` or `mv` per call rather than chained                                                            |
 
 Three habits keep those routes from being refused or silently wrong.
 
 - Send `mkdir -p` for a missing folder as its own command first, since a `&&` compound is refused for complexity
-- Where no verb covers an edit, read the whole file and write it back whole through the heredoc route
+- Where no verb covers an edit, read the whole file and write it back whole through the short or long route above
 - Never reach for a stream editor, which rewrites the line it anchored to and exits zero on a non-match
 
-### When the heredoc is refused
+### Write a long file in the temp folder
 
-A heredoc can be refused on a body quoting shell syntax. The fallback depends on whether the session has a worktree to write into.
+A background session has its own temp folder at `$CLAUDE_JOB_DIR/tmp`, where `Write` and `Edit` work without a prompt. Build a long file there, such as a 300-line page, so a change costs one edit rather than the whole text again.
 
-- Inside a linked worktree, `Write` the file there and copy it out with a two-argument `cp` to the main-root path. The copy carries no syntax to inspect.
-- A background session that entered no worktree sends a short file as one `printf '%s\n'` command carrying each line as an argument
-- When the file is too long for that, report the refusal rather than taking the redirect
+1. When the target already exists, copy it into the folder as a `.base` file left alone, then copy that file to the one you edit.
+2. Write or edit the working copy with `Write` and `Edit`.
+3. Before copying back, run `cmp` on the target and the `.base` file. When they differ, another session wrote the target, so start again from the newer one.
+4. For a new file, check that nothing sits at the target yet, and treat a file found there as step 3 does.
+5. Copy it out as `cp "$CLAUDE_JOB_DIR/tmp/<file>" <main-root-path>`, one command with two arguments.
+
+The limits below keep that copy safe.
+
+- Copy before reporting the file as written. The folder is deleted with the session, so only the main-root copy is the record.
+- Never copy over `.canon/tasks/priority.md`, which changes only through its `canon tasks` verbs, since those take a lock
+- A session with no `CLAUDE_JOB_DIR` at the main checkout is one a person opened. `Write` works there already, so it needs no other route.
+
+## When a write is refused
+
+Read the refusal before trying anything else. One that names a worktree is the isolation guard and has another route, and one that does not is a denied permission and has none.
+
+### A blocked tool that names a worktree
+
+The guard keeps source edits in a worktree, and these records are not source, so a stated route around it is allowed. It blocks `Edit` and `Write`, and can block a heredoc whose body quotes shell syntax.
+
+- With `CLAUDE_JOB_DIR` set, take the temp folder route above
+- Inside a linked worktree without it, `Write` the file in the worktree and copy it out with a two-argument `cp`, which carries no syntax to inspect
+
+### A denied permission
+
+A denied permission is a decision about the action, whether it gives a reason or not. Stop there, and never send the same write through a copy, a script, or another tool.
+
+- Give the operator the exact command that was denied and the file it writes, then wait for the answer
+- A session with a named controller sends it there instead, for the controller to take to the operator
 
 ## The index cost
 
