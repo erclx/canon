@@ -674,8 +674,28 @@ export const STAGES: readonly Stage[] = [
     checks: [{ kind: 'measure', measure: sandboxCoverage }],
   },
   {
+    // Its own stage, since the audit set below runs in CI alone, and a key
+    // pushed to a public repository is already leaked when CI reads it. A
+    // refused scan fails too, since it read nothing.
+    id: 'secrets',
+    label: 'Published secrets',
+    checks: [
+      {
+        kind: 'cli',
+        argv: ['secrets', 'scan'],
+        failure:
+          'A published file carries a password or key, or the scan could not read the published files. Run bun src/cli.ts secrets scan.',
+      },
+    ],
+    success: 'No password or key in the published files',
+  },
+  {
+    // Reports and never fails, so it runs only where every stage does.
     id: 'audit-set',
     label: 'Audit set',
+    scope: { test: () => false },
+    skipped:
+      'Skipped, CI runs the audit report. Run bun src/cli.ts audits run to read it here.',
     checks: [{ kind: 'measure', measure: auditSet }],
   },
   {

@@ -14,7 +14,14 @@ import {
 } from '@/gate/comment-caps'
 import { clientCommandCitations, designProse } from '@/gate/measures'
 import {
+  cliRunner,
+  commandRunner,
+  hasChanged,
+  runStage,
+} from '@/gate/sequencer'
+import {
   contextAuditArgv,
+  type Stage,
   STAGES,
   type StageScope,
   stagesFor,
@@ -214,6 +221,84 @@ describe('the tests stage', () => {
 
   it('should say after a scoped run that CI runs the rest', () => {
     expect(testsStage().check.scopedNote).toMatch(/CI runs/)
+  })
+})
+
+describe('the audit set stage', () => {
+  const auditStage = (): Stage => {
+    const stage = STAGES.find((candidate) => candidate.id === 'audit-set')
+    if (stage === undefined) throw new Error('no audit set stage')
+    return stage
+  }
+
+  it('should skip a scoped run whatever changed', () => {
+    const { scope, skipped } = auditStage()
+
+    expect(scope && hasChanged(scope, ['src/audits/run.ts'])).toBe(false)
+    expect(skipped).toMatch(/CI/)
+  })
+
+  it('should run where every stage runs', () => {
+    const { scope } = auditStage()
+
+    expect(scope && hasChanged(scope, undefined)).toBe(true)
+  })
+})
+
+describe('the secrets stage', () => {
+  let root: string
+
+  const runSecrets = () => {
+    const stage = STAGES.find((candidate) => candidate.id === 'secrets')
+    if (stage === undefined) throw new Error('no secrets stage')
+    return runStage(stage, {
+      root,
+      ci: false,
+      run: commandRunner(root),
+      cli: cliRunner(root),
+      changed: ['docs/unrelated.md'],
+    })
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'canon-secrets-stage-'))
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: 'published', files: ['lib'] }),
+    )
+    mkdirSync(join(root, 'lib'))
+    writeFileSync(join(root, 'lib/a.ts'), 'export const a = 1\n')
+    execaSync('git', ['-C', root, 'init', '-q'], {
+      env: gitEnv(),
+      extendEnv: false,
+    })
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('should pass a published tree carrying no credential', async () => {
+    expect((await runSecrets()).status).toBe('passed')
+  })
+
+  it('should fail a scoped run on a key planted in a published file', async () => {
+    const key = `AKIA${'Q'.repeat(16)}`
+    writeFileSync(join(root, 'lib/b.ts'), `export const key = '${key}'\n`)
+
+    const outcome = await runSecrets()
+
+    expect(outcome.status).toBe('failed')
+    expect(outcome.failure).toContain('secrets scan')
+  })
+
+  it('should fail rather than pass when the scan cannot read the tree', async () => {
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: 'published' }),
+    )
+
+    expect((await runSecrets()).status).toBe('failed')
   })
 })
 
