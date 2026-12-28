@@ -21,6 +21,13 @@ frameboard section add <page> --name <name> --around <frames...>
 - Leave a round's caption frame and a page note out, since each belongs to its row and not to a group
 - Pass a reference site's notes and films with its shots, and start the next site 400px past the last film, so no box reaches the site beside it
 
+### Frames outside a pick or a drive
+
+Any two or more related frames are a group too, such as concept notes on one topic or a before and after. Wrap them without waiting for the operator to ask. On a canon board this wins over Frameboard's own `draw` skill, which says never to write a section.
+
+- Give a frame alone on its page no section when it belongs to no pick or drive
+- Leave a section the operator drew or renamed as it is, its name, tone, and box included
+
 ## Names
 
 A section's name is unique on its page, so it is built from the name the group's frames already share.
@@ -35,6 +42,7 @@ A section's name is unique on its page, so it is built from the name the group's
 | A question's row on a standalone `00-next` | `<slug>`               |
 | A decided finding on a drive's `00-picks`  | `<nn>-<section>-<arm>` |
 | A site on the `references` page            | `<site>`               |
+| Related frames outside a pick or a drive   | `<topic>`              |
 
 Frameboard takes letters, digits, dots, dashes, and underscores, opening with a letter or digit, at most 64 characters, and refuses any other as `invalid-name`. Shorten a stem that would run past 64 once a `lean-` lead or a `-picked` ending joins it.
 

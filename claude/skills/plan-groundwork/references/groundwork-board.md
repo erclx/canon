@@ -26,6 +26,10 @@ Reach and start the board per `board.md`, with two differences. `<project>` is `
 
 A refusal that ends the board ends the drawing on it rather than the track. Report it and draw on as a project with no board does, where `board.md` stops.
 
+### The design skills to load
+
+Load `canon:design-taste` before the first frame, on the board or as a mock, and `canon:ui-craft` too when the frame is a screen people use. A chart or a map takes `canon:design-taste` alone.
+
 ### A project another track left
 
 A deleted track frees its ordinal while its kept project stays on the board, so a later track can claim the same `<nn>` and find `groundwork-<nn>` already there. The README names the project the track drew in, and that line decides whose it is.
