@@ -408,6 +408,63 @@ describe('foldTask board', () => {
   })
 })
 
+describe('foldTask what the row waited on', () => {
+  it('should return the row cell the lead does not hold', async () => {
+    await seedTask(LEAD)
+    await seedTask(ROW)
+    await seedTask('v03.0-first')
+    await seedBoard({
+      unplanned: { [LEAD]: 'A plan', [ROW]: 'After v03.0', 'v03.0-first': '-' },
+    })
+
+    expect(await fold()).toMatchObject({ waitedOn: 'After v03.0' })
+  })
+
+  it.each([
+    ['the lead holds too', { [LEAD]: 'A plan', [ROW]: 'A plan' }],
+    ['the row never had', { [LEAD]: 'A plan' }],
+  ])('should return nothing for a cell %s', async (_, unplanned) => {
+    await seedTask(LEAD)
+    await seedTask(ROW)
+    await seedBoard({ unplanned })
+
+    expect(await fold()).toMatchObject({ ok: true, waitedOn: undefined })
+  })
+})
+
+describe('foldTask placing a lead with no row', () => {
+  it.each([
+    ['no plan', [], 'needs-a-plan'],
+    ['a plan', [PLAN], 'up-next'],
+  ])(
+    'should name a place call for a lead with %s',
+    async (_, origins, group) => {
+      await seedTask(LEAD, { origins })
+      await seedTask(ROW, { origins })
+      await seedBoard({ unplanned: { [ROW]: "The vendor's key" } })
+
+      const result = await fold()
+
+      expect(result).toMatchObject({
+        board: {
+          next: `canon tasks place ${LEAD} --group ${group} --waiting 'The vendor'\\''s key'`,
+        },
+      })
+    },
+  )
+
+  it('should name a place call the board accepts when the row had no cell', async () => {
+    await seedTask(LEAD)
+    await seedTask(ROW)
+
+    expect(await fold()).toMatchObject({
+      board: {
+        next: `canon tasks place ${LEAD} --group needs-a-plan --waiting 'Not planned yet'`,
+      },
+    })
+  })
+})
+
 describe('foldTask refusals', () => {
   async function refusedUntouched(reason: string, into = LEAD): Promise<void> {
     const stems = [LEAD, ROW]

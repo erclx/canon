@@ -414,6 +414,15 @@ function warnAfterFold(
       `${stem} still waits on ${outcome.stem}. Reword it with: canon tasks block ${stem} "<what it waits on now>"`,
     )
   }
+  if (outcome.waitedOn && !outcome.board.next) {
+    const reword =
+      outcome.board.from === 'In flight'
+        ? 'It is in flight, where a row has no Waiting on cell.'
+        : `If it now waits on that too, run: canon tasks block ${outcome.into} "<what it waits on now>"`
+    logWarn(
+      `${outcome.stem} was waiting on "${outcome.waitedOn}", which ${outcome.into} does not say. ${reword}`,
+    )
+  }
   if (outcome.board.next) {
     logWarn(
       `${outcome.into} has no row on the board, so place it with: ${outcome.board.next}`,
@@ -452,6 +461,7 @@ function foldRecordFor(
     sessions: outcome.sessions,
     findings: outcome.findings,
     waiting: outcome.waiting,
+    waitedOn: outcome.waitedOn ?? null,
     board: {
       ...board,
       from: board.from === undefined ? null : groupToken(board.from),
@@ -585,7 +595,9 @@ export function registerArchive(tasks: Command): void {
         'again to finish the move.',
         '',
         'The record names each row whose Waiting on cell blocks on the folded',
-        'one under `waiting`. Those cells are not reworded.',
+        "one under `waiting`, and the folded row's own cell under `waitedOn`",
+        'when the lead does not hold the same. No cell is reworded. A lead with',
+        'no row gets the command that places it under `board.next`.',
         '',
         'Refusals, read off `reason`, each writing nothing:',
         '  no-board         the repository holds no `.canon/tasks/` board',

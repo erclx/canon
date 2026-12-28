@@ -443,6 +443,23 @@ describe('canon tasks fold --json', () => {
     expect(result.stderr).toContain('canon tasks block v3.0-three')
   })
 
+  it('should warn of what the folded row waited on, naming the call for the lead', async () => {
+    const board = join(root, '.canon', 'tasks', 'priority.md')
+    writeFileSync(
+      board,
+      readFileSync(board, 'utf8').replace(
+        '(v2.0-two.md) | A plan',
+        '(v2.0-two.md) | After v3.0',
+      ),
+    )
+
+    const result = await runFold(['--into', 'v1.0-one'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ waitedOn: 'After v3.0' })
+    expect(result.stderr).toContain('After v3.0')
+    expect(result.stderr).toContain('canon tasks block v1.0-one')
+  })
+
   it('should refuse a call naming no lead', async () => {
     const result = await runFold([])
 

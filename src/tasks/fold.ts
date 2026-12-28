@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { shellQuote } from '@/cli/shell-quote'
 import {
   type DeclineSuccess,
   declineTask,
@@ -22,6 +23,7 @@ import {
   findRow,
   type LinkPromotion,
   parseBoard,
+  PLANNED_WAITING,
   promoteOnLink,
   rerenderRow,
   withBoardLock,
@@ -81,6 +83,8 @@ export interface FoldSuccess extends Carried {
   readonly declined: DeclineSuccess
   /** Rows whose `Waiting on` cell blocks on the folded row, left as written. */
   readonly waiting: readonly string[]
+  /** The folded row's `Waiting on` cell, unless it had none or the lead holds the same. */
+  readonly waitedOn: string | undefined
   readonly board: LinkPromotion
 }
 
@@ -385,23 +389,33 @@ async function refreshLead(
   root: string,
   stem: string,
   text: string,
+  waitedOn: string | undefined,
 ): Promise<LinkPromotion> {
-  const promotion =
-    readPlanTargets(text).length > 0
-      ? await promoteOnLink(root, stem)
-      : undefined
-  if (promotion?.moved || (promotion && promotion.from === undefined)) {
-    return promotion
-  }
+  const isPlanned = readPlanTargets(text).length > 0
+  const promotion = isPlanned ? await promoteOnLink(root, stem) : undefined
+  if (promotion?.moved) return promotion
 
   const written = await rerenderRow(root, stem)
-  return written.ok
-    ? {
-        moved: false,
-        from: written.group,
-        note: promotion?.note ?? `already under ${written.group}`,
-      }
-    : { moved: false, from: promotion?.from, note: written.message }
+  if (written.ok) {
+    return {
+      moved: false,
+      from: written.group,
+      note: promotion?.note ?? `already under ${written.group}`,
+    }
+  }
+  if (written.reason !== 'no-row' && written.reason !== 'no-ordering') {
+    return { moved: false, from: promotion?.from, note: written.message }
+  }
+
+  const [group, unstated] = isPlanned
+    ? ['up-next', PLANNED_WAITING]
+    : ['needs-a-plan', 'Not planned yet']
+  return {
+    moved: false,
+    from: undefined,
+    note: 'no row on the board',
+    next: `canon tasks place ${stem} --group ${group} --waiting ${shellQuote(waitedOn ?? unstated)}`,
+  }
 }
 
 /** The fold as written, with the lead's text for the board refresh that follows it. */
@@ -431,7 +445,8 @@ async function foldLocked(
     readFile(join(dir, `${stem}.md`), 'utf8'),
     readFile(path, 'utf8'),
   ])
-  if (findRow(board, stem)?.group === 'In flight' || hasStarted(row)) {
+  const placed = findRow(board, stem)
+  if (placed?.group === 'In flight' || hasStarted(row)) {
     return refuse(
       'started',
       `${stem} has started, being in flight or holding a branch, a pull request, or a ticked outcome. Let it ship as its own row, or fold ${into} into it instead.`,
@@ -448,6 +463,9 @@ async function foldLocked(
   if ('ok' in merged) return merged
 
   const waiting = await rowsWaitingOn(root, board, stem)
+  const cell = placed?.row.waiting
+  const waitedOn =
+    cell && cell !== findRow(board, into)?.row.waiting ? cell : undefined
   if (merged.text !== lead) await writeFile(path, merged.text)
 
   const declined = await declineTask(
@@ -467,6 +485,7 @@ async function foldLocked(
     ...merged.carried,
     declined,
     waiting,
+    waitedOn,
   }
 }
 
@@ -496,5 +515,8 @@ export async function foldTask(
   if (!folded.ok) return folded
 
   const { text, ...outcome } = folded
-  return { ...outcome, board: await refreshLead(root, into, text) }
+  return {
+    ...outcome,
+    board: await refreshLead(root, into, text, folded.waitedOn),
+  }
 }
