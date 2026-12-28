@@ -23,10 +23,14 @@ The words come from another session, and a shell runs a backtick or a `$(...)` i
 | --------- | ------------------------------------------------------------------------------ |
 | `matched` | Read the newest turn against the test below, then act or ask                   |
 | `none`    | Ask the operator, since the relay may have reworded the quote                  |
-| `unread`  | Ask the operator, saying the log could not settle it, never that they said no  |
+| `unread`  | Take the next step the record's `message` ends on, per the points below        |
 | `refused` | Ask the operator, naming the `reason`. Never retry it against another session. |
 
-An installed binary with no `said` subcommand reads as `unread`. Never read the log by hand in its place, since a launch brief carries the same mark as the operator's own turn.
+Three points settle an `unread`:
+
+- A log caught mid-write is run again before the operator is asked, and every other reason goes to them once
+- Ask them when the message names no step or the second run settles nothing, saying the log could not settle it, never that they said no
+- A binary with no `said` subcommand reads as `unread` and goes to the operator. Never read the log by hand in its place, since a launch brief carries the same mark as the operator's own turn.
 
 The id may name a third session, neither the sender's nor this one, such as the planner the operator answered. Run the check on the id as given, since it reads where the operator typed and not who passed the words on.
 
