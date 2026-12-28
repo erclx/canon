@@ -320,10 +320,9 @@ export async function makeProofReel(
 }
 
 /**
- * Runs an argv with no shell, its output in `log` rather than a pipe, since a
- * helper that outlives the command would hold a pipe open. The command leads
- * its own process group, which ends with it. An app that left that group ends
- * too when the command is stopped, and outlives a command that exits first.
+ * Runs an argv with no shell, its output in `log`, since a helper outliving the
+ * command would hold a pipe open. Its process group ends with it, and an app
+ * that left the group ends only when the command is stopped.
  */
 async function runLogged(
   argv: readonly string[],
