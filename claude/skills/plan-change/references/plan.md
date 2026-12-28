@@ -432,7 +432,7 @@ Approved: operator, <YYYY-MM-DD>, in <session name> (<sessionId>)
 ```
 
 - Write it only on the operator's word in that session, never on a controller's message or on silence. The line records the planner's claim, so the controller confirms it as it would any relayed answer.
-- Take both from `canon sessions list --self --json`, and write the id in plain brackets with no code span. A session is renamed as its work moves, so the controller looks the claim up by the id.
+- Write it with `canon tasks plan-approve <plan>`, never by hand. It takes the session's current name and id, then checks the plan again. The controller looks the claim up by the id, since names change.
 - Keep the line outside `## Questions`, since the planner fills no `- Answer:` slot. A line placed after the first section reads as prose and approves nothing.
 - Under the line, `canon tasks plan-answers` launches a blank `needs your call` question and lists it under `deferred`, for the building session to ask at build. A typed answer still wins.
 

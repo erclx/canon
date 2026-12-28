@@ -27,7 +27,7 @@ const ARCHIVE = 'archive'
 
 const SUGGESTED_PREFIX = '- Suggested:'
 const ANSWER_PREFIX = '- Answer:'
-const APPROVED_PREFIX = 'Approved:'
+export const APPROVED_PREFIX = 'Approved:'
 
 /** The refusals resolving a reference can return, which every plan verb shares. */
 export const RESOLVE_REFUSALS = ['no-plan', 'archived', 'bad-input'] as const
@@ -178,6 +178,11 @@ function operatorCalls(lines: readonly string[]): OpenQuestion[] {
   return open
 }
 
+/** Whether a line opens a plan's first section, below which no approval counts. */
+export function opensSection(line: string): boolean {
+  return /^(?:#{2,}\s|\*\*)/.test(line.trim())
+}
+
 /**
  * The approval sits under the H1 paragraph, ahead of the first section, since
  * the answer contract keeps a planner out of `## Questions`. A line anywhere
@@ -186,7 +191,7 @@ function operatorCalls(lines: readonly string[]): OpenQuestion[] {
 export function readApproval(text: string): string | null {
   for (const line of linesOutsideFences(text)) {
     const trimmed = line.trim()
-    if (/^(?:#{2,}\s|\*\*)/.test(trimmed)) return null
+    if (opensSection(trimmed)) return null
     if (!trimmed.startsWith(APPROVED_PREFIX)) continue
 
     const value = trimmed.slice(APPROVED_PREFIX.length).trim()

@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import { EXIT_FINDINGS } from '@/commands/tasks/validate'
 import { type Command } from 'commander'
 import {
@@ -12,6 +13,14 @@ import {
   readLaunchable,
   waitForLaunchable,
 } from '@/tasks/launch-wait'
+import {
+  approvePlan,
+  type ApproveRefusal,
+  type PlanApproved,
+} from '@/tasks/approve'
+import { day } from '@/records/size'
+import { validateRecords } from '@/records/validate'
+import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
 import { type BranchOutcome, planBranch } from '@/tasks/branch'
 import { type FromPlanOutcome, taskFromPlan } from '@/tasks/from-plan'
 import {
@@ -37,7 +46,15 @@ import {
   type WavesOutcome,
   type WavesRefused,
 } from '@/tasks/waves'
-import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
+import {
+  intro,
+  logAdd,
+  logError,
+  logInfo,
+  logStep,
+  logWarn,
+  outro,
+} from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 
 interface CitationsCommandOptions {
@@ -46,6 +63,11 @@ interface CitationsCommandOptions {
 }
 
 interface AnswersCommandOptions {
+  readonly json?: boolean
+  readonly root?: string
+}
+
+interface ApproveCommandOptions {
   readonly json?: boolean
   readonly root?: string
 }
@@ -213,6 +235,127 @@ function logDeferred(deferred: readonly OpenQuestion[]): void {
   for (const question of deferred) {
     logInfo(`deferred to build: ${question.label} ${question.why}`)
   }
+}
+
+interface CallerRefused {
+  readonly ok: false
+  readonly reason: 'no-self-identity' | 'no-self-row'
+  readonly message: string
+}
+
+/** This session's current name and id, or why the roster could not give both. */
+async function readCaller(): Promise<
+  | { readonly ok: true; readonly name: string; readonly sessionId: string }
+  | CallerRefused
+> {
+  const roster = await resolveSessions()
+  const own = selfOf(
+    roster.kind === 'absent' ? [] : roster.sessions,
+    callerIdentity(),
+  )
+
+  if (own.kind === 'self' && own.session.sessionId !== null) {
+    const { name, sessionId } = own.session
+    return { ok: true, name, sessionId }
+  }
+
+  return own.kind === 'unresolved' && own.reason === 'no-identity'
+    ? {
+        ok: false,
+        reason: 'no-self-identity',
+        message:
+          'Nothing in the environment identifies this session, so the approval has no session to name. Run this inside the session the operator approved the plan in.',
+      }
+    : {
+        ok: false,
+        reason: 'no-self-row',
+        message:
+          'No live session on the roster carries this one, so its name and id cannot be read. canon sessions list --self says what was looked for.',
+      }
+}
+
+async function runApprove(
+  plan: string,
+  opts: ApproveCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+
+  const caller = await readCaller()
+  if (!caller.ok) return refuseApprove(caller, emitJson)
+
+  const outcome = await approvePlan(root, plan, {
+    name: caller.name,
+    sessionId: caller.sessionId,
+    date: day(Date.now()),
+  })
+  if (!outcome.ok) return refuseApprove(outcome, emitJson)
+
+  return reportApproved(outcome, emitJson, root)
+}
+
+function refuseApprove(
+  refused: {
+    readonly reason: ApproveRefusal | CallerRefused['reason']
+    readonly message: string
+  },
+  emitJson: boolean,
+): number {
+  intro('canon tasks plan-approve')
+  logStep('Refused')
+  logError(refused.message)
+  outro()
+
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, reason: refused.reason, message: refused.message })}\n`,
+    )
+  }
+  return 1
+}
+
+/** Reads the written plan back through the plan check and the launch gate. */
+async function reportApproved(
+  outcome: PlanApproved,
+  emitJson: boolean,
+  root: string,
+): Promise<number> {
+  const [check, answers] = await Promise.all([
+    validateRecords(root, 'plans', basename(outcome.plan, '.md')),
+    planAnswers(root, outcome.plan),
+  ])
+  const findings = check.ok ? check.findings : null
+  const launchable = answers.ok && answers.launchable
+  const open = answers.ok ? answers.open : []
+  const deferred = answers.ok ? answers.deferred : []
+
+  intro('canon tasks plan-approve')
+  logStep(outcome.plan)
+  if (outcome.action === 'unchanged') logInfo('already carries this approval')
+  else logAdd(`Approved: ${outcome.approved}`)
+  if (outcome.replaced !== undefined) logInfo(`was ${outcome.replaced}`)
+
+  if (!check.ok) logError(`The plan check did not run. ${check.message}`)
+  for (const finding of findings ?? []) {
+    logWarn(`${finding.kind} ${finding.subject} ${finding.message}`)
+  }
+  if (findings?.length === 0) logInfo('the plan check reports nothing')
+
+  for (const question of open) logWarn(`${question.label} ${question.why}`)
+  if (launchable) {
+    logInfo('waits on nobody, so the dispatch may launch it.')
+    logDeferred(deferred)
+  } else {
+    logError('The plan cannot launch yet.')
+  }
+  outro()
+
+  if (emitJson) {
+    process.stdout.write(
+      `${JSON.stringify({ ...outcome, findings, launchable, open, deferred, root })}\n`,
+    )
+  }
+  return launchable && findings?.length === 0 ? 0 : EXIT_FINDINGS
 }
 
 const BAD_WAIT = '--wait takes a whole number of seconds above zero.'
@@ -830,7 +973,7 @@ export function registerPlans(tasks: Command): void {
         'An `Approved: operator, <YYYY-MM-DD>, in <name> (<sessionId>)` line',
         'under the H1 paragraph records an approval given in that session. The',
         'id finds the session after a rename, and an older line naming the',
-        'session alone still counts.',
+        'session alone still counts. canon tasks plan-approve writes it.',
         '`approved` carries its text, or null without one. Under it, an',
         'operator call with a blank slot closes as deferred rather than open:',
         '`deferred` names each value the build still has to ask for, and a',
@@ -862,6 +1005,63 @@ export function registerPlans(tasks: Command): void {
     )
     .action(async (plan: string, opts: AnswersCommandOptions) => {
       process.exitCode = await runAnswers(plan, opts)
+    })
+
+  tasks
+    .command('plan-approve')
+    .description("Write the operator's approval of a plan and check it again")
+    .argument('<plan>', 'Plan path or its slug, as in dispatch-answer-gate')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Board root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        "Run it only on the operator's word, given in this session for this",
+        "plan. A controller's message, an approval given elsewhere, and silence",
+        'are not that word. The line is a claim, and the controller confirms it',
+        'by the session id.',
+        '',
+        'It writes `Approved: operator, <YYYY-MM-DD>, in <name> (<sessionId>)`',
+        "above the plan's first section, with today's date and this session's",
+        'current name and id. An approval already there is replaced, one that',
+        'cites an intake included, and a repeat the same day changes nothing.',
+        'It then runs the plan check and the plan-answers gate on the plan.',
+        '',
+        'Record fields:',
+        '  plan        the plan read',
+        '  action      added, replaced, or unchanged',
+        '  approved    the text after Approved:, as plan-answers reports it',
+        '  replaced    the approval it took the place of, absent without one',
+        '  findings    what canon records validate plans reports on the plan,',
+        '              or null when that check could not run',
+        '  launchable, open, deferred  as plan-answers reports them',
+        '',
+        'Refusals, read off `reason`, each writing nothing:',
+        '  no-self-identity  the environment names no session',
+        '  no-self-row       no live session on the roster is this one',
+        '  bad-name          the session name holds a comma, a slash, or a',
+        '                    backtick, or reads as prose to the gate',
+        '  unplaced          a code block left open above the first section',
+        '                    would hide the line',
+        '  no-plan           no plan file there',
+        '  archived          the plan already shipped',
+        '  bad-input         an empty plan argument',
+        '',
+        'Exit codes:',
+        '  0  the approval stands, the check is clean, and the plan can launch',
+        '  1  refused, with the reason on stderr and in the JSON record',
+        '  2  the approval stands, and a finding or an open entry remains',
+        '',
+        'Examples:',
+        '  canon tasks plan-approve dispatch-answer-gate',
+        '  canon tasks plan-approve .canon/plans/feature-dispatch-answer-gate.md --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (plan: string, opts: ApproveCommandOptions) => {
+      process.exitCode = await runApprove(plan, opts)
     })
 
   tasks
