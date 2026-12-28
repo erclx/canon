@@ -70,6 +70,10 @@ A pick's frames sit beside what they answer, and one page shows what won.
 - A pick on a surface a groundwork already drew joins that track's board as a page of its own, the track open or closed, and is written back into its folder with its picture
 - Any other pick draws in a `pick-<nn>-<topic>` project filed under `Picks`, reused for the same topic, with its winners on `00-next`
 
+### A page note
+
+A board shows a design and nothing about it, so a page takes one note beside its designs when the operator asks for it, and never otherwise. The note may hold anything, and adding it moves no other frame.
+
 ### The prototype
 
 A pick is judged by using it, and a hand-built prototype grows by request while the static frames keep a flow it dropped.

@@ -5,7 +5,7 @@ description: The one convention app-drive and design-pick draw on a Frameboard b
 
 # Board drawing
 
-Read before the first frame a `design-pick` round or an `app-drive` drive adds. Both skills draw on one board, so the operator reads every page the same way and never restates a rule mid-pick. `board.md` beside this file carries how the board is reached and started.
+Read before the first frame a `design-pick` round or an `app-drive` drive adds. Both skills draw on one board, so the operator reads every page the same way and never restates a rule mid-pick. `board.md` beside this file carries how the board is reached and started, and `page-note.md` a page note, updated with its pick.
 
 ## Widths
 

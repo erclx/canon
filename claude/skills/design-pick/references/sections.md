@@ -18,7 +18,7 @@ frameboard section add <page> --name <name> --around <frames...>
 - Pass every frame of the group in `--around`, being each width, each stacked shot, and a rule round's case frames
 - Wrap once the frames are written and any fit has run, since no verb moves or resizes a box once added
 - Where a later frame lands outside its group's box, run `frameboard section delete`, which leaves the frames, and wrap the group again under the same name and tone
-- Leave a round's caption frame out, since it belongs to its row and not to a group
+- Leave a round's caption frame and a page note out, since each belongs to its row and not to a group
 - Pass a reference site's notes and films with its shots, and start the next site 400px past the last film, so no box reaches the site beside it
 
 ## Names
