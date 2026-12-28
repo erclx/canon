@@ -383,6 +383,48 @@ describe('writeUiPassLine', () => {
     )
   })
 
+  describe('over a body whose code block quotes a heading', () => {
+    const quote = (heading: string): string =>
+      `\`\`\`markdown\n${heading}\n\`\`\`\n`
+    const SUMMARY = '## Summary\n\n- did it\n'
+    const KEY_CHANGES = '## Key changes\n\n- Add it.\n'
+    const MADE = `## Testing\n\n${LINE_17}\n`
+
+    it('should pass over a Testing heading quoted above the real one', () => {
+      const body = `${SUMMARY}\n## Outcome\n\n${quote('## Testing')}\n## Testing\n\n- [x] ran it\n`
+
+      expect(writeUiPassLine(body, PASSED)).toBe(`${body}${LINE_17}\n`)
+    })
+
+    it('should end Testing past a section heading quoted inside it', () => {
+      const testing = `## Testing\n\n- [x] ran it\n\n${quote('## Outcome')}`
+
+      expect(writeUiPassLine(`${testing}\n${KEY_CHANGES}`, PASSED)).toBe(
+        `${testing}${LINE_17}\n\n${KEY_CHANGES}`,
+      )
+    })
+
+    it('should not create Testing at a quoted For the reviewer', () => {
+      const body = `${SUMMARY}\n${quote('## For the reviewer')}`
+
+      expect(writeUiPassLine(body, PASSED)).toBe(`${body}\n${MADE}`)
+    })
+
+    it('should create Testing ahead of a Key changes that quotes a heading', () => {
+      const changes = `${KEY_CHANGES}\n${quote('## Outcome')}`
+
+      expect(writeUiPassLine(`${SUMMARY}\n${changes}`, PASSED)).toBe(
+        `${SUMMARY}\n${MADE}\n${changes}`,
+      )
+    })
+
+    it('should create Testing when the only one is quoted', () => {
+      const body = `${SUMMARY}\n## Outcome\n\n${quote('## Testing')}`
+
+      expect(writeUiPassLine(body, PASSED)).toBe(`${body}\n${MADE}`)
+    })
+  })
+
   describe('over a Testing section that folds its passed checks', () => {
     const FOLD = [
       '<details>',

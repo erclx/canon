@@ -77,7 +77,7 @@ export function registerBody(pr: Command): void {
         'refused, as is one adding a UI pass line or a reel block.',
         '',
         '--reel reads the marked evidence comment and writes the block between',
-        'the pr-reel markers alone: the first reel playing, any other folded',
+        'the pr-reel markers alone: the widest reel playing, any other folded',
         'under its width, and a link to that comment. A block already there is',
         'replaced where it stands. Otherwise it goes first under ## Outcome, a',
         'section made after ## Summary when absent. Run it after posting the',
