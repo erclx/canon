@@ -34,7 +34,7 @@ canon labels sync --check --json
 Each read answers its own part of the report:
 
 - The first answers five domains, being `skew`, `domains`, `seeds`, `tooling`, and the layout fields `unmigrated`, `superseded`, `unmovedSurfaces`, and `reverse`
-- Its `hooks` and `permissions` fields each answer one question of the harness domain
+- Its `hooks` and `permissions` fields each answer one question of the harness domain, and `userSettings` names what an older canon left in the user's own settings
 - The second deepens a domain the first read only counts
 - The third lists the pages past a length cap
 - The fourth names each label the remote lacks. Skip it where the target holds no `canon/config/pr-labels.toml`, and pass it no path, since it takes none.
@@ -86,7 +86,7 @@ Repair nothing, write no file in the target, and open no pull request. A wave de
 
 ## Output
 
-Lead with the table, then one detail block per domain that is not current or holds a leftover permission or an outdated starter file:
+Lead with the table, then one detail block per domain that is not current or holds a leftover permission, a leftover user setting, or an outdated starter file:
 
 ```markdown
 Target check: `<path>`, against canon `<version>`.
@@ -105,7 +105,7 @@ No overall verdict. The harness row is never passing, being behind or unchecked.
 
 Mark the harness row `behind` when `hooks` names an unwired entry, carries a `retired` entry, or reads `unreadable`, and `unchecked` otherwise, since no verb reads the rest of it.
 
-- A leftover permission never moves that row. Its detail block lists each one with its `removal`.
+- A leftover permission never moves that row, and neither does a `userSettings` one. The detail block lists the first with its `removal` and the second with its `command`.
 - A starter file's cause never moves the tooling row either, since the project owns the file. Its detail block names each `stale` and `unattributed` one.
 - A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent
 

@@ -142,7 +142,7 @@ A seed entry matching says the file's bytes match the shipped seed. It says noth
 
 ## 6. The Claude harness
 
-Two fields read part of this domain. Report the rest `unchecked` on every run, as a row rather than omitted.
+Three fields read part of this domain. Report the rest `unchecked` on every run, as a row rather than omitted.
 
 ### The hooks field
 
@@ -153,14 +153,15 @@ The report's `hooks` field answers whether `.claude/settings.json` registers the
 - Name `canon sync` as the repair, or `canon claude init` when the state reads `absent`
 - A project turns a check off with `canon claude decline <check>`, such as `scratch-guard`
 
-### The permissions field
+### The permissions and userSettings fields
 
 The report's `permissions` field names each entry in `.claude/settings.json` the toolkit once wrote and has since dropped. Each `leftovers` entry carries its `list`, the `entry`, and a `removal` saying what taking it out changes.
 
-- Quote the `removal` rather than shortening it. A leftover that guards an `.env` file stops guarding it once removed, and that sentence is where the operator learns it.
-- Say the toolkit once wrote the entry, never that it is wrong, since a project may have typed the same one on purpose
-- Report an `unreadable` state as unread with its `reason`, and an absent `permissions` key as an older binary. Neither reads as no leftovers.
-- Name a hand edit as the repair, since no verb removes an entry
+- Quote the `removal` whole, since it is where the operator learns that an `.env` guard goes with the entry
+- Say the toolkit once wrote the entry, never that it is wrong, since a person may have chosen it
+- Read `userSettings` the same way for the user's own settings file
+- Name a hand edit as the repair, or the `command` for `userSettings`
+- Report either field's `unreadable` state as unread with its `reason`, and an absent key as an older binary. Neither means no leftovers.
 
 ### What stays unread
 

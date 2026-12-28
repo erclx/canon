@@ -5,8 +5,7 @@ import { dirname } from 'node:path'
 const DEFAULT_INDENT = '  '
 const INDENT = /^([ \t]+)\S/m
 
-// The pair setup once wrote to suppress Claude's attribution. Only this exact
-// value is retracted, since anything else is a person's own choice.
+// The pair setup once wrote to suppress Claude's attribution.
 const RETIRED_ATTRIBUTION = { commit: '', pr: '' }
 
 const LISTING_BUDGET = 'skillListingBudgetFraction'
@@ -87,6 +86,14 @@ function equals(left: unknown, right: unknown): boolean {
 }
 
 /**
+ * Whether an `attribution` value is the pair an earlier setup wrote. Only that exact value counts,
+ * since anything else is a person's own choice.
+ */
+export function isEmptyAttribution(value: unknown): boolean {
+  return equals(value, RETIRED_ATTRIBUTION)
+}
+
+/**
  * Unions two permission lists into the sorted, deduplicated shape `jq unique`
  * produced. The sort is load-bearing, since the comparison that decides
  * whether to write runs against the sorted result.
@@ -115,7 +122,7 @@ export function planSettings(
   }
   keys.push({ label: 'statusLine', changed: statusLineChanged })
 
-  if (equals(next.attribution, RETIRED_ATTRIBUTION)) {
+  if (isEmptyAttribution(next.attribution)) {
     delete next.attribution
     keys.push({ label: 'attribution', changed: true })
   }
