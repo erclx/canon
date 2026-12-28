@@ -99,6 +99,7 @@ async function checkStopPayload(
     worktree,
     isLinked,
     written: turn === undefined ? [] : writtenPaths(turn),
+    session: payload.sessionId,
     exists: existsSync,
     roster: readLiveRoster,
   })
@@ -329,7 +330,7 @@ export function register(program: Command): void {
   hooks
     .command('reply-check')
     .description(
-      'Check the final reply in a Stop payload on stdin for unnamed writes, missing links, and bare session ids',
+      'Check the final reply in a Stop payload on stdin for unnamed writes, missing links, bare session ids, and pasted launch prompts',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option(
@@ -341,7 +342,7 @@ export function register(program: Command): void {
       'after',
       [
         '',
-        'Reads a Claude Code Stop payload from stdin and runs three checks on its',
+        'Reads a Claude Code Stop payload from stdin and runs four checks on its',
         'last_assistant_message:',
         '  unnamed-write  a path the turn wrote or edited, read from the transcript',
         '                 from the first line stamped with prompt_id, is absent',
@@ -358,15 +359,19 @@ export function register(program: Command): void {
         '  bare-session   an 8-character id prefix of a live session appears',
         "                 without the session's name. The roster is read only",
         '                 when the reply holds such a token.',
+        '  launch-prompt  a fenced block names a controller by its full session',
+        '                 id, in a reply from a session the roster names',
+        '                 orchestrator something. The payload session_id says',
+        '                 which session replied, and without one this passes.',
         '',
         'A payload for another event, or with stop_hook_active true, passes',
         'without a check, so the block fires once.',
         '',
         'The record is { ok, findings, message }, with ok true when findings is',
         'empty. "unchecked" lists a check that could not run, being "sessions"',
-        'when the roster could not be read. A refusal carries "reason" and no',
-        '"ok", being "tty" with no payload piped or "unparsed" when the payload',
-        'is not a JSON object.',
+        'or "launch-prompt" when the roster could not be read. A refusal carries',
+        '"reason" and no "ok", being "tty" with no payload piped or "unparsed"',
+        'when the payload is not a JSON object.',
         '',
         'Exit codes:',
         '  0  every check ran and found nothing',
