@@ -77,4 +77,21 @@ describe('installCommand', () => {
       'pkg@latest',
     ])
   })
+
+  it('should make npm check its saved version list again', () => {
+    expect(installCommand('npm', 'pkg', '2.0.0')).toEqual([
+      'npm',
+      'install',
+      '--global',
+      '--prefer-online',
+      'pkg@2.0.0',
+    ])
+  })
+
+  it.each(['bun', 'pnpm', 'yarn'] as const)(
+    'should leave the npm option off %s',
+    (manager) => {
+      expect(installCommand(manager, 'pkg')).not.toContain('--prefer-online')
+    },
+  )
 })
