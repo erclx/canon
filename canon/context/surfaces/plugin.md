@@ -102,8 +102,8 @@ The skills and rules around the plugin each own one slice.
 Holds `canon feedback`, which `canon-feedback` files through and `session-retro` reads its `route` from.
 
 - `checkout.ts` records the main checkout under `stateDir()` whenever a `canon tasks` command runs in this repository, and trusts the record only while that folder still holds a board
-- `board.ts` files the report as a backlog task on that board, composing the label claim and the board lock, and `github.ts` opens the issue when no checkout is recorded
-- A run by hand files a real task on the recorded board, even from a linked worktree, so set `CANON_STATE_DIR` to a scratch folder to try it
+- `github.ts` opens the issue a report files as by default, and `board.ts` files it as a backlog task under `--board`, composing the label claim and the board lock
+- A `--board` run by hand files a real task on the recorded board, even from a linked worktree, so set `CANON_STATE_DIR` to a scratch folder to try it
 
 ## Gotchas
 
