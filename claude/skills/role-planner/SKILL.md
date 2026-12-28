@@ -118,7 +118,7 @@ A launch whose brief says it is a talk session puts the operator in this one. Ev
 
 - Put each open question to the operator through the structured question surface before writing the record, and end the turn on approval text per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`
 - Record each pick, and each decision no question covers, per `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`, citing its slot per `canon:session-relay`
-- Keep answering under `plan-change`'s discussion rounds after the record lands, since the operator launched this session to keep talking.
+- Keep answering after the record lands under `## Discussion rounds` in `${CLAUDE_SKILL_DIR}/../plan-change/references/output.md`, where a question changes nothing until the operator picks
 - Owe the landing announcement as usual, plus a close message when the operator ends the conversation. Send an ask about a building row to the controller, never the worker.
 - Skip the before-prompt block message for a question put to the operator in the session. Keep it for a block the operator cannot answer, since a controller learns of a stall only from a message.
 
