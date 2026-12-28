@@ -41,11 +41,11 @@ Before the pull request opens, the worker runs two checks.
 
 - `focus` reads where keyboard focus lands and whether it shows
 - `details` reads disclosure state
-- `axe` runs the accessibility engine, and `layout` reads uneven spacing, overlapping controls, a cut one, content off the right edge, and text past its own box, each only when named
+- `axe` runs the accessibility engine, and `layout` reads uneven spacing, overlapping controls, a cut one, and text past the window or its own box, each only when named
 
-Run `canon drive --help` for the step kinds and the run file shape. A run file naming `"colorScheme": ["light", "dark"]` drives every viewport once per theme, and each pass and finding then carries its `colorScheme`. A run naming none renders the page's default theme alone.
+Run `canon drive --help` for the step kinds and the run file shape. Naming `widths` in place of `width` sweeps a range for breaks between the drawn widths. Naming `"colorScheme": ["light", "dark"]` drives every viewport once per theme, and a run naming none renders the default theme alone.
 
-Name `widths` in place of `width` to find what breaks between the widths a design was drawn at. `canon drive` then resizes one loaded page through the range and reports a finding held across neighboring widths once, with the widths it held at. An answer of 400 or above is refused unless the run sets `expectStatus`.
+An answer of 400 or above is refused unless the run sets `expectStatus`.
 
 ## The evidence reel
 
