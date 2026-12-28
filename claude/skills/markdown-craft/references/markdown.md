@@ -41,7 +41,7 @@ Does not govern:
 ## Headings
 
 - H1 for document title, H2 for main sections, H3 for subsections, and no H4
-- Use sentence case for every heading. The audit reports a heading or `title` with a capital after the first word, past any task phase label.
+- Use sentence case for every heading. The audit reports a heading or `title` with a capital after the first word, past a phase label or `Feature:`.
 - Proper nouns and product names keep their casing, whatever the audit reports
 - Shape a record as H2 per section and H3 per item a reader looks up by name. Use a table only for a fixed-shape set.
 

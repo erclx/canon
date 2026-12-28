@@ -14,17 +14,17 @@ const TITLE = /^title:\s*(["']?)(.*?)\1\s*$/
 const CODE_SPAN = /(`+)(?:(?!\1).)*\1/g
 const CAPITALIZED = /^[A-Z][a-z]/
 
-/** A task's phase label, `v` and dotted digits, which the template fixes. */
-const PHASE_LABEL = /^v\d+\.\d+:\s+/
+/** A task's phase label or a plan's title prefix, which their templates fix. */
+const FIXED_LABEL = /^(?:v\d+\.\d+|Feature):\s+/
 
 /**
  * The words of `text` that break sentence case. A code span counts as one
  * lowercase word, the first word with a letter is exempt so a numeral does not
- * promote the next, and a leading phase label is not a word of the heading.
+ * promote the next, and a leading fixed label is not a word of the heading.
  */
 function capitalizedAfterFirst(text: string): string[] {
   const masked = maskDisplayed(
-    text.replace(PHASE_LABEL, '').replace(CODE_SPAN, 'code'),
+    text.replace(FIXED_LABEL, '').replace(CODE_SPAN, 'code'),
   )
     .replace(/\s+/g, ' ')
     .trim()
