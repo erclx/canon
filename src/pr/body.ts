@@ -89,18 +89,19 @@ function reelImage(reel: EvidenceReel): string {
 }
 
 /**
- * The block that plays the reels, the first in the open and each other folded
+ * The block that plays the reels, the widest in the open and each other folded
  * under its width, over a link to the Evidence comment they came from. It links
  * no Preview comment, since a close deletes that one.
  */
 export function renderReelBlock(
-  [first, ...others]: readonly EvidenceReel[],
+  reels: readonly EvidenceReel[],
   evidenceUrl: string,
 ): string {
+  const [widest, ...others] = reels.toSorted((a, b) => b.width - a.width)
   return [
     REEL_START,
     '',
-    ...(first === undefined ? [] : [reelImage(first), '']),
+    ...(widest === undefined ? [] : [reelImage(widest), '']),
     ...others.flatMap((reel) => [
       '<details>',
       `<summary>Reel at ${reel.width}</summary>`,

@@ -294,11 +294,16 @@ const NARROW_REEL = {
   head: 'abc1234',
   width: 390,
 }
+const TABLET_REEL = {
+  link: `${FRAMES}/reel-768.webp?raw=true`,
+  head: 'abc1234',
+  width: 768,
+}
 const BLOCK = renderReelBlock([REEL], EVIDENCE)
 const NEWER = renderReelBlock([{ ...REEL, head: 'def5678' }], EVIDENCE)
 
 describe('renderReelBlock', () => {
-  it('should play the first reel over a link to Evidence', () => {
+  it('should play a lone reel over a link to Evidence', () => {
     expect(BLOCK).toBe(
       [
         '<!-- pr-reel:start -->',
@@ -312,15 +317,25 @@ describe('renderReelBlock', () => {
     )
   })
 
-  it('should fold every reel past the first under its width', () => {
-    const [open = '', folded = ''] = renderReelBlock(
-      [NARROW_REEL, REEL],
+  it('should play the widest reel and fold the rest under their widths', () => {
+    const [open = '', ...folds] = renderReelBlock(
+      [NARROW_REEL, REEL, TABLET_REEL],
       EVIDENCE,
     ).split('<details>')
 
-    expect(open).toContain('width="390"')
-    expect(folded).toContain('<summary>Reel at 1280</summary>')
-    expect(folded).toContain('width="960"')
+    expect(open).toContain(REEL.link)
+    expect(folds).toEqual([
+      expect.stringContaining('<summary>Reel at 768</summary>'),
+      expect.stringContaining('<summary>Reel at 390</summary>'),
+    ])
+    expect(folds[0]).toContain(TABLET_REEL.link)
+  })
+
+  it('should play the phone reel when no wider one was filmed', () => {
+    const block = renderReelBlock([NARROW_REEL], EVIDENCE)
+
+    expect(block).toContain(NARROW_REEL.link)
+    expect(block).not.toContain('<details>')
   })
 })
 

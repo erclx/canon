@@ -5,7 +5,7 @@ description: How the reel step films one reel per capture width its checklist na
 
 # Reel widths
 
-Read by `reel.md` once the beats are filtered, before they are ordered. One reel holds one width, since `canon take` refuses two shapes as `reel-shape`, so a checklist naming two widths gets two reels and the evidence comment links each under the width it was filmed at. The description plays the first and folds the rest.
+Read by `reel.md` once the beats are filtered, before they are ordered. One reel holds one width, since `canon take` refuses two shapes as `reel-shape`, so a checklist naming two widths gets two reels and the evidence comment links each under the width it was filmed at. The description plays the widest and folds the rest.
 
 ## Pick the widths
 
