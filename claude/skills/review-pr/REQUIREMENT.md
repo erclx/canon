@@ -38,9 +38,9 @@ A test that fails and then passes on a retry leaves the check green, so only the
 
 - Merge, which stays the human's decision
 - Review local uncommitted changes, or run without an open pull request
+- Read the author's argument, being the Summary and Technical context
 - Publish a claim it did not check, or fall through to a full pass when the head fetch fails or the head repeats with no response
-- Invent a heading beyond the two it posts and the one `review-address` owns
-- Lecture on process, since the lenses land as findings
+- Invent a heading beyond the two it posts and the one `review-address` owns, or lecture on process, since the lenses land as findings
 
 ## Out of scope
 

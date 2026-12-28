@@ -27,9 +27,10 @@ The fence form takes a finding the scan cannot reach, since it sees a command on
 
 A `perf` pull request carries a table of measurements under Outcome in place of a produced shape, per `${CLAUDE_SKILL_DIR}/../git-pr/references/pr.md`. Skip the shape comparison above for it. The diff produces no such table, so comparing would draw a `should-fix` on every compliant body.
 
-Read the table against the claim in the Summary instead.
+Read the table against `claim` on the `canon pr sections` record instead, the one sentence of the Summary a review reads.
 
-- A headline number the table does not support, or a table with no run behind its figures, is a `should-fix` under the `**PR body**` block
+- A headline number the table does not support, a `null` claim, or a table with no run behind its figures, is a `should-fix` under the `**PR body**` block
+- With no record, on a CLI predating the command, name the headline number as unchecked in the review and file nothing on it
 - A row reading `not measured` with its reason beside it takes no finding
 - A row reading `pending` is named in the review, and the close waits on the filled row, since `canon pr lift` refuses `measurement-pending` while one stands
 - A `pending` row linking no Actions run is a `should-fix` under the same block, since nothing says what it waits on

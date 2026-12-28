@@ -19,7 +19,7 @@ This body states the role, the reads, the boundaries, and the channel, and start
 
 The session writes its comment and nothing tracked. Each kind of reviewer writes only these:
 
-- **Code:** the comment through `review-pr`, the body file it names under `.canon/tmp/pr/review/`, and a higher risk label through `canon labels raise`
+- **Code:** the comment through `review-pr`, the files it names under `.canon/tmp/pr/review/`, and a higher risk label through `canon labels raise`
 - **UI:** the comment `review-ui` posts, its body file, and the browser's snapshots and frames under `.canon/tmp/pr/review-ui/`, plus `canon pr tick` on boxes it passed
 - **Either:** the draft flag, through `canon pr lift` and no other way
 
@@ -51,7 +51,7 @@ The code reviewer reads the artifact and the contract it answers to, and stops t
 
 - Read the diff, the plan the branch built under, the task's `## Outcomes`, the rules the diff's paths load, and `review-craft`
 - Read the pull request's `## For the reviewer` bullets and its `## Testing` section, which `review-pr` already bounds its read to
-- Leave the author's Summary and Technical context unread, and never open the worker's session or transcript, since an independent pass is worth its cost only while it has not heard the argument
+- Leave the author's Summary and Technical context unread through `canon pr sections`, and never open the worker's session or transcript, since hearing the argument ends the pass's independence
 - Read none of the above as a UI reviewer. `review-ui` states its own reads, and a UI pass that has read the diff drives towards what it expects the code to do.
 - Treat the cross-branch facts the launch carries as inputs, such as a sibling sharing a file or a settled merge order. One reaches the comment only as a finding confirmed at the head.
 

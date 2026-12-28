@@ -25,7 +25,7 @@ Filled-in canon records for Tidewell, an invented tide-table app, following one 
 - [Pull request body](shipping/pull-request-body.md): the surge alert body, opening on its reel, with its passed checks and its file list folded. Read against `claude/skills/git-pr/references/pr.md` at `fa98079f`.
 - [Performance pull request body](shipping/pull-request-body-perf.md): a tide-table cache fix carrying its measurement table. Read against `claude/skills/git-pr/references/pr.md` at `fa98079f`.
 - [Evidence comment](shipping/evidence-comment.md): the before and after screenshots, the reel link, and the checklist on the surge alert pull request. Read against `claude/skills/pr-evidence/references/evidence.md` at `a899bd5d`.
-- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `928d37a4` and `claude/skills/review-pr/references/body-variants.md` at `a6ea3dec`.
+- [Code review](shipping/code-review.md): a findings pass and the close-out that follows the fix. Read against `claude/skills/review-pr/references/post.md` at `2f1ddd7a` and `claude/skills/review-pr/references/body-variants.md` at `a6ea3dec`.
 - [UI review](shipping/ui-review.md): a driven pass with one failed box, one not driven, and a clean reel read. Read against `claude/skills/review-ui/references/post.md` at `a5c1a9bf`.
 - [Review reply](shipping/address-reply.md): the worker's reply fixing and declining findings, then a finding raised after the close. Read against `claude/skills/review-address/SKILL.md` at `720d614b` and `claude/skills/review-address/references/post-review-findings.md` at `b037aa91`.
 

@@ -58,13 +58,14 @@ Everything from that line to the post is the compose window, and a commit pushed
 
 ### Resolve the head
 
-Resolve the PR through `canon pr head --json` for the current branch, or `canon pr head <number> --json` for a number the user names. Take `<number>` off `number` and `<headRefOid>` off `tip`, whose first seven characters are `<short-sha>`, naming Step 4's body file. Read the title and body over REST:
+Resolve the PR through `canon pr head --json` for the current branch, or `canon pr head <number> --json` for a number the user names. Take `<number>` off `number` and `<headRefOid>` off `tip`, whose first seven characters are `<short-sha>`, naming Step 4's body file. Read only the description's reviewable sections, over REST and never `gh pr`:
 
 ```bash
-gh api repos/{owner}/{repo}/pulls/<number> --jq '{title, body, head: .head.sha, repo: .base.repo.html_url}'
+canon pr sections <number> --json
+gh api repos/{owner}/{repo}/pulls/<number> --jq '{title, head: .head.sha, repo: .base.repo.html_url}'
 ```
 
-- Every read here runs on REST rather than `gh pr`, which runs on GraphQL
+- Without `sections`, save the body unread, number its unfenced `##` lines, and read only Outcome, Key changes, Testing, and For the reviewer
 - A target whose CLI predates the verb gets no record. Take `<headRefOid>` from the `head` field above instead.
 - With no number named there, read `gh api "repos/{owner}/{repo}/pulls?head={owner}:<branch>&state=open" --jq '.[].number'`, and stop on the guard unless it prints one number
 - `<headRefOid>` and `<read-at>` travel into Step 4's marker, and `<headRefOid>` with `repo` as `<repo-url>` into its links. Re-reading the head later would name a commit this pass did not review.
@@ -124,7 +125,7 @@ Whether a human is genuinely required is a reading the author may hold a reason 
 
 ### For the reviewer
 
-Read `## For the reviewer` the same way, bounded to the bullets under that heading. The Summary and Technical context carry the author's argument, and reading them while judging is what an independent pass exists to avoid.
+Read `## For the reviewer` the same way, bounded to the bullets under that heading. `canon pr sections` holds back the author's argument in the Summary and Technical context, which an independent pass never reads.
 
 Answer each bullet in the body with no severity and no count.
 

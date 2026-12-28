@@ -56,7 +56,7 @@ An attended run keeps the queue moving while the operator stays and merges. It s
 
 The first review a change gets is a dispatched reviewer's. The worker's gate inside `auto-ship` decides whether the PR opens, and the draft mark holds the merge. The reviewer pass is the merge gate.
 
-`canon pr key-changes` flags a Key changes claim the diff does not carry. See `canon pr key-changes --help`.
+The reviewer reads the description through `canon pr sections`, which names the Summary and Technical context without printing them, so the author's argument never reaches it. `canon pr key-changes` flags a Key changes claim the diff does not carry. See each command's `--help`.
 
 ## The review channel
 
