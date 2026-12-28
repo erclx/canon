@@ -35,14 +35,25 @@ The left column is free beside every row, so adding a note moves no other frame.
 - Place it 400px left of the caption instead where it would reach the next row's caption, since that frame stays put
 - Count its height in its row, so a later row starts below whichever ends lower
 
-Add it with no device, write the document to the `path` the record reports, by `session-worktree`'s route from a linked worktree or background session, then fit it:
+Add it with no device, write the filled card to the `path` the record reports, by `session-worktree`'s route from a linked worktree or background session, then fit it:
 
 ```bash
 frameboard frame add <page>/page-note-640 --width 640 --x <x> --y <y> --root <board> --project <project> --json
 frameboard frame fit <page>/page-note-640 --root <board> --project <project> --json
 ```
 
-Capture the page and look at the note in both themes before handing the page address over. Hide the note for a composite that would pass 16,384px across with it, and bring it back with `--off`.
+Capture the note and look at it in both themes before handing the page address over:
+
+```bash
+frameboard capture <page>/page-note-640 --root <board> --project <project> --json
+```
+
+A composite of the page refuses past 16,384px across. Where the note takes it past that, hide the note for the composite alone, and bring it back before the link goes out:
+
+```bash
+frameboard frame hide <page>/page-note-640 --root <board> --project <project> --json
+frameboard frame hide <page>/page-note-640 --off --root <board> --project <project> --json
+```
 
 ## The card
 
@@ -54,108 +65,9 @@ Every note shares one card, so a reader knows a note on sight. A band across the
 | `open`     | Amber | Still open    |
 | `info`     | Gray  | Anything else |
 
-Each band color has that one meaning, so nothing else in a note uses blue or amber as a signal. Start from this document, and keep only the parts the note needs:
+Each band color has that one meaning, so nothing else in a note uses blue or amber as a signal.
 
-```html
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Page note</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-      }
-      [data-theme='light'] {
-        color-scheme: light;
-      }
-      [data-theme='dark'] {
-        color-scheme: dark;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: light-dark(#eceef1, #1b1f26);
-        color: light-dark(#1f2328, #f0f6fc);
-        font:
-          20px/1.5 'Noto Sans',
-          'Segoe UI',
-          Arial,
-          sans-serif;
-      }
-      h1,
-      h2,
-      p,
-      ul,
-      ol {
-        margin: 0;
-      }
-      ul {
-        padding-left: 24px;
-      }
-      ol {
-        padding-left: 28px;
-      }
-      li + li {
-        margin-top: 4px;
-      }
-      .card {
-        width: 640px;
-        padding: 32px 36px;
-        background: light-dark(#fff, #0d1117);
-        border: 1px solid light-dark(#d1d9e0, #3d444d);
-        border-radius: 8px;
-      }
-      .band {
-        margin: -32px -36px 24px;
-        padding: 16px 36px;
-        border-radius: 7px 7px 0 0;
-        color: #fff;
-        font-size: 26px;
-        font-weight: 600;
-        line-height: 1.3;
-      }
-      .pick {
-        background: #1f6feb;
-      }
-      .open {
-        background: #9a6700;
-      }
-      .info {
-        background: #57606a;
-      }
-      h2 {
-        margin: 20px 0 4px;
-        font-size: 18px;
-      }
-      .call {
-        margin-top: 24px;
-        padding: 14px 18px;
-        border-radius: 6px;
-        background: light-dark(#eef1f4, rgb(33 40 48));
-      }
-      .last {
-        margin-top: 20px;
-        color: light-dark(#59636e, #9198a1);
-      }
-    </style>
-  </head>
-  <body>
-    <main class="card">
-      <h1 class="band open">Still open: the rename</h1>
-      <p>One sentence that says the point.</p>
-      <h2>A small heading</h2>
-      <ol>
-        <li>A step</li>
-      </ol>
-      <p class="call">The one thing that causes damage if missed.</p>
-      <p class="last">A quiet last line.</p>
-    </main>
-  </body>
-</html>
-```
+Copy `${CLAUDE_SKILL_DIR}/../design-pick/assets/page-note.html` for each note, set the band's class and text, and keep only the parts the note needs. Leave its styles as they are.
 
 ## Inside the card
 
