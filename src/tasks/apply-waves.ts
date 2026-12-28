@@ -149,10 +149,9 @@ export function cutSettled(waiting: string, settled: readonly string[]): Cut {
 }
 
 /**
- * Renders the note each row takes under a split, changing its wave number and
- * the waits that settled and nothing else. A row the split left out keeps its
- * whole note, and so does every row when the search was cut short. The first
- * wave takes `first`, else the lowest number the board uses.
+ * Renders each row's note under a split, changing its wave number and settled
+ * waits alone. A row left out keeps its note, as every row does when the search
+ * was cut short. The first wave takes `first`, else the board's lowest number.
  */
 export function splitNotes(
   rows: readonly NoteRow[],

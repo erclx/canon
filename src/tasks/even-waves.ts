@@ -432,9 +432,8 @@ function arrange(
 
 /**
  * Suggests the evenest split of the planned rows. A row follows what it waits
- * on, two rows naming one file never share a wave, and no wave passes `most`,
- * so a limit can open more waves than were asked for. It launches nothing,
- * so a row held for the operator is counted and stays held.
+ * on, two rows naming one file never share a wave, and no wave passes `most`.
+ * It launches nothing, so a row held for the operator is counted and stays held.
  */
 export function evenSplit(
   queued: readonly QueuedRow[],
