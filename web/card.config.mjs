@@ -16,6 +16,9 @@ const portOffset = Number(process.env.WORKTREE_PORT_OFFSET) || 0
 // separate here the way they separate there.
 export default defineConfig({
   devToolbar: { enabled: false },
+  // Astro 7's default drops the line break around an inline tag, which joins
+  // the words on either side of it, as in the install command.
+  compressHTML: true,
   srcDir: './card-src',
   outDir: './card-dist',
   publicDir: './public',
