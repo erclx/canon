@@ -27,13 +27,14 @@ This record holds at most 600 words.
 
 - **Workflow.** An agent's work runs from plan to merge, in parallel, with each step handed to a session that owns it and leaves a record the next one reads.
 - **Practice.** The code and interfaces an agent builds follow established engineering practice. Every practice the toolkit teaches cites the source it comes from, and a check rather than a reminder holds the agent to it.
-- **Shared setup.** One authoritative source for rules, standards, skills, seeds, and the project's design record, installed and synced into any repository without hand-patching. The two goals above run on it.
+- **Shared setup.** One authoritative source for rules, standards, skills, seeds, and the project's design record, installed and synced into any repository without hand-patching.
 
 ## Non-goals
 
-- Replace human code review on risky changes. Agents augment the review loop and humans own the final call.
+- Replace human code review on risky changes. Humans own the final call.
 - Ship runtime dependencies or application code to target projects. The toolkit ships configs, seeds, rules, and code proven to stay out of the production build, verified per instance. App code a stack's own tool generates belongs to the project.
-- First-class support for every AI coding tool. Claude Code is the platform. Another tool stays deferred until a concrete use case drives it.
+- Cover every kind of app or tool. Canon ships the basics and a few places to plug in, and a project's own setup does the rest.
+- First-class support for every AI coding tool. Another tool stays deferred until a concrete use case drives it.
 - Produce visual, video, or teaching artifacts as products. Frameboard carries the design board in its own repository, and composed video goes to a tool built for it. A teaching skill carries how to teach, never a lesson the toolkit ships.
 - Provide a hosted service. Everything runs locally. Publishing to a registry someone else hosts stays in scope.
 
