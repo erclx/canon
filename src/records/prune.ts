@@ -1,6 +1,6 @@
 import { existsSync, type Dirent } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { RECORD_LAYOUT_MOVES } from '@/migrate/record-layout'
 import { PROMOTED_FOLDERS } from '@/migrate/scratch-evidence'
 import { RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
@@ -62,7 +62,7 @@ export interface PruneUnit {
   readonly newest?: string
 }
 
-/** An old unit a record names, which a bare `--write` keeps. */
+/** An old unit a record names, which `--write` deletes only when the caller names it too. */
 export interface CitedUnit extends PruneUnit {
   /** The records naming the unit or a path inside it, sorted and relative to the project root. */
   readonly citedBy: readonly string[]
@@ -90,7 +90,7 @@ export interface PruneReport {
   readonly failed: readonly PruneFailure[]
 }
 
-export const PRUNE_REFUSALS = ['no-folder'] as const
+export const PRUNE_REFUSALS = ['no-folder', 'no-unit'] as const
 
 export type PruneRefusal = (typeof PRUNE_REFUSALS)[number]
 
@@ -530,13 +530,34 @@ async function deleteUnits(
 }
 
 /**
+ * The units `paths` name, or the paths naming none. A path is compared with the listed units and
+ * never opened, so one climbing out through `..` or a symlink matches nothing and is refused.
+ */
+function selectNamed(
+  root: string,
+  units: readonly RawUnit[],
+  paths: readonly string[],
+): { named: RawUnit[]; unmatched: string[] } {
+  const at = (path: string): string => relative(root, resolve(root, path))
+  const wanted = new Set(paths.map(at))
+  const known = new Set(units.map((unit) => unit.path))
+
+  return {
+    named: units.filter((unit) => wanted.has(unit.path)),
+    unmatched: paths.filter((path) => !known.has(at(path))),
+  }
+}
+
+/**
  * Reports scratch nobody has touched inside the age window, and deletes it only when asked.
+ * Naming `paths` narrows the whole run to those units and lets a write take a cited one.
  * Reads mtime as `sizeRecords` does, so a restored machine reads every file new and offers nothing.
  */
 export async function pruneScratch(
   root: string,
   olderThanDays: number,
   write: boolean,
+  paths: readonly string[] = [],
   now: number = Date.now(),
 ): Promise<PruneOutcome> {
   if (!RECORD_ROOTS.some((name) => existsSync(join(root, name)))) {
@@ -553,9 +574,20 @@ export async function pruneScratch(
   const { units, skipped } = await collectUnits(scratchDisplay, scratchDir)
 
   const thresholdMs = olderThanDays * DAY_MS
-  const prunable = units.filter((unit) => isPrunable(unit, thresholdMs, now))
+  const old = units.filter((unit) => isPrunable(unit, thresholdMs, now))
   const fresh = units.filter((unit) => !isPrunable(unit, thresholdMs, now))
 
+  const { named, unmatched } = selectNamed(root, old, paths)
+  if (unmatched.length > 0) {
+    return {
+      ok: false,
+      reason: 'no-unit',
+      message: `Not an entry older than ${olderThanDays} days, so nothing was deleted: ${unmatched.join(', ')}. Name each path as canon records prune-tmp lists it.`,
+    }
+  }
+
+  const isNarrowed = paths.length > 0
+  const prunable = isNarrowed ? named : old
   const citations = await readCitations(root, scratchDir, prunable)
   const candidates = prunable.filter((unit) => !citations.has(unit.path))
   const cited = prunable.flatMap((unit) => {
@@ -564,7 +596,7 @@ export async function pruneScratch(
   })
 
   const { deleted, failed } = write
-    ? await deleteUnits(candidates)
+    ? await deleteUnits(isNarrowed ? prunable : candidates)
     : { deleted: [], failed: [] }
 
   return {
@@ -573,8 +605,8 @@ export async function pruneScratch(
     olderThan: olderThanDays,
     candidates: candidates.map(toPublic),
     cited,
-    kept: fresh.map(toPublic),
-    skipped,
+    kept: isNarrowed ? [] : fresh.map(toPublic),
+    skipped: isNarrowed ? [] : skipped,
     deleted,
     failed,
   }

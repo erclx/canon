@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -41,9 +42,9 @@ function makeEmptyDir(scratchRel: string, relative: string): void {
 
 async function read(
   write = false,
-  olderThan = OLDER_THAN,
+  named: readonly string[] = [],
 ): Promise<PruneReport> {
-  const outcome = await pruneScratch(ROOT, olderThan, write, NOW)
+  const outcome = await pruneScratch(ROOT, OLDER_THAN, write, named, NOW)
   if (!outcome.ok) throw new Error(`refused: ${outcome.reason}`)
   return outcome
 }
@@ -374,6 +375,90 @@ describe('pruneScratch on an entry a record points at', () => {
 
     expect(report.cited).toEqual([])
     expect(report.kept.map((unit) => unit.path)).toEqual(['.canon/tmp/spike'])
+  })
+})
+
+describe('pruneScratch narrowed to named entries', () => {
+  beforeEach(() => {
+    writeAt('.canon/tmp', 'free/a.md', 30)
+    writeAt('.canon/tmp', 'other/a.md', 30)
+    writeAt('.canon/tmp', 'held/a.md', 30)
+    writeAt('.canon/tmp', 'fresh/a.md', 1)
+    mkdirSync(join(ROOT, '.canon/tasks'), { recursive: true })
+    writeFileSync(join(ROOT, '.canon/tasks/v1.md'), '`.canon/tmp/held/a.md`')
+  })
+
+  it('should report only the entries named', async () => {
+    const report = await read(false, ['.canon/tmp/free', '.canon/tmp/held/'])
+
+    expect(paths(report)).toEqual(['.canon/tmp/free'])
+    expect(report.cited.map((unit) => unit.path)).toEqual(['.canon/tmp/held'])
+    expect(report.kept).toEqual([])
+    expect(report.deleted).toEqual([])
+  })
+
+  it('should delete a named entry a record points at and nothing else', async () => {
+    const report = await read(true, ['.canon/tmp/held'])
+
+    expect(report.deleted).toEqual(['.canon/tmp/held'])
+    expect(readdirSync(join(ROOT, '.canon/tmp')).sort()).toEqual([
+      'free',
+      'fresh',
+      'other',
+    ])
+  })
+
+  it('should take an absolute path', async () => {
+    const report = await read(false, [join(ROOT, '.canon/tmp/free')])
+
+    expect(paths(report)).toEqual(['.canon/tmp/free'])
+  })
+
+  it.each([
+    ['an unknown entry', '.canon/tmp/missing'],
+    ['a fresh entry', '.canon/tmp/fresh'],
+    ['a file inside an entry', '.canon/tmp/other/a.md'],
+    ['the scratch folder', '.canon/tmp'],
+    ['a path climbing out of scratch', '.canon/tmp/../tasks'],
+    ['a record folder', '.canon/tasks'],
+  ])(
+    'should refuse %s beside a good path and delete nothing',
+    async (_, path) => {
+      const outcome = await pruneScratch(
+        ROOT,
+        OLDER_THAN,
+        true,
+        ['.canon/tmp/free', path],
+        NOW,
+      )
+
+      expect(outcome).toMatchObject({ ok: false, reason: 'no-unit' })
+      expect(existsSync(join(ROOT, '.canon/tmp/free/a.md'))).toBe(true)
+      expect(existsSync(join(ROOT, '.canon/tmp/other/a.md'))).toBe(true)
+      expect(existsSync(join(ROOT, '.canon/tasks/v1.md'))).toBe(true)
+    },
+  )
+
+  it('should refuse a symlink leaving scratch and a path through it', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'canon-prune-outside-'))
+    writeFileSync(join(outside, 'a.md'), 'x')
+    const old = new Date(NOW - 30 * DAY_MS)
+    utimesSync(join(outside, 'a.md'), old, old)
+    symlinkSync(outside, join(ROOT, '.canon/tmp/link'))
+
+    const outcomes = await Promise.all(
+      ['.canon/tmp/link', '.canon/tmp/link/a.md'].map((path) =>
+        pruneScratch(ROOT, OLDER_THAN, true, [path], NOW),
+      ),
+    )
+    const survived = existsSync(join(outside, 'a.md'))
+    rmSync(outside, { recursive: true, force: true })
+
+    expect(outcomes).toEqual([
+      expect.objectContaining({ ok: false, reason: 'no-unit' }),
+      expect.objectContaining({ ok: false, reason: 'no-unit' }),
+    ])
+    expect(survived).toBe(true)
   })
 })
 

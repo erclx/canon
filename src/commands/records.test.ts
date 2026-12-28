@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   rm,
   truncate,
   utimes,
@@ -141,6 +142,41 @@ describe('canon records prune-tmp', () => {
       candidates: [{ path: '.canon/tmp/free' }],
       cited: [{ path: '.canon/tmp/held', citedBy: ['.canon/tasks/v1.md'] }],
     })
+  })
+
+  it('should delete a named entry a record points at under --write', async () => {
+    const result = await runCli([
+      'records',
+      'prune-tmp',
+      '.canon/tmp/held',
+      '--write',
+      '--json',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      candidates: [],
+      deleted: ['.canon/tmp/held'],
+    })
+    expect(await readdir(join(root, '.canon', 'tmp'))).toEqual(['free'])
+  })
+
+  it('should refuse a path that names no old entry', async () => {
+    const result = await runCli([
+      'records',
+      'prune-tmp',
+      '.canon/tmp/missing',
+      '--write',
+      '--json',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({ reason: 'no-unit' })
+    expect(result.stderr).toContain('.canon/tmp/missing')
   })
 
   it('should exit 0 when every old entry is one a record names', async () => {

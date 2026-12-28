@@ -320,6 +320,10 @@ export function register(program: Command): void {
   records
     .command('prune-tmp')
     .description('Report scratch nobody has touched in a while, and delete it')
+    .argument(
+      '[paths...]',
+      'Entries to narrow the run to, each as the report lists it',
+    )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
     .option('--write', 'Delete every candidate the report lists')
@@ -340,7 +344,9 @@ export function register(program: Command): void {
         '  count toward the size and not the age.',
         '',
         'An old unit a markdown record names, or names a path inside, is listed',
-        'apart under `cited` with the records naming it, and --write keeps it.',
+        'apart under `cited` with the records naming it. --write keeps it unless',
+        'its path is passed. A passed path matching no old entry refuses the',
+        'run before anything is deleted.',
         '',
         'tmp/handoff/ and tmp/pr/poll/ are never offered, since a reader deletes',
         'a handoff itself and a poll baseline is live state. The pre-split names',
@@ -363,12 +369,13 @@ export function register(program: Command): void {
         'Examples:',
         '  canon records prune-tmp',
         '  canon records prune-tmp --write',
+        '  canon records prune-tmp .canon/tmp/old-spike --write',
         '  canon records prune-tmp --older-than 30 --json',
         '',
       ].join('\n'),
     )
-    .action(async (opts: PruneCommandOptions) => {
-      process.exitCode = await runPruneTmp(opts)
+    .action(async (paths: string[], opts: PruneCommandOptions) => {
+      process.exitCode = await runPruneTmp(paths, opts)
     })
 
   records
@@ -544,7 +551,10 @@ function reportSize(outcome: Extract<SizeOutcome, { ok: true }>): void {
   outro()
 }
 
-async function runPruneTmp(opts: PruneCommandOptions): Promise<number> {
+async function runPruneTmp(
+  paths: readonly string[],
+  opts: PruneCommandOptions,
+): Promise<number> {
   const emitJson = opts.json ?? false
   const olderThan = Number(opts.olderThan ?? DEFAULT_OLDER_THAN_DAYS)
 
@@ -561,7 +571,7 @@ async function runPruneTmp(opts: PruneCommandOptions): Promise<number> {
 
   const root = opts.root ?? (await mainWorktreeRoot())
   const write = opts.write ?? false
-  const outcome = await pruneScratch(root, olderThan, write)
+  const outcome = await pruneScratch(root, olderThan, write, paths)
 
   if (!outcome.ok)
     return reportRefusal('canon records prune-tmp', outcome, emitJson)
@@ -714,7 +724,11 @@ function reportPrune(outcome: PruneReport, emitJson: boolean): number {
     pipeOutput(
       pruneTable([...PRUNE_HEADERS, 'named by'], outcome.cited.map(citedRow)),
     )
-    logInfo('Kept by --write.')
+    logInfo(
+      outcome.cited.some((entry) => outcome.deleted.includes(entry.path))
+        ? 'Deleted, since each path was passed.'
+        : 'Kept by --write unless its path is passed.',
+    )
   }
 
   if (outcome.skipped.length > 0) {
