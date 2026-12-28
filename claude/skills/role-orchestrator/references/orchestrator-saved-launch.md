@@ -1,0 +1,60 @@
+---
+title: Orchestrator saved launch
+description: The layout of `.canon/dispatch/launch.md`, being where each role runs and the lines every prompt carries, what each part means, and the calls that bring queued and background prompts up to date after a change
+---
+
+Read this to write `.canon/dispatch/launch.md` or to act on a change to it. Which route wins for a row, and what a spoken change covers, stay in `orchestrator-hand-launch.md`.
+
+# Saved launch
+
+## The file
+
+The file holds two short lists, one for where each role runs and one for the lines every prompt carries.
+
+```markdown
+# Launch
+
+## Where each role runs
+
+- **Builders:** by hand
+- **Planner:** background, kept open
+- **Code reviewer:** background, shared by the wave
+- **UI reviewer:** background, shared by the wave
+
+## In every prompt
+
+- If a permission check refuses a command, send the controller the exact command rather than working around it.
+- **Builders:** Do not wait on the macOS tests.
+```
+
+A file holding four plain lines and no heading, such as `Builders: by hand`, is the older shape. It means the same and adds no line to a prompt. Move it to the two lists the next time the operator asks for a change to it.
+
+## Where each role runs
+
+Each item opens on `by hand` or `background`, and says after a comma what stays open.
+
+- `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
+- `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
+
+## In every prompt
+
+Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the four role names above and a colon. Then it reaches that role alone, and the prompt leaves the name out.
+
+- Write each wish as one list item on one line. The verbs refuse `malformed-launch` on a paragraph, a nested item, or a code fence under the heading, and name the line.
+- A name that is none of the four, such as `**Note:**`, goes to every role as written
+- Keep out what one task needs, which is a `--line` on its row, and anything a role's own skill already states
+
+## After a change
+
+A change to the list reaches a prompt through a command, never on its own.
+
+```bash
+canon dispatch prompts refresh --json
+```
+
+- Run it in the turn that changes the list. It rewrites the saved lines in each queued prompt and leaves the rest alone, `--line` text included.
+- Read `refreshed` in the record for the rows that changed, and tell the operator which prompts now read differently
+- `canon dispatch prompts add` puts the lines in a new prompt and updates the queued ones too, so pass no `--line` repeating one
+- On `malformed-launch`, nothing was written. Show the operator the line the message names, and fix it on their word.
+
+A session already running keeps the prompt it started on, so message it when the change matters to it. For a prompt sent to the background, add the lines as `orchestrator-launch.md` states.

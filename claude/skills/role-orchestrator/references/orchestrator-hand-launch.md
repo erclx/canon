@@ -17,16 +17,7 @@ Run this to settle where a role's sessions start, and when the operator launches
 
 ## Where each role runs
 
-`.canon/dispatch/launch.md` at the main worktree root saves which roles the operator starts by hand and which sessions stay open. Read it on invocation and before each launch. It is personal, since it rests on one person's accounts and desktop, so a teammate's checkout holds its own.
-
-```markdown
-# Launch
-
-Builders: by hand
-Planner: background, kept open
-Code reviewer: background, shared by the wave
-UI reviewer: background, shared by the wave
-```
+`.canon/dispatch/launch.md` at the main worktree root saves which roles the operator starts by hand, which sessions stay open, and the lines every prompt carries. Read it on invocation and before each launch. It is personal, since it rests on one person's accounts and desktop, so a teammate's checkout holds its own.
 
 The first of these that names a route decides where a row runs. When none does, it runs in the background, and nobody is asked.
 
@@ -34,11 +25,9 @@ The first of these that names a route decides where a row runs. When none does, 
 2. The role's line in this file
 3. The route in an unmarked cell, which is this session's own pick
 
-Each line of the file opens on `by hand` or `background`, and says after a comma what stays open.
+Read `${CLAUDE_SKILL_DIR}/references/orchestrator-saved-launch.md` before writing the file, for its layout, what each part means, and the `canon dispatch prompts refresh` call a changed line owes.
 
 - Take a row's route from this file when recording its pick, so the board shows where the row will run
-- `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
-- `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
 - Write the file only on the operator's word, through the main-root route `session-worktree` states, and never into the session map. The file wins where an older map differs.
 
 ### A spoken change
@@ -97,7 +86,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
 - `--role planner` writes the `role-planner` then `plan-change` command for the task
 - `--role reviewer` and `--role ui-reviewer` take `--pr <number>` and write the `role-reviewer` command, then `review-pr` or `review-ui`. A code reviewer takes sibling facts as lines.
-- `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never the answer-slot default or another fact the plan states.
+- `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `launch.md` saves, which `add` fills.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
 Branch on the record's `ok` and `reason` rather than the exit. Treat a `dropped` row as launched and run `canon tasks promote <stem>` for it, as `orchestrator-launch-record.md` states, and report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
@@ -141,7 +130,10 @@ canon dispatch prompts add --wave <n> --role <reviewer|ui-reviewer> --model <mod
 
 ### The shape the verb writes
 
-An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries `Model:`, `Effort:`, and `Name:` lines and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`. An empty queue reads `No prompts waiting.` and carries no lead line.
+An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries `Model:`, `Effort:`, and `Name:` lines and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`.
+
+- `Saved lines:` counts how many of the fence's last lines came from `launch.md`, and is left out when none did
+- An empty queue reads `No prompts waiting.` and carries no lead line
 
 ````markdown
 # Dispatch prompts
@@ -155,11 +147,13 @@ Merge order: <label-a> first, then <label-b>.
 Model: opus
 Effort: high
 Name: worker-<project>-<slug>
+Saved lines: 1
 
 ```text
 /canon:auto-ship .canon/plans/feature-<slug>.md
 Controller: <sessionId>
 <branch-a> edits the section of <file> this plan leaves alone. Rebase over it when told.
+Do not wait on the macOS tests.
 ```
 ````
 
