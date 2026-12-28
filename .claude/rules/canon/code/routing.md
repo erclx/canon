@@ -7,7 +7,7 @@ description: Names the skill to load before each kind of edit, asks for a read b
 ## Before changing files
 
 - Open a file of the same kind with Read before your first change to it in a session. A shell edit loads no rule for that kind of file, and a read does.
-- When a skill named here does not resolve, report it rather than proceeding silently.
+- When a skill a rule names does not resolve, report it rather than proceeding silently.
 
 ## Code
 
