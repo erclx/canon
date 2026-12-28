@@ -1,4 +1,4 @@
-import { bodyLines } from '@/markdown/scan'
+import { type BodyLine, bodyLines } from '@/markdown/scan'
 import type { CarriedAcross, UiCarry } from '@/pr/carry'
 import {
   type ChecklistBox,
@@ -93,16 +93,23 @@ export function readUiPassHead(body: string): string | undefined {
   return line === undefined ? undefined : UI_PASS_HEAD.exec(line)?.[1]
 }
 
+/** The lines a reader sees as the page itself, leaving out what a fence quotes. */
+function unfencedLines(body: string): BodyLine[] {
+  return bodyLines(body).filter((line) => !line.fenced)
+}
+
 /**
- * The line a new Testing section goes ahead of, being the reviewer requests or
+ * The index a new Testing section goes ahead of, being the reviewer requests or
  * a Key changes that ends the body, or -1. A Key changes above other sections
  * is the order bodies took before it moved last, where Testing went at the end.
  */
-function sectionAfterTesting(lines: readonly string[]): number {
-  const reviewer = lines.findIndex((row) => REVIEWER_HEADING.test(row))
-  if (reviewer !== -1) return reviewer
-  const last = lines.findLastIndex((row) => SECTION_HEADING.test(row))
-  return KEY_CHANGES_HEADING.test(lines[last] ?? '') ? last : -1
+function sectionAfterTesting(lines: readonly BodyLine[]): number {
+  const reviewer = lines.find((line) => REVIEWER_HEADING.test(line.text))
+  if (reviewer !== undefined) return reviewer.number - 1
+  const last = lines.findLast((line) => SECTION_HEADING.test(line.text))
+  return last !== undefined && KEY_CHANGES_HEADING.test(last.text)
+    ? last.number - 1
+    : -1
 }
 
 /** Where `## Testing` and its first fold open, by index in the body. */
@@ -115,7 +122,7 @@ interface FoldedTesting {
 
 /** Reads a Testing section that folds its passed checks, skipping what a fence quotes. */
 function findFoldedTesting(body: string): FoldedTesting | undefined {
-  const lines = bodyLines(body).filter((line) => !line.fenced)
+  const lines = unfencedLines(body)
   const heading = lines.findIndex((line) => TESTING_HEADING.test(line.text))
   if (heading === -1) return undefined
   const below = lines.slice(heading + 1)
@@ -200,9 +207,10 @@ export function placeUiPassLine(body: string, line: string): string {
     return lines.join('\n')
   }
 
-  const heading = lines.findIndex((row) => TESTING_HEADING.test(row))
-  if (heading === -1) {
-    const following = sectionAfterTesting(lines)
+  const unfenced = unfencedLines(body)
+  const testing = unfenced.find((row) => TESTING_HEADING.test(row.text))
+  if (testing === undefined) {
+    const following = sectionAfterTesting(unfenced)
     if (following === -1) {
       return `${body.trimEnd()}\n\n## Testing\n\n${line}\n`
     }
@@ -210,10 +218,11 @@ export function placeUiPassLine(body: string, line: string): string {
     return lines.join('\n')
   }
 
-  const next = lines.findIndex(
-    (row, index) => index > heading && SECTION_HEADING.test(row),
+  const heading = testing.number - 1
+  const next = unfenced.find(
+    (row) => row.number > testing.number && SECTION_HEADING.test(row.text),
   )
-  let last = next === -1 ? lines.length - 1 : next - 1
+  let last = next === undefined ? lines.length - 1 : next.number - 2
   while (last > heading && lines[last]?.trim() === '') last -= 1
 
   if (last > heading) {
