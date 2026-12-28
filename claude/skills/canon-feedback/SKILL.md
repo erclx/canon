@@ -7,7 +7,7 @@ metadata:
 
 # Canon feedback
 
-Format a `## Toolkit feedback` block from the current session, then pipe it to `canon feedback`. The command picks where it lands. Beside a toolkit checkout with a task board on this machine, it becomes a task on that board's backlog. Everywhere else it opens a public GitHub issue the toolkit's maintainers triage.
+Format a `## Toolkit feedback` block from the current session, then pipe it to `canon feedback`. It opens a public GitHub issue the toolkit's maintainers triage. When the operator says board, `--board` files it as a task on the toolkit checkout on this machine instead.
 
 ## Guards
 
@@ -15,19 +15,26 @@ Format a `## Toolkit feedback` block from the current session, then pipe it to `
 - If the surface type is ambiguous (plugin skill vs. CLI vs. seed), ask one line before formatting.
 - Do not probe the project, list files, grep, or read toolkit surfaces. Use only what the session already contains.
 
-## Step 1: read the route, then build the block
+## Step 1: settle the route, then build the block
 
-Read where the report will land first, since the route decides what the report may name. Skip the call when the skill that invoked this one already read it.
+The route comes first, since it decides what the report may name. A report takes the public route unless the operator asks for the board in their own words, such as "file it on the board". Never pick the board for them.
+
+- No board asked for: the public route, with nothing to run
+- Board asked for: read the route below, unless the skill that invoked this one already did
+- A follow-up: a public comment, since `--on` refuses `--board`. When the operator said board, build a new report naming the issue under Links instead.
+
+### When the operator says board
+
+Check that a board is in reach before building a report that may name a private project.
 
 ```bash
-canon feedback --list --json
+canon feedback --list --board --json
 ```
 
-Take `route` from the record whether its `ok` is true or false, since a failed issue read still carries it.
+Read `route` whether the record's `ok` is true or false, since a failed issue read still carries it.
 
-- `route: checkout`: the report becomes a task on the board in the record's `board` folder, private to this machine
-- Any other value, no record, or a refused `--list`: a public route, since an older command and a session in the toolkit's own checkout can both open an issue
-- A follow-up: a public comment on every route
+- `checkout` or `board`: the board route. The report becomes a task private to this machine, and Step 2 passes `--board`.
+- Anything else, no record, or an unknown `--board` from an older command: no board is in reach. Say so, and ask whether to open an issue instead, since the operator asked for something private.
 
 ### A follow-up or a new issue
 
@@ -45,8 +52,8 @@ A follow-up carries `### Observed`, `### Changes the fix`, and `### Links`, and 
 From the conversation so far, identify:
 
 - Target project name or kind, never its path, which names one machine's folder and nothing triage routes on
-  - On the `checkout` route, write the project's name, since the report stays on this machine
-  - On a public route, name a private project by kind, such as `a Next.js app`
+  - On the board route, write the project's name, since the report stays on this machine
+  - On the public route, name a private project by kind, such as `a Next.js app`
 - Toolkit surface and its type (plugin skill, tooling config, governance rule, seed, or CLI). The type leads `### Surface`, ahead of the first comma, since the CLI labels from it alone.
 - Specific toolkit file or name when the session cites one
 
@@ -95,14 +102,14 @@ command -v canon >/dev/null 2>&1
 
 ### Before a public send
 
-These two checks run on a public route and on every follow-up. Skip both for a report on the `checkout` route, which writes nothing public.
+These two checks run on the public route and on every follow-up. Skip both on the board route, which writes nothing public.
 
 - Hold the report and ask when the operator has marked it sensitive, and never send it on a guess
 - Run the scan in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` against the composed block, phase-label half included. Nothing else checks what reaches the remote, so this scan is the only gate.
 
 ### Pipe the block
 
-Both routes take the block on stdin, and the CLI chooses between them.
+Both routes take the block on stdin. This form opens an issue, and the board route adds `--board` to the command.
 
 ```bash
 cat <<'EOF' | canon feedback
@@ -124,9 +131,9 @@ EOF
 
 ### What the CLI does with it
 
-On the `checkout` route the CLI prints the path of the task it wrote. Pass `--github` to open an issue instead, only when the operator asks for one, and run the public checks above first.
+On the board route the CLI prints the path of the task it wrote.
 
-On a public route the CLI labels the issue `feedback` and each domain label the surface type names, such as `area: skills` for a plugin skill. A domain label the toolkit repo lacks is left off, and the report is still filed. An issue needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
+On the public route the CLI labels the issue `feedback` and each domain label the surface type names, such as `area: skills` for a plugin skill. A domain label the toolkit repo lacks is left off, and the report is still filed. An issue needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
 
 ### Reading the outcome
 
@@ -140,7 +147,7 @@ A block opening with `## Toolkit feedback` is a report that was not filed, and s
 
 - An issue call failed. Show it in chat with the stderr reason and `📋 Paste this into an issue at https://github.com/erclx/canon/issues/new`.
 - A follow-up's comment failed. Show the block the same way, pointing the paste line at the issue's own URL.
-- The board refused the task. Show the block with the reason and no paste line, since nothing went to GitHub and an issue is the operator's call.
+- A `--board` call failed. Show the block with the reason and no paste line, since nothing went to GitHub and an issue is the operator's call.
   - Re-run once when the reason says another command held the board
 
 If `canon` is not on PATH, fall back: print the block in chat and tell the user `📋 Copy the block above into a toolkit-repo session.`
@@ -149,6 +156,7 @@ If `canon` is not on PATH, fall back: print the block in chat and tell the user 
 
 A report that was not filed reads one of two ways on stdout, and stderr carries the reason in both:
 
+- Empty stdout, with `--board` named as an unknown option. The command predates it, so ask whether to open an issue, and never drop the flag unasked.
 - Empty stdout, with a named missing field on stderr. Add that heading with a real value or its stated fallback, then re-run. Do not report the defect as filed.
 - Empty stdout on a follow-up naming a field, an unreadable number, a closed issue, or a missing label. Repair the field or number, or file a new issue for a closed or unlabeled one.
 - The block on stdout, with `gh` absent or its call failed on stderr, which names which, since the two repairs differ. Show the block in chat with the reason and the paste line from Step 2.

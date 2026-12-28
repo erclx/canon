@@ -43,13 +43,15 @@ Read the open queue through the CLI, never through `gh`, since only the CLI know
 canon feedback --list --json
 ```
 
+Add `--board` when the operator has already asked for the board in their own words. Never add it for them.
+
 Branch on the record's `ok` rather than the exit, which a shell function wrapping `canon` can flatten to zero, and read its `route` beside it.
 
-| `route`                                     | What it means                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `board`                                     | The session stands in the toolkit's own checkout, so Step 5 files on its board                                     |
-| `checkout`                                  | A toolkit checkout sits on this machine, so Step 5 files a task on the board in the folder its `board` field names |
-| Any other, or none, as from an older binary | Reads as `issues`, so Step 5 opens public issues                                                                   |
+| `route`                                     | What it means                                                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `board`                                     | The session stands in the toolkit's own checkout, so Step 5 files on its board                |
+| `checkout`                                  | The operator asked for the board and a toolkit checkout is here, so Step 5 files a task on it |
+| Any other, or none, as from an older binary | Reads as `issues`, so Step 5 opens public issues, or asks first when the operator said board  |
 
 Then read the issue match off `ok`:
 
@@ -88,13 +90,14 @@ Ask for one choice whose first option is the suggested set, shaped per `${CLAUDE
 
 ## Step 5: file each pick
 
-File each pick by the `route` Step 3 read, one record per pick. A picked digest is one record holding every digest line, never one record per line.
+File each pick by the `route` Step 3 read, one record per pick. When the operator says board with the picks, run Step 3's read again with `--board` and match the picks against the open rows it reaches before filing. A picked digest is one record holding every digest line, never one record per line.
 
 - `route: board`: invoke `canon:task-create` once per pick, carrying the evidence in full. Strip nothing, since the board is not public.
-- `route: checkout`: invoke `canon:canon-feedback` once per pick, carrying the evidence in full, project names included, since nothing public is written. Pass the route along.
+- `route: checkout`: invoke `canon:canon-feedback` once per pick, carrying the evidence in full, project names included.
+  - Say that the operator asked for the board and that the route is already read
 - Any other route: invoke `canon:canon-feedback` once per pick, as below.
 
-A follow-up on an open row names that row, and on `checkout` it goes out as a new report whose Links field holds the row's title. A follow-up on an issue number is a public comment on every route, so strip it as below.
+A follow-up on an open row names that row. On `checkout`, a follow-up on a row or an issue goes out as a new report whose Links field names it, since a comment on an issue is public and the operator asked for the board.
 
 ### Filing on the issue queue
 
