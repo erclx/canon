@@ -121,7 +121,7 @@ Row position inside `## Needs a plan` is the order those tasks get planned in, t
 
 ### The waiting-on cell
 
-A `Waiting on` cell under `## Up next` opens with `Wave <n>.` when the board numbers its waves, the one form `canon tasks waves` and `validate` read, then gives the reason in one of three forms. `## Needs a plan` states no file set, since a task with no plan has none. An empty group keeps its heading and header row.
+A `Waiting on` cell under `## Up next` opens with `Wave <n>.` when the board numbers its waves, each within any saved limit. `canon tasks waves` and `validate` read that form alone, and the reason follows in one of three forms. `## Needs a plan` states no file set, since a task with no plan has none. An empty group keeps its heading and header row.
 
 | Form               | The cell names                                                                |
 | ------------------ | ----------------------------------------------------------------------------- |

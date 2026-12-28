@@ -31,7 +31,8 @@ const LAUNCH_NAMES: Record<PromptRole, string> = {
 }
 const ROLES = Object.keys(LAUNCH_NAMES) as PromptRole[]
 
-const HEADING = /^(#{1,6})(?!#)\s*(.+?)[\s:]*#*$/
+/** One heading of `launch.md`, its marks and its title. */
+export const HEADING = /^(#{1,6})(?!#)\s*(.+?)[\s:]*#*$/
 const LIST_TITLE = 'in every prompt'
 const STRAY_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/
 /** What an item outside the list may say, which is where a role runs. */
@@ -58,7 +59,7 @@ function readItem(item: string): { roles: PromptRole[]; text: string } {
     : { roles: [role], text: named?.[3] ?? '' }
 }
 
-function refuseLine(
+export function refuseLine(
   path: string,
   index: number,
   line: string,

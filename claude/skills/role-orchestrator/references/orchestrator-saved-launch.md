@@ -1,6 +1,6 @@
 ---
 title: Orchestrator saved launch
-description: The layout of `.canon/dispatch/launch.md`, being where each role runs and the lines every prompt carries, what each part means, and the calls that bring queued and background prompts up to date after a change or a merge
+description: The layout of `.canon/dispatch/launch.md`, being where each role runs, the most rows a wave holds, and the lines every prompt carries, what each part means, and the calls that bring queued and background prompts up to date after a change or a merge
 ---
 
 Read this to write `.canon/dispatch/launch.md` or to act on a change to it. Which route wins for a row, and what a spoken change covers, stay in `orchestrator-hand-launch.md`.
@@ -9,7 +9,7 @@ Read this to write `.canon/dispatch/launch.md` or to act on a change to it. Whic
 
 ## The file
 
-The file holds two short lists, one for where each role runs and one for the lines every prompt carries.
+The file holds two short lists, one for where each role runs and one for the lines every prompt carries. A `## Waves` section between them is optional.
 
 ```markdown
 # Launch
@@ -20,6 +20,10 @@ The file holds two short lists, one for where each role runs and one for the lin
 - **Planner:** background, kept open
 - **Code reviewer:** background, shared by the wave
 - **UI reviewer:** background, shared by the wave
+
+## Waves
+
+At most 5 rows per wave.
 
 ## In every prompt
 
@@ -35,6 +39,14 @@ Each item opens on `by hand` or `background`, and says after a comma what stays 
 
 - `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
 - `kept open` sends every later row to one planner the operator can talk to, per `orchestrator-planner-reuse.md`. Asking for "one planner I can talk to, from now on" saves it.
+
+## Waves
+
+The line sets the most rows `canon tasks waves` puts in one wave, on every split from then on. Write it when the operator names a size for every wave, since no command writes it. A size for one split is `--most <n>`, which wins over the saved line.
+
+- Keep it a plain line in the form above, with only the number changed. An older `canon` refuses the whole file over a list item there.
+- The verb refuses `malformed-launch` on any other text under the heading, or on this line outside it, and names the line
+- With a limit set, a split uses the fewest waves that fit rather than the count the board numbers
 
 ## In every prompt
 

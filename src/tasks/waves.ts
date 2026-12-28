@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import type { LinesRefused } from '@/dispatch/lines'
+import { readWaveLimit } from '@/dispatch/wave-limit'
 import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
 import {
   cutSettled,
@@ -43,6 +45,7 @@ export const WAVES_REFUSALS = [
   'bad-input',
   'no-plan',
   'archived',
+  'malformed-launch',
 ] as const
 
 export type WavesRefusal = (typeof WAVES_REFUSALS)[number]
@@ -102,6 +105,12 @@ export interface BehindRow {
   readonly held: readonly string[]
 }
 
+/** The most rows a wave of the split could hold, and whether the caller typed it or `launch.md` saved it. */
+export interface SplitLimit {
+  readonly most: number
+  readonly source: 'typed' | 'saved'
+}
+
 export interface WavesReport {
   readonly ok: true
   readonly waves: readonly Wave[]
@@ -118,13 +127,17 @@ export interface WavesReport {
   readonly behind: readonly BehindRow[]
   /** The evenest split of every planned row, held ones included, which launches nothing. */
   readonly suggested: EvenSplit
+  /** Null when no limit was typed or saved. */
+  readonly limit: SplitLimit | null
 }
 
 export type WavesOutcome = WavesReport | WavesRefused
 
 export interface WavesOptions {
-  /** How many waves `suggested` uses, defaulting to as many as the board numbers. */
+  /** How many waves `suggested` uses, defaulting to as many as the board numbers with no limit set. */
   readonly waves?: number
+  /** The most rows a suggested wave may hold, defaulting to the limit `launch.md` saves. */
+  readonly most?: number
 }
 
 interface Holder {
@@ -360,15 +373,36 @@ function noBoard(root: string): WavesRefused {
   }
 }
 
-function checkCount(waves: number | undefined): WavesRefused | undefined {
-  if (waves === undefined || (Number.isSafeInteger(waves) && waves >= 1)) {
-    return undefined
-  }
+function checkCounts({
+  waves,
+  most,
+  first,
+}: ApplyOptions): WavesRefused | undefined {
+  const counts = [
+    ['wave count', waves],
+    ['most rows per wave', most],
+    ['first wave number', first],
+  ] as const
+  const bad = counts.find(
+    ([, count]) =>
+      count !== undefined && !(Number.isSafeInteger(count) && count >= 1),
+  )
+  if (!bad) return undefined
   return {
     ok: false,
     reason: 'bad-input',
-    message: 'The wave count must be a whole number of 1 or more.',
+    message: `The ${bad[0]} must be a whole number of 1 or more.`,
   }
+}
+
+async function settleLimit(
+  root: string,
+  typed: number | undefined,
+): Promise<SplitLimit | null | LinesRefused> {
+  if (typed !== undefined) return { most: typed, source: 'typed' }
+  const saved = await readWaveLimit(root)
+  if (!saved.ok) return saved
+  return saved.most === null ? null : { most: saved.most, source: 'saved' }
 }
 
 /** Another live plan naming a file the read plan also names. */
@@ -452,13 +486,16 @@ export async function planShares(
  */
 export async function planWaves(
   root: string,
-  { waves }: WavesOptions = {},
+  { waves, most }: WavesOptions = {},
 ): Promise<WavesOutcome> {
-  const bad = checkCount(waves)
+  const bad = checkCounts({ waves, most })
   if (bad) return bad
 
   const rows = await readRows(root)
   if (rows === undefined) return noBoard(root)
+
+  const limit = await settleLimit(root, most)
+  if (limit !== null && 'ok' in limit) return limit
 
   const queue = await readQueue(rows, root)
   const { queued, running, reads } = queue
@@ -568,17 +605,23 @@ export async function planWaves(
     cycles,
     held,
     behind,
-    suggested: evenSplit(splitRows(queue, root), { waves }),
+    suggested: evenSplit(splitRows(queue, root), { waves, most: limit?.most }),
+    limit,
   }
 }
 
 export interface ApplyOptions extends WavesOptions {
+  /** The number the first wave takes, defaulting to the lowest the board uses. */
+  readonly first?: number
   /** Overridden by tests, which supply the trunk rather than reaching for git. */
   readonly trunk?: TrunkReader
 }
 
 export type AppliedWaves = NotesWritten<
-  SplitNotes & { readonly suggested: EvenSplit }
+  SplitNotes & {
+    readonly suggested: EvenSplit
+    readonly limit: SplitLimit | null
+  }
 >
 
 /**
@@ -588,11 +631,14 @@ export type AppliedWaves = NotesWritten<
  */
 export async function applyWaves(
   root: string,
-  { waves, trunk = gitTrunkReader(root) }: ApplyOptions = {},
+  { waves, most, first, trunk = gitTrunkReader(root) }: ApplyOptions = {},
 ): Promise<AppliedWaves | WavesRefused | BoardRefused> {
-  const bad = checkCount(waves)
+  const bad = checkCounts({ waves, most, first })
   if (bad) return bad
   if (!existsSync(orderingPath(root))) return noBoard(root)
+
+  const limit = await settleLimit(root, most)
+  if (limit !== null && 'ok' in limit) return limit
 
   return rewriteNotes(root, async (board) => {
     const rows = board.groups[UP_NEXT].map((row) => ({
@@ -620,10 +666,10 @@ export async function applyWaves(
         ...row,
         after: row.after.filter((stem) => !settled.has(stem)),
       })),
-      { waves },
+      { waves, most: limit?.most },
     )
 
-    return { ...splitNotes(notes, suggested), suggested }
+    return { ...splitNotes(notes, suggested, first), suggested, limit }
   })
 }
 

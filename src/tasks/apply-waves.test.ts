@@ -61,6 +61,18 @@ describe('splitNotes', () => {
     ])
   })
 
+  it('starts the split at a chosen number over the lowest on the board', () => {
+    const rows = [note('a', 'Wave 10. Ready'), note('b', 'Wave 10. Ready')]
+
+    const applied = splitNotes(rows, split(['a'], ['b']), 11)
+
+    expect(applied.start).toBe(11)
+    expect(applied.changed.map((change) => change.new)).toEqual([
+      'Wave 11. Ready',
+      'Wave 12. Ready',
+    ])
+  })
+
   it('opens a note carrying no number with one, from 1 on a board with none', () => {
     const rows = [note('a', 'Planned, not dispatched yet')]
 

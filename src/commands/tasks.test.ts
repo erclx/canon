@@ -726,6 +726,45 @@ describe('canon tasks waves', () => {
     expect(exitCode).toBe(1)
     expect(JSON.parse(stdout)).toMatchObject({ ok: false, reason: 'bad-input' })
   })
+
+  it('should split by --most and number the first wave by --first', async () => {
+    writeRows([
+      ['v1.1-a', 'Wave 1. Ready', 'src/a.ts'],
+      ['v1.2-b', 'Wave 1. Ready', 'src/b.ts'],
+    ])
+
+    const { exitCode, stdout } = await runWaves([
+      '--apply',
+      '--most',
+      '1',
+      '--first',
+      '11',
+      '--json',
+    ])
+
+    expect(exitCode).toBe(0)
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      start: 11,
+      limit: { most: 1, source: 'typed' },
+    })
+    expect(boardText()).toContain('Wave 11. Ready')
+    expect(boardText()).toContain('Wave 12. Ready')
+  })
+
+  it.each([
+    ['--first without --apply', ['--first', '11']],
+    ['--most beside --plan', ['--plan', 'v1.1-a', '--most', '1']],
+    ['--first beside --plan', ['--plan', 'v1.1-a', '--first', '11']],
+  ])('should refuse %s', async (_, args) => {
+    writeRows([['v1.1-a', 'Wave 1. Ready', 'src/a.ts']])
+
+    const { exitCode, stdout } = await runWaves([...args, '--json'])
+
+    expect(exitCode).toBe(1)
+    expect(JSON.parse(stdout)).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+
   it('should write the split with --apply and report each old and new note', async () => {
     writeRows([
       ['v1.1-a', "Wave 1. Launch on the operator's word", 'src/x.ts'],

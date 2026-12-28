@@ -43,6 +43,7 @@ import {
   planShares,
   planWaves,
   type SharesReport,
+  type SplitLimit,
   type WavesOutcome,
   type WavesRefused,
 } from '@/tasks/waves'
@@ -80,6 +81,8 @@ interface LaunchableCommandOptions {
 
 interface WavesCommandOptions {
   readonly apply?: boolean
+  readonly first?: string
+  readonly most?: string
   readonly plan?: string
   readonly waves?: string
   readonly json?: boolean
@@ -675,12 +678,13 @@ function reportReach(
 async function runWaves(opts: WavesCommandOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
   if (opts.plan !== undefined) {
-    if (opts.waves !== undefined || opts.apply) {
+    const splits = [opts.waves, opts.most, opts.first, opts.apply]
+    if (splits.some((option) => option !== undefined)) {
       return refuseWaves(
         {
           reason: 'bad-input',
           message:
-            '--plan reads one plan and splits nothing. Drop --waves and --apply.',
+            '--plan reads one plan and splits nothing. Drop --waves, --most, --first, and --apply.',
         },
         opts.json ?? false,
       )
@@ -688,11 +692,31 @@ async function runWaves(opts: WavesCommandOptions): Promise<number> {
     return reportShares(await planShares(root, opts.plan), opts.json ?? false)
   }
 
-  const waves = opts.waves === undefined ? undefined : Number(opts.waves)
+  const waves = readCount(opts.waves)
+  const most = readCount(opts.most)
+  const first = readCount(opts.first)
   if (opts.apply) {
-    return reportApplied(await applyWaves(root, { waves }), opts.json ?? false)
+    return reportApplied(
+      await applyWaves(root, { waves, most, first }),
+      opts.json ?? false,
+    )
   }
-  return reportWaves(await planWaves(root, { waves }), opts.json ?? false)
+  if (first !== undefined) {
+    return refuseWaves(
+      {
+        reason: 'bad-input',
+        message:
+          '--first numbers the waves a split writes, and nothing is written without --apply. Add --apply or drop --first.',
+      },
+      opts.json ?? false,
+    )
+  }
+  return reportWaves(await planWaves(root, { waves, most }), opts.json ?? false)
+}
+
+/** A typed count as a number, left for the library to refuse when it is none. */
+function readCount(typed: string | undefined): number | undefined {
+  return typed === undefined ? undefined : Number(typed)
 }
 
 function describeStop(stop: SplitStop): string {
@@ -701,7 +725,7 @@ function describeStop(stop: SplitStop): string {
     : `${stop.stems.join(' and ')} both name ${stop.paths.join(', ')}`
 }
 
-function reportSplit(split: EvenSplit): void {
+function reportSplit(split: EvenSplit, limit: SplitLimit | null): void {
   const count = split.waves.length
   logStep('Suggested split')
   if (count === 0) {
@@ -711,10 +735,17 @@ function reportSplit(split: EvenSplit): void {
       `${listSizes(split.waves.map((wave) => wave.rows.length))} row(s), held rows counted`,
     )
   }
+  if (limit !== null) {
+    const source =
+      limit.source === 'saved' ? 'saved in launch.md' : 'from --most'
+    logInfo(`at most ${limit.most} row(s) per wave, ${source}`)
+  }
   if (split.asked !== null && split.asked < count) {
-    logWarn(
-      `the waits and shared files need ${count} waves, not ${split.asked}`,
-    )
+    const causes =
+      limit === null
+        ? 'the waits and shared files need'
+        : 'the waits, shared files, and limit need'
+    logWarn(`${causes} ${count} waves, not ${split.asked}`)
   }
   for (const { wave, rows } of split.waves) {
     logInfo(`wave ${wave}: ${rows.map((row) => row.stem).join(', ')}`)
@@ -801,7 +832,7 @@ function reportApplied(
       )
     }
   }
-  reportSplit(outcome.suggested)
+  reportSplit(outcome.suggested, outcome.limit)
   outro()
   return 0
 }
@@ -860,7 +891,7 @@ function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
     }
   }
 
-  reportSplit(outcome.suggested)
+  reportSplit(outcome.suggested, outcome.limit)
 
   if (outcome.shared.length > 0) {
     logStep('Shared')
@@ -1277,8 +1308,16 @@ export function registerPlans(tasks: Command): void {
       'Waves in the suggested split, defaulting to as many as the board numbers',
     )
     .option(
+      '--most <n>',
+      'Most rows a suggested wave may hold, over the limit saved in launch.md',
+    )
+    .option(
       '--apply',
       'Write the suggested split onto the board and clear the waits that merged',
+    )
+    .option(
+      '--first <n>',
+      'Number the first wave takes under --apply, defaulting to the lowest on the board',
     )
     .option(
       '--plan <plan>',
@@ -1307,11 +1346,14 @@ export function registerPlans(tasks: Command): void {
         '             included, as `waves`, the count `asked` for, whether it is',
         '             `even`, the `stops` that keep it uneven, `folders` over',
         '             another row, rows `left` out, and whether it `stopped`',
+        '  limit      the `most` rows a suggested wave may hold and its `source`,',
+        '             typed for --most or saved for launch.md, null with neither',
         '',
         'With --apply, the record holds in their place:',
         '  written    whether the board changed, false where every note already fits',
         '  path       the board file',
-        '  start      the number the first wave took, the lowest the board uses',
+        '  start      the number the first wave took, --first or the lowest the',
+        '             board uses',
         '  changed    each row rewritten, with its `old` and `new` note',
         '  left       each row whose note stayed whole, with a reason of unplanned,',
         '             cyclic, or search-stopped, the last of which leaves every row',
@@ -1319,6 +1361,7 @@ export function registerPlans(tasks: Command): void {
         '             `task` and a reason, unconfirmed where nothing shows a merge',
         '             or wording where it merged and no safe cut exists',
         '  suggested  the split it wrote, its waves counted from 1',
+        '  limit      as without --apply',
         '',
         'What --apply writes:',
         '  the wave number of each planned Up next row, held ones included, and',
@@ -1340,6 +1383,10 @@ export function registerPlans(tasks: Command): void {
         '  uses as many waves as the board numbers, read only from a Waiting on',
         '  cell opening `Wave <n>.`, or the fewest the next two rules allow. More',
         '  open when those rules need them, and never more than there are rows',
+        '  holds at most --most rows a wave, or the limit saved as `At most <n>',
+        '  rows per wave.` under `## Waves` in .canon/dispatch/launch.md. --most',
+        '  wins over the saved one. Under either, the count the board numbers is',
+        '  dropped for the fewest waves that fit, and --waves can only add more',
         '  puts a row in a later wave than any row in the split its cell waits on',
         '  keeps two rows apart when both plans name one file, and lists a folder',
         "  over another row's file without keeping it apart",
@@ -1352,9 +1399,10 @@ export function registerPlans(tasks: Command): void {
         '',
         'Exit codes:',
         '  0  the board was read, with an empty Up next included',
-        '  1  refused as no-board, as bad-input on a malformed --waves or on',
-        '     --plan beside another mode, or as no-plan or archived on the plan',
-        '     --plan names, with the reason on stderr or in the JSON record',
+        '  1  refused as no-board, as bad-input on a malformed count, on --first',
+        '     without --apply, or on --plan beside another mode, as no-plan or',
+        '     archived on the plan --plan names, or as malformed-launch on a saved',
+        '     limit it cannot read, with the reason on stderr or in the JSON record',
         '     --apply also refuses as cell-long with the row in `detail`, and as',
         '     board-busy, board-changed, unreadable-row, or group-doubled like',
         '     canon tasks block, writing nothing',
@@ -1371,7 +1419,9 @@ export function registerPlans(tasks: Command): void {
         '  canon tasks waves',
         '  canon tasks waves --json',
         '  canon tasks waves --waves 3',
+        '  canon tasks waves --most 5',
         '  canon tasks waves --apply --json',
+        '  canon tasks waves --apply --first 11',
         '  canon tasks waves --plan feature-merge-wave --json',
         '',
       ].join('\n'),
