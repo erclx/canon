@@ -1,6 +1,6 @@
 ---
 name: code-health
-description: Reports which source files have rotted, one row per file, across file and function length, comment blocks, inline code, and folder layout. Use when asked to "check code health" or "which functions need splitting", or run as `stats` for a short summary when asked "how big is this project". Do NOT use to repair a finding, or for markdown, which is `document-health`.
+description: Reports which source files have rotted by length, comments, inline code, and folder layout, or sums up project size with `stats`. Use when asked "which functions need splitting" or "how big is this project". Do NOT use to repair a finding, or for markdown, which is `document-health`.
 argument-hint: '[stats | path]'
 metadata:
   family: check
