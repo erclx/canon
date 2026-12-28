@@ -1,6 +1,6 @@
 ---
 title: Orchestrator hand launch
-description: The saved choice of where each role runs and what a spoken ask does to it, then the prompts queue `canon dispatch prompts` owns when the operator launches sessions by hand, with the calls that fill and clear it, the shape the verb writes, and how a launch is recorded
+description: The saved choice of where each role runs and what a spoken ask does to it, then the prompts queue `canon dispatch prompts` owns when the operator launches sessions by hand, with the calls that fill it, and the shape the verb writes
 ---
 
 Run this to settle where a role's sessions start, and when the operator launches them by hand rather than through `claude --bg`. The rules every launch shares stay in `orchestrator-launch.md`.
@@ -100,7 +100,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never the answer-slot default or another fact the plan states.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
-Branch on the record's `ok` and `reason` rather than the exit. Treat a `dropped` row as launched and run `canon tasks promote <stem>` for it, as `## Record a launch` states, and report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
+Branch on the record's `ok` and `reason` rather than the exit. Treat a `dropped` row as launched and run `canon tasks promote <stem>` for it, as `orchestrator-launch-record.md` states, and report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
 
 The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
 
@@ -174,21 +174,12 @@ The `Name:` line is the name the background form passes to `-n` for the same row
 
 ## Record a launch
 
-Start the watch in `orchestrator-watch.md` when a wave queues a worker prompt, if it is not running already. On the pass where a session first holds a queued worker row's branch, it prints `LAUNCHED <label> -> <name> [<id>]`.
+Two things are owed when the prompt is queued, before any session starts.
 
-On that line, or on the operator's word that a session launched, clear the row and promote it:
+- Start the watch in `orchestrator-watch.md` when a wave queues a worker prompt, if it is not running already
+- Write the row's `Launch` cell with `--route hand`, since the promote carries its model and effort into the `Session` cell
 
-```bash
-canon dispatch prompts rm <task> --role worker --json
-canon tasks promote <stem>
-```
-
-The promote is the same call a background launch makes, and nothing else moves a hand-launched row out of `## Up next` into `## In flight`. A planner or reviewer row takes no branch the watch can match, so it stays on the operator's word, then `rm` with its role.
-
-- On a split task, pass `--plan <path>` to `rm` so the other rows stay queued, reading the slug off the launched session's name, and promote on the first launch alone
-- The promote carries the model and effort from the row's `Launch` cell into its `Session` cell, so write that cell with `--route hand` when the prompt is queued
-- `rm` answers `ok` with nothing removed for a row no longer queued, so a second clear is harmless
-- Once a worker's pull request opens, queue `--role reviewer` for that row alone, since the worker's prompt is already gone. A wave with a shared reviewer queues none.
+Once a session starts, read `${CLAUDE_SKILL_DIR}/references/orchestrator-launch-record.md` for the check of its model and effort against the row's pick, and the calls that clear and promote the row.
 
 ## Reporting the queue
 

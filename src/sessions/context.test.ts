@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { contextTokens } from '@/sessions/context'
+import { contextTokens, runsAt } from '@/sessions/context'
 import { readSessionTail } from '@/sessions/tail'
 
 const ID = '2cb831b1-b32c-4d57-80a8-d23cbc5ef81e'
@@ -287,5 +287,92 @@ describe('contextTokens when nothing can be read', () => {
     mkdirSync(join(DIR, '-machine-repo', `${ID}.jsonl`), { recursive: true })
 
     expect(read()).toBeNull()
+  })
+})
+
+describe('runsAt', () => {
+  const NO_USAGE: Usage = {}
+
+  function reply(model: string, effort?: unknown, fields: object = {}): object {
+    return {
+      ...turn(NO_USAGE, fields),
+      ...(effort === undefined ? {} : { effort }),
+      message: { model, content: [{ type: 'text', text: 'Done.' }] },
+    }
+  }
+
+  const OPUS = reply('claude-opus-5-6', 'high')
+  const RUNS_OPUS = { model: 'claude-opus-5-6', effort: 'high' }
+  const UNREAD = { model: null, effort: null }
+
+  function readRunsAt(): ReturnType<typeof runsAt> {
+    return runsAt(readSessionTail(ID, DIR))
+  }
+
+  it('should read the last reply after a change made partway', () => {
+    seed(lines(OPUS, USER, reply('claude-sonnet-5-6', 'medium'), USER))
+
+    expect(readRunsAt()).toEqual({
+      model: 'claude-sonnet-5-6',
+      effort: 'medium',
+    })
+  })
+
+  it.each([
+    [
+      'a subagent entry',
+      reply('claude-haiku-5-5', 'low', { isSidechain: true }),
+    ],
+    [
+      'an API error',
+      reply('claude-haiku-5-5', 'low', { isApiErrorMessage: true }),
+    ],
+    ['a restart marker', reply('<synthetic>')],
+    [
+      'a compaction',
+      {
+        type: 'system',
+        subtype: 'compact_boundary',
+        compactMetadata: { postTokens: 420 },
+      },
+    ],
+  ])('should pass over %s at the end of the log', (_name, entry) => {
+    seed(lines(OPUS, entry))
+
+    expect(readRunsAt()).toEqual(RUNS_OPUS)
+  })
+
+  it.each([
+    ['no effort', reply('claude-opus-5-6')],
+    ['an effort that is not a string', reply('claude-opus-5-6', 3)],
+  ])(
+    'should blank the effort alone when the last reply carries %s',
+    (_name, last) => {
+      seed(lines(OPUS, last))
+
+      expect(readRunsAt()).toEqual({ model: 'claude-opus-5-6', effort: null })
+    },
+  )
+
+  it('should blank the model alone when the last reply names none', () => {
+    seed(
+      lines(OPUS, {
+        type: 'assistant',
+        effort: 'high',
+        message: { content: [] },
+      }),
+    )
+
+    expect(readRunsAt()).toEqual({ model: null, effort: 'high' })
+  })
+
+  it('should read both blank before the first reply', () => {
+    seed(lines(USER))
+
+    expect(readRunsAt()).toEqual(UNREAD)
+  })
+
+  it('should read both blank when no transcript carries the id', () => {
+    expect(readRunsAt()).toEqual(UNREAD)
   })
 })

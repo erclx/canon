@@ -902,6 +902,43 @@ describe('canon sessions list and usage-limit stops', () => {
     ])
   })
 
+  it('should add the model and effort to every row, null where unread', async () => {
+    seedRow(process.pid, STOP_ID, 'read-row', 'busy')
+    seedRow(process.ppid, OTHER_ID, 'unread-row')
+    seedTranscript(STOP_ID, { ...TURN, effort: 'high' })
+
+    const record = JSON.parse((await runSessions(['list', '--json'])).stdout)
+
+    expect(record.sessions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'read-row',
+          model: 'claude-fable-5-2',
+          effort: 'high',
+        }),
+        expect.objectContaining({
+          name: 'unread-row',
+          model: null,
+          effort: null,
+        }),
+      ]),
+    )
+  })
+
+  it('should print the model and effort on the row, and neither where unread', async () => {
+    seedRow(process.pid, STOP_ID, 'read-row')
+    seedRow(process.ppid, OTHER_ID, 'unread-row')
+    seedTranscript(STOP_ID, { ...TURN, effort: 'high' })
+
+    const result = await runSessions(['list'])
+    const framed = `${result.stdout}\n${result.stderr}`
+
+    expect(framed).toMatch(
+      /read-row {2}idle.* {2}main {2}claude-fable-5-2 {2}effort high$/m,
+    )
+    expect(framed).toMatch(/unread-row {2}idle.* {2}main$/m)
+  })
+
   it('should keep only the usage-limit rows under --stopped and count the unread', async () => {
     seedRow(process.pid, STOP_ID, 'stopped-row')
     seedRow(process.ppid, OTHER_ID, 'unread-row')
