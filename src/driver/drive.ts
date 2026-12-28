@@ -194,11 +194,9 @@ export async function drive(options: DriveOptions): Promise<DriverResult> {
 }
 
 /**
- * One pass at one viewport and scheme, in a fresh context rather than a resize
- * or a re-emulation of the last, since a step already run leaves the page in a
- * state the next pass would inherit instead of asking the same question again.
- * A range is the exception, one page resized through it, so each step runs once
- * at the first width and every later width inherits what it opened.
+ * One pass at one viewport and scheme, in a fresh context, since a step already
+ * run leaves a state the next pass would inherit. A range is one pass, so each
+ * step runs once at its first width and every later width inherits what it opened.
  */
 async function driveViewport(
   browser: Browser,
