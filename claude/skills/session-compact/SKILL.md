@@ -15,7 +15,7 @@ Write only what a compaction destroys. Git, the tree, and durable records are al
 
 - Write the note even when `git rev-parse --git-dir` does not resolve, since the filename comes from the work rather than the branch
 - Decline in one line and write nothing when the session holds no reasoning git or a record would not show faster. A padded note is worse than none, because a reader trusts what they find.
-- Resolve `.canon/` at the main worktree root and send the write out as a heredoc, both the way `session-worktree` states
+- Resolve `.canon/` at the main worktree root and send the write out, both the way `session-worktree` states
 
 ## Step 1: write the note
 

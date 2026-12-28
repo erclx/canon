@@ -117,7 +117,7 @@ Report the reading and stop there. A remedy is a change with its own review, so 
 Derive `<slug>` per `${CLAUDE_SKILL_DIR}/../git-branch/references/slug.md`. Fall back to `latest` on an empty result.
 
 - Write the full reading to `.canon/review/ui-performance-<slug>.md` at the main worktree root, resolved the way `session-worktree` does, creating the directory if needed and always overwriting
-- The reading is a main-root write, so it goes out as a heredoc, routed the way `session-worktree` states
+- The reading is a main-root write, so it goes out the way `session-worktree` states
 - `.canon/review/` is gitignored, so do not stage or commit the file
 
 ### Chat output

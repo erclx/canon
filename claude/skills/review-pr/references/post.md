@@ -15,7 +15,7 @@ Step 4 of `review-pr`. The threshold that picks the heading and decides the disp
 
 ## The body file and finding links
 
-Write the comment to `.canon/tmp/pr/review/body-<number>-<short-sha>.md` at the main worktree root, not the current worktree, which the rest of this step calls `<body-file>`. Resolve that root and send the write as a heredoc, both the way `session-worktree` states.
+Write the comment to `.canon/tmp/pr/review/body-<number>-<short-sha>.md` at the main worktree root, not the current worktree, which the rest of this step calls `<body-file>`. Resolve that root and send the write, both the way `session-worktree` states.
 
 - The PR number stops two sessions reviewing different pull requests from overwriting each other between the write and the post
 - The head commit stops a second pass overwriting the first one's body

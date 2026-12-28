@@ -25,7 +25,7 @@ A drive puts a built app in front of the operator and the session together, and 
 - Write frames into the drive's own board project alone, and into a live app only through a page or project made for the drive, per `${CLAUDE_SKILL_DIR}/references/live.md`
 - The one exception is the throwaway worktree outside the repository, which Step 1 adds and the close removes. It is not entered with `EnterWorktree`, and no branch is created.
 - Never write `canon/REQUIREMENTS.md`, a fixture, or any other tracked file, a requirements diff included. Draft that diff as text inside the intake item.
-- Send each intake file out as a heredoc, the main-root route `session-worktree` states
+- Send each intake file out by the main-root route `session-worktree` states
 
 ## Step 1: copy
 
