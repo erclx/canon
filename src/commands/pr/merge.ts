@@ -77,6 +77,11 @@ export function registerMerge(pr: Command): void {
         'credit of its own, and commits that could not be read warn on stderr',
         'and merge with none.',
         '',
+        'A description still holding page markup outside code refuses',
+        '`page-markup` with what it found as `markup`, being a fold tag, an image,',
+        'a comment, or a link to a diff. Every merge prints its whole message on',
+        'stderr just before the write.',
+        '',
         'A results row of the `## Outcome` table reading `pending` in its Result',
         'column refuses `measurement-pending` with the rows as `pending`, read',
         'before the checks and never for a bot pull request. The way past is to',
@@ -134,7 +139,8 @@ export function registerMerge(pr: Command): void {
         'Reasons:',
         '  merged, dry-run (--dry-run)',
         '  pull-closed, pull-draft, missing-summary, missing-key-changes,',
-        '  ci-failing, ci-conflicted, ci-stalled, ci-pending, standing-stale',
+        '  page-markup, measurement-pending, ci-failing, ci-conflicted,',
+        '  ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
         '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
@@ -181,6 +187,8 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
     'The body carries no `## Summary` with text under it, so the description has no change to state.',
   'missing-key-changes':
     'The body carries no `## Key changes` with text under it, so the description has no change to state.',
+  'page-markup':
+    'The message still holds markup only the pull request page renders, being a fold tag, an image, a comment, or a diff link outside code. Take it out of the body, or put it in a code span, and run the verb again.',
   'measurement-pending':
     'A results row in the Outcome table still reads pending, so the numbers are not in the body and the squash message would keep the old ones. Fill the row once the run ends, or write not measured with the reason.',
   'ci-failing': 'A check run on the head failed.',
@@ -396,6 +404,12 @@ function mergeApi(root: string, number: string): MergeApi {
             `origin/${base}`,
           ),
     readCommitMessages: () => readCommitMessages(root, number),
+    // Written past the frame, which --json quiets, since every merge shows its message.
+    showMessage: ({ title, description }) => {
+      process.stderr.write(
+        `Commit message for #${number}\n\n${title}\n\n${description}\n\n`,
+      )
+    },
     putMerge: (request) => putSquashMerge(root, number, request),
     pullMain: () => fastForwardMain(root),
     // The board lives at the main root, which --root names a linked worktree of.
@@ -465,6 +479,9 @@ async function runMerge(
   for (const line of failureLines(record)) logInfo(line)
   warnAdvisory(record.advisory)
   warnFailed(record.failed)
+  for (const found of record.markup ?? []) {
+    logInfo(`markup: ${found}`)
+  }
   for (const row of record.pending ?? []) {
     logInfo(`pending: ${row.row}, ${row.run ?? 'no run linked'}`)
   }

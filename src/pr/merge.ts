@@ -4,6 +4,7 @@ import {
   type PendingMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
+import { findBacktickSpans } from '@/markdown/backticks'
 import { bodyLines } from '@/markdown/scan'
 import { advisoryOf, type BaseReading, type ChecksGate } from '@/pr/lift'
 import { unlinkPaths } from '@/pr/links'
@@ -17,6 +18,7 @@ export type MergeRefusal =
   | 'pull-draft'
   | 'missing-summary'
   | 'missing-key-changes'
+  | 'page-markup'
   | 'measurement-pending'
   | 'ci-failing'
   | 'ci-conflicted'
@@ -49,9 +51,12 @@ export interface MergePull {
 
 export type BotKind = 'release-please' | 'dependabot'
 
-export interface MergeRequest {
+export interface MergeMessage {
   readonly title: string
   readonly description: string
+}
+
+export interface MergeRequest extends MergeMessage {
   readonly sha: string
 }
 
@@ -95,6 +100,8 @@ export interface MergeApi {
   readStanding(head: string, base: string): Promise<BaseReading>
   /** The branch's commit messages, undefined when unread, which costs the credit and never the merge. */
   readCommitMessages(): Promise<readonly string[] | undefined>
+  /** Hands the message over just before the write, so it is on screen before it is history. */
+  showMessage(message: MergeMessage): void
   putMerge(request: MergeRequest): Promise<MergeOutcome>
   /** Runs only after a merge landed, so its outcome never decides the merge's. */
   pullMain(): Promise<MainPull>
@@ -120,6 +127,8 @@ export interface MergeRecord {
   readonly number: number
   readonly title?: string
   readonly description?: string
+  /** The page markup the description still holds, present only on `page-markup`. */
+  readonly markup?: readonly string[]
   /** The squash commit, present only on a merge. */
   readonly sha?: string
   /** Failing checks the base does not require, which the merge went past. */
@@ -225,6 +234,30 @@ export function composeDescription(body: string): Composed {
       .filter((block) => block !== undefined)
       .join('\n\n'),
   }
+}
+
+/** Markup a pull request page renders and `git log` prints raw. */
+const PAGE_MARKUP =
+  /<\/?(?:details|summary|img|picture|source)\b[^>\n]*>?|!\[[^\]\n]*\]\(|<!--|[^\s()]*#diff-[0-9a-f]{64}/gi
+
+/** Where a paragraph, heading, or list item starts, which no code span reaches across. */
+const BLOCK_START = /\n(?=\s*(?:\n|#{1,6}\s|[-*+]\s|\d+[.)]\s))/
+
+/**
+ * The page markup a commit message still holds outside code, in the order written.
+ * Spans pair within one block, so a stray backtick never hides a tag further down.
+ */
+export function pageMarkup(message: string): string[] {
+  const prose = bodyLines(message)
+    .map((line) => (line.fenced ? '' : line.text))
+    .join('\n')
+  return prose.split(BLOCK_START).flatMap((block) => {
+    let bare = block
+    for (const { start, end } of findBacktickSpans(block)) {
+      bare = bare.slice(0, start) + ' '.repeat(end - start) + bare.slice(end)
+    }
+    return bare.match(PAGE_MARKUP) ?? []
+  })
 }
 
 const CO_AUTHOR = /^co-authored-by:\s*(.*?)\s*<([^<>\s]+)>\s*$/i
@@ -336,6 +369,7 @@ function refused(
   message: {
     title?: string
     description?: string
+    markup?: readonly string[]
     moved?: readonly string[]
     bot?: BotKind
     pending?: readonly PendingMeasurement[]
@@ -381,6 +415,11 @@ export async function merge(
     return refused(composed.reason, number, { title })
   }
   const message = { title, description: composed.description }
+
+  const markup = pageMarkup(composed.description)
+  if (markup.length > 0) {
+    return refused('page-markup', number, { ...message, markup })
+  }
 
   // A bot body quotes whatever its tool wrote, so it never holds a measurement.
   const pending = bot === undefined ? pendingMeasurements(pull.body) : []
@@ -433,6 +472,7 @@ export async function merge(
     }
   }
 
+  api.showMessage(credited)
   const outcome = await api.putMerge({ ...credited, sha: pull.head })
   if (outcome.kind === 'merged') {
     const pull: MergePullRecord =

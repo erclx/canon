@@ -896,7 +896,11 @@ describe('canon pr reads through REST alone', () => {
     async function runMerge(
       args: string[],
       root = repoRoot,
-    ): Promise<{ record: Record<string, unknown>; exit: number }> {
+    ): Promise<{
+      record: Record<string, unknown>
+      exit: number
+      stderr: string
+    }> {
       const result = await execa(
         process.execPath,
         [CLI, 'pr', 'merge', ...args, '--json', '--root', root],
@@ -910,7 +914,11 @@ describe('canon pr reads through REST alone', () => {
           },
         },
       )
-      return { record: JSON.parse(result.stdout), exit: result.exitCode ?? -1 }
+      return {
+        record: JSON.parse(result.stdout),
+        exit: result.exitCode ?? -1,
+        stderr: String(result.stderr),
+      }
     }
 
     /** The human run, whose refusal line --json keeps quiet. */
@@ -975,6 +983,16 @@ describe('canon pr reads through REST alone', () => {
       expect(call).toContain(`sha=${tip}`)
       expect(call).toContain('merge_method=squash')
       expect(call).toContain('commit_title=feat(pr): add a merge verb (#7)')
+    })
+
+    it('should print the commit message on stderr under --json', async () => {
+      stageReadyPull()
+
+      const { stderr } = await runMerge(['7'])
+
+      expect(stderr).toContain(
+        'feat(pr): add a merge verb (#7)\n\n## Summary\n\n- Merge one pull request',
+      )
     })
 
     describe('the board', () => {
