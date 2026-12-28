@@ -74,6 +74,7 @@ Two folders outside `web/` shape what the page renders and captures.
 - `scripts/core/regen-web-favicon.ts` writes `web/public/favicon.svg`, the mark on a tile, and the README `mark-color` pair, since an image has no CSS context and `currentColor` paints black
 - The nav and the card inline the mark and color its pip from `FAVICON_COLORS`, never `--color-accent`
 - `tooling/web/configs/e2e/` owns the screenshot harness, which shoots each section with reduced motion, and `css.test.ts` pins its widths to the record's Layout line in `src/design/tokens.ts`
+- The root `package.json` overrides `css-select`, `css-what`, and `domutils` to fixed versions Astro's `svgo` does not ask for yet. Drop them once `svgo` depends on `css-select` 7 and `css-what` 8.
 
 ## Gotchas
 
@@ -81,3 +82,4 @@ Two folders outside `web/` shape what the page renders and captures.
 - `web/` has no `package.json` and sits outside the `types` stage, so `bun run web:build` through `astro check` is its only typecheck
 - A root `src/` module importing through `@/` cannot load from a `web/` config, which aliases `@` to `web/src`, so the card route spells its `@font-face` itself
 - The social card stamp digests the capture address, so an edit to `card-src`, `copy.ts`, the mark, or `FAVICON_COLORS` leaves the PNG stale until `bun run web:card` re-captures both themes
+- `compressHTML: true` in both Astro configs keeps the space beside an inline tag, which Astro 7 drops by default and so breaks the install command
