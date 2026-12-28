@@ -132,7 +132,7 @@ canon dispatch prompts add --wave <n> --role <reviewer|ui-reviewer> --model <mod
 
 An H1, then the optional merge-order line, then an H2 per task as `## <label>: <title>` and an H3 per role. Each H3 carries `Model:`, `Effort:`, and `Name:` lines and a `text` fence with the command at position zero, per `### Position zero` in `orchestrator-launch.md`.
 
-- `Saved lines:` counts how many of the fence's last lines came from `launch.md`, and is left out when none did
+- `Saved lines:` counts how many of the fence's last lines came from `launch.md`, then a checksum of them, and is left out when none did
 - An empty queue reads `No prompts waiting.` and carries no lead line
 
 ````markdown
@@ -147,7 +147,7 @@ Merge order: <label-a> first, then <label-b>.
 Model: opus
 Effort: high
 Name: worker-<project>-<slug>
-Saved lines: 1
+Saved lines: 1 <checksum>
 
 ```text
 /canon:auto-ship .canon/plans/feature-<slug>.md

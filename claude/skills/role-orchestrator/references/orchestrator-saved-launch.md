@@ -41,6 +41,7 @@ Each item opens on `by hand` or `background`, and says after a comma what stays 
 Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the four role names above and a colon. Then it reaches that role alone, and the prompt leaves the name out.
 
 - Write each wish as one list item on one line. The verbs refuse `malformed-launch` on a paragraph, a nested item, or a code fence under the heading, and name the line.
+- They refuse a list item anywhere else in the file unless it says where a role runs, since a misspelled heading would otherwise drop the whole list
 - A name that is none of the four, such as `**Note:**`, goes to every role as written
 - Keep out what one task needs, which is a `--line` on its row, and anything a role's own skill already states
 
@@ -56,5 +57,6 @@ canon dispatch prompts refresh --json
 - Read `refreshed` in the record for the rows that changed, and tell the operator which prompts now read differently
 - `canon dispatch prompts add` puts the lines in a new prompt and updates the queued ones too, so pass no `--line` repeating one
 - On `malformed-launch`, nothing was written. Show the operator the line the message names, and fix it on their word.
+- On `malformed` at a `Saved lines:` line, somebody edited the end of that fence by hand. Undo the edit, or delete the `Saved lines:` line to keep the fence's text as typed.
 
 A session already running keeps the prompt it started on, so message it when the change matters to it. For a prompt sent to the background, add the lines as `orchestrator-launch.md` states.

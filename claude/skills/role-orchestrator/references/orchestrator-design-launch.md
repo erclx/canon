@@ -15,7 +15,7 @@ claude --bg --model <model> --effort <effort> -n "planner-<project>-design-<topi
 
 A drive swaps the middle of the brief to `/canon:app-drive <target>` and asks for the ready list in place of the pick, which that skill's close sends.
 
-An intake pass swaps it to `/canon:plan-intake <note>` and asks for the filed folder's path in place of the pick.
+An intake pass swaps it to `/canon:plan-intake <note>` and asks for the filed folder's path in place of the pick. End the prompt with what `canon dispatch lines --role planner` prints in all three.
 
 ## An intake pass that will draw
 
