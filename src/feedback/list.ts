@@ -8,8 +8,8 @@ import { isWithinOwnCheckout } from '@/roots/project'
 
 /**
  * Where a caller's feedback goes. `board` is a session inside the toolkit's own
- * checkout, `checkout` any other project beside one, whose report becomes a task
- * on that checkout's board, and `issues` the public queue.
+ * checkout, `issues` the public queue any other project files on, and `checkout`
+ * a project whose caller asked for the board of the checkout on this machine.
  */
 export type FeedbackRoute = 'board' | 'checkout' | 'issues'
 
@@ -62,11 +62,19 @@ export interface ListFlags {
   readonly on?: string
   readonly list?: boolean
   readonly json?: boolean
+  readonly board?: boolean
+  readonly github?: boolean
 }
 
 export function listFlagProblem(flags: ListFlags): string | undefined {
   if (flags.list && flags.on !== undefined) {
     return '--list reads the queue and --on posts to it. Pass one.'
+  }
+  if (flags.board && flags.on !== undefined) {
+    return '--on comments on a public issue and --board writes nothing public. Pass one.'
+  }
+  if (flags.board && flags.github) {
+    return '--board files a task and --github opens an issue. Pass one.'
   }
   if (flags.json && !flags.list) {
     return '--json shapes the --list read only. Add --list.'

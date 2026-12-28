@@ -57,15 +57,15 @@ describe('listRecord', () => {
 })
 
 describe('feedbackRoute', () => {
-  it('should read board inside the toolkit, whatever the machine records', () => {
+  it('should read board inside the toolkit, whatever checkout is named', () => {
     expect(feedbackRoute(PROJECT_ROOT, '/canon')).toBe('board')
   })
 
-  it('should read checkout in another project beside a checkout with a board', () => {
+  it('should read checkout in another project once the caller names one', () => {
     expect(feedbackRoute(tmpdir(), '/canon')).toBe('checkout')
   })
 
-  it('should read issues in another project with no such checkout', () => {
+  it('should read issues in another project with no checkout named', () => {
     expect(feedbackRoute(tmpdir(), undefined)).toBe('issues')
   })
 })
@@ -110,6 +110,18 @@ describe('listFlagProblem', () => {
 
   it('should accept --list with --json', () => {
     expect(listFlagProblem({ list: true, json: true })).toBeUndefined()
+  })
+
+  it('should refuse --board beside --on, which always posts publicly', () => {
+    expect(listFlagProblem({ board: true, on: '2801' })).toContain('--on')
+  })
+
+  it('should refuse --board beside --github', () => {
+    expect(listFlagProblem({ board: true, github: true })).toContain('--github')
+  })
+
+  it('should accept --list with --board', () => {
+    expect(listFlagProblem({ list: true, board: true })).toBeUndefined()
   })
 
   it('should accept a filing run with neither flag', () => {

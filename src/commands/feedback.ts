@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import type { Command } from 'commander'
+import { Option, type Command } from 'commander'
 import { fileOnBoard, type ReportOrigin } from '@/feedback/board'
 import {
   deriveDomainLabels,
@@ -22,7 +22,12 @@ import {
   keepExistingLabels,
 } from '@/feedback/github-format'
 import { readCheckout } from '@/feedback/checkout'
-import { feedbackRoute, listFlagProblem, listRecord } from '@/feedback/list'
+import {
+  feedbackRoute,
+  type ListFlags,
+  listFlagProblem,
+  listRecord,
+} from '@/feedback/list'
 import { frameError, frameSuccess } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 import { day } from '@/records/size'
@@ -130,11 +135,27 @@ async function reportOrigin(): Promise<ReportOrigin> {
   }
 }
 
+function handBack(reason: string, body: string): void {
+  frameError(reason)
+  process.stdout.write(`${body}\n`)
+  process.exitCode = 1
+}
+
 /**
  * A refusal hands the report back and never falls through to GitHub, since a
  * report meant for a private board must not turn public over a held lock.
  */
-async function fileTask(checkout: string, body: string): Promise<void> {
+async function fileTask(
+  checkout: string | undefined,
+  body: string,
+): Promise<void> {
+  if (checkout === undefined) {
+    handBack(
+      '--board found no toolkit checkout with a task board on this machine, and nothing went to GitHub. Run canon tasks list in the checkout once to record it, or drop --board to open an issue.',
+      body,
+    )
+    return
+  }
   const filed = await fileOnBoard(checkout, body, await reportOrigin())
   if (filed.ok) {
     const note = filed.indexed ? '' : ', though its index was not refreshed'
@@ -142,11 +163,10 @@ async function fileTask(checkout: string, body: string): Promise<void> {
     process.stdout.write(`${filed.path}\n`)
     return
   }
-  frameError(
+  handBack(
     `The board at ${checkout} did not take the report, and nothing went to GitHub. ${filed.message}`,
+    body,
   )
-  process.stdout.write(`${body}\n`)
-  process.exitCode = 1
 }
 
 async function listOpen(
@@ -182,31 +202,25 @@ const ISSUE_NUMBER = /^[1-9]\d*$/
 const HELP = [
   '',
   'Where a report goes:',
-  '  board   a toolkit checkout on this machine holds a task board, so the',
-  '          report becomes a task on its backlog and nothing public is written',
-  '  issue   no such checkout, or --github, so the report opens a GitHub issue',
+  '  default   a public GitHub issue on the toolkit repo',
+  '  --board   a task on the backlog of the toolkit checkout on this machine,',
+  '            with nothing public written, even when the board refuses it',
   '',
-  'A canon tasks command run in that checkout is what records it here. --on',
-  'always comments on the GitHub issue it names.',
+  'A canon tasks command run in that checkout is what records it here. With',
+  '--list, --board names the checkout in board and reads route as checkout, or',
+  'as issues when none is recorded.',
   '',
   'Stdout carries the path of the task, the URL of the issue or comment, or',
   'the report itself when it could not be filed, with the reason on stderr.',
   '',
 ].join('\n')
 
-interface FeedbackOptions {
-  readonly on?: string
-  readonly list?: boolean
-  readonly json?: boolean
-  readonly github?: boolean
-}
-
 export function register(program: Command): void {
   program
     .command('feedback')
     .helpOption('-h, --help', 'Show this help message')
     .description(
-      'File a feedback block from stdin, as a task on the board of a toolkit checkout on this machine or as a GitHub issue',
+      'Open a GitHub issue on the toolkit repo from a feedback block on stdin, or file it as a task with --board',
     )
     .option(
       '--on <issue>',
@@ -218,18 +232,20 @@ export function register(program: Command): void {
     )
     .option('--json', 'With --list, print the result as one JSON record')
     .option(
-      '--github',
-      'Open a GitHub issue even when a checkout on this machine has a board',
+      '--board',
+      'File a task on the board of the toolkit checkout on this machine instead',
     )
+    // Hidden and accepted, since a cached plugin still pipes `--github`.
+    .addOption(new Option('--github').hideHelp())
     .addHelpText('after', HELP)
-    .action(async (opts: FeedbackOptions) => {
+    .action(async (opts: ListFlags) => {
       const flagProblem = listFlagProblem(opts)
       if (flagProblem) {
         frameError(flagProblem)
         process.exitCode = 1
         return
       }
-      const checkout = opts.github ? undefined : readCheckout()
+      const checkout = opts.board ? readCheckout() : undefined
       if (opts.list) {
         await listOpen(opts.json ?? false, checkout)
         return
@@ -268,7 +284,7 @@ export function register(program: Command): void {
         return
       }
 
-      if (checkout !== undefined) {
+      if (opts.board) {
         await fileTask(checkout, body)
         return
       }

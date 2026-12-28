@@ -454,11 +454,11 @@ describe('filing a report', () => {
   }
 
   it(
-    'should file a task and call no gh when a checkout with a board is here',
+    'should file a task under --board and call no gh',
     async () => {
       const tasks = seedCheckout()
 
-      const filed = await file(report())
+      const filed = await file(report(), { args: ['--board'] })
 
       expect(filed.exitCode).toBe(0)
       expect(filed.stdout).toBe(join(tasks, tasksIn(tasks)[0] ?? 'no task'))
@@ -467,15 +467,32 @@ describe('filing a report', () => {
     RUN_TIMEOUT_MS,
   )
 
-  it(
-    'should open an issue under --github and leave the board alone',
-    async () => {
+  it.each([
+    ['no flag', []],
+    ['--github, as an older plugin sends', ['--github']],
+  ])(
+    'should open an issue on %s with a checkout recorded',
+    async (_, args) => {
       const tasks = seedCheckout()
 
-      const filed = await file(report(), { args: ['--github'] })
+      const filed = await file(report(), { args })
 
+      expect(filed.exitCode).toBe(0)
       expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
       expect(tasksIn(tasks)).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should hand the report back and open no issue under --board with no checkout',
+    async () => {
+      const filed = await file(report(), { args: ['--board'] })
+
+      expect(filed.exitCode).toBe(1)
+      expect(filed.stdout).toBe(report().trim())
+      expect(filed.stderr).toContain('--board')
+      expect(filed.labels).toEqual([])
     },
     RUN_TIMEOUT_MS,
   )
@@ -486,7 +503,7 @@ describe('filing a report', () => {
       const tasks = seedCheckout()
       mkdirSync(join(tasks, 'backlog.md'))
 
-      const filed = await file(report())
+      const filed = await file(report(), { args: ['--board'] })
 
       expect(filed.exitCode).toBe(1)
       expect(filed.stdout).toBe(report().trim())
@@ -501,7 +518,9 @@ describe('filing a report', () => {
     async () => {
       const tasks = seedCheckout()
 
-      const filed = await file(report({ 'Proposed fix': '' }))
+      const filed = await file(report({ 'Proposed fix': '' }), {
+        args: ['--board'],
+      })
 
       expect(filed.stdout).toBe('')
       expect(tasksIn(tasks)).toEqual([])

@@ -59,7 +59,7 @@ export const COMMAND_GROUPS: { title: string; rows: CommandRow[] }[] = [
       ['hooks [cmd]', 'Run the steps a git hook drives'],
       ['pr [cmd]', 'Read a pull request'],
       ['upstream [cmd]', 'Read Claude Code releases'],
-      ['feedback', 'File toolkit feedback on the board or as an issue'],
+      ['feedback', 'File toolkit feedback as a GitHub issue'],
     ],
   },
   {
