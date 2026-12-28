@@ -1,6 +1,12 @@
 import { relative } from 'node:path'
 import type { Command } from 'commander'
 import {
+  type AgreeWritten,
+  type Agreement,
+  type NamedItems,
+  recordAgreement,
+} from '@/intake/agree'
+import {
   type AnswerOutcome,
   answerItems,
   type IntakeRefused,
@@ -8,6 +14,7 @@ import {
   listFolders,
   type ReadOutcome,
   readFolder,
+  refuse,
   type Selection,
 } from '@/intake/folder'
 import {
@@ -19,7 +26,9 @@ import {
   recordBaseline,
   type UnrunScenario,
 } from '@/intake/drive-check'
+import { type IssuesRead, readFolderIssues } from '@/intake/issues'
 import { isUnread } from '@/intake/items'
+import { type OverviewWritten, writeOverview } from '@/intake/overview'
 import {
   intro,
   logAdd,
@@ -31,6 +40,7 @@ import {
   pipeOutput,
 } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
+import { isReach } from '@/tasks/approval'
 
 /**
  * A selection as the command line spells it, splitting on the first `=`. The
@@ -43,6 +53,18 @@ interface ListCommandOptions {
   readonly json?: boolean
   readonly unread?: boolean
   readonly root?: string
+}
+
+interface FolderCommandOptions {
+  readonly json?: boolean
+  readonly root?: string
+}
+
+interface AgreeCommandOptions extends FolderCommandOptions {
+  readonly group?: string
+  readonly apart?: boolean
+  readonly item?: readonly string[]
+  readonly reach?: string
 }
 
 interface DriveCheckCommandOptions {
@@ -60,6 +82,12 @@ interface AnswerCommandOptions {
 }
 
 const LABEL = /^\d+[a-z]*$/i
+
+/** Items as `agree` spells them, a cluster file and its labels, such as `01-forms.md=1,3a`. */
+const NAMED_ITEMS = /^(\d+-[\w.-]+)=(\d+[a-z]*(?:\s*,\s*\d+[a-z]*)*)$/i
+
+/** A name a `Bundle <name>:` row can carry and a reader can take back out. */
+const GROUP_NAME = /^[^:\r\n]*\S[^:\r\n]*$/
 
 export function register(program: Command): void {
   const intake = program
@@ -185,6 +213,176 @@ export function register(program: Command): void {
     )
     .action(async (slug: string, opts: AnswerCommandOptions) => {
       process.exitCode = await runAnswer(slug, opts)
+    })
+
+  intake
+    .command('overview')
+    .description("Build a folder's overview from its items")
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Writes four sections of 00-overview.md and copies the rest through:',
+        '  ## Clusters        the table of files, item counts, and open counts',
+        '  ## Verdicts        the Suggested: and Answered: count lines',
+        '  ## Ready           a row for each item to plan outside a bundle',
+        '  ## Open questions  a link to each question still waiting',
+        '',
+        'Prose, headings, group rows, and reach lines inside those sections',
+        'stay, and so do the Holds cell and the wording of a row or question',
+        'that still applies. A row whose items are all settled or bundled, and a',
+        'question already answered, are taken out and listed under `dropped`,',
+        'as is the table row of a file that is gone and any words a person',
+        'added to a count line. A file holding no item is left out.',
+        '',
+        'An item answered in words other than ok, plan, ask, later, or decline',
+        'keeps the row it has and gets none of its own. One in no row is named',
+        'under `unplaced`, for a person to place.',
+        '',
+        'A folder with no overview gets one, with its description and opening',
+        'line left as <slots> to write. Its reach is never guessed at.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '  no-item         the folder holds no item',
+        '  unreadable      a section is one this command would lose text from,',
+        '                  such as a table with other columns, a group row',
+        '                  naming no item, or a section that appears twice',
+        '  busy            another command held the overview throughout',
+        '  changed         the overview was edited while this ran',
+        '',
+        'Exit codes:',
+        '  0  the overview matches its items, with `written` false on no change',
+        '  1  refused with nothing written, the reason on stderr or in the record',
+        '',
+        'Examples:',
+        '  canon intake overview toolkit-overview',
+        '  canon intake overview toolkit-overview --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: FolderCommandOptions) => {
+      process.exitCode = await runOverview(slug, opts)
+    })
+
+  intake
+    .command('agree')
+    .description(
+      'Record a group the operator agreed to, or how far their yes goes',
+    )
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--group <name>', 'Ship the named items together under this name')
+    .option('--apart', 'Keep the named items as separate rows')
+    .option(
+      '--item <cluster=labels>',
+      'Items the group holds, as in 01-forms.md=1,3a, repeatable',
+      collectSelection,
+      [] as string[],
+    )
+    .option('--reach <reach>', 'How far the yes goes: rows, plans, or builds')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Writes under ## Ready in 00-overview.md, dated today. It writes only',
+        'what it is passed, so pass the words the operator gave and never a',
+        'grouping or a reach they did not.',
+        '',
+        '--group takes out the own row of each item it names. A bundle nobody',
+        'agreed to gives way to --group and --apart alike, and an item left out',
+        'of a group gets its own row. --apart keeps every own row. --reach',
+        'counts every item in the folder and adds a line below any older one,',
+        'and the newest line wins.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '  no-overview     the folder has no 00-overview.md yet',
+        '  no-item         an item named does not exist',
+        '  unread          an item named, or any item under --reach, has no',
+        '                  answer yet',
+        '  undecided       an item named waits on a pick',
+        '  declined        an item named was answered with a decline',
+        '  grouped         an item named already sits in an agreed row',
+        '  unreadable      ## Ready holds a group or reach line no reader can',
+        '                  parse, or a reach dated later than today',
+        '  busy            another command held the overview throughout',
+        '  changed         the overview was edited while this ran',
+        '  bad-input       a malformed command line, such as nothing to record,',
+        '                  a group of one item, or a name already taken',
+        '',
+        'Exit codes:',
+        '  0  recorded, with `written` false when the reach already stood',
+        '  1  refused with nothing written, the reason on stderr or in the record',
+        '',
+        'Examples:',
+        '  canon intake agree toolkit-overview --group forms --item 01-forms.md=1,3 --item 02-nav.md=2',
+        '  canon intake agree toolkit-overview --apart --item 01-forms.md=4 --json',
+        '  canon intake agree toolkit-overview --reach plans --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: AgreeCommandOptions) => {
+      process.exitCode = await runAgree(slug, opts)
+    })
+
+  intake
+    .command('issues')
+    .description('List what still holds each GitHub issue in a folder open')
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Pairs each issue an item heading closes on, as in (#12), with that',
+        "item's answer and with every task whose Issue: line carries it, live,",
+        'archived, or declined. It reads the folder and the board alone and',
+        'never asks GitHub, so an issue closed there still lists here.',
+        '',
+        'What holds an issue, read off `holds` on each item and task:',
+        '  a live task citing it',
+        '  an item unread, waiting on a pick, or answered ask or later',
+        '  an accepted item, while fewer tasks cite the issue than its',
+        '  accepted items need, an agreed group counting as one',
+        '',
+        'A task carrying no Issue: line is not seen, so an accepted item may',
+        'already have shipped under one. Read the board before trusting a hold',
+        'on an item alone.',
+        '',
+        'An issue nothing holds rests on that count too. Two tasks that both',
+        'cover one item read as covering two, so match each accepted item to',
+        'its own task before closing the issue.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '',
+        'Exit codes:',
+        '  0  the issues were listed, held or not',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon intake issues feedback-triage',
+        '  canon intake issues feedback-triage --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: FolderCommandOptions) => {
+      process.exitCode = await runIssues(slug, opts)
     })
 
   intake
@@ -408,6 +606,94 @@ async function runAnswer(
   return reportAnswer(outcome, emitJson, root)
 }
 
+/** The local day, since a record is stamped beside answers a person dates by their own clock. */
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+async function runOverview(
+  slug: string,
+  opts: FolderCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await writeOverview(root, slug, today())
+
+  return outcome.ok
+    ? reportOverview(outcome, emitJson, root)
+    : reportRefusal('canon intake overview', outcome, emitJson, root)
+}
+
+/** Reads the command line into an agreement, or says what is wrong with it. */
+function readAgreement(opts: AgreeCommandOptions): Agreement | string {
+  const { group, apart = false, item = [], reach } = opts
+
+  if (group !== undefined && apart) return 'Pass --group or --apart, not both.'
+  const grouping = group !== undefined || apart
+  if (!grouping && reach === undefined) {
+    return 'Nothing to record. Pass --group, --apart, or --reach.'
+  }
+  if (group !== undefined && !GROUP_NAME.test(group)) {
+    return 'A group name is one line of text with no colon.'
+  }
+  if (reach !== undefined && !isReach(reach)) {
+    return `Not a reach: ${reach}. Pass rows, plans, or builds.`
+  }
+  if (grouping !== item.length > 0) {
+    return grouping
+      ? 'No item named. Pass --item <cluster=labels>.'
+      : 'An --item needs --group or --apart beside it.'
+  }
+
+  const items: NamedItems[] = []
+  for (const entry of item) {
+    const match = NAMED_ITEMS.exec(entry.trim())
+    if (!match) return `Not a cluster and its items: ${entry}`
+    items.push({
+      file: match[1],
+      labels: match[2].split(',').map((label) => label.trim()),
+    })
+  }
+
+  return {
+    ...(grouping ? { group: { name: group?.trim(), items } } : {}),
+    ...(reach === undefined ? {} : { reach }),
+  }
+}
+
+async function runAgree(
+  slug: string,
+  opts: AgreeCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const agreement = readAgreement(opts)
+  const outcome =
+    typeof agreement === 'string'
+      ? refuse('bad-input', agreement)
+      : await recordAgreement(root, slug, agreement, today())
+
+  return outcome.ok
+    ? reportAgree(outcome, emitJson, root)
+    : reportRefusal('canon intake agree', outcome, emitJson, root)
+}
+
+async function runIssues(
+  slug: string,
+  opts: FolderCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await readFolderIssues(root, slug)
+
+  return outcome.ok
+    ? reportIssues(outcome, emitJson, root)
+    : reportRefusal('canon intake issues', outcome, emitJson, root)
+}
+
 async function runDriveCheck(
   slug: string,
   opts: DriveCheckCommandOptions,
@@ -575,6 +861,91 @@ function reportAnswer(
   }
 
   logAdd(relative(root, outcome.path))
+  outro()
+
+  return 0
+}
+
+function reportOverview(
+  outcome: OverviewWritten,
+  emitJson: boolean,
+  root: string,
+): number {
+  const path = relative(root, outcome.path)
+
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root, path })}\n`)
+    return 0
+  }
+
+  intro('canon intake overview')
+  logStep(outcome.written ? 'Built' : 'Already up to date')
+  logInfo(
+    `${outcome.items} item(s), ${outcome.open} open, ${outcome.unread} unread`,
+  )
+  for (const row of outcome.dropped) logWarn(`Taken out: ${row}`)
+  for (const item of outcome.unplaced) {
+    logWarn(`Answered in other words and listed in no row: ${item}`)
+  }
+  if (outcome.created) logWarn('Its description and opening line are unwritten')
+  logAdd(path)
+  outro()
+
+  return 0
+}
+
+function reportAgree(
+  outcome: AgreeWritten,
+  emitJson: boolean,
+  root: string,
+): number {
+  const path = relative(root, outcome.path)
+
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root, path })}\n`)
+    return 0
+  }
+
+  intro('canon intake agree')
+  logStep(outcome.written ? 'Recorded' : 'Already recorded')
+  for (const row of outcome.added) logInfo(row)
+  for (const row of outcome.removed) logWarn(`Taken out: ${row}`)
+  logAdd(path)
+  outro()
+
+  return 0
+}
+
+function reportIssues(
+  outcome: IssuesRead,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root })}\n`)
+    return 0
+  }
+
+  intro('canon intake issues')
+  if (outcome.issues.length === 0) logStep('No item heading cites an issue')
+
+  for (const { issue, held, items, tasks } of outcome.issues) {
+    logStep(`#${issue}, ${held ? 'still held' : 'nothing holds it'}`)
+    for (const item of items) {
+      const line = `${item.cluster} item ${item.label}: ${item.call}`
+      const why =
+        item.call === 'plan' || item.call === 'other'
+          ? 'matched to no task'
+          : 'holds it'
+      if (item.holds) logWarn(`${line}, ${why}`)
+      else logInfo(line)
+    }
+    for (const task of tasks) {
+      const line = `${task.path}: ${task.state}`
+      if (task.holds) logWarn(`${line}, holds it`)
+      else logInfo(line)
+    }
+  }
   outro()
 
   return 0

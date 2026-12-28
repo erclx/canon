@@ -68,7 +68,7 @@ A session driving a page through `canon browser` outside a review pass reads `${
 | Job                                            | Verb              |
 | ---------------------------------------------- | ----------------- |
 | Read and close tasks on the board              | `canon tasks`     |
-| Read and answer intake folders                 | `canon intake`    |
+| Read, answer, and index intake folders         | `canon intake`    |
 | Queue the prompts an operator launches by hand | `canon dispatch`  |
 | Validate, size, and move session records       | `canon records`   |
 | Resolve live sessions to a worktree and branch | `canon sessions`  |

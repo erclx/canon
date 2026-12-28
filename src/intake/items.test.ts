@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  answeredCall,
   isMalformed,
   isUnread,
   parseDecided,
   readItems,
+  suggestedCall,
   writeAnswerLine,
 } from '@/intake/items'
 
@@ -278,5 +280,42 @@ describe('Drawn field', () => {
     )
 
     expect(readItems(text)[0].drawn).toBeUndefined()
+  })
+})
+
+describe('answeredCall', () => {
+  it.each([
+    [undefined, 'unread'],
+    ['sketch, two layouts', 'pending'],
+    ['plan', 'plan'],
+    ['Declined, the crew likes it', 'decline'],
+    ['not worth it', 'decline'],
+    ['ask the reporter', 'ask'],
+    ['later', 'later'],
+    ['keep the merge only', 'other'],
+  ])('should read %s as %s', (answer, call) => {
+    const [read] = readItems(cluster(item({ label: '1', answer })))
+
+    expect(answeredCall(read)).toBe(call)
+  })
+
+  it('should read ok over a decline suggestion as a decline', () => {
+    const [read] = readItems(
+      cluster(
+        item({ label: '1', suggested: 'decline, shipped', answer: 'ok' }),
+      ),
+    )
+
+    expect(answeredCall(read)).toBe('decline')
+  })
+})
+
+describe('suggestedCall', () => {
+  it('should fall back to the Worth it verdict when no token opens the suggestion', () => {
+    const [read] = readItems(
+      cluster(item({ label: '1', suggested: 'the small one' })),
+    )
+
+    expect(suggestedCall(read)).toBe('plan')
   })
 })

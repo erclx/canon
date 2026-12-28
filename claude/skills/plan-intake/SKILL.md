@@ -95,9 +95,19 @@ Where an item's call is the operator's, pair it with a suggestion rather than a 
 
 ## Step 6: write the index
 
-Write `00-overview.md` last, once the clusters are filed and the counts are real. It carries the cluster table, the verdict counts, the ready list, and the open questions.
+Run `canon intake overview <nn>-<slug> --json` last, once the clusters are filed and the counts are real. It builds the cluster table, the verdict counts, the ready list, and the open questions from the items, and creates the file when the folder has none.
 
-- Link each open question to its owning item's heading anchor, and put no answer slot in the index. Retrieval walks item headings, so an answer typed into the index is lost silently.
+Then write what the command leaves to you, which a later run keeps.
+
+- Replace the description slot and the opening line on a record reading `created`, naming what the dump covers and the commit it was measured against
+- Add a bundle row for items sharing a file, in the form the intake standard's template fixes, then run the command again so it takes their own rows out
+- Read `dropped` and `unplaced` on a resume pass. The first lists each line the items no longer support, and the second each item answered in words the command cannot place.
+- On `unreadable`, fix the section it names and run it again. Where the installed binary carries no such subcommand, write the file by hand per the standard.
+
+### What the index never holds
+
+Put no answer slot in the index. Retrieval walks item headings, so an answer typed into the index is lost silently.
+
 - Add `99-next-session.md` only where the pass ends holding context no cluster file carries, such as a dump half filed or a measurement to redo
 - Write that file self-contained, since a compaction drops the conversation behind it whether or not the folder is backed
 

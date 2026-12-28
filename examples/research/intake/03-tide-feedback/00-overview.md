@@ -22,11 +22,13 @@ Fourteen beta reports from the March cohort, sorted into items and measured agai
 
 ## Verdicts
 
-Four items are worth it now, one is worth it later, and none is declined.
+- Suggested: 4 plan, 1 later
+- Answered: 0 of 5
 
 ## Ready
 
-- Small: `02-times.md` item 1, label the zone beside each tide time
+- `01-alerts.md` item 3, Advisories reach nobody with the app closed
+- `02-times.md` item 1, A tide time names no time zone
 - Bundle advisory banner: `01-alerts.md` items 1 and 2, sharing `src/alerts/banner.tsx`, standing in for those items' own rows
 - Later: `02-times.md` item 2, a 12-hour clock setting, once the settings screen exists
 

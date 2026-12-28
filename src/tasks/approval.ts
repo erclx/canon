@@ -25,15 +25,15 @@ const REACH_LINE =
 const WEIGHT_HEADING = /^(?:##\s+Weight|\*\*Weight:\*\*)\s*$/
 const WEIGHT_LINE = /^-\s+\*\*Weight:\*\*\s*(.*)$/
 
-type Reach = 'rows' | 'plans' | 'builds'
+export type Reach = 'rows' | 'plans' | 'builds'
 
-interface ReachLine {
+export interface ReachLine {
   readonly reach: Reach
   readonly covers: number
   readonly date: string
 }
 
-function isReach(value: string): value is Reach {
+export function isReach(value: string): value is Reach {
   return value === 'rows' || value === 'plans' || value === 'builds'
 }
 
@@ -69,7 +69,9 @@ function readWeight(text: string): string | undefined {
  * unreadable `Reach:` row leaves the whole answer unread, since it may be the
  * operator narrowing the line above it.
  */
-function readReach(overview: string): ReachLine | 'unreadable' | undefined {
+export function readReach(
+  overview: string,
+): ReachLine | 'unreadable' | undefined {
   let newest: ReachLine | undefined
 
   for (const raw of linesOutsideFences(overview)) {

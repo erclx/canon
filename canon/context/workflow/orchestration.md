@@ -52,13 +52,13 @@ Owns the `canon tasks` verbs that validate, archive, derive from, and write the 
 
 ### `src/intake/`
 
-Reads and answers the intake folders under `.canon/intake/`, behind `canon intake list`, `canon intake answer`, and `canon intake drive-check`. The check reads the `[drive]` table through `src/config/app.ts` by the target fallback `app-drive` states, so a change to that fallback lands in both.
+Reads and answers the intake folders under `.canon/intake/`, behind the `canon intake` verbs. The drive check reads the `[drive]` table through `src/config/app.ts` by the target fallback `app-drive` states, so a change to that fallback lands in both.
 
-- `items.ts` parses an item's heading and its bolded field bullets, and skips `00-overview.md`, which points at items and carries no answer slot
 - `folder.ts` refuses a selection by a named reason before it writes a slot, and its `undrawn` reason reads the rendered-surface pattern `src/records/` owns, so widening it widens the gate
+- `overview.ts` rebuilds four sections and refuses one it would lose text from. Every write to the overview runs through its `editOverview`, which holds a lock.
+- `agree.ts` checks each reach line it writes through the reader in `src/tasks/approval.ts`. `issues.ts` counts an agreed group as one task.
 - `drive-check.ts` matches a goal, and a Behavior row through `src/design/behavior.ts`, with the bold label and trailing period stripped, so either reworded after a drive reads as unmapped and unknown
-- The log axes read the drive log by exact label, being `Drawn`, `Decision (operator)`, and the `Board` row, and `Decided:` joins an item to a skip. A rename in `drive-record.md` turns one off silently.
-- `readDecisions` resolves an item's `Decided:` pointer by those same labels, so that rename also refuses every `--decided` accept as `undecided`
+- The log axes and `readDecisions` read the drive log by exact label, such as `Drawn`. A rename in `drive-record.md` turns an axis off silently and refuses every `--decided` accept.
 
 ### `src/worktrees/`
 
