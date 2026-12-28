@@ -287,13 +287,16 @@ function literal(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** A folder whose children are named for accounts, on Linux, macOS, and Windows. */
+const HOMES_FOLDER = '[/\\\\](?:home|users)'
+
 /**
  * Matches the public `owner/name` standing alone, as a package, or on github.com.
  * One inside a longer path or name never matches, since `/mnt/c/Users/<owner>/<name>`
  * names an account on this machine.
  */
 function publicAddress(repo: string): RegExp {
-  const before = '(?<![\\w/\\\\~.:@…-]|[/\\\\]\\s+)'
+  const before = `(?<![\\w/\\\\~.:@…-]|(?:[/\\\\]|${HOMES_FOLDER})\\s+)`
   const host = '(?:https?://|(?:ssh://)?git@)?github\\.com[/:]'
   const after = '(?!\\.*[\\w/\\\\-])'
   return new RegExp(
@@ -303,10 +306,11 @@ function publicAddress(repo: string): RegExp {
 }
 
 /**
- * A string holding a folder and its closing slash, which a page can draw apart
- * from the rest of the path. A slash alone is a typed key or a separator.
+ * A string ending in a folder and its closing slash, or in a folder of homes,
+ * which a page can draw apart from the rest of the path. A slash alone is a
+ * typed key or a separator.
  */
-const PARENT_FOLDER = /[^\s/\\].*[/\\]$/
+const PARENT_FOLDER = new RegExp(`[^\\s/\\\\].*[/\\\\]$|${HOMES_FOLDER}$`, 'i')
 
 /**
  * Each kind of local text each beat showed, in beat order. The user name matches
