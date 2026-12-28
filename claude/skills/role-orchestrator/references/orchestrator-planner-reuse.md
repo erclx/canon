@@ -12,7 +12,7 @@ Run this before handing a planner more than one row, whether rows sharing a surf
 The brief names every task file and asks for one plan file per task, or per bundle the operator agrees to, so the session reads the shared code once.
 
 ```bash
-claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "planner-<project>-<batch-slug>" "Run /canon:role-planner, then offer the bundles its several-rows page describes, then one /canon:plan-change call naming every plan file for the tasks below, writing one plan file per task or agreed bundle in the order listed and linking it before starting the next: <task-1> <task-2>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it once per three plans and on the last one, carrying each path and what its task file got wrong, and message it again if you stop on a question."
+claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "planner-<project>-<batch-slug>" "Run /canon:role-planner, then offer the bundles its several-rows page describes, then one /canon:plan-change call naming every plan file for the tasks below, writing one plan file per task or agreed bundle in the order listed, or as that page orders them while an offer is unanswered, and linking it before starting the next: <task-1> <task-2>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it once per three plans and on the last one, carrying each path and what its task file got wrong, and message it again if you stop on a question."
 ```
 
 `<batch-slug>` names the shared surface, since the planning wait keys on each task and nothing matches a planner's name to a row. The other placeholders resolve as in the single-row shape of `orchestrator-launch.md`. End the prompt with what `canon dispatch lines --role planner` prints.
@@ -32,7 +32,7 @@ A batch planner offers the rows that could ship together before its first plan, 
 
 - Put its question to the operator, and send the answer back under the `Answer at:` line `canon:session-relay` states
 - On a yes, fold the other rows into the lead the planner names once the bundle's plan is linked, per `### Folding a filed row` in `${CLAUDE_SKILL_DIR}/references/orchestrator-filing.md`
-- Leave an unanswered offer alone, since the planner then plans each row apart
+- When the operator is away, tell the planner so. One whose every row sits in an offered group has ended its turn on the offer, and that message starts it planning each row apart.
 
 ## A row too big for one worker
 

@@ -36,7 +36,12 @@ A group becomes a bundle row, which `### Bundle rows` in `${CLAUDE_SKILL_DIR}/..
 
 ## Ask once
 
-Put every group in one question before the first plan is written. A talk launch uses the structured question surface. Any other launch with a live controller sends it the question, and the controller passes back the operator's answer.
+Put every group in one question before the first plan is written, by the route the launch leaves open:
+
+- A talk launch, or a hand launch with no live controller, asks here through the structured question surface
+- Any other launch sends the question to its controller, which passes back the operator's answer
+
+### What the question says
 
 For each group, state:
 
@@ -63,5 +68,11 @@ The operator may be away, so an open offer never stops the rows it does not cove
 2. Look for the answer again before starting on a grouped row.
 3. With none by then, write a plan for each grouped row on its own. Never bundle on silence.
 4. Say in the announcement that the offer went unanswered, and name the rows it covered.
+
+### Every row is in a group
+
+With no other row to plan first, the steps above would lapse the offer before anyone read it. End the turn on the offer instead, saying what it waits on. A controller answers either way, and its word that the operator is away starts step 3. An offer asked here waits for the operator.
+
+### A late yes
 
 A yes that arrives later still counts for rows no worker holds yet. Join their plans into one and link it on each row with `canon tasks plan-link <task> <plan> --replace`.
