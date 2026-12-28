@@ -58,6 +58,28 @@ describe('findHeadingCase', () => {
     ])
   })
 
+  it('should check sentence case from the word after a plan title prefix', () => {
+    expect(findHeadingCase('# Feature: Keep each wave\n')).toEqual([])
+  })
+
+  it('should report a title case heading after a plan title prefix', () => {
+    const found = findHeadingCase('# Feature: Getting Started\n')
+
+    expect(found.map((hit) => hit.words)).toEqual([['Started']])
+  })
+
+  it('should not skip a plan title prefix in the middle of a heading', () => {
+    const found = findHeadingCase('## The Feature: Keep it\n')
+
+    expect(found.map((hit) => hit.words)).toEqual([['Feature:', 'Keep']])
+  })
+
+  it('should not skip the word after any other label', () => {
+    const found = findHeadingCase('## Setup: Getting started\n')
+
+    expect(found.map((hit) => hit.words)).toEqual([['Getting']])
+  })
+
   it('should not read a version without a dot as a phase label', () => {
     const found = findHeadingCase('## v2 support: Notes\n')
 

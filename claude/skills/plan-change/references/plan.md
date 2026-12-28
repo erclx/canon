@@ -58,7 +58,7 @@ A plan carries no frontmatter. Its filename is the whole of its identity, so a f
 
 ### Bundle rows
 
-A bundle row is the one exception to a concern per file. It is a set of small fixes the operator agreed to ship together, since one plan drops per-item revert. A session proposes one for fixes sharing a file, or for light fixes with none, once per answered intake.
+A bundle row is the one exception to a concern per file. It is a set of small fixes the operator agreed to ship together, since one plan drops per-item revert. A session proposes one for fixes sharing a file, or for light fixes with none, once per answered intake or several-row launch.
 
 - Write one file and one branch for the row, named for the shared surface, or for what the set does where it has none
 - Give each item its own H3 under `## Files to touch`, holding the usual backticked-path bullets, since the parsers read the bullet and never the heading

@@ -268,5 +268,109 @@ describe('checkCallers', () => {
         ]),
       ).toEqual(['claude/skills/adder', 'src/commands/tags.ts'])
     })
+
+    it('asks nothing about a command its entry calls new', () => {
+      expect(
+        subjects([`- \`${file}\`: a new \`canon notes archive <id>\``]),
+      ).toEqual([])
+    })
+
+    it('asks only about the changed command beside a new one', () => {
+      expect(
+        subjects([
+          `- \`${file}\`: a new \`canon notes archive\`, and \`canon notes add\` sorts`,
+        ]),
+      ).toEqual(['claude/skills/adder'])
+    })
+
+    it('still asks about a command called new that the file holds', () => {
+      expect(subjects([`- \`${file}\`: a new \`canon notes add\``])).toEqual([
+        'claude/skills/adder',
+      ])
+    })
+
+    it('reports a misspelled command beside something else that is new', () => {
+      expect(
+        subjects([`- \`${file}\`: a new flag on \`canon notes ad\``]),
+      ).toEqual([file])
+    })
+  })
+
+  describe('a file that only registers a family', () => {
+    const file = 'src/commands/pr.ts'
+
+    function subjects(entry: string): string[] {
+      return checkCallers([entry], undefined, readCallersRoot(root)!).map(
+        (one) => one.subject,
+      )
+    }
+
+    beforeEach(() => {
+      write(file, "const pr = program.command('pr')\nregisterDriveCopy(pr)\n")
+      write('claude/skills/lifter/SKILL.md', 'Run `canon pr lift`.\n')
+    })
+
+    it('asks nothing when its entry names no command', () => {
+      expect(subjects(`- \`${file}\`: registers it`)).toEqual([])
+    })
+
+    it('asks nothing when its entry names only a new command', () => {
+      expect(
+        subjects(`- \`${file}\`: registers the new \`canon pr sections\``),
+      ).toEqual([])
+    })
+
+    it('asks about every caller when its entry names the family', () => {
+      expect(
+        subjects(`- \`${file}\`: the help of \`canon pr\` changes`),
+      ).toEqual([
+        'claude/skills/lifter',
+        'claude/skills/pr-evidence',
+        'claude/skills/review-ui',
+      ])
+    })
+
+    it('asks only about the changed command beside a new one', () => {
+      expect(
+        subjects(
+          `- \`${file}\`: a new \`canon pr sections\`, and \`canon pr drive-copy\` moves`,
+        ),
+      ).toEqual(['claude/skills/pr-evidence', 'claude/skills/review-ui'])
+    })
+
+    it('asks about every caller when it names a command the family lacks', () => {
+      expect(subjects(`- \`${file}\`: \`canon pr drive-cop\` moves`)).toEqual([
+        'claude/skills/lifter',
+        'claude/skills/pr-evidence',
+        'claude/skills/review-ui',
+      ])
+    })
+
+    it('still asks about a file that is its own command, with no folder', () => {
+      write('src/commands/census.ts', 'export const x = 1\n')
+      write('claude/skills/counter/SKILL.md', 'Run `canon census`.\n')
+
+      expect(subjects('- `src/commands/census.ts`: sorts')).toEqual([
+        'claude/skills/counter',
+      ])
+    })
+
+    it('asks nothing about a new command under a file that is its own command', () => {
+      write('src/commands/census.ts', 'export const x = 1\n')
+      write('claude/skills/counter/SKILL.md', 'Run `canon census`.\n')
+
+      expect(
+        subjects('- `src/commands/census.ts`: a new `canon census history`'),
+      ).toEqual([])
+      expect(
+        subjects('- `src/commands/census.ts`: a new `canon census`'),
+      ).toEqual(['claude/skills/counter'])
+    })
+
+    it('still asks about a file with a folder and commands of its own', () => {
+      write(file, "pr.command('lift')\npr.command('list')\n")
+
+      expect(subjects(`- \`${file}\`: registers it`)).toEqual([file])
+    })
   })
 })
