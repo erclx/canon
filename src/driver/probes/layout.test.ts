@@ -292,6 +292,102 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
     120_000,
   )
 
+  it.each([
+    [
+      'a line of code past its right edge',
+      `<pre id="box" style="width:200px;background:#eee"><code>bunx canon init --stack vite-react --yes --verbose</code></pre>`,
+      'right edge',
+    ],
+    [
+      'a chip that fits its text and not its card',
+      `<div id="box" style="width:100px;border:1px solid"><span style="display:inline-block;background:#eee;white-space:nowrap">A chip far longer than its card</span></div>`,
+      'right edge',
+    ],
+    [
+      'a button label past its right edge',
+      `<button id="box" style="width:60px;white-space:nowrap;text-align:left">Install the command line tool</button>`,
+      'right edge',
+    ],
+    [
+      'lines wrapped past its bottom edge',
+      `<div id="box" style="width:120px;height:40px;background:#eee">Words that wrap over many more lines than this box has room for</div>`,
+      'bottom edge',
+    ],
+    [
+      'words in decorative art past its right edge',
+      `<div aria-hidden="true"><p id="box" style="margin:0;width:80px;background:#eee;white-space:nowrap">Art that shows a command</p></div>`,
+      'right edge',
+    ],
+  ])(
+    'should report a painted box holding %s',
+    async (_case, html, edge) => {
+      const findings = await read(`<style>body{margin:0}</style>${html}`)
+
+      expect(findings).toMatchObject([
+        { detail: expect.stringContaining(edge) },
+      ])
+      expect(findings[0]?.selector).toContain('#box')
+    },
+    120_000,
+  )
+
+  it('should say how far past its box the longest line runs', async () => {
+    const line = (width: number) =>
+      `<div><span style="display:inline-block;width:${width}px"></span>.</div>`
+    const findings = await read(
+      `<style>body{margin:0;font:10px monospace}</style>
+       <div id="box" style="width:200px;background:#eee;white-space:nowrap">${line(250)}${line(348)}</div>`,
+    )
+
+    expect(findings).toHaveLength(1)
+    expect(findings[0]?.measured).toContain('154px')
+  }, 120_000)
+
+  it.each([
+    [
+      'text in a box that scrolls',
+      `<pre style="width:200px;overflow-x:auto;background:#eee">bunx canon init --stack vite-react --yes --verbose</pre>`,
+    ],
+    [
+      'text in a scroller inside a painted box',
+      `<div style="width:200px;background:#eee"><div style="overflow:auto;height:40px"><p style="width:600px;margin:0">${'Words that go on. '.repeat(20)}</p></div></div>`,
+    ],
+    [
+      'text cut on purpose with an ellipsis',
+      `<p style="width:120px;background:#eee;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A long line of words cut on purpose</p>`,
+    ],
+    [
+      'a badge placed over the corner of a card',
+      `<div style="position:relative;width:200px;height:60px;border:1px solid"><span style="position:absolute;right:-40px;top:0">New badge</span></div>`,
+    ],
+    [
+      'a pull quote pushed out of its column',
+      `<div style="width:300px;background:#eee"><p style="margin:0 -100px 0 0">${'Words in a wide quote. '.repeat(4)}</p></div>`,
+    ],
+    [
+      'a word set on a thin rule',
+      `<div style="width:300px;height:2px;background:#999;margin-top:40px;text-align:center"><span>or</span></div>`,
+    ],
+    [
+      'a label beside a dot',
+      `<div style="width:8px;height:8px;background:#999"><span style="margin-left:16px;white-space:nowrap">Running now</span></div>`,
+    ],
+    [
+      'words outside an unpainted box',
+      `<div style="width:60px;white-space:nowrap">Words nobody sees leave a box</div>`,
+    ],
+    [
+      'a tight line in a pill',
+      `<span style="display:inline-block;height:20px;font-size:16px;line-height:16px;background:#eee">Tight</span>`,
+    ],
+  ])(
+    'should leave out %s when reading a box',
+    async (_case, html) => {
+      expect(await read(`<style>body{margin:0}</style>${html}`)).toEqual([])
+    },
+    120_000,
+  )
+
   it('should group the repeats of one container into one finding', async () => {
     const card =
       '<section class="card" style="padding:8px 8px 40px;border:1px solid">Text</section>'
