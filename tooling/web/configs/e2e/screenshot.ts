@@ -665,9 +665,7 @@ async function capture(
   const consoleErrors: string[] = []
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
-    // A page honoring the preference lands its own motion at the end state,
-    // which is what a still frame has to show. Playwright reads it as a
-    // context option, so it reaches no page written beside `viewport` above.
+    // A page honoring this lands its motion at the end state, which a still frame has to show.
     reducedMotion: 'reduce',
   })
   const page = await context.newPage()
