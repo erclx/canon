@@ -17,7 +17,7 @@
 # access = "/"
 
 # Why no browser can ever open this app. Turns the UI review off for the
-# whole repository, and is refused beside access, a target, or [preview].
+# whole repository, and is refused beside access, a target, [preview], or [prove].
 # no-address = "A VS Code extension"
 
 # Scenario files a drive runs first.
@@ -69,6 +69,17 @@
 # Every key above works here, and none falls back to the main app's.
 # serve = ["bun", "run", "preview"]
 # port = 4321
+
+# The command that shows the app working, where no browser can open it.
+# [prove]
+# run = ["bun", "run", "screenshot"]
+
+# Installs the clean checkout the command runs in.
+# install = ["bun", "install"]
+
+# Where the pictures and clips land. Only files the run writes are read.
+# pictures = ["e2e/evidence/**/*.png"]
+# clips = ["test-results/**/*.webm"]
 
 # What must answer before a local preview link is posted.
 # [health]

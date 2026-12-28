@@ -18,7 +18,7 @@ Holds the readers and writers behind `canon pr`, over REST wherever GitHub offer
 - `rest.ts` is the one boundary where REST payloads take the folder's field names
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
-- `preview.ts` and `local.ts` find the two addresses, read off the deploy trigger or a port then cwd. `drive-copy.ts` owns a UI pass's copy and server per app `preview-target.ts` picks
+- `preview.ts` and `local.ts` find the two addresses. `drive-copy.ts` owns a UI pass's checkout, copy, and server per app `preview-target.ts` picks, and `prove.ts` runs a proof command there
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate
 
 ### `src/pr/evidence.ts`

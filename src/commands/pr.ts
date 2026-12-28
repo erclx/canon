@@ -11,6 +11,7 @@ import { registerPreview } from '@/commands/pr/preview'
 import { registerLocal } from '@/commands/pr/local'
 import { registerTick } from '@/commands/pr/tick'
 import { registerDriveCopy } from '@/commands/pr/drive-copy'
+import { registerProve } from '@/commands/pr/prove'
 import { registerFrames } from '@/commands/pr/frames'
 import { registerBody } from '@/commands/pr/body'
 import { registerList } from '@/commands/pr/list'
@@ -48,6 +49,8 @@ export function register(program: Command): void {
   registerTick(pr)
 
   registerDriveCopy(pr)
+
+  registerProve(pr)
 
   registerFrames(pr)
 

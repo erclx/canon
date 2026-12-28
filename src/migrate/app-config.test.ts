@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { APP_TABLES, readAppTable, readLegacyTable } from '@/config/app'
+import { LEGACY_APP_TABLES, readAppTable, readLegacyTable } from '@/config/app'
 import {
   applyAppConfig,
   planAppConfig,
@@ -61,7 +61,7 @@ describe('planAppConfig on whole project configs', () => {
         recursive: true,
       })
       const before = Object.fromEntries(
-        APP_TABLES.map((table) => [
+        LEGACY_APP_TABLES.map((table) => [
           table,
           valueOf(readLegacyTable(root, table)),
         ]),
@@ -70,11 +70,14 @@ describe('planAppConfig on whole project configs', () => {
       applyAppConfig(root, planned())
 
       const after = Object.fromEntries(
-        APP_TABLES.map((table) => [table, valueOf(readAppTable(root, table))]),
+        LEGACY_APP_TABLES.map((table) => [
+          table,
+          valueOf(readAppTable(root, table)),
+        ]),
       )
       expect(after).toEqual(before)
       expect(
-        APP_TABLES.map((table) => readAppTable(root, table)).filter(
+        LEGACY_APP_TABLES.map((table) => readAppTable(root, table)).filter(
           (read) =>
             read.kind === 'table' && read.source !== 'canon/config/app.toml',
         ),

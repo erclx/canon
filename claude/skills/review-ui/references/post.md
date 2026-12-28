@@ -30,7 +30,7 @@ A pass with 0 failed, 0 need your eyes, 0 passed, and any box not driven looked 
 
 - Name the cause on a line directly under the count line, such as the addresses tried and what each returned
 - Drop every fold, since one would read as proof, and put any worktree or server line still owed under the cause
-- Message the controller with the cause and send the worker no `review-address`, since only a re-drive on an address that answers cures it
+- Message the controller with the cause and send the worker nothing, since only a re-drive cures it, bar a reason `${CLAUDE_SKILL_DIR}/references/proof.md` routes to the worker, which a commit cures
 - `canon pr lift` refuses a close of this shape as `ui-undriven`, waived or not, so a violation holds the draft mark
 - A checklist with no box at all, which counts 0 not driven too, is an empty pass and takes the closed heading
 

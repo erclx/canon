@@ -16,11 +16,11 @@ A project configures canon through files under `canon/config/`. On a fresh proje
 | `config.json`    | The installed version and stacks                        | Written by canon    |
 | `baseline.json`  | The audit baseline                                      | Written by canon    |
 
-Never edit the last two by hand. Every key is optional unless its row says otherwise. `canon docs app-config` lists the `app.toml` keys, and this page lists the rest.
+Never edit the last two by hand. Every key is optional unless its row says otherwise. `canon docs app-config` lists the `app.toml` keys, `canon docs preview-config` its `[preview]` keys, and this page lists the rest.
 
 ## What the gate checks
 
-The shared `Config` stage of `canon gate run` reads every file in the folder against the keys on this page and the app config page. It judges names and types, and each reader keeps its own deeper checks.
+The shared `Config` stage of `canon gate run` reads every file in the folder against the keys on this page and the two `app.toml` pages. It judges names and types, and each reader keeps its own deeper checks.
 
 - A file that is not valid TOML, a key canon does not read, and a value of the wrong type fail the stage, naming the file and the dotted key
 - A key written above every table header lands at the top level, so the stage names the table it belongs under

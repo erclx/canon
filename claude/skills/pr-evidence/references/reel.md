@@ -13,6 +13,7 @@ This file films a short reel of what the checklist asks a reviewer to try, hosts
 
 - [How the reel runs](#how-the-reel-runs)
 - [A reel the merge order deferred](#a-reel-the-merge-order-deferred)
+- [With a proof command](#with-a-proof-command)
 - [With no server to film](#with-no-server-to-film)
 - [Choose the beats](#choose-the-beats)
 - [Film and check the reel](#film-and-check-the-reel)
@@ -36,6 +37,23 @@ A pull request that overlaps another open one films its reel once, at the head i
 - While the controller's deferral stands, skip as `deferred: behind #<number>`, naming the pull request it waits behind, and film nothing
 - The lift reads `deferred` as a skip no waiver settles, so the mark holds until the reel at the head lands
 - On the controller's ask, film as this file states at the rebased head
+
+## With a proof command
+
+When `canon/config/app.toml` at the head declares `[prove]`, no browser opens the app and the project's own command films it. Run it in the background whatever the local read returned, then skip every section below but the push:
+
+```bash
+canon pr prove <number> --json
+```
+
+1. Skip under the record's `reason` and `message` on any `reason` but `ok`, or under `reelSkip` when it carries that. On `no-config`, carry on below.
+   - On `unread-author`, never pass `--head` on your own reading, since it names a commit a person read
+2. Run it again when its `head` is not the pull request's tip, since the comment names a reel by the head.
+3. Open stills of `reel.path`, as `## Check each still` in `reel-film.md` does, and skip as `wrong-state` when none shows a state the checklist names.
+4. Push `reel.path` with `--head <head>`, at the one width `reel-widths.md` films a box naming none at.
+5. Hold a coverage line, counting a group as filmed when a still shows one of its boxes.
+
+A `reel` with `postable: false` skips as `reel-unscanned`, naming the text file the command owes beside its clip, as `canon pr prove --help` states. Never write that file by hand, since it is what the push reads for this machine's paths.
 
 ## With no server to film
 
