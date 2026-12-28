@@ -16,7 +16,7 @@ const GIF_FILTER =
 /** The header line naming the counts, in the 960-wide GIF. */
 const COUNTS_WIDTH = 480
 const COUNTS_HEIGHT = 40
-const COUNTS_CROP = `crop=${COUNTS_WIDTH}:${COUNTS_HEIGHT}:40:100`
+const COUNTS_CROP = `crop=${COUNTS_WIDTH}:${COUNTS_HEIGHT}:140:84`
 
 /**
  * A transition is a sampled frame whose counts line differs from the last in
