@@ -52,12 +52,12 @@ Before writing the file, read the newest `Reach:` line in the `00-overview.md` o
 
 ### Checking the written plan
 
-Two commands check the file once it lands, and both write nothing.
+Two commands check the file once it lands, and both write nothing. Read the first one's report arrays rather than its exit code, since `structure`, `evidence`, and `coverage` never set it.
 
 - Run `canon records validate plans feature-<slug>` when the CLI is on PATH. Its `findings` name a section, a filename, or an answer slot that does not hold.
 - Fix each entry its `structure` and `evidence` arrays name before reporting, against `### Structure` and `## The suggested-and-answer contract` in `${CLAUDE_SKILL_DIR}/references/plan.md`
-- Read those arrays rather than the exit code, since neither sets the exit
-- Say the check did not run when the binary refuses the plan argument or carries no `structure` key, rather than reporting the plan clean
+- Fix each entry its `coverage` array names too, against `${CLAUDE_SKILL_DIR}/references/coverage.md`
+- Say the check did not run when the binary refuses the plan argument or its record lacks one of those keys, rather than reporting the plan clean
 - Run `canon markdown audit .canon/plans/feature-<slug>.md`, naming the file, since the gitignored plan reaches no other gate. Rewrite a hit's sentence rather than swapping the token.
 
 When Step 1 resolved an existing task, run `canon tasks plan-link <task> .canon/plans/feature-<slug>.md` right after the file lands, naming the stem Step 1 read. Skip it when Step 1 found no task, and report a refusal rather than stopping, since `canon tasks validate` still catches an unlinked task through `plan-uncited`.

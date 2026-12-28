@@ -92,6 +92,7 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | `## Files to touch`    | each file with a one-line reason                                          | Always                                            |
 | `## Counterparts`      | what happens to the other copy of each file kept in two places            | When a listed file has a seeded or mirrored copy  |
 | `## Callers`           | what happens to each skill or script that runs a changed command          | When a listed file changes a command others run   |
+| `## Descriptions`      | each page telling the old behavior, and the phrases searched for          | When the plan changes a command or a skill        |
 | `## Verbatim`          | settled wording that lands unchanged in a file, one H3 per block          | When wording is settled                           |
 | `## Deferred`          | each piece of scope left for a later row, under its filed task's stem     | When the plan leaves scope for a later row        |
 | `## Design references` | the picked board frames to build from, with their surface                 | When Files to touch names a rendered-surface file |
@@ -159,6 +160,14 @@ A change to one copy or one command often owes a change on the other side. These
 - List the callers by searching for the command, never from memory, and leave either section out when nothing calls for it
 
 `canon records validate plans` reports `counterpart-unstated` and `callers-unstated` for a side no bullet covers in a project where it can tell, and `counterpart-malformed` and `callers-malformed` for a bullet it cannot read.
+
+### Descriptions
+
+A caller runs what changes, and a description only tells how it works, so listing the callers misses it. `${CLAUDE_SKILL_DIR}/references/coverage.md` holds how to pick the phrases and search for them.
+
+- Write each search as `Searched: "<phrase telling the old behavior>"`, in double quotes
+- Write each page found as `` `<page>`: here, <what changes in it> `` or `` `<page or folder>`: none, <why it stays true> ``, unless `## Files to touch` lists it
+- `canon records validate plans` runs the same search and reports a page nothing covers under `coverage`, never in the exit
 
 ### Measured claims
 
@@ -354,6 +363,8 @@ Name the collision rather than the category, since a risk a reader cannot act on
 This section is where the planner's understanding of the risk reaches the review pass.
 
 - Name each input or state that would break the change if the implementation got it wrong, one bullet each, with what the change must do there.
+- End each bullet on `handled by` and a path under `## Files to touch` in backticks, or words from a `## Verbatim` block in double quotes
+- Write `<case>: none, <reason>` where nothing changes there. Match each case per `${CLAUDE_SKILL_DIR}/references/coverage.md`, which settles one nothing handles.
 - Write it for the reviewer rather than the builder
 - Keep it apart from `## Risks`. A risk is something the work might collide with, and a focus item is something the finished diff must be shown to handle.
 
@@ -517,6 +528,12 @@ The files below share <the reason>.
 - `<path/to/caller>`: here, <what changes in it>
 - `<path/to/caller>`: none, <why it needs no change>
 
+## Descriptions
+
+- Searched: "<phrase telling the old behavior>"
+- `<path/to/page>`: here, <what changes in it>
+- `<path/to/page>`: none, <why it stays true>
+
 ## Verbatim
 
 ### <Block name>
@@ -560,7 +577,9 @@ The collision is <what>, read or written by <each consumer>, and the work <does 
 
 ## Review focus
 
-- <input or state that would break the change>: <what the change must do there>
+- <input or state that would break the change>: <what the change must do there>, handled by `<path/to/file>`
+- <input or state that would break the change>: <what the change must do there>, handled by "<words from a Verbatim block>"
+- <input or state that changes nothing>: none, <why nothing changes there>
 
 ## Questions
 
