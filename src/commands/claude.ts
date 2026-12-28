@@ -3,16 +3,7 @@ import { chmod, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
-import { execa } from 'execa'
-import { singleLine } from '@/commands/upgrade'
-import { gitEnv } from '@/git/env'
 import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
-import { listPluginInstalls } from '@/claude/plugin-installed'
-import {
-  matchInstall,
-  readPluginName,
-  updatedMessage,
-} from '@/claude/plugin-update'
 import {
   applySeeds,
   countByScope,
@@ -101,6 +92,7 @@ import {
   registerHookDispositions,
   renderHookSync,
 } from '@/commands/claude/hooks'
+import { registerPluginUpdate } from '@/commands/claude/plugin-update'
 import { checkoutMismatchWarning, PROJECT_ROOT } from '@/roots/project'
 import { recordDir } from '@/roots/record'
 import { SURFACE_ENTRIES, surfaceDir } from '@/roots/surface'
@@ -142,35 +134,6 @@ interface SkillsAuditOptions {
 
 interface SkillsDriftOptions {
   readonly json?: boolean
-}
-
-interface PluginUpdateOptions {
-  readonly json?: boolean
-}
-
-/**
- * `no-claude` and `no-plugin` are permanent on a machine without the plugin,
- * so the post-merge hook stays quiet on them as on `gh-missing` and
- * `no-repository`. Every other reason is a real defect and prints.
- */
-type PluginUpdateReason =
-  | 'no-claude'
-  | 'no-manifest'
-  | 'no-name'
-  | 'list-failed'
-  | 'no-plugin'
-  | 'ambiguous'
-  | 'update-failed'
-  | 'after-list-failed'
-
-interface PluginUpdateRecord {
-  readonly root: string
-  readonly id?: string
-  readonly before?: string
-  readonly after?: string
-  readonly state: 'updated' | 'current' | 'refused'
-  readonly reason?: PluginUpdateReason
-  readonly message: string
 }
 
 interface SkillsReachOptions {
@@ -253,14 +216,6 @@ export async function longKeyPathsRuns(
 }
 const USER_DIR = join('tooling', 'claude', 'user')
 const STATUSLINE = 'statusline-command.sh'
-const PLUGIN_MANIFEST = join('claude', '.claude-plugin', 'plugin.json')
-
-/**
- * `claude plugin update` fetches a marketplace archive over the network, so a
- * stalled fetch should not hang the caller, which is a git hook on the
- * ordinary path.
- */
-const PLUGIN_UPDATE_TIMEOUT_MS = 60_000
 
 export function register(program: Command): void {
   const claude = program
@@ -429,38 +384,7 @@ export function register(program: Command): void {
       process.exitCode = runRouting(path, opts)
     })
 
-  claude
-    .command('plugin-update')
-    .description(
-      'Update the installed marketplace plugin cache to match this CLI',
-    )
-    .helpOption('-h, --help', 'Show this help message')
-    .option('--json', 'Add a machine-readable record on stdout')
-    .addHelpText(
-      'after',
-      [
-        '',
-        'Mechanics:',
-        '  Reads the plugin name out of claude/.claude-plugin/plugin.json,',
-        '  matches it against an installed row from `claude plugin list',
-        '  --json` by id prefix (<name>@), then runs `claude plugin update',
-        '  <id> -y`. There is no --json on the update call itself, so the',
-        '  version is read back off `claude plugin list --json` again and',
-        '  compared to what it was before.',
-        '',
-        'Exit codes:',
-        '  0  current already, or the update ran',
-        '  1  refused, with the reason on stderr',
-        '',
-        'Examples:',
-        '  canon claude plugin-update',
-        '  canon claude plugin-update --json',
-        '',
-      ].join('\n'),
-    )
-    .action(async (opts: PluginUpdateOptions) => {
-      process.exitCode = await runPluginUpdate(opts)
-    })
+  registerPluginUpdate(claude)
 
   const skills = claude
     .command('skills')
@@ -1145,160 +1069,6 @@ function reportRouting(
           }`,
       )
       .join('\n'),
-  )
-}
-
-/**
- * Reads the version back off the installed list rather than trusting the
- * update's own report, since `claude plugin update` carries no `--json`.
- */
-async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
-  const mismatch = checkoutMismatchWarning(process.cwd())
-  intro('canon claude plugin-update')
-  if (mismatch !== undefined) logWarn(mismatch)
-
-  const manifestPath = join(PROJECT_ROOT, PLUGIN_MANIFEST)
-  let manifestText: string
-  try {
-    manifestText = await readFile(manifestPath, 'utf8')
-  } catch {
-    return refusePluginUpdate(
-      opts,
-      'no-manifest',
-      `No manifest at ${manifestPath}, so there is no plugin name to update.`,
-    )
-  }
-
-  const name = readPluginName(manifestText)
-  if (name === undefined) {
-    return refusePluginUpdate(
-      opts,
-      'no-name',
-      `No name field in ${manifestPath}, so there is nothing to match against an installed plugin.`,
-    )
-  }
-
-  logStep('Manifest')
-  logInfo(`${name}, from ${manifestPath}`)
-
-  const before = await listPluginInstalls()
-  if (before.kind === 'missing') {
-    return refusePluginUpdate(
-      opts,
-      'no-claude',
-      'claude is not on PATH, so no installed plugin could be read.',
-    )
-  }
-  if (before.kind === 'failed') {
-    return refusePluginUpdate(
-      opts,
-      'list-failed',
-      `\`claude plugin list --json\` failed. ${before.detail}`,
-    )
-  }
-
-  const match = matchInstall(name, before.installs)
-  if (match.kind === 'none') {
-    return refusePluginUpdate(
-      opts,
-      'no-plugin',
-      `No installed plugin carries the id prefix "${name}@". Install it with \`claude plugin install\` first.`,
-    )
-  }
-  if (match.kind === 'many') {
-    return refusePluginUpdate(
-      opts,
-      'ambiguous',
-      `Multiple installed plugins share the name "${name}": ${match.installs
-        .map((install) => install.id)
-        .join(', ')}. Refusing rather than picking one.`,
-    )
-  }
-
-  const { install } = match
-  logStep('Installed')
-  logInfo(`${install.id} ${install.version}`)
-
-  logStep('Updating')
-  const result = await execa('claude', ['plugin', 'update', install.id, '-y'], {
-    reject: false,
-    timeout: PLUGIN_UPDATE_TIMEOUT_MS,
-    env: gitEnv(),
-    extendEnv: false,
-  })
-
-  if (result.exitCode !== 0) {
-    return refusePluginUpdate(
-      opts,
-      'update-failed',
-      `\`claude plugin update ${install.id} -y\` exited ${result.exitCode}. ${(result.stderr || result.stdout).trim()}`,
-      install.id,
-      install.version,
-    )
-  }
-
-  const after = await listPluginInstalls()
-  if (after.kind !== 'ok') {
-    return refusePluginUpdate(
-      opts,
-      'after-list-failed',
-      '`claude plugin update` ran, but `claude plugin list --json` failed to read the version back.',
-      install.id,
-      install.version,
-    )
-  }
-
-  const afterVersion =
-    after.installs.find((row) => row.id === install.id)?.version ??
-    install.version
-  const state = afterVersion === install.version ? 'current' : 'updated'
-
-  logStep('Installed')
-  logInfo(
-    afterVersion === install.version
-      ? `${afterVersion}, unchanged`
-      : `${install.version} to ${afterVersion}`,
-  )
-  outro()
-
-  emitPluginUpdate(opts, {
-    root: PROJECT_ROOT,
-    id: install.id,
-    before: install.version,
-    after: afterVersion,
-    state,
-    message: updatedMessage(install.version, afterVersion),
-  })
-  return 0
-}
-
-function refusePluginUpdate(
-  opts: PluginUpdateOptions,
-  reason: PluginUpdateReason,
-  message: string,
-  id?: string,
-  before?: string,
-): number {
-  outro()
-  frameError(message)
-  emitPluginUpdate(opts, {
-    root: PROJECT_ROOT,
-    ...(id === undefined ? {} : { id }),
-    ...(before === undefined ? {} : { before }),
-    state: 'refused',
-    reason,
-    message,
-  })
-  return 1
-}
-
-function emitPluginUpdate(
-  opts: PluginUpdateOptions,
-  record: PluginUpdateRecord,
-): void {
-  if (opts.json !== true) return
-  process.stdout.write(
-    `${JSON.stringify({ ...record, message: singleLine(record.message) })}\n`,
   )
 }
 

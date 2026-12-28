@@ -30,12 +30,17 @@ import {
   resolvePullNumber,
   withRateLimit,
 } from '@/commands/pr/pull'
+import { handOver, readMainCode } from '@/commands/pr/main-code'
+import { runWave, waveInputProblem } from '@/commands/pr/merge-wave'
 import { readChecksGate, warnAdvisory, warnFailed } from '@/commands/pr/gates'
 
 interface MergeCommandOptions extends ReadOptions {
   readonly dryRun?: boolean
   /** Commander sets this false on `--no-pull` and true otherwise. */
   readonly pull?: boolean
+  readonly whenReady?: boolean
+  readonly release?: boolean
+  readonly wait?: string
 }
 
 export function registerMerge(pr: Command): void {
@@ -43,7 +48,10 @@ export function registerMerge(pr: Command): void {
     .description(
       "Squash-merge a ready pull request with a message carrying only the change: its Summary, Key changes, and Technical context, or a bot pull request's own changelog or package table",
     )
-    .argument('[number]', 'Pull request to merge, defaulting to this branch')
+    .argument(
+      '[pulls...]',
+      'Pull request number to merge, defaulting to this branch, or several numbers and branches with --when-ready',
+    )
     .helpOption('-h, --help', 'Show this help message')
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
@@ -51,6 +59,18 @@ export function registerMerge(pr: Command): void {
     .option(
       '--no-pull',
       'Leave the main worktree where it is after the merge, rather than fast-forwarding it',
+    )
+    .option(
+      '--when-ready',
+      'Wait on each named pull request and merge it once its gates clear',
+    )
+    .option(
+      '--release',
+      'With --when-ready, merge the release after the last one, and in canon upgrade every install',
+    )
+    .option(
+      '--wait <seconds>',
+      'With --when-ready, how long to wait in all, defaulting to 4 hours',
     )
     .addHelpText(
       'after',
@@ -77,6 +97,11 @@ export function registerMerge(pr: Command): void {
         'credit of its own, and commits that could not be read warn on stderr',
         'and merge with none.',
         '',
+        'A description still holding page markup outside code refuses',
+        '`page-markup` with what it found as `markup`, being a fold tag, an image,',
+        'a comment, or a link to a diff. Every merge prints its whole message on',
+        'stderr just before the write.',
+        '',
         'A results row of the `## Outcome` table reading `pending` in its Result',
         'column refuses `measurement-pending` with the rows as `pending`, read',
         'before the checks and never for a bot pull request. The way past is to',
@@ -99,6 +124,13 @@ export function registerMerge(pr: Command): void {
         'stale, conflicted, or unread base refuses, and the branch updates and',
         'reruns CI before it lands. No flag merges past it. It does not wait on',
         'checks or delete the branch.',
+        '',
+        "In canon's own checkout the verb hands itself to the CLI in the main",
+        "worktree, so main's code writes every commit whichever canon you typed.",
+        'It refuses `checkout-behind` when that worktree sits off main, holds',
+        'edited code, or differs in code from `origin/main`, with the files as',
+        '`files` and the command that fixes it as `message`. No other project',
+        'takes this step.',
         '',
         'After a merge lands, the verb fast-forwards the checkout at --root when',
         'it is the main worktree on the trunk, which fires the `post-merge` hook',
@@ -134,11 +166,13 @@ export function registerMerge(pr: Command): void {
         'Reasons:',
         '  merged, dry-run (--dry-run)',
         '  pull-closed, pull-draft, missing-summary, missing-key-changes,',
-        '  ci-failing, ci-conflicted, ci-stalled, ci-pending, standing-stale',
+        '  page-markup, measurement-pending, ci-failing, ci-conflicted,',
+        '  ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
         '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
-        '  a positive whole number), no-pull (a number naming no pull request)',
+        '  a positive whole number), checkout-behind, no-pull (a number naming no',
+        '  pull request)',
         '',
         'A read or the merge GitHub refused for a spent quota reports',
         '`rate-limited` with `bucket` and `resetAt` rather than `gh-failed`.',
@@ -153,22 +187,55 @@ export function registerMerge(pr: Command): void {
         '          merged commit may have landed, so read the pull request',
         '          before trying again. The verb retries nothing.',
         '',
+        'With --when-ready the verb takes a list of numbers and branches and has no',
+        'form meaning every open pull request. A branch with no pull request yet is',
+        'waited on, and one that merged already is listed first with its number and',
+        'date, then skipped. Each lift read and each merge runs as its own canon',
+        'call, so every gate above still holds each merge.',
+        '  waits:   an open review, a draft, checks still going, an unread row,',
+        '           up to --wait',
+        '  10 minutes to be fixed, then the run ends: failing or canceled checks, a',
+        '           conflict, a stale base, a cleared pull request nobody marked',
+        '           ready, and any refusal a person has to clear',
+        '  checks the base does not require never hold a merge, and are named',
+        '',
+        '--release waits for the release that accounts for the last merge, then',
+        'merges it on its own checks. Several open releases stop the run and none',
+        'merges. A project with no release succeeds and says so. Only',
+        'release-please is recognized. Without the flag the release stays open.',
+        "In canon's own checkout the run then waits up to 20 minutes for npm,",
+        'runs `upgrade` on each canon on PATH, and updates the Claude plugins.',
+        '',
+        'The --when-ready record is `{ root, reason, isOk, stage, rows, release,',
+        'upgrade }`. Each row is `{ name, number, title, state, reason, message }`',
+        'with state merged, already-merged, or left. `stage` is the last step',
+        'reached, being rows, release, or upgrade, and `reason` is why it ended:',
+        '  merged, needs-someone, timeout, no-pull, several-releases,',
+        '  release-named (a release listed beside other rows, where --release',
+        '  belongs), already-released (a branch under --release whose only match',
+        '  an earlier release shipped), unread, release-behind, not-served,',
+        '  incomplete, no-version, checkout-behind,',
+        '  bad-input, gh-missing',
+        '',
         'The merge is the REST `PUT pulls/<number>/merge` with',
         '`merge_method=squash`, never `gh pr merge`, which runs on GraphQL.',
         '',
         'Exit codes:',
-        '  0  merged, or every refusal clear under --dry-run',
-        '  1  refused, with the reason in the JSON record',
+        '  0  merged, or every refusal clear under --dry-run. With --when-ready,',
+        '     every step asked for finished',
+        '  1  refused or stopped, with the reason in the JSON record',
         '',
         'Examples:',
         '  canon pr merge 1341 --dry-run',
         '  canon pr merge 1341 --json',
         '  canon pr merge 1341 --no-pull --json',
+        '  canon pr merge 1341 feat/next-row --when-ready --json',
+        '  canon pr merge 1341 1342 --when-ready --release --wait 7200 --json',
         '',
       ].join('\n'),
     )
-    .action(async (number: string | undefined, opts: MergeCommandOptions) => {
-      process.exitCode = await runMerge(number, opts)
+    .action(async (pulls: string[], opts: MergeCommandOptions) => {
+      process.exitCode = await runMerge(pulls, opts)
     })
 }
 
@@ -181,6 +248,8 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
     'The body carries no `## Summary` with text under it, so the description has no change to state.',
   'missing-key-changes':
     'The body carries no `## Key changes` with text under it, so the description has no change to state.',
+  'page-markup':
+    'The message still holds markup only the pull request page renders, being a fold tag, an image, a comment, or a diff link outside code. Take it out of the body, or put it in a code span, and run the verb again.',
   'measurement-pending':
     'A results row in the Outcome table still reads pending, so the numbers are not in the body and the squash message would keep the old ones. Fill the row once the run ends, or write not measured with the reason.',
   'ci-failing': 'A check run on the head failed.',
@@ -214,6 +283,11 @@ export function refusalText(
     return RELEASE_STALE_HINT.replace('<number>', String(record.number))
   }
   return MERGE_REFUSALS[record.reason as MergeRefusal]
+}
+
+/** The line for a merge refusal's code, undefined for a code no merge refusal has. */
+function mergeRefusalText(reason: string): string | undefined {
+  return Object.entries(MERGE_REFUSALS).find(([code]) => code === reason)?.[1]
 }
 
 /**
@@ -396,6 +470,12 @@ function mergeApi(root: string, number: string): MergeApi {
             `origin/${base}`,
           ),
     readCommitMessages: () => readCommitMessages(root, number),
+    // Written past the frame, which --json quiets, since every merge shows its message.
+    showMessage: ({ title, description }) => {
+      process.stderr.write(
+        `Commit message for #${number}\n\n${title}\n\n${description}\n\n`,
+      )
+    },
     putMerge: (request) => putSquashMerge(root, number, request),
     pullMain: () => fastForwardMain(root),
     // The board lives at the main root, which --root names a linked worktree of.
@@ -418,13 +498,30 @@ function boardLines(board: TaskSettlement): string[] {
 }
 
 async function runMerge(
-  number: string | undefined,
+  pulls: readonly string[],
   opts: MergeCommandOptions,
 ): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
+  const problem = waveInputProblem(pulls, opts)
+  if (problem !== undefined) {
+    intro('canon pr merge')
+    return refuseWith('bad-input', problem, emitJson, root)
+  }
+
+  const code = await readMainCode(root)
+  if (code.kind === 'hand-over') {
+    return handOver(code.cli, process.argv.slice(2))
+  }
+
   intro('canon pr merge')
+
+  if (code.kind === 'behind') {
+    return refuseWith('checkout-behind', code.message, emitJson, root, {
+      files: code.files,
+    })
+  }
 
   if (Bun.which('gh') === null) {
     return refuseWith(
@@ -435,6 +532,11 @@ async function runMerge(
     )
   }
 
+  if (opts.whenReady) {
+    return runWave(root, pulls, opts, mergeRefusalText)
+  }
+
+  const [number] = pulls
   const resolved = await resolvePullNumber(root, number)
   if (resolved.kind === 'refused') return refusePull(resolved, emitJson, root)
 
@@ -465,6 +567,9 @@ async function runMerge(
   for (const line of failureLines(record)) logInfo(line)
   warnAdvisory(record.advisory)
   warnFailed(record.failed)
+  for (const found of record.markup ?? []) {
+    logInfo(`markup: ${found}`)
+  }
   for (const row of record.pending ?? []) {
     logInfo(`pending: ${row.row}, ${row.run ?? 'no run linked'}`)
   }

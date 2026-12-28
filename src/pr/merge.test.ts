@@ -12,6 +12,7 @@ import {
   type MergeOutcome,
   type MergePull,
   mergeTitle,
+  pageMarkup,
 } from '@/pr/merge'
 import type { TaskSettlement } from '@/tasks/settle'
 
@@ -635,6 +636,8 @@ interface Harness {
   /** The pull count each board read saw, so a test can tell which ran first. */
   readonly boards: number[]
   readonly standings: { head: string; base: string }[]
+  /** Each message handed out, with the writes sent before it. */
+  readonly shown: { title: string; description: string; putsBefore: number }[]
 }
 
 function harness(fixture: Fixture = {}): Harness {
@@ -642,6 +645,7 @@ function harness(fixture: Fixture = {}): Harness {
   const pulls = { count: 0 }
   const boards: number[] = []
   const standings: Harness['standings'] = []
+  const shown: Harness['shown'] = []
   const failedPull =
     fixture.pull != null && 'kind' in fixture.pull ? fixture.pull : undefined
   const pull: MergePull = {
@@ -669,6 +673,9 @@ function harness(fixture: Fixture = {}): Harness {
     },
     readCommitMessages: async () =>
       fixture.commits === null ? undefined : (fixture.commits ?? []),
+    showMessage: (message) => {
+      shown.push({ ...message, putsBefore: puts.length })
+    },
     putMerge: async (request) => {
       puts.push(request)
       return fixture.outcome ?? { kind: 'merged', sha: MERGED_SHA }
@@ -682,7 +689,7 @@ function harness(fixture: Fixture = {}): Harness {
       return fixture.board ?? { state: 'no-task' }
     },
   }
-  return { api, puts, pulls, boards, standings }
+  return { api, puts, pulls, boards, standings, shown }
 }
 
 const RUN = 'https://github.com/erclx/frameboard/actions/runs/45560474777'
@@ -1326,5 +1333,121 @@ describe('merge on a bot pull request', () => {
 
     expect(record).toMatchObject({ reason: 'missing-summary', isOk: false })
     expect(puts).toEqual([])
+  })
+})
+
+describe('pageMarkup', () => {
+  it.each([
+    ['an opening fold tag', '- a\n<details>\n- b', '<details>'],
+    ['a fold tag with attributes', '<details open>', '<details open>'],
+    ['a closing fold tag', '- a </details>', '</details>'],
+    ['a summary line', '<summary>Files</summary>', '<summary>'],
+    ['an HTML image', '- <img src="a.png" width="4">', '<img src="a.png"'],
+    ['a picture', '<picture>', '<picture>'],
+    ['a markdown image', '- ![shot](https://e.co/a.png)', '![shot]('],
+    ['a comment', '- a <!-- pr-ui-pass -->', '<!--'],
+    ['a diff link', `- [\`a.ts\`](${DIFF_URL})`, '#diff-'],
+  ])('should find %s in plain text', (_name, text, expected) => {
+    expect(pageMarkup(text)[0]).toContain(expected)
+  })
+
+  it.each([
+    ['a code span', '- Drop the `<details>` and `<!--` marks'],
+    ['a code span holding a diff link', `- It writes \`[a](${DIFF_URL})\``],
+    ['a fence', '```html\n<details>\n<!-- a -->\n```'],
+    [
+      'a fence inside a list item',
+      '- as in\n\n  ```html\n  <img src="a">\n  ```',
+    ],
+    [
+      'a code span wrapped over two lines',
+      '- It writes `<details>\n  open` here',
+    ],
+    ['no markup', '- [docs](https://e.co/a#diff) and a < b'],
+  ])('should find nothing in %s', (_name, text) => {
+    expect(pageMarkup(text)).toEqual([])
+  })
+
+  it('should find a tag between two stray backticks in separate bullets', () => {
+    expect(pageMarkup('- a ` b\n- <details>\n- c ` d')).toEqual(['<details>'])
+  })
+})
+
+describe('merge over page markup', () => {
+  it('should refuse page-markup, name what it found, and send no write', async () => {
+    const { api, puts } = harness({
+      pull: { body: `${BODY.replace('- It refuses a draft', '<details>')}` },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'page-markup',
+      isOk: false,
+      markup: ['<details>'],
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should refuse a dry run the same way', async () => {
+    const { api } = harness({
+      pull: { body: BODY.replace('- It refuses a draft', '<!-- note -->') },
+    })
+
+    expect(await merge(api, { number: 2544, isDryRun: true })).toMatchObject({
+      reason: 'page-markup',
+    })
+  })
+
+  it('should refuse a release body carrying a tag', async () => {
+    const { api, puts } = harness({
+      pull: {
+        branch: 'release-please--branches--main',
+        body: RELEASE_BODY.replace('### ', '<details>\n\n### '),
+      },
+    })
+
+    expect(await merge(api, { number: 2544, isDryRun: false })).toMatchObject({
+      reason: 'page-markup',
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should merge a body quoting the same tag as code', async () => {
+    const { api } = harness({
+      pull: {
+        body: BODY.replace('- It refuses a draft', '- It drops `<details>`'),
+      },
+    })
+
+    expect(await merge(api, { number: 2544, isDryRun: false })).toMatchObject({
+      reason: 'merged',
+    })
+  })
+})
+
+describe('merge handing out its message', () => {
+  it('should hand out the message it sends, credit included, before the write', async () => {
+    const { api, puts, shown } = harness({
+      commits: ['feat: a\n\nCo-Authored-By: Ada <ada@e.co>'],
+    })
+
+    await merge(api, { number: 2544, isDryRun: false })
+
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({
+      title: puts[0]?.title,
+      description: puts[0]?.description,
+      putsBefore: 0,
+    })
+    expect(shown[0]?.description).toContain('Co-Authored-By: Ada <ada@e.co>')
+  })
+
+  it('should hand out nothing on a refusal', async () => {
+    const { api, shown } = harness({ pull: { isDraft: true } })
+
+    await merge(api, { number: 2544, isDryRun: false })
+
+    expect(shown).toEqual([])
   })
 })

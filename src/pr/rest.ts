@@ -24,6 +24,10 @@ export interface RestPull {
   }
   readonly mergeable_state?: string
   readonly state?: string
+  /** Null on a pull request that has not merged. */
+  readonly merged_at?: string | null
+  /** The squash commit once merged, and a test merge of the open branch before that. */
+  readonly merge_commit_sha?: string | null
   readonly draft?: boolean
   readonly user?: { readonly type?: string }
   /** How the author stands to the repository, such as `OWNER` or `NONE`. */

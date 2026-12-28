@@ -44,6 +44,8 @@ case "$*" in
   exit 1
   ;;
 *"/pulls?head="*) jq -r "$f" "$fx/listing.json" ;;
+# releases.json answers the open and the closed listing alike, since a reader sorts them by merged_at.
+*"/pulls?state="*) [ -f "$fx/releases.json" ] && cat "$fx/releases.json" || echo '[]' ;;
 *"/issues/7/comments"*) [ -f "$fx/comments.json" ] && jq -r "$f" "$fx/comments.json" || echo "[]" | jq -r "$f" ;;
 *"/pulls/7/reviews"*)
   [ -f "$fx/reviews-fail" ] && {

@@ -85,7 +85,7 @@ A pull request with a drivable box still takes a UI reviewer per `## The UI revi
 
 ## The merge
 
-The operator grants each merge. Gate it as `### Gate the line on CI at the tip` in `orchestrator-output.md` states, then merge with `canon pr merge <number>` once this read returns `already-ready` and names nothing under `running`:
+The operator grants each merge. Gate it as `### Gate the line on CI at the tip` in `orchestrator-output.md` states, then merge with `canon pr merge <number>` once this read returns `already-ready`:
 
 ```bash
 canon pr lift <number> --check --json
