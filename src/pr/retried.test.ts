@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseRetried } from '@/pr/retried'
 
@@ -7,14 +8,10 @@ const at = (text: string): string => `2026-12-28T09:20:30.8309980Z ${text}`
 const RULE = '─'.repeat(50)
 
 /** The end of a real Playwright 1.66 run, colors included, with one failed, one retried, and two skipped. */
-const RETRIED = [
-  '\u001b[31m  1 failed\u001b[39m',
-  `\u001b[31m    [webkit] › tests/a.spec.ts:4:1 › broken \u001b[2m${RULE}\u001b[22m\u001b[39m`,
-  '\u001b[33m  1 flaky\u001b[39m',
-  `\u001b[33m    [chromium] › tests/a.spec.ts:2:31 › menu › should open › on click \u001b[2m${RULE}\u001b[22m\u001b[39m`,
-  '\u001b[33m  2 skipped\u001b[39m',
-  '\u001b[32m  4 passed\u001b[39m\u001b[2m (1.1s)\u001b[22m',
-].map(at)
+const RETRIED = readFileSync(
+  new URL('./fixtures/playwright-retried.txt', import.meta.url),
+  'utf8',
+)
 
 const FOUND = {
   file: 'tests/a.spec.ts',
@@ -25,7 +22,7 @@ const FOUND = {
 
 describe('parseRetried', () => {
   it('should give the file and title of a retried test and leave a failed one out', () => {
-    expect(parseRetried(RETRIED.join('\n'))).toEqual({
+    expect(parseRetried(RETRIED)).toEqual({
       tests: [FOUND],
       isWhole: true,
     })
@@ -38,7 +35,7 @@ describe('parseRetried', () => {
       '  4 passed (1.1s)',
     ]
 
-    expect(parseRetried([...RETRIED, ...annotated].join('\n')).tests).toEqual([
+    expect(parseRetried([RETRIED, ...annotated].join('\n')).tests).toEqual([
       FOUND,
     ])
   })
