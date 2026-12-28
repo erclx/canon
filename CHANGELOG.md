@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.170.0](https://github.com/erclx/canon/compare/v5.169.0...v5.170.0) (2026-12-28)
+
+
+### Features
+
+* **dispatch:** save the lines every launch prompt carries ([#3999](https://github.com/erclx/canon/issues/3999)) ([6cd969e](https://github.com/erclx/canon/commit/6cd969e0002b80b2ca4f2b4904a2b722e0f63d54))
+* **driver:** sweep widths and check a screen before it is shown ([#3995](https://github.com/erclx/canon/issues/3995)) ([c4983a0](https://github.com/erclx/canon/commit/c4983a0b4c72776bb631accb11bb9656e9ebd039))
+* **prototype:** publish board prototypes as numbered versions ([#3997](https://github.com/erclx/canon/issues/3997)) ([707ad72](https://github.com/erclx/canon/commit/707ad72bc916562292db38bd06bf170e7a35bafc))
+* **pr:** prove an app no browser opens with its own command ([#3996](https://github.com/erclx/canon/issues/3996)) ([a9ffa4c](https://github.com/erclx/canon/commit/a9ffa4c4d1963eccde9e83f11f6b6d80e8392c83))
+* **tasks:** apply the wave split and list plans sharing a file ([#4000](https://github.com/erclx/canon/issues/4000)) ([b86c2de](https://github.com/erclx/canon/commit/b86c2de74a4d8f18062076ede3fc4565d6ed1bd5))
+
 ## [5.169.0](https://github.com/erclx/canon/compare/v5.168.0...v5.169.0) (2026-12-28)
 
 
