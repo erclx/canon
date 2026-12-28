@@ -17,7 +17,7 @@ export default scenario({
     )
     ctx.log.info('         the command names that field and writes nothing')
     ctx.log.info(
-      'board:   pipes a whole report beside a checkout with a board and asserts',
+      'board:   pipes a whole report under --board beside a checkout and asserts',
     )
     ctx.log.info('         it lands on that backlog as a task')
   },
@@ -77,7 +77,7 @@ export default scenario({
         `${JSON.stringify({ version: 1, path: join(ctx.dir, 'canon') })}\n`,
       )
 
-      ctx.log.step('Running: canon feedback (beside a checkout with a board)')
+      ctx.log.step('Running: canon feedback --board (beside a checkout)')
       const report = readFileSync(
         join(
           ctx.root,
@@ -93,7 +93,7 @@ export default scenario({
       )
       const result = ctx.capture(
         'bun',
-        [join(ctx.root, 'src', 'cli.ts'), 'feedback'],
+        [join(ctx.root, 'src', 'cli.ts'), 'feedback', '--board'],
         {
           cwd: 'install',
           input: report,

@@ -1,4 +1,4 @@
-purpose = "canon feedback, run beside a toolkit checkout holding a board, files the report as a task on that backlog."
+purpose = "canon feedback --board, run beside a toolkit checkout holding a board, files the report as a task on that backlog."
 
 paths = [
   { path = "install/board-stdout.log", why = "The stdout a caller reads the task's path from." },
