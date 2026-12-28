@@ -63,6 +63,13 @@ const stubClipboard = (page: Page, works = true) =>
     if (!ok) document.execCommand = () => false
   }, works)
 
+/** Opens the page on a stopped clock, so time passes only where a test steps it and never while a check waits. */
+async function openStopped(page: Page) {
+  await page.clock.install({ time: '2026-01-01T09:00:00' })
+  await page.goto('/')
+  await page.clock.pauseAt('2026-01-01T10:00:00')
+}
+
 const copied = (page: Page) =>
   page.evaluate(() => (window as unknown as { copied: string[] }).copied)
 
@@ -205,15 +212,27 @@ test.describe('the page', () => {
   test.describe('with scripts off', () => {
     test.use({ javaScriptEnabled: false })
 
-    test('reads every section and shows one practice', async ({ page }) => {
-      await page.goto('/')
+    for (const { width, height } of [DRAWN[0], DRAWN[2]]) {
+      test(`reads every section, one practice, and both commands at ${width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto('/')
 
-      for (const id of SECTIONS)
-        await expect(page.locator(`#${id} h2`)).toBeVisible()
-      await expect(page.locator('#practices blockquote:visible')).toHaveCount(1)
-      await expect(page.locator('#install code').first()).toBeVisible()
-      await expect(page.locator('.session-list')).toBeHidden()
-    })
+        for (const id of SECTIONS)
+          await expect(page.locator(`#${id} h2`)).toBeVisible()
+        await expect(page.locator('#practices blockquote:visible')).toHaveCount(
+          1,
+        )
+        await expect(page.locator('.install-bar code')).toBeVisible()
+        await expect(page.locator('#install code').first()).toBeVisible()
+        await expect(page.locator('.session-list')).toBeHidden()
+        const cut = await page
+          .locator('.install-bar')
+          .evaluate((bar) => bar.scrollWidth > bar.clientWidth)
+        expect(cut).toBe(false)
+      })
+    }
   })
 })
 
@@ -361,17 +380,22 @@ test.describe('the header', () => {
   test('lets go of a pressed link on a scroll that sends no wheel or key', async ({
     page,
   }) => {
-    await page.goto('/')
+    await openStopped(page)
     await page.locator('.links > a[href="#install"]').click()
     await expect.poll(() => marked(page), SETTLE).toEqual(['install'])
-    // The marker holds until the page has stood still for a moment.
-    await page.waitForTimeout(400)
+    // The marker holds until the page has stood still for 200 ms.
+    await page.clock.runFor(300)
 
     await page.evaluate(() =>
       document.querySelector('#checks')?.scrollIntoView(),
     )
 
-    await expect.poll(() => marked(page), SETTLE).toEqual(['checks'])
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(20)
+        return marked(page)
+      }, SETTLE)
+      .toEqual(['checks'])
   })
 
   test('marks where Back lands', async ({ page }) => {
@@ -534,9 +558,8 @@ test.describe('copying', () => {
       page,
     }) => {
       await stubClipboard(page)
-      await page.clock.install()
       await page.setViewportSize({ width, height })
-      await page.goto('/')
+      await openStopped(page)
       const bar = page.locator('.install-bar')
       const before = await bar.boundingBox()
 
@@ -560,8 +583,7 @@ test.describe('copying', () => {
 
   test('starts the time again on a second press', async ({ page }) => {
     await stubClipboard(page)
-    await page.clock.install()
-    await page.goto('/')
+    await openStopped(page)
     const bar = page.locator('.install-bar')
     await bar.click()
     await expect(bar).toHaveClass(/done/)
@@ -917,11 +939,36 @@ test.describe('the agent list', () => {
     await expect(page.locator('.session-list .keys')).toContainText('demo')
   })
 
-  test('says a shell command runs nothing, then shows its hints again', async ({
+  test('gives a typed task its own pull request number, not that of a change it ends like', async ({
     page,
   }) => {
     await page.clock.install()
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
+    await ask(page).click()
+    await page.keyboard.type('Add dark mode to settings')
+    await page.keyboard.press('Enter')
+    await ask(page).blur()
+    await page.mouse.move(2, 2)
+
+    const number = list(page)
+      .locator('.r', { hasText: 'worker-add-dark-mode' })
+      .locator('.pr')
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(2_600)
+        return number.count()
+      }, SETTLE)
+      .toBe(1)
+
+    // The twelve listed changes take 212 to 223, so the first typed one is next.
+    await expect(number).toHaveText('#224')
+  })
+
+  test('says a shell command runs nothing, then shows its hints again', async ({
+    page,
+  }) => {
+    await openStopped(page)
     const keys = page.locator('.session-list .keys')
     const usual = await keys.innerText()
     await ask(page).click()
@@ -1028,7 +1075,14 @@ test.describe('the keyboard', () => {
     await page.goto('/')
     await page.keyboard.press('Tab')
     await expect(page.locator('.skip')).toBeFocused()
-    await expect(page.locator('.skip')).toBeInViewport({ ratio: 1 })
+    const ring = await page.locator('.skip').evaluate((link) => {
+      const { left, top } = link.getBoundingClientRect()
+      const { outlineWidth, outlineOffset } = getComputedStyle(link)
+      const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset)
+      return { left: left - reach, top: top - reach }
+    })
+    expect(ring.left).toBeGreaterThanOrEqual(0)
+    expect(ring.top).toBeGreaterThanOrEqual(0)
 
     const faults: string[] = []
     let stops = 0

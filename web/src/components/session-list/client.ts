@@ -130,24 +130,18 @@ if (
   const age = (minutes: number) =>
     minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`
   /** The pull request label a row ready for review carries, in place of its age. */
-  const pullRequest = (name: string) =>
-    `#${data.firstPullRequest + data.changes.findIndex((c) => name.endsWith(`-${c.slug}`))}`
+  const pullRequest = (slug: string) =>
+    `#${data.firstPullRequest + data.changes.findIndex((c) => c.slug === slug)}`
 
   function row(
     key: string,
     kind: Kind,
     name: string,
     line: string,
-    minutes: number,
+    when: string,
     old = false,
   ): Row {
     const id = `${key}:${kind}`
-    const when =
-      kind === 'pin'
-        ? data.pinned.age
-        : kind === 'rv'
-          ? pullRequest(name)
-          : age(minutes)
     const html = `<span>${glyph(kind)}</span><span class="n">${escapeHtml(name)}</span><span class="d">${escapeHtml(line)}</span><span class="t${kind === 'rv' ? ' pr' : ''}">${when}</span>`
     let node = rows.get(id)
     if (!node) {
@@ -208,16 +202,19 @@ if (
       }
     }
     showHead('pin', 'Pinned', true)
-    place(row('pin', 'pin', data.pinned.name, state.pin, 0), 'pin:pin')
+    place(
+      row('pin', 'pin', data.pinned.name, state.pin, data.pinned.age),
+      'pin:pin',
+    )
     y += GAP
     showHead('aw', 'Needs input', state.aw.length > 0)
     state.aw.forEach((s) =>
-      place(row(s.key, 'aw', s.n, s.aw ?? '', s.age), `${s.key}:aw`),
+      place(row(s.key, 'aw', s.n, s.aw ?? '', age(s.age)), `${s.key}:aw`),
     )
     if (state.aw.length) y += GAP
     showHead('wk', 'Working', true)
     state.wk.forEach((s) =>
-      place(row(s.key, 'wk', s.n, s.wk, s.age), `${s.key}:wk`),
+      place(row(s.key, 'wk', s.n, s.wk, age(s.age)), `${s.key}:wk`),
     )
     y += GAP
     // A heading with no row under it reads as an empty group, so it waits for room.
@@ -225,11 +222,11 @@ if (
     showHead('dn', 'Completed', roomForDone)
     state.rv.forEach((s) => {
       if (!roomForDone || y + ROW > HEIGHT) return
-      place(row(s.key, 'rv', s.n, s.dn, s.age), `${s.key}:rv`)
+      place(row(s.key, 'rv', s.n, s.dn, pullRequest(s.slug)), `${s.key}:rv`)
     })
     state.dn.forEach((s, i) => {
       if (!roomForDone || y + ROW > HEIGHT) return
-      place(row(s.key, 'dn', s.n, s.dn, s.age, i >= 3), `${s.key}:dn`)
+      place(row(s.key, 'dn', s.n, s.dn, age(s.age), i >= 3), `${s.key}:dn`)
     })
     rows.forEach((node, id) => {
       if (seen.has(id)) return

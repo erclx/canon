@@ -273,3 +273,11 @@
     margin-top: 16px;
   }
 }
+
+/* With no script the button's words are hidden too, so a phone shows the command it would have copied. */
+@media (scripting: none) and (max-width: 640px) {
+  #top .install-bar code {
+    display: block;
+    white-space: normal;
+  }
+}
