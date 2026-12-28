@@ -11,7 +11,9 @@ import {
   refreshPrompts,
   type RemoveOutcome,
   removePrompts,
+  type UnreadDrift,
 } from '@/dispatch/prompts'
+import type { DriftUnread } from '@/dispatch/plan-drift'
 import {
   type LinesOutcome,
   type LinesRefused,
@@ -123,7 +125,21 @@ function refreshedLines(rows: readonly PromptRow[]): void {
   for (const row of rows) {
     const plan = row.plan === undefined ? '' : ` on ${row.plan}`
     logInfo(
-      `Updated the saved lines in the ${row.role} prompt for ${row.label}${plan}.`,
+      `Updated the lines in the ${row.role} prompt for ${row.label}${plan}.`,
+    )
+  }
+}
+
+const DRIFT_UNREAD: Record<DriftUnread, string> = {
+  'no-plan': 'the plan file is missing',
+  'no-commit': 'it opens no line with "Measured against `<commit>`"',
+  'git-failed': 'git could not compare its commit with main',
+}
+
+function unreadDrift(rows: readonly UnreadDrift[]): void {
+  for (const { plan, reason } of rows) {
+    logWarn(
+      `What main changed since ${plan} was not read, since ${DRIFT_UNREAD[reason]}.`,
     )
   }
 }
@@ -164,6 +180,7 @@ async function runAdd(
       }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
       refreshedLines(outcome.refreshed)
+      unreadDrift(outcome.driftUnread)
       for (const entry of outcome.dropped) {
         logWarn(
           `Dropped the ${entry.role} prompt for ${entry.label}, since ${entry.branch} is claimed.`,
@@ -229,9 +246,10 @@ async function runRefresh(opts: RootOptions): Promise<number> {
       if (!outcome.ok) return
       logStep(outcome.path)
       if (outcome.refreshed.length === 0) {
-        logInfo('Every queued prompt already carries the saved lines.')
+        logInfo('Every queued prompt already carries its current lines.')
       }
       refreshedLines(outcome.refreshed)
+      unreadDrift(outcome.driftUnread)
       if (outcome.reordered) {
         logInfo('Moved the queued prompts back into the order of priority.md.')
       }
@@ -420,8 +438,14 @@ export function register(program: Command): void {
         'session writes one, naming the row by label under claimUnread until then.',
         'Each fence carries the command, then Controller:, then each --line, then',
         'the lines saved under "## In every prompt" in .canon/dispatch/launch.md',
-        'for its role. A saved line matching a --line appears once. Every add also',
-        'updates the saved lines in the rows already queued, named under refreshed.',
+        'for its role. A saved line matching a --line appears once.',
+        '',
+        'A worker row whose plan opens a line with "Measured against `<commit>`"',
+        'also names, after Controller:, each file the plan lists that main changed',
+        'since that commit. It reads main as last fetched. A plan it could not',
+        'compare is named under driftUnread, with no-commit, no-plan, or',
+        'git-failed. Every add updates this line and the saved ones in the rows',
+        'already queued, named under refreshed.',
         '',
         'A task and role already queued is replaced, so a retried call lands once,',
         'and a wave and role the same way. A task split into several plans takes',
@@ -522,7 +546,9 @@ export function register(program: Command): void {
 
   prompts
     .command('refresh')
-    .description('Update the saved lines in every queued prompt')
+    .description(
+      'Update the saved lines and the changed-files line in every queued prompt',
+    )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Emit a machine-readable record on stdout')
     .option('--root <path>', 'Repository root, defaulting to the main worktree')
@@ -534,9 +560,15 @@ export function register(program: Command): void {
         '.canon/dispatch/launch.md changes. Each fence ends on the lines its role',
         'takes, counted by the "Saved lines:" line above it, whose checksum refuses',
         'malformed on a fence edited by hand. Text a --line typed stays. The rows',
-        'whose lines changed are named under refreshed. Run it after a board move',
-        'too, since it also puts the rows back in the order of priority.md and says',
-        'so under reordered. A queue already up to date is left unwritten.',
+        'whose lines changed are named under refreshed.',
+        '',
+        'Run it after a merge too, since it rewrites the line naming the plan files',
+        'main changed, or drops it once none did. It reads main as last fetched,',
+        'and a plan it could not compare is named under driftUnread.',
+        '',
+        'Run it after a board move as well, since it puts the rows back in the order',
+        'of priority.md and says so under reordered. A queue already up to date is',
+        'left unwritten.',
         '',
         'Refusals:',
         '  malformed         a hand edit broke the prompts file',
