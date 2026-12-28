@@ -35,17 +35,25 @@ Beside `src/`, holds the tests, the social card route, and the files served as t
 
 This repository's self-portrait for a visitor who never opens the source, where `examples/` holds filled-in records for a reader learning each record's shape.
 
-- `evidence/home/` is the committed baseline of the page, one folder per section holding a frame per theme at the two widths `capture-home.sh` keeps, rewritten on `main` by `refresh-capture-frames.yml`
+- `evidence/home/` is the committed baseline of the page, one folder per section holding a frame per theme at the two widths `capture-home.sh` keeps
 - `frames/` holds the social card and its stamp
 - `loops/` holds the `readme` pair, filmed off the agent list by `capture-readme-loop.ts`, and the launch film
 - `merge/` and the whole-page frames come from a `workflow_dispatch` artifact on `main`, since a local capture falls back to another font
 - Every README image ships as a `<name>` and `<name>-light` pair behind a `<picture>`
 
+### `assets/evidence/home/`
+
+A pull request that changes the page commits the frames its own CI run rendered, so the review compares the new page and `main` never carries an old one. The steps sit in the `internal-web` skill's sync checklist.
+
+- The capture job uploads the frames as `landing-page-capture` and keeps them 7 days
+- `refresh-capture-frames.yml` refreshes the frames on `main` when a change outside the page moved them, such as a skill's first sentence. That pull request commits none.
+- The refresh starts only on a push touching `web/` or `capture-home.sh`, or by dispatch, so a move from elsewhere waits for the next one
+
 ### `.github/workflows/`
 
 Holds the two workflows that build and check the page.
 
-- `deploy-site.yml` publishes the page. `pr-visual-checks.yml` runs the e2e job and a capture job that only reports drift, since any merge can move the render
+- `deploy-site.yml` publishes the page. `pr-visual-checks.yml` runs the e2e job and a capture job that reports drift and never commits, since it runs pull request code on a read-only token
 - The two files carry literal copies of the same path globs, which the `visual-path-globs` stage compares
 - The visual copy adds `tooling/web/configs/e2e/**` through `VISUAL_ONLY_GLOBS`
 - Both lists hold `web/**`, `assets/**` minus `assets/evidence/**`, `src/design/**`, `claude/skills/*/SKILL.md`, and the deploy workflow file

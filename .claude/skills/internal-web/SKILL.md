@@ -40,6 +40,17 @@ Before shipping any change under `web/`:
 - Run `bun run check`.
 - Update the affected consumer docs through `canon:docs-sync` rather than editing `docs/` directly.
 
+### Commit the captured frames
+
+A pull request that changes how the page looks commits the frames CI rendered, before the reviews start. Never commit a frame captured on your own machine, since it falls back to another font.
+
+1. Wait for the `📸 Landing Page Capture` job to finish on the pushed head, and take its run id from `gh run list --workflow pr-visual-checks.yml --branch <branch>`.
+2. Download the frames with `gh run download <run-id> -n landing-page-capture -D .canon/tmp/landing-frames/<run-id>`.
+3. Delete `assets/evidence/home/` and copy the download in its place, so a removed section loses its old frames.
+4. Look at the changed frames, then commit and push them. The capture job runs again and its summary reports a match.
+
+Repeat the steps only when a later fix changes how the page looks, since a push after a review closes reopens that review. Commit no frames when the page moved from a change outside it, such as a skill's first sentence, which the job on `main` covers.
+
 ## Reference
 
 - `canon/context/development/web.md`: structure, the Astro build, decisions, and the CI and layout gaps
