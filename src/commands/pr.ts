@@ -19,6 +19,7 @@ import { registerThread } from '@/commands/pr/thread'
 import { registerPoll } from '@/commands/pr/poll'
 import { registerPost } from '@/commands/pr/post'
 import { registerResolve } from '@/commands/pr/resolve'
+import { registerSections } from '@/commands/pr/sections'
 
 export function register(program: Command): void {
   const pr = program
@@ -65,4 +66,6 @@ export function register(program: Command): void {
   registerPost(pr)
 
   registerResolve(pr)
+
+  registerSections(pr)
 }

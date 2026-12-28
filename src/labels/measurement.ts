@@ -1,6 +1,6 @@
 import { linesOutsideFences, maskCodeSpans } from '@/markdown/scan'
 
-const PERF_TITLE = /^perf(\([^)]*\))?!?:/
+export const PERF_TITLE = /^perf(\([^)]*\))?!?:/
 const H2 = /^##\s/
 const OUTCOME = '## Outcome'
 const TECHNICAL_CONTEXT = '## Technical context'

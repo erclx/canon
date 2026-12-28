@@ -4,7 +4,7 @@ import { linesOutsideFences } from '@/markdown/scan'
  * The closed list of section headings a pull request body may carry, in the
  * sentence case `claude/skills/git-pr/references/pr.md` states.
  */
-const ALLOWED_HEADINGS: readonly string[] = [
+export const ALLOWED_HEADINGS: readonly string[] = [
   '## Summary',
   '## Key changes',
   '## Technical context',
