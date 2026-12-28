@@ -161,7 +161,7 @@ Keep one cap's worth of launchable rows planned ahead of the workers, so the que
 
 - Plan from the top of `## Needs a plan`, and only a row whose origin settles its calls, being an answered intake item, a closed groundwork track, or the operator's word
 - Leave a row with no settled origin where it sits, and ask the operator about it in the next report rather than planning it
-- Route the plan per `orchestrator-planner-reuse.md`, a live talk planner first and a cold one only when none is open
+- Route the plan per `## An attended row` in `orchestrator-planner-reuse.md`, which also covers a planner kept open
 - Run `canon tasks plan-answers` on each landed plan, as under `### A plan written during the run`
 - A launchable plan joins the queue, and one with open questions parks, its questions batched to the operator in the next report
 

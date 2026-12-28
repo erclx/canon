@@ -74,6 +74,8 @@ export interface ListedPrompt extends Prompt {
   readonly pr?: number
   /** The wave a shared reviewer row serves, in place of a pull request. */
   readonly wave?: number
+  /** Marks the planner row that serves every task, absent on any other. */
+  readonly shared?: true
 }
 
 export interface PromptsListed {
@@ -148,10 +150,12 @@ export type RemoveOutcome = PromptsRemoved | PromptRefused
 export type RefreshOutcome = PromptsRefreshed | PromptRefused
 
 export interface AddInput {
-  /** The task a row belongs to, absent only on a shared reviewer's `wave` row. */
+  /** The task a row belongs to, absent only on a `wave` or `shared` row. */
   readonly task?: string
   /** The wave one shared reviewer serves, in place of `task` and `pr`. */
   readonly wave?: string
+  /** The one planner kept open for every row, in place of `task`. */
+  readonly shared?: boolean
   readonly role: string
   readonly model: string
   readonly effort: string
@@ -168,9 +172,10 @@ export interface AddInput {
 }
 
 export interface RemoveInput {
-  /** Whose rows go, exactly one of a task and a wave. */
+  /** Whose rows go, exactly one of a task, a wave, and the shared planner. */
   readonly task?: string
   readonly wave?: string
+  readonly shared?: boolean
   /** Narrows the removal to one role, every role under the heading otherwise. */
   readonly role?: string
   /** Narrows it to the worker row on one linked plan. */
@@ -206,6 +211,8 @@ const PLAN_FIRST_COMMAND =
 const REVIEWER_COMMAND = /\/canon:review-(?:pr|ui) (\d+)$/
 const WAVE_COMMAND =
   /^Run \/canon:role-reviewer\. You are the shared \w+ reviewer for wave (\d+)\./
+const SHARED_PLANNER_COMMAND =
+  /^Run \/canon:role-planner\. You are the shared planner\b/
 const POSITIVE_INTEGER = /^[1-9]\d*$/
 
 /** Claude Code caps a session rename at this many characters. */
@@ -470,6 +477,13 @@ function isPlanFirst(prompt: Prompt): boolean {
   )
 }
 
+function isSharedPlanner(prompt: Prompt): boolean {
+  return (
+    prompt.role === 'planner' &&
+    SHARED_PLANNER_COMMAND.test(prompt.lines[0] ?? '')
+  )
+}
+
 /**
  * A plan-first row carries no plan until its session links one, so its plan
  * and branch are read off the task each time and stay absent until then.
@@ -498,6 +512,8 @@ async function describe(root: string, prompt: Prompt): Promise<ListedPrompt> {
       return { ...prompt, plan: worker[1], branch: branchOfPlan(worker[1]) }
     }
   }
+
+  if (isSharedPlanner(prompt)) return { ...prompt, shared: true }
 
   if (isReviewer(prompt.role)) {
     const wave = WAVE_COMMAND.exec(command)
@@ -673,13 +689,26 @@ const SINGLE_TOKEN = /^\S+$/
 interface Target {
   readonly task?: string
   readonly wave?: string
+  readonly shared?: boolean
   readonly role?: string
 }
 
-/** A row belongs to one task, or to one wave when a reviewer is shared by it. */
-function checkTarget({ task, wave, role }: Target): PromptRefused | null {
-  if ((task === undefined) === (wave === undefined)) {
-    return refuse('bad-input', 'Name one task, or --wave <n>, and never both.')
+/**
+ * A row belongs to one task, to one wave when a reviewer is shared by it, or to
+ * no task when it is the shared planner's.
+ */
+function checkTarget(target: Target): PromptRefused | null {
+  const { task, wave, role } = target
+  const isShared = target.shared === true
+  const named = [task !== undefined, wave !== undefined, isShared]
+  if (named.filter(Boolean).length !== 1) {
+    return refuse(
+      'bad-input',
+      'Name exactly one of a task, --wave <n>, and --shared.',
+    )
+  }
+  if (isShared && role !== undefined && role !== 'planner') {
+    return refuse('bad-input', '--shared belongs to a planner row alone.')
   }
   if (wave === undefined) return null
   if (!POSITIVE_INTEGER.test(wave)) {
@@ -794,6 +823,32 @@ function waveSubject(role: ReviewerRole, wave: string): Subject {
   }
 }
 
+function sharedPlannerSubject(): Subject {
+  return {
+    label: 'planner',
+    title: 'Shared planner',
+    slug: 'talk',
+    command:
+      "Run /canon:role-planner. You are the shared planner for this project. This is a talk session: the operator will talk with you here, so run your role's talk clause. Tell the controller you are ready, then wait for it to message you each row, and run /canon:plan-change on that task. Stay open after each plan, and message the controller when the operator ends the conversation.",
+    plan: null,
+    linked: [],
+  }
+}
+
+/** Reads the target `checkTarget` already held to exactly one. */
+async function subjectOf(
+  root: string,
+  role: PromptRole,
+  input: AddInput,
+): Promise<Subject | PromptRefused> {
+  if (input.shared === true) return sharedPlannerSubject()
+  if (input.wave !== undefined && isReviewer(role)) {
+    return waveSubject(role, input.wave)
+  }
+
+  return taskSubject(root, role, input.task ?? '', input)
+}
+
 async function taskSubject(
   root: string,
   role: PromptRole,
@@ -876,9 +931,9 @@ function sessionName(root: string, role: PromptRole, slug: string): string {
 }
 
 /**
- * Whether a new row takes a queued one's place. A split task keeps one worker
- * row per plan it links, so a worker row gives way only to its own plan's, or
- * once the task links its plan no more.
+ * Whether a new row takes a queued one's place. A worker row gives way only to
+ * its own plan's or once the task drops its plan, and the shared planner's row
+ * never to that of a task named `planner`, which carries the same label.
  */
 async function isSuperseded(
   root: string,
@@ -888,7 +943,9 @@ async function isSuperseded(
   linked: readonly string[],
 ): Promise<boolean> {
   if (queued.label !== next.label || queued.role !== next.role) return false
-  if (queued.role !== 'worker') return true
+  if (queued.role !== 'worker') {
+    return isSharedPlanner(queued) === isSharedPlanner(next)
+  }
   const held = (await describe(root, queued)).plan
 
   return held === undefined || held === plan || !linked.includes(held)
@@ -896,7 +953,8 @@ async function isSuperseded(
 
 /**
  * Queues one prompt. A row already queued for the task or wave, the role, and
- * a worker's plan is replaced in place, so a retried call lands once.
+ * a worker's plan is replaced in place, so a retried call lands once. The
+ * shared planner's row is replaced the same way.
  */
 export async function addPrompt(
   root: string,
@@ -913,10 +971,7 @@ export async function addPrompt(
   const saved = await readSavedLines(root)
   if ('ok' in saved) return saved
 
-  const subject =
-    input.wave !== undefined && isReviewer(role)
-      ? waveSubject(role, input.wave)
-      : await taskSubject(root, role, input.task ?? '', input)
+  const subject = await subjectOf(root, role, input)
   if ('ok' in subject) return subject
 
   const { label, plan, linked } = subject
@@ -1031,15 +1086,15 @@ async function pruneClaimed(
 }
 
 /**
- * Drops a task's or a wave's prompts, one role's, or one plan's worker row. A row that is
- * not queued answers with nothing removed, since the launch it records may
- * already have been cleared.
+ * Drops a task's or a wave's prompts, one role's, one plan's worker row, or the
+ * shared planner's. A row that is not queued answers with nothing removed,
+ * since the launch it records may already have been cleared.
  */
 export async function removePrompts(
   root: string,
   input: RemoveInput,
 ): Promise<RemoveOutcome> {
-  const { task, wave, role, plan } = input
+  const { task, wave, shared, role, plan } = input
   if (role !== undefined && !isRole(role)) {
     return refuse(
       'bad-input',
@@ -1050,7 +1105,7 @@ export async function removePrompts(
   if (badTarget) return badTarget
   if (
     plan !== undefined &&
-    (wave !== undefined || (role !== undefined && role !== 'worker'))
+    (task === undefined || (role !== undefined && role !== 'worker'))
   ) {
     return refuse('bad-input', '--plan belongs to a worker row alone.')
   }
@@ -1062,11 +1117,16 @@ export async function removePrompts(
   const spellings = plan === undefined ? null : planSpellings(root, plan)
   const rows = await Promise.all(
     queue.prompts.map(async (prompt) => {
-      const { plan: held, wave: served } = await describe(root, prompt)
+      const listed = await describe(root, prompt)
+      const { plan: held, wave: served } = listed
       const isTarget =
-        wave === undefined
-          ? prompt.label === label && served === undefined
-          : served === Number(wave)
+        shared === true
+          ? listed.shared === true
+          : wave === undefined
+            ? prompt.label === label &&
+              served === undefined &&
+              listed.shared === undefined
+            : served === Number(wave)
       const isMatch =
         isTarget &&
         (role === undefined || prompt.role === role) &&

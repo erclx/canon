@@ -32,6 +32,7 @@ interface AddOptions extends RootOptions {
   readonly controller: string
   readonly pr?: string
   readonly wave?: string
+  readonly shared?: boolean
   readonly plan?: string
   readonly planFirst?: boolean
   readonly anySize?: boolean
@@ -45,6 +46,7 @@ interface LinesOptions extends RootOptions {
 
 interface RemoveOptions extends RootOptions {
   readonly wave?: string
+  readonly shared?: boolean
   readonly role?: string
   readonly plan?: string
 }
@@ -55,7 +57,8 @@ const REFUSALS_HELP = [
   '             --any-size off a worker row, --any-size without --plan-first,',
   '             --plan-first on a task that already links a plan, or --plan',
   '             off a plain worker row, a reviewer row with neither --pr nor',
-  '             --wave, or --wave beside a task, --pr, or another role',
+  '             --wave, --wave beside a task, --pr, or another role, or',
+  '             --shared beside a task, --wave, --pr, or a role but planner',
   '  no-task    no live task under .canon/tasks/ matches the argument',
   '  no-plan    a plain worker row whose task links no plan file, links several',
   '             with no --plan naming one, or does not link the one named',
@@ -133,6 +136,7 @@ async function runAdd(
   const outcome = await addPrompt(root, {
     task,
     wave: opts.wave,
+    shared: opts.shared,
     role: opts.role,
     model: opts.model,
     effort: opts.effort,
@@ -185,6 +189,7 @@ async function runRemove(
   const outcome = await removePrompts(root, {
     task,
     wave: opts.wave,
+    shared: opts.shared,
     role: opts.role,
     plan: opts.plan,
   })
@@ -198,7 +203,9 @@ async function runRemove(
       logStep(outcome.path)
       if (outcome.removed.length === 0) {
         const plan = opts.plan === undefined ? '' : ` on ${opts.plan}`
-        const target = task ?? `wave-${opts.wave}`
+        const target = opts.shared
+          ? 'the shared planner'
+          : (task ?? `wave-${opts.wave}`)
         logInfo(`Nothing queued for ${target}${plan}, so nothing was removed.`)
       }
       for (const entry of outcome.removed) {
@@ -247,8 +254,9 @@ async function runList(opts: RootOptions): Promise<number> {
       for (const prompt of outcome.prompts) {
         const branch = prompt.branch === undefined ? '' : ` on ${prompt.branch}`
         const name = prompt.name === undefined ? '' : ` as ${prompt.name}`
+        const shared = prompt.shared === true ? ' (shared)' : ''
         logInfo(
-          `${prompt.label} ${prompt.role}${branch}${name}: ${prompt.title}`,
+          `${prompt.label} ${prompt.role}${shared}${branch}${name}: ${prompt.title}`,
         )
       }
       mergeLine(outcome.mergeOrder, false)
@@ -340,7 +348,7 @@ export function register(program: Command): void {
     .description('Queue one session prompt for a task, replacing a queued one')
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave or --shared',
     )
     .helpOption('-h, --help', 'Show this help message')
     .requiredOption('--role <role>', `One of ${PROMPT_ROLES.join(', ')}`)
@@ -363,6 +371,10 @@ export function register(program: Command): void {
     .option(
       '--wave <n>',
       'Queue one reviewer or ui-reviewer shared by a wave, in place of the task and --pr',
+    )
+    .option(
+      '--shared',
+      'Queue the one planner kept open for every row, in place of the task, with --role planner',
     )
     .option(
       '--plan <path>',
@@ -398,6 +410,11 @@ export function register(program: Command): void {
         'heading, and waits for the controller to message each number, so it can',
         'be queued before the first one opens.',
         '',
+        'With --shared a planner row names no task and sits under "## planner:',
+        'Shared planner". The session tells the controller it is ready, then',
+        'plans each task the controller messages it and stays open. A second',
+        '--shared replaces the first.',
+        '',
         'A worker row with --plan-first runs /canon:auto-ship --plan-first on the',
         'task instead, and takes its branch from the plan the task links once that',
         'session writes one, naming the row by label under claimUnread until then.',
@@ -417,7 +434,8 @@ export function register(program: Command): void {
         'the name a background launch passes to -n. The project is the root',
         'basename, the slug the plan slug for a worker, the task stem past its',
         'label for a planner or a plan-first worker, and the --pr number for a',
-        'reviewer or wave<n> with --wave. A ui-reviewer row opens on reviewer-ui.',
+        'reviewer or wave<n> with --wave. A ui-reviewer row opens on reviewer-ui,',
+        'and a --shared planner takes the slug talk.',
         'The operator passes it to claude -n or /rename.',
         '',
         'Every add reads the claim on each worker branch, refusing a new row whose',
@@ -439,6 +457,8 @@ export function register(program: Command): void {
         '    --model opus --effort high --controller <sessionId>',
         '  canon dispatch prompts add --wave 2 --role ui-reviewer \\',
         '    --model sonnet --effort high --controller <sessionId> --json',
+        '  canon dispatch prompts add --shared --role planner \\',
+        '    --model opus --effort high --controller <sessionId> --json',
         '',
       ].join('\n'),
     )
@@ -451,7 +471,7 @@ export function register(program: Command): void {
     .description("Drop a task's queued prompts once their sessions launched")
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave or --shared',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option(
@@ -462,6 +482,7 @@ export function register(program: Command): void {
       '--wave <n>',
       "Drop a wave's shared reviewer rows, in place of the task",
     )
+    .option('--shared', "Drop the shared planner's row, in place of the task")
     .option(
       '--plan <path>',
       'Drop the worker row on one plan alone, by path or slug, for a split task',
@@ -479,8 +500,9 @@ export function register(program: Command): void {
         'of priority.md, and a row off the board goes last.',
         '',
         'Refusals:',
-        '  bad-input  --role names no role, --plan off a worker row, neither a task',
-        '             nor --wave, both, or --wave with a worker or planner role',
+        '  bad-input  --role names no role, --plan off a worker row, none or more',
+        '             than one of a task, --wave, and --shared, --wave with a worker',
+        '             or planner role, or --shared with any role but planner',
         '  malformed  a hand edit broke the prompts file, which is left as it is',
         '',
         ...EXIT_HELP,
@@ -489,6 +511,7 @@ export function register(program: Command): void {
         '  canon dispatch prompts rm v199.6 --role worker',
         '  canon dispatch prompts rm v199.8 --role worker --plan second-slice',
         '  canon dispatch prompts rm --wave 2 --role reviewer',
+        '  canon dispatch prompts rm --shared',
         '  canon dispatch prompts rm v199.6 --json',
         '',
       ].join('\n'),
@@ -545,8 +568,9 @@ export function register(program: Command): void {
         'worker row carries the plan and the branch its command derives, which',
         'the orchestrator watch matches against the session roster. A row carries',
         'its session name under name, absent on a row an older binary queued, and',
-        'how many of its last lines were saved ones under savedLines. Rows read in',
-        'the order of priority.md as of the last add, rm, or refresh.',
+        'how many of its last lines were saved ones under savedLines. The shared',
+        'planner row carries shared: true. Rows read in the order of priority.md',
+        'as of the last add, rm, or refresh.',
         '',
         'Refusals:',
         '  malformed  a hand edit broke the prompts file',

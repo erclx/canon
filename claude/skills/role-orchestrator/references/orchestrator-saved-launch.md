@@ -34,7 +34,7 @@ A file holding four plain lines and no heading, such as `Builders: by hand`, is 
 Each item opens on `by hand` or `background`, and says after a comma what stays open.
 
 - `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
-- `kept open` sends later rows to one planner, per `orchestrator-planner-reuse.md`
+- `kept open` sends every later row to one planner the operator can talk to, per `orchestrator-planner-reuse.md`. Asking for "one planner I can talk to, from now on" saves it.
 
 ## In every prompt
 
