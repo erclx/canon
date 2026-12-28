@@ -71,7 +71,7 @@ Read `canon/context/development/local-loop.md` before touching `.claude/hooks/` 
 
 ## Plan callers
 
-A plan here that changes a verb's command file carries a `## Callers` section saying what happens to each skill that runs the verb, since a change to the verb often owes the same change there.
+A plan here that changes a verb's command file carries a `## Callers` section saying what happens to each skill that runs the verb, since a change to the verb often owes the same change there. A `## Descriptions` section beside it covers the pages telling the old behavior, per `claude/skills/plan-change/references/coverage.md`.
 
 `canon records validate plans` reports `callers-unstated` for a calling skill no bullet covers and `callers-malformed` for a bullet it cannot read.
 

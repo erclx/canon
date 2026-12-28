@@ -140,6 +140,17 @@ export function register(program: Command): void {
         '  evidence-unresolved      a cited path under a root folder, or a bare filename, absent',
         '  verification-unresolved  a path a Verification command names, absent and not under Files to touch',
         '',
+        'Coverage, under `coverage` on plans and never in the exit:',
+        '  case-unhandled          a Review focus case naming no listed file, no words from a',
+        '                          Verbatim block, and no none, <reason>',
+        '  descriptions-missing    a command or skill change with no Descriptions section, where',
+        '                          claude/skills exists',
+        '  description-unsearched  a Descriptions section with no Searched bullet, one holding no',
+        '                          phrase in double quotes, or a project git cannot list',
+        '  description-unlisted    a searched phrase still on a markdown page the plan covers',
+        '                          nowhere, naming ten pages before a count',
+        '  description-malformed   a Descriptions bullet with no path, or no verdict and reason',
+        '',
         'Refusals, read off `reason`:',
         "  no-folder       none of the kind's directories exist at either record root",
         '  no-record       the folder holds no record by the name given',
@@ -151,7 +162,7 @@ export function register(program: Command): void {
         'its stem alone.',
         '',
         'Exit codes:',
-        '  0  no record carries a finding, whatever structure reports',
+        '  0  no record carries a finding, whatever the other reports hold',
         '  1  refused, with the reason on stderr or in the JSON record',
         '  2  at least one record carries a finding',
         '',
@@ -890,6 +901,7 @@ function report(
         findings: outcome.findings,
         structure: outcome.structure,
         ...(outcome.evidence && { evidence: outcome.evidence }),
+        ...(outcome.coverage && { coverage: outcome.coverage }),
         ...(outcome.length && { length: outcome.length }),
       })}\n`,
     )
@@ -913,6 +925,11 @@ function report(
     if (outcome.evidence && outcome.evidence.length > 0) {
       logStep('Evidence, reported and never in the exit')
       for (const found of outcome.evidence) logInfo(describe(found))
+    }
+
+    if (outcome.coverage && outcome.coverage.length > 0) {
+      logStep('Coverage, reported and never in the exit')
+      for (const found of outcome.coverage) logInfo(describe(found))
     }
 
     if (outcome.length) {

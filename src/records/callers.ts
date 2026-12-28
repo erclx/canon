@@ -41,7 +41,7 @@ export function readCallersRoot(root: string): CallersRoot | undefined {
 
 const COMMAND_FILE = /^src\/commands\/.+\.ts$/
 
-function isVerbChange(path: string): boolean {
+export function isVerbChange(path: string): boolean {
   return COMMAND_FILE.test(path) && !path.endsWith('.test.ts')
 }
 

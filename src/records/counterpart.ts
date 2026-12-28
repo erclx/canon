@@ -69,7 +69,7 @@ function normalize(span: string): string {
   return span.trim().replace(/^\.\//, '')
 }
 
-function spans(text: string): string[] {
+export function spans(text: string): string[] {
   return [...text.matchAll(/`([^`]+)`/g)].map((match) => normalize(match[1]))
 }
 

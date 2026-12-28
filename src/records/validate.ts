@@ -25,6 +25,11 @@ import {
   readCounterpartRoot,
 } from '@/records/counterpart'
 import {
+  checkCoverage,
+  type CoverageRoot,
+  readCoverageRoot,
+} from '@/records/coverage'
+import {
   checkDeferrals,
   type DeferralRoot,
   readDeferralRoot,
@@ -102,6 +107,11 @@ export const FINDING_KINDS = [
   'evidence-unresolved',
   'context-unresolved',
   'verification-unresolved',
+  'case-unhandled',
+  'descriptions-missing',
+  'description-malformed',
+  'description-unsearched',
+  'description-unlisted',
 ] as const
 
 export type FindingKind = (typeof FINDING_KINDS)[number]
@@ -137,6 +147,12 @@ export interface ValidateReport {
    * never sets the exit, since every plan written before the line misses it.
    */
   readonly evidence?: readonly Finding[]
+  /**
+   * Each review case nothing in the plan handles and each page still telling
+   * the old behavior, carried by the plans kind alone. It never sets the exit,
+   * since every plan written before the two sections' form misses it.
+   */
+  readonly coverage?: readonly Finding[]
   /**
    * Each session map's words against its cap, carried by the sessions kind
    * alone. It never sets the exit, since a map refused near a compaction loses
@@ -280,6 +296,7 @@ const PLAN_SECTIONS = [
   'Files to touch',
   'Counterparts',
   'Callers',
+  'Descriptions',
   'Deferred',
   'Design references',
   'Behavior rows',
@@ -508,6 +525,17 @@ export function checkPlanEvidence(
       pathExists,
     ),
   ]
+}
+
+/** Reads a plan's coverage apart from `checkPlan`, for the reason `checkPlanEvidence` gives. */
+function checkPlanCoverage(
+  name: string,
+  text: string,
+  context: CoverageRoot,
+): Finding[] {
+  return checkCoverage(text, splitPlanSections(text), context).map((found) =>
+    finding(found.kind, name, found.subject, found.message),
+  )
 }
 
 const QUOTED_OR_WORD = /"[^"]*"|'[^']*'|\S+/g
@@ -1337,6 +1365,7 @@ async function validateFiles(
   check: (name: string, text: string) => Finding[],
   report: (text: string) => StructureEntry[],
   evidence?: (name: string, text: string) => Finding[],
+  coverage?: (name: string, text: string) => Finding[],
 ): Promise<ValidateReport> {
   const perFile = await Promise.all(
     files.map(async (file) => {
@@ -1344,6 +1373,7 @@ async function validateFiles(
       return {
         findings: check(file, text),
         evidence: evidence?.(file, text) ?? [],
+        coverage: coverage?.(file, text) ?? [],
         structure: report(text).map((entry) => ({
           ...entry,
           record: file,
@@ -1360,6 +1390,7 @@ async function validateFiles(
     findings: perFile.flatMap((one) => one.findings),
     structure: perFile.flatMap((one) => one.structure),
     ...(evidence && { evidence: perFile.flatMap((one) => one.evidence) }),
+    ...(coverage && { coverage: perFile.flatMap((one) => one.coverage) }),
   }
 }
 
@@ -1450,6 +1481,7 @@ export async function validateRecords(
     const callers = readCallersRoot(root)
     const deferrals = await readDeferralRoot(root)
     const behaviorRows = readBehaviorRows(root)
+    const coverage = await readCoverageRoot(root)
     const contextRead = hasContextFolder(root)
       ? (rel: string) => existsSync(join(root, rel))
       : undefined
@@ -1474,6 +1506,7 @@ export async function validateRecords(
       planStructure,
       (name, text) =>
         checkPlanEvidence(name, text, (rel) => existsSync(join(root, rel))),
+      (name, text) => checkPlanCoverage(name, text, coverage),
     )
   }
   if (kind === 'sessions') return validateSessionMaps(dir, names)
