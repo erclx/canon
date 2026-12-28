@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { bodyLines } from '@/markdown/scan'
 import { recordDirs } from '@/roots/record'
 import {
@@ -96,7 +96,8 @@ export async function approvePlan(
   if (!resolved.ok) return refuse(resolved.reason, resolved.message)
 
   const { path, plan } = resolved
-  if (!recordDirs(root, 'plans').includes(dirname(path))) {
+  const folders = recordDirs(root, 'plans').map((dir) => resolve(dir))
+  if (!folders.includes(dirname(resolve(path)))) {
     return refuse('no-plan', `${plan} is not a file in the plans folder.`)
   }
 

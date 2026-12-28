@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { planAnswers } from '@/tasks/answers'
 import { approvePlan } from '@/tasks/approve'
@@ -170,6 +170,18 @@ describe('approvePlan', () => {
 
     expect(outcome).toMatchObject({ ok: false, reason: 'unplaced' })
     await expect(readPlan()).resolves.toBe(text)
+  })
+
+  it('should approve a plan given by path under a relative root', async () => {
+    await seedPlan('# Feature: A gate\n\n## Summary\n')
+
+    const outcome = await approvePlan(
+      relative(process.cwd(), ROOT),
+      '.canon/plans/feature-gate.md',
+      CLAIM,
+    )
+
+    expect(outcome).toMatchObject({ ok: true, action: 'added' })
   })
 
   it('should refuse a file outside the plans folder and leave it alone', async () => {
