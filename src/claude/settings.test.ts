@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   detectIndent,
+  isEmptyAttribution,
   planSettings,
   readSettings,
   type SettingsRecord,
@@ -55,6 +56,22 @@ describe('detectIndent', () => {
 
   it('should fall back to two spaces for a single line file', () => {
     expect(detectIndent('{"a":1}')).toBe('  ')
+  })
+})
+
+describe('isEmptyAttribution', () => {
+  it('should match the pair of two empty strings an earlier setup wrote', () => {
+    expect(isEmptyAttribution({ commit: '', pr: '' })).toBe(true)
+  })
+
+  it.each([
+    ['a custom trailer', { commit: 'Co-authored-by: me', pr: '' }],
+    ['half the pair', { commit: '' }],
+    ['the pair with a third key', { commit: '', pr: '', sessionUrl: false }],
+    ['false', false],
+    ['no value', undefined],
+  ])('should not match %s', (_name, value) => {
+    expect(isEmptyAttribution(value)).toBe(false)
   })
 })
 
