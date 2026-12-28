@@ -325,7 +325,7 @@ export function register(program: Command): void {
     .description('Report scratch nobody has touched in a while, and delete it')
     .argument(
       '[paths...]',
-      'Entries to narrow the run to, each as the report lists it',
+      'Entries to narrow the run to, each as the report lists it, or a folder of them',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
@@ -351,6 +351,10 @@ export function register(program: Command): void {
         'its path is passed. A passed path matching no old entry refuses the',
         'run before anything is deleted.',
         '',
+        'A passed folder inside tmp/, such as tmp/hooks, selects every old entry',
+        'in it, and --write still keeps the ones a record names. tmp/ itself is',
+        'refused, since it would select everything.',
+        '',
         'tmp/handoff/ and tmp/pr/poll/ are never offered, since a reader deletes',
         'a handoff itself and a poll baseline is live state. The pre-split names',
         'the same two folders replaced (memory-routing/, teach-promotion/,',
@@ -373,6 +377,7 @@ export function register(program: Command): void {
         '  canon records prune-tmp',
         '  canon records prune-tmp --write',
         '  canon records prune-tmp .canon/tmp/old-spike --write',
+        '  canon records prune-tmp .canon/tmp/hooks --write',
         '  canon records prune-tmp --older-than 30 --json',
         '',
       ].join('\n'),

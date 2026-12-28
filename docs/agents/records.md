@@ -47,7 +47,7 @@ A `push` refusal taken once the records history exists carries `refusedSince`, t
 - A clone's `.git/` counts toward its size and not its age, since a background fetch rewrites it
 - An old entry a markdown record names is listed under `cited`, with the records in `citedBy`, and a bare `--write` keeps it
 - A path with a `<slug>` placeholder holds nothing, and a wildcard in a file name holds the folder around it
-- Paths narrow the run to those entries, as in `canon records prune-tmp .canon/tmp/old-spike --write`, which deletes one even when a record names it
+- Paths narrow the run, and a write deletes a named entry even when a record names it. A folder such as `.canon/tmp/hooks` takes every old entry in it that no record names.
 - `canon hooks post-merge` prints one line when old entries reach 1 GB, `cited` ones included, and deletes nothing
 
 Type `/canon:records-tidy` in Claude Code to clear old scratch, design rounds, videos, and stray folders together. It moves the files a record needs first, then removes only the numbers you pick.
@@ -61,7 +61,7 @@ Branch on `reason` in the `--json` record, not the exit code.
 | Reason              | Meaning                                                                        |
 | ------------------- | ------------------------------------------------------------------------------ |
 | `no-folder`         | The project holds neither record root, from `size` or `prune-tmp`              |
-| `no-unit`           | A path passed to `prune-tmp` matches no old entry, and nothing was deleted     |
+| `no-unit`           | A path passed to `prune-tmp` matches or holds no old entry, so nothing went    |
 | `split-roots`       | Record folders sit under both roots. Finish the move or put them back together |
 | `no-repository`     | No `.canon/.records.git`. Run the setup above                                  |
 | `no-remote`         | The records history has no `origin`                                            |

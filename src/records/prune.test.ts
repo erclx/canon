@@ -384,6 +384,7 @@ describe('pruneScratch narrowed to named entries', () => {
     writeAt('.canon/tmp', 'other/a.md', 30)
     writeAt('.canon/tmp', 'held/a.md', 30)
     writeAt('.canon/tmp', 'fresh/a.md', 1)
+    writeAt('.canon/tmp', 'runs/today/a.md', 1)
     mkdirSync(join(ROOT, '.canon/tasks'), { recursive: true })
     writeFileSync(join(ROOT, '.canon/tasks/v1.md'), '`.canon/tmp/held/a.md`')
   })
@@ -405,6 +406,7 @@ describe('pruneScratch narrowed to named entries', () => {
       'free',
       'fresh',
       'other',
+      'runs',
     ])
   })
 
@@ -419,6 +421,8 @@ describe('pruneScratch narrowed to named entries', () => {
     ['a fresh entry', '.canon/tmp/fresh'],
     ['a file inside an entry', '.canon/tmp/other/a.md'],
     ['the scratch folder', '.canon/tmp'],
+    ['an empty path', ''],
+    ['a folder holding only fresh entries', '.canon/tmp/runs'],
     ['a path climbing out of scratch', '.canon/tmp/../tasks'],
     ['a record folder', '.canon/tasks'],
   ])(
@@ -459,6 +463,86 @@ describe('pruneScratch narrowed to named entries', () => {
       expect.objectContaining({ ok: false, reason: 'no-unit' }),
     ])
     expect(survived).toBe(true)
+  })
+})
+
+describe('pruneScratch narrowed to a folder of entries', () => {
+  beforeEach(() => {
+    writeAt('.canon/tmp', 'hooks/plan-guard/old-one', 30)
+    writeAt('.canon/tmp', 'hooks/plan-guard/old-two', 30)
+    writeAt('.canon/tmp', 'hooks/plan-guard/live', 1)
+    writeAt('.canon/tmp', 'hooks/plan-guard/held', 30)
+    writeAt('.canon/tmp', 'hooks-notes/a.md', 30)
+    mkdirSync(join(ROOT, '.canon/tasks'), { recursive: true })
+    writeFileSync(
+      join(ROOT, '.canon/tasks/v1.md'),
+      '`.canon/tmp/hooks/plan-guard/held`',
+    )
+  })
+
+  it('should delete the old entries in the folder no record names', async () => {
+    const report = await read(true, ['.canon/tmp/hooks/'])
+
+    expect([...report.deleted].sort()).toEqual([
+      '.canon/tmp/hooks/plan-guard/old-one',
+      '.canon/tmp/hooks/plan-guard/old-two',
+    ])
+    expect(report.cited.map((unit) => unit.path)).toEqual([
+      '.canon/tmp/hooks/plan-guard/held',
+    ])
+    expect(
+      readdirSync(join(ROOT, '.canon/tmp/hooks/plan-guard')).sort(),
+    ).toEqual(['held', 'live'])
+    expect(readdirSync(join(ROOT, '.canon/tmp')).sort()).toEqual([
+      'hooks',
+      'hooks-notes',
+    ])
+  })
+
+  it('should leave the entries a run never offers', async () => {
+    writeAt('.canon/tmp', 'pr/close/old.md', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4039-1111111.md', 1)
+    writeAt('.canon/tmp', 'pr/poll/baseline.json', 90)
+
+    const report = await read(true, ['.canon/tmp/pr'])
+
+    expect([...report.deleted].sort()).toEqual([
+      '.canon/tmp/pr/close',
+      '.canon/tmp/pr/review/4038',
+    ])
+    expect(existsSync(join(ROOT, '.canon/tmp/pr/poll/baseline.json'))).toBe(
+      true,
+    )
+    expect(
+      existsSync(join(ROOT, '.canon/tmp/pr/review/body-4039-1111111.md')),
+    ).toBe(true)
+  })
+
+  it('should refuse a folder holding only entries a run never offers', async () => {
+    writeAt('.canon/tmp', 'handoff/some-routing/note.md', 90)
+
+    const outcome = await pruneScratch(
+      ROOT,
+      OLDER_THAN,
+      true,
+      ['.canon/tmp/handoff'],
+      NOW,
+    )
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-unit' })
+  })
+
+  it('should delete an entry a record names when its own path comes too', async () => {
+    const report = await read(true, [
+      '.canon/tmp/hooks/plan-guard',
+      '.canon/tmp/hooks/plan-guard/held',
+    ])
+
+    expect(report.deleted).toContain('.canon/tmp/hooks/plan-guard/held')
+    expect(readdirSync(join(ROOT, '.canon/tmp/hooks/plan-guard'))).toEqual([
+      'live',
+    ])
   })
 })
 
