@@ -84,7 +84,7 @@ A correction carries no pick, so change nothing until the redraw is judged. A Fr
 
 A page that changes while the judge drives it earns a verdict on a build already gone. This section covers a served page or prototype, and a round of still frames alone carries no build number.
 
-- Show a build number on the page, and raise it on every save, never reusing one however close two saves fall
+- Take a board prototype's build from the version on its bar, as `Build 5`. On any other page, show a number and raise it on every save, never reusing one.
 - Send the build's name with the round and with every later build, as `Build <n>`, and the path of the file behind the page, since the judge gives no verdict on a build no message named
 - Name an app this session cannot number by its commit or release instead, as `Build <commit>`
 - Leave the files the judge drives alone until it sends `Build <name>: drive done`, drawing another round meanwhile. End the hold when the judge goes silent or ends.
@@ -112,6 +112,8 @@ The judge never decides a product question, and nothing about it is held for the
 ## App findings
 
 Read `app-findings.md` beside this file before the first message about a running app or prototype. It covers what the judge asks before it drives, the throwaway copy, and how this run logs and answers each finding.
+
+A finding whose title opens with `Option:`, or any other that would change a picked look, is never built as a fix. Show it to the operator as an option, drawn beside the current look per `prototype/versions.md` beside this file.
 
 ## The batch review
 

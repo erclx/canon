@@ -20,6 +20,15 @@ Most of what a round draws needs none of this, so settle that first and stop rea
 
 A surface that also adds a control takes both this file and the strip. Draw each state once, so a button that is busy while the form saves sits in the strip, and the form around it is drawn only where the form changes too.
 
+### A state or a scenario
+
+A state is how something looks, and a scenario is a shortcut to it on a working prototype. Each saves the operator a different thing.
+
+- Draw a state as a frame when its look is being chosen, so the options stand side by side
+- Add a scenario to the prototype's bar when a case is rare or takes many clicks to reach, such as a failed save, per `prototype/versions.md` beside this file
+- Add neither for something one easy click away, such as an open menu
+- Do both where a rare case also has a look to choose
+
 ## Which states
 
 Read the tables as what to check and never as a set to fill, since most surfaces reach only a few.

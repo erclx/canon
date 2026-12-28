@@ -33,6 +33,8 @@ Drive the served page as it stands when it writes nothing and shares nothing. Ot
 
 The page can change under a drive, so every reply opens on the build it is about, as `Build <name>`. The name is the one the design session sent, being the build number the page shows, or a commit or release for an app it cannot number. Ask for a name when none came.
 
+A board prototype shows its build on the bar across its top, where `Version 5 of 5` is `Build 5`.
+
 - Read the build number and a hash before and after each run, both times from the same source, being `sha256sum` on the file the message named or on the page `curl -sL <address>` returns
 - Give no verdict when the page shows a number no message named, or its hash moved under one name. Ask the design session which build to judge.
 - Start the whole run again when the build changed under it, once a message has named the new one, since a shared stylesheet can touch every screen
@@ -58,6 +60,7 @@ F<n>. <title> | <screen> | <width> | <theme> | <what was seen> | <capture path>
 ```
 
 - Verify each finding on the rendered page before sending it, reading the live accessible name, text, or layout rather than the source, since a string in code can render as something else
+- Open the title with `Option:` when the finding would change a look the operator picked, such as a bar's width, and never send it as a fix. The pick is theirs to change.
 - Send findings in batches as they are found, rather than holding them to the end
 - Send `Retract F<n>: <reason>` once a finding already sent proves wrong, and never resend it changed under the same number
 - Re-check every open finding when the design session reports a redeploy, replying `F<n>: fixed`, `F<n>: still open`, or `F<n>: changed` with what changed

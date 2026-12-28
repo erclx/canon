@@ -181,4 +181,4 @@ Ask one finding or one round per question, never several picks batched into one 
 
 A board frame is one section fitted to its content, so it cannot show how an element behaves across the page. Decide a finding about behavior across sections on a served prototype of the whole page instead.
 
-Behavior across sections covers scroll, a sticky or pinned element, a fixed header, and a theme switch, while composition stays on the board. A picked app or product surface takes the board prototype `prototype.md` beside this file states, and a drive serves its own copy, as `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md` states.
+Behavior across sections covers scroll, a sticky or pinned element, a fixed header, and a theme switch. Composition stays on the board. A picked surface takes the prototype in `prototype.md`, above its options on one page per `prototype/sections.md`, and a drive serves its own copy, per `${CLAUDE_SKILL_DIR}/../app-drive/references/drive-board.md`.
