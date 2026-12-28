@@ -70,8 +70,7 @@
 # serve = ["bun", "run", "preview"]
 # port = 4321
 
-# The project's own command that starts the app and leaves pictures and a
-# clip, for an app no browser opens. The UI review judges what it leaves.
+# The command that shows the app working, where no browser can open it.
 # [prove]
 # run = ["bun", "run", "screenshot"]
 
