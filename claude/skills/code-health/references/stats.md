@@ -25,11 +25,20 @@ Print these in order, one bullet each, and leave a line out only where `## When 
 
 Compute with a command over the records, never in your head.
 
-- **Main languages:** the top three by `lines`, named in words, such as TypeScript for `ts`. These totals include tests and fixtures, so say so.
+- **Main languages:** add the `lines` of one language's extensions first, per the list below, then take the top three. These totals include tests and fixtures, so say so.
 - **Recent changes:** the last entry is the current week and may be a day old, so write `so far this week` beside its figure
-- **Features and fixes:** a type absent from a week counts as zero there
+- **Features and fixes:** a type absent from a week counts as zero there, and the weeks named run from the first with a merge to the last
 - **Growth:** add the `lines` of the `lengthExtensions` at each end, and state both totals and the change. They include tests and fixtures.
 - **Close to the limit:** name at most three files with their lines, longest first, then how many more there are
+
+### Extensions of one language
+
+Census gives each extension a row of its own, so a language spread over several needs one total. Name the language in words, and never print it twice.
+
+- TypeScript: `ts`, `tsx`, `mts`, and `cts`
+- JavaScript: `js`, `jsx`, `mjs`, and `cjs`
+- Shell: `sh` and `bash`
+- Any other extension is a language alone, such as Python for `py`
 
 ## Shape
 
@@ -56,6 +65,7 @@ Say what is missing in the line's place, and never fill it by counting files you
 - **No tests:** `kinds.tests.files` at zero prints `Tests: none found`, with no ratio, since there is nothing to divide
 - **No code:** `kinds.code.files` at zero prints `Size: no code files found`, and the languages line is left out
 - **A young repository:** a week with a null `size` had no commit, so growth starts at the first week carrying one and names the weeks between, never twelve
+- **Under four weeks of history:** the recent changes line names the weeks since the first merge in place of four
 - **One week with a size:** print `Growth: too new to compare`, since one point shows no change
 - **Null `types`:** too few changes name their kind, so print `Features and fixes: not readable, since most changes do not name their kind`
 

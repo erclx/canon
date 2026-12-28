@@ -22,7 +22,7 @@ Five axes carry the report. Four answer from a verb, and two of those add a read
 
 ## The stats form
 
-The single argument `stats` asks for a short summary of size, tests, activity, and growth rather than the report. A folder of that name is reached as `./stats`. Any other argument skips this section.
+The single argument `stats` asks for a short summary of size, tests, activity, and growth rather than the report. A question about size or statistics that names no path takes this form too. A folder of that name is reached as `./stats`, and any other request skips this section.
 
 - The guards above hold, and none of the steps below run
 - Run `canon census --json`, `canon code audit --json`, and `canon history --json` bare from the project root, in parallel

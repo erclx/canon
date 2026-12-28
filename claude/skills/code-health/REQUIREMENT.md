@@ -13,12 +13,10 @@ A session asked for code health counts lines and lists files by hand, picking it
 
 ## Must
 
-- Report per file across file length, function length, comment blocks, inline code, and folder layout, marking each finding `measured` or `read`
-- Take every figure and checkpoint from `canon code audit`, `canon comments scan`, and `canon census` records, so the body holds no number
+- Report per file across file length, function length, comment blocks, inline code, and folder layout, marking each finding `measured` or `read`, with files close to the length limit named as a warning
+- Take every figure and checkpoint from a `canon` record, so the body holds no number, and answer `stats` from those records in at most eight plain lines
 - Report a refusal, an absent key, or a language no verb parses as an unread axis naming the cause
 - Add a trend section from `canon history` that names a long file among the hotspots first, with no verdict
-- List the files close to the length limit on a line of their own, as a warning and no finding
-- Answer `stats` with a summary of at most eight plain lines, every figure taken from the `canon census`, `canon code audit`, and `canon history` records
 - Name `plan-intake` as the next step for findings the operator wants to act on
 
 ## Must not
