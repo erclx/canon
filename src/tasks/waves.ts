@@ -1,12 +1,18 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { resolvePlanReference } from '@/tasks/answers'
+import { basename, join } from 'node:path'
+import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
 import { readPlanTargets, tasksDir } from '@/tasks/archive'
-import { type EvenSplit, evenSplit, type QueuedRow } from '@/tasks/even-waves'
-import { covers, readDeclarations } from '@/tasks/reach'
+import {
+  type EvenSplit,
+  evenSplit,
+  type QueuedRow,
+  readWaveNumber,
+} from '@/tasks/even-waves'
+import { covers, otherPlans, readDeclarations } from '@/tasks/reach'
 import {
   type BlockerClause,
+  type BoardGroup,
   type BoardRow,
   isFolder,
   isOperatorHeld,
@@ -19,7 +25,12 @@ const UP_NEXT = 'Up next'
 const IN_FLIGHT = 'In flight'
 const FIRST_WAVE = 1
 
-export const WAVES_REFUSALS = ['no-board', 'bad-input'] as const
+export const WAVES_REFUSALS = [
+  'no-board',
+  'bad-input',
+  'no-plan',
+  'archived',
+] as const
 
 export type WavesRefusal = (typeof WAVES_REFUSALS)[number]
 
@@ -115,6 +126,20 @@ function rowStem(row: BoardRow): string {
   return row.stem ?? row.label
 }
 
+/** The live plans a row's task links, in the order its `Plan:` line names them. */
+async function rowPlans(row: BoardRow, root: string): Promise<PlanResolved[]> {
+  const file = join(tasksDir(root), `${row.stem}.md`)
+  if (!row.stem || !existsSync(file)) return []
+
+  return readPlanTargets(await readFile(file, 'utf8'))
+    .map((target) => resolvePlanReference(root, target))
+    .flatMap((resolved) => (resolved.ok ? [resolved] : []))
+}
+
+function planStem(plan: string): string {
+  return basename(plan, '.md')
+}
+
 /**
  * Reads the paths every live plan a row's task links declares. A plan that
  * resolves to no live file leaves the row without one, which reads as unplanned.
@@ -126,14 +151,8 @@ async function readHolder(
 ): Promise<Holder> {
   const stem = rowStem(row)
   const waiting = row.waiting ?? ''
-  const file = join(tasksDir(root), `${row.stem}.md`)
   const none = { stem, plan: undefined, declared: [], queued, waiting }
-  if (!row.stem || !existsSync(file)) return none
-
-  const targets = readPlanTargets(await readFile(file, 'utf8'))
-  const plans = targets
-    .map((target) => resolvePlanReference(root, target))
-    .flatMap((resolved) => (resolved.ok ? [resolved] : []))
+  const plans = await rowPlans(row, root)
   if (plans.length === 0) return none
 
   const declared = await Promise.all(
@@ -144,16 +163,30 @@ async function readHolder(
 
   return {
     ...none,
-    plan: plans[0].plan.replace(/^.*\//, '').replace(/\.md$/, ''),
+    plan: planStem(plans[0].plan),
     declared: [...new Set(declared.flat())],
   }
+}
+
+/** The broader of two declarations when one covers the other. */
+function broader(left: string, right: string): string | undefined {
+  if (covers(left, right)) return left
+  return covers(right, left) ? right : undefined
+}
+
+/** Every path two declared sets share, sorted and each as the broader declaration. */
+function commonPaths(a: readonly string[], b: readonly string[]): string[] {
+  const common = a.flatMap((left) =>
+    b.flatMap((right) => broader(left, right) ?? []),
+  )
+  return [...new Set(common)].sort()
 }
 
 function overlap(a: Holder, b: Holder): string | undefined {
   for (const left of a.declared) {
     for (const right of b.declared) {
-      if (covers(left, right)) return left
-      if (covers(right, left)) return right
+      const path = broader(left, right)
+      if (path !== undefined) return path
     }
   }
   return undefined
@@ -169,19 +202,11 @@ function sharedPaths(holders: readonly Holder[]): SharedPath[] {
 
   for (let i = 0; i < holders.length; i += 1) {
     for (let j = i + 1; j < holders.length; j += 1) {
-      for (const left of holders[i].declared) {
-        for (const right of holders[j].declared) {
-          const path = covers(left, right)
-            ? left
-            : covers(right, left)
-              ? right
-              : undefined
-          if (path === undefined) continue
-
-          const stems = byPath.get(path) ?? new Set<string>()
-          stems.add(holders[i].stem).add(holders[j].stem)
-          byPath.set(path, stems)
-        }
+      const [left, right] = [holders[i], holders[j]]
+      for (const path of commonPaths(left.declared, right.declared)) {
+        const stems = byPath.get(path) ?? new Set<string>()
+        stems.add(left.stem).add(right.stem)
+        byPath.set(path, stems)
       }
     }
   }
@@ -300,6 +325,96 @@ export async function readSplitRows(
   return splitRows(await readQueue(rows, root), root)
 }
 
+async function readRows(
+  root: string,
+): Promise<readonly BoardRow[] | undefined> {
+  const ordering = orderingPath(root)
+  if (!existsSync(ordering)) return undefined
+  return readBoard(await readFile(ordering, 'utf8')).rows
+}
+
+function noBoard(root: string): WavesRefused {
+  return {
+    ok: false,
+    reason: 'no-board',
+    message: `No board at ${orderingPath(root)}, so there are no rows to group.`,
+  }
+}
+
+/** Another live plan naming a file the read plan also names. */
+export interface PlanShare {
+  /** The other plan's filename stem. */
+  readonly plan: string
+  /** The row whose task links it, null for a plan no row links. */
+  readonly stem: string | null
+  readonly group: BoardGroup | null
+  /** The number the row's `Waiting on` cell opens with, null when it carries none. */
+  readonly wave: number | null
+  /** Whether the row waits for the operator's word. */
+  readonly held: boolean
+  readonly paths: readonly string[]
+}
+
+export interface SharesReport {
+  readonly ok: true
+  readonly plan: string
+  /** How many paths the read plan declares, since none shares nothing. */
+  readonly declared: number
+  /** Sorted by plan. */
+  readonly shares: readonly PlanShare[]
+}
+
+/**
+ * Lists every other live plan declaring a path this one declares, whatever
+ * group its row sits in and whether or not that row is held. It writes nothing.
+ */
+export async function planShares(
+  root: string,
+  reference: string,
+): Promise<SharesReport | WavesRefused> {
+  const resolved = resolvePlanReference(root, reference)
+  if (!resolved.ok) return resolved
+
+  const rows = await readRows(root)
+  if (rows === undefined) return noBoard(root)
+
+  const declared = readDeclarations(await readFile(resolved.path, 'utf8'))
+  const [others, linked] = await Promise.all([
+    otherPlans(root, resolved.path),
+    Promise.all(
+      rows.map(async (row) => {
+        const plans = await rowPlans(row, root)
+        return { row, plans: plans.map(({ plan }) => planStem(plan)) }
+      }),
+    ),
+  ])
+
+  const shares = others.flatMap((other): PlanShare[] => {
+    const paths = commonPaths(declared, other.declared)
+    if (paths.length === 0) return []
+
+    const row = linked.find(({ plans }) => plans.includes(other.stem))?.row
+    const waiting = row?.waiting ?? ''
+    return [
+      {
+        plan: other.stem,
+        stem: row ? rowStem(row) : null,
+        group: row?.group ?? null,
+        wave: readWaveNumber(waiting) ?? null,
+        held: isOperatorHeld(waiting),
+        paths,
+      },
+    ]
+  })
+
+  return {
+    ok: true,
+    plan: planStem(resolved.plan),
+    declared: declared.length,
+    shares,
+  }
+}
+
 /**
  * Groups the Up next rows into waves and writes nothing. A row lands one wave
  * after the rows it waits on and the earlier rows it shares a path with. A
@@ -317,16 +432,9 @@ export async function planWaves(
     }
   }
 
-  const ordering = orderingPath(root)
-  if (!existsSync(ordering)) {
-    return {
-      ok: false,
-      reason: 'no-board',
-      message: `No board at ${ordering}, so there are no rows to group.`,
-    }
-  }
+  const rows = await readRows(root)
+  if (rows === undefined) return noBoard(root)
 
-  const { rows } = readBoard(await readFile(ordering, 'utf8'))
   const queue = await readQueue(rows, root)
   const { queued, running, reads } = queue
 

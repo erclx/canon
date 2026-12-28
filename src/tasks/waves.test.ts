@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { orderingPath } from '@/tasks/validate'
-import { planWaves, type WavesReport } from '@/tasks/waves'
+import { planShares, planWaves, type WavesReport } from '@/tasks/waves'
 
 let ROOT: string
 
@@ -640,5 +640,105 @@ describe('planWaves', () => {
   it('refuses when no board is on disk', async () => {
     const outcome = await planWaves(ROOT)
     expect(outcome).toMatchObject({ ok: false, reason: 'no-board' })
+  })
+})
+
+describe('planShares', () => {
+  async function shares(reference: string) {
+    const outcome = await planShares(ROOT, reference)
+    if (!outcome.ok) throw new Error(outcome.message)
+    return outcome
+  }
+
+  it('lists held rows and running rows naming the same files, each with its paths and wave', async () => {
+    await board(
+      [
+        { stem: 'own', paths: ['src/x.ts', 'src/y.ts', 'src/own.ts'] },
+        {
+          stem: 'held',
+          paths: ['src/y.ts', 'src/x.ts', 'src/held.ts'],
+          waiting: "Wave 7. Launch on the operator's word",
+        },
+        { stem: 'apart', paths: ['src/apart.ts'] },
+      ],
+      [{ stem: 'run', paths: ['src/x.ts'] }],
+    )
+
+    expect(await shares('own')).toEqual({
+      ok: true,
+      plan: 'feature-own',
+      declared: 3,
+      shares: [
+        {
+          plan: 'feature-held',
+          stem: 'held',
+          group: 'Up next',
+          wave: 7,
+          held: true,
+          paths: ['src/x.ts', 'src/y.ts'],
+        },
+        {
+          plan: 'feature-run',
+          stem: 'run',
+          group: 'In flight',
+          wave: null,
+          held: false,
+          paths: ['src/x.ts'],
+        },
+      ],
+    })
+  })
+
+  it('lists a live plan no row links, with no stem or group', async () => {
+    await board([{ stem: 'own', paths: ['src/x.ts'] }])
+    await writePlan('loose', ['src/x.ts'])
+
+    expect((await shares('own')).shares).toEqual([
+      {
+        plan: 'feature-loose',
+        stem: null,
+        group: null,
+        wave: null,
+        held: false,
+        paths: ['src/x.ts'],
+      },
+    ])
+  })
+
+  it('names the row of a plan its task links second', async () => {
+    await board([
+      { stem: 'own', paths: ['src/x.ts'] },
+      { stem: 'other', paths: ['src/other.ts'] },
+    ])
+    await writePlan('second', ['src/x.ts'])
+    await writeFile(
+      join(recordDir(ROOT, 'tasks'), 'other.md'),
+      '# other\n\nPlan: [a](../plans/feature-other.md), [b](../plans/feature-second.md)\n',
+      'utf8',
+    )
+
+    expect((await shares('own')).shares).toMatchObject([
+      { plan: 'feature-second', stem: 'other' },
+    ])
+  })
+
+  it('names the folder where one plan declares a folder over the file', async () => {
+    await board([
+      { stem: 'own', paths: ['src/tasks/x.ts'] },
+      { stem: 'wide', paths: ['src/tasks'] },
+    ])
+
+    expect((await shares('own')).shares).toMatchObject([
+      { stem: 'wide', paths: ['src/tasks'] },
+    ])
+  })
+
+  it('refuses a plan that resolves to no file', async () => {
+    await board([])
+
+    expect(await planShares(ROOT, 'gone')).toMatchObject({
+      ok: false,
+      reason: 'no-plan',
+    })
   })
 })

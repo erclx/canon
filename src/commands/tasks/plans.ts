@@ -26,7 +26,14 @@ import {
   type ReachOutcome,
 } from '@/tasks/reach'
 import { type EvenSplit, listSizes, type SplitStop } from '@/tasks/even-waves'
-import { planWaves, type WavesOutcome } from '@/tasks/waves'
+import { groupTokens } from '@/tasks/validate'
+import {
+  planShares,
+  planWaves,
+  type SharesReport,
+  type WavesOutcome,
+  type WavesRefused,
+} from '@/tasks/waves'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 
@@ -47,6 +54,7 @@ interface LaunchableCommandOptions {
 }
 
 interface WavesCommandOptions {
+  readonly plan?: string
   readonly waves?: string
   readonly json?: boolean
   readonly root?: string
@@ -511,6 +519,19 @@ function reportReach(
 
 async function runWaves(opts: WavesCommandOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
+  if (opts.plan !== undefined) {
+    if (opts.waves !== undefined) {
+      return refuseWaves(
+        {
+          reason: 'bad-input',
+          message: '--plan reads one plan and splits nothing. Drop --waves.',
+        },
+        opts.json ?? false,
+      )
+    }
+    return reportShares(await planShares(root, opts.plan), opts.json ?? false)
+  }
+
   const waves = opts.waves === undefined ? undefined : Number(opts.waves)
   return reportWaves(await planWaves(root, { waves }), opts.json ?? false)
 }
@@ -558,21 +579,54 @@ function reportSplit(split: EvenSplit): void {
   }
 }
 
-function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
-  if (!outcome.ok) {
-    if (emitJson) {
-      process.stdout.write(
-        `${JSON.stringify({ ok: false, reason: outcome.reason, message: outcome.message })}\n`,
-      )
-      return 1
-    }
-
-    intro('canon tasks waves')
-    logStep('Refused')
-    logError(outcome.message)
-    outro()
+function refuseWaves(
+  { reason, message }: Pick<WavesRefused, 'reason' | 'message'>,
+  emitJson: boolean,
+): number {
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ok: false, reason, message })}\n`)
     return 1
   }
+
+  intro('canon tasks waves')
+  logStep('Refused')
+  logError(message)
+  outro()
+  return 1
+}
+
+function reportShares(
+  outcome: SharesReport | WavesRefused,
+  emitJson: boolean,
+): number {
+  if (!outcome.ok) return refuseWaves(outcome, emitJson)
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify(outcome, groupTokens)}\n`)
+    return 0
+  }
+
+  intro('canon tasks waves')
+  logStep(outcome.plan)
+  if (outcome.declared === 0) {
+    logWarn('names no file, so nothing was compared')
+  } else if (outcome.shares.length === 0) {
+    logInfo('no other live plan names its files')
+  }
+  for (const share of outcome.shares) {
+    const place = [
+      share.group ?? 'no row',
+      ...(share.wave === null ? [] : [`wave ${share.wave}`]),
+      ...(share.held ? ['held'] : []),
+    ].join(', ')
+    logInfo(`${share.stem ?? share.plan} (${place})`)
+    for (const path of share.paths) logInfo(`  ${path}`)
+  }
+  outro()
+  return 0
+}
+
+function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
+  if (!outcome.ok) return refuseWaves(outcome, emitJson)
 
   if (emitJson) {
     process.stdout.write(`${JSON.stringify(outcome)}\n`)
@@ -949,6 +1003,10 @@ export function registerPlans(tasks: Command): void {
       '--waves <n>',
       'Waves in the suggested split, defaulting to as many as the board numbers',
     )
+    .option(
+      '--plan <plan>',
+      'List every other live plan naming the same files as this one instead',
+    )
     .addHelpText(
       'after',
       [
@@ -973,6 +1031,15 @@ export function registerPlans(tasks: Command): void {
         '             `even`, the `stops` that keep it uneven, `folders` over',
         '             another row, rows `left` out, and whether it `stopped`',
         '',
+        'With --plan, a plan path or its slug, the record holds in their place:',
+        '  plan       the plan read',
+        '  declared   how many paths it names, where 0 means nothing was compared',
+        '  shares     each other live plan naming one of them, sorted by plan, with',
+        '             the `stem` and `group` of its row, the `wave` its cell opens',
+        '             with, whether it is `held`, and the shared `paths`, a folder',
+        '             standing for the files under it. A plan no row links reads',
+        '             null for the stem, the group, and the wave.',
+        '',
         'The suggested split:',
         '  uses as many waves as the board numbers, read only from a Waiting on',
         '  cell opening `Wave <n>.`, or the fewest the next two rules allow. More',
@@ -989,8 +1056,9 @@ export function registerPlans(tasks: Command): void {
         '',
         'Exit codes:',
         '  0  the board was read, with an empty Up next included',
-        '  1  refused as no-board, or as bad-input on a malformed --waves, with',
-        '     the reason on stderr or in the JSON record',
+        '  1  refused as no-board, as bad-input on a malformed --waves or one',
+        '     beside --plan, or as no-plan or archived on the plan --plan names,',
+        '     with the reason on stderr or in the JSON record',
         '',
         'Rows in one of `waves` declare no common path. A row waiting on another, or',
         'sharing a path with an earlier row, lands in a later wave. A shared path',
@@ -1004,6 +1072,7 @@ export function registerPlans(tasks: Command): void {
         '  canon tasks waves',
         '  canon tasks waves --json',
         '  canon tasks waves --waves 3',
+        '  canon tasks waves --plan feature-merge-wave --json',
         '',
       ].join('\n'),
     )

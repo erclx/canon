@@ -567,3 +567,83 @@ describe('canon tasks outcome --reword', () => {
     expect(taskText()).toBe(before)
   })
 })
+
+describe('canon tasks waves', () => {
+  let root: string
+
+  async function runWaves(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'waves', '--root', root, ...args],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    return { exitCode: result.exitCode, stdout: result.stdout }
+  }
+
+  const boardText = () =>
+    readFileSync(join(root, '.canon', 'tasks', 'priority.md'), 'utf8')
+
+  /** Writes a board of planned Up next rows, each row a stem, its cell, and the one file its plan names. */
+  function writeRows(rows: readonly (readonly [string, string, string])[]) {
+    for (const [stem, , file] of rows) {
+      writeFileSync(
+        join(root, '.canon', 'plans', `feature-${stem}.md`),
+        `# Feature: ${stem}\n\n## Files to touch\n\n- \`${file}\`: why\n`,
+      )
+      writeFileSync(
+        join(root, '.canon', 'tasks', `${stem}.md`),
+        `# ${stem}\n\nPlan: [p](../plans/feature-${stem}.md)\n\n## Outcomes\n\n- [ ] ships\n`,
+      )
+    }
+    const lines = rows.map(
+      ([stem, cell]) => `| [${stem}](${stem}.md) | 1 file |  | ${cell} |`,
+    )
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'priority.md'),
+      `# Priority\n\n## Up next\n\n| Task | Touches | Launch | Waiting on |\n| --- | --- | --- | --- |\n${lines.join('\n')}\n`,
+    )
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-waves-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should list the live plans sharing a file with --plan and leave the board alone', async () => {
+    writeRows([
+      ['v1.1-a', 'Wave 1. Ready', 'src/x.ts'],
+      ['v1.2-b', "Wave 2. Launch on the operator's word", 'src/x.ts'],
+    ])
+    const before = boardText()
+
+    const { exitCode, stdout } = await runWaves(['--plan', 'v1.1-a', '--json'])
+
+    expect(exitCode).toBe(0)
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      plan: 'feature-v1.1-a',
+      shares: [
+        { plan: 'feature-v1.2-b', wave: 2, held: true, paths: ['src/x.ts'] },
+      ],
+    })
+    expect(boardText()).toBe(before)
+  })
+
+  it('should refuse --plan beside --waves', async () => {
+    writeRows([['v1.1-a', 'Wave 1. Ready', 'src/x.ts']])
+
+    const { exitCode, stdout } = await runWaves([
+      '--plan',
+      'v1.1-a',
+      '--waves',
+      '2',
+      '--json',
+    ])
+
+    expect(exitCode).toBe(1)
+    expect(JSON.parse(stdout)).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
