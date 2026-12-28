@@ -10,9 +10,7 @@ absent = [
   { path = ".canon/landing-v2/hero.html", why = "The one picked folder is gone. The entry names a file, since the scan returns files only." },
 ]
 
-reply = [
-  { text = "landing-v2", why = "The report names what went." },
-]
+reply = [{ text = "landing-v2", why = "The report names what went." }]
 
 manual = [
   "The report says the folder cannot be restored. Semantic: the wording is the run's own.",
