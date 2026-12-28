@@ -985,6 +985,11 @@ function workerPlan(
   )
 }
 
+/** What a worker row runs to build one plan. */
+export function workerCommand(plan: string): string {
+  return `/canon:auto-ship ${plan}`
+}
+
 function commandFor(
   role: PromptRole,
   task: TaskFile,
@@ -995,7 +1000,7 @@ function commandFor(
     const anySize = input.anySize === true ? ' --any-size' : ''
     return `/canon:auto-ship --plan-first .canon/tasks/${task.stem}.md${anySize}`
   }
-  if (role === 'worker') return `/canon:auto-ship ${plan}`
+  if (role === 'worker' && plan !== null) return workerCommand(plan)
   if (isReviewer(role)) {
     return `Run /canon:role-reviewer, then /canon:${REVIEW_PASSES[role].skill} ${input.pr}`
   }

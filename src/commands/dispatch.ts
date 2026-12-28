@@ -20,6 +20,12 @@ import {
   type HandoverPull,
   prepareHandover,
 } from '@/dispatch/handover'
+import {
+  type LaunchedOutcome,
+  type LaunchedRow,
+  type LaunchMatch,
+  recordLaunched,
+} from '@/dispatch/launched'
 import { projectRoster } from '@/dispatch/roster'
 import { type StartOutcome, startReviewer } from '@/dispatch/start'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
@@ -114,7 +120,8 @@ function report(
     | RemoveOutcome
     | RefreshOutcome
     | StartOutcome
-    | HandoverOutcome,
+    | HandoverOutcome
+    | LaunchedOutcome,
   emitJson: boolean,
   describe: () => void,
 ): number {
@@ -434,11 +441,56 @@ async function runHandover(
   return code
 }
 
+const MATCHED_BY: Record<LaunchMatch, string> = {
+  branch: 'its branch',
+  name: 'its queued name',
+  command: 'the command in its log',
+}
+
+function launchedRow(row: LaunchedRow): void {
+  const { task, session, picked, runs, runsAsPicked } = row
+  logInfo(
+    `${task} is built by ${session.name} (${session.sessionId}), told by ${MATCHED_BY[row.by]}.`,
+  )
+  const pick = `${picked.model} at ${picked.effort} was picked`
+  if (runsAsPicked === false) {
+    logWarn(
+      `${session.name} runs ${runs.model ?? 'an unread model'} at ${runs.effort ?? 'an unread effort'}, and ${pick}.`,
+    )
+  } else if (runsAsPicked === null) {
+    logWarn(
+      `What ${session.name} runs at could not be read in full, and ${pick}.`,
+    )
+  }
+}
+
+async function runLaunched(opts: RootOptions): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await recordLaunched(root)
+
+  return report('canon dispatch launched', outcome, opts.json ?? false, () => {
+    if (!outcome.ok) return
+    const { launched, several, waiting } = outcome
+    logStep('Launched')
+    if (launched.length === 0) logInfo('No new builder was found.')
+    launched.forEach(launchedRow)
+    for (const { task, sessions } of several) {
+      const names = sessions
+        .map(({ name, sessionId }) => `${name} (${sessionId})`)
+        .join(', ')
+      logWarn(`${task} was left alone, since several match it: ${names}.`)
+    }
+    for (const { task } of waiting) {
+      logInfo(`${task} stays queued, since no live session runs it.`)
+    }
+  })
+}
+
 export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
     .description(
-      "Start a wave's reviewer, hand it pull requests, and manage the hand-launch queue and saved lines in .canon/dispatch/",
+      "Start a wave's reviewer, hand it pull requests, record builders started by hand, and manage the hand-launch queue and saved lines in .canon/dispatch/",
     )
     .helpOption('-h, --help', 'Show this help message')
 
@@ -594,6 +646,55 @@ export function register(program: Command): void {
     )
     .action(async (number: string, opts: HandoverOptions) => {
       process.exitCode = await runHandover(number, opts)
+    })
+
+  dispatch
+    .command('launched')
+    .description(
+      'Record each builder the operator started by hand and move its row',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It reads every queued worker prompt, and every row under Up next marked for',
+        'a hand launch whose prompt an add already dropped. Each is matched to a live',
+        'session of this project by the branch it holds, then by its queued name,',
+        'then by the launch command in its log. A plan-first row is matched by its',
+        'branch alone, and the calling session never matches.',
+        '',
+        "A match goes on the task's Sessions: line, moves the row from Up next to In",
+        'flight, and clears the queued prompt. Run it again at any time.',
+        '',
+        'The record carries three lists:',
+        '  launched  each builder recorded, with task, plan, session, by, picked, and',
+        '            runs. runsAsPicked is false on another model or effort, and null',
+        '            when either could not be read, as before a first reply',
+        '  several   rows two or more live sessions match, left as they were',
+        '  waiting   queued rows no live session runs, which stay queued',
+        '',
+        'Refusals:',
+        '  malformed   a hand edit broke the prompts file',
+        '  no-board    priority.md is missing or could not be read',
+        '  no-roster   the live sessions could not be read',
+        '  unrecorded  a builder was found and not written down, named under left with',
+        '              the cause. The lists above still say what was done',
+        '',
+        'Exit codes:',
+        '  0  every builder found was recorded, none included',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch launched',
+        '  canon dispatch launched --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: RootOptions) => {
+      process.exitCode = await runLaunched(opts)
     })
 
   const prompts = dispatch
