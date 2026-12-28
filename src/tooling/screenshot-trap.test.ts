@@ -1,16 +1,18 @@
-import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
+import { type SpawnSyncReturns, spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SCRIPT = join(
   import.meta.dirname,
@@ -82,6 +84,14 @@ const runScript = (captureExitCode: number): SpawnSyncReturns<string> => {
   })
 }
 
+const isRunning = (pid: string): boolean => {
+  const { stdout } = spawnSync('ps', ['-o', 'stat=', '-p', pid], {
+    encoding: 'utf8',
+  })
+  // A zombie has ended and only waits for its parent to read it.
+  return stdout.trim() !== '' && !stdout.trim().startsWith('Z')
+}
+
 describe('screenshot.sh EXIT trap', () => {
   it('should exit 0 on a successful capture when the preview pid has already exited by trap time', () => {
     const result = runScript(0)
@@ -142,4 +152,33 @@ describe('screenshot.sh EXIT trap', () => {
       }
     }
   })
+
+  it('should end the capture and every further server when the run is interrupted', async () => {
+    copyStub('bun', 'bun-serving-capture.sh')
+    const started = join(fixture, 'started')
+    const run = spawn('bash', [SCRIPT], {
+      cwd: fixture,
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        EXTRA_PORT: await freePort(),
+        PATH: `${bin}:${process.env.PATH}`,
+        PREVIEW_PORT: previewPort,
+        READY_MARKER: readyMarker,
+        STARTED_MARKER: started,
+      },
+    })
+    const closed = new Promise((resolve) => run.once('close', resolve))
+    await vi.waitUntil(() => existsSync(started), { timeout: 10_000 })
+    const [harness, extra, dir] = readFileSync(started, 'utf8')
+      .trim()
+      .split(' ')
+
+    run.kill('SIGTERM')
+    await closed
+
+    expect(isRunning(harness)).toBe(false)
+    expect(isRunning(extra)).toBe(false)
+    expect(existsSync(dir)).toBe(false)
+  }, 20_000)
 })

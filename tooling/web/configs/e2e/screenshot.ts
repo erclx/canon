@@ -1,16 +1,31 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 import { chromium } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { mkdir } from 'fs/promises'
 import path from 'path'
-import { pathToFileURL } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 
+import {
+  isAnswering,
+  prepareServers,
+  readPreviewWrites,
+  type ServerEnv,
+} from './capture-servers'
+import { acquireSlots, type Slot, SLOTS_DIR } from './capture-slots'
 import type {
   CaptureCase,
   CaptureModule,
   CaptureSection,
   Viewport,
 } from './capture-types'
+import {
+  captureAll,
+  type CaptureResult,
+  serveCaptures,
+  spawnWorker,
+  WORKER_FLAG,
+  workerCount,
+} from './capture-workers'
 
 /**
  * The three `evidence` widths are the narrow end of the phone, tablet, and
@@ -290,9 +305,11 @@ const VIEWPORT_NAMES = new Set([
   REFLOW_FLOOR.name,
 ])
 
+const isWorker = process.argv.includes(WORKER_FLAG)
+
 for (const { captureCase, file } of SOURCED) {
   for (const name of captureCase.excludeViewports ?? []) {
-    if (!VIEWPORT_NAMES.has(name)) {
+    if (!VIEWPORT_NAMES.has(name) && !isWorker) {
       console.warn(
         `${file}: case ${captureCase.section}/${captureCase.theme} excludes '${name}', which no viewport carries. Ignored.`,
       )
@@ -640,15 +657,12 @@ async function shoot(
   console.log(`captured ${target}`)
 }
 
-const browser = await chromium.launch()
-const consoleErrors: string[] = []
-const reflowFailures: string[] = []
-let ranCases = 0
-
-for (const { captureCase, kind, viewport, label } of RUNS) {
-  if (captureCase.evidence && requireBaseUrl) continue
-
-  ranCases++
+/** Takes one run in a context of its own, writing its frames or checking its reflow. */
+async function capture(
+  browser: Browser,
+  { captureCase, kind, viewport, label }: CaptureRun,
+): Promise<CaptureResult> {
+  const consoleErrors: string[] = []
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     // A page honoring the preference lands its own motion at the end state,
@@ -660,9 +674,7 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
 
   if (checkConsoleClean) {
     page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(`${label}: ${msg.text()}`)
-      }
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
     })
   }
 
@@ -674,12 +686,10 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
   const sections = await settle(page, label, captureCase.sections ?? [])
 
   if (kind === 'reflow') {
-    for (const problem of await readReflow(page)) {
-      reflowFailures.push(`${label}: ${problem}`)
-    }
+    const reflow = await readReflow(page)
     console.log(`checked ${label}`)
     await context.close()
-    continue
+    return { reflow, consoleErrors }
   }
 
   const mask = await resolveMask(page, label, captureCase.mask ?? [])
@@ -702,27 +712,150 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
   }
 
   await context.close()
+  return { reflow: [], consoleErrors }
 }
 
-await browser.close()
+/** `SCREENSHOT_WORKERS`, or undefined when unset. */
+function readAskedWorkers(): number | undefined {
+  const asked = process.env.SCREENSHOT_WORKERS?.trim()
+  if (!asked) return undefined
+  if (!/^[1-9]\d*$/.test(asked)) {
+    console.error(`SCREENSHOT_WORKERS is not a whole number from 1: ${asked}`)
+    process.exit(1)
+  }
+  return Number(asked)
+}
 
-if (requireBaseUrl && ranCases === 0) {
-  console.error(
-    'every CASES entry is flagged evidence: true, so --require-base-url skipped all of them and checked nothing',
+/** The run's slots, held until it exits. A folder nothing can write gives one worker and no limit. */
+async function holdSlots(wanted: number): Promise<readonly Slot[]> {
+  try {
+    const slots = await acquireSlots(SLOTS_DIR, wanted, {
+      onWait: () =>
+        console.warn(
+          `Other captures on this machine hold every slot in ${SLOTS_DIR}. Waiting for one.`,
+        ),
+    })
+    process.on('exit', () => {
+      for (const slot of slots) slot.release()
+    })
+    return slots
+  } catch (error) {
+    console.warn(
+      `No capture slot could be taken in ${SLOTS_DIR}, so one worker runs: ${String(error)}`,
+    )
+    return [{ index: 0, release: () => {} }]
+  }
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Splits the runs over the workers this project and machine allow, and returns each label's result. */
+async function captureRuns(
+  runs: readonly CaptureRun[],
+): Promise<ReadonlyMap<string, CaptureResult>> {
+  const asked = readAskedWorkers()
+  if (runs.length === 0) return new Map()
+
+  const read = readPreviewWrites(process.cwd())
+  if (read.kind === 'refused') {
+    console.warn(
+      `[preview] under canon/config ${read.detail}, so one worker runs.`,
+    )
+  }
+  const serversDir = process.env.CAPTURE_SERVERS_DIR
+  // A server that saves files is copied only where `preview-server.sh` built it and ends the copies.
+  const canSplit =
+    read.kind === 'none' || (read.kind === 'read' && serversDir !== undefined)
+  // A live site is never loaded by several workers at once.
+  const isOwnServer = LOOPBACK.has(hostname) && !requireBaseUrl
+
+  const slots = await holdSlots(
+    workerCount(runs.length, canSplit && isOwnServer ? asked : 1),
   )
-  process.exit(1)
-}
+  const [, ...extra] = slots.map((slot) => slot.index)
+  const servers: (() => Promise<ServerEnv | undefined>)[] = [
+    async () => ({}),
+    ...(read.kind === 'read' && serversDir !== undefined && extra.length > 0
+      ? prepareServers({
+          dir: serversDir,
+          baseUrl: BASE_URL,
+          preview: read.preview,
+          slots: extra,
+        })
+      : extra.map(() => async () => ({}))),
+  ]
 
-if (reflowFailures.length > 0) {
-  console.error(
-    `${reflowFailures.length} reflow failures at ${REFLOW_FLOOR.width}px, the WCAG Reflow floor. Fix the layout, or name '${REFLOW_FLOOR.name}' in the case's excludeViewports to defer it:`,
+  const script = fileURLToPath(import.meta.url)
+  const starts = servers.map((serve) => {
+    let served: Promise<ServerEnv | undefined> | undefined
+    return async (isRestart: boolean) => {
+      served ??= serve()
+      const env = await served
+      if (env === undefined) return undefined
+      const url = env.SCREENSHOT_BASE_URL ?? BASE_URL
+      if (isRestart && !(await isAnswering(url))) return undefined
+      return spawnWorker(script, args, env)
+    }
+  })
+  return captureAll(
+    runs.map((run) => run.label),
+    starts,
   )
-  for (const failure of reflowFailures) console.error(`  ${failure}`)
-  process.exitCode = 1
 }
 
-if (checkConsoleClean && consoleErrors.length > 0) {
-  console.error('console errors detected:')
-  for (const error of consoleErrors) console.error(`  ${error}`)
-  process.exit(1)
+if (isWorker) {
+  const browser = await chromium.launch()
+  const runByLabel = new Map(ALL_RUNS.map((run) => [run.label, run]))
+  serveCaptures(async (label) => {
+    const run = runByLabel.get(label)
+    if (run === undefined) throw new Error(`no case carries ${label}`)
+    return capture(browser, run)
+  })
+} else {
+  const runs = RUNS.filter(
+    ({ captureCase }) => !(captureCase.evidence && requireBaseUrl),
+  )
+  if (requireBaseUrl && runs.length === 0) {
+    console.error(
+      'every CASES entry is flagged evidence: true, so --require-base-url skipped all of them and checked nothing',
+    )
+    process.exit(1)
+  }
+  report(runs, await captureRuns(runs))
+}
+
+/** Prints what the workers found in case order, whichever finished first, and sets the exit code. */
+function report(
+  runs: readonly CaptureRun[],
+  results: ReadonlyMap<string, CaptureResult>,
+): void {
+  const list = (read: (result: CaptureResult) => readonly string[]): string[] =>
+    runs.flatMap(({ label }) => {
+      const result = results.get(label)
+      return result === undefined
+        ? []
+        : read(result).map((line) => `  ${label}: ${line}`)
+    })
+
+  const failed = list(({ error }) => (error === undefined ? [] : [error]))
+  if (failed.length > 0) {
+    console.error(
+      `${failed.length} of ${runs.length} captures failed:\n${failed.join('\n')}`,
+    )
+    process.exitCode = 1
+  }
+
+  const reflow = list((result) => result.reflow)
+  if (reflow.length > 0) {
+    console.error(
+      `${reflow.length} reflow failures at ${REFLOW_FLOOR.width}px, the WCAG Reflow floor. Fix the layout, or name '${REFLOW_FLOOR.name}' in the case's excludeViewports to defer it:\n${reflow.join('\n')}`,
+    )
+    process.exitCode = 1
+  }
+
+  const consoleErrors = list((result) => result.consoleErrors)
+  if (consoleErrors.length > 0) {
+    console.error(`console errors detected:\n${consoleErrors.join('\n')}`)
+    process.exitCode = 1
+  }
 }
