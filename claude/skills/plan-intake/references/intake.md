@@ -122,7 +122,8 @@ The index. It points at items and answers nothing itself.
 A rebuild changes only what an item now says.
 
 - Open counts the items whose question still waits on an answer or a pick, so it falls as the folder is answered
-- A row or a question its item no longer supports is taken out and named in the record's `dropped`
+- A line the items no longer support is taken out and named in the record's `dropped`, as is the row of a file that is gone
+- An item answered in words of its own keeps the row it has, and one in no row is named under `unplaced`
 - `canon intake agree` writes the agreed bundle, `Kept apart`, and `Reach:` rows, so nobody types their form
 - A section the command cannot read refuses the run as `unreadable`, with nothing written
 

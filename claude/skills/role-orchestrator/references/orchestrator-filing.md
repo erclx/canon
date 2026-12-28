@@ -44,6 +44,7 @@ An issue split over several items closes with the last of them to ship. Run `can
 - Pass the number when every other item under it is declined or already shipped
 - Hold it back while another item is unread, waiting on a pick, or still to ship under its own row
 - Check the board and its archive for an accepted item reading `holds` with no live task, since a task carrying no `Issue:` line is not seen
+- Match each accepted item to its own task before trusting a free reading, since the verb counts tasks and two that cover one item read as covering two
 - On a CLI without the verb, read the item headings closing on that number with `canon intake list <folder> --json`
 
 ## Filing a bundle

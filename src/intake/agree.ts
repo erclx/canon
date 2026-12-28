@@ -1,10 +1,11 @@
 import { type IntakeRefused, refuse } from '@/intake/folder'
-import { answeredCall, INDEX_FILE, isUnread } from '@/intake/items'
+import { answeredCall, INDEX_FILE } from '@/intake/items'
 import {
   addRows,
   builtSection,
   type ClusterFile,
   editOverview,
+  isReady,
   itemKey,
   itemRow,
   parseOverview,
@@ -165,8 +166,8 @@ function writeGroup(
     )
   }
 
-  // An unagreed bundle is the filing's proposal, which the operator's own grouping answers.
-  const proposals = name === undefined ? [] : groups.filter(touches)
+  // An unagreed bundle is the filing's proposal, which either answer settles.
+  const proposals = groups.filter(touches)
   if (
     name !== undefined &&
     groups.some((row) => row.name === name && !proposals.includes(row))
@@ -177,16 +178,27 @@ function writeGroup(
   const replaced = rows.filter(
     (row) =>
       proposals.includes(row) ||
-      (name !== undefined &&
-        row.kind === 'item' &&
-        rowKeys(row).every((key) => keys.has(key))),
+      (name !== undefined && row.kind === 'item' && touches(row)),
+  )
+  const listed = new Set(
+    rows
+      .filter((row) => row.kind === 'item' && !replaced.includes(row))
+      .flatMap(rowKeys),
   )
   const freed = new Set(
-    proposals.flatMap(rowKeys).filter((key) => !keys.has(key)),
+    replaced
+      .flatMap(rowKeys)
+      .filter(
+        (key) => !listed.has(key) && !(name !== undefined && keys.has(key)),
+      ),
   )
   const own = clusters.flatMap((cluster) =>
     cluster.items
-      .filter((item) => freed.has(itemKey(cluster.name, item.label)))
+      .filter(
+        (item) =>
+          freed.has(itemKey(cluster.name, item.label)) &&
+          (isReady(item) || answeredCall(item) === 'other'),
+      )
       .map((item) => itemRow(cluster.name, item)),
   )
   const row = groupRow(name, items, today)
@@ -244,7 +256,7 @@ export async function recordAgreement(
     if (agreement.reach !== undefined) {
       const unread = clusters.flatMap((cluster) =>
         cluster.items
-          .filter(isUnread)
+          .filter((item) => answeredCall(item) === 'unread')
           .map((item) => spell(itemKey(cluster.name, item.label))),
       )
       if (unread.length > 0) {

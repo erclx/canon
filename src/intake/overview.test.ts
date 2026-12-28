@@ -1,4 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -240,6 +247,170 @@ describe('writeOverview on a written overview', () => {
     await writeOverview(root, SLUG, TODAY)
 
     expect(overview()).toContain(sample)
+  })
+})
+
+describe('writeOverview on what a rebuild must not lose', () => {
+  it('should keep the row of an item accepted in other words', async () => {
+    const row = '- `01-exports.md` item 1, named by the crew'
+    seed({
+      '01-exports.md': clusterText('Exports', {
+        '1': { answer: 'Build the small one' },
+        '2': { answer: 'Build the big one' },
+      }),
+      '00-overview.md': `## Ready\n\n${row}\n`,
+    })
+
+    const outcome = await writeOverview(root, SLUG, TODAY)
+
+    expect(section('Ready')).toBe(row)
+    expect(outcome).toMatchObject({
+      dropped: [],
+      unplaced: ['01-exports.md item 2'],
+    })
+  })
+
+  it('should leave a file holding no item out, on a second run too', async () => {
+    seed({
+      '01-exports.md': EXPORTS,
+      'notes.md': '# Notes\n',
+      '99-next-session.md': '# Next\n',
+    })
+    await writeOverview(root, SLUG, TODAY)
+
+    const second = await writeOverview(root, SLUG, TODAY)
+
+    expect(section('Clusters')).not.toMatch(/notes|next-session/)
+    expect(second).toMatchObject({ ok: true, written: false })
+  })
+
+  it('should read back the row of a file whose name carries no number', async () => {
+    seed({ 'tide notes.md': EXPORTS })
+    await writeOverview(root, SLUG, TODAY)
+
+    expect(await writeOverview(root, SLUG, TODAY)).toMatchObject({
+      ok: true,
+      written: false,
+      dropped: [],
+    })
+  })
+
+  it('should name the table row of a file that is gone', async () => {
+    seed({ '02-exports.md': FOUR, '00-overview.md': WRITTEN })
+    seed({
+      '00-overview.md': WRITTEN.replace(/- Bundle rows.*\n/, ''),
+    })
+
+    const outcome = await writeOverview(root, SLUG, TODAY)
+
+    expect(outcome).toMatchObject({
+      dropped: expect.arrayContaining([
+        expect.stringContaining('Charts \\| tables'),
+      ]),
+    })
+  })
+
+  it('should name a count line that carries words a person added', async () => {
+    const line = '- Answered: 0 of 9, and the crew is slow to reply'
+    seed({
+      '01-exports.md': FOUR,
+      '00-overview.md': WRITTEN.replace('- Answered: 0 of 9', line),
+    })
+
+    const outcome = await writeOverview(root, SLUG, TODAY)
+
+    expect(outcome.ok && outcome.dropped).toContain(line)
+    expect(outcome.ok && outcome.dropped).not.toContain('- Suggested: 9 plan')
+  })
+
+  it('should keep the mode of the file and leave nothing beside it', async () => {
+    seed({ '01-exports.md': FOUR, '00-overview.md': WRITTEN })
+    const path = join(root, FOLDER, '00-overview.md')
+    chmodSync(path, 0o600)
+
+    await writeOverview(root, SLUG, TODAY)
+
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+    expect(readdirSync(join(root, FOLDER)).sort()).toEqual([
+      '00-overview.md',
+      '01-exports.md',
+    ])
+  })
+})
+
+describe('writeOverview on questions sorted under headings', () => {
+  const ASKED = clusterText('Exports', {
+    '1': { title: 'One', open: 'First?' },
+    '2': { title: 'Two', open: 'Second?' },
+    '3': { title: 'Three', open: 'Third?' },
+  })
+  const link = (label: string, title: string) =>
+    `[${title}](01-exports.md#${label}-${title.toLowerCase()})`
+
+  function asked(...lines: readonly string[]): string {
+    return `## Open questions\n\n${lines.join('\n')}\n`
+  }
+
+  it('should leave each question under its own heading', async () => {
+    const text = asked(
+      '### Now',
+      '',
+      `1. ${link('1', 'One')}`,
+      '',
+      '### Later',
+      '',
+      `1. ${link('2', 'Two')}`,
+      `2. ${link('3', 'Three')}`,
+    )
+    seed({ '01-exports.md': ASKED, '00-overview.md': text })
+
+    await writeOverview(root, SLUG, TODAY)
+
+    expect(section('Open questions')).toBe(
+      text.replace('## Open questions\n', '').trim(),
+    )
+  })
+
+  it('should renumber across headings a list that runs through them', async () => {
+    seed({
+      '01-exports.md': ASKED.replace(
+        /(First\?\n)- \*\*You:\*\*/,
+        '$1- **You:** plan',
+      ),
+      '00-overview.md': asked(
+        `1. ${link('1', 'One')}`,
+        `2. ${link('2', 'Two')}`,
+        '',
+        '### Later',
+        '',
+        `3. ${link('3', 'Three')}`,
+      ),
+    })
+
+    await writeOverview(root, SLUG, TODAY)
+
+    expect(section('Open questions')).toBe(
+      `1. ${link('2', 'Two')}\n\n### Later\n\n2. ${link('3', 'Three')}`,
+    )
+  })
+
+  it('should list a new question above the headings', async () => {
+    seed({
+      '01-exports.md': ASKED,
+      '00-overview.md': asked(
+        `1. ${link('1', 'One')}`,
+        '',
+        '### Later',
+        '',
+        `2. ${link('3', 'Three')}`,
+      ),
+    })
+
+    await writeOverview(root, SLUG, TODAY)
+
+    expect(section('Open questions')).toBe(
+      `1. ${link('1', 'One')}\n2. [Second?](01-exports.md#2-two)\n\n### Later\n\n3. ${link('3', 'Three')}`,
+    )
   })
 })
 

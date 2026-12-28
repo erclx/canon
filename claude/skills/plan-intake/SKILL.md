@@ -101,7 +101,7 @@ Then write what the command leaves to you, which a later run keeps.
 
 - Replace the description slot and the opening line on a record reading `created`, naming what the dump covers and the commit it was measured against
 - Add a bundle row for items sharing a file, in the form the intake standard's template fixes, then run the command again so it takes their own rows out
-- Read `dropped` on a resume pass, since it lists each row and question the items no longer support
+- Read `dropped` and `unplaced` on a resume pass. The first lists each line the items no longer support, and the second each item answered in words the command cannot place.
 - On `unreadable`, fix the section it names and run it again. Where the installed binary carries no such subcommand, write the file by hand per the standard.
 
 ### What the index never holds

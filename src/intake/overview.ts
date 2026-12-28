@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { formatTable } from '@/design/document'
 import { parseFrontmatter, readField } from '@/indexes/frontmatter'
@@ -25,6 +25,7 @@ import {
 } from '@/intake/items'
 import { bodyLines } from '@/markdown/scan'
 import { withLock } from '@/records/push-lock'
+import { writeAtomic } from '@/upstream/cursor'
 
 const LOCK_TIMING = { waitMs: 5_000, staleMs: 30_000 }
 
@@ -36,13 +37,20 @@ const NONE_READY = 'Nothing here is ready to ship yet.'
 const NONE_OPEN = 'No question is waiting on an answer.'
 
 const HEADERS = ['File', 'Holds', 'Items', 'Open'] as const
-const CLUSTER_NAME = /(?:^|[`[(])(\d+-[\w.-]+\.md)/
+/** Any markdown file name a table cell, a row, or a link can carry. */
+const FILE_NAME = '[^`|#()[\\]]+\\.md'
+const CLUSTER_NAME = new RegExp(`(?:^|[\`[(])(${FILE_NAME})`)
 const COUNT_LINE = /^- (?:Suggested: \d|Answered: \d+ of \d+)/
-const QUESTION =
-  /^\d+\.\s+(\[.+\]\((\d+-[\w.-]+\.md)#(\d+[a-z]*)(?:-[^)]*)?\).*)$/i
-const ONE_ITEM = /^-\s+`(\d+-[\w.-]+\.md)`\s+item\s+(\d+[a-z]*)\b/i
+const QUESTION = new RegExp(
+  `^(\\d+)(\\.\\s+\\[.+\\]\\((${FILE_NAME})#(\\d+[a-z]*)(?:-[^)]*)?\\).*)$`,
+  'i',
+)
+const ONE_ITEM = new RegExp(
+  `^-\\s+\`(${FILE_NAME})\`\\s+item\\s+(\\d+[a-z]*)\\b`,
+  'i',
+)
 const MANY_ITEMS = new RegExp(
-  `^-\\s+\`(\\d+-[\\w.-]+\\.md)\`\\s+items\\s+(${LABEL_LIST})\\b`,
+  `^-\\s+\`(${FILE_NAME})\`\\s+items\\s+(${LABEL_LIST})\\b`,
   'i',
 )
 const REACH_ROW = /^-\s+Reach:/i
@@ -76,8 +84,10 @@ export interface OverviewWritten {
   readonly items: number
   readonly open: number
   readonly unread: number
-  /** Rows a rebuild took out, since their items are settled, grouped, or gone. */
+  /** Lines a rebuild took out, since their items are settled, grouped, or gone. */
   readonly dropped: readonly string[]
+  /** Items answered in words no token covers and listed in no row, which a person has to place. */
+  readonly unplaced: readonly string[]
 }
 
 /** One `- ` row under `## Ready` that names items, and the lines it spans. */
@@ -179,7 +189,8 @@ function putBlock(
   }
 
   const inList = (a: string | undefined, b: string) =>
-    /^\s*-\s/.test(a ?? '') && b.startsWith('- ')
+    (/^\s*-\s/.test(a ?? '') && b.startsWith('- ')) ||
+    (/^\d+\.\s/.test(a ?? '') && /^\d+\.\s/.test(b))
   const lead = above !== undefined && above !== '' && !inList(above, block[0])
   const trail =
     below === undefined || (below !== '' && !inList(below, block.at(-1) ?? ''))
@@ -311,7 +322,7 @@ export function itemRow(file: string, item: IntakeItem): string {
 }
 
 /** Whether an item waits to be promoted, on its answer or on the filing's own call. */
-function isReady(item: IntakeItem): boolean {
+export function isReady(item: IntakeItem): boolean {
   const call = answeredCall(item)
   return (
     call === 'plan' || (call === 'unread' && suggestedCall(item) === 'plan')
@@ -326,7 +337,7 @@ function isWaiting(item: IntakeItem): boolean {
 function rebuildClusters(
   lines: string[],
   clusters: readonly ClusterFile[],
-): string | undefined {
+): string[] | string {
   const fenced = fencedLines(lines)
   const cells = (index: number) =>
     lines[index]
@@ -352,6 +363,7 @@ function rebuildClusters(
 
   const start = tables.at(0)
   const holds = new Map<string, string>()
+  const dropped: string[] = []
   let end = start ?? 1
 
   if (start !== undefined) {
@@ -366,6 +378,9 @@ function rebuildClusters(
         return `holds a table row naming no cluster file, being ${lines[end].trim()}`
       }
       holds.set(name, row[1])
+      if (!clusters.some((cluster) => cluster.name === name)) {
+        dropped.push(lines[end])
+      }
     }
   }
 
@@ -379,7 +394,7 @@ function rebuildClusters(
     ]),
   )
   putBlock(lines, start ?? 1, end - (start ?? 1), table.split('\n'))
-  return undefined
+  return dropped
 }
 
 const CALL_NAMES: readonly (readonly [Call, string])[] = [
@@ -391,6 +406,12 @@ const CALL_NAMES: readonly (readonly [Call, string])[] = [
   ['other', 'in other words'],
 ]
 
+const TALLY = `\\d+ (?:${CALL_NAMES.map(([, name]) => name).join('|')})`
+/** A count line exactly as this module writes one, so any other holds words a person added. */
+const BUILT_COUNT = new RegExp(
+  `^- (?:Suggested: |Answered: \\d+ of \\d+(?:, as |$))(?:${TALLY}(?:, ${TALLY})*)?$`,
+)
+
 function tally(calls: readonly Call[]): string {
   return CALL_NAMES.map(
     ([call, name]) =>
@@ -401,34 +422,29 @@ function tally(calls: readonly Call[]): string {
     .join(', ')
 }
 
-/** Replaces the lines a test picks with a block where the first one stood, or at the top. */
-function replaceLines(
+function rebuildVerdicts(
   lines: string[],
-  picked: readonly { readonly start: number; readonly count: number }[],
-  block: readonly string[],
-): void {
-  const at = picked.at(0)?.start ?? 1
-  const gone = new Set(
-    picked.flatMap(({ start, count }) =>
-      Array.from({ length: count }, (_, index) => start + index),
-    ),
-  )
-  const kept = lines.filter((_, index) => !gone.has(index))
-  lines.splice(0, lines.length, ...kept)
-  putBlock(lines, at, 0, block)
-}
-
-function rebuildVerdicts(lines: string[], items: readonly IntakeItem[]): void {
+  items: readonly IntakeItem[],
+): string[] {
   const fenced = fencedLines(lines)
   const picked = lines
     .map((text, start) => ({ text, start, count: 1 }))
     .filter(({ text, start }) => !fenced[start] && COUNT_LINE.test(text))
   const answered = items.map(answeredCall).filter((call) => call !== 'unread')
-
-  replaceLines(lines, picked, [
+  const block = [
     `- Suggested: ${tally(items.map(suggestedCall))}`,
     `- Answered: ${answered.length} of ${items.length}${answered.length > 0 ? `, as ${tally(answered)}` : ''}`,
-  ])
+  ]
+
+  const at = picked.at(0)?.start ?? 1
+  const gone = new Set(picked.map(({ start }) => start))
+  const kept = lines.filter((_, index) => !gone.has(index))
+  lines.splice(0, lines.length, ...kept)
+  putBlock(lines, at, 0, block)
+
+  return picked
+    .map(({ text }) => text)
+    .filter((text) => !BUILT_COUNT.test(text))
 }
 
 /** States an empty section in words, and takes the words out once it holds something. */
@@ -470,8 +486,14 @@ function rebuildReady(
     const item = known.get(key)
     return item !== undefined && isReady(item) && !bundled.has(key)
   }
+  // An answer in the operator's own words may accept the item, so its row is not this module's to drop.
+  const keeps = (key: string) => {
+    const item = known.get(key)
+    const isOwnWords = item !== undefined && answeredCall(item) === 'other'
+    return wanted(key) || (isOwnWords && !bundled.has(key))
+  }
   const single = rows.filter((row) => row.kind === 'item')
-  const stale = single.filter((row) => !rowKeys(row).some(wanted))
+  const stale = single.filter((row) => !rowKeys(row).some(keeps))
   const listed = new Set(single.flatMap(rowKeys))
   const added = clusters.flatMap((cluster) =>
     cluster.items
@@ -504,33 +526,64 @@ function questionText(item: IntakeItem): string {
   return (isToken ? item.title : open).replace(/[[\]]/g, '\\$&')
 }
 
+interface QuestionRow {
+  readonly start: number
+  readonly count: number
+  readonly number: number
+  /** The line after its number, being the link and any words beside it. */
+  readonly rest: string
+  readonly key: string
+}
+
+function readQuestions(lines: readonly string[]): QuestionRow[] {
+  const fenced = fencedLines(lines)
+  return lines.flatMap((text, start) => {
+    const match = fenced[start] ? null : QUESTION.exec(text)
+    if (!match) return []
+    return [
+      {
+        start,
+        count: rowSpan(lines, start),
+        number: Number(match[1]),
+        rest: match[2],
+        key: itemKey(match[3], match[4].toLowerCase()),
+      },
+    ]
+  })
+}
+
+/**
+ * Renumbers the questions still waiting where each one stands, and lists new
+ * ones after the last above any `###` heading. A list whose numbers start over
+ * starts over again, so questions sorted under headings keep their own counts.
+ */
 function rebuildQuestions(
   lines: string[],
   clusters: readonly ClusterFile[],
 ): string[] {
-  const fenced = fencedLines(lines)
-  const rows = lines.flatMap((text, start) => {
-    const match = fenced[start] ? null : QUESTION.exec(text)
-    if (!match) return []
-    const count = rowSpan(lines, start)
-    return [
-      {
-        start,
-        count,
-        key: itemKey(match[2], match[3].toLowerCase()),
-        text: match[1],
-        rest: lines.slice(start + 1, start + count),
-      },
-    ]
-  })
-
   const waiting = clusters.flatMap((cluster) =>
     cluster.items.filter(isWaiting).map((item) => ({ cluster, item })),
   )
   const keys = new Set(
     waiting.map(({ cluster, item }) => itemKey(cluster.name, item.label)),
   )
-  const kept = rows.filter((row) => keys.has(row.key))
+  const before = readQuestions(lines)
+  const stale = before.filter((row) => !keys.has(row.key))
+  const emptied =
+    stale.length === before.length ? stale.at(0)?.start : undefined
+
+  // Which list each kept row is in, counted before a removal can hide where one starts over.
+  let list = 0
+  const lists = before.flatMap((row, index) => {
+    if (index > 0 && row.number <= before[index - 1].number) list++
+    return keys.has(row.key) ? [list] : []
+  })
+  const dropped = removeRows(lines, stale)
+
+  const kept = readQuestions(lines).map((row, index) => ({
+    ...row,
+    list: lists[index],
+  }))
   const listed = new Set(kept.map((row) => row.key))
   const added = waiting
     .filter(
@@ -538,23 +591,33 @@ function rebuildQuestions(
     )
     .map(({ cluster, item }) => {
       const anchor = headingAnchor(`${item.label}. ${item.title}`)
-      return {
-        text: `[${questionText(item)}](${cluster.name}#${anchor})`,
-        rest: [] as string[],
-      }
+      return `. [${questionText(item)}](${cluster.name}#${anchor})`
     })
 
-  const dropped = rows
-    .filter((row) => !keys.has(row.key))
-    .map((row) => [lines[row.start], ...row.rest].join('\n'))
-  replaceLines(
-    lines,
-    rows,
-    [...kept, ...added].flatMap((row, index) => [
-      `${index + 1}. ${row.text}`,
-      ...row.rest,
-    ]),
+  const fenced = fencedLines(lines)
+  const heading = lines.findIndex(
+    (line, index) => !fenced[index] && line.startsWith('###'),
   )
+  const above = kept.filter((row) => heading === -1 || row.start < heading)
+  const last = above.at(-1)
+  const joined = last?.list ?? (heading === -1 ? 0 : -1)
+
+  const counts = new Map<number, number>()
+  const next = (key: number) => {
+    const number = (counts.get(key) ?? 0) + 1
+    counts.set(key, number)
+    return number
+  }
+  for (const row of above) lines[row.start] = `${next(row.list)}${row.rest}`
+  const block = added.map((rest) => `${next(joined)}${rest}`)
+  for (const row of kept.slice(above.length)) {
+    lines[row.start] = `${next(row.list)}${row.rest}`
+  }
+
+  const at = last ? last.start + last.count : (emptied ?? 1)
+  if (block.length > 0) {
+    putBlock(lines, heading === -1 ? at : Math.min(at, heading), 0, block)
+  }
   settleEmpty(lines, NONE_OPEN)
   return dropped
 }
@@ -566,15 +629,18 @@ export function rebuildOverview(
 ): string[] | string {
   const items = clusters.flatMap((cluster) => cluster.items)
 
-  const failed = rebuildClusters(
+  const table = rebuildClusters(
     builtSection(overview, 'Clusters').lines,
     clusters,
   )
-  if (failed !== undefined) {
-    return `carries a \`## Clusters\` section that ${failed}`
+  if (typeof table === 'string') {
+    return `carries a \`## Clusters\` section that ${table}`
   }
 
-  rebuildVerdicts(builtSection(overview, 'Verdicts').lines, items)
+  const counts = rebuildVerdicts(
+    builtSection(overview, 'Verdicts').lines,
+    items,
+  )
 
   const ready = rebuildReady(builtSection(overview, 'Ready').lines, clusters)
   if (typeof ready === 'string') {
@@ -585,7 +651,7 @@ export function rebuildOverview(
     builtSection(overview, 'Open questions').lines,
     clusters,
   )
-  return [...ready, ...questions]
+  return [...table, ...counts, ...ready, ...questions]
 }
 
 /** A new overview up to its first built section, with the words only a person can write left as slots. */
@@ -609,15 +675,16 @@ date: ${today}
 `
 }
 
-/** Every cluster file in read order, read as it stands on disk. */
+/** Every file holding an item, in read order, since a note beside them is no cluster. */
 export async function readClusterFiles(folder: string): Promise<ClusterFile[]> {
-  return Promise.all(
+  const files = await Promise.all(
     (await listClusters(folder)).map(async (name) => {
       const text = await readFile(join(folder, name), 'utf8')
       const holds = readField(parseFrontmatter(text), 'description') ?? ''
       return { name, holds, items: readItems(text) }
     }),
   )
+  return files.filter(({ items }) => items.length > 0)
 }
 
 export interface OverviewFile {
@@ -674,7 +741,9 @@ export async function editOverview<T>(
           `${INDEX_FILE} changed while this call ran, so nothing was written. Run it again.`,
         )
       }
-      await writeFile(path, edited.text)
+      const mode = text === undefined ? undefined : (await stat(path)).mode
+      await writeAtomic(path, edited.text)
+      if (mode !== undefined) await chmod(path, mode)
     }
     return { ok: true as const, file, written, value: edited.value }
   })
@@ -685,6 +754,24 @@ export async function editOverview<T>(
         `Another command holds ${path}.lock. Run this one again once it finishes.`,
       )
     : locked.value
+}
+
+function listUnplaced(
+  overview: Overview,
+  clusters: readonly ClusterFile[],
+): string[] {
+  const rows = readReadyRows(builtSection(overview, 'Ready').lines)
+  const placed = new Set(typeof rows === 'string' ? [] : rows.flatMap(rowKeys))
+
+  return clusters.flatMap(({ name, items }) =>
+    items
+      .filter(
+        (item) =>
+          answeredCall(item) === 'other' &&
+          !placed.has(itemKey(name, item.label)),
+      )
+      .map((item) => `${name} item ${item.label}`),
+  )
 }
 
 /** The refusal for an overview no command can edit without losing something in it. */
@@ -702,7 +789,7 @@ export async function writeOverview(
   today: string,
 ): Promise<OverviewWritten | IntakeRefused> {
   const outcome = await editOverview(root, slug, (file) => {
-    if (file.clusters.every((cluster) => cluster.items.length === 0)) {
+    if (file.clusters.length === 0) {
       return refuse('no-item', `${file.slug} holds no item to index.`)
     }
 
@@ -714,7 +801,7 @@ export async function writeOverview(
 
     return {
       text: `${renderOverview(overview).replace(/\n+$/, '')}\n`,
-      value: dropped,
+      value: { dropped, unplaced: listUnplaced(overview, file.clusters) },
     }
   })
   if (!outcome.ok) return outcome
@@ -730,6 +817,6 @@ export async function writeOverview(
     items: items.length,
     open: items.filter(isWaiting).length,
     unread: items.filter((item) => answeredCall(item) === 'unread').length,
-    dropped: value,
+    ...value,
   }
 }

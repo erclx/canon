@@ -235,7 +235,13 @@ export function register(program: Command): void {
         'Prose, headings, group rows, and reach lines inside those sections',
         'stay, and so do the Holds cell and the wording of a row or question',
         'that still applies. A row whose items are all settled or bundled, and a',
-        'question already answered, are taken out and listed under `dropped`.',
+        'question already answered, are taken out and listed under `dropped`,',
+        'as is the table row of a file that is gone and any words a person',
+        'added to a count line. A file holding no item is left out.',
+        '',
+        'An item answered in words other than ok, plan, ask, later, or decline',
+        'keeps the row it has and gets none of its own. One in no row is named',
+        'under `unplaced`, for a person to place.',
         '',
         'A folder with no overview gets one, with its description and opening',
         'line left as <slots> to write. Its reach is never guessed at.',
@@ -292,9 +298,10 @@ export function register(program: Command): void {
         'grouping or a reach they did not.',
         '',
         '--group takes out the own row of each item it names. A bundle nobody',
-        'agreed to gives way to it, and an item that bundle leaves out gets its',
-        'own row. --apart leaves every own row in place. --reach counts every',
-        'item in the folder and adds a line below any older one, which wins.',
+        'agreed to gives way to --group and --apart alike, and an item left out',
+        'of a group gets its own row. --apart keeps every own row. --reach',
+        'counts every item in the folder and adds a line below any older one,',
+        'and the newest line wins.',
         '',
         'Refusals, read off `reason`:',
         '  no-intake       the project holds no intake folder',
@@ -354,6 +361,10 @@ export function register(program: Command): void {
         'A task carrying no Issue: line is not seen, so an accepted item may',
         'already have shipped under one. Read the board before trusting a hold',
         'on an item alone.',
+        '',
+        'An issue nothing holds rests on that count too. Two tasks that both',
+        'cover one item read as covering two, so match each accepted item to',
+        'its own task before closing the issue.',
         '',
         'Refusals, read off `reason`:',
         '  no-intake       the project holds no intake folder',
@@ -873,6 +884,9 @@ function reportOverview(
     `${outcome.items} item(s), ${outcome.open} open, ${outcome.unread} unread`,
   )
   for (const row of outcome.dropped) logWarn(`Taken out: ${row}`)
+  for (const item of outcome.unplaced) {
+    logWarn(`Answered in other words and listed in no row: ${item}`)
+  }
   if (outcome.created) logWarn('Its description and opening line are unwritten')
   logAdd(path)
   outro()

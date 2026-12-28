@@ -156,6 +156,46 @@ describe('recordAgreement on a group', () => {
     )
   })
 
+  it('should split a proposed bundle whose items are kept apart', async () => {
+    seedOverview(
+      '- Bundle proposed: `01-exports.md` items 1, 2, and 3a, sharing `src/a.ts`',
+    )
+
+    await recordAgreement(
+      root,
+      SLUG,
+      group(undefined, { '01-exports.md': ['1', '2'] }),
+      TODAY,
+    )
+
+    expect(ready()).toBe(
+      [
+        '- `01-exports.md` item 1, Item 1',
+        '- `01-exports.md` item 2, Item 2',
+        '- `01-exports.md` item 3a, Item 3a',
+        '- Kept apart: `01-exports.md` items 1 and 2, agreed by the operator on 2026-12-28',
+      ].join('\n'),
+    )
+  })
+
+  it('should split a written row the group takes only part of', async () => {
+    seedOverview('- `01-exports.md` items 1 and 2, the cheap ones')
+
+    const outcome = await recordAgreement(
+      root,
+      SLUG,
+      group('saving', { '01-exports.md': ['1', '3a'] }),
+      TODAY,
+    )
+
+    expect(ready()).toMatch(
+      /^- `01-exports.md` item 2, Item 2\n- Bundle saving: `01-exports.md` items 1 and 3a,/,
+    )
+    expect(outcome).toMatchObject({
+      removed: ['- `01-exports.md` items 1 and 2, the cheap ones'],
+    })
+  })
+
   it.each([
     ['missing', { '01-exports.md': ['1', '9'] }, 'no-item', '9'],
     ['declined', { '01-exports.md': ['1', '4'] }, 'declined', '4'],
@@ -312,6 +352,20 @@ describe('recordAgreement on a reach', () => {
     expect(
       await recordAgreement(root, SLUG, { reach: 'plans' }, TODAY),
     ).toMatchObject({ ok: false, reason: 'unread' })
+  })
+
+  it('should refuse a folder with an item carrying no slot to answer', async () => {
+    seedFiles(root, {
+      [`${FOLDER}/03-late.md`]: '### 1. No slot\n\n- **Worth it:** yes\n',
+    })
+
+    expect(
+      await recordAgreement(root, SLUG, { reach: 'builds' }, TODAY),
+    ).toMatchObject({
+      ok: false,
+      reason: 'unread',
+      detail: ['03-late.md item 1'],
+    })
   })
 
   it('should refuse beside a reach line no reader can parse', async () => {
