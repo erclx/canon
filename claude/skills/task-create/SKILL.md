@@ -28,7 +28,7 @@ Route on the request rather than on a flag. Creating names work that does not ex
 
 ### Regenerating the index by hand
 
-Do not run the regen command directly, except after a shell write from a linked worktree. The hook matches `Write|Edit|MultiEdit` and nothing fires on `Bash`, so that one case runs `canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md`.
+Do not run the regen command directly, except after a shell write from a linked worktree or a background session. The hook matches `Write|Edit|MultiEdit` and nothing fires on `Bash`, so those two cases run `canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md`.
 
 ## Create
 
