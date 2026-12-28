@@ -17,13 +17,7 @@ It carries on with work the open questions govern, or acts on an answer and leav
 - Give each question an axis header and two to four options, the recommendation first and marked, each with its cost, and never write the free answer as an option
 - Draw options judged by eye through `design-pick` before asking about them, and name their frames in the question
 - Ask for one choice led by the suggested set when several answers can go together, allowing several ticks only with nothing to suggest and saying so
-
-### After the ask
-
-No work rests on a decision nobody has answered, and an answer reaches the record that posed it.
-
-- Hold every escalated decision until answered, and continue only work depending on none of them
-- Route a pick that changes a written artifact into that artifact under the standard owning it
+- Hold every escalated decision until answered, continue only work depending on none, and route a pick that changes a written artifact into it under the standard owning it
 
 ## Must not
 
