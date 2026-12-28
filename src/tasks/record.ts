@@ -288,10 +288,9 @@ function renameSession(
 }
 
 /**
- * Names a session on the `Sessions:` line, keyed on the id, so a dispatcher and
- * `git-pr` recording one worker write it once and a later name replaces the old
- * one. The line sits below every other line above the outcomes, so a pull
- * request recorded later lands above it.
+ * Names a session on the `Sessions:` line, keyed on the id, so two callers write
+ * one worker once and a later name replaces the old. The line sits last above the
+ * outcomes, so a pull request recorded later lands above it.
  */
 export function writeSessionsLine(
   text: string,

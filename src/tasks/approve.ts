@@ -83,10 +83,9 @@ function placeApproval(text: string, approval: string): string {
 }
 
 /**
- * Writes the operator's approval of one plan in the session form the gate reads.
- * It records what the calling session claims and proves nothing, so a controller
- * still confirms the claim by the id. It refuses rather than write a line the
- * gate would not accept.
+ * Writes the operator's approval in the session form the gate reads, refusing a
+ * line the gate would not accept. It records the calling session's claim and
+ * proves nothing, so a controller still confirms it by the id.
  */
 export async function approvePlan(
   root: string,
