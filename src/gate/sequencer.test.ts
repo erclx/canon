@@ -230,6 +230,17 @@ describe('a stage whose input the project does not carry', () => {
 
     expect(outcome.status).toBe('passed')
   })
+
+  it('should hand the changed set to a stage deciding whether it has work', async () => {
+    const outcome = await runStage(
+      stage('tests', {
+        absent: (_root, changed) => `${changed?.length} changed`,
+      }),
+      contextWith({ changed: ['src/a.ts', 'src/b.ts'] }),
+    )
+
+    expect(outcome.emissions).toEqual([{ kind: 'info', text: '2 changed' }])
+  })
 })
 
 describe('the CLI a stage spawns', () => {

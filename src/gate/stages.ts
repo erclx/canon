@@ -43,7 +43,7 @@ import {
   unreferencedRules,
   visualPathGlobs,
 } from '@/gate/measures'
-import { readersOf, readTestSources } from '@/gate/corpus-readers'
+import { tiedTests } from '@/gate/tied-tests'
 import {
   CONTEXT_FOLDERS,
   declaresContextGate,
@@ -95,11 +95,7 @@ export type Check =
   /** A reading whose verdict is a comparison rather than an exit code. */
   | { readonly kind: 'measure'; readonly measure: Measure }
 
-/**
- * What a scoped stage asks of each changed file. A `RegExp` satisfies it, and
- * a stage whose answer needs more than the path, such as which tests read the
- * file, supplies its own.
- */
+/** What a scoped stage asks of each changed file. A `RegExp` satisfies it. */
 export interface StageScope {
   test(file: string): boolean
 }
@@ -124,11 +120,14 @@ export interface Stage {
   /** What a scoped-out stage says, so a skip never reads as a pass. */
   readonly skipped?: string
   /**
-   * Why the project carries nothing this stage reads, which skips it, or
-   * `undefined` where it carries the input. Absent means the input is always
-   * there to read.
+   * Why the stage has nothing to run here, which skips it, or `undefined`
+   * where it has. `changed` is the whole changed set, `undefined` where
+   * scoping is off. Left out, the stage always has something to run.
    */
-  readonly absent?: (root: string) => string | undefined
+  readonly absent?: (
+    root: string,
+    changed?: readonly string[],
+  ) => string | undefined
   readonly checks: readonly Check[]
   /**
    * The machine lock this stage holds while its checks run, so one box runs it
@@ -150,109 +149,26 @@ export interface Stage {
   readonly shared?: boolean
 }
 
-/**
- * Files a scoped run hands to `vitest related`, which follows imports from
- * them to the tests that reach them. A corpus a test reads from disk is not
- * among them, so its readers are selected by `readersOf` and passed by name.
- */
-export const RELATED_SOURCES = /\.tsx?$|^commitlint\.config\.js$/
-
-/** Files every test depends on without importing, so no related run sees them. */
+/** Files every test depends on without importing, which CI's e2e scope reads. */
 export const FULL_SUITE_TRIGGERS =
   /^vitest\.(e2e\.)?(config|setup|global-setup)\.ts$|^tsconfig\.json$|^package\.json$/
 
-/**
- * Folders whose suites spawn `src/cli.ts`, plus a fake only they load, so
- * `vitest related` never selects them. A changed path under any prefix of a
- * group runs every test the group holds.
- */
-const SUITE_GROUPS: readonly (readonly string[])[] = [
-  ['src/pr/', 'src/commands/pr/', 'src/commands/fixtures/gh-proxy.sh'],
-]
+/** Past this a change is a sweep, and its run is the suite CI runs anyway. */
+const MAX_TIED_TESTS = 40
 
-const testSources = new Map<string, ReadonlyMap<string, string>>()
-
-/**
- * Read once per root per gate run, and only when a scoped run needs it. The
- * root is the checked project rather than `PROJECT_ROOT`, which an installed
- * binary resolves to its own package folder.
- */
-function sourcesFor(root: string): ReadonlyMap<string, string> {
-  let sources = testSources.get(root)
-  if (sources === undefined) {
-    sources = readTestSources(root)
-    testSources.set(root, sources)
-  }
-  return sources
-}
-
-function corpusReaders(file: string, root: string): readonly string[] {
-  if (RELATED_SOURCES.test(file) || FULL_SUITE_TRIGGERS.test(file)) return []
-  return readersOf(file, sourcesFor(root))
-}
-
-const inGroup = (file: string, group: readonly string[]): boolean =>
-  group.some((prefix) => file.startsWith(prefix))
-
-/** Every tracked non-e2e test in each group a changed path falls under. */
-function groupTests(
-  changed: readonly string[],
+/** Why a scoped run leaves every test to CI, or `undefined` where it runs some. */
+function testsLeftToCi(
   root: string,
-): readonly string[] {
-  const groups = SUITE_GROUPS.filter((group) =>
-    changed.some((file) => inGroup(file, group)),
-  )
-  if (groups.length === 0) return []
-  return [...sourcesFor(root).keys()].filter(
-    (test) =>
-      !test.endsWith('.e2e.test.ts') &&
-      groups.some((group) => inGroup(test, group)),
-  )
-}
-
-/**
- * A corpus file with no reader leaves the stage scoped out, so the related run
- * is never handed an empty file list.
- */
-function testsScope(root: string): StageScope {
-  return {
-    test: (file) =>
-      RELATED_SOURCES.test(file) ||
-      FULL_SUITE_TRIGGERS.test(file) ||
-      SUITE_GROUPS.some((group) => inGroup(file, group)) ||
-      corpusReaders(file, root).length > 0,
+  changed: readonly string[] | undefined,
+): string | undefined {
+  if (changed === undefined) return undefined
+  const tied = tiedTests(changed, root).length
+  if (tied === 0) {
+    return 'Skipped, no test is named after a changed file. CI runs every test.'
   }
-}
-
-const FULL_SUITE = ['bun', 'run', 'test']
-
-/**
- * The end-to-end suites launch a browser and FFmpeg and held the tests lock for
- * minutes, so they run only through `bun run test:e2e` and CI's E2E Suites job.
- */
-const END_TO_END = '**/*.e2e.test.ts'
-
-function relatedTests(
-  changed: readonly string[],
-  root: string,
-): readonly string[] {
-  if (changed.some((file) => FULL_SUITE_TRIGGERS.test(file))) return FULL_SUITE
-  return [
-    'bun',
-    '--bun',
-    'vitest',
-    'related',
-    '--run',
-    '--passWithNoTests',
-    // The glob follows its flag, or vitest reads the first file as the pattern.
-    '--exclude',
-    END_TO_END,
-    ...new Set([
-      ...changed.filter((file) => RELATED_SOURCES.test(file)),
-      ...changed.flatMap((file) => corpusReaders(file, root)),
-      ...groupTests(changed, root),
-    ]),
-  ]
+  return tied > MAX_TIED_TESTS
+    ? `Skipped, ${tied} tests are named after the changed files, past the ${MAX_TIED_TESTS} a push runs. CI runs every test.`
+    : undefined
 }
 
 export function contextAuditArgv(root: string): readonly string[] {
@@ -269,9 +185,7 @@ function testsStage(root: string): Stage {
   return {
     id: 'tests',
     label: 'Tests',
-    scope: testsScope(root),
-    skipped:
-      'Skipped, no TypeScript, test config, or corpus a test reads changed',
+    absent: testsLeftToCi,
     lock: 'tests',
     isolate: {
       unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
@@ -280,10 +194,16 @@ function testsStage(root: string): Stage {
     checks: [
       {
         kind: 'command',
-        argv: FULL_SUITE,
-        changedArgv: (changed) => relatedTests(changed, root),
+        argv: ['bun', 'run', 'test'],
+        changedArgv: (changed) => [
+          'bun',
+          '--bun',
+          'vitest',
+          'run',
+          ...tiedTests(changed, root),
+        ],
         scopedNote:
-          'Scoped run left out every *.e2e.test.ts suite. Run bun run test:e2e when this change reaches a browser or FFmpeg path.',
+          'Ran only the tests named after the changed files. CI runs the rest, and bun run test:e2e runs the *.e2e.test.ts suites here.',
         failure: 'Tests failed',
       },
     ],

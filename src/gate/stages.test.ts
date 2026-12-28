@@ -122,258 +122,98 @@ describe('the consumer replay stage scope', () => {
   })
 })
 
-describe('the tests stage scope', () => {
-  it('should fire on the root commitlint config and its test', () => {
-    const scope = scopeOf('tests')
+describe('the tests stage', () => {
+  let root: string
 
-    expect(scope.test('commitlint.config.js')).toBe(true)
-    expect(scope.test('commitlint.config.test.ts')).toBe(true)
-  })
-
-  it('should fire on a TypeScript file inside or outside src', () => {
-    const scope = scopeOf('tests')
-
-    expect(scope.test('src/gate/stages.ts')).toBe(true)
-    expect(scope.test('web/src/components/hero.tsx')).toBe(true)
-  })
-
-  it('should fire on a config every test reads without importing it', () => {
-    const scope = scopeOf('tests')
-
-    expect(scope.test('vitest.config.ts')).toBe(true)
-    expect(scope.test('vitest.e2e.config.ts')).toBe(true)
-    expect(scope.test('tsconfig.json')).toBe(true)
-    expect(scope.test('package.json')).toBe(true)
-  })
-
-  it('should fire on a Markdown-only change to a corpus a test reads', () => {
-    const scope = scopeOf('tests')
-
-    expect(
-      scope.test('claude/skills/app-drive/references/drive-record.md'),
-    ).toBe(true)
-    expect(scope.test('governance/rules/core/005-behavior.md')).toBe(true)
-  })
-
-  it('should not fire on a docs change no test reads', () => {
-    const scope = scopeOf('tests')
-
-    expect(scope.test('docs/workflow/ai-workflow.md')).toBe(false)
-  })
-
-  it('should fire on a shell fake inside a suite group', () => {
-    const scope = scopeOf('tests')
-
-    expect(scope.test('src/commands/pr/fixtures/fake-gh.sh')).toBe(true)
-  })
-})
-
-describe('the tests stage command', () => {
-  function testsCheck() {
-    const check = STAGES.find((candidate) => candidate.id === 'tests')
-      ?.checks[0]
-    if (check?.kind !== 'command') throw new Error('no tests command')
-    return check
+  const write = (...paths: string[]): void => {
+    for (const path of paths) {
+      mkdirSync(join(root, path, '..'), { recursive: true })
+      writeFileSync(join(root, path), '')
+    }
   }
 
-  it('should run without the gh login, the way CI runs it', () => {
-    const tests = STAGES.find((candidate) => candidate.id === 'tests')
+  function testsStage() {
+    const stage = stagesFor(root).find((candidate) => candidate.id === 'tests')
+    const check = stage?.checks[0]
+    if (stage === undefined || check?.kind !== 'command') {
+      throw new Error('no tests command')
+    }
+    return { stage, check }
+  }
 
-    expect(tests?.isolate).toEqual({
+  const manyTests = (count: number): string[] =>
+    Array.from({ length: count }, (_, index) => `src/many/m${index}.test.ts`)
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'canon-tests-stage-'))
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: '@erclx/canon' }),
+    )
+    execaSync('git', ['-C', root, 'init', '-q'], {
+      env: gitEnv(),
+      extendEnv: false,
+    })
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('should run without the gh login, the way CI runs it', () => {
+    expect(testsStage().stage.isolate).toEqual({
       unset: ['GH_TOKEN', 'GITHUB_TOKEN'],
       emptyDir: ['GH_CONFIG_DIR'],
     })
   })
 
   it('should run the full suite when scoping is off', () => {
-    expect(testsCheck().argv).toEqual(['bun', 'run', 'test'])
+    const { stage, check } = testsStage()
+
+    expect(stage.absent?.(root, undefined)).toBeUndefined()
+    expect(check.argv).toEqual(['bun', 'run', 'test'])
   })
 
-  it('should run only the tests related to the changed code files', () => {
-    const argv = testsCheck().changedArgv?.([
-      'docs/workflow/ai-workflow.md',
-      'src/gate/stages.ts',
-      'web/src/components/hero.tsx',
-    ])
+  it('should run only the tests named after the changed files', () => {
+    write('src/gate/stages.test.ts', 'src/gate/measures.test.ts')
+    const { stage, check } = testsStage()
+    const changed = ['docs/guide.md', 'src/gate/stages.ts']
 
-    expect(argv).toEqual([
+    expect(stage.absent?.(root, changed)).toBeUndefined()
+    expect(check.changedArgv?.(changed)).toEqual([
       'bun',
       '--bun',
       'vitest',
-      'related',
-      '--run',
-      '--passWithNoTests',
-      '--exclude',
-      '**/*.e2e.test.ts',
-      'src/gate/stages.ts',
-      'web/src/components/hero.tsx',
+      'run',
+      'src/gate/stages.test.ts',
     ])
   })
 
-  it('should append the tests that read a changed corpus file', () => {
-    const argv = testsCheck().changedArgv?.([
-      'claude/skills/app-drive/references/drive-record.md',
-    ])
+  it.each([['src/gate/alone.ts'], ['package.json'], ['vitest.config.ts']])(
+    'should skip and name CI when no test is named after %s',
+    (file) => {
+      write('src/gate/stages.test.ts')
 
-    expect(argv).toContain('src/intake/drive-check.test.ts')
+      expect(testsStage().stage.absent?.(root, [file])).toMatch(/CI runs/)
+    },
+  )
+
+  it('should run forty tied tests', () => {
+    const tests = manyTests(40)
+    write(...tests)
+
+    expect(testsStage().stage.absent?.(root, tests)).toBeUndefined()
   })
 
-  it('should list a changed test once when it also reads a changed corpus', () => {
-    const argv =
-      testsCheck().changedArgv?.([
-        'src/intake/drive-check.test.ts',
-        'claude/skills/app-drive/references/drive-record.md',
-      ]) ?? []
+  it('should skip and name CI past forty tied tests', () => {
+    const tests = manyTests(41)
+    write(...tests)
 
-    expect(
-      argv.filter((arg) => arg === 'src/intake/drive-check.test.ts'),
-    ).toHaveLength(1)
+    expect(testsStage().stage.absent?.(root, tests)).toMatch(/41.*CI runs/)
   })
 
-  it('should keep the exclude glob directly after its flag on a mixed diff', () => {
-    const argv =
-      testsCheck().changedArgv?.([
-        'claude/skills/app-drive/references/drive-record.md',
-        'src/gate/stages.ts',
-      ]) ?? []
-
-    expect(argv[argv.indexOf('--exclude') + 1]).toBe('**/*.e2e.test.ts')
-  })
-
-  it('should select the readers of a deleted corpus file without throwing', () => {
-    const argv = testsCheck().changedArgv?.([
-      'claude/skills/app-drive/references/removed.md',
-    ])
-
-    expect(argv).toContain('src/intake/drive-check.test.ts')
-  })
-
-  it('should exclude every end-to-end suite ahead of the changed files', () => {
-    const argv = testsCheck().changedArgv?.(['src/take/film.ts']) ?? []
-
-    expect(argv.slice(-3)).toEqual([
-      '--exclude',
-      '**/*.e2e.test.ts',
-      'src/take/film.ts',
-    ])
-  })
-
-  it('should still hand a changed end-to-end file to the related run', () => {
-    const argv = testsCheck().changedArgv?.(['src/take/film.e2e.test.ts'])
-
-    expect(argv?.at(-1)).toBe('src/take/film.e2e.test.ts')
-  })
-
-  it('should pass the root commitlint config to the related run', () => {
-    const argv = testsCheck().changedArgv?.(['commitlint.config.js'])
-
-    expect(argv?.at(-1)).toBe('commitlint.config.js')
-  })
-
-  it.each([
-    'vitest.config.ts',
-    'vitest.e2e.config.ts',
-    'vitest.setup.ts',
-    'vitest.global-setup.ts',
-    'tsconfig.json',
-    'package.json',
-  ])('should run the full suite when %s changes', (file) => {
-    const argv = testsCheck().changedArgv?.(['src/gate/stages.ts', file])
-
-    expect(argv).toEqual(['bun', 'run', 'test'])
-  })
-
-  it('should point a scoped run at the by-hand end-to-end script', () => {
-    expect(testsCheck().scopedNote).toContain('bun run test:e2e')
-  })
-
-  describe('across a suite group', () => {
-    const groupTests = (): string[] =>
-      execaSync('git', ['ls-files', '--', 'src/pr/', 'src/commands/pr/'], {
-        env: gitEnv(),
-        extendEnv: false,
-      })
-        .stdout.split('\n')
-        .filter(
-          (path) => path.endsWith('.test.ts') && !path.endsWith('.e2e.test.ts'),
-        )
-
-    it('should hand every test in both pr folders to a run touching src/pr', () => {
-      const argv = testsCheck().changedArgv?.(['src/pr/carry.ts']) ?? []
-
-      expect(argv).toContain('src/commands/pr/tick.test.ts')
-      expect(argv).toEqual(expect.arrayContaining(groupTests()))
-    })
-
-    it('should hand the spawn suites to a run touching src/commands/pr', () => {
-      const argv =
-        testsCheck().changedArgv?.(['src/commands/pr/evidence.ts']) ?? []
-
-      expect(argv).toContain('src/commands/pr/rest.test.ts')
-      expect(argv).toEqual(expect.arrayContaining(groupTests()))
-    })
-
-    it('should widen on a shell fake inside the group', () => {
-      const argv =
-        testsCheck().changedArgv?.(['src/commands/pr/fixtures/fake-gh.sh']) ??
-        []
-
-      expect(argv).toContain('src/commands/pr/rest.test.ts')
-    })
-
-    it('should widen on the gh proxy fake only the pr fixture loads', () => {
-      const argv =
-        testsCheck().changedArgv?.(['src/commands/fixtures/gh-proxy.sh']) ?? []
-
-      expect(argv).toContain('src/commands/pr/rest.test.ts')
-      expect(argv).toEqual(expect.arrayContaining(groupTests()))
-    })
-
-    it('should hand no end-to-end file to the widened run', () => {
-      const argv = testsCheck().changedArgv?.(['src/pr/carry.ts']) ?? []
-      const files = argv.slice(argv.indexOf('**/*.e2e.test.ts') + 1)
-
-      expect(files.filter((file) => file.endsWith('.e2e.test.ts'))).toEqual([])
-    })
-
-    it('should list each test once when a changed test sits in the group', () => {
-      const argv =
-        testsCheck().changedArgv?.([
-          'src/commands/pr/rest.test.ts',
-          'src/pr/carry.ts',
-        ]) ?? []
-
-      expect(
-        argv.filter((arg) => arg === 'src/commands/pr/rest.test.ts'),
-      ).toHaveLength(1)
-    })
-
-    it('should leave a diff outside every group unwidened', () => {
-      const argv = testsCheck().changedArgv?.(['src/gate/stages.ts']) ?? []
-
-      expect(argv.at(-1)).toBe('src/gate/stages.ts')
-      expect(argv.filter((arg) => arg.startsWith('src/commands/pr/'))).toEqual(
-        [],
-      )
-    })
-
-    it('should keep the full-suite argv when a trigger rides along', () => {
-      const argv = testsCheck().changedArgv?.([
-        'src/pr/carry.ts',
-        'package.json',
-      ])
-
-      expect(argv).toEqual(['bun', 'run', 'test'])
-    })
-  })
-
-  it('should exclude no end-to-end suite from the full run', () => {
-    const argv = testsCheck().changedArgv?.([
-      'src/take/film.ts',
-      'package.json',
-    ])
-
-    expect(argv).not.toContain('--exclude')
+  it('should say after a scoped run that CI runs the rest', () => {
+    expect(testsStage().check.scopedNote).toMatch(/CI runs/)
   })
 })
 
@@ -702,34 +542,6 @@ describe('the shared stage set', () => {
     expect(stagesFor(root).map((stage) => stage.id)).toEqual(
       STAGES.map((stage) => stage.id),
     )
-  })
-
-  it('should scope the tests stage from the tests of the checked root', () => {
-    const git = (...args: string[]): void => {
-      execaSync('git', ['-C', root, ...args], {
-        env: gitEnv(),
-        extendEnv: false,
-      })
-    }
-    writeFileSync(
-      join(root, 'package.json'),
-      JSON.stringify({ name: '@erclx/canon' }),
-    )
-    // Built, so this file never reads as a corpus reader of what it names.
-    const marker = ['PROJECT', 'ROOT'].join('_')
-    const corpus = 'only-in-temp-root'
-    mkdirSync(join(root, 'src'))
-    writeFileSync(
-      join(root, 'src/guide.test.ts'),
-      `readFileSync(join(${marker}, '${corpus}/guide/page.md'))`,
-    )
-    git('init', '--initial-branch=main')
-    git('add', '--all')
-
-    const scope = stagesFor(root).find((stage) => stage.id === 'tests')?.scope
-
-    expect(scope?.test(`${corpus}/guide/page.md`)).toBe(true)
-    expect(scope?.test(`${corpus}/other/page.md`)).toBe(false)
   })
 
   it('should run the shared stages alone in a project with another name', () => {
