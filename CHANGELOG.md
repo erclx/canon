@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.174.0](https://github.com/erclx/canon/compare/v5.173.0...v5.174.0) (2026-12-28)
+
+
+### Features
+
+* **dispatch:** queue one shared planner kept open for every task ([#4020](https://github.com/erclx/canon/issues/4020)) ([b6daf58](https://github.com/erclx/canon/commit/b6daf5860e14a6e2c355f4362e7da4ab2e54fe2d))
+* **skills:** add a prompt that starts a planner, reviewer, or builder ([#4021](https://github.com/erclx/canon/issues/4021)) ([b5bba3a](https://github.com/erclx/canon/commit/b5bba3a54ad8519348b2e45a29c896d546dc5cca))
+* **tasks:** write plan approvals and name waiting waves by command ([#4022](https://github.com/erclx/canon/issues/4022)) ([670a3c2](https://github.com/erclx/canon/commit/670a3c23be8fecd9a0a40d11d8c18dc362f0bc88))
+
+
+### Bug Fixes
+
+* **pr:** skip quoted headings and play the widest reel first ([#4019](https://github.com/erclx/canon/issues/4019)) ([aeb98e9](https://github.com/erclx/canon/commit/aeb98e9310ceab8c5b2c64d0d13276597d6a2292))
+
+
+### Performance Improvements
+
+* **tooling:** take screenshots with several workers at once ([#4024](https://github.com/erclx/canon/issues/4024)) ([350f869](https://github.com/erclx/canon/commit/350f869a9bf51be0ac9c38bcee7fe3c98a3fa7ce))
+
 ## [5.173.0](https://github.com/erclx/canon/compare/v5.172.0...v5.173.0) (2026-12-28)
 
 

@@ -1,7 +1,7 @@
 {
   "name": "canon",
   "description": "A Claude Code plugin and CLI that runs an agent's work from plan to merge, and sets up every repo the same way.",
-  "version": "5.173.0",
+  "version": "5.174.0",
   "author": {
     "name": "Eric Le",
     "url": "https://github.com/erclx"
