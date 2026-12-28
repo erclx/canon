@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.172.0](https://github.com/erclx/canon/compare/v5.171.0...v5.172.0) (2026-12-28)
+
+
+### Features
+
+* **design-pick:** keep look questions on one board ([#4007](https://github.com/erclx/canon/issues/4007)) ([f519a60](https://github.com/erclx/canon/commit/f519a60a2847c7bef8b6a3d8d9dff5dc89c94bbb))
+* **intake:** write intake overviews and agreed groups from the items ([#4012](https://github.com/erclx/canon/issues/4012)) ([c64a9f1](https://github.com/erclx/canon/commit/c64a9f1b0ba34049f1dcbf52dfb5d6d921234c6c))
+* **sessions:** find an operator's yes anywhere in a long log ([#4009](https://github.com/erclx/canon/issues/4009)) ([7205d9d](https://github.com/erclx/canon/commit/7205d9dc7b2c2df1f286aaccb01887dff96bbf42))
+* **skills:** add a prompt taking one task to a reviewed draft ([#4010](https://github.com/erclx/canon/issues/4010)) ([589b228](https://github.com/erclx/canon/commit/589b228b3bf617a7daefdda0feeaba40a2a4d6d6))
+
+
+### Bug Fixes
+
+* **skills:** point board writes at the current write route ([#4008](https://github.com/erclx/canon/issues/4008)) ([d0f5f7d](https://github.com/erclx/canon/commit/d0f5f7dd236fa4749fdc6de875e603d98e9f48d5))
+
 ## [5.171.0](https://github.com/erclx/canon/compare/v5.170.0...v5.171.0) (2026-12-28)
 
 
