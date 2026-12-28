@@ -95,6 +95,13 @@ describe('listSavedLines', () => {
     expect(await linesFor('worker')).toEqual(['Be brief.'])
   })
 
+  it('should read past a saved wave limit on either side of the list', async () => {
+    const limit = ['## Waves', '', 'At most 5 rows per wave.', '']
+    await writeLaunch(...limit, HEADING, '', '- Be brief.', '', ...limit)
+
+    expect(await linesFor('worker')).toEqual(['Be brief.'])
+  })
+
   it.each([
     ['a shallower heading level', '# In every prompt'],
     ['a deeper heading level', '### in every prompt'],
