@@ -41,7 +41,7 @@ Say how sure a claim is, and say only what the reader lacks.
 
 - Be direct on an established fact. Hedge on a genuinely uncertain claim and say which it is.
 - Assume developer-level knowledge. Skip the explanation the reader already carries.
-  - Assume none on a page a stranger reads to decide, such as a landing page. `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` holds its checks, and lets a joined sentence carry two claims.
+  - Assume none on text a stranger reads to decide, such as a landing page or README intro. `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` holds its checks, and lets a sentence join two claims.
 - Front-load the key information in a paragraph, and give every sentence something the reader did not have.
 
 ## Rhythm

@@ -82,7 +82,7 @@ The opening of a root README is a block of up to six elements in a fixed order. 
 1. Mark: the project's logo or icon, from an image the repository already commits. Omit it when the project has none.
 2. Title: the H1, naming the project.
 3. Badges: the block `### Badges` below governs, placed directly under the title.
-4. Claim: one line saying what the project does, taken from the manifest description or the repository description.
+4. Claim: one line saying what the project does, from the source `readme-message.md` beside this file names.
 5. Live link: the URL of the running surface, from a `homepage` field or a deploy config. Omit it when the project has no page or no known URL.
 6. Product screenshot: an image the project already commits, with alt text naming what it depicts. Present only when the project has a page, and omitted rather than given a placeholder path.
 
