@@ -1,6 +1,6 @@
 ---
 name: canon-feedback
-description: Formats a report about something broken, missing, or off in canon and files it through `canon feedback`, on a toolkit board on this machine or as an issue. Use when asked to "report this to canon", "send this to the toolkit", or "file toolkit feedback". Do NOT use for an in-project bug that does not implicate canon.
+description: Formats a report about something broken, missing, or off in canon and files it through `canon feedback`, on a local board or as an issue. Use when asked to "report this to canon", "send this to the toolkit", or "file toolkit feedback". Do NOT use for an in-project bug that does not implicate canon.
 metadata:
   family: upkeep
 ---
