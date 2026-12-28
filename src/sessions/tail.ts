@@ -14,6 +14,9 @@ export interface TranscriptTail {
  */
 const WINDOW_BYTES = 1024 * 1024
 
+const CHUNK_BYTES = 8 * 1024 * 1024
+const NEWLINE = 0x0a
+
 function readSpan(fd: number, start: number, length: number): string {
   const buffer = Buffer.alloc(length)
   let filled = 0
@@ -46,6 +49,40 @@ export function readHead(path: string): string {
   const fd = openSync(path, 'r')
   try {
     return readSpan(fd, 0, Math.min(fstatSync(fd).size, WINDOW_BYTES))
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * Yields each line of a log of any size, holding one chunk and one line at a
+ * time. `ended` is false on a last line still missing its newline.
+ */
+export function* readLines(
+  path: string,
+  chunkBytes: number = CHUNK_BYTES,
+): Generator<{ readonly line: string; readonly ended: boolean }> {
+  const fd = openSync(path, 'r')
+  try {
+    const chunk = Buffer.alloc(chunkBytes)
+    let pending: Buffer[] = []
+    for (;;) {
+      const read = readSync(fd, chunk, 0, chunkBytes, null)
+      if (read === 0) break
+
+      let start = 0
+      let end = chunk.subarray(0, read).indexOf(NEWLINE)
+      while (end !== -1) {
+        pending.push(chunk.subarray(start, end))
+        yield { line: Buffer.concat(pending).toString('utf8'), ended: true }
+        pending = []
+        start = end + 1
+        end = chunk.subarray(0, read).indexOf(NEWLINE, start)
+      }
+      // Copied, since the next read overwrites the chunk.
+      pending.push(Buffer.from(chunk.subarray(start, read)))
+    }
+    yield { line: Buffer.concat(pending).toString('utf8'), ended: false }
   } finally {
     closeSync(fd)
   }
