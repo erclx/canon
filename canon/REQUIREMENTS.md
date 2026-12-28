@@ -26,7 +26,7 @@ This record holds at most 600 words.
 ## Goals
 
 - **Workflow.** An agent's work runs from plan to merge, in parallel, with each step handed to a session that owns it and leaves a record the next one reads.
-- **Practice.** The code and interfaces an agent builds follow established engineering practice. Every practice the toolkit teaches cites the source it comes from, and a check rather than a reminder holds the agent to it.
+- **Practice.** The code and interfaces an agent builds follow established engineering practice. Every practice the toolkit teaches cites its source, and a check rather than a reminder holds the agent to it.
 - **Shared setup.** One authoritative source for rules, standards, skills, seeds, and the project's design record, installed and synced into any repository without hand-patching.
 
 ## Non-goals
