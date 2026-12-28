@@ -1064,11 +1064,9 @@ export interface PassedReel {
 }
 
 /**
- * The reels a render names, the passed ones first in the order given. A
- * passed reel replaces the posted one at its width and that one's coverage,
- * and a posted reel at any other width carries forward under its own head.
- * A passed reel takes the commit its link names, then the one the comment
- * gives that link, then `head`, so an old reel never reads as a new one.
+ * The passed reels in order, each replacing any posted at its width, then the
+ * posted rest. A passed reel takes the commit its link names, then the one the
+ * comment gives that link, then `head`, so an old reel never reads as new.
  */
 export function nextEvidenceReels(
   passed: readonly PassedReel[],
