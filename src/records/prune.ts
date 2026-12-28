@@ -133,10 +133,10 @@ async function listDir(dir: string): Promise<Dirent[]> {
 
 async function statFile(
   path: string,
-): Promise<{ bytes: number; newest: number } | undefined> {
+): Promise<{ files: number; bytes: number; newest: number } | undefined> {
   try {
     const info = await stat(path)
-    return { bytes: info.size, newest: info.mtimeMs }
+    return { files: 1, bytes: info.size, newest: info.mtimeMs }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
@@ -166,19 +166,30 @@ async function unitFromFile(
 
   return {
     path: displayPath,
-    files: 1,
+    files: info.files,
     bytes: info.bytes,
     newestMs: info.newest,
     targets: [absPath],
   }
 }
 
-/** One unit spanning several files, for `pr/review/`'s per-pull-request grouping. */
+interface Member {
+  /** Relative to the review folder, so a name inside `evidence/` carries that prefix. */
+  readonly name: string
+  readonly path: string
+  readonly isFolder: boolean
+}
+
+/** One unit spanning several files and folders, for the per-pull-request grouping. */
 async function groupedUnit(
   displayPath: string,
-  files: readonly string[],
+  members: readonly Member[],
 ): Promise<RawUnit> {
-  const infos = await Promise.all(files.map((path) => statFile(path)))
+  const infos = await Promise.all(
+    members.map(({ path, isFolder }) =>
+      isFolder ? newestMtime(path) : statFile(path),
+    ),
+  )
 
   let bytes = 0
   let newestMs: number | undefined
@@ -186,38 +197,65 @@ async function groupedUnit(
 
   for (const info of infos) {
     if (!info) continue
-    count += 1
+    count += info.files
     bytes += info.bytes
+    if (info.newest === undefined) continue
     newestMs =
       newestMs === undefined ? info.newest : Math.max(newestMs, info.newest)
   }
 
-  return { path: displayPath, files: count, bytes, newestMs, targets: files }
+  return {
+    path: displayPath,
+    files: count,
+    bytes,
+    newestMs,
+    targets: members.map((member) => member.path),
+  }
+}
+
+async function membersOf(reviewDir: string, prefix: string): Promise<Member[]> {
+  const entries = await listDir(join(reviewDir, prefix))
+  return entries
+    .filter((entry) => entry.isFile() || entry.isDirectory())
+    .map((entry) => ({
+      name: `${prefix}${entry.name}`,
+      path: join(reviewDir, prefix, entry.name),
+      isFolder: entry.isDirectory(),
+    }))
 }
 
 /**
- * `pr/review/` groups by pull request rather than reporting as one folder unit, since a review
- * pass leaves one body file per pass and a folder of thousands would hide the finished pulls.
+ * The pull request a review name carries, as `4038/`, `body-4038-<sha>.md`, and
+ * `head-tree-4038-main.json` do. A commit sha never reads as one, since a digit run has to
+ * fill its whole dash-separated part.
+ */
+const REVIEW_NUMBER = /^(?:evidence\/)?(?:[a-z]+-)*(\d+)(?=[-.]|$)/
+
+/**
+ * A review folder groups by pull request rather than reporting as one folder unit, since a pass
+ * on any pull request would keep every finished one. A name carrying no number stands alone.
  */
 async function reviewUnits(
   displayPath: string,
   reviewDir: string,
 ): Promise<RawUnit[]> {
-  const files = await listDir(reviewDir)
-  const groups = new Map<string, string[]>()
+  const [direct, evidence] = await Promise.all([
+    membersOf(reviewDir, ''),
+    membersOf(reviewDir, 'evidence/'),
+  ])
+  const groups = new Map<string, Member[]>()
 
-  for (const file of files) {
-    if (!file.isFile()) continue
-    const match = /^body-(\d+)-/.exec(file.name)
-    const key = match ? match[1] : 'other'
+  for (const member of [...direct, ...evidence]) {
+    if (member.isFolder && member.name === 'evidence') continue
+    const key = REVIEW_NUMBER.exec(member.name)?.[1] ?? member.name
     const list = groups.get(key) ?? []
-    list.push(join(reviewDir, file.name))
+    list.push(member)
     groups.set(key, list)
   }
 
   return Promise.all(
-    Array.from(groups.entries(), ([number, paths]) =>
-      groupedUnit(`${displayPath}/${number}`, paths),
+    Array.from(groups.entries(), ([key, members]) =>
+      groupedUnit(`${displayPath}/${key}`, members),
     ),
   )
 }
@@ -271,7 +309,7 @@ async function onePrSub(
     }
   }
 
-  if (name === 'review') {
+  if (name === 'review' || name === 'review-ui') {
     return { units: await reviewUnits(displayPath, subDir), skipped: [] }
   }
 
@@ -379,6 +417,14 @@ async function processEntry(
   return { units: [await unitFromFolder(displayPath, abs)], skipped: [] }
 }
 
+async function looseFileEntry(
+  displayPath: string,
+  absPath: string,
+): Promise<{ units: RawUnit[]; skipped: PruneSkip[] }> {
+  const unit = await unitFromFile(displayPath, absPath)
+  return { units: unit === undefined ? [] : [unit], skipped: [] }
+}
+
 /**
  * Every top-level entry is independent, per the concurrency standard's rule
  * against running independent async work sequentially, so a scratch folder
@@ -391,8 +437,15 @@ async function collectUnits(
   const entries = await listDir(scratchDir)
   const results = await Promise.all(
     entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => processEntry(scratchDisplay, scratchDir, entry.name)),
+      .filter((entry) => entry.isDirectory() || entry.isFile())
+      .map((entry) =>
+        entry.isDirectory()
+          ? processEntry(scratchDisplay, scratchDir, entry.name)
+          : looseFileEntry(
+              `${scratchDisplay}/${entry.name}`,
+              join(scratchDir, entry.name),
+            ),
+      ),
   )
 
   return {

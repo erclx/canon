@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -171,6 +172,90 @@ describe('pruneScratch at a .canon root', () => {
       )
       expect(skipped).toBeDefined()
     }
+  })
+
+  it('should offer a loose file at the top of tmp/ as an entry of its own', async () => {
+    writeAt('.canon/tmp', 'pr2526.diff', 30)
+    writeAt('.canon/tmp', 'fresh.diff', 1)
+
+    const report = await read()
+
+    expect(paths(report)).toEqual(['.canon/tmp/pr2526.diff'])
+    expect(report.kept.map((unit) => unit.path)).toEqual([
+      '.canon/tmp/fresh.diff',
+    ])
+  })
+
+  it('should group every review file of one pull request into one entry', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/event-4038-28c2fed.json', 30)
+    writeAt('.canon/tmp', 'pr/review/4038.diff', 30)
+    writeAt('.canon/tmp', 'pr/review/4038/shot.png', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4039-1111111.md', 1)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/pr/review/4038', files: 5 }),
+    ])
+  })
+
+  it('should keep every review file of a pull request while one of them is fresh', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 1)
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual([])
+    expect(report.kept).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/pr/review/4038', files: 2 }),
+    ])
+  })
+
+  it('should age the review-ui folder by pull request apart from review', async () => {
+    writeAt('.canon/tmp', 'pr/review-ui/3987/frame.png', 30)
+    writeAt('.canon/tmp', 'pr/review-ui/body-3987-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review-ui/3997/frame.png', 1)
+    writeAt('.canon/tmp', 'pr/review/body-3987-28c2fed.md', 1)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({
+        path: '.canon/tmp/pr/review-ui/3987',
+        files: 2,
+      }),
+    ])
+  })
+
+  it('should make a review file with no pull request number an entry of its own', async () => {
+    writeAt('.canon/tmp', 'pr/review/ci-28c2fed.log', 30)
+    writeAt('.canon/tmp', 'pr/review/head-read/notes.md', 30)
+    writeAt('.canon/tmp', 'pr/review/sessions.json', 1)
+
+    const report = await read()
+
+    expect(paths(report).sort()).toEqual([
+      '.canon/tmp/pr/review/ci-28c2fed.log',
+      '.canon/tmp/pr/review/head-read',
+    ])
+  })
+
+  it('should delete every file and folder of a pull request entry on --write', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/4038/shot.png', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4039-1111111.md', 1)
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual(['.canon/tmp/pr/review/4038'])
+    expect(readdirSync(join(ROOT, '.canon/tmp/pr/review')).sort()).toEqual([
+      'body-4039-1111111.md',
+      'evidence',
+    ])
+    expect(readdirSync(join(ROOT, '.canon/tmp/pr/review/evidence'))).toEqual([])
   })
 
   it('should prune a hook marker file individually', async () => {
