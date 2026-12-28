@@ -156,6 +156,12 @@ Go on only for numbers on the list, ranges such as 4-30 included, or a clear "al
 
 A command typed with lines of an earlier list and a pick against them answers this step. Run Steps 1 to 4 again first, and remove a picked line only when the new list gives the same path, size, file count, and backup state. Any other line may hold something the operator never saw, so ask about it again.
 
+### Check the picks again
+
+An answer can come hours after the list, so check it against the disk right before removing anything. Run Step 2's command again with no path, and read the size and file count of every picked line the way Step 4 did.
+
+Hold back each line where either one changed, or that is gone, and ask about it with its new numbers. Remove the rest.
+
 ## Step 6: remove picked scratch
 
 Skip this step when no picked line is scratch. Otherwise name each picked path in one call, a grouped line by its folder:
