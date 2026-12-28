@@ -5,7 +5,7 @@ description: How a release pull request is gated and merged, the checks after it
 
 # Releasing
 
-Part of `role-orchestrator`'s after-merge checklist. The session reads this file when a release pull request opens, when the operator merges one, and when a standing authorization's scope reaches one.
+Part of `role-orchestrator`'s after-merge checklist. The session reads this file when a release pull request opens, when the operator merges one, when a standing authorization's scope reaches one, and before a wave's first merge.
 
 A release pull request is opened by a release bot, so no session owns its branch. Its sweep carries no findings, so no reviewer owes it a pass. The sections below cover before the merge, after it, and the extra checks a repository owes when it publishes the tooling its own sessions run.
 

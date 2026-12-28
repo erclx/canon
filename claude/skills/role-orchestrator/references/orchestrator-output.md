@@ -118,6 +118,7 @@ Run the line under it only when every gate below passes at the moment of the mer
 | `canon pr lift <number> --check --json` reads `already-ready` or `clear`                      | The refusal, per the CI gate below                                |
 | `gh pr view <number> --json mergeStateStatus` reads `CLEAN` or `UNSTABLE`                     | The state read, such as `UNKNOWN` or `BLOCKED`, and that it waits |
 | The pull request comes first among those open in the scope, per `orchestrator-merge-order.md` | The pull request it waits behind                                  |
+| No release from the last wave is open, where `orchestrator-release.md` holds merges for one   | The release it waits for                                          |
 
 A failing gate leaves the merge for the next read. No shipped rule makes the client prompt on `canon pr merge`, so the gates above are the whole check before the line runs.
 
