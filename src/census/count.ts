@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
+import { LENGTH_SOURCE } from '@/code/length'
+import { isTestPath } from '@/code/test-path'
 import { isBinary } from '@/sweep/binary'
 import { listRepositoryFiles } from '@/git/files'
 import { readBlobsAt, SYMLINK_MODE } from '@/git/revision'
@@ -29,6 +31,18 @@ export interface FolderCount {
 /** A folder holding this many files of its own is reported. */
 export const FOLDER_FILE_CHECKPOINT = 10
 
+export interface KindCount {
+  readonly files: number
+  readonly lines: number
+}
+
+/** Code files split by what they are for, each file in exactly one kind. */
+export interface KindCounts {
+  readonly code: KindCount
+  readonly tests: KindCount
+  readonly fixtures: KindCount
+}
+
 export interface CensusResult {
   readonly kind: 'measured'
   readonly files: number
@@ -36,6 +50,8 @@ export interface CensusResult {
   readonly skipped: number
   readonly lines: number
   readonly byExtension: readonly ExtensionCount[]
+  /** The languages the file length limit covers, so markdown and data are out. */
+  readonly kinds: KindCounts
   /** Every folder at or past `FOLDER_FILE_CHECKPOINT`, empty when none is. */
   readonly folders: readonly FolderCount[]
   /** Every prefix group at or past `PREFIX_GROUP_CHECKPOINT`, at any folder size. */
@@ -205,6 +221,27 @@ export function textLines(text: string): number | undefined {
   return isBinary(text) ? undefined : countLines(text)
 }
 
+/** Fixtures come first, since the test rule reads a fixtures folder as a test. */
+function kindOf(path: string): keyof KindCounts {
+  if (underFixtures(dirname(path))) return 'fixtures'
+  return isTestPath(path) ? 'tests' : 'code'
+}
+
+function countKinds(files: readonly Counted[]): KindCounts {
+  const kinds = {
+    code: { files: 0, lines: 0 },
+    tests: { files: 0, lines: 0 },
+    fixtures: { files: 0, lines: 0 },
+  }
+  for (const { path, lines } of files) {
+    if (!LENGTH_SOURCE.test(path)) continue
+    const kind = kinds[kindOf(path)]
+    kind.files += 1
+    kind.lines += lines ?? 0
+  }
+  return kinds
+}
+
 /** One file reduced to what the count needs, so no caller holds its text. */
 interface Counted {
   readonly path: string
@@ -252,6 +289,7 @@ function tally(files: readonly Counted[]): CensusResult {
     skipped,
     lines,
     byExtension,
+    kinds: countKinds(files),
     folders: largeFolders(files.map((file) => file.path)),
     prefixGroups: prefixGroups(files.map((file) => file.path)),
   }

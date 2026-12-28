@@ -130,6 +130,62 @@ describe('census', () => {
     expect(result).toEqual({ kind: 'refused', reason: 'no-git' })
   })
 
+  describe('kinds', () => {
+    it('should count plain code, tests, and fixtures apart', async () => {
+      write('src/a.ts', 'one\ntwo\nthree\n')
+      write('src/a.test.ts', 'one\ntwo\n')
+      write('tests/helpers.py', 'one\n')
+      write('src/fixtures/page.ts', 'one\ntwo\nthree\nfour\n')
+      git('add', '--all')
+
+      const result = measured(await census(ROOT))
+
+      expect(result.kinds).toEqual({
+        code: { files: 1, lines: 3 },
+        tests: { files: 2, lines: 3 },
+        fixtures: { files: 1, lines: 4 },
+      })
+    })
+
+    it('should count a test file under a fixtures folder as a fixture', async () => {
+      write('src/__fixtures__/a.test.ts', 'one\n')
+      git('add', '--all')
+
+      const result = measured(await census(ROOT))
+
+      expect(result.kinds).toEqual({
+        code: { files: 0, lines: 0 },
+        tests: { files: 0, lines: 0 },
+        fixtures: { files: 1, lines: 1 },
+      })
+    })
+
+    it('should report zero tests for a project with none', async () => {
+      write('src/a.ts', 'one\n')
+      git('add', '--all')
+
+      const result = measured(await census(ROOT))
+
+      expect(result.kinds.tests).toEqual({ files: 0, lines: 0 })
+    })
+
+    it('should leave a file in no code language out of every kind', async () => {
+      write('README.md', 'one\n')
+      write('tests/data.json', '{}\n')
+      write('fixtures/page.html', '<p>\n')
+      git('add', '--all')
+
+      const result = measured(await census(ROOT))
+
+      expect(result.files).toBe(3)
+      expect(result.kinds).toEqual({
+        code: { files: 0, lines: 0 },
+        tests: { files: 0, lines: 0 },
+        fixtures: { files: 0, lines: 0 },
+      })
+    })
+  })
+
   describe('folders', () => {
     function writeMany(folder: string, count: number, ext = 'ts'): void {
       for (let i = 0; i < count; i += 1) write(`${folder}/f${i}.${ext}`, 'x\n')

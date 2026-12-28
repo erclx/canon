@@ -20,7 +20,7 @@ export function register(program: Command): void {
   program
     .command('census')
     .description(
-      'Report tracked file count, a breakdown by extension, and line totals',
+      'Report tracked file count, a breakdown by extension, tests apart from code, and line totals',
     )
     .argument('[path]', 'Tree to census, defaulting to the current directory')
     .helpOption('-h, --help', 'Show this help message')
@@ -33,6 +33,12 @@ export function register(program: Command): void {
         '  Tracked files plus untracked files git does not ignore, the same',
         '  corpus the citation check, the markdown corpus, and the secret',
         '  scan already read. A line total skips whatever reads as binary.',
+        '',
+        'Kinds:',
+        '  Code files split into code, tests, and fixtures, under kinds in the',
+        '  record. Only the languages canon code audit measures for length count,',
+        '  so markdown and data are in none. A file under a fixtures folder is a',
+        '  fixture, even when its name reads as a test.',
         '',
         'Folders:',
         `  Only folders holding ${FOLDER_FILE_CHECKPOINT} or more files of their own are listed, each`,
@@ -100,6 +106,11 @@ async function runCensus(
     )
   }
 
+  logStep('Kinds')
+  for (const [kind, count] of Object.entries(result.kinds)) {
+    logInfo(`${kind}: ${plural(count.files, 'file')}, ${count.lines} lines`)
+  }
+
   logStep('Folders')
   if (result.folders.length === 0) {
     logInfo(`none hold ${FOLDER_FILE_CHECKPOINT} or more files`)
@@ -134,6 +145,7 @@ async function runCensus(
         skipped: result.skipped,
         lines: result.lines,
         byExtension: result.byExtension,
+        kinds: result.kinds,
         folderCheckpoint: FOLDER_FILE_CHECKPOINT,
         folders: result.folders,
         prefixGroupCheckpoint: PREFIX_GROUP_CHECKPOINT,
