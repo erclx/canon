@@ -10,6 +10,7 @@ import {
   type PostNames,
   RESPONSE,
 } from '@/pr/post-links'
+import { passKindOf, type ReviewRow } from '@/pr/review-scope'
 import {
   answersLines,
   type DiffFile,
@@ -97,6 +98,11 @@ export interface PostedInline {
   readonly root: number
 }
 
+/** A review with the id an edit names. */
+export interface NumberedReview extends ReviewRow {
+  readonly id: number
+}
+
 /** Everything the verb reads or writes, injected so every refusal runs without a network. */
 export interface PostApi {
   readPull(): Promise<PostRead<PostPull>>
@@ -106,7 +112,7 @@ export interface PostApi {
   /** Every path the pull request changed. */
   readChanged(): Promise<PostRead<PostFacts['changed']>>
   /** The reviews the posting account wrote, since anyone can review a public repository. */
-  readReviews(): Promise<PostRead<PostFacts['reviews']>>
+  readReviews(): Promise<PostRead<readonly NumberedReview[]>>
   /** The comments the posting account wrote. */
   readComments(): Promise<PostRead<PostFacts['comments']>>
   /** What the pull request changes at one commit, against the branch it merges into. */
@@ -132,6 +138,15 @@ export interface ThreadReport {
   readonly kept: readonly FindingName[]
 }
 
+/** What a close did to the warning box on each earlier open review of its kind. */
+export interface CalloutReport {
+  readonly cleared: readonly number[]
+  /** Each review whose box still stands, with why. */
+  readonly left: readonly { readonly id: number; readonly detail: string }[]
+  /** Why no review was looked at, when the listing went unread. */
+  readonly failure?: string
+}
+
 interface RefusedPost {
   readonly isOk: false
   readonly reason: PostRefusal
@@ -154,6 +169,8 @@ interface SentPost extends Posted {
   readonly threads: ThreadReport
   /** Why a finding due a thread stayed in the comment. */
   readonly threadFailure?: string
+  /** Present on a close alone. */
+  readonly callouts?: CalloutReport
 }
 
 export type PostRecord = SentPost | RefusedPost
@@ -567,6 +584,63 @@ async function sendMain(
   }
 }
 
+const ODD_BOX = 'The box is not the two lines a review writes.'
+
+/**
+ * A review's text without the box on its third line, `none` when that line
+ * opens no box, or `odd` when what follows is not the two lines a review writes.
+ */
+function withoutCallout(
+  body: string,
+): string | { readonly not: 'none' | 'odd' } {
+  const lines = body.split('\n')
+  const [type = '', sentence = '', gap] = lines.slice(2, 5)
+  if (!type.startsWith('> [!')) return { not: 'none' }
+  if (!sentence.startsWith('> ') || gap?.trim() !== '') return { not: 'odd' }
+  return [...lines.slice(0, 2), ...lines.slice(5)].join('\n')
+}
+
+/**
+ * Drops the box from each earlier open review of the kind a close closes, since
+ * a box on a finished review reads as something owed. It runs once the close is
+ * up, so nothing here costs the close, and each text goes back as it was read.
+ */
+async function clearCallouts(
+  api: PostApi,
+  close: string,
+  posted: number,
+): Promise<CalloutReport | undefined> {
+  const pass = passKindOf(close)
+  if (pass === undefined || pass.isOpen) return undefined
+  const reviews = await api.readReviews()
+  if (reviews.kind !== 'read') {
+    const failure =
+      reviews.kind === 'failed' ? reviews.detail : 'GitHub listed no reviews.'
+    return { cleared: [], left: [], failure }
+  }
+
+  const cleared: number[] = []
+  const left: CalloutReport['left'][number][] = []
+  for (const { id, body = '' } of reviews.value) {
+    const kind = passKindOf(body)
+    const isDue =
+      id < posted &&
+      kind?.family === pass.family &&
+      kind.isOpen &&
+      kind.isMarked
+    if (!isDue) continue
+    const text = withoutCallout(body)
+    if (typeof text !== 'string') {
+      if (text.not === 'odd') left.push({ id, detail: ODD_BOX })
+      continue
+    }
+    const outcome = await api.write({ kind: 'edit-review', id }, text)
+    if (outcome.kind === 'sent') cleared.push(id)
+    else left.push({ id, detail: outcome.detail })
+  }
+  return { cleared, left }
+}
+
 /**
  * Scans one body and sends that string, split into threads and linked. A write
  * runs once, since a second one after a timeout would publish the text twice,
@@ -663,6 +737,10 @@ export async function post(
     const isEdit =
       target.kind === 'edit-comment' || target.kind === 'edit-review'
     const threadFailure = refusedLine ?? refusal ?? arranged.failure
+    const isReview = target.kind === 'review' || target.kind === 'edit-review'
+    const callouts = isReview
+      ? await clearCallouts(api, body, outcome.posted.id)
+      : undefined
     return {
       isOk: true,
       reason: isEdit ? 'edited' : 'posted',
@@ -685,6 +763,7 @@ export async function post(
               kept: findingsIn(body, repoUrl).map(({ name }) => name),
             },
       ...(threadFailure !== undefined && { threadFailure }),
+      ...(callouts !== undefined && { callouts }),
     }
   }
   if (outcome.kind === 'unconfirmed') {
