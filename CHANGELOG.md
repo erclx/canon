@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.176.0](https://github.com/erclx/canon/compare/v5.175.0...v5.176.0) (2026-12-28)
+
+
+### Features
+
+* **claude:** offer bundles before a batch planner's first plan ([#4034](https://github.com/erclx/canon/issues/4034)) ([def5358](https://github.com/erclx/canon/commit/def53585728de0cfc31ffb758d3cd2eaf03112fa))
+* **governance:** name the skill for each edit in one always-on rule ([#4036](https://github.com/erclx/canon/issues/4036)) ([8995be4](https://github.com/erclx/canon/commit/8995be42b598e5c1d15d2771d326cd5409b58b51))
+* **orchestrator:** skip a repeat ui review and rank parked rows ([#4038](https://github.com/erclx/canon/issues/4038)) ([fd06f5a](https://github.com/erclx/canon/commit/fd06f5a34f16d0467ac55f0f7e6e858de9874d41))
+* **pr:** print only the description sections a reviewer may read ([#4033](https://github.com/erclx/canon/issues/4033)) ([e2f2b90](https://github.com/erclx/canon/commit/e2f2b900b7b75bd4d8248cefe22647fb35ad7682))
+* **records:** check a plan's review cases and stale pages ([#4037](https://github.com/erclx/canon/issues/4037)) ([8d473f2](https://github.com/erclx/canon/commit/8d473f299a6a587d3ea306c3256afa0b198c4532))
+* **tasks:** limit the rows a suggested wave holds and pick its number ([#4035](https://github.com/erclx/canon/issues/4035)) ([67a972b](https://github.com/erclx/canon/commit/67a972b731da2726e8f018faf2b90238163b6fa0))
+
 ## [5.175.0](https://github.com/erclx/canon/compare/v5.174.0...v5.175.0) (2026-12-28)
 
 

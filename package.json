@@ -1,7 +1,7 @@
 {
   "name": "@erclx/canon",
   "type": "module",
-  "version": "5.175.0",
+  "version": "5.176.0",
   "description": "A Claude Code plugin and CLI that runs an agent's work from plan to merge, and sets up every repo the same way.",
   "license": "MIT",
   "bin": {
