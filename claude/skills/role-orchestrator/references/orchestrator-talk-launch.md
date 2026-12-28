@@ -25,6 +25,8 @@ The ellipsis stands for the rest of the cold template's message clauses, unchang
 - A talk session is retired only on the operator's word, stated once in `orchestrator-handoff.md`, so do not restate it in a launch report
 - Reviewers get no talk shape, since a reviewer's pass holds no operator dialogue
 
+A planner kept open for every row is named `planner-<project>-talk` with no row in it, per `### A planner kept open` in `orchestrator-planner-reuse.md`. One launched for a single row keeps that row's slug.
+
 ## Recording the talk session
 
 Read the session's `sessionId` off the launch output, carry it in this session's own context, and write it into the map's `## Talk sessions held open` at the next handoff. The client can rename a session and drop the suffix, so the id is the durable marker and the suffix is only for display.

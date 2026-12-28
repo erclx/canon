@@ -40,7 +40,7 @@ A filed row carries no extent, so the count first exists in the plan its planner
 
 ## An attended row
 
-Under the attended run of `orchestrator-unattended.md`, a row to plan goes to a live talk planner first, naming the row back to it, and to a cold planner only when no talk planner is open.
+Under the attended run of `orchestrator-unattended.md`, a row to plan goes to a live talk planner first, naming the row back to it, and to a cold planner only when no talk planner is open. With `kept open` saved, `### A planner kept open` decides instead.
 
 - Read `canon sessions list --json` for a live talk planner before launching a cold one
 - Gate each landed plan through `canon tasks plan-answers <plan> --json`
@@ -64,13 +64,31 @@ The session that closed a groundwork track or an app drive is the default planne
 
 ### A planner kept open
 
-A `Planner` line reading `kept open` in `.canon/dispatch/launch.md` sends each row filed later to the live planner rather than to a cold one.
+A `Planner` line reading `kept open` in `.canon/dispatch/launch.md` sends each row filed later to the live planner rather than to a cold one. Name it `planner-<project>-talk`, since it serves the whole project and not its first row.
 
-- Launch the first from the talk shape in `orchestrator-talk-launch.md`, which leaves the question tool on, since the operator answers in that session
 - Before naming the next row back, read how full it is by the limit `### When a wave gets another` in `orchestrator-reviewer-launch.md` states
 - Past that limit it finishes the rows it holds, and another starts with no question or warning to the operator
 - A row filed while it is busy waits its turn, unless the operator wants it sooner
+- Start a separate planner only when the operator asks for one. A line without `kept open` leaves planner launches as the rest of these pages state.
 - It ends at that limit or when the operator closes it, and a merged row's reap passes `--keep` for it, per `orchestrator-refill.md`
+
+### Start the kept-open planner
+
+Start one when a row needs planning and none is live or queued. The planner line says where it runs.
+
+- In the background, launch the talk shape in `orchestrator-talk-launch.md` under the name above, with the first row as its task. It leaves the question tool on, so the operator can answer there.
+- By hand, queue the prompt below with the model and effort the launch rules pick. It names no row, so the operator can paste it at any time.
+
+```bash
+canon dispatch prompts add --shared --role planner --model <model> --effort <effort> --controller <sessionId> --json
+```
+
+A planner started by hand messages this session once it is ready, so nobody has to say it launched.
+
+- Hold every row filed before that message and queue no second planner. A `shared: true` row in `canon dispatch prompts list --json` means one is already waiting.
+- On the message, record the planner's sessionId, run `canon dispatch prompts rm --shared --json`, and send it the held rows by message
+- Address it by that id and never by name, since a full planner finishing its rows and the one after it carry the same name
+- Read `canon sessions list --json` for the id before each later row. When the operator closed that session, start a new one rather than messaging it.
 
 ## Reviving a stopped planner
 

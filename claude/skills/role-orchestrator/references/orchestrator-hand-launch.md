@@ -84,7 +84,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 ```
 
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
-- `--role planner` writes the `role-planner` then `plan-change` command for the task
+- `--role planner` writes the `role-planner` then `plan-change` command for the task. For a planner kept open, pass `--shared` in place of the task, per `orchestrator-planner-reuse.md`.
 - `--role reviewer` and `--role ui-reviewer` take `--pr <number>` and write the `role-reviewer` command, then `review-pr` or `review-ui`. A code reviewer takes sibling facts as lines.
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `launch.md` saves, which `add` fills.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
@@ -163,7 +163,7 @@ The `Name:` line is the name the background form passes to `-n` for the same row
 
 - The operator starts the session with `claude -n "<name>"`, or runs `/rename <name>` in a session already open
 - Never add the rename to the fence, since a pasted prompt runs as one message and a `/rename` line after the command never runs
-- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, and a reviewer its pull request number or `wave<n>`
+- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, a shared planner `talk`, and a reviewer its pull request number or `wave<n>`
 - A row an older binary queued carries no `Name:` line and still reads as valid
 
 ## Record a launch
