@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { palette } from '@/cli/ui'
 import { launchPath } from '@/dispatch/lines'
 import type { RosterSession } from '@/dispatch/roster'
 import { type StartInput, startReviewer } from '@/dispatch/start'
@@ -63,6 +64,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   rmSync(ROOT, { recursive: true, force: true })
 })
 
@@ -129,9 +131,14 @@ describe('startReviewer', () => {
   })
 
   it('should read the id through the colors a terminal gets', async () => {
-    PRINTS = 'backgrounded · \u001b[1m7c5dcf5d\u001b[0m · reviewer\n'
+    vi.stubEnv('NO_COLOR', '')
+    const { WHITE, NC } = palette({ isTTY: true })
+    PRINTS = `backgrounded · ${WHITE}7c5dcf5d${NC} · reviewer\n`
 
-    expect(await start()).toMatchObject({
+    const outcome = await start()
+
+    expect(WHITE).not.toBe('')
+    expect(outcome).toMatchObject({
       ok: true,
       session: { sessionId: STARTED },
     })
