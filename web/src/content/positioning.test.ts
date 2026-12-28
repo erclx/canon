@@ -52,7 +52,7 @@ describe('public positioning', () => {
   })
 
   it('should open the page on the README bold line', () => {
-    expect(readText('README.md')).toContain(`\n**${hero.headline}**\n`)
+    expect(readText('README.md')).toContain(`\n**${hero.headline}**`)
   })
 
   it('should take the lead from the README first sentence', () => {

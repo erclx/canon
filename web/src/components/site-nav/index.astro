@@ -7,14 +7,8 @@ import SunIcon from './sun.svg'
 import './style.css'
 
 /**
- * The fixed bar on the page's own ground, with no line under it: the mark, a
- * jump to each section, then Docs, GitHub, and the theme toggle. At 900 and
- * below every link folds into Menu, so focus order matches what shows.
- *
- * The section being read turns from grey to ink and heavier, in room every link
- * keeps for that weight, so none of them moves. The mark is inlined from its
- * source so the c inherits the bar's ink through `currentColor`, and its pip
- * takes `--pip`, the mark's own pair.
+ * The fixed bar, whose links fold into Menu at 900 and below, so focus order matches what shows. The mark is inlined so
+ * its c inherits the ink through `currentColor`, and its pip takes `--pip`, the mark's own pair.
  */
 const glyph = mark.replace(/<!--[\s\S]*?-->/, '').trim()
 ---

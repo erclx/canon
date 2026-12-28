@@ -2,16 +2,9 @@
 @import './tokens.css';
 
 /*
- * The page is built to the locked `pick-02-landing` prototype, version 31, in
- * the system `src/design/tokens.ts` generates into `tokens.css`. Every size,
- * color, corner, shadow, and duration reads a token. Layout spacing reads the
- * design's pixels, since the system sets no spacing ladder.
- *
- * Tailwind v4 generates its utility classes inside `@layer utilities`, and an
- * unlayered rule always wins over a layered one regardless of specificity, so
- * everything here sits in `@layer base`. Each section's own rules sit in the
- * `style.css` of its folder under `components/sections/`, prefixed by the
- * section's id, so a rule never reaches a second section.
+ * Every size, color, corner, shadow, and duration reads a token, and layout spacing reads the locked design's pixels.
+ * Tailwind v4 emits its utilities inside a layer, and an unlayered rule beats a layered one whatever its specificity,
+ * so this sheet stays in `@layer base` and each section prefixes its own `style.css` with its id.
  */
 @layer base {
   /* Role names over tokens, in the design's vocabulary. */

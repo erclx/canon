@@ -5,10 +5,8 @@ import CopyIcon from './copy.svg'
 import './style.css'
 
 /**
- * A button that copies `text` and says so for 1.6 s, by swapping its icon and
- * through the page's one status line, which `base.astro` renders. The slot
- * holds what a section draws ahead of the icon, and any `[data-state]` in it
- * shows only in that state.
+ * Copies `text` and says so for 1.6 s, in its icon and in the page's one status line, which `base.astro` renders.
+ * A `[data-state]` in the slot shows only in that state.
  */
 interface Props {
   text: string

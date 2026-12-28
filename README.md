@@ -7,8 +7,7 @@
 
 # canon
 
-**Good engineering practice, before the code is written**
-
+**Good engineering practice, before the code is written**<br><br>
 canon gives your coding agents guidance as each step starts, from planning a change to reviewing it. It is a Claude Code plugin and CLI that runs an agent's work from plan to merge, and sets up every repo the same way.
 
 [![npm version](https://img.shields.io/npm/v/@erclx/canon)](https://www.npmjs.com/package/@erclx/canon)
@@ -31,7 +30,11 @@ claude plugin install canon --marketplace erclx/canon
 bun install --global @erclx/canon
 ```
 
-Then open a project in Claude Code and run `/canon:target-setup`, which shows what it will do and writes nothing until you say yes. In an empty folder, run `/canon:target-scaffold` first. For a project that already has code, follow the [setup guide](docs/target/projects.md). Later, `/canon:target-check` reports what has drifted, and `/canon:target-update` catches the project up after a release.
+Then open a project in Claude Code and run `/canon:target-setup`, which shows what it will do and writes nothing until you say yes.
+
+- In an empty folder, run `/canon:target-scaffold` first.
+- For a project that already has code, follow the [setup guide](docs/target/projects.md).
+- Later, `/canon:target-check` reports what has drifted, and `/canon:target-update` catches the project up after a release.
 
 Skills load live from the plugin, and rules land under `.claude/rules/`, kept current by `canon sync`. Configs and starter docs are files you own and edit.
 
