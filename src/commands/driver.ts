@@ -46,6 +46,7 @@ const PLAN_REFUSALS: Record<PlanRefusal, string> = {
   'bad-step': 'A step is missing something the driver needs to perform it.',
   'no-viewport': 'The run declares no viewport to render at.',
   'no-width': 'The run declares no viewport width.',
+  'bad-widths': 'The run names a range of widths this command cannot step.',
   'no-heights':
     'The run names no viewport height, and this command defaults none.',
 }
@@ -71,7 +72,7 @@ const PROBE_NOTES: Record<ProbeName, string> = {
   'diagram-strokes': 'an SVG label a stroke crosses, in either paint order',
   axe: 'axe-core on WCAG 2.2 A and AA, frames excluded, run only when named',
   layout:
-    'uneven padding or gaps, overlap, a cut control, or a control or text off the right edge, run only when named',
+    'uneven padding or gaps, overlap, a cut control, a control or text off the right edge, or text past its own painted box, run only when named',
 }
 
 export function register(program: Command): void {
@@ -103,6 +104,21 @@ export function register(program: Command): void {
         'naming no list gets every probe but axe and layout. Viewport heights',
         'are never defaulted: the heights a defect hides at are a property of',
         'the layout rather than of this command.',
+        '',
+        'widths takes a range in place of width, and finds what breaks only',
+        'between the widths a design was drawn at. It loads the page once per',
+        'height and scheme, then resizes it from from to to by step, the last',
+        'width always read. Each step runs once at the first width, and its',
+        'probes at every width after it. A finding held across neighboring widths',
+        'is reported once, its viewport reading 910-1050x900 and its measured',
+        'text the first and last reading. The pass carries widths, the count read.',
+        'A page that lays itself out from a delayed resize handler can be read',
+        'before it settles.',
+        '',
+        '  "viewport": {',
+        '    "widths": { "from": 320, "to": 1920, "step": 10 },',
+        '    "heights": [900]',
+        '  }',
         '',
         'colorScheme takes light, dark, or a list of both, and drives every',
         'viewport once per scheme through an emulated prefers-color-scheme. A run',
@@ -160,6 +176,8 @@ export function register(program: Command): void {
         '  bad-step            a step is missing what the driver needs to perform it',
         '  no-viewport         the run declares no viewport',
         '  no-width            the viewport has no width to wrap at',
+        '  bad-widths          the range is not whole numbers for from, to, and step,',
+        '                      runs backward, or sits beside a width',
         '  no-heights          the viewport names no height, which is never defaulted',
         '  engine-missing      the browser engine is not installed in this project',
         '  browser-missing     the engine is installed and its browser binary is not',
@@ -300,7 +318,7 @@ async function runDriver(
   logStep('Passes')
   for (const pass of result.passes) {
     logInfo(
-      `${pass.viewport}${pass.colorScheme ? ` ${pass.colorScheme}` : ''}  ${pass.step}  ${plural(pass.probes, 'probe')}  ${plural(pass.findings, 'finding')}${pass.background ? `  on ${pass.background}` : ''}`,
+      `${pass.viewport}${pass.widths ? ` at ${plural(pass.widths, 'width')}` : ''}${pass.colorScheme ? ` ${pass.colorScheme}` : ''}  ${pass.step}  ${plural(pass.probes, 'probe')}  ${plural(pass.findings, 'finding')}${pass.background ? `  on ${pass.background}` : ''}`,
     )
   }
 

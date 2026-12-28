@@ -3,7 +3,7 @@ import type { Finding } from '@/driver/steps'
 
 /**
  * Reports uneven padding, uneven row gaps, overlapping controls, a control cut at
- * the bottom, and a control or text off the right edge. It reads the space a
+ * the bottom, a control or text off the right edge, and text past its own box. It reads the space a
  * stylesheet sets, since a stretched card or a pushed item is space nobody chose.
  */
 
@@ -70,11 +70,21 @@ interface RunOff {
   readonly state: 'cut' | 'scrolls' | 'parked'
 }
 
+/** A painted box whose own words run past an edge that neither cuts nor scrolls them. */
+interface Spill {
+  readonly selector: string
+  readonly edge: 'right' | 'bottom'
+  readonly past: number
+  /** The element holding the words that reach furthest. */
+  readonly words: string
+}
+
 interface Layout {
   readonly surfaces: readonly Surface[]
   readonly rows: readonly Row[]
   readonly controls: readonly Control[]
   readonly runOffs: readonly RunOff[]
+  readonly spills: readonly Spill[]
 }
 
 export async function probeLayout(page: Page): Promise<Finding[]> {
@@ -86,6 +96,7 @@ export async function probeLayout(page: Page): Promise<Finding[]> {
     ...judgeOverlaps(layout.controls),
     ...layout.controls.flatMap(judgeCut),
     ...layout.runOffs.map(judgeRunOff),
+    ...layout.spills.map(judgeSpill),
   ])
 }
 
@@ -159,6 +170,16 @@ function judgeRunOff(runOff: RunOff): Finding {
     runOff.selector,
     RUN_OFF[runOff.state],
     `${px(runOff.past)} of it is past the edge`,
+  )
+}
+
+function judgeSpill(spill: Spill): Finding {
+  return finding(
+    spill.selector,
+    `holds text that runs past its own ${spill.edge} edge`,
+    spill.words === spill.selector
+      ? `${px(spill.past)} past it`
+      : `${px(spill.past)} past it, from ${spill.words}`,
   )
 }
 
@@ -565,21 +586,25 @@ function readLayout(controlQuery: string): Layout {
     return { boxes, cut }
   }
 
-  /** How far the drawn right edge of a control or of an element's own words reaches. */
-  const reachOf = (element: Element): number => {
-    if (element.matches(controlQuery)) {
-      return element.getBoundingClientRect().right
-    }
+  /** The boxes of an element's own words, without the spaces that pad a line of them. */
+  const wordsOf = (element: Element): DOMRect[] => {
     const range = document.createRange()
-    const words = Array.from(element.childNodes).flatMap((node) => {
-      if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) {
-        return []
-      }
-      range.selectNodeContents(node)
-      return Array.from(range.getClientRects(), (line) => line.right)
+    return Array.from(element.childNodes).flatMap((node) => {
+      if (node.nodeType !== Node.TEXT_NODE) return []
+      const lines = (node.textContent ?? '').matchAll(/\S(?:.*\S)?/g)
+      return Array.from(lines).flatMap((line) => {
+        range.setStart(node, line.index)
+        range.setEnd(node, line.index + line[0].length)
+        return Array.from(range.getClientRects())
+      })
     })
-    return Math.max(-Infinity, ...words)
   }
+
+  /** How far the drawn right edge of a control or of an element's own words reaches. */
+  const reachOf = (element: Element): number =>
+    element.matches(controlQuery)
+      ? element.getBoundingClientRect().right
+      : Math.max(-Infinity, ...wordsOf(element).map((line) => line.right))
 
   /** Whether a wrapper one pixel wide holds the element, which keeps it for a screen reader alone. */
   const unseen = (element: Element): boolean => {
@@ -663,6 +688,79 @@ function readLayout(controlQuery: string): Layout {
       )
       .flatMap(runOffOf)
 
+  interface Overshoot {
+    readonly box: Element
+    readonly edge: Spill['edge']
+    readonly past: number
+  }
+
+  /** The nearest painted box an element's words run past, once for each edge. */
+  const overshootsOf = (element: Element): Overshoot[] => {
+    const lines = wordsOf(element)
+    if (lines.length === 0) return []
+    const tall = Math.max(...lines.map((line) => line.height))
+    // A line's own box stands taller than its letters, so a quarter of a line is left for the space under them.
+    const open = new Map<Spill['edge'], { reach: number; slack: number }>([
+      ['right', { reach: Math.max(...lines.map((l) => l.right)), slack: 1 }],
+      [
+        'bottom',
+        { reach: Math.max(...lines.map((l) => l.bottom)), slack: tall / 4 },
+      ],
+    ])
+
+    const found: Overshoot[] = []
+    for (
+      let box: Element | null = element;
+      box && box !== body && open.size > 0;
+      box = box.parentElement
+    ) {
+      const style = styleOf(box)
+      if (style.display !== 'inline') {
+        if (style.overflowX !== 'visible') open.delete('right')
+        if (style.overflowY !== 'visible') open.delete('bottom')
+
+        const rect = box.getBoundingClientRect()
+        // A box well short of one line is a rule or a dot the words sit on, not one that holds them.
+        const holds = surfaces.has(box) && rect.height > tall * 0.75
+        for (const [edge, { reach, slack }] of holds ? [...open] : []) {
+          const past = reach - rect[edge]
+          if (past <= slack) continue
+          found.push({ box, edge, past })
+          open.delete(edge)
+        }
+      }
+
+      if (/fixed|absolute/.test(style.position)) break
+      // A negative margin pushes the element out of its parent on purpose.
+      for (const [edge, entry] of open) {
+        const margin = edge === 'right' ? style.marginRight : style.marginBottom
+        entry.reach += Math.min(0, parseFloat(margin) || 0)
+      }
+    }
+    return found
+  }
+
+  const readSpills = (): Spill[] => {
+    const worst = new Map<string, Overshoot & { words: Element }>()
+    const boxes = new Map<Element, number>()
+    for (const words of elements) {
+      if (!ownText(words) || !visible(words)) continue
+      for (const over of overshootsOf(words)) {
+        const id = boxes.get(over.box) ?? boxes.size
+        boxes.set(over.box, id)
+        const key = `${id} ${over.edge}`
+        const known = worst.get(key)
+        if (!known || over.past > known.past) worst.set(key, { ...over, words })
+      }
+    }
+    return [...worst.values()].map(({ box, edge, past, words }) => ({
+      selector: describe(box),
+      edge,
+      past,
+      words: describe(words),
+    }))
+  }
+
   const layers = new Map<Element, number>()
   const layerOf = (control: Element): number => {
     let backed = false
@@ -722,5 +820,6 @@ function readLayout(controlQuery: string): Layout {
     rows: readRows(),
     controls: readControls(),
     runOffs: readRunOffs(),
+    spills: readSpills(),
   }
 }

@@ -7,6 +7,8 @@ description: The states a design-pick arm draws when it adds or changes a contro
 
 Read in Step 2 when an arm adds or changes a control, such as a switch, a button, or a toggle. A control picked from its resting look alone can be misread the moment it is used. A switch just turned off still has the pointer on it, and its hover look can read as on.
 
+Read `${CLAUDE_SKILL_DIR}/../ui-craft/references/ready-made-parts.md` before drawing the first arm of a control. It names the shadcn component a common part starts from, whose states fill most of the list below, and when the project's own part wins instead.
+
 ## The states
 
 Draw each state the control has, in this order. [Nielsen Norman Group](https://www.nngroup.com/articles/button-states-communicate-interaction/) names enabled, disabled, hover, loading, and selected as states a control must tell apart, and cancelled and failed come from work a person can stop or that can break.

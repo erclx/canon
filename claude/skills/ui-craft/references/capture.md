@@ -43,6 +43,16 @@ Only a change with no visible result in any reachable state is exempt, such as a
 - Add a surface's case with the surface, and remove it with the surface.
   - Name the scope as the case's `deviceScope` when a `[device-classes]` scope in `canon/config/app.toml` covers the surface, since a case naming none captures at the default alone.
 
+## Before anyone else sees it
+
+A visible change owes this pass once its captures are clean. A change nobody can see owes none of it.
+
+- Sweep `widths` from 320 to 1920 with `canon drive` and its `layout` probe, starting at the narrowest class the surface supports. Answer each finding with a fix or a reason.
+- Hover one of each kind of control with a real pointer, in each theme, and count a color or line that means nothing there as a finding.
+- Open each menu after a scroll as well as at the top, since a header or a fade can paint over it only then.
+- Reach and use every control by keyboard alone, and see where focus sits at each stop.
+- Read the screen at twice the text size, by doubling the root font size, or by halving the window's width where text set in pixels does not grow (WCAG 1.4.4).
+
 ## What a moving change owes
 
 - Verify a change that scrolls, snaps, or tracks the scroll with the input a person uses, at each width it is captured at. A scripted `scrollIntoView` only brings a target into view.

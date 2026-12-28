@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { describeViewport, resolveViewports } from '@/driver/probes/viewport'
+import {
+  describeViewport,
+  resolveViewports,
+  sweepWidths,
+} from '@/driver/probes/viewport'
 
 /**
  * Pins the refusal rather than a reading, since refusing is this module's whole
@@ -45,10 +49,70 @@ describe('resolveViewports', () => {
       { width: 1440, height: 1500 },
     ])
   })
+
+  it('should pair one range of widths with every height the caller named', () => {
+    const widths = { from: 320, to: 1920, step: 10 }
+    const read = resolveViewports({ widths, heights: [844, 1080] })
+
+    expect(read).toEqual({
+      kind: 'resolved',
+      viewports: [
+        { widths, height: 844 },
+        { widths, height: 1080 },
+      ],
+    })
+  })
+
+  it.each([
+    ['a range that is not an object', 320],
+    [
+      'a range with no step, which is never chosen here',
+      { from: 320, to: 640 },
+    ],
+    ['a step of zero, which never ends', { from: 320, to: 640, step: 0 }],
+    ['a fraction', { from: 320, to: 640, step: 0.5 }],
+    ['a range that runs backward', { from: 640, to: 320, step: 10 }],
+    ['a range holding one width', { from: 640, to: 640, step: 10 }],
+    ['a start of zero', { from: 0, to: 640, step: 10 }],
+  ])('should refuse %s', (_case, widths) => {
+    const read = resolveViewports({ widths, heights: [900] })
+
+    expect(read).toMatchObject({ kind: 'refused', reason: 'bad-widths' })
+  })
+
+  it('should refuse a viewport naming both a width and a range', () => {
+    const read = resolveViewports({
+      width: 390,
+      widths: { from: 320, to: 640, step: 10 },
+      heights: [900],
+    })
+
+    expect(read).toMatchObject({ kind: 'refused', reason: 'bad-widths' })
+  })
+})
+
+describe('sweepWidths', () => {
+  it('should step from the first width to the last', () => {
+    expect(sweepWidths({ from: 320, to: 350, step: 10 })).toEqual([
+      320, 330, 340, 350,
+    ])
+  })
+
+  it('should end on the last width where the step does not land there', () => {
+    expect(sweepWidths({ from: 320, to: 345, step: 10 })).toEqual([
+      320, 330, 340, 345,
+    ])
+  })
 })
 
 describe('describeViewport', () => {
   it('should read as the dimensions so two passes of one sweep separate', () => {
     expect(describeViewport({ width: 1440, height: 900 })).toBe('1440x900')
+  })
+
+  it('should read a sweep as the range it covers', () => {
+    const widths = { from: 320, to: 1920, step: 10 }
+
+    expect(describeViewport({ widths, height: 900 })).toBe('320-1920x900')
   })
 })

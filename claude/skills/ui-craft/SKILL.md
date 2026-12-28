@@ -26,6 +26,7 @@ Read every reference on the always row for any rendered change, then each row th
 | A modal, tab bar, searchable or filtered list, hover or disabled state, or control-like chrome                     | `controls.md`                         |
 | A destructive action, a permission request, or an edit cancel                                                      | `controls.md`                         |
 | An undo, an unsaved-text handover, an icon-only control, a read-only field, or an action repeated often            | `controls.md`                         |
+| A button, input, tab row, menu, table, dialog, card, badge, tooltip, or message, drawn or built                    | `ready-made-parts.md`                 |
 | A rendered string, heading, label, or link                                                                         | `copy.md`                             |
 | A headline, supporting line, or section copy on a page a stranger reads to decide                                  | `page-copy.md`                        |
 | A rendered surface has changed and is about to be handed over, or a change scrolls or snaps                        | `capture.md`                          |

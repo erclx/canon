@@ -29,6 +29,15 @@ const DARK_CONTRAST = readFileSync(
   'utf8',
 )
 
+/**
+ * A two-column layout whose button leaves the window from 901 to 1055 wide
+ * alone, so a page drawn at 390, 768, and 1440 looks finished at all three.
+ */
+const BETWEEN_WIDTHS = readFileSync(
+  new URL('./fixtures/between-widths.html', import.meta.url),
+  'utf8',
+)
+
 const RUN = JSON.stringify({
   viewport: { width: 390, heights: [900, 1200] },
   probes: ['details'],
@@ -51,23 +60,82 @@ const hasBrowser = await browserAvailable()
 describe.skipIf(!hasBrowser)('drive against a served application', () => {
   let server: { port: number; stop: () => void }
 
+  let requested: string[]
+
   beforeAll(() => {
+    const pages: Record<string, string> = {
+      '/dark-contrast': DARK_CONTRAST,
+      '/between-widths': BETWEEN_WIDTHS,
+    }
     const served = Bun.serve({
       port: 0,
-      fetch: (request) =>
-        new Response(
-          new URL(request.url).pathname === '/dark-contrast'
-            ? DARK_CONTRAST
-            : PAGE,
-          { headers: { 'content-type': 'text/html' } },
-        ),
+      fetch: (request) => {
+        const { pathname } = new URL(request.url)
+        requested.push(pathname)
+        return new Response(pages[pathname] ?? PAGE, {
+          headers: { 'content-type': 'text/html' },
+        })
+      },
     })
     server = { port: Number(served.port), stop: () => served.stop(true) }
+  })
+
+  beforeEach(() => {
+    requested = []
   })
 
   afterAll(() => {
     server.stop()
   })
+
+  function driveBetween(viewport: Record<string, unknown>) {
+    const read = readDriverPlan(
+      JSON.stringify({
+        viewport,
+        probes: ['layout'],
+        steps: [{ name: 'arrive', kind: 'wait', ms: 0 }],
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.detail)
+    return drive({
+      url: `http://127.0.0.1:${server.port}/between-widths`,
+      plan: read.plan,
+    })
+  }
+
+  it.each([390, 768, 1440])(
+    'should find nothing at the drawn width %i',
+    async (width) => {
+      const result = await driveBetween({ width, heights: [900] })
+
+      expect(result).toMatchObject({ status: 'driven', findings: [] })
+    },
+    120_000,
+  )
+
+  it('should report a break between the drawn widths once, with its range', async () => {
+    const result = await driveBetween({
+      widths: { from: 320, to: 1920, step: 10 },
+      heights: [900],
+    })
+
+    expect(result).toMatchObject({
+      status: 'driven',
+      findings: [{ selector: 'button#install', viewport: '910-1050x900' }],
+      passes: [{ viewport: '320-1920x900', widths: 161, findings: 1 }],
+    })
+  }, 120_000)
+
+  it('should load the page once for every width of a range', async () => {
+    await driveBetween({
+      widths: { from: 320, to: 1920, step: 100 },
+      heights: [900],
+    })
+
+    expect(requested.filter((path) => path === '/between-widths')).toEqual([
+      '/between-widths',
+    ])
+  }, 120_000)
 
   it('should find at one height what the other reports clean', async () => {
     const read = readDriverPlan(RUN)

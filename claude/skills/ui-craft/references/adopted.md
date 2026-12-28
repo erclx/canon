@@ -20,6 +20,7 @@ Each field below names the source its references cite, and a house choice covers
 - **Interaction design.** [Ben Shneiderman](https://www.cs.umd.edu/~ben/)'s direct manipulation paper and the motion system of [Material Components](https://github.com/material-components/material-components-android) back the reader-paced section of `motion.md`.
 - **Web performance.** Google's [web.dev](https://web.dev/) guidance on layout shift backs the held-size bullet in `motion.md`.
 - **Web architecture.** The W3C [Technical Architecture Group](https://www.w3.org/2001/tag/)'s Identifying Application State finding backs the state held in the address in `states.md`.
+- **Ready-made parts.** The [shadcn/ui](https://ui.shadcn.com/) documentation backs the commands and component names in `ready-made-parts.md`. Starting there by default is a house choice.
 - **Menus.** Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and the Nielsen Norman Group's research on contextual menus back `menus.md`, with the ARIA Authoring Practices Guide for its keys.
 - **Managed lists.** Apple's guidelines on lists and on undo back `lists.md`, with the ARIA Authoring Practices Guide for its keys.
 - **Browser storage.** [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API)'s storage pages back the draft bullets in `states.md`.
@@ -33,7 +34,7 @@ The fields below record what an automated engine checks, what it leaves to a tes
 
 - **Engine coverage.** [axe-core 4.14.0](https://github.com/dequelabs/axe-core/blob/v4.14.0/doc/rule-descriptions.md) gates text contrast (WCAG 1.4.3) in the one theme and state a page is read in.
 - **Engine gaps.** That engine has no rule for 1.4.11 non-text contrast or for `prefers-reduced-motion`, so a focus ring, a hover state, and motion rest on the component test in `a11y.md`.
-- **Capture.** `capture.md` is a house procedure, with its reflow width taken from the WCAG reflow criterion `a11y.md` cites. Its keyboard pass for a change that moves rests on WCAG 2.1.1 Keyboard.
+- **Capture.** `capture.md` is a house procedure, with its reflow width taken from the WCAG reflow criterion `a11y.md` cites. Its keyboard passes rest on WCAG 2.1.1 and its larger text on 1.4.4.
 
 ## Where the rows sit
 
