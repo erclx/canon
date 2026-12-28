@@ -25,7 +25,7 @@ const CANON_ONLY_FOLDERS: readonly string[] = [
 ]
 
 /** Whether canon writes a folder of this name, so anything else is a stray someone left. */
-function isKnownFolder(folder: string): boolean {
+export function isKnownFolder(folder: string): boolean {
   return isRecordEntry(folder) || CANON_ONLY_FOLDERS.includes(folder)
 }
 
