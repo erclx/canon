@@ -388,7 +388,7 @@ async function runStages(
       release,
     }
   }
-  if (release.sha === undefined || !isOwnCheckout(root)) {
+  if (release.reason === 'no-release' || !isOwnCheckout(root)) {
     return {
       root,
       reason: 'merged',
@@ -430,10 +430,10 @@ async function versionAt(
 
 async function upgradeCanon(
   root: string,
-  sha: string,
+  sha: string | undefined,
 ): Promise<UpgradeOutcome> {
   const installs = () => listInstalls(process.env.PATH ?? '')
-  const version = await versionAt(root, sha)
+  const version = sha === undefined ? undefined : await versionAt(root, sha)
   if (version === undefined) {
     return {
       reason: 'no-version',
