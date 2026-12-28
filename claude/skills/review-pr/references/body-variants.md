@@ -86,7 +86,7 @@ N prior findings addressed at `<short-sha>`. Re-reviewed the N commits since the
 <!-- review-pr: commit=<headRefOid> read-at=<read-at> -->
 ```
 
-Resolve every thread this pass confirmed before posting a close, and clear the earlier callouts after it, per `threads.md` and `close-out.md`.
+Resolve every thread this pass confirmed before posting a close, per `threads.md`, and read which earlier callouts the post cleared, per `close-out.md`.
 
 - Each line names what holds now rather than the commit that fixed it, and stays under 200 characters
 - A prior finding this pass withdrew leaves the count, and its line names the fact that settled it rather than a fix, per the withdrawal rule below

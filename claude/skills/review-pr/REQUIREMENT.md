@@ -26,7 +26,7 @@ A finding and its fix read together only on their line, and a callout has to be 
 - Each finding on a line in the diff opens as a thread there, any other stays in the review comment, and the two together hold every finding
 - The reviewer resolves each of its own threads once it has read the fix, and closes only when none of them is open
 - A thread a person or another bot opened is never resolved, and no thread is resolved on the worker's word alone
-- Every body opens on a red, yellow, or green callout, and a close drops it from each earlier open review and changes nothing else there
+- Every body opens on a red, yellow, or green callout, and posting a close clears it from each earlier open review and changes nothing else there
 
 ### On a retried test
 
