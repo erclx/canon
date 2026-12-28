@@ -4,6 +4,8 @@
 # catalog it reads changed, so it reports and never fails.
 set -e
 
+# Lists new frames in the diff, and leaves dropped ones unstaged so it lists them too
+git add --intent-to-add --ignore-removal -- assets/evidence/home
 if git diff --quiet -- assets/evidence/home; then
   echo "The captured frames match the committed baseline." >>"$GITHUB_STEP_SUMMARY"
   exit 0
