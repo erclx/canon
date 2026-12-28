@@ -28,9 +28,9 @@ Reads which files a plan lists that main changed since the plan's `Measured agai
 - It never fetches, so the line is as current as this checkout's `origin/main`
 - A plan naming no commit takes no line, and a failed git read keeps the old one. Both land under `driftUnread`, so an unread plan never reads as unchanged.
 
-### The wave commands
+### `src/dispatch/roster.ts`
 
-Each command after the queue has its own file, and `roster.ts` gives all three the live sessions of this project alone. A roster that cannot be read refuses, since an empty one would start a second reviewer.
+Gives `canon dispatch start`, `handover`, and `launched` the live sessions of this project alone. Each has a file of its own and refuses when no roster can be read, since an empty one would start a second reviewer or drop a builder.
 
 - `start.ts` checks everything before `claude --bg` runs, since nothing takes a session back. A failure after that names the session, so a retry never starts another.
 - `handover.ts` writes a message and never sends it, since only a session can message a session. It takes its GitHub reads from `src/commands/dispatch.ts`, so its tests reach no network.
