@@ -111,8 +111,14 @@ async function readSize(path: string): Promise<Stats | undefined> {
 /**
  * Walks one folder, counting files and never following a symlink. `isFile()` answers false
  * for a link, so the corpus symlinks into the authoring roots are not counted twice.
+ * Files under a `.git/` land in `gitInto`, so a caller can total them apart.
  */
-async function walk(dir: string, into: Walked, now: number): Promise<void> {
+async function walk(
+  dir: string,
+  into: Walked,
+  now: number,
+  gitInto: Walked = into,
+): Promise<void> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return []
@@ -124,7 +130,7 @@ async function walk(dir: string, into: Walked, now: number): Promise<void> {
     const path = join(dir, entry.name)
 
     if (entry.isDirectory()) {
-      await walk(path, into, now)
+      await walk(path, entry.name === '.git' ? gitInto : into, now, gitInto)
       continue
     }
     if (!entry.isFile()) continue
@@ -146,11 +152,7 @@ async function measure(
     return { folder, present: false, files: 0, bytes: 0, touched: empty }
   }
 
-  const walked: Walked = {
-    files: 0,
-    bytes: 0,
-    touched: GROWTH_WINDOWS.map(() => 0),
-  }
+  const walked = emptyWalk()
   await walk(path, walked, now)
 
   return {
@@ -199,23 +201,29 @@ export async function sizeRecords(
   }
 }
 
+function emptyWalk(): Walked {
+  return { files: 0, bytes: 0, touched: GROWTH_WINDOWS.map(() => 0) }
+}
+
 /**
- * The file count, byte total, and newest `mtime` under one path. It walks with the same
- * `walk`/`absorb` pair `sizeRecords` uses, so the two verbs agree on what counts as a file.
+ * The file count, byte total, and newest `mtime` under one path. A background fetch rewrites
+ * files under `.git/` in a clone nobody opened, so those count toward the size and date the
+ * path only when it holds nothing else.
  */
 export async function newestMtime(
   path: string,
 ): Promise<{ files: number; bytes: number; newest?: number } | undefined> {
   if (!existsSync(path)) return undefined
 
-  const walked: Walked = {
-    files: 0,
-    bytes: 0,
-    touched: GROWTH_WINDOWS.map(() => 0),
-  }
-  await walk(path, walked, Date.now())
+  const own = emptyWalk()
+  const git = emptyWalk()
+  await walk(path, own, Date.now(), git)
 
-  return { files: walked.files, bytes: walked.bytes, newest: walked.newest }
+  return {
+    files: own.files + git.files,
+    bytes: own.bytes + git.bytes,
+    newest: own.newest ?? git.newest,
+  }
 }
 
 const UNITS = ['B', 'K', 'M', 'G'] as const

@@ -2,7 +2,9 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -40,9 +42,9 @@ function makeEmptyDir(scratchRel: string, relative: string): void {
 
 async function read(
   write = false,
-  olderThan = OLDER_THAN,
+  named: readonly string[] = [],
 ): Promise<PruneReport> {
-  const outcome = await pruneScratch(ROOT, olderThan, write, NOW)
+  const outcome = await pruneScratch(ROOT, OLDER_THAN, write, named, NOW)
   if (!outcome.ok) throw new Error(`refused: ${outcome.reason}`)
   return outcome
 }
@@ -81,6 +83,45 @@ describe('pruneScratch at a .canon root', () => {
     const report = await read()
 
     expect(paths(report)).toContain('.canon/tmp/empty-slug')
+  })
+
+  it('should offer an old clone whose only fresh file a background fetch wrote', async () => {
+    writeAt('.canon/tmp', 'old-clone/src/main.ts', 40)
+    writeAt('.canon/tmp', 'old-clone/.git/config', 40)
+    writeAt('.canon/tmp', 'old-clone/.git/FETCH_HEAD', 0)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({
+        path: '.canon/tmp/old-clone',
+        files: 3,
+        bytes: 3,
+        newest: '2026-08-06',
+      }),
+    ])
+  })
+
+  it('should keep a folder holding only .git/ while a file in it is fresh', async () => {
+    writeAt('.canon/tmp', 'bare-clone/.git/config', 40)
+    writeAt('.canon/tmp', 'bare-clone/.git/FETCH_HEAD', 2)
+
+    const report = await read()
+
+    expect(report.kept).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/bare-clone', files: 2 }),
+    ])
+    expect(paths(report)).toEqual([])
+  })
+
+  it('should offer a folder holding only .git/ once every file in it is old', async () => {
+    writeAt('.canon/tmp', 'bare-clone/.git/config', 40)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/bare-clone', files: 1 }),
+    ])
   })
 
   it('should never offer tmp/handoff/ or tmp/pr/poll/, whatever their age', async () => {
@@ -134,6 +175,90 @@ describe('pruneScratch at a .canon root', () => {
     }
   })
 
+  it('should offer a loose file at the top of tmp/ as an entry of its own', async () => {
+    writeAt('.canon/tmp', 'pr2526.diff', 30)
+    writeAt('.canon/tmp', 'fresh.diff', 1)
+
+    const report = await read()
+
+    expect(paths(report)).toEqual(['.canon/tmp/pr2526.diff'])
+    expect(report.kept.map((unit) => unit.path)).toEqual([
+      '.canon/tmp/fresh.diff',
+    ])
+  })
+
+  it('should group every review file of one pull request into one entry', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/event-4038-28c2fed.json', 30)
+    writeAt('.canon/tmp', 'pr/review/4038.diff', 30)
+    writeAt('.canon/tmp', 'pr/review/4038/shot.png', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4039-1111111.md', 1)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/pr/review/4038', files: 5 }),
+    ])
+  })
+
+  it('should keep every review file of a pull request while one of them is fresh', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 1)
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual([])
+    expect(report.kept).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/pr/review/4038', files: 2 }),
+    ])
+  })
+
+  it('should age the review-ui folder by pull request apart from review', async () => {
+    writeAt('.canon/tmp', 'pr/review-ui/3987/frame.png', 30)
+    writeAt('.canon/tmp', 'pr/review-ui/body-3987-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review-ui/3997/frame.png', 1)
+    writeAt('.canon/tmp', 'pr/review/body-3987-28c2fed.md', 1)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({
+        path: '.canon/tmp/pr/review-ui/3987',
+        files: 2,
+      }),
+    ])
+  })
+
+  it('should make a review file with no pull request number an entry of its own', async () => {
+    writeAt('.canon/tmp', 'pr/review/ci-28c2fed.log', 30)
+    writeAt('.canon/tmp', 'pr/review/head-read/notes.md', 30)
+    writeAt('.canon/tmp', 'pr/review/sessions.json', 1)
+
+    const report = await read()
+
+    expect(paths(report).sort()).toEqual([
+      '.canon/tmp/pr/review/ci-28c2fed.log',
+      '.canon/tmp/pr/review/head-read',
+    ])
+  })
+
+  it('should delete every file and folder of a pull request entry on --write', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/4038/shot.png', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    writeAt('.canon/tmp', 'pr/review/body-4039-1111111.md', 1)
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual(['.canon/tmp/pr/review/4038'])
+    expect(readdirSync(join(ROOT, '.canon/tmp/pr/review')).sort()).toEqual([
+      'body-4039-1111111.md',
+      'evidence',
+    ])
+    expect(readdirSync(join(ROOT, '.canon/tmp/pr/review/evidence'))).toEqual([])
+  })
+
   it('should prune a hook marker file individually', async () => {
     writeAt('.canon/tmp', 'hooks/scratch-guard/session-abc123', 30)
     writeAt('.canon/tmp', 'hooks/scratch-guard/session-fresh', 1)
@@ -169,6 +294,171 @@ describe('pruneScratch at a .canon root', () => {
     expect(written.deleted).toEqual(['.canon/tmp/old-spike'])
     expect(existsSync(join(ROOT, '.canon/tmp/old-spike'))).toBe(false)
     expect(existsSync(join(ROOT, '.canon/tmp/fresh-spike'))).toBe(true)
+  })
+})
+
+describe('pruneScratch on an entry a record points at', () => {
+  function record(path: string, body: string): void {
+    mkdirSync(join(ROOT, path, '..'), { recursive: true })
+    writeFileSync(join(ROOT, path), body)
+  }
+
+  it('should list an old entry apart when a record names a file inside it', async () => {
+    writeAt('.canon/tmp', 'spike/shots/a.png', 30)
+    writeAt('.canon/tmp', 'other/a.png', 30)
+    record('.canon/tasks/v1.md', 'See `.canon/tmp/spike/shots/a.png`.')
+    record('.canon/groundwork/01-a/README.md', 'From `.canon/tmp/spike/`.')
+
+    const report = await read()
+
+    expect(paths(report)).toEqual(['.canon/tmp/other'])
+    expect(report.cited).toEqual([
+      {
+        path: '.canon/tmp/spike',
+        files: 1,
+        bytes: 1,
+        newest: '2026-08-16',
+        citedBy: ['.canon/groundwork/01-a/README.md', '.canon/tasks/v1.md'],
+      },
+    ])
+  })
+
+  it('should keep a named entry on a bare --write', async () => {
+    writeAt('.canon/tmp', 'spike/a.png', 30)
+    writeAt('.canon/tmp', 'other/a.png', 30)
+    record('.canon/tasks/v1.md', 'See `.canon/tmp/spike/a.png`.')
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual(['.canon/tmp/other'])
+    expect(existsSync(join(ROOT, '.canon/tmp/spike/a.png'))).toBe(true)
+  })
+
+  it('should hold a pull request entry when a record names one of its files', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    record(
+      '.canon/tasks/v1.md',
+      '`.canon/tmp/pr/review/evidence/4038/reel.webm`',
+    )
+
+    const report = await read()
+
+    expect(paths(report)).toEqual([])
+    expect(report.cited.map((unit) => unit.path)).toEqual([
+      '.canon/tmp/pr/review/4038',
+    ])
+  })
+
+  it('should hold nothing for a record naming only a parent folder', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'app-drive/a/log.md', 30)
+    record(
+      '.canon/tasks/v1.md',
+      '`.canon/tmp/pr/`, `.canon/tmp/app-drive/<slug>/`',
+    )
+
+    const report = await read()
+
+    expect(report.cited).toEqual([])
+    expect(paths(report).sort()).toEqual([
+      '.canon/tmp/app-drive',
+      '.canon/tmp/pr/review/4038',
+    ])
+  })
+
+  it('should leave a fresh entry a record names in kept', async () => {
+    writeAt('.canon/tmp', 'spike/a.png', 1)
+    record('.canon/tasks/v1.md', '`.canon/tmp/spike/a.png`')
+
+    const report = await read()
+
+    expect(report.cited).toEqual([])
+    expect(report.kept.map((unit) => unit.path)).toEqual(['.canon/tmp/spike'])
+  })
+})
+
+describe('pruneScratch narrowed to named entries', () => {
+  beforeEach(() => {
+    writeAt('.canon/tmp', 'free/a.md', 30)
+    writeAt('.canon/tmp', 'other/a.md', 30)
+    writeAt('.canon/tmp', 'held/a.md', 30)
+    writeAt('.canon/tmp', 'fresh/a.md', 1)
+    mkdirSync(join(ROOT, '.canon/tasks'), { recursive: true })
+    writeFileSync(join(ROOT, '.canon/tasks/v1.md'), '`.canon/tmp/held/a.md`')
+  })
+
+  it('should report only the entries named', async () => {
+    const report = await read(false, ['.canon/tmp/free', '.canon/tmp/held/'])
+
+    expect(paths(report)).toEqual(['.canon/tmp/free'])
+    expect(report.cited.map((unit) => unit.path)).toEqual(['.canon/tmp/held'])
+    expect(report.kept).toEqual([])
+    expect(report.deleted).toEqual([])
+  })
+
+  it('should delete a named entry a record points at and nothing else', async () => {
+    const report = await read(true, ['.canon/tmp/held'])
+
+    expect(report.deleted).toEqual(['.canon/tmp/held'])
+    expect(readdirSync(join(ROOT, '.canon/tmp')).sort()).toEqual([
+      'free',
+      'fresh',
+      'other',
+    ])
+  })
+
+  it('should take an absolute path', async () => {
+    const report = await read(false, [join(ROOT, '.canon/tmp/free')])
+
+    expect(paths(report)).toEqual(['.canon/tmp/free'])
+  })
+
+  it.each([
+    ['an unknown entry', '.canon/tmp/missing'],
+    ['a fresh entry', '.canon/tmp/fresh'],
+    ['a file inside an entry', '.canon/tmp/other/a.md'],
+    ['the scratch folder', '.canon/tmp'],
+    ['a path climbing out of scratch', '.canon/tmp/../tasks'],
+    ['a record folder', '.canon/tasks'],
+  ])(
+    'should refuse %s beside a good path and delete nothing',
+    async (_, path) => {
+      const outcome = await pruneScratch(
+        ROOT,
+        OLDER_THAN,
+        true,
+        ['.canon/tmp/free', path],
+        NOW,
+      )
+
+      expect(outcome).toMatchObject({ ok: false, reason: 'no-unit' })
+      expect(existsSync(join(ROOT, '.canon/tmp/free/a.md'))).toBe(true)
+      expect(existsSync(join(ROOT, '.canon/tmp/other/a.md'))).toBe(true)
+      expect(existsSync(join(ROOT, '.canon/tasks/v1.md'))).toBe(true)
+    },
+  )
+
+  it('should refuse a symlink leaving scratch and a path through it', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'canon-prune-outside-'))
+    writeFileSync(join(outside, 'a.md'), 'x')
+    const old = new Date(NOW - 30 * DAY_MS)
+    utimesSync(join(outside, 'a.md'), old, old)
+    symlinkSync(outside, join(ROOT, '.canon/tmp/link'))
+
+    const outcomes = await Promise.all(
+      ['.canon/tmp/link', '.canon/tmp/link/a.md'].map((path) =>
+        pruneScratch(ROOT, OLDER_THAN, true, [path], NOW),
+      ),
+    )
+    const survived = existsSync(join(outside, 'a.md'))
+    rmSync(outside, { recursive: true, force: true })
+
+    expect(outcomes).toEqual([
+      expect.objectContaining({ ok: false, reason: 'no-unit' }),
+      expect.objectContaining({ ok: false, reason: 'no-unit' }),
+    ])
+    expect(survived).toBe(true)
   })
 })
 

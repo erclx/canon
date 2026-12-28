@@ -31,7 +31,7 @@ printf '.canon/\n' >> .gitignore
 - `push` backs up a video workspace under `video/` without its media, being `scratch/`, `renders/`, `snapshots/`, `node_modules/`, any video file, and each image under `takes/`, whose JSON it keeps.
 - `pull` restores the folders on a new machine after the setup above. It refuses rather than overwrite records the history lacks.
 - `size` reports one row per folder, heaviest first, with file count, bytes, and growth over 7 and 30 days. After a `pull` every file reads as new.
-- `prune-tmp` lists scratch untouched for 14 days and deletes it only with `--write`. It never offers `tmp/handoff/` or `tmp/pr/poll/`.
+- `prune-tmp` lists scratch untouched for 14 days and deletes it only with `--write`
 
 `push` never carries the two kinds of file below.
 
@@ -40,7 +40,15 @@ printf '.canon/\n' >> .gitignore
 
 A `push` refusal taken once the records history exists carries `refusedSince`, the time of the first refusal since a push last landed, and `overdue`, true once that is three days old. A push that lands clears both, and a `busy` refusal carries neither.
 
-Every verb exits `0` when done and `1` when refused. `prune-tmp` exits `2` when candidates exist and `--write` was not passed.
+`prune-tmp` ages an entry by its newest file. It groups the files in `pr/review/` and `pr/review-ui/` by pull request, and never offers `tmp/handoff/` or `tmp/pr/poll/`.
+
+- A clone's `.git/` counts toward its size and not its age, since a background fetch rewrites it
+- An old entry a markdown record names is listed under `cited`, with the records in `citedBy`, and a bare `--write` keeps it
+- A path with a `<slug>` placeholder holds nothing, and a wildcard in a file name holds the folder around it
+- Paths narrow the run to those entries, as in `canon records prune-tmp .canon/tmp/old-spike --write`, which deletes one even when a record names it
+- `canon hooks post-merge` prints one line when old entries reach 1 GB, `cited` ones included, and deletes nothing
+
+Every verb exits `0` when done and `1` when refused. `prune-tmp` exits `2` when `candidates` holds an entry and `--write` was not passed, so a run finding only `cited` entries exits `0`.
 
 ## Refusals
 
@@ -49,6 +57,7 @@ Branch on `reason` in the `--json` record, not the exit code.
 | Reason              | Meaning                                                                        |
 | ------------------- | ------------------------------------------------------------------------------ |
 | `no-folder`         | The project holds neither record root, from `size` or `prune-tmp`              |
+| `no-unit`           | A path passed to `prune-tmp` matches no old entry, and nothing was deleted     |
 | `split-roots`       | Record folders sit under both roots. Finish the move or put them back together |
 | `no-repository`     | No `.canon/.records.git`. Run the setup above                                  |
 | `no-remote`         | The records history has no `origin`                                            |

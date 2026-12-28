@@ -1,9 +1,10 @@
 import { existsSync, type Dirent } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { RECORD_LAYOUT_MOVES } from '@/migrate/record-layout'
 import { PROMOTED_FOLDERS } from '@/migrate/scratch-evidence'
 import { RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
+import { citedScratch } from '@/records/cited-scratch'
 import { day, newestMtime } from '@/records/size'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -61,6 +62,12 @@ export interface PruneUnit {
   readonly newest?: string
 }
 
+/** An old unit a record names, which `--write` deletes only when the caller names it too. */
+export interface CitedUnit extends PruneUnit {
+  /** The records naming the unit or a path inside it, sorted and relative to the project root. */
+  readonly citedBy: readonly string[]
+}
+
 export interface PruneSkip {
   readonly path: string
   readonly reason: string
@@ -76,13 +83,14 @@ export interface PruneReport {
   readonly root: string
   readonly olderThan: number
   readonly candidates: readonly PruneUnit[]
+  readonly cited: readonly CitedUnit[]
   readonly kept: readonly PruneUnit[]
   readonly skipped: readonly PruneSkip[]
   readonly deleted: readonly string[]
   readonly failed: readonly PruneFailure[]
 }
 
-export const PRUNE_REFUSALS = ['no-folder'] as const
+export const PRUNE_REFUSALS = ['no-folder', 'no-unit'] as const
 
 export type PruneRefusal = (typeof PRUNE_REFUSALS)[number]
 
@@ -133,10 +141,10 @@ async function listDir(dir: string): Promise<Dirent[]> {
 
 async function statFile(
   path: string,
-): Promise<{ bytes: number; newest: number } | undefined> {
+): Promise<{ files: number; bytes: number; newest: number } | undefined> {
   try {
     const info = await stat(path)
-    return { bytes: info.size, newest: info.mtimeMs }
+    return { files: 1, bytes: info.size, newest: info.mtimeMs }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
@@ -166,19 +174,30 @@ async function unitFromFile(
 
   return {
     path: displayPath,
-    files: 1,
+    files: info.files,
     bytes: info.bytes,
     newestMs: info.newest,
     targets: [absPath],
   }
 }
 
-/** One unit spanning several files, for `pr/review/`'s per-pull-request grouping. */
+interface Member {
+  /** Relative to the review folder, so a name inside `evidence/` carries that prefix. */
+  readonly name: string
+  readonly path: string
+  readonly isFolder: boolean
+}
+
+/** One unit spanning several files and folders, for the per-pull-request grouping. */
 async function groupedUnit(
   displayPath: string,
-  files: readonly string[],
+  members: readonly Member[],
 ): Promise<RawUnit> {
-  const infos = await Promise.all(files.map((path) => statFile(path)))
+  const infos = await Promise.all(
+    members.map(({ path, isFolder }) =>
+      isFolder ? newestMtime(path) : statFile(path),
+    ),
+  )
 
   let bytes = 0
   let newestMs: number | undefined
@@ -186,38 +205,65 @@ async function groupedUnit(
 
   for (const info of infos) {
     if (!info) continue
-    count += 1
+    count += info.files
     bytes += info.bytes
+    if (info.newest === undefined) continue
     newestMs =
       newestMs === undefined ? info.newest : Math.max(newestMs, info.newest)
   }
 
-  return { path: displayPath, files: count, bytes, newestMs, targets: files }
+  return {
+    path: displayPath,
+    files: count,
+    bytes,
+    newestMs,
+    targets: members.map((member) => member.path),
+  }
+}
+
+async function membersOf(reviewDir: string, prefix: string): Promise<Member[]> {
+  const entries = await listDir(join(reviewDir, prefix))
+  return entries
+    .filter((entry) => entry.isFile() || entry.isDirectory())
+    .map((entry) => ({
+      name: `${prefix}${entry.name}`,
+      path: join(reviewDir, prefix, entry.name),
+      isFolder: entry.isDirectory(),
+    }))
 }
 
 /**
- * `pr/review/` groups by pull request rather than reporting as one folder unit, since a review
- * pass leaves one body file per pass and a folder of thousands would hide the finished pulls.
+ * The pull request a review name carries, as `4038/`, `body-4038-<sha>.md`, and
+ * `head-tree-4038-main.json` do. A commit sha never reads as one, since a digit run has to
+ * fill its whole dash-separated part.
+ */
+const REVIEW_NUMBER = /^(?:evidence\/)?(?:[a-z]+-)*(\d+)(?=[-.]|$)/
+
+/**
+ * A review folder groups by pull request rather than reporting as one folder unit, since a pass
+ * on any pull request would keep every finished one. A name carrying no number stands alone.
  */
 async function reviewUnits(
   displayPath: string,
   reviewDir: string,
 ): Promise<RawUnit[]> {
-  const files = await listDir(reviewDir)
-  const groups = new Map<string, string[]>()
+  const [direct, evidence] = await Promise.all([
+    membersOf(reviewDir, ''),
+    membersOf(reviewDir, 'evidence/'),
+  ])
+  const groups = new Map<string, Member[]>()
 
-  for (const file of files) {
-    if (!file.isFile()) continue
-    const match = /^body-(\d+)-/.exec(file.name)
-    const key = match ? match[1] : 'other'
+  for (const member of [...direct, ...evidence]) {
+    if (member.isFolder && member.name === 'evidence') continue
+    const key = REVIEW_NUMBER.exec(member.name)?.[1] ?? member.name
     const list = groups.get(key) ?? []
-    list.push(join(reviewDir, file.name))
+    list.push(member)
     groups.set(key, list)
   }
 
   return Promise.all(
-    Array.from(groups.entries(), ([number, paths]) =>
-      groupedUnit(`${displayPath}/${number}`, paths),
+    Array.from(groups.entries(), ([key, members]) =>
+      groupedUnit(`${displayPath}/${key}`, members),
     ),
   )
 }
@@ -271,7 +317,7 @@ async function onePrSub(
     }
   }
 
-  if (name === 'review') {
+  if (name === 'review' || name === 'review-ui') {
     return { units: await reviewUnits(displayPath, subDir), skipped: [] }
   }
 
@@ -379,6 +425,14 @@ async function processEntry(
   return { units: [await unitFromFolder(displayPath, abs)], skipped: [] }
 }
 
+async function looseFileEntry(
+  displayPath: string,
+  absPath: string,
+): Promise<{ units: RawUnit[]; skipped: PruneSkip[] }> {
+  const unit = await unitFromFile(displayPath, absPath)
+  return { units: unit === undefined ? [] : [unit], skipped: [] }
+}
+
 /**
  * Every top-level entry is independent, per the concurrency standard's rule
  * against running independent async work sequentially, so a scratch folder
@@ -391,14 +445,57 @@ async function collectUnits(
   const entries = await listDir(scratchDir)
   const results = await Promise.all(
     entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => processEntry(scratchDisplay, scratchDir, entry.name)),
+      .filter((entry) => entry.isDirectory() || entry.isFile())
+      .map((entry) =>
+        entry.isDirectory()
+          ? processEntry(scratchDisplay, scratchDir, entry.name)
+          : looseFileEntry(
+              `${scratchDisplay}/${entry.name}`,
+              join(scratchDir, entry.name),
+            ),
+      ),
   )
 
   return {
     units: results.flatMap((result) => result.units),
     skipped: results.flatMap((result) => result.skipped),
   }
+}
+
+/**
+ * The records naming each unit, keyed by its path. A record holds the unit it names a path
+ * inside, found by climbing from that path, and one naming only a parent of a unit holds nothing.
+ */
+async function readCitations(
+  root: string,
+  scratchDir: string,
+  units: readonly RawUnit[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  if (units.length === 0) return new Map()
+
+  const unitAt = new Map<string, string>()
+  for (const unit of units) {
+    unitAt.set(relative(scratchDir, join(root, unit.path)), unit.path)
+    for (const target of unit.targets) {
+      unitAt.set(relative(scratchDir, target), unit.path)
+    }
+  }
+
+  const citedBy = new Map<string, Set<string>>()
+  for (const [path, records] of await citedScratch(root)) {
+    for (let at = path; at !== '.'; at = dirname(at)) {
+      const unit = unitAt.get(at)
+      if (unit === undefined) continue
+      const naming = citedBy.get(unit) ?? new Set()
+      for (const record of records) naming.add(record)
+      citedBy.set(unit, naming)
+      break
+    }
+  }
+
+  return new Map(
+    Array.from(citedBy, ([unit, records]) => [unit, [...records].sort()]),
+  )
 }
 
 async function deleteUnits(
@@ -433,13 +530,34 @@ async function deleteUnits(
 }
 
 /**
+ * The units `paths` name, or the paths naming none. A path is compared with the listed units and
+ * never opened, so one climbing out through `..` or a symlink matches nothing and is refused.
+ */
+function selectNamed(
+  root: string,
+  units: readonly RawUnit[],
+  paths: readonly string[],
+): { named: RawUnit[]; unmatched: string[] } {
+  const at = (path: string): string => relative(root, resolve(root, path))
+  const wanted = new Set(paths.map(at))
+  const known = new Set(units.map((unit) => unit.path))
+
+  return {
+    named: units.filter((unit) => wanted.has(unit.path)),
+    unmatched: paths.filter((path) => !known.has(at(path))),
+  }
+}
+
+/**
  * Reports scratch nobody has touched inside the age window, and deletes it only when asked.
+ * Naming `paths` narrows the whole run to those units and lets a write take a cited one.
  * Reads mtime as `sizeRecords` does, so a restored machine reads every file new and offers nothing.
  */
 export async function pruneScratch(
   root: string,
   olderThanDays: number,
   write: boolean,
+  paths: readonly string[] = [],
   now: number = Date.now(),
 ): Promise<PruneOutcome> {
   if (!RECORD_ROOTS.some((name) => existsSync(join(root, name)))) {
@@ -456,20 +574,39 @@ export async function pruneScratch(
   const { units, skipped } = await collectUnits(scratchDisplay, scratchDir)
 
   const thresholdMs = olderThanDays * DAY_MS
-  const prunable = units.filter((unit) => isPrunable(unit, thresholdMs, now))
+  const old = units.filter((unit) => isPrunable(unit, thresholdMs, now))
   const fresh = units.filter((unit) => !isPrunable(unit, thresholdMs, now))
 
+  const { named, unmatched } = selectNamed(root, old, paths)
+  if (unmatched.length > 0) {
+    return {
+      ok: false,
+      reason: 'no-unit',
+      message: `Not an entry older than ${olderThanDays} days, so nothing was deleted: ${unmatched.join(', ')}. Name each path as canon records prune-tmp lists it.`,
+    }
+  }
+
+  const isNarrowed = paths.length > 0
+  const prunable = isNarrowed ? named : old
+  const citations = await readCitations(root, scratchDir, prunable)
+  const candidates = prunable.filter((unit) => !citations.has(unit.path))
+  const cited = prunable.flatMap((unit) => {
+    const citedBy = citations.get(unit.path)
+    return citedBy === undefined ? [] : [{ ...toPublic(unit), citedBy }]
+  })
+
   const { deleted, failed } = write
-    ? await deleteUnits(prunable)
+    ? await deleteUnits(isNarrowed ? prunable : candidates)
     : { deleted: [], failed: [] }
 
   return {
     ok: true,
     root,
     olderThan: olderThanDays,
-    candidates: prunable.map(toPublic),
-    kept: fresh.map(toPublic),
-    skipped,
+    candidates: candidates.map(toPublic),
+    cited,
+    kept: isNarrowed ? [] : fresh.map(toPublic),
+    skipped: isNarrowed ? [] : skipped,
     deleted,
     failed,
   }
