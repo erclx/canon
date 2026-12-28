@@ -6,6 +6,9 @@ import {
   listPrompts,
   type PromptRefused,
   PROMPT_ROLES,
+  type PromptRow,
+  type RefreshOutcome,
+  refreshPrompts,
   type RemoveOutcome,
   removePrompts,
 } from '@/dispatch/prompts'
@@ -58,6 +61,9 @@ const REFUSALS_HELP = [
   '             with no --plan naming one, or does not link the one named',
   '  claimed    a worker row whose branch a session, worktree, or ref holds',
   '  malformed  a hand edit broke the prompts file, which is left as it is',
+  '  malformed-launch',
+  '             text under "## In every prompt" in launch.md is no one-line',
+  '             list item, so nothing was written',
 ]
 
 const EXIT_HELP = [
@@ -72,7 +78,7 @@ function collect(value: string, previous: readonly string[] = []): string[] {
 
 function report(
   command: string,
-  outcome: AddOutcome | ListOutcome | RemoveOutcome,
+  outcome: AddOutcome | ListOutcome | RemoveOutcome | RefreshOutcome,
   emitJson: boolean,
   describe: () => void,
 ): number {
@@ -110,6 +116,15 @@ function mergeLine(order: string | null, dropped: boolean): void {
   }
 }
 
+function refreshedLines(rows: readonly PromptRow[]): void {
+  for (const row of rows) {
+    const plan = row.plan === undefined ? '' : ` on ${row.plan}`
+    logInfo(
+      `Updated the saved lines in the ${row.role} prompt for ${row.label}${plan}.`,
+    )
+  }
+}
+
 async function runAdd(
   task: string | undefined,
   opts: AddOptions,
@@ -144,6 +159,7 @@ async function runAdd(
         logInfo(`Name the session ${outcome.prompt.name}.`)
       }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
+      refreshedLines(outcome.refreshed)
       for (const entry of outcome.dropped) {
         logWarn(
           `Dropped the ${entry.role} prompt for ${entry.label}, since ${entry.branch} is claimed.`,
@@ -190,6 +206,25 @@ async function runRemove(
         logInfo(`Removed the ${entry.role} prompt for ${entry.label}${plan}.`)
       }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
+    },
+  )
+}
+
+async function runRefresh(opts: RootOptions): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await refreshPrompts(root)
+
+  return report(
+    'canon dispatch prompts refresh',
+    outcome,
+    opts.json ?? false,
+    () => {
+      if (!outcome.ok) return
+      logStep(outcome.path)
+      if (outcome.refreshed.length === 0) {
+        logInfo('Every queued prompt already carries the saved lines.')
+      }
+      refreshedLines(outcome.refreshed)
     },
   )
 }
@@ -291,7 +326,9 @@ export function register(program: Command): void {
 
   const prompts = dispatch
     .command('prompts')
-    .description('Queue, drop, and list the prompts an operator pastes by hand')
+    .description(
+      'Queue, drop, refresh, and list the prompts an operator pastes by hand',
+    )
     .helpOption('-h, --help', 'Show this help message')
 
   prompts
@@ -360,8 +397,12 @@ export function register(program: Command): void {
         'A worker row with --plan-first runs /canon:auto-ship --plan-first on the',
         'task instead, and takes its branch from the plan the task links once that',
         'session writes one, naming the row by label under claimUnread until then.',
-        'Each fence carries the command, then Controller:, then each --line. A',
-        'task and role already queued is replaced, so a retried call lands once,',
+        'Each fence carries the command, then Controller:, then each --line, then',
+        'the lines saved under "## In every prompt" in .canon/dispatch/launch.md',
+        'for its role. A saved line matching a --line appears once. Every add also',
+        'updates the saved lines in the rows already queued, named under refreshed.',
+        '',
+        'A task and role already queued is replaced, so a retried call lands once,',
         'and a wave and role the same way. A task split into several plans takes',
         'one worker row per plan, each queued with --plan, and a repeat replaces',
         'that plan alone.',
@@ -450,6 +491,38 @@ export function register(program: Command): void {
     })
 
   prompts
+    .command('refresh')
+    .description('Update the saved lines in every queued prompt')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Run it after a line under "## In every prompt" in',
+        '.canon/dispatch/launch.md changes. Each fence ends on the lines its role',
+        'takes, counted by the "Saved lines:" line above it. Only those change, and',
+        'text a --line typed stays. The rows that changed are named under',
+        'refreshed, and a queue already up to date is left unwritten.',
+        '',
+        'Refusals:',
+        '  malformed         a hand edit broke the prompts file',
+        '  malformed-launch  text under the heading is no one-line list item',
+        '',
+        ...EXIT_HELP,
+        '',
+        'Examples:',
+        '  canon dispatch prompts refresh',
+        '  canon dispatch prompts refresh --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: RootOptions) => {
+      process.exitCode = await runRefresh(opts)
+    })
+
+  prompts
     .command('list')
     .description('Read the queued prompts, each worker row with its branch')
     .helpOption('-h, --help', 'Show this help message')
@@ -462,7 +535,8 @@ export function register(program: Command): void {
         'It reads and never writes. A missing file reads as an empty queue. Each',
         'worker row carries the plan and the branch its command derives, which',
         'the orchestrator watch matches against the session roster. A row carries',
-        'its session name under name, absent on a row an older binary queued.',
+        'its session name under name, absent on a row an older binary queued, and',
+        'how many of its last lines were saved ones under savedLines.',
         '',
         'Refusals:',
         '  malformed  a hand edit broke the prompts file',

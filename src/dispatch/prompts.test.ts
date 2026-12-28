@@ -9,8 +9,10 @@ import {
   type ClaimReader,
   listPrompts,
   promptsPath,
+  refreshPrompts,
   removePrompts,
 } from '@/dispatch/prompts'
+import { launchPath } from '@/dispatch/lines'
 
 let ROOT: string
 
@@ -916,5 +918,188 @@ describe('shared wave reviewer rows', () => {
     const outcome = await removePrompts(ROOT, input)
 
     expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
+
+describe('saved lines', () => {
+  const CONTROLLER_LINE = `Controller: ${CONTROLLER}`
+  const ALPHA = '/canon:auto-ship .canon/plans/feature-alpha.md'
+
+  const saveLines = async (...items: string[]): Promise<void> => {
+    mkdirSync(join(ROOT, '.canon', 'dispatch'), { recursive: true })
+    const list = items.map((item) => `- ${item}\n`).join('')
+    await writeFile(
+      launchPath(ROOT),
+      `# Launch\n\n## In every prompt\n\n${list}`,
+      'utf8',
+    )
+  }
+
+  const queued = async (at = 0): Promise<readonly string[]> => {
+    const listed = await listPrompts(ROOT)
+    if (!listed.ok) throw new Error(listed.message)
+
+    return listed.prompts[at].lines
+  }
+
+  it('should end a prompt with the lines its role takes and count them', async () => {
+    await saveLines('Be brief.', '**Builders:** Skip it.', '**Planner:** Ask.')
+
+    await add(buildInput({ lines: ['Rebase over v1.2.'] }))
+
+    expect(await readQueueFile()).toContain(
+      [
+        `Name: worker-${basename(ROOT)}-alpha`,
+        'Saved lines: 2',
+        '',
+        '```text',
+        ALPHA,
+        CONTROLLER_LINE,
+        'Rebase over v1.2.',
+        'Be brief.',
+        'Skip it.',
+        '```',
+      ].join('\n'),
+    )
+  })
+
+  it('should update the rows already queued on an add', async () => {
+    await saveLines('Old wish.')
+    await add(buildInput())
+    await saveLines('New wish.')
+
+    const outcome = await add(buildInput({ task: 'v1.3' }))
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      refreshed: [{ label: 'v1.1', role: 'worker' }],
+    })
+    expect(await queued()).toEqual([ALPHA, CONTROLLER_LINE, 'New wish.'])
+  })
+
+  it.each([
+    ['edited', ['First.', 'Second.'], ['First.', 'Changed.']],
+    ['removed', ['First.', 'Second.'], ['Second.']],
+    ['added', ['First.'], ['First.', 'Second.']],
+    ['emptied', ['First.'], []],
+  ])(
+    'should match the queue to a list with a line %s and keep its own lines',
+    async (_, before, after) => {
+      await saveLines(...before)
+      await add(buildInput({ lines: ['Own line.'] }))
+      await saveLines(...after)
+
+      const outcome = await refreshPrompts(ROOT)
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        refreshed: [{ label: 'v1.1', role: 'worker' }],
+      })
+      expect(await queued()).toEqual([
+        ALPHA,
+        CONTROLLER_LINE,
+        'Own line.',
+        ...after,
+      ])
+    },
+  )
+
+  it('should change nothing on a second refresh', async () => {
+    await add(buildInput())
+    await saveLines('Be brief.')
+    await refreshPrompts(ROOT)
+    const first = await readQueueFile()
+
+    const outcome = await refreshPrompts(ROOT)
+
+    expect(outcome).toMatchObject({ ok: true, refreshed: [] })
+    expect(await readQueueFile()).toBe(first)
+  })
+
+  it('should keep the merge order and the other rows as they are', async () => {
+    await saveLines('**Planner:** Ask.')
+    await add(buildInput())
+    await add(buildInput({ task: 'v1.2', mergeOrder: 'v1.1 first.' }))
+    await add(buildInput({ task: 'v1.4', role: 'planner' }))
+    await saveLines('**Planner:** Ask first.')
+    const before = await readQueueFile()
+
+    const outcome = await refreshPrompts(ROOT)
+
+    expect(outcome).toMatchObject({
+      refreshed: [{ label: 'v1.4', role: 'planner' }],
+    })
+    expect(await readQueueFile()).toBe(before.replace('Ask.', 'Ask first.'))
+  })
+
+  it('should carry a line once on a row queued with the same text by hand', async () => {
+    await add(buildInput({ lines: ['Be brief.'] }))
+    await saveLines('Be brief.', 'Be kind.')
+
+    await refreshPrompts(ROOT)
+
+    expect(await queued()).toEqual([
+      ALPHA,
+      CONTROLLER_LINE,
+      'Be brief.',
+      'Be kind.',
+    ])
+  })
+
+  it('should keep a --line matching a saved one after the saved one goes', async () => {
+    await saveLines('Be brief.')
+    await add(buildInput({ lines: ['Be brief.'] }))
+    expect(await queued()).toEqual([ALPHA, CONTROLLER_LINE, 'Be brief.'])
+    await saveLines('Be kind.')
+
+    await refreshPrompts(ROOT)
+
+    expect(await queued()).toEqual([
+      ALPHA,
+      CONTROLLER_LINE,
+      'Be brief.',
+      'Be kind.',
+    ])
+  })
+
+  it('should write no queue file when none exists', async () => {
+    await saveLines('Be brief.')
+
+    const outcome = await refreshPrompts(ROOT)
+
+    expect(outcome).toMatchObject({ ok: true, refreshed: [] })
+    await expect(readQueueFile()).rejects.toThrow('ENOENT')
+  })
+
+  it.each([
+    ['add', () => add(buildInput({ task: 'v1.3' }))],
+    ['refresh', () => refreshPrompts(ROOT)],
+  ])(
+    'should refuse %s on a launch file it cannot read and leave the queue',
+    async (_, run) => {
+      await add(buildInput())
+      const before = await readQueueFile()
+      await saveLines('Fine.\nstray prose')
+
+      const outcome = await run()
+
+      expect(outcome).toMatchObject({ ok: false, reason: 'malformed-launch' })
+      expect(await readQueueFile()).toBe(before)
+    },
+  )
+
+  it('should refuse a count reaching past the lines after the controller', async () => {
+    await saveLines('Be brief.')
+    await add(buildInput())
+    const text = await readQueueFile()
+    await writeFile(
+      promptsPath(ROOT),
+      text.replace('Saved lines: 1', 'Saved lines: 2'),
+      'utf8',
+    )
+
+    const outcome = await refreshPrompts(ROOT)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'malformed' })
   })
 })
