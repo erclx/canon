@@ -58,12 +58,13 @@ A ready list can name a bundle row, items that share a file or that the operator
 
 ### Folding a filed row
 
-A row already on the board joins a bundle by two calls, in this order, since no verb folds one row into another.
+A row already on the board joins a bundle through `canon tasks fold <row> --into <lead> --json`, which moves what the row holds onto the lead and then declines it. Run it once the operator has agreed to the bundle, and read these on the record:
 
-1. Add each of its open outcomes to the lead row with `canon tasks outcome <lead> --add "<outcome>"`, sending an `Operator check:` line through `--add-check "<check>"` so it stays one.
-2. Clear the row with `canon tasks decline <row> --reason "Folded into <lead> on the operator's word"`.
-
-Neither call moves the row's `Issue:` number or its findings, so copy both onto the lead before the second one. An issue left behind never closes with the pull request.
+- `waiting` names each row still blocked on the folded one. Reword its cell with `canon tasks block`.
+- `board` says where the lead's row sits now, and `board.next` is the command that places a lead with no row
+- On `started`, the row is already being built, so leave it to ship alone
+- On `plans-differ`, have a planner join the two plans into one, link it on both rows, and run the fold again
+- After a stop halfway, run the same command again, since it skips what the lead already holds
 
 ## Which measurements stay here
 

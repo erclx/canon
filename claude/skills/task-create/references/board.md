@@ -82,7 +82,7 @@ Every verb reads the older heading `Run now` as `In flight` and writes the new o
 
 ### Writing the board
 
-Every write goes through `canon tasks place`, `promote`, `move`, `block`, `launch`, or `waves --apply`, each one read and one write of the template's columns. `plan-link` promotes a parked row and warns, with `board.next`, on a task with no row. `Waiting on` and `Launch` are typed, and every other cell derives from the task and its plans.
+Every write goes through `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, or `waves --apply`, each one read and one write of the template's columns. `plan-link` promotes a parked row and warns, with `board.next`, on a task with no row. `Waiting on` and `Launch` are typed, and every other cell derives from the task and its plans.
 
 `canon tasks flight` reads each in-flight row's stage live and stores none.
 
