@@ -33,7 +33,7 @@ The fields below record what an automated engine checks, what it leaves to a tes
 
 - **Engine coverage.** [axe-core 4.14.0](https://github.com/dequelabs/axe-core/blob/v4.14.0/doc/rule-descriptions.md) gates text contrast (WCAG 1.4.3) in the one theme and state a page is read in.
 - **Engine gaps.** That engine has no rule for 1.4.11 non-text contrast or for `prefers-reduced-motion`, so a focus ring, a hover state, and motion rest on the component test in `a11y.md`.
-- **Capture.** `capture.md` is a house procedure, with its reflow width taken from the WCAG reflow criterion `a11y.md` cites. Its keyboard pass for a change that moves rests on WCAG 2.1.1 Keyboard.
+- **Capture.** `capture.md` is a house procedure, with its reflow width taken from the WCAG reflow criterion `a11y.md` cites. Its keyboard passes rest on WCAG 2.1.1 and its larger text on 1.4.4.
 
 ## Where the rows sit
 

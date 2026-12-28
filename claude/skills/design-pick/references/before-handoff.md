@@ -93,6 +93,14 @@ Name a refusal from any of these commands beside the link with its reason, since
 
 Measure a frame holding a picture that runs edge to edge on wide screens too, per `## Wide screens` in `widths.md` beside this file.
 
+## The finished page
+
+Run this on a page the round hands over as finished, such as a prototype or the last round before a build. Skip it on an arm still drawn at fixed widths, which has nothing between them to read.
+
+- Tick the extras in the taste skill's preflight in each theme, since a fade or a line cleared in light can fail in dark
+- Run `## Before anyone else sees it` in `${CLAUDE_SKILL_DIR}/../ui-craft/references/capture.md`, being the width sweep, the hovers, the menus after a scroll, the keyboard, and the larger text
+- Fix what either finds and capture again before the link goes out
+
 ## What else changed
 
 An arm can drop a line, restyle a link, or move a block nobody asked about, and the operator then approves a change nobody showed them. On a round over a shipped page, compare each arm with arm `0` at the same width. A surface that ships nothing yet has no arm `0`, so skip this and write no list.

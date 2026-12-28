@@ -42,6 +42,19 @@ The surface reads as one product from top to bottom.
 - [ ] One copy register
 - [ ] Every shadow falls the same way and is tinted toward its ground
 
+### Extras
+
+Check each line, box, fade, and extra color once per theme, since one that separates in light can shout or vanish in dark. `tells.md` holds the looks these boxes catch.
+
+- [ ] Each one has its job named in light, and again in dark, such as a box showing that its text is code
+- [ ] Each one with no job in a theme is gone from it, and one with a job stays
+
+### Pictures of a real tool
+
+Skip this where the surface shows no other product's screen.
+
+- [ ] Each picture was compared with a capture of the real tool for its ground, text size, weights, and selected row
+
 ### Marketing pictures
 
 Skip both on a page that sells nothing.
