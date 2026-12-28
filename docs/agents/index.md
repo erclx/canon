@@ -20,6 +20,7 @@ CLI catalog and invocation rules for agents, split by command domain. Start with
 - [Output shape](output-shape.md): The framed output shape every command renders into, the JSON and color modes, the exit discipline, the runtime catalogs, and a headless invocation per domain
 - [Overview](overview.md): What this folder covers, the invocation rules every command inherits, and how canon docs resolves a topic name
 - [Preview config](preview-config.md): The [preview] table of canon/config/app.toml, being the copy a reviewer's preview runs on, the pinned install, the server per pass, and a second app's own preview
+- [Prototype](prototype.md): Publishing a board prototype as numbered versions, the folder each prototype keeps, what a publish asks for and refuses, the version bar and its scenarios, and building without a new number
 - [Records](records.md): Backing the record folders to a private remote, restoring them on a new machine, reading folder size, and pruning stale scratch
 - [Sessions read](sessions-read.md): Finding a session by name, live or ended, and printing what was said in it, with the record each state carries, the unread and refusal reasons, and what the conversation leaves out
 - [Sessions reap](sessions-reap.md): Stopping the background sessions a task recorded once its work ends, the finished sweep, the skips that protect live work, and the outcomes each row reads

@@ -42,7 +42,7 @@ On a page that already ships, a round also lists what else changed besides the t
 
 ### Taste, the close, and prototypes
 
-The round also asks for your taste at its start and keeps its work at its close, and an app surface can get a prototype early.
+The round also asks for your taste at its start and keeps its work at its close, and an app surface or a page can get a prototype early.
 
 - Before the first look round, `canon:design-pick` asks once for taste words and images. Pasted images join the references page.
 - Before drawing a page a stranger reads, such as a landing page, it agrees with you in chat what the page says and which sections it holds.
@@ -50,9 +50,11 @@ The round also asks for your taste at its start and keeps its work at its close,
 - Before drawing a logo, it asks whether to match your other logos or stand apart, only where you name a repository holding one or the board keeps an earlier logo pick.
 - The close keeps every round, the losing ones included, and the references page on the board and copies nothing out of it, so deleting a project deletes the rounds it held.
 
-After the first layout pick, an app surface you type, speak, drag, or use shortcuts on is offered a clickable prototype, built to flows you confirm. The offer comes once, and later rounds can still change the layout.
+After the first layout pick, an app surface or a page is offered a clickable prototype. You choose between a few flows and the whole product, then confirm the list it is built to. The offer comes once, and later rounds can still change the layout.
 
 - The prototype owns behavior and copy, and each handover lists static frames it no longer matches.
+- A bar across its top lists every version and what changed, opens any of them, and starts the page over. See [Prototype](../agents/prototype.md).
+- A new look is drawn as options below it and enters it only once you pick one, and a large page gets a prototype per section.
 - It saves for real only where saving is what you are judging, in a throwaway place it names on screen.
 - You are asked for the pick again once you have used it, since using a layout can change your mind.
 

@@ -71,12 +71,26 @@ A pick's frames sit beside what they answer, and one page shows what won.
 
 ### The prototype
 
-An app pick is judged by clicking it, and a hand-built prototype grows by request while the static frames keep a flow it dropped.
+A pick is judged by using it, and a hand-built prototype grows by request while the static frames keep a flow it dropped.
 
-- An app surface a person types, speaks, drags, or uses shortcuts on is offered one prototype after its first layout pick, built to a flow list the operator confirmed and kept past the close
-- A declined offer is never repeated, and a logo, a palette, or a static section gets none
+- An app surface or a page is offered one prototype after its first layout pick, in a few flows or as the whole product, built to a list the operator confirmed and kept past the close
+- A page already live has what it does listed before its prototype is built
+- A declined offer is never repeated, and a logo, a palette, or a lone static section gets none
 - The prototype passes a scripted click-through of every confirmed flow before any handover
 - Static frames carrying copy or controls the prototype no longer renders are listed before every handover, since the prototype owns behavior and copy
+
+### Versions of a prototype
+
+A long prototype run loses versions the operator liked and slips in looks nobody picked, so each change is a numbered version that says where its look came from.
+
+- Every publish through `canon prototype` keeps the page, names what changed and who asked, and shows it all in a bar across the top
+- A new or restyled part is drawn as options below the prototype and enters it only once picked, a judge's suggestion included
+- New behavior keeps a picked part's look, and the handover names every change to one
+- A session picks up from the last version, and the prototype stops once the real surface carries the design
+
+A page of several sections gets one main prototype and one for each section worked on, whose styles cannot reach another. Finished sections go into the main one only when the operator says so.
+
+### After use
 
 Use can reverse a pick made from stills, so that pick is asked again once the operator has used it on the prototype. A flow under judgment may save for real, only to a throwaway place named on screen and never the operator's own files.
 
