@@ -60,8 +60,7 @@ export function registerChecks(pr: Command): void {
     .option(
       '--skip <name>',
       'Leave out each job whose name holds this, in either case, repeatable',
-      (name: string, names: readonly string[]) => [...names, name],
-      [],
+      (name: string, names: readonly string[] = []) => [...names, name],
     )
     .option(
       '--retried',
@@ -155,17 +154,20 @@ export function registerChecks(pr: Command): void {
         '',
       ].join('\n'),
     )
-    .action(async (number: string | undefined, opts: ChecksOptions) => {
-      process.exitCode = await runChecks(number, opts)
+    .action(async (number: string | undefined, opts: ChecksFlags) => {
+      const { skip = [] } = opts
+      process.exitCode = await runChecks(number, { ...opts, skip })
     })
 }
 
-interface ChecksOptions extends ReadOptions {
+interface ChecksFlags extends ReadOptions {
   readonly required?: boolean
   readonly wait?: string
-  readonly skip: readonly string[]
+  readonly skip?: readonly string[]
   readonly retried?: boolean
 }
+
+type ChecksOptions = ChecksFlags & { readonly skip: readonly string[] }
 
 /** Everything one read of the tip found, with what the wait decides on. */
 interface TipReading extends JobsReading {

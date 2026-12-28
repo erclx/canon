@@ -378,10 +378,9 @@ export function answersLines(body: string): boolean {
 }
 
 /**
- * The one thread an answer names by any of its lines, or none when no thread or
- * several match. A UI box, a finding of another severity, and one the review
- * still lists in its comment each name a line too, and an older thread there is
- * not theirs.
+ * The one thread an answer names by any of its lines, or none when several match.
+ * A UI box, another severity's finding, and one the review still lists in its
+ * comment each name a line too, and an older thread there is not theirs.
  */
 function threadFor(
   { name }: Answer,
