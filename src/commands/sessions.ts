@@ -365,8 +365,7 @@ export function register(program: Command): void {
         'Unread reasons: "read-failed", "no-mark" (no entry says a person sent',
         'it), "unmarked" (the newest entry holding the words does not say who',
         'sent it), "slash-command" (the newest is a command, whose arguments may',
-        'be a brief), "broken-entry" (an entry did not parse), and "window" (the',
-        'log runs past the 64 MiB read from its end).',
+        'be a brief), and "broken-entry" (an entry did not parse).',
         'Refusal reasons: "not-found", "bad-input" (no words), "no-repository"',
         '(one side resolves none), and "other-repository" (the session',
         'launched in another project).',
@@ -815,8 +814,6 @@ const UNREAD_MESSAGES: Record<SaidUnread, string> = {
     'The newest entry holding the words is a slash command, whose arguments may be a brief another session wrote.',
   'broken-entry':
     'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again.',
-  window:
-    'The log is longer than the part this reads, and the words are not in that part.',
 }
 
 type SaidPlace =
