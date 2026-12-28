@@ -1,6 +1,12 @@
 import { relative } from 'node:path'
 import type { Command } from 'commander'
 import {
+  type AgreeWritten,
+  type Agreement,
+  type NamedItems,
+  recordAgreement,
+} from '@/intake/agree'
+import {
   type AnswerOutcome,
   answerItems,
   type IntakeRefused,
@@ -8,6 +14,7 @@ import {
   listFolders,
   type ReadOutcome,
   readFolder,
+  refuse,
   type Selection,
 } from '@/intake/folder'
 import {
@@ -32,6 +39,7 @@ import {
   pipeOutput,
 } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
+import { isReach } from '@/tasks/approval'
 
 /**
  * A selection as the command line spells it, splitting on the first `=`. The
@@ -51,6 +59,13 @@ interface FolderCommandOptions {
   readonly root?: string
 }
 
+interface AgreeCommandOptions extends FolderCommandOptions {
+  readonly group?: string
+  readonly apart?: boolean
+  readonly item?: readonly string[]
+  readonly reach?: string
+}
+
 interface DriveCheckCommandOptions {
   readonly baseline?: boolean
   readonly json?: boolean
@@ -66,6 +81,12 @@ interface AnswerCommandOptions {
 }
 
 const LABEL = /^\d+[a-z]*$/i
+
+/** Items as `agree` spells them, a cluster file and its labels, such as `01-forms.md=1,3a`. */
+const NAMED_ITEMS = /^(\d+-[\w.-]+)=(\d+[a-z]*(?:\s*,\s*\d+[a-z]*)*)$/i
+
+/** A name a `Bundle <name>:` row can carry and a reader can take back out. */
+const GROUP_NAME = /^[^:\r\n]*\S[^:\r\n]*$/
 
 export function register(program: Command): void {
   const intake = program
@@ -241,6 +262,70 @@ export function register(program: Command): void {
     )
     .action(async (slug: string, opts: FolderCommandOptions) => {
       process.exitCode = await runOverview(slug, opts)
+    })
+
+  intake
+    .command('agree')
+    .description(
+      'Record a group the operator agreed to, or how far their yes goes',
+    )
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--group <name>', 'Ship the named items together under this name')
+    .option('--apart', 'Keep the named items as separate rows')
+    .option(
+      '--item <cluster=labels>',
+      'Items the group holds, as in 01-forms.md=1,3a, repeatable',
+      collectSelection,
+      [] as string[],
+    )
+    .option('--reach <reach>', 'How far the yes goes: rows, plans, or builds')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Writes under ## Ready in 00-overview.md, dated today. It writes only',
+        'what it is passed, so pass the words the operator gave and never a',
+        'grouping or a reach they did not.',
+        '',
+        '--group takes out the own row of each item it names. A bundle nobody',
+        'agreed to gives way to it, and an item that bundle leaves out gets its',
+        'own row. --apart leaves every own row in place. --reach counts every',
+        'item in the folder and adds a line below any older one, which wins.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '  no-overview     the folder has no 00-overview.md yet',
+        '  no-item         an item named does not exist',
+        '  unread          an item named, or any item under --reach, has no',
+        '                  answer yet',
+        '  undecided       an item named waits on a pick',
+        '  declined        an item named was answered with a decline',
+        '  grouped         an item named already sits in an agreed row',
+        '  unreadable      ## Ready holds a group or reach line no reader can',
+        '                  parse, or a reach dated later than today',
+        '  busy            another command held the overview throughout',
+        '  changed         the overview was edited while this ran',
+        '  bad-input       a malformed command line, such as nothing to record,',
+        '                  a group of one item, or a name already taken',
+        '',
+        'Exit codes:',
+        '  0  recorded, with `written` false when the reach already stood',
+        '  1  refused with nothing written, the reason on stderr or in the record',
+        '',
+        'Examples:',
+        '  canon intake agree toolkit-overview --group forms --item 01-forms.md=1,3 --item 02-nav.md=2',
+        '  canon intake agree toolkit-overview --apart --item 01-forms.md=4 --json',
+        '  canon intake agree toolkit-overview --reach plans --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: AgreeCommandOptions) => {
+      process.exitCode = await runAgree(slug, opts)
     })
 
   intake
@@ -485,6 +570,60 @@ async function runOverview(
     : reportRefusal('canon intake overview', outcome, emitJson, root)
 }
 
+/** Reads the command line into an agreement, or says what is wrong with it. */
+function readAgreement(opts: AgreeCommandOptions): Agreement | string {
+  const { group, apart = false, item = [], reach } = opts
+
+  if (group !== undefined && apart) return 'Pass --group or --apart, not both.'
+  const grouping = group !== undefined || apart
+  if (!grouping && reach === undefined) {
+    return 'Nothing to record. Pass --group, --apart, or --reach.'
+  }
+  if (group !== undefined && !GROUP_NAME.test(group)) {
+    return 'A group name is one line of text with no colon.'
+  }
+  if (reach !== undefined && !isReach(reach)) {
+    return `Not a reach: ${reach}. Pass rows, plans, or builds.`
+  }
+  if (grouping !== item.length > 0) {
+    return grouping
+      ? 'No item named. Pass --item <cluster=labels>.'
+      : 'An --item needs --group or --apart beside it.'
+  }
+
+  const items: NamedItems[] = []
+  for (const entry of item) {
+    const match = NAMED_ITEMS.exec(entry.trim())
+    if (!match) return `Not a cluster and its items: ${entry}`
+    items.push({
+      file: match[1],
+      labels: match[2].split(',').map((label) => label.trim()),
+    })
+  }
+
+  return {
+    ...(grouping ? { group: { name: group?.trim(), items } } : {}),
+    ...(reach === undefined ? {} : { reach }),
+  }
+}
+
+async function runAgree(
+  slug: string,
+  opts: AgreeCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const agreement = readAgreement(opts)
+  const outcome =
+    typeof agreement === 'string'
+      ? refuse('bad-input', agreement)
+      : await recordAgreement(root, slug, agreement, today())
+
+  return outcome.ok
+    ? reportAgree(outcome, emitJson, root)
+    : reportRefusal('canon intake agree', outcome, emitJson, root)
+}
+
 async function runDriveCheck(
   slug: string,
   opts: DriveCheckCommandOptions,
@@ -676,6 +815,28 @@ function reportOverview(
   )
   for (const row of outcome.dropped) logWarn(`Taken out: ${row}`)
   if (outcome.created) logWarn('Its description and opening line are unwritten')
+  logAdd(path)
+  outro()
+
+  return 0
+}
+
+function reportAgree(
+  outcome: AgreeWritten,
+  emitJson: boolean,
+  root: string,
+): number {
+  const path = relative(root, outcome.path)
+
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root, path })}\n`)
+    return 0
+  }
+
+  intro('canon intake agree')
+  logStep(outcome.written ? 'Recorded' : 'Already recorded')
+  for (const row of outcome.added) logInfo(row)
+  for (const row of outcome.removed) logWarn(`Taken out: ${row}`)
   logAdd(path)
   outro()
 
