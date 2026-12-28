@@ -58,7 +58,12 @@ Check each candidate everywhere the product will be published, such as a package
 
 ### Logo, look, and prototype
 
-Stop each skill once its pick is final and recorded. The steps after the pick write into the current repository, which is not the new product's, so the kickoff note lists them as work left for the new one.
+Both skills assume the product lives in the current repository, which this one does not. Hold them to the track on the way in and on the way out.
+
+- Take the signal from the track's requirements and earlier picks, never from this repository's `canon/` records, `CLAUDE.md`, or stylesheet
+- Draw no current-state arm from this repository's logo or screens, so arms start at `1`
+- Once a pick is final, lock its frame on the board and record it in `04-picks.md`
+- Skip every later step that writes into this repository, and list it in the kickoff note as work for the new one
 
 Check the prototype against the feature list before asking for the pick, and name every feature it does not show.
 
@@ -68,6 +73,10 @@ Run `canon tooling list --json` first. Skip this step when a stack whose `scaffo
 
 ### Repository
 
-Invoke `canon:target-scaffold` with the picked name. Its kickoff note points back at this track by absolute path, and names `05-requirements.md` as what fills the new project's requirements record.
+Settle the parent folder with the operator first, and check that `git -C <parent> rev-parse --show-toplevel` fails there. Inside a work tree the scaffold starts no repository of its own.
+
+- Invoke `canon:target-scaffold` with the absolute path `<parent>/<name>` as its target, never the name alone, which lands under the current folder
+- Point its kickoff note back at this track by absolute path
+- Name in that note the requirements file the track recorded, whether its own draft or the operator's
 
 Keep the track open until this step ends or the operator stops short of it, since `06-decision.md` closes it.

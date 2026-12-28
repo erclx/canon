@@ -17,7 +17,7 @@ Read `${CLAUDE_SKILL_DIR}/references/groundwork.md` before writing any file in t
 - Record a controller `sessionId` or an intake item the launch named in `README.md` the same way, since close reads its route from there after a compaction drops the launch
 - At each launch, a resume included, set `Talk: yes` there when the brief says it is a talk session, and remove the line when it does not
 - If no topic is given, stop: `❌ No topic. Name what needs measuring.`
-- Do not pause for approval between steps, bar the one close question on a talk launch. The write scope below is what makes that safe.
+- Do not pause for approval between steps, bar the close question on a talk launch and the offers in `new-product.md`. The write scope below makes that safe.
 
 ### The qualifying test
 
@@ -33,7 +33,7 @@ Apply it in open mode alone, after Step 1 resolves the mode and before the folde
 Write only inside `.canon/groundwork/<nn>-<slug>/`. A feature plan, source changes, a standard, a rule, and a reference doc all live outside it, so this one rule forbids every one of them.
 
 - One exception, at close only, is the conclusion recorded into the task the launch named, or one new task file when the launch named neither a task nor a controller
-- The plan close Step 7 writes is no exception, since `plan-change` writes it under its own scope after this skill's steps end
+- The plan close Step 7 writes and the repository a new product ends on are no exception, since `plan-change` and `target-scaffold` each write under their own scope
 - A second exception is a large fixture a spike reads as bulk input, under `.canon/tmp/runs/groundwork-fixtures/<slug>/` so mode detection never matches it as a track
 - A fixture a headless run is pointed at goes outside the repository instead, per `## Running a spike`
 - An arm script and a checkout a claim rests on are not fixtures, and go inside the track under `scripts/` and `clones/`, per the standard
