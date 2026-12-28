@@ -153,6 +153,26 @@ describe('readPagesSeen', () => {
 })
 
 describe('importedPages', () => {
+  it.each([
+    ['a bullet', '- @canon/context/index.md'],
+    ['a sentence', 'See @canon/context/index.md for the map'],
+  ])('should name a file imported inside %s', (_, line) => {
+    expect(importedPages(line)).toEqual(['canon/context/index.md'])
+  })
+
+  it('should name every file one line imports', () => {
+    expect(importedPages('See @README.md and @docs/index.md')).toEqual([
+      'README.md',
+      'docs/index.md',
+    ])
+  })
+
+  it('should leave out a path a code span only mentions', () => {
+    expect(importedPages('Write ` @README.md ` or `@docs/index.md`')).toEqual(
+      [],
+    )
+  })
+
   it('should name each file CLAUDE.md imports on a line of its own', () => {
     const claude = [
       '# Project',

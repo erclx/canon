@@ -1,4 +1,4 @@
-import { bodyLines, linesOutsideFences } from '@/markdown/scan'
+import { bodyLines, linesOutsideFences, maskCodeSpans } from '@/markdown/scan'
 import { readTranscriptLines } from '@/sessions/lines'
 import { entryMessage, parseEntry } from '@/sessions/tail'
 
@@ -100,14 +100,14 @@ export function readPagesSeen(
   }))
 }
 
-const IMPORT = /^@(?:\.\/)?(\S+)$/
+const IMPORT = /(?<!\S)@(?:\.\/)?(\S+)/g
 
 /**
- * The files a `CLAUDE.md` loads at launch. No tool result holds them, so they
- * would read as unseen in every session.
+ * The files a `CLAUDE.md` loads at launch, named by `@path` anywhere outside a
+ * code span or fence. No tool result holds them, so they would read as unseen.
  */
 export function importedPages(claude: string): string[] {
-  return linesOutsideFences(claude).flatMap(
-    (line) => IMPORT.exec(line.trim())?.[1] ?? [],
+  return linesOutsideFences(claude).flatMap((line) =>
+    [...maskCodeSpans(line).matchAll(IMPORT)].map((match) => match[1]),
   )
 }
