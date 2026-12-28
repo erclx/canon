@@ -4,13 +4,18 @@ import { join } from 'node:path'
 /** The one file a project's app settings live in, one table per concern. */
 export const APP_CONFIG_REL = join('canon', 'config', 'app.toml')
 
-export const APP_TABLES = [
+/** The tables that lived in a file of their own before `app.toml`. */
+export const LEGACY_APP_TABLES = [
   'drive',
   'preview',
   'health',
   'painted',
   'device-classes',
 ] as const
+
+export const APP_TABLES = [...LEGACY_APP_TABLES] as const
+
+export type LegacyAppTable = (typeof LEGACY_APP_TABLES)[number]
 
 export type AppTable = (typeof APP_TABLES)[number]
 
@@ -27,7 +32,9 @@ export interface LegacyAppFile {
   readonly renames: Readonly<Record<string, string>>
 }
 
-export const LEGACY_APP_FILES: Readonly<Record<AppTable, LegacyAppFile>> = {
+type LegacyAppFiles = Readonly<Record<LegacyAppTable, LegacyAppFile>>
+
+export const LEGACY_APP_FILES: LegacyAppFiles = {
   drive: {
     rel: join('canon', 'config', 'app-drive.toml'),
     format: 'toml',
@@ -189,17 +196,26 @@ export function readAppTableFrom(
     }
   }
 
-  return readLegacyTableFrom(files, table)
+  return isLegacyTable(table)
+    ? readLegacyTableFrom(files, table)
+    : { kind: 'absent' }
+}
+
+function isLegacyTable(table: AppTable): table is LegacyAppTable {
+  return table in LEGACY_APP_FILES
 }
 
 /** The table as its old file alone reads, for a project that has not moved and for the move's own read-back. */
-export function readLegacyTable(root: string, table: AppTable): AppTableRead {
+export function readLegacyTable(
+  root: string,
+  table: LegacyAppTable,
+): AppTableRead {
   return readLegacyTableFrom(diskFiles(root), table)
 }
 
 function readLegacyTableFrom(
   files: ConfigFiles,
-  table: AppTable,
+  table: LegacyAppTable,
 ): AppTableRead {
   const legacy = LEGACY_APP_FILES[table]
   const text = files.read(legacy.rel)

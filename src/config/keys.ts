@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { APP_TABLES, LEGACY_APP_FILES } from '@/config/app'
+import { LEGACY_APP_FILES, LEGACY_APP_TABLES } from '@/config/app'
 
 /**
  * The shape a value must take. A `map` is a table whose key names are the project's own, such as a label or a
@@ -154,10 +154,9 @@ export interface MovedConfigFile {
   readonly verb: string
 }
 
-export const MOVED_CONFIG_FILES: readonly MovedConfigFile[] = APP_TABLES.map(
-  (each) => ({
+export const MOVED_CONFIG_FILES: readonly MovedConfigFile[] =
+  LEGACY_APP_TABLES.map((each) => ({
     name: basename(LEGACY_APP_FILES[each].rel),
     into: 'app.toml',
     verb: 'canon migrate app-config',
-  }),
-)
+  }))

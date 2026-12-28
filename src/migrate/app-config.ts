@@ -14,14 +14,14 @@ import { join } from 'node:path'
 import { execa } from 'execa'
 import {
   APP_CONFIG_REL,
-  APP_TABLES,
-  type AppTable,
+  type LegacyAppTable,
   LEGACY_APP_FILES,
+  LEGACY_APP_TABLES,
   readLegacyTable,
 } from '@/config/app'
 
 export interface AppConfigMove {
-  readonly table: AppTable
+  readonly table: LegacyAppTable
   readonly from: string
 }
 
@@ -116,7 +116,7 @@ const HEADER = /^(\s*)(\[\[?)(\s*)([^\]]*?)(\s*)(\]\]?)/
  */
 function nestToml(
   text: string,
-  table: AppTable,
+  table: LegacyAppTable,
   renames: Readonly<Record<string, string>>,
 ): string {
   const lines = text.replace(/\r\n/g, '\n').split('\n')
@@ -169,7 +169,7 @@ function tomlValue(value: unknown, at: string): string {
 /** A JSON object written as one TOML table, its top-level keys renamed as the table renames them. */
 function jsonToToml(
   value: Record<string, unknown>,
-  table: AppTable,
+  table: LegacyAppTable,
   renames: Readonly<Record<string, string>>,
 ): string {
   const targets = new Set(Object.values(renames))
@@ -208,7 +208,7 @@ export function planAppConfig(root: string): AppConfigPlan {
 
   const moves: AppConfigMove[] = []
   const blocks: string[] = []
-  for (const table of APP_TABLES) {
+  for (const table of LEGACY_APP_TABLES) {
     const legacy = LEGACY_APP_FILES[table]
     const path = join(root, legacy.rel)
     if (!existsSync(path)) continue
@@ -282,7 +282,7 @@ function readsDifferent(
   root: string,
   text: string,
   moves: readonly AppConfigMove[],
-): AppTable | undefined {
+): LegacyAppTable | undefined {
   const planned = parseToml(text)
   for (const { table } of moves) {
     const before = readLegacy(root, table)
@@ -292,7 +292,7 @@ function readsDifferent(
   return undefined
 }
 
-function readLegacy(root: string, table: AppTable): unknown {
+function readLegacy(root: string, table: LegacyAppTable): unknown {
   const read = readLegacyTable(root, table)
   return read.kind === 'table' ? read.value : undefined
 }
@@ -324,7 +324,7 @@ export async function scanAppConfigCitations(
       ...patterns.flatMap((pattern) => ['-e', pattern]),
       '--',
       '.',
-      ...APP_TABLES.map((table) => `:!${LEGACY_APP_FILES[table].rel}`),
+      ...LEGACY_APP_TABLES.map((table) => `:!${LEGACY_APP_FILES[table].rel}`),
     ],
     { reject: false },
   )
