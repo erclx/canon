@@ -148,7 +148,7 @@ When the operator approves the plan whole here, run `canon tasks plan-approve <p
 ## Lifetime
 
 - The role runs from the launch to the record landing, and the operator closes a talk session. A session handed a second row works it under the same role and reads the tree again for it.
-- Invoke `plan-change` once naming every handed row's plan file, and invoke `plan-groundwork` or `plan-intake` again per row, rather than writing from the reference of the one run before
+- Offer bundles for several rows per `${CLAUDE_SKILL_DIR}/references/several-rows.md`, then invoke `plan-change` once naming every plan file. Invoke `plan-groundwork` or `plan-intake` again per row.
 - A reused session's picture of the tree ages, and a compaction silently drops the reasoning behind its earlier records
 - Run the in-flight read again before each handed row, and stop when the operator ends the session or a compaction nears, telling the controller which rows are still unplanned
 

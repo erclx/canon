@@ -19,11 +19,12 @@ It also reaches past its seat. A planner reading blockers and file sets writes a
 - Every record passes the validate and audit calls before its announcement, which carries the path, what the row got wrong, and each unmet line of the operator's note
 - A block reaches a live controller and ends the turn outside a talk launch, and a talk launch puts each open question to the operator and states the build boundary at the first ask past the record
 
-### On an intake's reach
+### On what the operator answers once
 
-The operator says once, for a whole intake, how far their yes goes.
+The operator says once how far a yes goes for a whole intake, and once which rows of a batch ship together.
 
 - A yes the operator gave a whole intake covers its light, settled plans without a second ask, and is never stretched to any other plan
+- A session handed several rows offers the ones that could ship together before its first plan, from the files each touches, and never bundles on silence
 
 ## Must not
 
