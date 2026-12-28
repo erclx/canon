@@ -47,6 +47,7 @@ canon pr prove <number> --json
 ```
 
 1. Skip under the record's `reason` and `message` on any `reason` but `ok`, or under `reelSkip` when it carries that. On `no-config`, carry on below.
+   - On `unread-author`, never pass `--head` on your own reading, since it names a commit a person read
 2. Run it again when its `head` is not the pull request's tip, since the comment names a reel by the head.
 3. Open stills of `reel.path`, as `## Check each still` in `reel-film.md` does, and skip as `wrong-state` when none shows a state the checklist names.
 4. Push `reel.path` with `--head <head>`, at the one width `reel-widths.md` films a box naming none at.

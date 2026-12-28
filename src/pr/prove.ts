@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
 import { gitEnv } from '@/git/env'
 import {
@@ -321,7 +322,8 @@ export async function makeProofReel(
 /**
  * Runs an argv with no shell, its output in `log` rather than a pipe, since a
  * helper that outlives the command would hold a pipe open. The command leads
- * its own process group, which ends with it, so nothing it started stays up.
+ * its own process group, which ends with it. An app that left that group ends
+ * too when the command is stopped, and outlives a command that exits first.
  */
 async function runLogged(
   argv: readonly string[],
@@ -360,12 +362,37 @@ async function runLogged(
   ])
   clearTimeout(timer)
   if (stop !== undefined) signal?.removeEventListener('abort', stop)
-  if (child.pid !== undefined) await endGroup(child.pid)
+  if (child.pid !== undefined) await endTree(child.pid)
 
   const output = logTail(log)
   return typeof ended === 'string'
     ? { exit: null, timedOut: ended === 'timeout', output }
     : { ...ended, timedOut: false, output }
+}
+
+/**
+ * Ends the group `pid` leads and every group a process under it leads, since a
+ * browser or editor launcher often starts its app in one of its own. The tree
+ * is read first, because a process loses its parent once that parent ends.
+ */
+async function endTree(pid: number): Promise<void> {
+  const under = await descendantsOf(pid)
+  await Promise.all([pid, ...under].map(endGroup))
+}
+
+async function descendantsOf(pid: number): Promise<number[]> {
+  const table = await execa('ps', ['-A', '-o', 'pid=,ppid='], {
+    stdin: 'ignore',
+    reject: false,
+  })
+  const childrenOf = new Map<number, number[]>()
+  for (const row of (table.stdout ?? '').split('\n')) {
+    const [child = 0, parent = 0] = row.trim().split(/\s+/).map(Number)
+    childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), child])
+  }
+  const under = (parent: number): number[] =>
+    (childrenOf.get(parent) ?? []).flatMap((child) => [child, ...under(child)])
+  return under(pid)
 }
 
 /** The files `globs` match, sorted and each once, dot folders included and linked folders not entered. */

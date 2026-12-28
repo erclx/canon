@@ -26,6 +26,8 @@ export interface RestPull {
   readonly state?: string
   readonly draft?: boolean
   readonly user?: { readonly type?: string }
+  /** How the author stands to the repository, such as `OWNER` or `NONE`. */
+  readonly author_association?: string
   readonly node_id?: string
 }
 

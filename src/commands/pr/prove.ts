@@ -21,6 +21,9 @@ import {
 } from '@/commands/pr/pull'
 
 type ProveRefusal =
+  | 'bad-head'
+  | 'unread-author'
+  | 'head-moved'
   | 'checkout-failed'
   | 'install-failed'
   | 'run-failed'
@@ -29,6 +32,12 @@ type ProveRefusal =
   | 'interrupted'
 
 const PROVE_REFUSALS: Record<ProveRefusal, string> = {
+  'bad-head':
+    '--head takes the full commit a person read, since another commit can be made to match a short one.',
+  'unread-author':
+    'The author is no owner, member, or collaborator here, so nothing was run. Have a person read the change, then name the commit they read with --head.',
+  'head-moved':
+    'The pull request no longer sits at the commit --head names, so nothing was run. Have a person read the new head.',
   'checkout-failed':
     "No checkout of the pull request's head could be added, so nothing was run.",
   'install-failed': `The install in the clean checkout failed or ran past ${INSTALL_TIMEOUT_MS / 1000} seconds, so the command was never run.`,
@@ -45,6 +54,20 @@ const PROVE_SCRATCH = join('.canon', 'tmp', 'pr', 'prove')
 
 const SHORT_HEAD_LENGTH = 7
 
+/** A whole commit name, in SHA-1 or SHA-256. */
+const FULL_HEAD = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
+/** The authors GitHub lets push here, whose code this machine may run unread. */
+const PUSHERS: ReadonlySet<string | undefined> = new Set([
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+])
+
+interface ProveOptions extends ReadOptions {
+  readonly head?: string
+}
+
 export function registerProve(pr: Command): void {
   pr.command('prove')
     .description(
@@ -52,6 +75,10 @@ export function registerProve(pr: Command): void {
     )
     .argument('<number>', 'Pull request whose head to prove')
     .helpOption('-h, --help', 'Show this help message')
+    .option(
+      '--head <sha>',
+      'Run only this commit, the one a person read, refusing when a push moved past it',
+    )
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
@@ -80,11 +107,17 @@ export function registerProve(pr: Command): void {
         'nothing. `head` names the commit that ran.',
         '',
         "The command is the pull request's own code, run on this machine with this",
-        "account's access. Read a stranger's change before proving it.",
+        "account's access. An author who is no owner, member, or collaborator",
+        'of the repository is refused until a person reads the change and',
+        '`--head` names the full commit they read. Given `--head`, the verb runs',
+        'that commit or nothing, whoever wrote it.',
         '',
         'Only a file the run wrote is collected. A committed picture it left',
         'alone, a file the install wrote, an empty file, and a link are left out.',
-        'Whatever the command left running is ended before the files are read.',
+        'Whatever the command left running in its own process group is ended',
+        'before the files are read. An app that detached into another group is',
+        'ended when the verb stops the command, and stays up when the command',
+        'exits first, so close it from the command.',
         '',
         'The first clip, by path, becomes `reel`, an animated WebP `canon pr',
         'frames --reel` posts. That push scans the text a reel shows for this',
@@ -109,6 +142,11 @@ export function registerProve(pr: Command): void {
         '  no-config  the head declares no [prove] table, so nothing was run',
         '',
         'Refusals, read off `reason`:',
+        '  bad-head         --head is not a full commit',
+        '  unread-author    an outside author, and no --head, with `head` naming',
+        '                   the commit to read',
+        '  head-moved       the pull request sits at `head` and --head named',
+        '                   another, given back as `read`',
         '  bad-config       [prove] does not parse, `run` or `install` is not a',
         '                   list opening on a command, or no glob is named',
         '  unsafe-path      a glob is absolute or climbs with `..`',
@@ -139,20 +177,24 @@ export function registerProve(pr: Command): void {
         'Examples:',
         '  canon pr prove 1341',
         '  canon pr prove 1341 --json',
+        '  canon pr prove 1341 --head <sha>',
         '',
       ].join('\n'),
     )
-    .action(async (number: string, opts: ReadOptions) => {
+    .action(async (number: string, opts: ProveOptions) => {
       process.exitCode = await runProve(number, opts)
     })
 }
 
-async function runProve(number: string, opts: ReadOptions): Promise<number> {
+async function runProve(number: string, opts: ProveOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
   intro('canon pr prove')
 
+  if (opts.head !== undefined && !FULL_HEAD.test(opts.head)) {
+    return refuseWith('bad-head', PROVE_REFUSALS['bad-head'], emitJson, root)
+  }
   if (Bun.which('gh') === null) {
     return refusePull({ reason: 'gh-missing' }, emitJson, root)
   }
@@ -166,6 +208,25 @@ async function runProve(number: string, opts: ReadOptions): Promise<number> {
       PULL_REFUSALS['no-object-head'],
       emitJson,
       root,
+    )
+  }
+
+  if (opts.head !== undefined && opts.head !== head) {
+    return refuseWith(
+      'head-moved',
+      `${PROVE_REFUSALS['head-moved']} It is ${head}.`,
+      emitJson,
+      root,
+      { number: Number(number), head, read: opts.head },
+    )
+  }
+  if (opts.head === undefined && !PUSHERS.has(read.row.author_association)) {
+    return refuseWith(
+      'unread-author',
+      `${PROVE_REFUSALS['unread-author']} The head is ${head}.`,
+      emitJson,
+      root,
+      { number: Number(number), head },
     )
   }
 

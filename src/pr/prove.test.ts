@@ -309,6 +309,29 @@ describe('prove', () => {
     expect(() => process.kill(pid, 0)).toThrow()
   })
 
+  it('should end an app in its own process group when it stops the command', async () => {
+    const pidFile = join(temp, 'pid')
+    write(
+      'launch.ts',
+      `import { spawn } from 'node:child_process'
+       import { renameSync, writeFileSync } from 'node:fs'
+       const app = spawn('sleep', ['60'], { detached: true, stdio: 'ignore' })
+       writeFileSync('pid.tmp', String(app.pid))
+       renameSync('pid.tmp', '${pidFile}')
+       setInterval(() => {}, 1000)`,
+    )
+    const head = commit(`${process.execPath} launch.ts`)
+    const abort = new AbortController()
+
+    const running = run(head, { signal: abort.signal })
+    while (!existsSync(pidFile)) await Bun.sleep(20)
+    abort.abort()
+    await running
+
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    expect(() => process.kill(pid, 0)).toThrow()
+  })
+
   it.each([
     ['a pass', 'mkdir shots; printf new > shots/a.png; pwd'],
     ['a failure', 'pwd; exit 1'],

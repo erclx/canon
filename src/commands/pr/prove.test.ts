@@ -44,7 +44,11 @@ describe('canon pr prove', () => {
   }
 
   /** Commits the config and the script, and points pull request 7 at that commit. */
-  function pull(config: string, script = ''): string {
+  function pull(
+    config: string,
+    script = '',
+    author_association = 'OWNER',
+  ): string {
     write('canon/config/app.toml', config)
     write('prove.sh', script)
     git('add', '.')
@@ -52,15 +56,19 @@ describe('canon pr prove', () => {
     const sha = git('rev-parse', 'HEAD')
     writeFileSync(
       join(temp, 'pull.json'),
-      JSON.stringify({ number: 7, head: { ref: 'feat/x', sha } }),
+      JSON.stringify({
+        number: 7,
+        author_association,
+        head: { ref: 'feat/x', sha },
+      }),
     )
     return sha
   }
 
-  function start(number = '7') {
+  function start(number = '7', ...flags: string[]) {
     return execa(
       process.execPath,
-      [CLI, 'pr', 'prove', number, '--json', '--root', repo],
+      [CLI, 'pr', 'prove', number, '--json', '--root', repo, ...flags],
       {
         cwd: repo,
         reject: false,
@@ -73,8 +81,8 @@ describe('canon pr prove', () => {
     )
   }
 
-  async function run(number?: string) {
-    const result = await start(number)
+  async function run(...flags: string[]) {
+    const result = await start('7', ...flags)
     return { record: JSON.parse(result.stdout), exit: result.exitCode }
   }
 
@@ -132,6 +140,65 @@ describe('canon pr prove', () => {
     const { record } = await run()
 
     expect(record).toMatchObject({ reason: 'ok', passedOver: ['preview'] })
+  })
+
+  describe('with an author from outside the repository', () => {
+    const SHOT = 'mkdir shots; printf a > shots/a.png'
+
+    it.each(['CONTRIBUTOR', 'NONE'])(
+      'should refuse a %s and name the commit to read',
+      async (association) => {
+        const marker = join(temp, 'ran')
+        const head = pull(PICTURES, `touch ${marker}; ${SHOT}`, association)
+
+        const { record, exit } = await run()
+
+        expect(exit).toBe(1)
+        expect(record).toMatchObject({ reason: 'unread-author', head })
+        expect(existsSync(marker)).toBe(false)
+      },
+    )
+
+    it('should run the commit a person read', async () => {
+      const head = pull(PICTURES, SHOT, 'NONE')
+
+      const { record, exit } = await run('--head', head)
+
+      expect(exit).toBe(0)
+      expect(record).toMatchObject({ reason: 'ok', head })
+    })
+
+    it('should refuse a push that landed after the read', async () => {
+      const marker = join(temp, 'ran')
+      const read = pull(PICTURES, SHOT, 'NONE')
+      const head = pull(PICTURES, `touch ${marker}`, 'NONE')
+
+      const { record, exit } = await run('--head', read)
+
+      expect(exit).toBe(1)
+      expect(record).toMatchObject({ reason: 'head-moved', head, read })
+      expect(existsSync(marker)).toBe(false)
+    })
+
+    it('should refuse a short commit, which another commit can be made to match', async () => {
+      const head = pull(PICTURES, SHOT, 'NONE')
+
+      const { record, exit } = await run('--head', head.slice(0, 7))
+
+      expect({ reason: record.reason, exit }).toEqual({
+        reason: 'bad-head',
+        exit: 1,
+      })
+    })
+  })
+
+  it("should hold a member's change to the commit --head names too", async () => {
+    const read = pull(PICTURES, 'exit 0')
+    pull(PICTURES, 'exit 1')
+
+    const { record } = await run('--head', read)
+
+    expect(record.reason).toBe('head-moved')
   })
 
   it('should run nothing and pass when the head declares no command', async () => {

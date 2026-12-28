@@ -11,14 +11,10 @@ A head declaring both `[prove]` and `[preview]` is judged through the command.
 
 ## Before the command runs
 
-The command is the pull request's own code, and it runs on this machine with the operator's access. Read who wrote it first:
+The command is the pull request's own code, and it runs on this machine with the operator's access. The verb refuses an author who is no owner, member, or collaborator until `--head` names the full commit a person read.
 
-```bash
-gh api repos/{owner}/{repo}/pulls/<number> --jq '{author_association, fork: .head.repo.fork}'
-```
-
-- Run it when `author_association` reads `OWNER`, `MEMBER`, or `COLLABORATOR`
-- Otherwise stop and post nothing, asking whoever launched the pass to have a person read the change, unless the launch says one read this head
+- Pass `--head <sha>` when the launch names the commit a person read, and never off a commit no person named
+- On `unread-author` or `head-moved`, stop and post nothing, asking whoever launched the pass to have a person read the record's `head`
 
 ## Run the command
 
@@ -35,6 +31,7 @@ The verb runs a clean checkout of the head, never the builder's worktree. Never 
 | `ok`                                                  | Judge the boxes                                                                                     |
 | `no-config`                                           | The head declares no command, so go back to Step 3                                                  |
 | `run-failed`, `no-proof`, `bad-config`, `unsafe-path` | Post open as a pass that drove no box, and message the worker, since a commit cures it              |
+| `unread-author`, `head-moved`                         | Stop as `## Before the command runs` states                                                         |
 | `run-timed-out`                                       | Run it once more, then stop on a second, posting nothing and telling the dispatcher it timed out    |
 | Any other                                             | Stop and post nothing, naming the `reason` and the last `run.output` or `output` for the dispatcher |
 
