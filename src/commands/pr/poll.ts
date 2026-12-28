@@ -112,7 +112,11 @@ async function runPollCommand(opts: PollCommandOptions): Promise<number> {
     return 1
   }
 
-  return runPoll({ cwd, root, record: opts.record, wait, every }, reads, io)
+  return runPoll(
+    { cwd, root, record: opts.record, wait, every, mode: 'plain' },
+    reads,
+    io,
+  )
 }
 
 const text = (value: unknown): null | string =>

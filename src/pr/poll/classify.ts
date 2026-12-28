@@ -587,27 +587,34 @@ export const standingFromLift = (
   return standing === undefined ? null : { head, ...standing }
 }
 
-// The lines that route to an act. Any other line is held in a wait and printed
-// with the next exit, since a wake over one costs a turn that does nothing.
-const ACTIONABLE = [
-  'READY',
-  'CONFLICT',
-  'STALE',
-  'OVERLAP',
-  'EVIDENCE',
-  'UI-CLOSED',
-  'CODE-CLOSED',
-  'UNMATCHED',
-  'poll:',
-]
+/** Which list ends a wait, `reported` when the wave's sessions message the news themselves. */
+export type WaitMode = 'plain' | 'reported'
+
+// The lines that end a wait. Any other line is held and printed with the next
+// exit, since a wake over one costs a turn that does nothing. A reported wait
+// ends only on what no session owes a message for.
+const ACTIONABLE: Record<WaitMode, readonly string[]> = {
+  plain: [
+    'READY',
+    'CONFLICT',
+    'STALE',
+    'OVERLAP',
+    'EVIDENCE',
+    'UI-CLOSED',
+    'CODE-CLOSED',
+    'UNMATCHED',
+    'poll:',
+  ],
+  reported: ['STALLED', 'CONFLICT', 'OVERLAP', 'UNMATCHED'],
+}
 
 /** Matches the token before the first space, so `STALE` never matches `UI-STALE`. */
-export const isActionable = (line: string): boolean =>
-  ACTIONABLE.includes(line.split(/\s+/)[0])
+export const isActionable = (line: string, mode: WaitMode): boolean =>
+  ACTIONABLE[mode].includes(line.split(/\s+/)[0])
 
 /** The count of lines an exit carries that ended no wait, printed only when above zero. */
-export const heldLine = (lines: string[]): string[] => {
-  const held = lines.filter((line) => !isActionable(line)).length
+export const heldLine = (lines: string[], mode: WaitMode): string[] => {
+  const held = lines.filter((line) => !isActionable(line, mode)).length
 
   return held === 0 ? [] : [`HELD      ${held} line(s) above ended no wait`]
 }

@@ -33,6 +33,7 @@ import {
   standingLine,
   uiFromVerb,
   unmatchedState,
+  type WaitMode,
 } from '@/pr/poll/classify'
 import {
   type Overlap,
@@ -81,6 +82,8 @@ export interface PollOptions {
   readonly wait: null | number
   /** Seconds between reads in a wait. */
   readonly every: number
+  /** Which lines end a wait, unread in one pass. */
+  readonly mode: WaitMode
 }
 
 /**
@@ -559,7 +562,7 @@ export const runPoll = async (
   reads: PollReads,
   io: PollIo,
 ): Promise<number> => {
-  const { root, record } = options
+  const { root, record, mode } = options
   const settle = (): void => {
     if (record) clearHeld(root)
   }
@@ -585,9 +588,12 @@ export const runPoll = async (
     const result = await pollOnce(options, reads)
     for (const line of result.err) failed.add(line)
     if (result.status === 0) carried.push(...result.out)
-    if (result.status === 0 && carried.some(isActionable)) {
+    if (
+      result.status === 0 &&
+      carried.some((line) => isActionable(line, mode))
+    ) {
       for (const line of failed) io.err(line)
-      for (const line of [...carried, ...heldLine(carried)]) io.out(line)
+      for (const line of [...carried, ...heldLine(carried, mode)]) io.out(line)
       settle()
 
       return 0
@@ -598,7 +604,7 @@ export const runPoll = async (
     if (left <= 0) {
       for (const line of failed) io.err(line)
       // Held lines are movement the baseline already took, so the cap prints them whatever the last read did.
-      for (const line of [...carried, ...heldLine(carried)]) io.out(line)
+      for (const line of [...carried, ...heldLine(carried, mode)]) io.out(line)
       settle()
       if (result.status !== 0) return result.status
       if (carried.length === 0) io.out('No movement.')

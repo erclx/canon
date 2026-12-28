@@ -172,17 +172,66 @@ describe('evidenceFromGate', () => {
 
 describe('isActionable', () => {
   it('should not read UI-STALE as STALE', () => {
-    expect(isActionable('UI-STALE  #7 closed at 2222222, behind 1111111')).toBe(
-      false,
-    )
+    expect(
+      isActionable('UI-STALE  #7 closed at 2222222, behind 1111111', 'plain'),
+    ).toBe(false)
+  })
+
+  it.each([
+    'READY',
+    'CONFLICT',
+    'STALE',
+    'OVERLAP',
+    'EVIDENCE',
+    'UI-CLOSED',
+    'CODE-CLOSED',
+    'UNMATCHED',
+  ])('should end a plain wait on %s', (token) => {
+    expect(isActionable(`${token} #7`, 'plain')).toBe(true)
+  })
+
+  it('should hold STALLED in a plain wait', () => {
+    expect(isActionable('STALLED   #7', 'plain')).toBe(false)
+  })
+
+  it.each(['STALLED', 'CONFLICT', 'OVERLAP', 'UNMATCHED'])(
+    'should end a reported wait on %s',
+    (token) => {
+      expect(isActionable(`${token} #7`, 'reported')).toBe(true)
+    },
+  )
+
+  it.each([
+    'READY',
+    'STALE',
+    'EVIDENCE',
+    'UI-CLOSED',
+    'CODE-CLOSED',
+    'OPENED',
+    'MOVED',
+    'GONE',
+  ])('should hold %s in a reported wait', (token) => {
+    expect(isActionable(`${token} #7`, 'reported')).toBe(false)
   })
 
   it('should count the held lines an exit carries', () => {
     expect(
-      heldLine([
-        'RESPONSE  #7 answered with no new commit',
-        'CODE-CLOSED #7 at 1111111',
-      ]),
+      heldLine(
+        [
+          'RESPONSE  #7 answered with no new commit',
+          'CODE-CLOSED #7 at 1111111',
+        ],
+        'plain',
+      ),
+    ).toEqual(['HELD      1 line(s) above ended no wait'])
+  })
+
+  it('should count a line only a plain wait ends on as held in a reported one', () => {
+    expect(
+      heldLine(
+        ['CODE-CLOSED #7 at 1111111', 'CONFLICT  #7 no longer merges'],
+        'reported',
+      ),
     ).toEqual(['HELD      1 line(s) above ended no wait'])
   })
 })
