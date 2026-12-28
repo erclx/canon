@@ -3,8 +3,10 @@ import {
   heldHookNotes,
   toolingNextStep,
   unmeasuredToolingNotes,
+  userSettingsNotes,
 } from '@/commands/sync'
 import type { ToolingReport } from '@/sync/check'
+import type { UserSettingsReport } from '@/sync/user-settings'
 
 function drifted(retired: readonly string[]): ToolingReport {
   return {
@@ -69,4 +71,52 @@ describe('heldHookNotes', () => {
   it('should print nothing when no hook is held', () => {
     expect(heldHookNotes([], true)).toEqual([])
   })
+})
+
+describe('userSettingsNotes', () => {
+  const held: UserSettingsReport = {
+    state: 'read',
+    path: '/home/me/.claude/settings.json',
+    leftovers: [
+      {
+        key: 'attribution',
+        effect: 'Commits and pull requests carry no Claude credit.',
+        command: 'canon claude setup',
+      },
+    ],
+  }
+
+  it('should name the file, the command, and the way to keep the choice', () => {
+    const { warning, next } = userSettingsNotes(held, '/home/me')
+
+    expect(warning).toContain('~/.claude/settings.json')
+    expect(next.join(' ')).toContain('`canon claude setup`')
+    expect(next.join(' ')).toContain('`attribution` to `false`')
+    expect(next.join(' ')).toContain('2.1.281')
+  })
+
+  it('should keep the full path of a file outside the home folder', () => {
+    const { warning } = userSettingsNotes(held, '/home/m')
+
+    expect(warning).toContain('/home/me/.claude/settings.json')
+  })
+
+  it('should say the file was not read when it is broken', () => {
+    const { warning } = userSettingsNotes(
+      { ...held, state: 'unreadable', leftovers: [], reason: 'not valid JSON' },
+      '/home/me',
+    )
+
+    expect(warning).toContain('Not read')
+    expect(warning).toContain('not valid JSON')
+  })
+
+  it.each(['read', 'absent'] as const)(
+    'should say nothing when the state is %s with no leftover',
+    (state) => {
+      expect(
+        userSettingsNotes({ ...held, state, leftovers: [] }, '/home/me'),
+      ).toEqual({ next: [] })
+    },
+  )
 })

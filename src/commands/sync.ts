@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, join, sep } from 'node:path'
 import type { Command } from 'commander'
 import { retiredStackMessage } from '@/cli/retired'
@@ -23,6 +24,7 @@ import {
   type SyncDomain,
 } from '@/sync/target'
 import type { UnclaimedFolder } from '@/sync/reverse'
+import type { UserSettingsReport } from '@/sync/user-settings'
 import { runGitWorkflow } from '@/sync/workflow'
 import { resolveTarget } from '@/targets/validate'
 import {
@@ -73,6 +75,10 @@ export function register(program: Command): void {
         'toolkit once wrote and has since dropped, under `permissions`. No',
         'sync removes one, and none counts toward --exit-code.',
         '',
+        'It names an empty attribution setting an older canon left in your',
+        'own user settings too, under `userSettings`, with the command that',
+        'clears it. That is about the machine, so it never counts either.',
+        '',
         'Exit codes:',
         '  0  synced, no domain installed, or --check without --exit-code',
         '  1  the target or a dirty tree was refused, opening the pull request',
@@ -118,6 +124,7 @@ function renderCheck(report: CheckReport): void {
   intro('canon sync --check')
 
   renderSkew(report)
+  renderUserSettings(report)
 
   if (report.stampAtLegacyPath) {
     logWarn(
@@ -255,6 +262,45 @@ function renderSkew(report: CheckReport): void {
   }
 
   logInfo(describeSkew(skew))
+}
+
+function renderUserSettings(report: CheckReport): void {
+  const { warning, next } = userSettingsNotes(report.userSettings, homedir())
+  if (warning === undefined) return
+
+  logStep('user settings')
+  logWarn(warning)
+  for (const note of next) logInfo(note)
+}
+
+/**
+ * What the user settings section says, with no `warning` when there is nothing to report. It says how
+ * to keep the setting too, since a person who hides credit on purpose wrote the same value.
+ */
+export function userSettingsNotes(
+  report: UserSettingsReport,
+  home: string,
+): { readonly warning?: string; readonly next: readonly string[] } {
+  if (report.state === 'unreadable') {
+    return {
+      warning: `Not read, so leftovers are unknown: ${report.reason}`,
+      next: [],
+    }
+  }
+  const [leftover] = report.leftovers
+  if (leftover === undefined) return { next: [] }
+
+  const path = report.path.startsWith(`${home}${sep}`)
+    ? `~${report.path.slice(home.length)}`
+    : report.path
+  return {
+    warning: `${path} hides Claude's credit on commits and pull requests. An older canon wrote this.`,
+    next: [
+      `Run \`${leftover.command}\` to clear it. It also refreshes your statusline, permissions, and skill budget.`,
+      'To hide credit on purpose, set `attribution` to `false`, and this stops.',
+      'That value needs Claude Code 2.1.281 or later.',
+    ],
+  }
 }
 
 /**
