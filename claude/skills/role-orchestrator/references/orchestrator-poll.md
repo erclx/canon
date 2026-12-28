@@ -5,7 +5,7 @@ description: The review trigger, the condition under which it runs, and how to r
 
 Run the orchestrator's review trigger. The poll reports pull request movement and the session acts on what it reports. It reads GitHub and writes nothing there, and the routing block below decides which report earns a review, which earns a dispatch, and which earns neither.
 
-`canon pr poll` is the verb. It needs `gh` authenticated against the remote, and it reads the base branch from `origin/HEAD` rather than assuming a name. A plugin updated ahead of its binary answers it as an unknown command, so run `canon upgrade` on that exit and start it again.
+`canon pr poll` is the verb. It needs `gh` authenticated against the remote, and it reads the base branch from `origin/HEAD` rather than assuming a name. A plugin updated ahead of its binary answers it as an unknown command or option, so run `canon upgrade` on that exit and start it again.
 
 ## When to run it
 
@@ -31,10 +31,10 @@ The orchestrator starts the poll on that condition and stops re-arming it on the
 
 ## The prompt
 
-Start the poll in the background, act on what it prints when it exits by the block below, then start it again. It reads every 180 seconds by itself and exits on a line that routes to an act, so an idle board costs no turn. The block is read on every wake, so edit it here and never from memory.
+Start the poll in the background, act on its exit by the block below, read again on every wake, then restart it. It reads every 180 seconds, so an idle board costs no turn. Run this when every open pull request's builder and reviewer messages this session, and `canon pr poll --wait 1200` otherwise.
 
 ```bash
-canon pr poll --wait 1200
+canon pr poll --wait 3600 --reported
 ```
 
 - Run it with the client's background option, `run_in_background` here, and start the next one as the last step of every wake, a `No movement.` at the cap included

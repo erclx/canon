@@ -174,6 +174,7 @@ const poll = async (...args: (Between | string)[]): Promise<PollResult> => {
       record: !flags.includes('--no-record'),
       wait: value('--wait'),
       every: value('--every') ?? 180,
+      mode: flags.includes('--reported') ? 'reported' : 'plain',
     },
     fixtureReads(join(root, 'fixtures')),
     {
@@ -527,6 +528,67 @@ describe('poll', () => {
       writeThread([{ heading: '## Review closed', submittedAt: CLOSE_OUT }], [])
 
       expect((await poll()).stdout).not.toContain('CODE-CLOSED')
+    })
+  })
+
+  describe('a reported wait', () => {
+    const closed: Review = {
+      heading: '## Review closed',
+      submittedAt: CLOSE_OUT,
+    }
+    const surprise: Comment = {
+      createdAt: '2026-08-20T03:00:00Z',
+      heading: '## Surprise',
+    }
+
+    it('should end on a review nobody answered', async () => {
+      writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
+      expect((await poll()).stdout).toContain('SEEN')
+
+      const waited = await poll('--wait', '30', '--reported', async () => {
+        throw new Error('slept past a line that ends the wait')
+      })
+
+      expect(waited.stdout).toMatch(/^STALLED {3}#7 open at 1111111/)
+    })
+
+    it('should end on an unknown comment and print the held close with it', async () => {
+      writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
+      await poll()
+      writeThread([closed], [])
+
+      const waited = await poll('--wait', '30', '--reported', async () =>
+        writeThread([closed], [surprise]),
+      )
+
+      expect(waited.stdout).toBe(
+        "CODE-CLOSED #7 at 1111111\nUNMATCHED #7 posted under '## Surprise'\nHELD      1 line(s) above ended no wait",
+      )
+    })
+
+    it('should keep a held close for the next run when it is stopped', async () => {
+      writeThread([{ heading: '## Review', submittedAt: FIRST_PASS }], [])
+      await poll()
+      writeThread([closed], [])
+      const stopped = new Error('stopped')
+      await expect(
+        poll('--wait', '30', '--reported', async () => {
+          throw stopped
+        }),
+      ).rejects.toBe(stopped)
+
+      expect((await poll()).stdout).toBe('CODE-CLOSED #7 at 1111111')
+    })
+
+    it('should hold past a pull request that fails every read', async () => {
+      writeThread([closed], [])
+      await poll()
+      breakView()
+
+      const waited = await poll('--wait', '1', '--every', '60', '--reported')
+
+      expect(waited.stdout).toBe('No movement.')
+      expect(waited.stderr).toContain('#7 could not be read')
     })
   })
 
@@ -1422,6 +1484,94 @@ describe('poll', () => {
 
       expect(rebased).toContain('MOVED     #7')
       expect(rebased).not.toContain('STALE')
+    })
+
+    describe('a reported wait', () => {
+      const fixture = (name: string, record: object): void =>
+        writeFileSync(join(root, 'fixtures', name), JSON.stringify(record))
+
+      it('should hold what a session reports and print it at the cap', async () => {
+        const head = commit(base, 'pr7', { 'a.txt': fileWith(0, 'mine') })
+        listOpen('7', '8', '9')
+        openPull('7', head)
+        openPull('8', commit(base, 'pr8', { 'b.txt': fileWith(0, 'mine') }))
+        openPull('9', commit(base, 'pr9', { 'c.txt': 'new' }))
+        fixture('evidence-7.json', {
+          owed: ['evidence'],
+          reason: 'owed',
+          uncaptured: [],
+        })
+        await poll()
+
+        listOpen('7', '8')
+        pushMain(commit(base, 'main2', { 'b.txt': fileWith(4, 'theirs') }))
+        fixture('scope-7.json', {
+          commit: head,
+          heading: '## Review closed',
+          source: 'fallback',
+          state: 'closed',
+          submittedAt: CLOSE_OUT,
+        })
+        fixture('evidence-7.json', {
+          owed: [],
+          reason: 'settled',
+          uncaptured: [],
+        })
+        fixture('lift-7.json', {
+          gates: [],
+          head,
+          isOk: true,
+          isReady: true,
+          reason: 'already-ready',
+        })
+
+        const waited = await poll('--wait', '1', '--every', '60', '--reported')
+
+        const lines = waited.stdout.split('\n')
+        expect(lines.map((line) => line.split(/\s+/)[0]).toSorted()).toEqual([
+          'CODE-CLOSED',
+          'EVIDENCE',
+          'GONE',
+          'HELD',
+          'READY',
+          'STALE',
+        ])
+        expect(lines.at(-1)).toBe('HELD      5 line(s) above ended no wait')
+      })
+
+      it('should end on a conflict and print a held push with it', async () => {
+        const first = commit(base, 'pr7', { 'a.txt': fileWith(0, 'mine') })
+        openPull('7', first)
+        await poll()
+        openPull('7', commit(first, 'pr7', { 'b.txt': fileWith(2, 'fix') }))
+
+        const waited = await poll('--wait', '30', '--reported', async () =>
+          pushMain(commit(base, 'main2', { 'a.txt': fileWith(0, 'theirs') })),
+        )
+
+        expect(waited.stdout).toContain('MOVED     #7')
+        expect(waited.stdout).toContain('CONFLICT  #7')
+        expect(waited.stdout).toContain(
+          'HELD      1 line(s) above ended no wait',
+        )
+      })
+
+      it('should end on two pull requests that conflict with each other', async () => {
+        openPull('7', commit(base, 'pr7', { 'a.txt': fileWith(0, 'mine') }))
+        await poll()
+        openPull('8', commit(base, 'pr8', { 'a.txt': fileWith(0, 'yours') }))
+        listOpen('7', '8')
+
+        const waited = await poll('--wait', '30', '--reported', async () => {
+          throw new Error('slept past a line that ends the wait')
+        })
+
+        expect(waited.stdout).toContain('OPENED    #8')
+        expect(waited.stdout).toContain('OVERLAP   #7 #8 conflict on a.txt')
+        expect(waited.stdout).toContain(
+          'HELD      1 line(s) above ended no wait',
+        )
+      })
     })
 
     // The lift reads standing long after it was reported, so the check reads live.

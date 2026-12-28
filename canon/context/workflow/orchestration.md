@@ -101,7 +101,7 @@ Owns the orchestrator body and requirement, which state the dispatch policy.
 
 ### `src/pr/poll/`
 
-Holds `canon pr poll`, which reads GitHub through the `canon pr` readers in process. Its `--wait` exits only on a line that routes to an act or its cap, holding the rest for the next exit.
+Holds `canon pr poll`, which reads GitHub through the `canon pr` readers in process. Its `--wait` exits only on a line that routes to an act or its cap, holding the rest for the next exit, and `--reported` cuts those lines to the four no session messages.
 
 - The poll keeps its baseline at `.canon/tmp/pr/poll/baseline.txt` under the main worktree root, read as the first twelve space-separated fields, and `--no-record` skips the write
 - `RESPONSE` needs a new reply count and a reply newer than the last pass, and `canon pr review-state` is the only parser of the `review-pr` and `review-ui` markers
