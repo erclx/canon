@@ -97,10 +97,9 @@ function isAfter(release: ReleasePull, mergedAt: string | undefined): boolean {
 }
 
 /**
- * The branches whose only match is a merge some release already shipped, which
- * is a reused name standing in for a pull request not open yet. Empty when every
- * row shipped, since that is a rerun with nothing left to publish. Undefined on
- * a failed read of the releases.
+ * The branches matching only a merge some release already shipped, a reused name.
+ * Empty when every row shipped, since that rerun publishes nothing. Undefined
+ * when the releases could not be read.
  */
 export async function findReleasedRows(
   api: Pick<ReleaseApi, 'readReleases' | 'readPull'>,
