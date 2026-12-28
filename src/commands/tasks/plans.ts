@@ -616,6 +616,13 @@ function reportWaves(outcome: WavesOutcome, emitJson: boolean): number {
     for (const stem of outcome.held) logInfo(stem)
   }
 
+  if (outcome.behind.length > 0) {
+    logStep('Behind a held row')
+    for (const row of outcome.behind) {
+      logInfo(`${row.stem}, behind ${row.held.join(', ')}`)
+    }
+  }
+
   if (outcome.cyclic.length > 0) {
     logStep('Cyclic')
     for (const stem of outcome.cyclic) {
@@ -955,6 +962,8 @@ export function registerPlans(tasks: Command): void {
         '  unplanned  Up next rows linking no live plan',
         '  held       rows whose Waiting on cell says to launch on the',
         "             operator's word, in no wave and no other list",
+        '  behind     rows in no wave because a wait leads to a held row, each',
+        '             with the `held` rows it leads to',
         '  cyclic     rows in a wait cycle, or waiting on one',
         '  cycles     each cyclic row with its edges, a stem it waits on and the',
         '             source, waiting for its cell or shared with the path, and',

@@ -410,21 +410,6 @@ describe('planWaves', () => {
     expect(stems(report)).toEqual([['b']])
   })
 
-  it('still places a row waiting on a held row and names the held row in after', async () => {
-    await board([
-      {
-        stem: 'a',
-        paths: ['src/a.ts'],
-        waiting: "Launch on the operator's word",
-      },
-      { stem: 'b', paths: ['src/b.ts'], waiting: 'Waits on [a](a.md)' },
-    ])
-
-    const report = await read()
-    expect(stems(report)).toEqual([['b']])
-    expect(report.waves[0].rows[0].after).toEqual(['a'])
-  })
-
   it('lists a held row that waits in a cycle as held alone', async () => {
     await board([
       {
@@ -559,6 +544,80 @@ describe('planWaves', () => {
       ])
 
       expect(split(await read(2))).toEqual([['a'], ['b']])
+    })
+  })
+
+  describe('behind', () => {
+    const HELD = "Wave 5. Launch on the operator's word"
+
+    it('puts a row waiting on a held row in no wave and names the held row', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        {
+          stem: 'v1.2-b',
+          paths: ['src/b.ts'],
+          waiting: 'Wave 5. Launch after v1.1',
+        },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.held).toEqual(['v1.1-a'])
+      expect(report.behind).toEqual([{ stem: 'v1.2-b', held: ['v1.1-a'] }])
+    })
+
+    it('follows a wait two rows deep to the held row', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/b.ts'], waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.behind).toEqual([
+        { stem: 'v1.2-b', held: ['v1.1-a'] },
+        { stem: 'v1.3-c', held: ['v1.1-a'] },
+      ])
+    })
+
+    it('follows a wait through a row with no plan', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.unplanned).toEqual(['v1.2-b'])
+      expect(report.behind).toEqual([{ stem: 'v1.3-c', held: ['v1.1-a'] }])
+    })
+
+    it('leaves a row in a wait cycle under cyclic alone', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/b.ts'], waiting: 'After v1.1 and v1.3' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(report.cyclic).toEqual(['v1.2-b', 'v1.3-c'])
+      expect(report.behind).toEqual([])
+    })
+
+    it('keeps a row sharing a path with a row behind a held one in the first wave', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/x.ts'], waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/x.ts'] },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([['v1.3-c']])
+      expect(report.shared).toEqual([
+        { path: 'src/x.ts', stems: ['v1.2-b', 'v1.3-c'], rebases: 'v1.3-c' },
+      ])
     })
   })
 

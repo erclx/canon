@@ -71,6 +71,13 @@ export interface WaveCycle {
   readonly parse: readonly WaveParse[]
 }
 
+/** A row whose wait leads to a row held for the operator, directly or through other rows. */
+export interface BehindRow {
+  readonly stem: string
+  /** The held rows its waits reach, in board order. */
+  readonly held: readonly string[]
+}
+
 export interface WavesReport {
   readonly ok: true
   readonly waves: readonly Wave[]
@@ -83,6 +90,8 @@ export interface WavesReport {
   readonly cycles: readonly WaveCycle[]
   /** Up next rows whose `Waiting on` cell holds them for the operator's word, in no wave and in no other list. */
   readonly held: readonly string[]
+  /** Planned Up next rows waiting on a held row, in no wave until that row launches. */
+  readonly behind: readonly BehindRow[]
   /** The evenest split of every planned row, held ones included, which launches nothing. */
   readonly suggested: EvenSplit
 }
@@ -192,7 +201,7 @@ function sharedPaths(holders: readonly Holder[]): SharedPath[] {
     .sort((a, b) => a.path.localeCompare(b.path))
 }
 
-/** The rows a wave read works from, and the live tasks each planned row waits on. */
+/** The rows a wave read works from, and the live tasks each queued row waits on. */
 interface Queue {
   readonly queued: readonly Holder[]
   readonly running: readonly Holder[]
@@ -200,7 +209,7 @@ interface Queue {
 }
 
 /**
- * Reads the Up next and In flight rows, with each planned row's `Waiting on`
+ * Reads the Up next and In flight rows, with each queued row's `Waiting on`
  * cell cut to the tasks still live. A task with no file left has merged.
  */
 async function readQueue(
@@ -225,16 +234,14 @@ async function readQueue(
     (onBoard.has(stem) || existsSync(join(tasksDir(root), `${stem}.md`)))
 
   const reads = await Promise.all(
-    queued
-      .filter((holder) => holder.plan !== undefined)
-      .map(async (holder) => {
-        const clauses = await readBlockerClauses(holder.waiting, root)
-        const cut = clauses.map(({ clause, stems }) => ({
-          clause,
-          stems: stems.filter((stem) => live(holder, stem)),
-        }))
-        return [holder.stem, cut] as const
-      }),
+    queued.map(async (holder) => {
+      const clauses = await readBlockerClauses(holder.waiting, root)
+      const cut = clauses.map(({ clause, stems }) => ({
+        clause,
+        stems: stems.filter((stem) => live(holder, stem)),
+      }))
+      return [holder.stem, cut] as const
+    }),
   )
 
   return { queued, running, reads: new Map(reads) }
@@ -253,6 +260,36 @@ function splitRows({ queued, reads }: Queue, root: string): QueuedRow[] {
 
 function waitsOf(clauses: readonly BlockerClause[]): string[] {
   return [...new Set(clauses.flatMap((clause) => clause.stems))]
+}
+
+/**
+ * Finds the rows whose waits reach a held one. A held row's own waits are not
+ * followed, since it stops the chain whatever it waits on, and a row waiting in
+ * a cycle is left to `cyclic`.
+ */
+function behindRows(
+  planned: readonly Holder[],
+  held: readonly string[],
+  waits: (stem: string) => readonly string[],
+): BehindRow[] {
+  const reach = (from: string): Set<string> => {
+    const seen = new Set<string>()
+    const pending = [...waits(from)]
+    for (let stem = pending.pop(); stem !== undefined; stem = pending.pop()) {
+      if (seen.has(stem)) continue
+      seen.add(stem)
+      if (!held.includes(stem)) pending.push(...waits(stem))
+    }
+    return seen
+  }
+  const cycles = (stem: string) => !held.includes(stem) && reach(stem).has(stem)
+
+  return planned.flatMap(({ stem }) => {
+    const reached = reach(stem)
+    const stops = held.filter((other) => reached.has(other))
+    const cyclic = cycles(stem) || [...reached].some(cycles)
+    return stops.length === 0 || cyclic ? [] : [{ stem, held: stops }]
+  })
 }
 
 /** Reads a board's Up next rows as the even split takes them. */
@@ -298,6 +335,12 @@ export async function planWaves(
     .map((holder) => holder.stem)
   const open = queued.filter((holder) => !held.includes(holder.stem))
   const planned = open.filter((holder) => holder.plan !== undefined)
+  const behind = behindRows(planned, held, (stem) =>
+    waitsOf(reads.get(stem) ?? []),
+  )
+  const placeable = planned.filter(
+    (holder) => !behind.some((row) => row.stem === holder.stem),
+  )
   const unplanned = open
     .filter((holder) => holder.plan === undefined)
     .map((holder) => holder.stem)
@@ -321,8 +364,8 @@ export async function planWaves(
     }))
 
     // An earlier row whose own cell cites this row already waits on it, so the shared path must not wait back.
-    const shared = planned
-      .slice(0, planned.indexOf(holder))
+    const shared = placeable
+      .slice(0, placeable.indexOf(holder))
       .filter((other) => !after.get(other.stem)?.includes(holder.stem))
       .flatMap((other): WaveEdge[] => {
         const path = overlap(holder, other)
@@ -341,7 +384,7 @@ export async function planWaves(
     const known = placed.get(stem)
     if (known !== undefined) return known
 
-    const holder = planned.find((entry) => entry.stem === stem)
+    const holder = placeable.find((entry) => entry.stem === stem)
     if (holder === undefined) return unplanned.includes(stem) ? FIRST_WAVE : 0
     if (visiting.has(stem)) return null
 
@@ -360,7 +403,7 @@ export async function planWaves(
   const cyclic: string[] = []
   const cycles: WaveCycle[] = []
 
-  for (const holder of planned) {
+  for (const holder of placeable) {
     const wave = place(holder.stem)
     if (wave === null || wave === undefined) {
       cyclic.push(holder.stem)
@@ -391,6 +434,7 @@ export async function planWaves(
     cyclic,
     cycles,
     held,
+    behind,
     suggested: evenSplit(splitRows(queue, root), { waves }),
   }
 }
