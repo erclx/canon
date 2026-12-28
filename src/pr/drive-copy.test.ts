@@ -29,6 +29,7 @@ import {
   stopEveryPass,
   stopPassPreview,
 } from '@/pr/drive-copy'
+import { freeBasePort } from '@/pr/fixtures/free-base-port'
 
 let tempDir: string
 let worktree: string
@@ -819,8 +820,13 @@ function killGroup(pid: number): void {
 }
 
 describe('the pass preview', () => {
-  const base = 20_000 + Math.floor(Math.random() * 20_000)
-  const passPort = base + PASS_OFFSET_SHIFT
+  let base: number
+  let passPort: number
+
+  beforeEach(async () => {
+    base = await freeBasePort([PASS_OFFSET_SHIFT])
+    passPort = base + PASS_OFFSET_SHIFT
+  })
 
   /** A server on the base plus the offset it is handed, answering `/` with `status`. */
   function stubServe(status = 200): readonly string[] {
@@ -915,7 +921,7 @@ describe('the pass preview', () => {
       mkdirSync(passRoot, { recursive: true })
       const folder = target ?? ''
       mkdirSync(join(worktree, folder), { recursive: true })
-      const basePort = 20_000 + Math.floor(Math.random() * 20_000)
+      const basePort = await freeBasePort([PASS_OFFSET_SHIFT])
       const started = await startPassPreview({
         worktree,
         copyRoot: passRoot,

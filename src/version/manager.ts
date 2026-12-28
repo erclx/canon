@@ -39,8 +39,9 @@ export function detectManager(root: string): Manager | undefined {
 }
 
 /**
- * The global reinstall each manager spells, pinned to `version` when the lookup read one. Bun
- * resolves `latest` from a manifest cached for the registry's max-age, so it is the fallback only.
+ * The global reinstall each manager spells, pinned to `version` when the lookup read one. Bun and
+ * npm both trust a saved version list for the registry's max-age, so `latest` is the fallback only
+ * and npm takes `--prefer-online`, without which a version released minutes ago reads as missing.
  */
 export function installCommand(
   manager: ManagerId,
@@ -57,6 +58,6 @@ export function installCommand(
     case 'yarn':
       return ['yarn', 'global', 'add', spec]
     case 'npm':
-      return ['npm', 'install', '--global', spec]
+      return ['npm', 'install', '--global', '--prefer-online', spec]
   }
 }
