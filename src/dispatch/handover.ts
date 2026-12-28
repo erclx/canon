@@ -321,9 +321,14 @@ function messageFor(
     worker === null
       ? 'No one live session can be told to hold its branch, so send its findings to the controller.'
       : `The worker holding its branch is the session whose sessionId is ${worker.sessionId}.`
+  const unread = facts.isEvidenceRead
+    ? []
+    : [
+        `The evidence check could not be read, so run canon pr evidence ${pullRequest} --check before you start.`,
+      ]
   // A UI pass that knows the code verdict or the diff drives towards it.
   if (facts.role === 'ui-reviewer') {
-    return `Drive #${pullRequest}, row ${task}. ${who}`
+    return [`Drive #${pullRequest}, row ${task}. ${who}`, ...unread].join('\n')
   }
 
   const lines = [
@@ -335,11 +340,7 @@ function messageFor(
       `That plan is risk: high${risk === '' ? '' : `, ${risk}`}. Look harder at what its Review focus names.`,
     )
   }
-  if (!facts.isEvidenceRead) {
-    lines.push(
-      'The evidence check could not be read, so read it again before you judge what the pull request shows.',
-    )
-  }
+  lines.push(...unread)
   if (uncaptured.length > 0) {
     lines.push(
       `The evidence check lists these painted paths as uncaptured: ${inCode(uncaptured)}. For each, either write a - **Waived capture:** \`<path>\`: <reason> line in your pass or file a capture finding naming it, since canon pr lift refuses painted-uncaptured on any path left with neither.`,

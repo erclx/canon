@@ -258,6 +258,14 @@ describe('a UI handover', () => {
     ])
   })
 
+  it('should say the evidence check went unread', async () => {
+    EVIDENCE = undefined
+
+    expect((await messageOf('ui-reviewer')).join('\n')).toContain(
+      'evidence check could not be read',
+    )
+  })
+
   it('should refuse a pull request with nothing to drive', async () => {
     expect(await handover('12', 'ui-reviewer')).toMatchObject({
       ok: false,
