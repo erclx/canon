@@ -436,17 +436,25 @@ async function runReach(
   return reportReach(outcome, opts.json ?? false, root)
 }
 
+/** Where a holding plan stands when nobody is building it, empty for one in flight. */
+function describePlace(holder: Holder): string {
+  if (holder.source === 'row' || holder.rowed) return ''
+  if (holder.group === undefined) return ', no row'
+
+  const wave = holder.wave === undefined ? '' : `, wave ${holder.wave}`
+  return `, ${holder.group}${wave}`
+}
+
 /**
  * Names a holder, the declaration it matched on when wider than the path, and
- * whether a holding plan carries a dispatch row. A plan with no row is the shape
- * a plan nobody archived takes, so the reader checks the holder first.
+ * where a holding plan's row waits. A plan with no row is the shape a plan
+ * nobody archived takes, so the reader checks the holder first.
  */
 function describeHolder(claim: Claim, holder: Holder): string {
   const under =
     holder.declaration === claim.path ? '' : `, under ${holder.declaration}`
-  const rowed = holder.source === 'plan' && !holder.rowed ? ', no row' : ''
 
-  return `${holder.name} (${holder.source}${under}${rowed})`
+  return `${holder.name} (${holder.source}${under}${describePlace(holder)})`
 }
 
 function describeReachClaim(claim: Claim): string {
@@ -1042,6 +1050,11 @@ export function registerPlans(tasks: Command): void {
         'the board root, so a linked worktree reads its own branch against the',
         'shared records. It reads only what is written down, so the plan and',
         'row counts say how much was there to compare against.',
+        '',
+        'A holding plan prints where its row waits, as `Up next, wave 7`, and',
+        '`no row` only when the board lists it in neither group. The record',
+        'carries `group` and `wave` for a waiting row beside `rowed`, which',
+        'stays true for an In flight row alone.',
         '',
         'Examples:',
         '  canon tasks plan-reach dispatch-answer-gate',

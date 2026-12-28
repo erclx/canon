@@ -709,3 +709,55 @@ describe('canon tasks waves', () => {
     expect(boardText()).toBe(before)
   })
 })
+
+describe('canon tasks plan-reach', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-reach-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should print where each holding plan waits and no row only off the board', async () => {
+    const plans = ['mine', 'waved', 'bare', 'adrift']
+    for (const slug of plans) {
+      writeFileSync(
+        join(root, '.canon', 'plans', `feature-${slug}.md`),
+        `# Feature: ${slug}\n\n## Files to touch\n\n- \`${slug}.ts\`: why\n`,
+      )
+      writeFileSync(
+        join(root, '.canon', 'tasks', `${slug}.md`),
+        `# ${slug}\n\nPlan: [p](../plans/feature-${slug}.md)\n`,
+      )
+    }
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'priority.md'),
+      '# Priority\n\n## Up next\n\n| Task | Touches | Launch | Waiting on |\n| --- | --- | --- | --- |\n| [waved](waved.md) | 1 file |  | Wave 7. Ready |\n| [bare](bare.md) | 1 file |  | Ready |\n',
+    )
+    const git = (...args: string[]) =>
+      execa(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd: root },
+      )
+    await git('init', '-b', 'main')
+    await git('commit', '--allow-empty', '-m', 'base')
+    await git('checkout', '-b', 'feat/mine')
+    for (const slug of plans) writeFileSync(join(root, `${slug}.ts`), '')
+    await git('add', '*.ts')
+    await git('commit', '-m', 'work')
+
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'plan-reach', 'mine', '--root', root],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.stderr).toContain('feature-waved (plan, Up next, wave 7)')
+    expect(result.stderr).toContain('feature-bare (plan, Up next)')
+    expect(result.stderr).toContain('feature-adrift (plan, no row)')
+  })
+})
