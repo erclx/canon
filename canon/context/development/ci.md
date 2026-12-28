@@ -19,7 +19,13 @@ Owns the workflows in `.github/workflows/` that verify a pull request, scan its 
 - The Install Plugin CLI step pins `@anthropic-ai/claude-code` exactly. Test a raised pin with `bun install -g` on a fresh runner, since `2.1.237` left a wrapper that cannot run.
 - `release-please.yml` keeps a release pull request open, and merging it tags, rewrites `CHANGELOG.md`, and runs `publish` to npm. A lost publish is repaired by dispatching the workflow with `tag`.
 - `publish-check` reads only the newest release, so a lost release followed by a good one goes unreported, as 5.0.0 did and stays GitHub-only
-- `refresh-capture-frames.yml` runs on `main` only and queues `gh pr merge --auto --squash`. Its push step rebuilds the branch on a fresh `main` and carries only the files it wrote or dropped.
+
+### `refresh-capture-frames.yml`
+
+Recaptures the home baseline on `main` only, and opens a pull request that queues `gh pr merge --auto --squash`. After a page pull request that committed its own frames it finds nothing to do and opens none.
+
+- Its push step rebuilds the branch on a fresh `main` and carries only the files it wrote or dropped
+- `canon/context/development/web.md` says which pull request commits the frames
 
 ### `verify.yml`
 
