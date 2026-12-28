@@ -6,6 +6,7 @@ import {
   AGENT_CLI,
   CHROMIUM_REVISION,
   INSTALL_AGENT_BROWSER,
+  agentCliFile,
   browsersRoot,
   planAgentCall,
 } from '@/browser/agent-cli'
@@ -30,9 +31,9 @@ export function register(program: Command): void {
       'after',
       [
         '',
-        `Runs ${AGENT_CLI} through bunx in the current directory, so every`,
-        'skill driving a page reaches one version. Snapshots land under',
-        '.playwright-cli/ in the folder it runs in.',
+        `Runs ${AGENT_CLI}, installed with canon, in the current`,
+        'directory, so every skill driving a page reaches one version.',
+        'Snapshots land under .playwright-cli/ in the folder it runs in.',
         '',
         'open is forced onto the bundled Chromium unless the call names a',
         `--browser, and refuses rather than downloading when revision ${CHROMIUM_REVISION}`,
@@ -68,8 +69,11 @@ export function register(program: Command): void {
 }
 
 async function runBrowser(args: readonly string[]): Promise<number> {
-  if (Bun.which('bunx') === null) {
-    return refuse('bunx is not on PATH, so the pinned CLI cannot run')
+  const file = agentCliFile()
+  if (file === undefined) {
+    return refuse(
+      `${AGENT_CLI} is missing from canon's packages. Reinstall canon, or run bun install in a source checkout`,
+    )
   }
 
   const root = browsersRoot(process.env, process.platform, homedir())
@@ -78,7 +82,9 @@ async function runBrowser(args: readonly string[]): Promise<number> {
   )
   if (call.kind === 'refused') return refuse(call.message)
 
-  const child = spawn('bunx', ['-y', AGENT_CLI, ...call.args], {
+  // The tool is written for Node, and Bun runs it where no Node is on PATH.
+  const runtime = Bun.which('node') ?? process.execPath
+  const child = spawn(runtime, [file, ...call.args], {
     stdio: 'inherit',
     env: agentEnv(process.env),
   })

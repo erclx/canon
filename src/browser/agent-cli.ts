@@ -4,9 +4,14 @@
  * than downloading when it is absent, since a reviewer installing mid-pass spends its budget.
  */
 
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { planSwipe } from '@/browser/swipe'
 
-export const AGENT_CLI = '@playwright/cli@0.1.22'
+const PACKAGE = '@playwright/cli'
+
+export const AGENT_CLI = `${PACKAGE}@0.1.22`
 
 /**
  * The Chromium revision that CLI version requires. It moves with the pin, and
@@ -60,6 +65,18 @@ export function planAgentCall(
       ...args.slice(verbAt + 1),
     ],
   }
+}
+
+/**
+ * The tool's own command file in the nearest package folder above `from`, or
+ * undefined when none holds it. It reads the folders rather than resolving the
+ * name, since Bun's resolver downloads the latest version of an absent package.
+ */
+export function agentCliFile(from = import.meta.url): string | undefined {
+  const folders = createRequire(from).resolve.paths(PACKAGE) ?? []
+  return folders
+    .map((folder) => join(folder, PACKAGE, 'playwright-cli.js'))
+    .find((file) => existsSync(file))
 }
 
 /** Where Playwright keeps downloaded browsers, by its own lookup order. */

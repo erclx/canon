@@ -46,6 +46,7 @@ Reads what a frame's sheets ask for and whether anything answers, so a total bui
 The browser helpers and the step driver sit beside the walk.
 
 - `src/browser/` owns the engine helpers every browser-driving command needs, and the pin and argument rewrite behind `canon browser`, the agent CLI `review-ui` drives through
+- `agentCliFile` in `src/browser/` reads the package folders for the pinned tool, since Bun's `require.resolve` downloads the latest release of an absent package
 - `src/driver/` owns `canon drive`, which runs a plan of steps and probes against a running page for `design-pick`, `ui-craft`, and `review-ui`
 - Every product launch spreads `SANDBOXED` from `src/browser/engine.ts`, so a kernel refusing the sandbox reads as `sandbox-blocked` rather than a launch without it
 

@@ -29,6 +29,7 @@ export const E2E_GROUPS = {
     'src/capture/render.e2e.test.ts',
     'src/capture/sections.e2e.test.ts',
     'src/claude/compare-frame.e2e.test.ts',
+    'src/commands/browser.e2e.test.ts',
     'src/driver/drive.e2e.test.ts',
     'src/inventory/frames.e2e.test.ts',
     'src/inventory/walk.e2e.test.ts',

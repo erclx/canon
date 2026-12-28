@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   AGENT_CLI,
   CHROMIUM_REVISION,
+  agentCliFile,
   browsersRoot,
   planAgentCall,
 } from '@/browser/agent-cli'
@@ -117,8 +122,53 @@ describe('browsersRoot', () => {
   })
 })
 
-describe('AGENT_CLI', () => {
-  it('should pin an exact version', () => {
-    expect(AGENT_CLI).toMatch(/^@playwright\/cli@\d+\.\d+\.\d+$/)
+describe('agentCliFile', () => {
+  let scratch = ''
+
+  afterEach(() => {
+    if (scratch !== '') rmSync(scratch, { recursive: true, force: true })
+    scratch = ''
+  })
+
+  it("should find the tool's command file in canon's own packages", () => {
+    const file = agentCliFile()
+
+    expect(basename(file ?? '')).toBe('playwright-cli.js')
+    expect(existsSync(file ?? '')).toBe(true)
+  })
+
+  it('should answer nothing where the package is not installed', () => {
+    scratch = mkdtempSync(join(tmpdir(), 'canon-agent-cli-'))
+
+    expect(agentCliFile(join(scratch, 'index.js'))).toBeUndefined()
+  })
+})
+
+// A dependency update moves the package alone, so these fail until a person
+// moves the pin and the Chromium revision with it.
+describe('the pin against the installed package', () => {
+  const manifestPath = createRequire(import.meta.url).resolve(
+    '@playwright/cli/package.json',
+  )
+
+  it('should name the installed version', () => {
+    const { version } = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      version: string
+    }
+
+    expect(AGENT_CLI).toBe(`@playwright/cli@${version}`)
+  })
+
+  it("should name the Chromium revision the tool's own engine lists", () => {
+    const engine = createRequire(manifestPath).resolve(
+      'playwright-core/package.json',
+    )
+    const { browsers } = JSON.parse(
+      readFileSync(join(dirname(engine), 'browsers.json'), 'utf8'),
+    ) as { browsers: { name: string; revision: string }[] }
+
+    expect(CHROMIUM_REVISION).toBe(
+      browsers.find(({ name }) => name === 'chromium')?.revision,
+    )
   })
 })
