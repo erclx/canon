@@ -1,6 +1,7 @@
 ---
 name: code-health
-description: Reports which source files have rotted, one row per file, across file and function length, comment blocks, inline code, and folder layout. Use when asked to "check code health" or "which functions need splitting". Do NOT use to repair a finding, or for markdown, which is `document-health`.
+description: Reports which source files have rotted by length, comments, inline code, and folder layout, or sums up project size with `stats`. Use when asked "which functions need splitting" or "how big is this project". Do NOT use to repair a finding, or for markdown, which is `document-health`.
+argument-hint: '[stats | path]'
 metadata:
   family: check
 ---
@@ -18,6 +19,16 @@ Five axes carry the report. Four answer from a verb, and two of those add a read
 - Prompt at no point, since a caller reaching this from a rollout wave has nobody present to answer
 - Branch on each record's own fields rather than on an exit status. `canon code audit` exits 2 on an embedded block, and a shell function wrapping `canon` can report a refusal as success.
 - Repair nothing, write no file in the project, and open no pull request. Whoever read the report decides what to fix.
+
+## The stats form
+
+The single argument `stats` asks for a short summary of size, tests, activity, and growth rather than the report. A question about size or statistics that names no path takes this form too. A folder of that name is reached as `./stats`, and any other request skips this section.
+
+- The guards above hold, and none of the steps below run
+- Run `canon census --json`, `canon code audit --json`, and `canon history --json` bare from the project root, in parallel
+- Read `${CLAUDE_SKILL_DIR}/references/stats.md` for the lines, their shape, and what a refused read prints, then print the summary and stop
+- A record with no `reason` that lacks the census `kinds` or the audit `nearFiles` came from an older binary. Stop with `❌ This canon is too old for code statistics. Run canon upgrade, then try again.`
+- Never count by hand, since two sessions counting by hand disagree
 
 ## Step 1: scope the tree
 
@@ -94,6 +105,16 @@ Add one line per code folder holding two roles, after the table, naming the fold
 ```markdown
 Folder `src/commands/`: 39 files holding two roles, <role> and <role>, because <reason>. `codebase-layout` places the split.
 ```
+
+### Files close to the limit
+
+Add one line after the folder lines when `nearFiles` holds a file, naming each with its lines and the limit. It is a warning and no finding, so a file on it takes no table row for its length and no route:
+
+```markdown
+Close to the <fileLimit> line limit: `src/path.ts` at <lines>, `src/other.ts` at <lines>.
+```
+
+Leave the line out when the list is empty, and write `Close to the limit: unread, run canon upgrade` when the record carries no `nearFiles`.
 
 ### The trend section
 

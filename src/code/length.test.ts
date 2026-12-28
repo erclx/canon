@@ -324,6 +324,32 @@ describe('longCode', () => {
     expect(result.longFiles).toEqual([{ file: 'b.py', lines: 2001 }])
   })
 
+  it.each([
+    ['at 90 percent', 1800, false],
+    ['just past 90 percent', 1801, true],
+    ['just under the limit', 1999, true],
+    ['at the limit', 2000, true],
+    ['past the limit', 2001, false],
+  ])('should read a file %s, %i lines, as near: %s', (_edge, lines, near) => {
+    const result = longCode([{ file: 'a.ts', source: 'x\n'.repeat(lines) }])
+
+    expect(result.nearFiles).toEqual(near ? [{ file: 'a.ts', lines }] : [])
+  })
+
+  it('should list near files longest first, then by path', () => {
+    const result = longCode([
+      { file: 'c.ts', source: 'x\n'.repeat(1850) },
+      { file: 'b.ts', source: 'x\n'.repeat(1850) },
+      { file: 'd.ts', source: 'x\n'.repeat(1900) },
+    ])
+
+    expect(result.nearFiles.map(({ file }) => file)).toEqual([
+      'd.ts',
+      'b.ts',
+      'c.ts',
+    ])
+  })
+
   it('should name a top-level function past the checkpoint', () => {
     const source = `function a() {\n${body(FUNCTION_LINE_CHECKPOINT - 1)}}\n`
 
@@ -339,6 +365,7 @@ describe('longCode', () => {
 
     expect(result).toEqual({
       longFiles: [{ file: 'a.test.ts', lines: 2002 }],
+      nearFiles: [],
       longFunctions: [],
       unreadFiles: [],
     })

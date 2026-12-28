@@ -14,6 +14,9 @@ import {
  */
 export const FILE_LINE_LIMIT = 2000
 
+/** Past this many lines, 90 percent of the limit, a file is listed as near it. */
+export const NEAR_FILE_CHECKPOINT = FILE_LINE_LIMIT * 0.9
+
 /** Lines a function may run before the report names it. */
 export const FUNCTION_LINE_CHECKPOINT = 100
 
@@ -504,23 +507,26 @@ export interface LongFunction {
 }
 
 /**
- * The files past the line limit, the top-level functions past the checkpoint,
- * and the files whose functions could not be read, sorted by path then line. A
- * nested function is left out, since its parent already carries its lines.
+ * Long files, long top-level functions, and files whose functions could not be
+ * read, by path then line, with near files longest first. A nested function is
+ * left out, since its parent already carries its lines.
  */
 export function longCode(
   sources: readonly { readonly file: string; readonly source: string }[],
 ): {
   longFiles: LongFile[]
+  nearFiles: LongFile[]
   longFunctions: LongFunction[]
   unreadFiles: UnreadFile[]
 } {
   const longFiles: LongFile[] = []
+  const nearFiles: LongFile[] = []
   const longFunctions: LongFunction[] = []
   const unreadFiles: UnreadFile[] = []
   for (const { file, source } of sources) {
     const lines = lineCount(source)
     if (lines > FILE_LINE_LIMIT) longFiles.push({ file, lines })
+    else if (lines > NEAR_FILE_CHECKPOINT) nearFiles.push({ file, lines })
     const read = functionSpansInFile(file, source)
     if (read.kind === 'unread') {
       unreadFiles.push({ file, line: read.line, reason: read.reason })
@@ -542,6 +548,7 @@ export function longCode(
   ): number => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0)
   return {
     longFiles: longFiles.sort(byPlace),
+    nearFiles: nearFiles.sort((a, b) => b.lines - a.lines || byPlace(a, b)),
     longFunctions: longFunctions.sort(byPlace),
     unreadFiles: unreadFiles.sort(byPlace),
   }

@@ -102,6 +102,19 @@ describe('code audit', () => {
     })
   })
 
+  it('should record a file close to the limit and leave the exit at 0', async () => {
+    write('src/near.py', 'x = 1\n'.repeat(1900))
+
+    const result = await run(['code', 'audit', '--json'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      nearFileCheckpoint: 1800,
+      nearFiles: [{ file: 'src/near.py', lines: 1900 }],
+      longFiles: [],
+    })
+  })
+
   it('should publish the extensions the audit measures', async () => {
     write('src/a.ts', 'export const a = 1\n')
 

@@ -1,3 +1,4 @@
+import { isTestPath } from '@/code/test-path'
 import { matchesPrefix } from '@/labels/coverage'
 import type { SizeLimits } from '@/labels/map'
 
@@ -30,21 +31,6 @@ const RISK_ORDER: readonly RiskLevel[] = ['low', 'medium', 'high']
 export interface ChangedFile {
   readonly path: string
   readonly lines: number
-}
-
-/**
- * Test files across the languages a target project uses. A folder counts only as
- * a whole segment, so `contest/` is no test.
- */
-const TEST_PATHS: readonly RegExp[] = [
-  /\.(?:test|spec)\.[^/]+$/,
-  /_test\.[^/.]+$/,
-  /(?:^|\/)test_[^/]+\.py$/,
-  /(?:^|\/)(?:tests?|e2e|__tests__|__fixtures__|__snapshots__|fixtures|testdata)\//,
-]
-
-function isTestPath(path: string): boolean {
-  return TEST_PATHS.some((pattern) => pattern.test(path))
 }
 
 export interface SizeOptions {

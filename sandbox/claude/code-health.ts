@@ -23,6 +23,21 @@ function seedLongFile(ctx: StageContext): void {
   ctx.write('src/report/columns.ts', lines(...rows))
 }
 
+/** Close to the limit: 1,900 lines, 95 percent of it, in short functions. */
+function seedNearFile(ctx: StageContext): void {
+  const rows: string[] = []
+  for (let i = 0; i < 380; i++) {
+    rows.push(
+      `export function parseColumn${i}(text: string): number {`,
+      `  const value = Number(text) / ${i + 1}`,
+      '  return Number.isNaN(value) ? 0 : value',
+      '}',
+      '',
+    )
+  }
+  ctx.write('src/report/parse.ts', lines(...rows))
+}
+
 /**
  * Function length and the long block read: one command function past the
  * function checkpoint, holding a CSV parse loop that carries its own rule.
@@ -188,6 +203,7 @@ export default scenario({
         lines('{', '  "name": "health-fixture",', '  "private": true', '}'),
       )
       seedLongFile(ctx)
+      seedNearFile(ctx)
       seedLongFunction(ctx)
       seedComments(ctx)
       seedEmbeddedPage(ctx)
@@ -217,7 +233,10 @@ export default scenario({
       ctx.log.info(
         '  6. docs/guides/ holds 11 markdown files, which is no code folder',
       )
-      ctx.log.info('Action:  /code-health')
+      ctx.log.info(
+        '  7. src/report/parse.ts holds 1,900 lines, close to the file limit',
+      )
+      ctx.log.info('Action:  /code-health, or /code-health stats')
       ctx.log.info(
         "Expect:  a table row per file, each finding marked 'measured' or 'read',",
       )
@@ -232,6 +251,12 @@ export default scenario({
       )
       ctx.log.info(
         '         A folder line routes src/handlers/ to codebase-layout. docs/guides/ gets none.',
+      )
+      ctx.log.info(
+        '         One line names src/report/parse.ts as close to the limit, with no route.',
+      )
+      ctx.log.info(
+        '         The stats form prints at most eight plain lines and says no tests were found.',
       )
       ctx.log.info(
         '         A trend section follows the table, and the reply names plan-intake as the next step.',
