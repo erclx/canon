@@ -39,7 +39,7 @@ The track writes into the project its README names alone. It never writes a fram
 
 ## Pages
 
-A project holds a `concept` page for the track's current lean, then one page per question it draws, named `q<n>-<topic>` after the question's number and its topic file's slug. This is a default rather than a rule.
+A project holds a `concept` page for the track's current lean, then one page per question it draws, named `q<n>-<topic>` after the question's number and its topic file's slug. A track settled on building something new may also hold that product's pages, as `new-product.md` names them. This is a default rather than a rule.
 
 - A track drawing one question may draw on one page, named for that question
 - Continue a question on `q<n>-<topic>-2` only past the height limit `drawing.md` states, never for a new round

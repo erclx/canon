@@ -127,7 +127,7 @@ The standard sets the open question format inside a topic file and in `00-scope.
 4. Write `01-current-state.md` by measuring now, never carrying a figure from recall. Measure only what an open question needs, since a number with no question turns groundwork into the work.
 5. Write `00-scope.md` when the track is large enough to run away. Skip it on a small track.
 6. Add topic files at `02` through `05` as the subject demands. Close each one with its open questions in the standard's format.
-7. Keep going. Revise, reframe, and take correction as the questions move. The folder is meant to be rewritten.
+7. Keep going, revising as the questions move. Once the track settles on building a new product, here or on resume, read `${CLAUDE_SKILL_DIR}/references/new-product.md` and offer its next step.
 
 ## Resume mode
 
