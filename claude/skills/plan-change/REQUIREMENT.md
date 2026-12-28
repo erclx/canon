@@ -7,11 +7,9 @@ description: What feature planning is for, the gaps it closes, and why it stops 
 
 ## Gap
 
-Implementation starts before anyone knows what it touches. A session rediscovers a settled constraint halfway through, and an ambiguity gets resolved silently in whichever direction the first edit went. A feature stacked into pull requests over the same files pays the review cost once per slice.
+Implementation starts before anyone knows what it touches. A session rediscovers a settled constraint halfway through, and an ambiguity gets resolved silently in whichever direction the first edit went. A feature stacked into pull requests over the same files pays the review cost once per slice. Each repeat invocation re-sends the whole body.
 
-A constraint naming a surface to leave alone forbids two acts at once, conforming it and retargeting a pointer into it. A plan names a review case nothing in it handles, or misses a page still telling the old behavior.
-
-A vague ask reaches the plan with no checkable criterion, and a decision rests on a practice recalled from memory. Each repeat invocation re-sends the whole body.
+A constraint naming a surface to leave alone forbids two acts at once, conforming it and retargeting a pointer into it. A plan names a review case nothing in it handles, or misses a page still telling the old behavior. A vague ask reaches the plan with no checkable criterion, and a decision rests on recalled practice.
 
 ## Must
 
