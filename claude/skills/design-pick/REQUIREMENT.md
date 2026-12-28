@@ -29,7 +29,7 @@ Every round puts real candidates in front of the operator at every width the sur
 
 Every frame is measured before handover for uneven spacing, overlapping or cut controls, values off the design record, and text styles that nearly match. Each finding is fixed or reported with a reason, none holds the round, and a value the operator accepted is not raised again.
 
-A round over a shipped page is compared with it before handover, so the operator is told what else changed and sees new wording beside the old. The first handover also carries a link they can select on.
+A round over a shipped page is compared with it before handover, so the operator is told what else changed and sees new wording beside the old. The first handover also carries a link they can select on. A photo in an arm is checked at full size before it reaches the operator.
 
 ### Controls and windows
 
