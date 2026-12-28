@@ -19,13 +19,10 @@ import {
   type StopPayload,
   writtenPaths,
 } from '@/hooks/reply-check'
-import {
-  judgePlanWrite,
-  type PlanGuardVerdict,
-  readTranscriptLines,
-} from '@/hooks/plan-guard'
+import { judgePlanWrite, type PlanGuardVerdict } from '@/hooks/plan-guard'
 import { checkStaged } from '@/hooks/pre-commit'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
+import { readTranscriptLines } from '@/sessions/lines'
 import { resolveSessions } from '@/sessions/resolve'
 import {
   readMergedSubjects,
