@@ -488,7 +488,8 @@ describe('canon pr evidence reports the marked comment', () => {
         '--local',
         'http://localhost:5173',
         '--reel',
-        REEL_LINK,
+        // Names no commit, so the render takes it as filmed at the head.
+        'https://example.com/raw/feat-x/reel.webp',
       ])
 
       expect(record.previewBody).toContain('(http://localhost:5173)')

@@ -6,6 +6,7 @@ import {
   type LiftApi,
   readsDrivableBox,
 } from '@/pr/lift'
+import { nextEvidenceReels } from '@/pr/evidence'
 import { CODE_CLOSED, HEAD, makeApi, READ_AT } from '@/pr/fixtures/lift-api'
 import { DEFAULT_PAINTED, type PaintedPatterns } from '@/pr/painted'
 import type { ReviewRow } from '@/pr/review-scope'
@@ -1494,6 +1495,26 @@ describe('lift', () => {
         const record = await lift(api, { isCheck: true, waitSeconds: 60 })
 
         expect(record.reason).toBe('reel-unsettled')
+      })
+
+      it('should refuse an old reel posted again once the page it shows changed', async () => {
+        const link =
+          'https://github.com/o/r/blob/canon/frames/pr-7/1111111/20261026T120000Z/reel-1280.webp?raw=true'
+        const { api } = makeApi({
+          evidence: {
+            ...drivable,
+            reels: nextEvidenceReels([{ link }], HEAD, []),
+          },
+          reviews: [CODE_CLOSED, UI_CLOSED],
+          changed: { isAncestor: true, paths: ['src/App.tsx'] },
+        })
+
+        const record = await lift(api, { isCheck: true, waitSeconds: 60 })
+
+        expect(evidenceEntry(record)).toMatchObject({
+          reason: 'reel-unsettled',
+          reelHead: '1111111',
+        })
       })
 
       it('should name the head a trailing reel was filmed at on a reel-unsettled refusal', async () => {

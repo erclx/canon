@@ -74,6 +74,10 @@ export const DEFAULT_REEL_WIDTH = 1280
 /** The width `canon pr frames` writes into a reel's file name. */
 const REEL_LINK_WIDTH = /\/reel-([1-9]\d*)\.webp(?:[?#]|$)/
 
+/** The commit `canon pr frames` files a reel under, in its short form. */
+const REEL_LINK_COMMIT =
+  /\/pr-\d+\/([0-9a-f]{7,40})\/[^/]+\/reel(?:-[1-9]\d*)?\.webp(?:[?#]|$)/
+
 /** What joins the hosted and local segments on the one address line. */
 const ADDRESS_SEPARATOR = ' · '
 
@@ -482,6 +486,11 @@ export interface EvidenceReel {
 export function readReelWidth(link: string): number {
   const width = REEL_LINK_WIDTH.exec(link)?.[1]
   return width === undefined ? DEFAULT_REEL_WIDTH : Number(width)
+}
+
+/** The commit a reel link names, or nothing for a link `canon pr frames` did not write. */
+function readReelCommit(link: string): string | undefined {
+  return REEL_LINK_COMMIT.exec(link)?.[1]
 }
 
 /** A URL as a markdown link destination, with the characters that would end the link or a table cell encoded. */
@@ -1048,32 +1057,37 @@ export function findEvidenceSkips(
   }
 }
 
-/** A reel the caller passed to a render, filmed at the head it describes. */
+/** A reel the caller passed to a render, new or posted before. */
 export interface PassedReel {
   readonly link: string
   readonly covers?: string
 }
 
 /**
- * The reels a render names, the passed ones first in the order given. A
- * passed reel replaces the posted one at its width and that one's coverage,
- * and a posted reel at any other width carries forward under its own head.
+ * The passed reels in order, each replacing any posted at its width, then the
+ * posted rest. A passed reel takes the commit its link names, then the one the
+ * comment gives that link, then `head`, so an old reel never reads as new.
  */
 export function nextEvidenceReels(
   passed: readonly PassedReel[],
   head: string,
   comments: readonly EvidenceComment[],
 ): EvidenceReel[] {
-  const filmed = passed.map(({ link, covers }) => ({
-    link,
-    head,
-    width: readReelWidth(link),
-    ...(covers !== undefined && { covers }),
-  }))
+  const posted = findEvidenceReels(comments)
+  const filmed = passed.map(({ link, covers }) => {
+    const commit =
+      readReelCommit(link) ??
+      posted.find((reel) => linkTarget(reel.link) === linkTarget(link))?.head ??
+      head
+    return {
+      link,
+      head: head.startsWith(commit) ? head : commit,
+      width: readReelWidth(link),
+      ...(covers !== undefined && { covers }),
+    }
+  })
   const widths = new Set(filmed.map((reel) => reel.width))
-  const kept = findEvidenceReels(comments).filter(
-    (reel) => !widths.has(reel.width),
-  )
+  const kept = posted.filter((reel) => !widths.has(reel.width))
   return [...filmed, ...kept]
 }
 

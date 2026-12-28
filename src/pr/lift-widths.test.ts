@@ -22,6 +22,34 @@ function reelWaiver(reason: string): ReviewRow {
 }
 
 describe('evidenceGate at several widths', () => {
+  it.each([
+    [
+      'ahead of',
+      [
+        { width: 1280, head: MOVED },
+        { width: 1280, head: HEAD },
+      ],
+    ],
+    [
+      'behind',
+      [
+        { width: 1280, head: HEAD },
+        { width: 1280, head: MOVED },
+      ],
+    ],
+  ])(
+    'should settle a width on its reel at the head with an old one %s it',
+    (_, reels) => {
+      const gate = evidenceGate(
+        twoWidths({ owedWidths: [1280], reels }),
+        [],
+        HEAD,
+      )
+
+      expect(gate).toMatchObject({ gate: 'evidence', isOk: true })
+    },
+  )
+
   it('should owe the gate default width when no named width survives the class filter', () => {
     const gate = evidenceGate(
       twoWidths({ owedWidths: [], defaultWidth: 390 }),
