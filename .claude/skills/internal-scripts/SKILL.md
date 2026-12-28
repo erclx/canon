@@ -78,7 +78,7 @@ A plan here that changes a verb's command file carries a `## Callers` section sa
 - Draft the bullets with `canon claude skills callers <verb> --plan`, one per skill with the verdict blank, and drop the flag to read each calling line across `claude/skills/` and `.claude/skills/`
 - A backticked `.ts` path under `src/commands/` in `## Files to touch` fires the check, a test file excepted, and a file in a family folder or a top-level file owns every verb it registers
 - A file owning several verbs is asked about those its entry spells as `canon <verb>`, and a family alone counts for all of them
-- An entry spelling none of its file's verbs gets one finding on the file
+- An entry spelling none of its file's verbs gets one finding on the file, and a command written as new `` `canon <verb>` ``, with that word right before it, owes no callers
 - Each bullet names a skill path or a verb in backticks before a colon and one verdict after it, and a skill folder covers every file in it
 
 Add under `## Plan callers`, after its lead sentence, the three forms below.

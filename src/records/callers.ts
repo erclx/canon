@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   type CallerIndex,
@@ -49,6 +49,8 @@ interface CommandFile {
   readonly path: string
   /** Each `canon` command the file's own entry spells, without the prefix. */
   readonly spelled: readonly string[]
+  /** The spelled commands the entry calls new, in the same form. */
+  readonly markedNew: readonly string[]
 }
 
 /** The start of a list item, or of a nested one naming a command file itself. */
@@ -91,23 +93,32 @@ function commandWords(span: string): string {
   return words.slice(0, end === -1 ? undefined : end).join(' ')
 }
 
+/** The word sits right before the command, so "a new flag on" marks nothing. */
+const MARKED_NEW = /\bnew\s+(?:(?:command|verb)\s+)?`(canon [^`]+)`/gi
+
 function commandFiles(lines: readonly string[]): CommandFile[] {
-  const own = new Map<string, string[]>()
+  const own = new Map<string, { spelled: string[]; markedNew: string[] }>()
 
   for (const entry of readFileEntries(lines)) {
     const spans = [...entry.matchAll(/`([^`]+)`/g)].map((match) =>
       match[1].trim().replace(/^\.\//, ''),
     )
     const spelled = spans.filter(isVerbBullet).map(commandWords)
+    const markedNew = [...entry.matchAll(MARKED_NEW)].map((match) =>
+      commandWords(match[1].trim()),
+    )
     const subjects = parseBullet(entry).paths
 
     for (const path of spans.filter(isVerbChange)) {
-      const known = own.get(path) ?? []
-      own.set(path, subjects.includes(path) ? [...known, ...spelled] : known)
+      const known = own.get(path) ?? { spelled: [], markedNew: [] }
+      own.set(path, known)
+      if (!subjects.includes(path)) continue
+      known.spelled.push(...spelled)
+      known.markedNew.push(...markedNew)
     }
   }
 
-  return [...own].map(([path, spelled]) => ({ path, spelled }))
+  return [...own].map(([path, known]) => ({ path, ...known }))
 }
 
 const VERDICT = /^(?:here\b|none\b[\s,;:]+[A-Za-z0-9])/i
@@ -130,6 +141,61 @@ function coversVerb(stated: string, verb: string): boolean {
 /** A family names every verb under it, and a verb's arguments still name it. */
 function namesVerb(spelled: string, verb: string): boolean {
   return isUnder(verb, spelled) || isUnder(spelled, verb)
+}
+
+function familyOf(path: string): string {
+  return path.replace(/^src\/commands\//, '').split(/[/.]/)[0]
+}
+
+/**
+ * The verbs of the family folder beside a top-level file that registers none
+ * of its own, or undefined for a file whose commands are its own.
+ */
+function registeredVerbs(
+  root: string,
+  path: string,
+  verbs: readonly string[],
+): string[] | undefined {
+  const family = familyOf(path)
+  const folder = `src/commands/${family}`
+  if (path !== `${folder}.ts` || verbs.join() !== family) return undefined
+  if (!existsSync(join(root, folder))) return undefined
+
+  return readdirSync(join(root, folder))
+    .map((name) => `${folder}/${name}`)
+    .filter(isVerbChange)
+    .flatMap((file) => verbsOfCommandFile(root, file))
+}
+
+/**
+ * The verbs whose callers a file's entry owes, or undefined when the file holds
+ * several and the entry leaves open which one changes.
+ */
+function changedVerbs(root: string, file: CommandFile): string[] | undefined {
+  const family = familyOf(file.path)
+  const verbs = verbsOfCommandFile(root, file.path)
+  const registered = registeredVerbs(root, file.path, verbs)
+  const held = registered ?? verbs
+
+  const isAdded = (spelled: string): boolean =>
+    file.markedNew.includes(spelled) &&
+    !held.some((verb) => namesVerb(spelled, verb))
+  const own = file.spelled.filter((spelled) => isUnder(spelled, family))
+  const changed = own.filter((spelled) => !isAdded(spelled))
+  if (own.length > 0 && changed.length === 0) return []
+
+  if (registered) {
+    const asked = changed.map(
+      (spelled) => held.find((verb) => isUnder(spelled, verb)) ?? family,
+    )
+    return asked.includes(family) ? [family] : [...new Set(asked)]
+  }
+
+  if (verbs.length === 1) return verbs
+  const named = verbs.filter((verb) =>
+    changed.some((spelled) => namesVerb(spelled, verb)),
+  )
+  return named.length > 0 ? named : undefined
 }
 
 function coversSkill(stated: string, dir: string): boolean {
@@ -180,13 +246,13 @@ function unnamedCommand(
   return {
     kind: 'callers-unstated',
     subject: path,
-    message: `holds ${listed}, and its ## Files to touch entry spells none of them. Name the one that changes in that entry, or \`canon ${family}\` where all of them do. Where none does, write "- \`canon ${family}\`: none, <why>" under ## Callers.`,
+    message: `holds ${listed}, and its ## Files to touch entry spells none of them. Name the one that changes in that entry, or \`canon ${family}\` where all of them do. Write one the entry adds as "new \`canon ${family} <verb>\`". Where none does, write "- \`canon ${family}\`: none, <why>" under ## Callers.`,
   }
 }
 
 /**
- * Narrows a file holding several verbs to the ones its entry spells. With none
- * spelled it gives one finding on the file, unless the `## Callers` bullets
+ * Narrows a file holding several verbs to the ones its entry spells, and asks
+ * nothing about one the entry adds. With none spelled it gives one finding on the file, unless the `## Callers` bullets
  * already cover every caller.
  */
 export function checkCallers(
@@ -218,17 +284,13 @@ export function checkCallers(
   const stated = bullets.flatMap((bullet) => bullet.paths)
 
   for (const file of files) {
-    const verbs = verbsOfCommandFile(context.root, file.path)
-    const named = verbs.filter((verb) =>
-      file.spelled.some((spelled) => namesVerb(spelled, verb)),
-    )
-
-    if (verbs.length === 1 || named.length > 0) {
-      const changed = verbs.length === 1 ? verbs : named
+    const changed = changedVerbs(context.root, file)
+    if (changed) {
       findings.push(...unstatedCallers(changed, stated, context.index))
       continue
     }
 
+    const verbs = verbsOfCommandFile(context.root, file.path)
     if (unstatedCallers(verbs, stated, context.index).length > 0) {
       findings.push(unnamedCommand(file.path, verbs))
     }
