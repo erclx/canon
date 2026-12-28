@@ -150,7 +150,7 @@ The operator's word starts it and the operator's word ends it, so no pass decide
 Launch a row the moment it clears, rather than in waves behind a question to the operator.
 
 - A row launches once every row it depends on has merged and a slot is free under the cap
-- Read dependencies from `canon tasks waves --json` and never from the Waiting on cells, since the verb splits a blocker from a ranking phrase like "follows the row above"
+- Read dependencies from `canon tasks waves --json`, a row in `behind` having one open, and never from the Waiting on cells, since the verb splits a blocker from a ranking phrase
 - A shared file is no dependency, so a row sharing one with an open pull request launches at once and the second to merge rebases, per `orchestrator-merge-order.md`
 - A fan-in integrator waits on its members, and a row waiting on an open row waits until that row merges
 - After each merge, fill each freed slot per `orchestrator-refill.md` and print the launch in its block
@@ -169,7 +169,7 @@ Keep one cap's worth of launchable rows planned ahead of the workers, so the que
 
 The run launches nothing past the holds below, each a read the loop already makes.
 
-- A row listed in `held` on `canon tasks waves --json`, whose cell says to launch on the operator's word
+- A row listed in `held` on `canon tasks waves --json`, whose cell says to launch on the operator's word, or in `behind`, which waits on such a row
 - A billed run the operator has not cleared, named by the plan's Testing section
 - A permission classifier refusal, where the run sends no workaround and puts the exact command to the operator
 - A plan question marked as needing the operator's call, or a `deferred` entry, which `plan-answers` reports

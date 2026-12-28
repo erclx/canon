@@ -82,7 +82,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
      - Read the edges of a row `left` as `cyclic` from `cycles` on the plain `canon tasks waves --json`
    - The block below carries each pick on its `Launch filled:` line
 9. Under the attended run of `orchestrator-unattended.md`, fill each freed slot with the top row whose dependencies have merged, without asking, and print it on the `Launched:` line below.
-   - Read the dependencies from `canon tasks waves --json`
+   - Read the dependencies from `canon tasks waves --json`, and leave a row listed in `behind`, which waits on a held row
    - A hold in that section stops the launch, and the row stays in the report
 10. Run `canon records push --json` in the main worktree and read the backup off its record, since the merge line that reports a refusal scrolls past unread.
     - `ok: true` reads `current`
