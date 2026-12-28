@@ -16,7 +16,7 @@ The launch pages also expect a task board. A session following them in a project
 - One prompt starts a planner, a reviewer, or a builder, with the role as its first word
 - The session it is typed in has the user's go to start the other one and is its controller, unless an orchestrator is running, which gets the ask instead
 - The user can ask for a session they talk with, or for the prompt to paste and the model to pick
-- A missing pull request or plan comes back to the user before anything starts, and a project with no board goes on without a task
+- A missing role, pull request, or plan comes back to the user before anything starts, and a project with no board goes on without a task
 - The user hears the session's name and model, then only the questions that are theirs, findings nobody is there to fix, and the result
 
 ## Must not
