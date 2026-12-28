@@ -36,9 +36,10 @@ A README failing these is non-conforming even when it satisfies every rule below
 
 ## What it holds
 
-- Give a section to each thing a newcomer needs to decide and to begin, and no section to anything else
+- Give a full section to each thing a newcomer needs to decide and to begin
+- Shrink every other section `readme.md` requires or allows to a line or a link under its heading, such as support, contributing, and license
 - Say what to type to start, straight after how to install. An install command alone leaves the reader with a tool and no first move.
-- Keep the rest to one line or a link, such as a full flag list, a design history, or a feature most readers never reach
+- Give anything else one line or a link and no heading, such as a full flag list, a design history, or a feature most readers never reach
 
 ## The picture
 

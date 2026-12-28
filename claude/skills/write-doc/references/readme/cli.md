@@ -6,7 +6,7 @@
 [![<build status>](<badge image URL>)](<run history URL>)
 [![<license>](<badge image URL>)](<license URL>)
 
-<One-line claim taken from the manifest description.>
+<One-line claim from the source `readme-message.md` names.>
 
 <Two or three sentences expanding the claim: the task a reader repeats by hand, then what the command does about it.>
 

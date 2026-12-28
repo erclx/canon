@@ -36,9 +36,9 @@ A reader decides on these lines, so each one is proved and a new version is agre
 
 ## Must not
 
-- Touch a section the change does not reach
+- Touch a section the change does not reach, bar a README rewrite the user asked for
 - Rewrite a doc to match the diff when the doc records an intent the diff departed from
-- Read docs when there is no committed or working-tree change
+- Read docs when there is no committed or working-tree change, bar the same rewrite
 - Split a page or an H2 the run is not writing into
 
 ## Out of scope

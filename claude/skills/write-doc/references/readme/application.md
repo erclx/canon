@@ -5,7 +5,7 @@
 [![<build status>](<badge image URL>)](<run history URL>)
 [![<license>](<badge image URL>)](<license URL>)
 
-<One-line claim taken from the manifest or repository description.>
+<One-line claim from the source `readme-message.md` names.>
 
 [<Live site name>](<live URL>)
 
