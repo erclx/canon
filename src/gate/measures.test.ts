@@ -1296,7 +1296,6 @@ describe('skillDescriptionTotal', () => {
 
   it('passes a total exactly at the ceiling', async () => {
     writeSkills(80, 300)
-    writeSkill('git-pr', `description: ${'b'.repeat(100)}\n`)
 
     const report = await skillDescriptionTotal(context())
 
@@ -1305,11 +1304,37 @@ describe('skillDescriptionTotal', () => {
 
   it('fails one character past the ceiling', async () => {
     writeSkills(80, 300)
-    writeSkill('git-pr', `description: ${'b'.repeat(101)}\n`)
+    writeSkill('git-pr', 'description: b\n')
 
     const report = await skillDescriptionTotal(context())
 
-    expect(report.failure).toContain('24101 description characters')
+    expect(report.failure).toContain('24001 description characters')
+  })
+
+  it('leaves a user-only skill out of the total and the count', async () => {
+    writeSkills(80, 300)
+    writeSkill(
+      'prompt-one-off',
+      `description: ${'b'.repeat(200)}\ndisable-model-invocation: true\n`,
+    )
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toBeUndefined()
+    expect(report.emissions[0]?.text).toContain(
+      '24000 description characters across 80 shipped skills Claude can start',
+    )
+  })
+
+  it('holds a user-only skill to the cap', async () => {
+    writeSkill(
+      'prompt-one-off',
+      `description: ${'b'.repeat(301)}\ndisable-model-invocation: true\n`,
+    )
+
+    const report = await skillDescriptionTotal(context())
+
+    expect(report.failure).toContain('prompt-one-off (301)')
   })
 
   it('names the three longest skills and leaves the shortest out', async () => {
