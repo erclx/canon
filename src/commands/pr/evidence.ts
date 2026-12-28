@@ -160,7 +160,7 @@ export function registerEvidence(pr: Command): void {
     )
     .option(
       '--reel <link>',
-      'Link this reel under the heading, filmed at the head, from canon pr frames --reel, once per width',
+      'Link this reel under the heading, labeled with the commit its link names, from canon pr frames --reel, once per width',
       collect,
     )
     .option(
@@ -271,8 +271,11 @@ export function registerEvidence(pr: Command): void {
         '',
         '--reel links an animated reel on its own line under the heading, since',
         '`canon pr body --reel` plays it in the description. The line is',
-        'labeled with the head this render describes as the one it was filmed',
-        'at, and repeats once per width. The width is read off the',
+        'labeled with the commit the reel was filmed at, and repeats once per',
+        'width. The commit is read off the link canon pr frames --reel writes,',
+        'then off the marked comment when it already names that link, and is',
+        'the head this render describes otherwise, so an old reel posted again',
+        'keeps its commit. The width is read off the',
         'reel-<width>.webp name canon pr frames --reel writes, any other link',
         'reading as 1280, and the link names that width. Two',
         'different links at one width both post, such as a dark and light',
@@ -1334,7 +1337,7 @@ async function runEvidence(
     logInfo(
       reel.head === identity.head
         ? `${reel.width} reel posted`
-        : `${reel.width} reel carried forward, filmed at ${reel.head.slice(0, 7)}`,
+        : `${reel.width} reel kept, filmed at ${reel.head.slice(0, 7)}`,
     )
   }
   if (checklist !== undefined) {

@@ -72,7 +72,7 @@ It reads the filming rules in `ui-film`. Report it rather than proceeding silent
 - Hold each width's `link` for the evidence step, which links each under its own width
 - Pass a film the pull request commits as its change, such as a dark and light pair, as `--reel` with its raw URL at the head, one flag per file and all of them on every render
 - Hold a skip's reason and message for the closing report and for the evidence step's `--reel-skip`, which a silent skip never passes
-- A skip never stops the chain, and a reel already on the comment carries forward under the older head it names
+- A skip never stops the chain, and a reel already on the comment, passed again or not, carries forward under the older head it names
 - On a drivable checklist, a missing reel or a skip the lift does not settle holds the merge until a reel lands at the head or a review waives it
 
 ## Post the evidence comparison

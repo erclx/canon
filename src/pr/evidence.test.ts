@@ -1048,6 +1048,75 @@ describe('reels per width', () => {
     ])
   })
 
+  describe('a reel link posted again', () => {
+    const HEAD = 'cccc2220000000000000000000000000000000ff'
+    const FILM = 'https://x/raw/main/assets/loops/readme(dark).gif'
+
+    it.each([
+      ['a link with a width', WIDE, 'bbbb111', 1280],
+      ['a bare reel.webp', LEGACY, 'bbbb111', 1280],
+      [
+        'a link from another pull request',
+        'https://github.com/o/r/blob/canon/frames/pr-9/dddd444/20261026T120000Z/reel-390.webp?raw=true',
+        'dddd444',
+        390,
+      ],
+    ])('should keep the commit named by %s', (_, link, head, width) => {
+      expect(nextEvidenceReels([{ link }], HEAD, [])).toEqual([
+        { link, head, width },
+      ])
+    })
+
+    it('should record the full head for a link naming it by its short form', () => {
+      const link = 'https://x/pr-1/cccc222/20261027T120000Z/reel-390.webp'
+
+      expect(nextEvidenceReels([{ link }], HEAD, [])).toEqual([
+        { link, head: HEAD, width: 390 },
+      ])
+    })
+
+    it('should take the commit off the link over the one the comment gives it', () => {
+      const comments = marked(
+        renderEvidenceBody([], 'o/r', 'aaaa000', 'eeee555', undefined, [
+          { link: WIDE, head: 'eeee555', width: 1280 },
+        ]),
+      )
+
+      expect(nextEvidenceReels([{ link: WIDE }], HEAD, comments)).toEqual([
+        { link: WIDE, head: 'bbbb111', width: 1280 },
+      ])
+    })
+
+    it('should take the head for a link naming no commit the first time it is posted', () => {
+      expect(nextEvidenceReels([{ link: FILM }], HEAD, [])).toEqual([
+        { link: FILM, head: HEAD, width: 1280 },
+      ])
+    })
+
+    it('should keep the commit the comment gives a link naming none', () => {
+      const comments = marked(
+        renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', undefined, [
+          { link: FILM, head: 'bbbb111', width: 1280 },
+        ]),
+      )
+
+      expect(nextEvidenceReels([{ link: FILM }], HEAD, comments)).toEqual([
+        { link: FILM, head: 'bbbb111', width: 1280 },
+      ])
+    })
+
+    it('should keep each commit of an old and new pair at one width', () => {
+      const fresh = 'https://x/pr-1/cccc222/20261027T120000Z/reel-1280.webp'
+
+      expect(
+        nextEvidenceReels([{ link: WIDE }, { link: fresh }], HEAD, []),
+      ).toEqual([
+        { link: WIDE, head: 'bbbb111', width: 1280 },
+        { link: fresh, head: HEAD, width: 1280 },
+      ])
+    })
+  })
+
   it('should read each per-width skip line back beside the line naming every width', () => {
     const comments = marked(
       renderEvidenceBody([], 'o/r', 'aaaa000', 'bbbb111', '- [ ] look', [], {
