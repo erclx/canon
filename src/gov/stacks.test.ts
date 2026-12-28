@@ -123,17 +123,12 @@ describe('resolveRules on the shipped stacks', () => {
     'worktrees',
     'git',
     'indexes',
-    'context',
     'tasks',
     'plan',
-    'markdown',
     'background',
-    'rule',
-    'plugin',
-    'hook',
   ]
 
-  it('should give base its fourteen rules and no folder whole', () => {
+  it('should give base its nine rules and no folder whole', () => {
     expect(resolveRules(PROJECT_ROOT, 'base')).toEqual({
       ok: true,
       rules: BASE,

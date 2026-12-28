@@ -167,7 +167,7 @@ Run `${CLAUDE_SKILL_DIR}/references/preflight.md` against the output. It is the 
 
 ## What this delegates
 
-- Focus, keyboard, ARIA, alt text, and every accessibility floor: the `ui-craft` skill, which the same pointer rule loads beside this one and is the single source
+- Focus, keyboard, ARIA, alt text, and every accessibility floor: the `ui-craft` skill, which the `routing` rule names beside this one and is the single source
 - States, empty and loading coverage, destructive confirmation, truncation: the same skill
 - Rendered copy casing, button labels, error message shape: the same skill
 

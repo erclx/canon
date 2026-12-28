@@ -23,7 +23,7 @@ A session drawing a dialog or menu inside another app's plugin never reads it as
 
 - Reword a moved rule in the move, since a wording change is a separate change with its own ledger row
 - Restate the look, being layout, type, color, or the layer order, which a ready-made part leaves to the project
-- Be reached only by an author typing its name, since the `craft` pointer rule and the planning, building, and reviewing skills are its callers
+- Be reached only by an author typing its name, since the `routing` rule and the planning, building, and reviewing skills are its callers
 
 ## Out of scope
 

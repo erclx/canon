@@ -164,14 +164,14 @@ describe('checkStaged on a rule', () => {
   })
 
   it('should judge an authored rule and its directive cap in a canon checkout', async () => {
-    const pointer = '- Load the `canon:ui-craft` skill first.\n'
+    const pointer = '- Load the `canon:code-craft` skill first.\n'
     stage(
-      'governance/rules/ui/craft.md',
-      `# Craft\n\n${pointer}${'- One.\n'.repeat(4)}`,
+      'governance/rules/code/routing.md',
+      `# Routing\n\n${pointer}${'- One.\n'.repeat(4)}`,
     )
 
     expect(limits(await checkStaged(root))).toEqual([
-      'governance/rules/ui/craft.md directives',
+      'governance/rules/code/routing.md directives',
     ])
   })
 })

@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -103,6 +109,19 @@ describe('loadVocabulary', () => {
 
     expect(vocabulary).toMatchObject({
       source: 'governance/rules/core/090-comments.md',
+    })
+  })
+
+  it('should read the four banned words from the shipped routing rule', async () => {
+    seedRule(
+      '.claude/rules/canon/code/routing.md',
+      readFileSync('governance/rules/code/routing.md', 'utf8'),
+    )
+
+    expect(await loadVocabulary(ROOT)).toEqual({
+      kind: 'loaded',
+      source: '.claude/rules/canon/code/routing.md',
+      terms: ['TODO', 'FIXME', 'HACK', 'XXX'],
     })
   })
 })

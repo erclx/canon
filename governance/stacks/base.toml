@@ -9,12 +9,7 @@ rules = [
   "worktrees",
   "git",
   "indexes",
-  "context",
   "tasks",
   "plan",
-  "markdown",
   "background",
-  "rule",
-  "plugin",
-  "hook",
 ]

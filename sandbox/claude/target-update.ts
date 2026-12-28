@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type StageContext, scenario } from '@/sandbox/scenario'
 import { hashContent } from '@/sync/stamp'
 
-const CUSTOMIZED_RULE = join('.claude', 'rules', 'canon', 'canon', 'context.md')
+const CUSTOMIZED_RULE = join('.claude', 'rules', 'canon', 'canon', 'indexes.md')
 const STALE_RULE = join('.claude', 'rules', 'canon', 'canon', 'git.md')
 const STAMP = join('canon', 'config', 'config.json')
 

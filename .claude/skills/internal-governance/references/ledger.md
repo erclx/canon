@@ -5,9 +5,9 @@ description: The ledger a toolkit rule carries at governance/ledger/<folder>/<sl
 
 # Rule ledger template
 
-A rule under `lang/`, `lib/`, `framework/`, `ui/`, or `tooling/` claims outside practice, so each of its bullets names where that practice comes from.
+A rule under `lang/`, `lib/`, `framework/`, or `tooling/` claims outside practice, so each of its bullets names where that practice comes from.
 
-A core rule under `canon/`, `claude/`, `code/`, or `writing/` records a decision instead, so each of its bullets names what it prevents and the option it beat. The ledger holds either kind outside the installed tree, so it costs no load and never ships.
+A core rule under `canon/`, `claude/`, or `code/` records a decision instead, so each of its bullets names what it prevents and the option it beat. The ledger holds either kind outside the installed tree, so it costs no load and never ships.
 
 ## Where it lives
 

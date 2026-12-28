@@ -52,8 +52,8 @@ When adding a stack:
 After writing or revising a rule, or on "audit this rule" or "review the governance rule", audit each bullet against the checklist.
 
 - Read `claude/skills/write-rule/references/checklist.md` for the criteria and output shape. It ships with `canon:write-rule`, so a target runs the same checklist.
-- A toolkit rule under `lang/`, `lib/`, `framework/`, `ui/`, or `tooling/` carries a source ledger at `governance/ledger/<folder>/<slug>.md`, shaped per `references/ledger.md`.
-- A core rule under `canon/`, `claude/`, `code/`, or `writing/` created or touched on the branch carries a decision ledger at the same path, written in that change.
+- A toolkit rule under `lang/`, `lib/`, `framework/`, or `tooling/` carries a source ledger at `governance/ledger/<folder>/<slug>.md`, shaped per `references/ledger.md`.
+- A core rule under `canon/`, `claude/`, or `code/` created or touched on the branch carries a decision ledger at the same path, written in that change.
 - Run `bun src/cli.ts gov audit --touched <path>` on the rule, and fix every shape and ledger finding before reporting.
 - A verdict on whether a whole rule earns its place, where it loads, and whom it reaches is `internal-rule-audit`.
 
