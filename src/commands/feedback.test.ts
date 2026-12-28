@@ -1,9 +1,12 @@
 import {
   copyFileSync,
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -348,28 +351,30 @@ describe('feedbackRoute', () => {
   })
 
   it('should read board for a checkout of the toolkit', () => {
-    expect(feedbackRoute(PROJECT_ROOT)).toBe('board')
+    expect(feedbackRoute(PROJECT_ROOT, undefined)).toBe('board')
   })
 
   it('should read issues for a target project', () => {
-    expect(feedbackRoute(project)).toBe('issues')
+    expect(feedbackRoute(project, undefined)).toBe('issues')
   })
 
   it('should read board from a subdirectory of the toolkit checkout', () => {
-    expect(feedbackRoute(join(PROJECT_ROOT, 'src', 'feedback'))).toBe('board')
+    expect(
+      feedbackRoute(join(PROJECT_ROOT, 'src', 'feedback'), undefined),
+    ).toBe('board')
   })
 
   it('should read issues from a subdirectory of a target project', () => {
     const nested = join(project, 'src', 'deep')
     mkdirSync(nested, { recursive: true })
 
-    expect(feedbackRoute(nested)).toBe('issues')
+    expect(feedbackRoute(nested, undefined)).toBe('issues')
   })
 
   it('should read issues where no package.json exists', () => {
     rmSync(join(project, 'package.json'))
 
-    expect(feedbackRoute(project)).toBe('issues')
+    expect(feedbackRoute(project, undefined)).toBe('issues')
   })
 })
 
@@ -379,7 +384,7 @@ describe('filing a report', () => {
   let root: string
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'feedback-file-'))
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'feedback-file-')))
     const gh = join(root, 'gh')
     copyFileSync(join(import.meta.dirname, 'fixtures', 'gh-feedback.sh'), gh)
     chmodSync(gh, 0o755)
@@ -389,14 +394,23 @@ describe('filing a report', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  async function file(
-    body: string,
-    fake: { labels?: string[]; listFail?: boolean },
-  ): Promise<{ stdout: string; exitCode?: number; labels: string[] }> {
+  interface Fake {
+    readonly labels?: string[]
+    readonly listFail?: boolean
+    readonly args?: string[]
+  }
+
+  function labelsSent(): string[] {
     const log = join(root, 'labels.log')
+    return existsSync(log)
+      ? readFileSync(log, 'utf8').split('\n').filter(Boolean)
+      : []
+  }
+
+  async function file(body: string, fake: Fake = {}) {
     const result = await execa(
       process.execPath,
-      [join(PROJECT_ROOT, 'src', 'cli.ts'), 'feedback'],
+      [join(PROJECT_ROOT, 'src', 'cli.ts'), 'feedback', ...(fake.args ?? [])],
       {
         cwd: root,
         input: body,
@@ -404,7 +418,9 @@ describe('filing a report', () => {
         timeout: RUN_TIMEOUT_MS,
         env: {
           PATH: `${root}:${process.env.PATH ?? ''}`,
-          FAKE_LOG: log,
+          // Read from here alone, or a run would file on this machine's own board.
+          CANON_STATE_DIR: join(root, 'state'),
+          FAKE_LOG: join(root, 'labels.log'),
           FAKE_LABELS: JSON.stringify(
             (fake.labels ?? []).map((name) => ({ name })),
           ),
@@ -412,9 +428,120 @@ describe('filing a report', () => {
         },
       },
     )
-    const labels = readFileSync(log, 'utf8').split('\n').filter(Boolean)
-    return { stdout: result.stdout, exitCode: result.exitCode, labels }
+    return { ...result, labels: labelsSent() }
   }
+
+  /** A folder standing in for the toolkit's checkout, recorded as the one on this machine. */
+  function seedCheckout(): string {
+    const checkout = join(root, 'canon')
+    const tasks = join(checkout, '.canon', 'tasks')
+    mkdirSync(tasks, { recursive: true })
+    writeFileSync(join(checkout, 'package.json'), '{"name":"@erclx/canon"}')
+    writeFileSync(
+      join(tasks, 'index.md'),
+      '---\ntitle: Tasks\nsubtitle: The board\n---\n\n# Tasks\n',
+    )
+    mkdirSync(join(root, 'state'))
+    writeFileSync(
+      join(root, 'state', 'checkout.json'),
+      JSON.stringify({ version: 1, path: checkout }),
+    )
+    return tasks
+  }
+
+  function tasksIn(dir: string): string[] {
+    return readdirSync(dir).filter((name) => /^v\d/.test(name))
+  }
+
+  it(
+    'should file a task under --board and call no gh',
+    async () => {
+      const tasks = seedCheckout()
+
+      const filed = await file(report(), { args: ['--board'] })
+
+      expect(filed.exitCode).toBe(0)
+      expect(filed.stdout).toBe(join(tasks, tasksIn(tasks)[0] ?? 'no task'))
+      expect(filed.labels).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it.each([
+    ['no flag', []],
+    ['--github, as an older plugin sends', ['--github']],
+  ])(
+    'should open an issue on %s with a checkout recorded',
+    async (_, args) => {
+      const tasks = seedCheckout()
+
+      const filed = await file(report(), { args })
+
+      expect(filed.exitCode).toBe(0)
+      expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
+      expect(tasksIn(tasks)).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should hand the report back and open no issue under --board with no checkout',
+    async () => {
+      const filed = await file(report(), { args: ['--board'] })
+
+      expect(filed.exitCode).toBe(1)
+      expect(filed.stdout).toBe(report().trim())
+      expect(filed.stderr).toContain('--board')
+      expect(filed.labels).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should hand the report back and open no issue when the board refuses it',
+    async () => {
+      const tasks = seedCheckout()
+      mkdirSync(join(tasks, 'backlog.md'))
+
+      const filed = await file(report(), { args: ['--board'] })
+
+      expect(filed.exitCode).toBe(1)
+      expect(filed.stdout).toBe(report().trim())
+      expect(filed.stderr).toContain(join(root, 'canon'))
+      expect(filed.labels).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should write nothing on the board for a report missing a field',
+    async () => {
+      const tasks = seedCheckout()
+
+      const filed = await file(report({ 'Proposed fix': '' }), {
+        args: ['--board'],
+      })
+
+      expect(filed.stdout).toBe('')
+      expect(tasksIn(tasks)).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should send a follow-up to its issue whatever checkout is here',
+    async () => {
+      const tasks = seedCheckout()
+
+      const filed = await file(followUp(), { args: ['--on', '7'] })
+
+      expect(filed.stdout).toBe(
+        'https://github.com/erclx/canon/issues/7#issuecomment-1',
+      )
+      expect(tasksIn(tasks)).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
 
   it(
     'should file with every topic label the repository holds',

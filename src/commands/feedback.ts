@@ -1,4 +1,6 @@
+import { basename } from 'node:path'
 import { Option, type Command } from 'commander'
+import { fileOnBoard, type ReportOrigin } from '@/feedback/board'
 import {
   deriveDomainLabels,
   deriveTitle,
@@ -19,8 +21,17 @@ import {
   issueReadFailureMessage,
   keepExistingLabels,
 } from '@/feedback/github-format'
-import { feedbackRoute, listFlagProblem, listRecord } from '@/feedback/list'
+import { readCheckout } from '@/feedback/checkout'
+import {
+  feedbackRoute,
+  type ListFlags,
+  listFlagProblem,
+  listRecord,
+} from '@/feedback/list'
 import { frameError, frameSuccess } from '@/cli/ui'
+import { mainWorktreeRoot } from '@/git/worktree'
+import { day } from '@/records/size'
+import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
 
 function readStdin(): Promise<string> {
   return new Promise((resolveStream, rejectStream) => {
@@ -98,10 +109,74 @@ async function postFollowUp(issue: number, body: string): Promise<void> {
   process.exitCode = 1
 }
 
-async function listOpen(json: boolean): Promise<void> {
+/** The caller's roster name beside its id, or the id alone when no row carries it. */
+async function callerSession(): Promise<string | undefined> {
+  const identity = callerIdentity()
+  const roster = await resolveSessions().catch(() => undefined)
+  if (roster?.kind === 'resolved') {
+    const self = selfOf(roster.sessions, identity)
+    if (self.kind === 'self') {
+      const { name, sessionId } = self.session
+      return sessionId === null ? name : `${name} (${sessionId})`
+    }
+  }
+  return identity.sessionId ?? undefined
+}
+
+async function reportOrigin(): Promise<ReportOrigin> {
+  const [root, session] = await Promise.all([
+    mainWorktreeRoot(),
+    callerSession(),
+  ])
+  return {
+    project: basename(root),
+    session,
+    date: day(Date.now()),
+  }
+}
+
+function handBack(reason: string, body: string): void {
+  frameError(reason)
+  process.stdout.write(`${body}\n`)
+  process.exitCode = 1
+}
+
+/**
+ * A refusal hands the report back and never falls through to GitHub, since a
+ * report meant for a private board must not turn public over a held lock.
+ */
+async function fileTask(
+  checkout: string | undefined,
+  body: string,
+): Promise<void> {
+  if (checkout === undefined) {
+    handBack(
+      '--board found no toolkit checkout with a task board on this machine, and nothing went to GitHub. Run canon tasks list in the checkout once to record it, or drop --board to open an issue.',
+      body,
+    )
+    return
+  }
+  const filed = await fileOnBoard(checkout, body, await reportOrigin())
+  if (filed.ok) {
+    const note = filed.indexed ? '' : ', though its index was not refreshed'
+    frameSuccess('canon feedback', `${filed.path}${note}`)
+    process.stdout.write(`${filed.path}\n`)
+    return
+  }
+  handBack(
+    `The board at ${checkout} did not take the report, and nothing went to GitHub. ${filed.message}`,
+    body,
+  )
+}
+
+async function listOpen(
+  json: boolean,
+  checkout: string | undefined,
+): Promise<void> {
   const record = listRecord(
     await listFeedbackIssues(),
-    feedbackRoute(process.cwd()),
+    feedbackRoute(process.cwd(), checkout),
+    checkout,
   )
   if (!record.ok) {
     frameError(record.message)
@@ -124,12 +199,28 @@ async function listOpen(json: boolean): Promise<void> {
 
 const ISSUE_NUMBER = /^[1-9]\d*$/
 
+const HELP = [
+  '',
+  'Where a report goes:',
+  '  default   a public GitHub issue on the toolkit repo',
+  '  --board   a task on the backlog of the toolkit checkout on this machine,',
+  '            with nothing public written, even when the board refuses it',
+  '',
+  'A canon tasks command run in that checkout is what records it here. With',
+  '--list, --board names the checkout in board and reads route as checkout, or',
+  'as issues when none is recorded.',
+  '',
+  'Stdout carries the path of the task, the URL of the issue or comment, or',
+  'the report itself when it could not be filed, with the reason on stderr.',
+  '',
+].join('\n')
+
 export function register(program: Command): void {
   program
     .command('feedback')
     .helpOption('-h, --help', 'Show this help message')
     .description(
-      'Open a GitHub issue on the toolkit repo from a feedback block on stdin',
+      'Open a GitHub issue on the toolkit repo from a feedback block on stdin, or file it as a task with --board',
     )
     .option(
       '--on <issue>',
@@ -140,17 +231,23 @@ export function register(program: Command): void {
       'List the open feedback issues instead, reading nothing from stdin',
     )
     .option('--json', 'With --list, print the result as one JSON record')
+    .option(
+      '--board',
+      'File a task on the board of the toolkit checkout on this machine instead',
+    )
     // Hidden and accepted, since a cached plugin still pipes `--github`.
     .addOption(new Option('--github').hideHelp())
-    .action(async (opts: { on?: string; list?: boolean; json?: boolean }) => {
+    .addHelpText('after', HELP)
+    .action(async (opts: ListFlags) => {
       const flagProblem = listFlagProblem(opts)
       if (flagProblem) {
         frameError(flagProblem)
         process.exitCode = 1
         return
       }
+      const checkout = opts.board ? readCheckout() : undefined
       if (opts.list) {
-        await listOpen(opts.json ?? false)
+        await listOpen(opts.json ?? false, checkout)
         return
       }
       if (opts.on !== undefined && !ISSUE_NUMBER.test(opts.on)) {
@@ -179,11 +276,16 @@ export function register(program: Command): void {
         return
       }
 
-      // Validation runs before any `gh` call, so nothing half-formed is filed.
+      // Validation runs before either route writes, so nothing half-formed is filed.
       const absent = missingField(body)
       if (absent) {
         frameError(missingFieldMessage(absent))
         process.exitCode = 1
+        return
+      }
+
+      if (opts.board) {
+        await fileTask(checkout, body)
         return
       }
 

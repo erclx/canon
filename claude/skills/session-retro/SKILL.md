@@ -12,7 +12,7 @@ Turn what this session cost into toolkit feedback with evidence behind it. The s
 ## Guards
 
 - Run only on the operator's request. Never start this pass at a handoff, a compaction, or the end of a task.
-- Read only the session's own context, the open issue list, and on the board arm the rows `canon tasks list --json` names.
+- Read only the session's own context, the open issue list, and on a board arm the rows `canon tasks list --json` names.
 - Do not probe the project, list files, grep, or read toolkit surfaces to find or enrich a candidate.
 
 ## Step 1: collect candidates
@@ -43,7 +43,17 @@ Read the open queue through the CLI, never through `gh`, since only the CLI know
 canon feedback --list --json
 ```
 
-Branch on the record's `ok` rather than the exit, which a shell function wrapping `canon` can flatten to zero, and read its `route` beside it. `route: board` means the session stands in the toolkit's own checkout, so Step 5 files on the board. Any other value, or no `route` from an older binary, reads as `issues`, which is the target-project path.
+Add `--board` when the operator has already asked for the board in their own words. Never add it for them.
+
+Branch on the record's `ok` rather than the exit, which a shell function wrapping `canon` can flatten to zero, and read its `route` beside it.
+
+| `route`                                     | What it means                                                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `board`                                     | The session stands in the toolkit's own checkout, so Step 5 files on its board                |
+| `checkout`                                  | The operator asked for the board and a toolkit checkout is here, so Step 5 files a task on it |
+| Any other, or none, as from an older binary | Reads as `issues`, so Step 5 opens public issues, or asks first when the operator said board  |
+
+Then read the issue match off `ok`:
 
 - `ok: true`. Match each surviving candidate against the `issues` by surface and by failure. A candidate a listed issue covers becomes a follow-up on its `number`, unless the issue is an open digest.
 - `ok: false`. Say `The open-issue match did not run: <message>` above the shortlist, and propose every survivor as new with that stated.
@@ -51,11 +61,11 @@ Branch on the record's `ok` rather than the exit, which a shell function wrappin
 
 Read an empty `issues` array as a queue with nothing open, which is a match that ran.
 
-### The board arm
+### The board arms
 
-When `route` reads `board`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included. A candidate an open row covers becomes a follow-up on that row, unless the row is an open digest.
+When `route` reads `board` or `checkout`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included. A candidate an open row covers becomes a follow-up on that row, unless the row is an open digest.
 
-On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
+On `checkout`, run that command with the record's `board` folder as the working directory, since the rows are on that board and not this project's. On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
 
 ### An open digest
 
@@ -80,11 +90,14 @@ Ask for one choice whose first option is the suggested set, shaped per `${CLAUDE
 
 ## Step 5: file each pick
 
-File each pick by the `route` Step 3 read, one record per pick. A picked digest is one record holding every digest line, never one record per line.
+File each pick by the `route` Step 3 read, one record per pick. When the operator says board with the picks, run Step 3's read again with `--board` and match the picks against the open rows it reaches before filing. A picked digest is one record holding every digest line, never one record per line.
 
 - `route: board`: invoke `canon:task-create` once per pick, carrying the evidence in full. Strip nothing, since the board is not public.
-- A follow-up on an open row names that row.
+- `route: checkout`: invoke `canon:canon-feedback` once per pick, carrying the evidence in full, project names included.
+  - Say that the operator asked for the board and that the route is already read
 - Any other route: invoke `canon:canon-feedback` once per pick, as below.
+
+A follow-up on an open row names that row. On `checkout`, a follow-up on a row or an issue goes out as a new report whose Links field names it, since a comment on an issue is public and the operator asked for the board.
 
 ### Filing on the issue queue
 
@@ -102,4 +115,4 @@ File a picked digest in the fields `filter.md` fixes under `## Digest`, so `cano
 
 ### Reporting
 
-Report each URL `canon-feedback` returns, or each row path `task-create` writes, on its own line, and each pick refused with the reason given.
+Report each URL or task path `canon-feedback` returns, or each row path `task-create` writes, on its own line, and each pick refused with the reason given.

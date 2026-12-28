@@ -1,6 +1,6 @@
 ---
 name: canon-feedback
-description: Why a toolkit defect is reported from session context alone, and what opening an issue through the CLI replaces
+description: Why a toolkit defect is reported from session context alone, and what filing it through the CLI replaces
 ---
 
 # Canon feedback requirement
@@ -14,13 +14,14 @@ Asked to report, a session also starts diagnosing, which spends the context the 
 ## Must
 
 - Build the report from what the session already holds, name the surface and its type, and write the stated fallback for a field it cannot fill
-- Carry the whole request in the issue body, and what came after filing in a follow-up the CLI checks for links and for whether the fix still holds, never a hand-written comment
-- Open a GitHub issue on the toolkit repository through the CLI and print the returned URL on its own line
-- Surface the block and the reason when the issue call fails or the CLI is absent, so the report still exists
-- Hold a report the operator marks sensitive, since the issue is public
+- Carry the whole request in the report body, and what came after filing in a follow-up the CLI checks for links and for whether the fix still holds, never a hand-written comment
+- File through the CLI alone, as an issue unless the operator says board, when `--board` files a private task on the toolkit checkout on this machine and writes nothing public
+- Print the task path or issue URL on its own line, or the block and the reason when filing fails, and send a live orchestrator on that board one line naming the task
+- Hold a report the operator marks sensitive on a public route, since an issue leaves the machine
 
 ## Must not
 
+- Pick the board for the operator, or open an issue unasked for a report they wanted on it
 - Probe the project, list files, grep, or read toolkit surfaces to enrich the report
 - Guess the surface type when the session is ambiguous
 - Diagnose or fix, which needs the toolkit's source rather than the target's

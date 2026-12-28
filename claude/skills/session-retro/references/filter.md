@@ -15,7 +15,7 @@ Applies to every candidate `session-retro` collects. A candidate is proposed onl
    - Friction the project caused fails here, and is offered for the project's own board through `task-create` instead
 3. **Recurs.** It was seen twice or more, or once on a path every later session takes, such as a fixed default or a contract step.
 4. **Fix direction.** A concrete change can be named, even roughly.
-5. **Not already filed.** No open feedback issue covers it, and on the board arm no open row does either. A candidate one does cover passes as a follow-up on that issue or open row rather than failing.
+5. **Not already filed.** No open feedback issue covers it, and on a board arm no open row does either. A candidate one does cover passes as a follow-up on that issue or open row rather than failing.
    - An open digest, per `## Digest` below, covers nothing. A candidate matching one of its lines passes as graduated, never as a follow-up on it.
 6. **Not a plain slip.** Where clear guidance existed and the session missed it, the candidate passes only when the surface made the slip easy.
    - The shortlist names that surface, such as a runbook missing from the index a session is told to read
@@ -42,8 +42,8 @@ A graduated candidate clears the floor whatever it cost, since seeing it in a se
 
 The digest files as one record through the same route as a report, carrying the fixed phrase `minor friction digest`, so a later retro's Step 3 match recognizes it with no new field.
 
-- On the issue queue, `### Surface` reads `plugin skill, minor friction digest`, which `canon feedback` turns into the issue title
-- On the board, the row's title reads `Minor friction digest`, which `canon tasks list` shows
+- Through `canon feedback`, `### Surface` reads `plugin skill, minor friction digest`, which the command turns into the title of the issue or the task
+- Through `task-create`, the row's title reads `Minor friction digest`, which `canon tasks list` shows
 - `### Observed` holds one line per entry with its cost, and `### Proposed fix` holds one fix line per entry
 
 Omit the digest when no survivor sits below the floor. An open digest is left as it is when a line graduates from it.

@@ -1,0 +1,152 @@
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { firstLine } from '@/feedback/body'
+import { regenOne } from '@/indexes/regen'
+import { tasksDir } from '@/tasks/archive'
+import { type BoardRefusal, moveToBacklog } from '@/tasks/board'
+import { claimLabel, type LabelRefused } from '@/tasks/label'
+import { slugify } from '@/transcripts/metadata'
+
+/** Where a report came from, which the board asks of every task. */
+export interface ReportOrigin {
+  /** The project the command ran in, used when the report names none. */
+  readonly project: string
+  /** The roster name and id, undefined for a report filed outside a session. */
+  readonly session: string | undefined
+  /** `YYYY-MM-DD`. */
+  readonly date: string
+}
+
+export interface ReportFiled {
+  readonly ok: true
+  /** The absolute path of the task file. */
+  readonly path: string
+  /** False when the task is on the board and the index could not list it. */
+  readonly indexed: boolean
+}
+
+export interface ReportRefused {
+  readonly ok: false
+  readonly reason: BoardRefusal | LabelRefused['reason'] | 'write-failed'
+  readonly message: string
+}
+
+const SURFACE_MAX_LENGTH = 72
+const LIST_MARKER = /^(?:[-*+]|\d+[.)])\s+/
+/** The template's fallback for a report whose session settled on no fix. */
+const NO_FIX = /^open\.?$/i
+const INDEX_ATTEMPTS = 5
+
+/** A link bracket or a pipe in a title breaks the backlog link and the board table built from it. */
+function surfaceOf(body: string): string {
+  return (firstLine(body, 'Surface') ?? 'the toolkit')
+    .replace(/[[\]|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SURFACE_MAX_LENGTH)
+    .trim()
+}
+
+function outcomeOf(body: string, surface: string): string {
+  const fix = firstLine(body, 'Proposed fix')?.replace(LIST_MARKER, '') ?? ''
+  return fix === '' || NO_FIX.test(fix) ? `Settle a fix for ${surface}` : fix
+}
+
+function yamlQuoted(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
+
+/**
+ * Quotes the report, since the board's readers match headings, outcome boxes,
+ * and lines such as `Pull request:` at the start of a line.
+ */
+function quoted(body: string): string {
+  return body
+    .split('\n')
+    .map((line) => `> ${line}`.trimEnd())
+    .join('\n')
+}
+
+function renderTask(title: string, body: string, origin: ReportOrigin): string {
+  const project = firstLine(body, 'From project') ?? origin.project
+  const session = origin.session ? `, session ${origin.session}` : ''
+
+  return `---
+title: ${yamlQuoted(title)}
+description: ${yamlQuoted(firstLine(body, 'Observed') ?? title)}
+---
+
+# ${title}
+
+Filed on ${origin.date} through \`canon feedback\` from ${project}${session}. No GitHub issue.
+
+## Outcomes
+
+- [ ] Outcome: ${outcomeOf(body, surfaceOf(body))}
+
+## Findings
+
+- **${project}, ${origin.date}:** The report as it was filed.
+
+${quoted(body)}
+`
+}
+
+/**
+ * Regenerates until a pass finds nothing to write. Two reports filed at once can
+ * each write an index that misses the other, and the last writer rereads its own.
+ */
+async function refreshIndex(dir: string): Promise<boolean> {
+  try {
+    for (let attempt = 0; attempt < INDEX_ATTEMPTS; attempt += 1) {
+      const { action } = await regenOne(dir, { dryRun: false })
+      if (action !== 'written') return action === 'unchanged'
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
+function writeFailure(error: unknown): ReportRefused {
+  return {
+    ok: false,
+    reason: 'write-failed',
+    message: error instanceof Error ? error.message : String(error),
+  }
+}
+
+/**
+ * Files a report as a task on the backlog of the board at `root`. A refusal
+ * leaves no task file behind, so the caller can hand the whole report back.
+ */
+export async function fileOnBoard(
+  root: string,
+  body: string,
+  origin: ReportOrigin,
+): Promise<ReportFiled | ReportRefused> {
+  let path: string | undefined
+  try {
+    const claimed = await claimLabel(root)
+    if (!claimed.ok) return claimed
+
+    const surface = surfaceOf(body)
+    const stem = `${claimed.label}-${slugify(`feedback ${surface}`)}`
+    const dir = tasksDir(root)
+    const title = `${claimed.label}: Feedback on ${surface}`
+
+    path = join(dir, `${stem}.md`)
+    await writeFile(path, renderTask(title, body, origin))
+
+    const placed = await moveToBacklog(root, stem)
+    if (!placed.ok) {
+      await rm(path, { force: true })
+      return { ok: false, reason: placed.reason, message: placed.message }
+    }
+
+    return { ok: true, path, indexed: await refreshIndex(dir) }
+  } catch (error) {
+    if (path !== undefined) await rm(path, { force: true })
+    return writeFailure(error)
+  }
+}

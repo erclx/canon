@@ -134,8 +134,9 @@ export function followUpProblem(body: string): string | undefined {
   return undefined
 }
 
-function surfaceField(body: string): string | undefined {
-  return readField(body, 'Surface')?.split('\n')[0]?.trim()
+/** The first line of a field, for a caller that shows it on one line. */
+export function firstLine(body: string, field: string): string | undefined {
+  return readField(body, field)?.split('\n')[0]?.trim()
 }
 
 const DOMAIN_LABELS: readonly { pattern: RegExp; label: string }[] = [
@@ -150,7 +151,8 @@ const DOMAIN_LABELS: readonly { pattern: RegExp; label: string }[] = [
  * name after it never adds a label.
  */
 export function deriveDomainLabels(body: string): string[] {
-  const type = (surfaceField(body) ?? '').split(',')[0]?.toLowerCase() ?? ''
+  const type =
+    (firstLine(body, 'Surface') ?? '').split(',')[0]?.toLowerCase() ?? ''
   const labels = DOMAIN_LABELS.filter(({ pattern }) => pattern.test(type)).map(
     ({ label }) => label,
   )
@@ -158,7 +160,7 @@ export function deriveDomainLabels(body: string): string[] {
 }
 
 export function deriveTitle(body: string): string {
-  const surface = surfaceField(body)
+  const surface = firstLine(body, 'Surface')
   const title = surface ? `feedback: ${surface}` : 'toolkit feedback'
   return title.slice(0, TITLE_MAX_LENGTH)
 }

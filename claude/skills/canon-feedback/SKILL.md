@@ -1,13 +1,13 @@
 ---
 name: canon-feedback
-description: Formats a report about something broken, missing, or off in canon and opens it as an issue on the toolkit repo via `canon feedback`. Use when asked to "report this to canon", "send this to the toolkit", or "file toolkit feedback". Do NOT use for an in-project bug that does not implicate canon.
+description: Formats a report about something broken, missing, or off in canon and files it through `canon feedback`, on a local board or as an issue. Use when asked to "report this to canon", "send this to the toolkit", or "file toolkit feedback". Do NOT use for an in-project bug that does not implicate canon.
 metadata:
   family: upkeep
 ---
 
 # Canon feedback
 
-Format a `## Toolkit feedback` block from the current session, then open it as a GitHub issue on the toolkit repo, labeled `feedback` plus the domain label its surface type names. The toolkit's maintainers triage that queue.
+Format a `## Toolkit feedback` block from the current session, then pipe it to `canon feedback`. It opens a public GitHub issue the toolkit's maintainers triage. When the operator says board, `--board` files it as a task on the toolkit checkout on this machine instead.
 
 ## Guards
 
@@ -15,7 +15,26 @@ Format a `## Toolkit feedback` block from the current session, then open it as a
 - If the surface type is ambiguous (plugin skill vs. CLI vs. seed), ask one line before formatting.
 - Do not probe the project, list files, grep, or read toolkit surfaces. Use only what the session already contains.
 
-## Step 1: build the block
+## Step 1: settle the route, then build the block
+
+The route comes first, since it decides what the report may name. A report takes the public route unless the operator asks for the board in their own words, such as "file it on the board". Never pick the board for them.
+
+- No board asked for: the public route, with nothing to run
+- Board asked for: read the route below, unless the skill that invoked this one already did
+- A follow-up: a public comment, since `--on` refuses `--board`. When the operator said board, build a new report naming the issue under Links instead.
+
+### When the operator says board
+
+Check that a board is in reach before building a report that may name a private project.
+
+```bash
+canon feedback --list --board --json
+```
+
+Read `route` whether the record's `ok` is true or false, since a failed issue read still carries it.
+
+- `checkout` or `board`: the board route. The report becomes a task private to this machine, and Step 2 passes `--board`.
+- Anything else, no record, or an unknown `--board` from an older command: no board is in reach. Say so, and ask whether to open an issue instead, since the operator asked for something private.
 
 ### A follow-up or a new issue
 
@@ -32,7 +51,9 @@ A follow-up carries `### Observed`, `### Changes the fix`, and `### Links`, and 
 
 From the conversation so far, identify:
 
-- Target project name or kind, never its path, which names one machine's folder and nothing triage routes on. Name a private project by kind, such as `a Next.js app`, since reports leave the machine.
+- Target project name or kind, never its path, which names one machine's folder and nothing triage routes on
+  - On the board route, write the project's name, since the report stays on this machine
+  - On the public route, name a private project by kind, per `### Before a public send`
 - Toolkit surface and its type (plugin skill, tooling config, governance rule, seed, or CLI). The type leads `### Surface`, ahead of the first comma, since the CLI labels from it alone.
 - Specific toolkit file or name when the session cites one
 
@@ -69,7 +90,7 @@ Keep Observed and Expected to one or two lines each, so the report scans. Length
 
 A GitHub issue form renders a submitted field as `### <label>`, so one shape reaches the toolkit whichever route a report takes, and the CLI parses both with one parser. The retired `**Surface:**` form is refused, so a block carrying it has to be rewritten.
 
-The issue body is the request. Put everything the toolkit needs to act on it there, since a comment is easy to miss and a body and a comment that differ leave triage choosing. A comment carries only what happens after filing, and goes out as a follow-up through `canon feedback --on`, never a hand-written `gh issue comment`.
+The report body is the request. Put everything the toolkit needs to act on it there, since a comment is easy to miss and a body and a comment that differ leave triage choosing. A comment carries only what happens after filing, and goes out as a follow-up through `canon feedback --on`, never a hand-written `gh issue comment`.
 
 ## Step 2: ship to the toolkit
 
@@ -79,9 +100,18 @@ Detect whether `canon` is on PATH:
 command -v canon >/dev/null 2>&1
 ```
 
-The destination is a public GitHub issue on the toolkit repo, so the report leaves the machine. Hold it and ask when the operator has marked it sensitive, and never send it on a guess.
+### Before a public send
 
-Before the pipe below, run the scan in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` against the composed block, phase-label half included. Nothing else checks what reaches the remote, so this scan is the only gate.
+These checks run on the public route and on every follow-up. Skip them on the board route, which writes nothing public.
+
+- Name a private project by kind in every field, such as `a Next.js app`, and leave out its paths and its links
+  - A follow-up has no project field, so read its Observed and Links sections for a name
+- Hold the report and ask when the operator has marked it sensitive, and never send it on a guess
+- Run the scan in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` against the composed block, phase-label half included. Nothing else checks what reaches the remote, so this scan is the only gate.
+
+### Pipe the block
+
+Both routes take the block on stdin. This form opens an issue, and the board route adds `--board` to the command.
 
 ```bash
 cat <<'EOF' | canon feedback
@@ -101,18 +131,26 @@ cat <<'EOF' | canon feedback --on <issue>
 EOF
 ```
 
-The CLI opens a GitHub issue on the toolkit repo, labeled `feedback` and each domain label the surface type names, such as `area: skills` for a plugin skill, and prints the issue URL for this skill to report on its own line. A domain label the toolkit repo lacks is left off, and the report is still filed.
+### What the CLI does with it
 
-The CLI needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
+On the board route the CLI prints the path of the task it wrote.
+
+On the public route the CLI labels the issue `feedback` and each domain label the surface type names, such as `area: skills` for a plugin skill. A domain label the toolkit repo lacks is left off, and the report is still filed. An issue needs `gh` authenticated, and `git-issue` is not the route, since it files on the current repository.
 
 ### Reading the outcome
 
-Read the outcome off stdout, never off the exit code, since a shell wrapper can flatten it. Stdout takes one of three shapes:
+Read the outcome off stdout, never off the exit code, since a shell wrapper can flatten it. Stdout takes one of these shapes:
 
+- An absolute path ending in `.md` is the filed task. Report it on its own line, then run Step 4.
 - A line opening with `https://` is the filed issue, or the posted comment for a follow-up. Report the URL.
-- A block opening with `## Toolkit feedback` is a failed call. Show it in chat with the stderr reason and `📋 Paste this into an issue at https://github.com/erclx/canon/issues/new`.
-- The same block on a follow-up is a failed comment. Show it the same way, pointing the paste line at the issue's own URL.
 - Empty stdout is a refusal. Step 3 says how to repair it from stderr.
+
+A block opening with `## Toolkit feedback` is a report that was not filed, and stderr says which case it is:
+
+- An issue call failed. Show it in chat with the stderr reason and `📋 Paste this into an issue at https://github.com/erclx/canon/issues/new`.
+- A follow-up's comment failed. Show the block the same way, pointing the paste line at the issue's own URL.
+- A `--board` call failed. Show the block with the reason and no paste line, since nothing went to GitHub and an issue is the operator's call.
+  - Re-run once when the reason says another command held the board
 
 If `canon` is not on PATH, fall back: print the block in chat and tell the user `📋 Copy the block above into a toolkit-repo session.`
 
@@ -120,6 +158,21 @@ If `canon` is not on PATH, fall back: print the block in chat and tell the user 
 
 A report that was not filed reads one of two ways on stdout, and stderr carries the reason in both:
 
+- Empty stdout, with `--board` named as an unknown option. The command predates it, so ask whether to open an issue, and never drop the flag unasked.
 - Empty stdout, with a named missing field on stderr. Add that heading with a real value or its stated fallback, then re-run. Do not report the defect as filed.
 - Empty stdout on a follow-up naming a field, an unreadable number, a closed issue, or a missing label. Repair the field or number, or file a new issue for a closed or unlabeled one.
 - The block on stdout, with `gh` absent or its call failed on stderr, which names which, since the two repairs differ. Show the block in chat with the reason and the paste line from Step 2.
+
+## Step 4: tell a running orchestrator
+
+Run this only when stdout was a task path. An orchestrator owns the order of its board, and it learns of a task filed from outside only when told.
+
+1. Take the checkout's root from the path, being everything before `/.canon/tasks/`.
+2. Read `canon sessions list --json` and keep each row whose `repository` is that root's `.git` folder and whose `name` starts with `orchestrator-`, leaving out this session's own row.
+3. Send each one this line through `canon:session-relay`, naming the operator's ask to file the report, since the relay refuses another repository without one:
+
+```plaintext
+Feedback filed on the backlog: <path>
+```
+
+Send nothing when no row matches or the read fails, since the task is already on the backlog. Say in the report which of the two it was.
