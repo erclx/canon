@@ -32,6 +32,7 @@ export const E2E_GROUPS = {
     'src/driver/drive.e2e.test.ts',
     'src/inventory/frames.e2e.test.ts',
     'src/inventory/walk.e2e.test.ts',
+    'src/prototype/bar.e2e.test.ts',
     'src/take/film-fullscreen.e2e.test.ts',
     'src/take/film-network.e2e.test.ts',
     'src/take/film-slow.e2e.test.ts',
