@@ -1,7 +1,7 @@
 import { existsSync, type Stats } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
+import { isRecordEntry, RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
 import { candidateFolders } from '@/records/backup'
 
 /**
@@ -11,6 +11,22 @@ import { candidateFolders } from '@/records/backup'
  */
 export function sizedFolders(root: string): string[] {
   return [...candidateFolders(root), SCRATCH]
+}
+
+/**
+ * Folders canon writes under `.canon/` alone. They stay out of `RECORD_ENTRIES`, since that
+ * list also names what a migration moves out of `.claude/`.
+ */
+const CANON_ONLY_FOLDERS: readonly string[] = [
+  'board',
+  'compact',
+  'dispatch',
+  'video',
+]
+
+/** Whether canon writes a folder of this name, so anything else is a stray someone left. */
+function isKnownFolder(folder: string): boolean {
+  return isRecordEntry(folder) || CANON_ONLY_FOLDERS.includes(folder)
 }
 
 /**
@@ -29,6 +45,8 @@ export interface WindowCount {
 export interface FolderSize {
   /** Relative to the record root, which is the name a reader opens. */
   readonly folder: string
+  /** True for a folder canon writes, false for a stray one. */
+  readonly known: boolean
   readonly present: boolean
   readonly files: number
   readonly bytes: number
@@ -146,10 +164,18 @@ async function measure(
   now: number,
 ): Promise<FolderSize> {
   const path = recordDir(root, folder)
+  const known = isKnownFolder(folder)
   const empty = GROWTH_WINDOWS.map((days) => ({ days, files: 0 }))
 
   if (!existsSync(path)) {
-    return { folder, present: false, files: 0, bytes: 0, touched: empty }
+    return {
+      folder,
+      known,
+      present: false,
+      files: 0,
+      bytes: 0,
+      touched: empty,
+    }
   }
 
   const walked = emptyWalk()
@@ -157,6 +183,7 @@ async function measure(
 
   return {
     folder,
+    known,
     present: true,
     files: walked.files,
     bytes: walked.bytes,

@@ -33,6 +33,8 @@ printf '.canon/\n' >> .gitignore
 - `size` reports one row per folder, heaviest first, with file count, bytes, and growth over 7 and 30 days. After a `pull` every file reads as new.
 - `prune-tmp` lists scratch untouched for 14 days and deletes it only with `--write`
 
+In the `size --json` record, `known` is false on a folder canon does not write, such as an old design round left there by hand.
+
 `push` never carries the two kinds of file below.
 
 - A file `canon secrets scan` would report refuses the whole push, under `blocked`. Remove the credential, then push again.
