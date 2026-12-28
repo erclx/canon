@@ -14,6 +14,8 @@ export interface RawCheckRun {
   readonly id?: number
   /** The run's page, which a failing check is named with. */
   readonly details_url?: string
+  /** The app that reported it. Only an Actions run keeps a job log. */
+  readonly app?: { readonly slug?: string } | null
 }
 
 /** One row of `repos/{owner}/{repo}/commits/<sha>/status`, newest per context already. */

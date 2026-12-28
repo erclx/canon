@@ -223,6 +223,124 @@ describe('canon pr reads through REST alone', () => {
     expect(record).toMatchObject({ conflicted: false, mergeState: 'UNKNOWN' })
   })
 
+  describe('checks with a job left out and its logs read', () => {
+    const job = (id: number, name: string, over = {}) => ({
+      head_sha: tip,
+      status: 'completed',
+      conclusion: 'success',
+      name,
+      id,
+      app: { slug: 'github-actions' },
+      ...over,
+    })
+    const flakyLog = [
+      '2026-12-28T09:20:30.8Z   1 flaky',
+      '2026-12-28T09:20:30.8Z     [chromium] › tests/a.spec.ts:2:31 › opens ───',
+      '2026-12-28T09:20:30.8Z   3 passed (2s)',
+      '',
+    ].join('\n')
+
+    beforeEach(() => {
+      const runs = [
+        job(1, 'E2E'),
+        job(2, 'Unit'),
+        job(3, 'Changes', { conclusion: 'skipped' }),
+        job(4, 'Preview', { app: { slug: 'vercel' } }),
+        job(5, '🍎 macOS Tests', { status: 'in_progress', conclusion: null }),
+      ]
+      writeFixture('checks.json', {
+        total_count: runs.length,
+        check_runs: runs,
+      })
+      writeFixture('log-1.txt', flakyLog)
+    })
+
+    it('should finish past the skipped job, listing the retried test and the unread log', async () => {
+      const record = await runVerb('checks', [
+        '7',
+        '--wait',
+        '1',
+        '--skip',
+        'macos',
+        '--skip',
+        'widnows',
+        '--retried',
+      ])
+
+      expect(record).toMatchObject({
+        reason: 'finished',
+        state: 'passing',
+        skipped: ['🍎 macOS Tests'],
+        unfinished: [],
+        unmatchedSkips: ['widnows'],
+        retried: [
+          {
+            file: 'tests/a.spec.ts',
+            line: 2,
+            title: 'opens',
+            project: 'chromium',
+            job: 'E2E',
+          },
+        ],
+        logsRead: 1,
+        unreadLogs: ['Unit'],
+      })
+    })
+
+    it('should name a job still going when the time runs out, and its log as unread', async () => {
+      const record = await runVerb('checks', ['7', '--wait', '0', '--retried'])
+
+      expect(record).toMatchObject({
+        reason: 'timeout',
+        unfinished: ['🍎 macOS Tests'],
+        unreadLogs: ['Unit', '🍎 macOS Tests'],
+      })
+    })
+
+    it('should leave a failed job it skips out of the state', async () => {
+      writeFixture('checks.json', {
+        total_count: 2,
+        check_runs: [
+          job(1, 'Unit'),
+          job(2, 'macOS', { conclusion: 'failure' }),
+        ],
+      })
+
+      const record = await runVerb('checks', ['7', '--skip', 'macos'])
+
+      expect(record).toMatchObject({ state: 'passing', skipped: ['macOS'] })
+      expect(record.failed).toBeUndefined()
+    })
+
+    it('should keep the plain record as it was', async () => {
+      const record = await runVerb('checks', ['7'])
+
+      expect(Object.keys(record).sort()).toEqual([
+        'branch',
+        'collapsed',
+        'conflicted',
+        'foreign',
+        'matched',
+        'mergeState',
+        'number',
+        'reported',
+        'root',
+        'state',
+        'statuses',
+        'tip',
+      ])
+    })
+
+    it.each([
+      ['bad-wait', ['--wait', 'soon']],
+      ['bad-skip', ['--skip', '']],
+    ])('should refuse %s', async (reason, flags) => {
+      const record = await runVerb('checks', ['7', ...flags])
+
+      expect(record.reason).toBe(reason)
+    })
+  })
+
   describe('checks over the required set', () => {
     function stageRuns(checkConclusion: string): void {
       writeFixture('checks.json', {

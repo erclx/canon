@@ -3,10 +3,23 @@ import type { Command } from 'commander'
 import {
   type CheckRunListing,
   collapseChecks,
+  type ConflictedReading,
+  type RawCheckRun,
+  type RawStatus,
   withMergeState,
 } from '@/pr/checks'
-import { resolveTip } from '@/pr/head'
 import {
+  isSkipped,
+  type JobsReading,
+  type SortedJobs,
+  sortJobs,
+  waitForJobs,
+} from '@/pr/checks-wait'
+import { resolveTip } from '@/pr/head'
+import { parseRetried, type RetriedTest } from '@/pr/retried'
+import { mapPool } from '@/commands/pr/evidence'
+import {
+  LIFT_REFUSALS,
   readRequiredChecks,
   readStatuses,
   warnAdvisory,
@@ -14,14 +27,19 @@ import {
 } from '@/commands/pr/gates'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
-  PULL_REFUSALS,
+  type NumberedRefusal,
   ReadOptions,
   gh,
   readIdentity,
+  readJobLog,
+  readQuotaShare,
   refReader,
   refusePull,
   refuseWith,
+  waitSleep,
 } from '@/commands/pr/pull'
+
+const BAD_SKIP = '--skip takes part of a job name, not an empty one.'
 
 export function registerChecks(pr: Command): void {
   pr.command('checks')
@@ -34,6 +52,20 @@ export function registerChecks(pr: Command): void {
     .option(
       '--required',
       "Gate the state on the base branch's required checks, naming the rest apart",
+    )
+    .option(
+      '--wait <seconds>',
+      'Hold until every job but the skipped ones is done',
+    )
+    .option(
+      '--skip <name>',
+      'Leave out each job whose name holds this, in either case, repeatable',
+      (name: string, names: readonly string[]) => [...names, name],
+      [],
+    )
+    .option(
+      '--retried',
+      'List each test that passed only on a retry, read off the job logs',
     )
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
@@ -80,14 +112,46 @@ export function registerChecks(pr: Command): void {
         '`conflicted: true` beside it when `mergeStateStatus` reads DIRTY and no',
         'run belongs to the tip, and a caller stops waiting and rebases.',
         '',
+        '`--skip <name>` leaves a job out of `state`, the wait, and the log',
+        'read. The record adds `skipped` naming each job left out, `unfinished`',
+        'naming each other job still going, and `unmatchedSkips` naming each',
+        'skip that matched no job. A required check left out reads pending.',
+        '`--wait` and `--retried` add the same three.',
+        '',
+        '`--wait <seconds>` reads the tip again until every job left in is done',
+        'on two reads in a row, ten seconds apart, since a job is listed only',
+        'once the jobs it needs are done. A failed job does not end it. The gap',
+        'starts at 30 seconds and grows by half each read up to 120. A push',
+        'moves what it reads, so compare `tip` with the commit you started on.',
+        'The record adds `waitedSeconds` and `reason`:',
+        '  finished    every job left in is done, whatever it says',
+        '  timeout     the time ran out, with `unfinished` naming what still ran,',
+        '              or no job had started',
+        '  conflicted  the branch conflicts with its base, so no job will start',
+        'A wait past 600 seconds outlasts a foreground shell call, so run it in',
+        'the background.',
+        '',
+        '`--retried` reads the log of each finished GitHub Actions job for the',
+        'summary Playwright writes. The record adds `retried`, each with `file`,',
+        '`line`, `title`, `job`, and `project` where the log names one,',
+        '`logsRead`, and `unreadLogs` naming each job still going or whose log',
+        'could not be read in full. An unread log is not a clean one, and Vitest',
+        'prints nothing for a retried pass.',
+        '',
+        'Two flag refusals join the list above:',
+        '  bad-wait  --wait takes a whole number of seconds',
+        '  bad-skip  --skip was given an empty name',
+        '',
         'Exit codes:',
         '  0  the runs for the tip were read, whatever they say',
-        '  1  refused, with the reason on stderr or in the JSON record',
+        '  1  refused, with the reason on stderr or in the JSON record, or a',
+        '     wait ended on `timeout` or `conflicted`',
         '',
         'Examples:',
         '  canon pr checks',
         '  canon pr checks 1341 --json',
         '  canon pr checks 1341 --required --json',
+        '  canon pr checks 1341 --wait 1200 --skip macos --retried --json',
         '',
       ].join('\n'),
     )
@@ -98,6 +162,235 @@ export function registerChecks(pr: Command): void {
 
 interface ChecksOptions extends ReadOptions {
   readonly required?: boolean
+  readonly wait?: string
+  readonly skip: readonly string[]
+  readonly retried?: boolean
+}
+
+/** Everything one read of the tip found, with what the wait decides on. */
+interface TipReading extends JobsReading {
+  readonly number?: number
+  readonly branch: string
+  readonly runs: readonly RawCheckRun[]
+  readonly statuses: readonly RawStatus[]
+  readonly required?: ReadonlySet<string>
+  readonly reading: ConflictedReading
+}
+
+type TipRead =
+  | { readonly kind: 'read'; readonly value: TipReading }
+  | { readonly kind: 'refused'; readonly refusal: NumberedRefusal }
+
+const RUNS_UNREADABLE: TipRead = {
+  kind: 'refused',
+  refusal: { reason: 'runs-unreadable' },
+}
+
+/** Whether a commit status has settled, which only `pending` has not. */
+function isSettled({ state }: RawStatus): boolean {
+  return state !== undefined && state !== 'pending'
+}
+
+async function readTipChecks(
+  root: string,
+  number: string | undefined,
+  opts: ChecksOptions,
+): Promise<TipRead> {
+  const read = await readIdentity(root, number)
+  if (read.kind === 'refused') return { kind: 'refused', refusal: read }
+
+  const { identity } = read
+  const resolved = await resolveTip(identity.branch, refReader(root))
+  if (resolved.kind === 'refused') return { kind: 'refused', refusal: resolved }
+  const { tip } = resolved
+
+  // Raised to the endpoint's maximum rather than paged, since a count above the rows reads pending.
+  const listed = await gh(root, [
+    'api',
+    `repos/{owner}/{repo}/commits/${tip}/check-runs?per_page=100`,
+  ])
+  if (listed === null) return RUNS_UNREADABLE
+
+  let listing: CheckRunListing
+  try {
+    listing = JSON.parse(listed)
+  } catch {
+    return RUNS_UNREADABLE
+  }
+
+  const [statuses, ruled] = await Promise.all([
+    readStatuses(root, tip),
+    opts.required === true
+      ? readRequiredChecks(root, identity.base)
+      : Promise.resolve(undefined),
+  ])
+  if (statuses === undefined) return RUNS_UNREADABLE
+
+  // An empty set gates on every check, so an unread rule set never reads as nothing required.
+  const required =
+    opts.required === true ? (ruled ?? new Set<string>()) : undefined
+
+  const all = listing.check_runs ?? []
+  const isKept = (name: string | undefined): boolean =>
+    !isSkipped(name ?? '', opts.skip)
+  const kept = all.filter(({ name }) => isKept(name))
+  const reported = listing.total_count ?? all.length
+  // The conflict is read off every run, since a skipped one also shows the merge ref exists.
+  const whole = withMergeState(
+    identity.mergeState,
+    collapseChecks(tip, listing, required, statuses),
+  )
+  const reading: ConflictedReading = {
+    ...collapseChecks(
+      tip,
+      { check_runs: kept, total_count: reported - (all.length - kept.length) },
+      required,
+      statuses.filter(({ context }) => isKept(context)),
+    ),
+    conflicted: whole.conflicted,
+    ...(whole.mergeState !== undefined && { mergeState: whole.mergeState }),
+  }
+  const runs = all.filter(({ head_sha }) => head_sha === tip)
+
+  return {
+    kind: 'read',
+    value: {
+      ...(identity.number !== undefined && { number: identity.number }),
+      branch: identity.branch,
+      runs,
+      statuses,
+      ...(required !== undefined && { required }),
+      reading,
+      jobs: [
+        ...runs.map(({ name, status }) => ({
+          name: name ?? '',
+          isDone: status === 'completed',
+        })),
+        ...statuses.map((status) => ({
+          name: status.context ?? '',
+          isDone: isSettled(status),
+        })),
+      ],
+      isPartial: reported > all.length || runs.length < all.length,
+      isConflicted: whole.conflicted,
+    },
+  }
+}
+
+/** How a wait ended, absent when the caller asked for one plain read. */
+interface WaitEnding {
+  readonly reason: 'finished' | 'timeout' | 'conflicted'
+  readonly waitedSeconds: number
+}
+
+type ChecksOutcome =
+  | {
+      readonly kind: 'read'
+      readonly value: TipReading
+      readonly jobs: SortedJobs
+      readonly waited?: WaitEnding
+    }
+  | { readonly kind: 'refused'; readonly refusal: NumberedRefusal }
+
+/** One read of the tip, or the read a wait ended on. */
+async function readOutcome(
+  root: string,
+  number: string | undefined,
+  opts: ChecksOptions,
+): Promise<ChecksOutcome> {
+  if (opts.wait === undefined) {
+    const read = await readTipChecks(root, number, opts)
+    if (read.kind === 'refused') return read
+    return { ...read, jobs: sortJobs(read.value.jobs, opts.skip) }
+  }
+
+  let refusal: NumberedRefusal = { reason: 'gh-failed' }
+  const ending = await waitForJobs<TipReading>(
+    {
+      read: async () => {
+        const read = await readTipChecks(root, number, opts)
+        if (read.kind === 'read') return read.value
+        refusal = read.refusal
+        return undefined
+      },
+      sleep: waitSleep,
+      now: () => Date.now(),
+      readQuotaShare: () => readQuotaShare(root),
+    },
+    { waitSeconds: Number(opts.wait), skip: opts.skip },
+  )
+  if (ending.kind === 'refused') return { kind: 'refused', refusal }
+  const { reason, reading, jobs, waitedSeconds } = ending
+  return {
+    kind: 'read',
+    value: reading,
+    jobs,
+    waited: { reason, waitedSeconds },
+  }
+}
+
+interface RetriedReport {
+  readonly retried: readonly (RetriedTest & { readonly job: string })[]
+  readonly logsRead: number
+  /** Each job whose log is not wholly read, so its answer is unknown rather than clean. */
+  readonly unreadLogs: readonly string[]
+}
+
+/** The most logs read at once, since each can run to megabytes. */
+const LOG_READS = 6
+
+/** Reads the log of every Actions job left in. A job that never ran keeps no log to read. */
+async function readRetried(
+  root: string,
+  runs: readonly RawCheckRun[],
+  skip: readonly string[],
+): Promise<RetriedReport> {
+  const jobs = runs.filter(
+    ({ app, conclusion, name }) =>
+      app?.slug === 'github-actions' &&
+      conclusion !== 'skipped' &&
+      !isSkipped(name ?? '', skip),
+  )
+  const reads = await mapPool(jobs, LOG_READS, async (run) => {
+    const { id, name = '', status } = run
+    const log =
+      status === 'completed' && id !== undefined
+        ? await readJobLog(root, id)
+        : null
+    return { job: name, read: log === null ? undefined : parseRetried(log) }
+  })
+  return {
+    retried: reads.flatMap(({ job, read }) =>
+      (read?.tests ?? []).map((test) => ({ ...test, job })),
+    ),
+    logsRead: reads.filter(({ read }) => read !== undefined).length,
+    unreadLogs: reads.flatMap(({ job, read }) =>
+      read?.isWhole === true ? [] : [job],
+    ),
+  }
+}
+
+function logRetried({ retried, logsRead, unreadLogs }: RetriedReport): void {
+  logStep('Retried tests')
+  logInfo(`${plural(logsRead, 'job log')} read`)
+  for (const { file, line, title, job } of retried) {
+    logWarn(`${file}:${line} ${title}, in ${job}`)
+  }
+  for (const job of unreadLogs) logWarn(`unread: ${job}`)
+}
+
+function logJobs({ skipped, unfinished, unmatchedSkips }: SortedJobs): void {
+  for (const name of skipped) logInfo(`skipped: ${name}`)
+  for (const name of unfinished) logWarn(`still going: ${name}`)
+  for (const part of unmatchedSkips) {
+    logWarn(`--skip ${part} matched no job, so nothing was left out for it`)
+  }
+}
+
+const WAIT_LINES: Record<WaitEnding['reason'], string> = {
+  finished: 'every job left in is done',
+  timeout: 'the time ran out before every job left in was done',
+  conflicted: 'the branch conflicts with its base, so no job will start',
 }
 
 async function runChecks(
@@ -109,75 +402,29 @@ async function runChecks(
 
   intro('canon pr checks')
 
-  const read = await readIdentity(root, number)
-  if (read.kind === 'refused') {
-    return refusePull(read, emitJson, root)
+  if (opts.wait !== undefined && !/^\d+$/.test(opts.wait)) {
+    return refuseWith('bad-wait', LIFT_REFUSALS['bad-wait'], emitJson, root)
+  }
+  if (opts.skip.some((part) => part.trim() === '')) {
+    return refuseWith('bad-skip', BAD_SKIP, emitJson, root)
   }
 
-  const { identity } = read
-  const resolved = await resolveTip(identity.branch, refReader(root))
-  if (resolved.kind === 'refused') {
-    return refusePull(resolved, emitJson, root)
+  const outcome = await readOutcome(root, number, opts)
+  if (outcome.kind === 'refused') {
+    return refusePull(outcome.refusal, emitJson, root)
   }
-
-  // Raised to the endpoint's maximum rather than paged, since a count above the rows reads pending.
-  const listed = await gh(root, [
-    'api',
-    `repos/{owner}/{repo}/commits/${resolved.tip}/check-runs?per_page=100`,
-  ])
-  if (listed === null) {
-    return refuseWith(
-      'runs-unreadable',
-      PULL_REFUSALS['runs-unreadable'],
-      emitJson,
-      root,
-    )
-  }
-
-  let listing: CheckRunListing
-  try {
-    listing = JSON.parse(listed)
-  } catch {
-    return refuseWith(
-      'runs-unreadable',
-      PULL_REFUSALS['runs-unreadable'],
-      emitJson,
-      root,
-    )
-  }
-
-  const [statuses, ruled] = await Promise.all([
-    readStatuses(root, resolved.tip),
-    opts.required === true
-      ? readRequiredChecks(root, identity.base)
-      : Promise.resolve(undefined),
-  ])
-  if (statuses === undefined) {
-    return refuseWith(
-      'runs-unreadable',
-      PULL_REFUSALS['runs-unreadable'],
-      emitJson,
-      root,
-    )
-  }
-
-  // An empty set gates on every check, so an unread rule set never reads as nothing required.
-  const required =
-    opts.required === true ? (ruled ?? new Set<string>()) : undefined
+  const { jobs, waited, value } = outcome
+  const { branch, reading, required, runs, statuses } = value
   const gating =
     required === undefined
       ? undefined
       : required.size > 0
         ? 'required'
         : 'every'
-  const reading = withMergeState(
-    identity.mergeState,
-    collapseChecks(resolved.tip, listing, required, statuses),
-  )
 
   logStep('Scope')
   logInfo(
-    `${identity.branch} at ${reading.tip.slice(0, 8)}, ${plural(reading.matched, 'run')} and ${statuses.length} ${statuses.length === 1 ? 'status' : 'statuses'} belonging to it`,
+    `${branch} at ${reading.tip.slice(0, 8)}, ${plural(reading.matched, 'run')} and ${statuses.length} ${statuses.length === 1 ? 'status' : 'statuses'} belonging to it`,
   )
   // Named apart from the count above, since a foreign-commit run alone makes the verdict pending.
   if (reading.foreign > 0) {
@@ -229,20 +476,34 @@ async function runChecks(
   warnAdvisory(reading.advisory)
   warnRunning(reading.running)
 
+  const isSorted =
+    waited !== undefined || opts.skip.length > 0 || opts.retried === true
+  if (isSorted) logJobs(jobs)
+  if (waited !== undefined) {
+    const say = waited.reason === 'finished' ? logInfo : logWarn
+    say(`${WAIT_LINES[waited.reason]}, after ${waited.waitedSeconds}s`)
+  }
+  const retried =
+    opts.retried === true ? await readRetried(root, runs, opts.skip) : undefined
+  if (retried !== undefined) logRetried(retried)
+
   outro()
 
   if (emitJson) {
     process.stdout.write(
       `${JSON.stringify({
         root,
-        ...(identity.number !== undefined && { number: identity.number }),
-        branch: identity.branch,
+        ...(value.number !== undefined && { number: value.number }),
+        branch,
         statuses: statuses.length,
         ...(gating !== undefined && { gating }),
         ...reading,
+        ...(isSorted && jobs),
+        ...waited,
+        ...retried,
       })}\n`,
     )
   }
 
-  return 0
+  return waited === undefined || waited.reason === 'finished' ? 0 : 1
 }
