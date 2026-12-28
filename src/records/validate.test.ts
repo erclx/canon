@@ -1268,6 +1268,33 @@ describe('validateRecords', () => {
     })
   })
 
+  it('should report an older plan under coverage and never findings', async () => {
+    mkdirSync(join(ROOT, 'claude/skills'), { recursive: true })
+    await seedPlan(
+      'feature-a-b.md',
+      conformingPlan()
+        .replace(
+          '**Review focus:**\n\nNone identified.',
+          '**Review focus:**\n\n- An empty list: prints nothing',
+        )
+        .replace(
+          '**Files to touch:**\n',
+          '**Files to touch:**\n\n- `claude/skills/a/SKILL.md`: changes it',
+        ),
+    )
+
+    const outcome = await validateRecords(ROOT, 'plans')
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      findings: [],
+      coverage: [
+        { kind: 'case-unhandled', record: 'feature-a-b.md' },
+        { kind: 'descriptions-missing', record: 'feature-a-b.md' },
+      ],
+    })
+  })
+
   it('should report a counterpart-class plan in a project keeping stacks', async () => {
     mkdirSync(join(ROOT, 'tooling/base'), { recursive: true })
     await writeFile(join(ROOT, 'tooling/base/manifest.toml'), '')

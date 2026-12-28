@@ -285,6 +285,42 @@ describe('canon records validate plans', () => {
     ])
   })
 
+  it('should exit 0 on a plan whose review case names no handler', async () => {
+    await writeFile(
+      join(root, '.canon', 'plans', 'feature-old.md'),
+      [
+        '# Feature: Unhandled case',
+        '## Summary',
+        '- The goal',
+        '## Files to touch',
+        '- `src/a.ts`: the change',
+        '## Verification',
+        '- It works: `bun run check`',
+        '## Risks',
+        'None identified.',
+        '## Review focus',
+        '- An empty list: prints nothing',
+        '## Questions',
+        'None identified.',
+      ].join('\n\n'),
+    )
+
+    const result = await runCli([
+      'records',
+      'validate',
+      'plans',
+      '--json',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      findings: [],
+      coverage: [{ kind: 'case-unhandled', record: 'feature-old.md' }],
+    })
+  })
+
   it('should exit 0 on a plan missing structure criteria alone', async () => {
     await writeFile(
       join(root, '.canon', 'plans', 'feature-old.md'),
