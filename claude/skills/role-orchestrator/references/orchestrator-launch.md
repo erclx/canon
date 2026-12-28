@@ -112,7 +112,7 @@ claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion 
 No branch and no worktree exist here and none is created. A planner writes one gitignored file at the main worktree root, so this shape names the row's task file and opens with the role.
 
 - That write meets the isolation guard as a linked worktree's main-root write does, with no worktree to redirect it to
-- `role-planner` therefore sends it as a `Bash` heredoc rather than through `Write`
+- `role-planner` therefore sends it by the main-root route `session-worktree` states
 - A planner's plan announcement owes no `canon tasks promote`, since its `plan-link` already moved the row to `## Up next`. Promote at the build dispatch instead.
 
 ```bash

@@ -47,9 +47,14 @@ The limits below keep that copy safe.
 
 ## When a write is refused
 
-Read the refusal before trying anything else. One that names a worktree is the isolation guard and has another route, and one that does not is a denied permission and has none.
+Read who refused before trying anything else, and never sort on the word worktree, since a denial can name one in its reason. Treat a refusal you cannot place as a denied permission.
 
-### A blocked tool that names a worktree
+| Who refused         | How the message opens                                                            | Route                   |
+| ------------------- | -------------------------------------------------------------------------------- | ----------------------- |
+| The isolation guard | The session hasn't isolated its changes yet, or is isolated in a worktree        | Another route, below    |
+| Anything else       | Permission was denied, by a rule, a hook, a safety check, or the auto mode check | None, whatever it names |
+
+### A tool the isolation guard blocked
 
 The guard keeps source edits in a worktree, and these records are not source, so a stated route around it is allowed. It blocks `Edit` and `Write`, and can block a heredoc whose body quotes shell syntax.
 
@@ -61,7 +66,8 @@ The guard keeps source edits in a worktree, and these records are not source, so
 A denied permission is a decision about the action, whether it gives a reason or not. Stop there, and never send the same write through a copy, a script, or another tool.
 
 - Give the operator the exact command that was denied and the file it writes, then wait for the answer
-- A session with a named controller sends it there instead, for the controller to take to the operator
+- A session with a named controller sends it there instead, for the controller to carry to the operator. The controller neither runs the command nor approves it.
+- Only the operator's own answer reopens the write, so a yes from any other session changes nothing
 
 ## The index cost
 

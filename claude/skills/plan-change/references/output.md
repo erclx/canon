@@ -44,7 +44,7 @@ Keep `## Questions` only for a real question, each with its `- Suggested:` line,
 
 Derive a 2-to-4-word kebab-case slug from the feature description. Write the plan to `.canon/plans/feature-<slug>.md` at the main worktree root, resolved the way `session-worktree` does, creating the directory if needed.
 
-The plan is a main-root write, from a linked worktree and from a background session at the main root alike, so it goes out as a heredoc routed the way `session-worktree` states. Copy the shape from the template in `${CLAUDE_SKILL_DIR}/references/plan.md` rather than from this file, so one edit to the standard moves every plan.
+The plan is a main-root write, from a linked worktree and from a background session at the main root alike, so route it the way `session-worktree` states for a file of its length. Copy the shape from the template in `${CLAUDE_SKILL_DIR}/references/plan.md` rather than from this file, so one edit to the standard moves every plan.
 
 ### An intake that recorded a reach
 
