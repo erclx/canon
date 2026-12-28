@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.173.0](https://github.com/erclx/canon/compare/v5.172.0...v5.173.0) (2026-12-28)
+
+
+### Features
+
+* **design-pick:** put a note on a board page when asked ([#4016](https://github.com/erclx/canon/issues/4016)) ([1e982a6](https://github.com/erclx/canon/commit/1e982a6f320c29f81963f61163c444bc961af1d9))
+* **dispatch:** list queued prompts in the board's order ([#4014](https://github.com/erclx/canon/issues/4014)) ([0c026b0](https://github.com/erclx/canon/commit/0c026b0a63349a618680e2816db6998c66cfd59d))
+* **hooks:** send back a launch prompt pasted in chat ([#4015](https://github.com/erclx/canon/issues/4015)) ([2b71708](https://github.com/erclx/canon/commit/2b71708d6ee844fbfebdd91ff12eabd31e018e5a))
+* **skills:** prove readme claims and show a rewrite before it lands ([#4013](https://github.com/erclx/canon/issues/4013)) ([4888ad1](https://github.com/erclx/canon/commit/4888ad14d3bc2d6a680f2ea9f9b00e6adbe42784))
+* **sync:** warn when a machine still hides Claude's credit ([#4017](https://github.com/erclx/canon/issues/4017)) ([1a3e2af](https://github.com/erclx/canon/commit/1a3e2af6a4d0bef9c0aaa6b60e42b0ff9a5b1880))
+
 ## [5.172.0](https://github.com/erclx/canon/compare/v5.171.0...v5.172.0) (2026-12-28)
 
 
