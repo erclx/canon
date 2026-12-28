@@ -18,6 +18,7 @@ import {
   type LongFile,
   type LongFunction,
   longCode,
+  NEAR_FILE_CHECKPOINT,
   type UnreadFile,
 } from '@/code/length'
 import { listRepositoryFiles } from '@/git/files'
@@ -70,6 +71,8 @@ export function register(program: Command): void {
         'test_ functions in a test_*.py or *_test.py file are not read. A Python file',
         'whose strings, brackets, or indentation cannot be followed is listed under',
         'unreadFiles with its line and reason, never skipped in silence.',
+        `A file past ${NEAR_FILE_CHECKPOINT} lines and not past ${FILE_LINE_LIMIT} is listed as close to the`,
+        'limit, longest first, under nearFiles with its nearFileCheckpoint.',
         'None of these moves the exit code.',
         '',
         `File length counts .${LENGTH_EXTENSIONS.join(', .')}.`,
@@ -133,7 +136,7 @@ async function runAudit(
     )
     .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
 
-  const { longFiles, longFunctions, unreadFiles } = longCode(
+  const { longFiles, nearFiles, longFunctions, unreadFiles } = longCode(
     codeFiles.map((file) => ({
       file,
       source: readFileSync(join(root, file), 'utf8'),
@@ -142,7 +145,13 @@ async function runAudit(
 
   intro('canon code audit')
   report(files.length, blocks)
-  reportLength(codeFiles.length, longFiles, longFunctions, unreadFiles)
+  reportLength(
+    codeFiles.length,
+    longFiles,
+    nearFiles,
+    longFunctions,
+    unreadFiles,
+  )
   outro()
 
   if (emitJson) {
@@ -159,8 +168,10 @@ async function runAudit(
           branches: block.branches,
         })),
         fileLimit: FILE_LINE_LIMIT,
+        nearFileCheckpoint: NEAR_FILE_CHECKPOINT,
         functionCheckpoint: FUNCTION_LINE_CHECKPOINT,
         longFiles,
+        nearFiles,
         longFunctions,
         unreadFiles,
         lengthExtensions: LENGTH_EXTENSIONS,
@@ -194,6 +205,7 @@ function report(files: number, blocks: readonly EmbeddedBlock[]): void {
 function reportLength(
   files: number,
   longFiles: readonly LongFile[],
+  nearFiles: readonly LongFile[],
   longFunctions: readonly LongFunction[],
   unreadFiles: readonly UnreadFile[],
 ): void {
@@ -203,6 +215,11 @@ function reportLength(
   if (longFiles.length === 0) logInfo(`No file past ${FILE_LINE_LIMIT} lines.`)
   for (const file of longFiles) {
     logWarn(`${file.file} runs ${plural(file.lines, 'line')}`)
+  }
+  for (const file of nearFiles) {
+    logInfo(
+      `${file.file} runs ${plural(file.lines, 'line')}, close to the limit of ${FILE_LINE_LIMIT}`,
+    )
   }
 
   if (longFunctions.length === 0) {

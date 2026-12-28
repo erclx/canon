@@ -36,7 +36,6 @@ export interface KindCount {
   readonly lines: number
 }
 
-/** Code files split by what they are for, each file in exactly one kind. */
 export interface KindCounts {
   readonly code: KindCount
   readonly tests: KindCount
