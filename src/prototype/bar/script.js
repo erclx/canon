@@ -89,10 +89,7 @@
     return row
   }
 
-  /**
-   * Opens on the current row. While open it keeps the keys it handles from the
-   * page, and closed it takes none.
-   */
+  /** An open list keeps the keys it handles from the page, and a closed one takes none. */
   function menu(button, list) {
     const set = (on) => {
       button.setAttribute('aria-expanded', String(on))

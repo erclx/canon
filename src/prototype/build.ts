@@ -138,11 +138,11 @@ function framePage(
     'last',
     [
       `<prototype-bar data-version="${newest}"><template shadowrootmode="open">`,
-      `<style>\n${asset('bar.css')}</style>`,
-      asset('bar.html').trimEnd(),
+      `<style>\n${asset('styles.css')}</style>`,
+      asset('markup.html').trimEnd(),
       `<script type="application/json" class="data">${data}</script>`,
       '</template></prototype-bar>',
-      script('', asset('bar.js')),
+      script('', asset('script.js')),
       ...(existsSync(scenarios)
         ? [script(' type="module"', readFileSync(scenarios, 'utf8'))]
         : []),
