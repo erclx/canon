@@ -98,6 +98,9 @@ describe('listSavedLines', () => {
   it.each([
     ['a shallower heading level', '# In every prompt'],
     ['a deeper heading level', '### in every prompt'],
+    ['a trailing colon', '## In every prompt:'],
+    ['closing marks', '## In every prompt ##'],
+    ['no space after the marks', '##In every prompt'],
   ])('should find the list under %s', async (_, heading) => {
     await writeLaunch(heading, '', '- Be brief.')
 
@@ -140,6 +143,21 @@ describe('listSavedLines', () => {
       'message',
       expect.stringMatching(/^Line 4 of \.canon\/dispatch\/launch\.md /),
     )
+  })
+
+  it.each([
+    ['a misspelled heading', ['## In evry prompt', '- Be brief.']],
+    ['no heading', ['Launch', '- Be brief.']],
+    ['the routes heading', ['## Where each role runs', '- Be brief.']],
+    ['a bold label', ['**In every prompt**', '  - Be brief.']],
+    ['a role name', ['## In evry prompt', '- **Builders:** Be brief.']],
+  ])('should refuse a wish listed under %s', async (_, text) => {
+    await writeLaunch(...text)
+
+    const outcome = await listSavedLines(ROOT, 'worker')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'malformed-launch' })
+    expect(outcome).toHaveProperty('message', expect.stringMatching(/^Line 2 /))
   })
 
   it('should refuse a role canon does not queue', async () => {

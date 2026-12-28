@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -176,7 +177,7 @@ export interface RemoveInput {
 const HEADING = '# Dispatch prompts'
 const EMPTY_LINE = 'No prompts waiting.'
 const MERGE_PREFIX = 'Merge order: '
-const SAVED_LINES = /^Saved lines: (\d+)$/
+const SAVED_LINES = /^Saved lines: (\d+) ([0-9a-f]{8})$/
 /** The command and `Controller:`, which open every fence. */
 const OPENING_LINES = 2
 const FENCE_OPEN = '```text'
@@ -209,6 +210,11 @@ const NAME_CAP = 200
 
 export function promptsPath(root: string): string {
   return join(root, '.canon', 'dispatch', 'prompts.md')
+}
+
+/** Tells a hand edit among the saved lines, which a count alone cannot. */
+function checksum(lines: readonly string[]): string {
+  return createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 8)
 }
 
 function refuse(reason: PromptRefusal, message: string): PromptRefused {
@@ -304,9 +310,15 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
       }
       if (at >= lines.length) return malformed(`a closing "${FENCE_CLOSE}"`)
       if (body.length === 0) return malformed('a command inside the fence')
-      if (savedLines > Math.max(0, body.length - OPENING_LINES)) {
+      const isEdited =
+        count !== null &&
+        (savedLines > body.length - OPENING_LINES ||
+          checksum(body.slice(body.length - savedLines)) !== count[2])
+      if (isEdited) {
         at = countAt
-        return malformed('a count of the last lines in the fence below')
+        return malformed(
+          'the count and checksum of the saved lines ending the fence below',
+        )
       }
       at += 1
       skipBlank()
@@ -350,7 +362,9 @@ export function renderPrompts(queue: PromptQueue): string {
         ...(prompt.name === undefined ? [] : [`Name: ${prompt.name}`]),
         ...(prompt.savedLines === undefined
           ? []
-          : [`Saved lines: ${prompt.savedLines}`]),
+          : [
+              `Saved lines: ${prompt.savedLines} ${checksum(prompt.lines.slice(-prompt.savedLines))}`,
+            ]),
         '',
         FENCE_OPEN,
         ...prompt.lines,

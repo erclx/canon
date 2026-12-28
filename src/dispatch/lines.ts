@@ -31,8 +31,11 @@ const LAUNCH_NAMES: Record<PromptRole, string> = {
 }
 const ROLES = Object.keys(LAUNCH_NAMES) as PromptRole[]
 
-const HEADING = /^(#{1,6})\s+(.+?)\s*$/
+const HEADING = /^(#{1,6})(?!#)\s*(.+?)[\s:]*#*$/
 const LIST_TITLE = 'in every prompt'
+const STRAY_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/
+/** What an item outside the list may say, which is where a role runs. */
+const ROUTE = /^[^:]+:\**\s*(?:by hand|background)\b/i
 const ITEM = /^(?:[-*+]|\d+[.)])(?:\s+(.*))?$/
 const NAMED_ITEM = /^(\*\*)?([^:*]+)(?::\1|\1:)(?:\s+(.*))?$/
 
@@ -55,9 +58,23 @@ function readItem(item: string): { roles: PromptRole[]; text: string } {
     : { roles: [role], text: named?.[3] ?? '' }
 }
 
+function refuseLine(
+  path: string,
+  index: number,
+  line: string,
+  problem: string,
+): LinesRefused {
+  return {
+    ok: false,
+    reason: 'malformed-launch',
+    message: `Line ${index + 1} of ${path} reads "${line}" ${problem}`,
+  }
+}
+
 /**
- * Reads the list under `## In every prompt`. Any other text there is refused
- * with its line number, since skipping it would drop a wish unnoticed.
+ * Reads the list under `## In every prompt`. Other text there is refused by
+ * line number, and so is a list item elsewhere that states no route, since a
+ * slip in the heading would otherwise drop every wish unnoticed.
  */
 function parseLaunch(text: string, path: string): SavedLines | LinesRefused {
   const saved: Record<PromptRole, string[]> = {
@@ -76,18 +93,29 @@ function parseLaunch(text: string, path: string): SavedLines | LinesRefused {
       listDepth = isList ? heading[1].length : 0
       continue
     }
-    if (listDepth === 0 || line === '') continue
+    if (line === '') continue
+    if (listDepth === 0) {
+      const stray = STRAY_ITEM.exec(line)
+      if (stray === null || ROUTE.test(stray[1])) continue
+      return refuseLine(
+        path,
+        index,
+        line,
+        'outside the "## In every prompt" list, and says neither "by hand" nor "background" for a role. Move it under that heading, or fix the heading above it.',
+      )
+    }
 
     const item = ITEM.exec(line)
     const { roles, text: wish } = readItem(item?.[1] ?? '')
     const isBareBullet = item !== null && item[1] === undefined
     if (isBareBullet) continue
     if (item === null || wish === '' || /```|~~~/.test(wish)) {
-      return {
-        ok: false,
-        reason: 'malformed-launch',
-        message: `Line ${index + 1} of ${path} reads "${line}" where one list item of plain text belongs. Write each wish on one line opening on "- ".`,
-      }
+      return refuseLine(
+        path,
+        index,
+        line,
+        'where one list item of plain text belongs. Write each wish on one line opening on "- ".',
+      )
     }
     for (const role of roles) {
       if (!saved[role].includes(wish)) saved[role].push(wish)

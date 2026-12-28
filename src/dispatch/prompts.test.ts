@@ -942,12 +942,15 @@ describe('saved lines', () => {
     return listed.prompts[at].lines
   }
 
+  const readWithoutChecksums = async (): Promise<string> =>
+    (await readQueueFile()).replace(/^(Saved lines: \d+) \S+$/gm, '$1')
+
   it('should end a prompt with the lines its role takes and count them', async () => {
     await saveLines('Be brief.', '**Builders:** Skip it.', '**Planner:** Ask.')
 
     await add(buildInput({ lines: ['Rebase over v1.2.'] }))
 
-    expect(await readQueueFile()).toContain(
+    expect(await readWithoutChecksums()).toContain(
       [
         `Name: worker-${basename(ROOT)}-alpha`,
         'Saved lines: 2',
@@ -1022,14 +1025,16 @@ describe('saved lines', () => {
     await add(buildInput({ task: 'v1.2', mergeOrder: 'v1.1 first.' }))
     await add(buildInput({ task: 'v1.4', role: 'planner' }))
     await saveLines('**Planner:** Ask first.')
-    const before = await readQueueFile()
+    const before = await readWithoutChecksums()
 
     const outcome = await refreshPrompts(ROOT)
 
     expect(outcome).toMatchObject({
       refreshed: [{ label: 'v1.4', role: 'planner' }],
     })
-    expect(await readQueueFile()).toBe(before.replace('Ask.', 'Ask first.'))
+    expect(await readWithoutChecksums()).toBe(
+      before.replace('Ask.', 'Ask first.'),
+    )
   })
 
   it('should carry a line once on a row queued with the same text by hand', async () => {
@@ -1088,18 +1093,23 @@ describe('saved lines', () => {
     },
   )
 
-  it('should refuse a count reaching past the lines after the controller', async () => {
-    await saveLines('Be brief.')
-    await add(buildInput())
-    const text = await readQueueFile()
-    await writeFile(
-      promptsPath(ROOT),
-      text.replace('Saved lines: 1', 'Saved lines: 2'),
-      'utf8',
-    )
+  it.each([
+    ['a line typed at the end', '\nSecond.\n', '\nSecond.\nTyped.\n'],
+    ['a saved line deleted', '\nSecond.\n', '\n'],
+    ['a saved line reworded', '\nSecond.\n', '\nSecond one.\n'],
+    ['a count past the fence', 'Saved lines: 2', 'Saved lines: 9'],
+  ])(
+    'should refuse %s by hand and leave the file as it is',
+    async (_, before, after) => {
+      await saveLines('First.', 'Second.')
+      await add(buildInput({ lines: ['Own line.'] }))
+      const edited = (await readQueueFile()).replace(before, after)
+      await writeFile(promptsPath(ROOT), edited, 'utf8')
 
-    const outcome = await refreshPrompts(ROOT)
+      const outcome = await refreshPrompts(ROOT)
 
-    expect(outcome).toMatchObject({ ok: false, reason: 'malformed' })
-  })
+      expect(outcome).toMatchObject({ ok: false, reason: 'malformed' })
+      expect(await readQueueFile()).toBe(edited)
+    },
+  )
 })
