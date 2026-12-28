@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.177.0](https://github.com/erclx/canon/compare/v5.176.0...v5.177.0) (2026-12-28)
+
+
+### Features
+
+* **claude:** load the design skills before any board drawing ([#4041](https://github.com/erclx/canon/issues/4041)) ([ffaa7fd](https://github.com/erclx/canon/commit/ffaa7fdb633ff2a8041c22a0ae437e4117afd219))
+* **records:** clear more old scratch and keep what a record names ([#4044](https://github.com/erclx/canon/issues/4044)) ([caa9f16](https://github.com/erclx/canon/commit/caa9f163083fb1b3c7590ce548d7516f68bbc132))
+* **records:** name listed pages a plan's session hardly saw ([#4042](https://github.com/erclx/canon/issues/4042)) ([de1ca99](https://github.com/erclx/canon/commit/de1ca992d39c80dfc31e046c5dfdbf5942227deb))
+
+
+### Bug Fixes
+
+* **tooling:** pin the Cloudflare starter to major 2 ([#4040](https://github.com/erclx/canon/issues/4040)) ([dc44dc9](https://github.com/erclx/canon/commit/dc44dc9d601510200430b99879833c8854c282bd))
+
 ## [5.176.0](https://github.com/erclx/canon/compare/v5.175.0...v5.176.0) (2026-12-28)
 
 
