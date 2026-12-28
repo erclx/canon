@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.171.0](https://github.com/erclx/canon/compare/v5.170.0...v5.171.0) (2026-12-28)
+
+
+### Features
+
+* **pr:** hold reported news in a quiet poll wait ([#4004](https://github.com/erclx/canon/issues/4004)) ([ee0d74a](https://github.com/erclx/canon/commit/ee0d74a87c50247f5f5f71e58fa305fe72d685b9))
+* **pr:** merge a wave and its release when ready ([#4003](https://github.com/erclx/canon/issues/4003)) ([bdf0186](https://github.com/erclx/canon/commit/bdf01862f94f3c5ba1d18e29c5f4efd1004d6bb0))
+
+
+### Bug Fixes
+
+* **browser:** start the pinned browser tool from canon's own packages ([#4005](https://github.com/erclx/canon/issues/4005)) ([0eea3b0](https://github.com/erclx/canon/commit/0eea3b09b49b1f951b80cb5dd417c3ca9a3338a0))
+* **pr:** refuse a reel that draws a home folder path in two pieces ([#4002](https://github.com/erclx/canon/issues/4002)) ([6f47a6c](https://github.com/erclx/canon/commit/6f47a6c1826773493b18a2e3eceb54c3d430e689))
+
 ## [5.170.0](https://github.com/erclx/canon/compare/v5.169.0...v5.170.0) (2026-12-28)
 
 
