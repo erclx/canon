@@ -89,7 +89,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `add` fills in itself.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
-Branch on the record's `ok` and `reason` rather than the exit. Treat a `dropped` row as launched and run `canon tasks promote <stem>` for it, as `orchestrator-launch-record.md` states, and report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
+Branch on the record's `ok` and `reason` rather than the exit. A `dropped` row has launched, so run `canon dispatch launched --json`, which records its builder and moves the row, never a promote by hand. Report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
 
 The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
 

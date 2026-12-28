@@ -15,7 +15,7 @@ On the pass where a session first holds a queued worker row's branch, the watch 
 canon dispatch launched --json
 ```
 
-It matches each queued worker prompt to a live session, and each hand-launch row whose prompt an `add` already dropped. A match goes on the task's `Sessions:` line, moves the row to `## In flight`, and clears the prompt. A second run is harmless.
+It matches each queued worker prompt to a live session, each hand-launch row whose prompt an `add` already dropped, and each later builder of a split task. A match goes on the task's `Sessions:` line, moves the row to `## In flight`, and clears the prompt. A second run is harmless.
 
 ### What the record leaves to do
 
