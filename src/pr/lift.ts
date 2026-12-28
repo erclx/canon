@@ -548,7 +548,7 @@ type WidthSettle =
     }
 
 /**
- * One width, settled in the gate's order: a reel at the head, one carried to
+ * One width, settled in the gate's order: any reel at the head, one carried to
  * it, a skip no builder can change, then a standing waiver over any skip but
  * an unwaivable one. The width's own skip line governs it over the bare one.
  */
@@ -559,10 +559,10 @@ function settleWidth(
   carriedFrom: ReadonlyMap<number, string>,
   waiver: string | undefined,
 ): WidthSettle {
-  const reel = evidence.reels?.find((entry) => entry.width === width)
-  if (reel !== undefined && coversHead(reel.head, head)) {
-    return { kind: 'filmed' }
-  }
+  const isAtHead = evidence.reels?.some(
+    (reel) => reel.width === width && coversHead(reel.head, head),
+  )
+  if (isAtHead) return { kind: 'filmed' }
   const from = carriedFrom.get(width)
   if (from !== undefined) return { kind: 'carried', from }
   const skip = evidence.reelSkips?.get(width) ?? evidence.reelSkip
