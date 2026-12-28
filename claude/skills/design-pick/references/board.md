@@ -93,7 +93,7 @@ A rule round's `arm-<id>-<case>-<px>` case frame reads as a pick of its arm the 
 | An `element` inside a picked frame                               | A correction the loop carries by its `index` and `hash`   |
 | Several entries in `frames`                                      | Ask which one rather than taking the first                |
 | Empty `frames`, another project, or a page the run never used    | No answer, so ask again rather than guess                 |
-| A frame whose name carries `-caption-`                           | No answer, since a caption holds no option to pick        |
+| A `-caption-` frame, or the page note `page-note-640`            | No answer, since neither holds an option to pick          |
 | A frame named `states-<k>-<px>` or `siblings-<n>`                | No answer, since a strip the whole round shares is no arm |
 | `tabs: 0`, or a `server-not-running` refusal                     | No board is open, so hand both links over and ask again   |
 

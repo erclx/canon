@@ -46,6 +46,10 @@ A project holds a `concept` page for the track's current lean, then one page per
 - Take widths, layout, sections, frame names, and heights from `drawing.md`, naming an option frame as a drive's option, `<topic>-<arm>-<px>`
 - Delete the empty page `project add` leaves once the first page holds a frame, as `drawing.md` states
 
+### A page note
+
+Put a note on a page only when the operator asks, per `${CLAUDE_SKILL_DIR}/../design-pick/references/page-note.md`. Copy a pick's note from its topic file, and update it in the same step as a changed answer there.
+
 ## Asking
 
 Ask one question per prompt, as `drawing.md` states under Asking. Name the page and its frames in the turn's text and in each option, and record the operator's answer under the question in its topic file before drawing the next.

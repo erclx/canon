@@ -1,6 +1,6 @@
 ---
 name: design-pick
-description: Drafts several candidates for a decision judged by looking, lays them on one Frameboard page, and takes the operator's pick, looping until they stop. Use when asked to "draft some options" or "show me a few versions", or for a taste call. Do NOT use when the ask names the answer, see `plan-change`.
+description: Drafts several candidates for a decision judged by looking, lays them on one Frameboard page, and takes the operator's pick, looping until they stop. Use when asked to "draft some options" or "put a note on this page", or for a taste call. Do NOT use when the ask names the answer, see `plan-change`.
 metadata:
   family: decide
 ---
@@ -13,10 +13,12 @@ The candidates live on the Frameboard board at the main root, in the project the
 
 ## Guards
 
+For a page note alone, follow `references/page-note.md` and draw no round.
+
 - If the request names one answer and asks for it to be built, stop: `❌ This names one answer, so there is nothing to pick between. Use /canon:plan-change.`
 - If the ask is to try a built app and find what is wrong, stop: `❌ Nothing to pick between yet. Use /canon:app-drive.`
 - If the decision has no visible form, stop: `❌ Nothing to look at. Drafting candidates needs a decision a render can show.`
-- Draft no candidate for a decision the operator has not asked to make, since options everywhere spend their attention rather than saving it
+- Draft nothing for a decision nobody asked for, since options cost attention
 - If neither `frameboard` nor `bunx` is on PATH, stop: `❌ Frameboard not found. Install frameboard or bun and re-run.`
 
 ## Step 1: name the decision and the arms

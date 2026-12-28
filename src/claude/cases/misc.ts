@@ -27,6 +27,10 @@ export const MISC_CASES: readonly SkillCase[] = [
     expect: 'design-pick',
   },
   {
+    prompt: 'Put a note on this board page saying the rename is still open.',
+    expect: 'design-pick',
+  },
+  {
     prompt:
       'Before we draft the landing page, pull references from linear.app so the round has a real site to look at.',
     expect: 'design-gather',
