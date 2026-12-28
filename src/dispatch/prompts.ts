@@ -660,7 +660,7 @@ interface TaskFile {
   readonly text: string
 }
 
-async function findTask(
+export async function findTask(
   root: string,
   task: string,
 ): Promise<TaskFile | PromptRefused> {
@@ -806,7 +806,8 @@ function checkTarget(target: Target): PromptRefused | null {
   return null
 }
 
-function checkInput(input: AddInput): PromptRefused | null {
+/** Checks everything about a row the command line alone can say. */
+export function checkInput(input: AddInput): PromptRefused | null {
   if (!isRole(input.role)) {
     return refuse(
       'bad-input',
@@ -892,14 +893,26 @@ interface Subject {
   readonly linked: readonly string[]
 }
 
-function waveSubject(role: ReviewerRole, wave: string): Subject {
+/** What a wave's shared reviewer is told first, null for a role that reviews nothing. */
+export function sharedReviewerCommand(
+  role: string,
+  wave: string,
+): { readonly role: ReviewerRole; readonly text: string } | null {
+  if (!isReviewer(role)) return null
   const { skill, title } = REVIEW_PASSES[role]
 
+  return {
+    role,
+    text: `Run /canon:role-reviewer. You are the shared ${title} for wave ${wave}. Wait for the controller to message you each pull request, then run /canon:${skill} on that number. Review nothing before a message names it.`,
+  }
+}
+
+function waveSubject(wave: string, command: string): Subject {
   return {
     label: `wave-${wave}`,
     title: `Shared reviewers for wave ${wave}`,
     slug: `wave${wave}`,
-    command: `Run /canon:role-reviewer. You are the shared ${title} for wave ${wave}. Wait for the controller to message you each pull request, then run /canon:${skill} on that number. Review nothing before a message names it.`,
+    command,
     plan: null,
     linked: [],
   }
@@ -924,8 +937,9 @@ async function subjectOf(
   input: AddInput,
 ): Promise<Subject | PromptRefused> {
   if (input.shared === true) return sharedPlannerSubject()
-  if (input.wave !== undefined && isReviewer(role)) {
-    return waveSubject(role, input.wave)
+  if (input.wave !== undefined) {
+    const command = sharedReviewerCommand(role, input.wave)
+    if (command !== null) return waveSubject(input.wave, command.text)
   }
 
   return taskSubject(root, role, input.task ?? '', input)
@@ -1005,7 +1019,11 @@ function slugFor(
  * The name the background launch passes to `-n` for the same row, so a hand
  * launch and a background one of one row carry one name.
  */
-function sessionName(root: string, role: PromptRole, slug: string): string {
+export function sessionName(
+  root: string,
+  role: PromptRole,
+  slug: string,
+): string {
   const project = basename(root).replace(/\s+/g, '-')
   const prefix = role === 'ui-reviewer' ? 'reviewer-ui' : role
 

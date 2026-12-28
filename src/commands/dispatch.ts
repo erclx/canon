@@ -4,7 +4,6 @@ import {
   addPrompt,
   type ListOutcome,
   listPrompts,
-  type PromptRefused,
   PROMPT_ROLES,
   type PromptRow,
   type RefreshOutcome,
@@ -14,11 +13,8 @@ import {
   type UnreadDrift,
 } from '@/dispatch/prompts'
 import type { DriftUnread } from '@/dispatch/plan-drift'
-import {
-  type LinesOutcome,
-  type LinesRefused,
-  listSavedLines,
-} from '@/dispatch/lines'
+import { type LinesOutcome, listSavedLines } from '@/dispatch/lines'
+import { type StartOutcome, startReviewer } from '@/dispatch/start'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 
@@ -40,6 +36,15 @@ interface AddOptions extends RootOptions {
   readonly anySize?: boolean
   readonly line?: readonly string[]
   readonly mergeOrder?: string
+}
+
+interface StartOptions extends RootOptions {
+  readonly wave: string
+  readonly role: string
+  readonly model: string
+  readonly effort: string
+  readonly controller: string
+  readonly another?: boolean
 }
 
 interface LinesOptions extends RootOptions {
@@ -83,7 +88,12 @@ function collect(value: string, previous: readonly string[] = []): string[] {
 
 function report(
   command: string,
-  outcome: AddOutcome | ListOutcome | RemoveOutcome | RefreshOutcome,
+  outcome:
+    | AddOutcome
+    | ListOutcome
+    | RemoveOutcome
+    | RefreshOutcome
+    | StartOutcome,
   emitJson: boolean,
   describe: () => void,
 ): number {
@@ -106,7 +116,10 @@ function report(
   return 0
 }
 
-function reportRefusal(outcome: PromptRefused | LinesRefused): void {
+function reportRefusal(outcome: {
+  readonly reason: string
+  readonly message: string
+}): void {
   logStep(`Refused (${outcome.reason})`)
   logError(outcome.message)
 }
@@ -309,11 +322,36 @@ async function runLines(opts: LinesOptions): Promise<number> {
   return printLines(await listSavedLines(root, opts.role), opts.json ?? false)
 }
 
+async function runStart(
+  tasks: readonly string[],
+  opts: StartOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const { wave, role, model, effort, controller, another } = opts
+  const outcome = await startReviewer(root, {
+    tasks,
+    wave,
+    role,
+    model,
+    effort,
+    controller,
+    another,
+  })
+
+  return report('canon dispatch start', outcome, opts.json ?? false, () => {
+    if (!outcome.ok) return
+    const { name, sessionId } = outcome.session
+    logStep('Started')
+    logInfo(`${name} (${sessionId})`)
+    logInfo(`Recorded on ${outcome.recorded.join(', ')}.`)
+  })
+}
+
 export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
     .description(
-      'Manage the hand-launch queue and saved lines in .canon/dispatch/',
+      "Start a wave's reviewer, and manage the hand-launch queue and saved lines in .canon/dispatch/",
     )
     .helpOption('-h, --help', 'Show this help message')
 
@@ -352,6 +390,68 @@ export function register(program: Command): void {
     )
     .action(async (opts: LinesOptions) => {
       process.exitCode = await runLines(opts)
+    })
+
+  dispatch
+    .command('start')
+    .description(
+      "Start a wave's shared reviewer in the background and record it on every row",
+    )
+    .argument('<task...>', 'Each row of the wave, by task stem or label')
+    .helpOption('-h, --help', 'Show this help message')
+    .requiredOption('--wave <n>', 'Wave the reviewer serves')
+    .requiredOption('--role <role>', 'reviewer or ui-reviewer')
+    .requiredOption('--model <model>', 'Model the session runs on')
+    .requiredOption('--effort <effort>', 'Effort the session runs at')
+    .requiredOption(
+      '--controller <sessionId>',
+      'Full sessionId of the controlling session',
+    )
+    .option(
+      '--another',
+      'Start a second reviewer beside a live one that is nearly full',
+    )
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It runs claude --bg with the question tool off and the prompt a queued',
+        '--wave row carries, saved lines included, under the name',
+        'reviewer-<project>-wave<n> or reviewer-ui-<project>-wave<n>. Then it adds',
+        "the session to each named row's Sessions: line. Record a row joining later",
+        'with canon tasks session.',
+        '',
+        'The record carries session, with its name and sessionId, and recorded, the',
+        'stems now naming it.',
+        '',
+        'Refusals, every one but the last two before anything starts:',
+        '  bad-input         a flag carries a value no launch takes',
+        '  no-task           no live task under .canon/tasks/ matches a row',
+        '  malformed-launch  launch.md cannot be read, as canon dispatch lines says',
+        '  no-roster         the live sessions could not be read',
+        '  live              the wave has a live reviewer, named under session',
+        '  launch-failed     claude printed no session id, so look for the name in',
+        '                    canon sessions list before trying again',
+        '  unrecorded        the session runs and is named under session, but the',
+        '                    rows under left do not name it. Record each with canon',
+        '                    tasks session, and never start it again',
+        '',
+        'Exit codes:',
+        '  0  the reviewer started and every row names it',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch start v245.7 v245.8 --wave 10 --role reviewer \\',
+        '    --model opus --effort high --controller <sessionId> --json',
+        '  canon dispatch start v245.7 --wave 10 --role ui-reviewer --another \\',
+        '    --model sonnet --effort high --controller <sessionId> --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (tasks: string[], opts: StartOptions) => {
+      process.exitCode = await runStart(tasks, opts)
     })
 
   const prompts = dispatch
