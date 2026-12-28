@@ -99,12 +99,9 @@ function headingIssues(title: string): number[] {
 }
 
 /**
- * Pairs each issue an item heading cites with that item's answer and with the
- * tasks whose `Issue:` line carries it, reading the folder and the board alone.
- *
- * An accepted item stops holding once as many tasks cite the issue as its
- * accepted items need, counting a group as one. Which task took which item is
- * written nowhere, so short of that count every accepted item still holds.
+ * Pairs each cited issue with its items' answers and the tasks carrying it, off the folder and
+ * the board alone. No record says which task took which item, so an accepted item holds until as
+ * many tasks cite the issue as its accepted items need, counting an agreed group as one.
  */
 export async function readFolderIssues(
   root: string,

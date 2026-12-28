@@ -69,7 +69,9 @@ function readWeight(text: string): string | undefined {
  * unreadable `Reach:` row leaves the whole answer unread, since it may be the
  * operator narrowing the line above it.
  */
-export function readReach(overview: string): ReachLine | 'unreadable' | undefined {
+export function readReach(
+  overview: string,
+): ReachLine | 'unreadable' | undefined {
   let newest: ReachLine | undefined
 
   for (const raw of linesOutsideFences(overview)) {
