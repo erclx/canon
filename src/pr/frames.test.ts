@@ -1090,4 +1090,79 @@ describe('localText', () => {
 
     expect(hits).toEqual([])
   })
+
+  describe('given the public address of the repository', () => {
+    const repo = 'casey/widget'
+
+    it.each([
+      ['bare', 'casey/widget'],
+      ['in another case', 'Casey/Widget'],
+      ['in brackets', '(casey/widget)'],
+      ['as a package', '@casey/widget'],
+      ['ending a sentence', 'Install @casey/widget.'],
+      ['with a version', '@casey/widget@1.2.0'],
+      ['with an issue number', 'casey/widget#12'],
+      ['as a web link', 'https://github.com/casey/widget'],
+      ['as a clone address', 'git@github.com:casey/widget.git'],
+    ])('should pass the address %s', (_, text) => {
+      const hits = localText([beat('open', text)], machine, repo)
+
+      expect(hits).toEqual([])
+    })
+
+    it.each([
+      ['the bare name', 'casey'],
+      ['the name in a sentence', 'Signed in as Casey.'],
+      ['a shell prompt', 'casey@laptop:~/widget'],
+      ['a spaced breadcrumb', 'casey / widget'],
+      ['the address beside the bare name', 'casey/widget by casey'],
+      ['a Windows path', 'C:\\Users\\casey\\widget'],
+      ['a macOS home', '/Users/casey/widget'],
+      ['a Windows home under WSL', '/mnt/c/Users/casey/widget'],
+      ['a named tilde home', '~casey/widget'],
+      ['a relative home path', 'home/casey/widget'],
+      ['a file address', 'file:casey/widget'],
+      ['a path below the address', 'casey/widget/src/a.ts'],
+      ['a checkout under a host folder', '/srv/github.com/casey/widget'],
+      ['a package folder in a path', '/srv/node_modules/@casey/widget'],
+      ['a longer repository name', 'casey/widget-old'],
+      ['a repository name with a suffix', 'casey/widget.bak'],
+      ['another repository', 'casey/other'],
+      ['another package', '@casey/other'],
+      ['a host that only ends like GitHub', 'evilgithub.com/casey/widget'],
+    ])('should name the user name in %s', (_, text) => {
+      const hits = localText([beat('open', text)], machine, repo)
+
+      expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+    })
+
+    it('should read a dot in the address as a dot and not as any character', () => {
+      const hits = localText(
+        [beat('open', 'casey/my.app'), beat('save', 'casey/my-app')],
+        machine,
+        'casey/my.app',
+      )
+
+      expect(hits).toEqual([{ beat: 'save', kind: 'user-name' }])
+    })
+
+    it('should pass nothing for an empty address', () => {
+      const hits = localText([beat('open', 'casey/widget')], machine, '')
+
+      expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+    })
+
+    it('should still name the home folder and the jobs folder', () => {
+      const hits = localText(
+        [beat('open', '/home/casey/widget'), beat('save', '~/.claude/jobs/1')],
+        machine,
+        repo,
+      )
+
+      expect(hits).toEqual([
+        { beat: 'open', kind: 'home-folder' },
+        { beat: 'save', kind: 'jobs-folder' },
+      ])
+    })
+  })
 })
