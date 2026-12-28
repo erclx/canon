@@ -314,6 +314,11 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
       'bottom edge',
     ],
     [
+      'a second line whose letters cross its bottom edge',
+      `<div id="box" style="width:60px;height:30px;font:16px/20px sans-serif;background:#eee">Going going</div>`,
+      'bottom edge',
+    ],
+    [
       'words in decorative art past its right edge',
       `<div aria-hidden="true"><p id="box" style="margin:0;width:80px;background:#eee;white-space:nowrap">Art that shows a command</p></div>`,
       'right edge',
@@ -379,6 +384,14 @@ describe.skipIf(!hasBrowser)('probeLayout against a rendered page', () => {
     [
       'a tight line in a pill',
       `<span style="display:inline-block;height:20px;font-size:16px;line-height:16px;background:#eee">Tight</span>`,
+    ],
+    [
+      'a large heading set tighter than its letters',
+      `<h1 style="margin:0;font-size:60px;line-height:0.8;background:#eee">Going</h1>`,
+    ],
+    [
+      'spaces padding every line of terminal output',
+      `<pre style="width:100px;background:#eee">word${' '.repeat(40)}\nword${' '.repeat(40)}</pre>`,
     ],
   ])(
     'should leave out %s when reading a box',

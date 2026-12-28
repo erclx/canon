@@ -586,14 +586,17 @@ function readLayout(controlQuery: string): Layout {
     return { boxes, cut }
   }
 
+  /** The boxes of an element's own words, without the spaces that pad a line of them. */
   const wordsOf = (element: Element): DOMRect[] => {
     const range = document.createRange()
     return Array.from(element.childNodes).flatMap((node) => {
-      if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) {
-        return []
-      }
-      range.selectNodeContents(node)
-      return Array.from(range.getClientRects())
+      if (node.nodeType !== Node.TEXT_NODE) return []
+      const lines = (node.textContent ?? '').matchAll(/\S(?:.*\S)?/g)
+      return Array.from(lines).flatMap((line) => {
+        range.setStart(node, line.index)
+        range.setEnd(node, line.index + line[0].length)
+        return Array.from(range.getClientRects())
+      })
     })
   }
 
@@ -696,12 +699,12 @@ function readLayout(controlQuery: string): Layout {
     const lines = wordsOf(element)
     if (lines.length === 0) return []
     const tall = Math.max(...lines.map((line) => line.height))
-    // A line's own box stands taller than its letters, so half a line is the least that shows below.
+    // A line's own box stands taller than its letters, so a quarter of a line is left for the space under them.
     const open = new Map<Spill['edge'], { reach: number; slack: number }>([
       ['right', { reach: Math.max(...lines.map((l) => l.right)), slack: 1 }],
       [
         'bottom',
-        { reach: Math.max(...lines.map((l) => l.bottom)), slack: tall / 2 },
+        { reach: Math.max(...lines.map((l) => l.bottom)), slack: tall / 4 },
       ],
     ])
 

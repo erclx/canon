@@ -382,12 +382,13 @@ export function foldFindings(
   }))
 }
 
+/** A size standing as its own word, such as `30px` or `20x20`, and never the digits inside a selector. */
+const SIZE = /(?<!\S)\d+(?:px|x\d+)(?!\S)/g
+
 /** What names a finding from one width to the next, with the sizes in its detail left out. */
 function wordsOf(finding: Finding): string {
   const { probe, selector, detail, rule, outcome } = finding
-  return [probe, selector, detail.replace(/\d+/g, '#'), rule, outcome].join(
-    '\n',
-  )
+  return [probe, selector, detail.replace(SIZE, '#'), rule, outcome].join('\n')
 }
 
 /**

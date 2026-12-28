@@ -359,6 +359,35 @@ describe('foldFindings', () => {
       },
     ])
   })
+
+  it('should keep apart two elements whose names differ by a number', () => {
+    const on = (selector: string): Finding => ({
+      ...past(8),
+      detail: `overlaps ${selector}`,
+    })
+    const folded = foldFindings([
+      { width: 480, findings: [on('button#step-1')] },
+      { width: 490, findings: [on('button#step-2')] },
+    ])
+
+    expect(folded).toMatchObject([
+      { from: 480, to: 480, finding: { detail: 'overlaps button#step-1' } },
+      { from: 490, to: 490, finding: { detail: 'overlaps button#step-2' } },
+    ])
+  })
+
+  it('should fold a detail whose only change between widths is a box', () => {
+    const small = (width: number): Finding => ({
+      ...past(8),
+      detail: `is ${width}x20 once open, under the 24px minimum`,
+    })
+    const folded = foldFindings([
+      { width: 320, findings: [small(20)] },
+      { width: 330, findings: [small(22)] },
+    ])
+
+    expect(folded).toMatchObject([{ from: 320, to: 330 }])
+  })
 })
 
 /**
