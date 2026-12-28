@@ -20,6 +20,7 @@ Each field below names the source its references cite, and a house choice covers
 - **Interaction design.** [Ben Shneiderman](https://www.cs.umd.edu/~ben/)'s direct manipulation paper and the motion system of [Material Components](https://github.com/material-components/material-components-android) back the reader-paced section of `motion.md`.
 - **Web performance.** Google's [web.dev](https://web.dev/) guidance on layout shift backs the held-size bullet in `motion.md`.
 - **Web architecture.** The W3C [Technical Architecture Group](https://www.w3.org/2001/tag/)'s Identifying Application State finding backs the state held in the address in `states.md`.
+- **Ready-made parts.** The [shadcn/ui](https://ui.shadcn.com/) documentation backs the commands and component names in `ready-made-parts.md`. Starting there by default is a house choice.
 - **Menus.** Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and the Nielsen Norman Group's research on contextual menus back `menus.md`, with the ARIA Authoring Practices Guide for its keys.
 - **Managed lists.** Apple's guidelines on lists and on undo back `lists.md`, with the ARIA Authoring Practices Guide for its keys.
 - **Browser storage.** [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API)'s storage pages back the draft bullets in `states.md`.

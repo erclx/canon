@@ -155,6 +155,10 @@ Say in one line beside the link that the preflight ran and the catalog was read,
 
 On a round over a shipped page, put the `Also changed` list next, naming each compare frame.
 
+### Where each part came from
+
+Name each button, tab row, menu, table, or other common part a round adds, with the shadcn component it started from and what was taken. Say so instead when it came from the project's own set, or when shadcn could not be read.
+
 ### What the measures left
 
 List each finding the measures left standing under that line with its reason, and each new value with its arm. Say the measures found nothing when they did.
