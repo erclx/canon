@@ -13,10 +13,16 @@ Finish the photo before taking any screenshot that contains it. A screenshot tak
 
 ## Whose photo it is
 
-A photo that came from someone carries limits a generated one does not.
+These limits win over every section below.
 
 - Change a photo the operator supplied only where they asked. Work on a copy and keep the original.
-- Leave a real person's face, body, and clothes as they are, and keep them outside every mask. Never redraw a whole photo that shows one, since even a light redraw changes a face.
+- Leave a real person's face, body, and clothes as they are, and keep them outside every mask
+
+A photo showing a real person is never redrawn whole, since even a light redraw changes a face.
+
+- Enlarge it by scaling alone, and stop at the scaled copy
+- Change one thing in it only with a tool that takes a mask
+- Keep skin the color it is under any color change, and drop the change where it cannot
 
 ## Making it larger
 
@@ -44,7 +50,8 @@ Look at the photo at full size before the round goes out, one image pixel to one
 
 - Look at each changed area and its edges, and at the whole picture after a redraw or on a newly generated photo
 - Look for a straight line that bends, a smear, a patch that repeats, and a grid or blocks in water, sky, or another smooth area
-- Fix what shows and look again, since a flawed photo makes the whole page look machine-made
+- Fix a fault this round made and look again, since a flawed photo makes the whole page look machine-made
+- Report a fault that was already in a photo the operator supplied, and leave it unless they ask
 
 ## Source and license
 
