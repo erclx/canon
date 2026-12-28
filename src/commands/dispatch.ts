@@ -9,6 +9,11 @@ import {
   type RemoveOutcome,
   removePrompts,
 } from '@/dispatch/prompts'
+import {
+  type LinesOutcome,
+  type LinesRefused,
+  listSavedLines,
+} from '@/dispatch/lines'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 
@@ -29,6 +34,10 @@ interface AddOptions extends RootOptions {
   readonly anySize?: boolean
   readonly line?: readonly string[]
   readonly mergeOrder?: string
+}
+
+interface LinesOptions extends RootOptions {
+  readonly role: string
 }
 
 interface RemoveOptions extends RootOptions {
@@ -86,7 +95,7 @@ function report(
   return 0
 }
 
-function reportRefusal(outcome: PromptRefused): void {
+function reportRefusal(outcome: PromptRefused | LinesRefused): void {
   logStep(`Refused (${outcome.reason})`)
   logError(outcome.message)
 }
@@ -209,11 +218,76 @@ async function runList(opts: RootOptions): Promise<number> {
   )
 }
 
+/** Prints the lines unframed, since a caller appends them to a prompt as is. */
+function printLines(outcome: LinesOutcome, emitJson: boolean): number {
+  if (emitJson) process.stdout.write(`${JSON.stringify(outcome)}\n`)
+  if (outcome.ok) {
+    if (!emitJson) {
+      process.stdout.write(outcome.lines.map((line) => `${line}\n`).join(''))
+    }
+    return 0
+  }
+
+  if (emitJson) {
+    console.error(outcome.message)
+  } else {
+    intro('canon dispatch lines')
+    reportRefusal(outcome)
+    outro()
+  }
+
+  return 1
+}
+
+async function runLines(opts: LinesOptions): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+
+  return printLines(await listSavedLines(root, opts.role), opts.json ?? false)
+}
+
 export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
-    .description('Manage the hand-launch queue in .canon/dispatch/')
+    .description(
+      'Manage the hand-launch queue and saved lines in .canon/dispatch/',
+    )
     .helpOption('-h, --help', 'Show this help message')
+
+  dispatch
+    .command('lines')
+    .description('Print the saved lines every prompt for one role ends with')
+    .helpOption('-h, --help', 'Show this help message')
+    .requiredOption('--role <role>', `One of ${PROMPT_ROLES.join(', ')}`)
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It reads the list under "## In every prompt" in .canon/dispatch/launch.md',
+        'and never writes. Append what it prints to a prompt started in the',
+        'background, since a queued one already carries it. An item opening on',
+        'Builders, Planner, Code reviewer, or UI reviewer and a colon reaches that',
+        'role alone, without the name, and any other item reaches every role. A',
+        'missing file or an empty list prints nothing and exits 0.',
+        '',
+        'Refusals:',
+        '  bad-input         --role names no role',
+        '  malformed-launch  text under the heading is no one-line list item',
+        '',
+        'Exit codes:',
+        '  0  the lines were read, none included',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch lines --role worker',
+        '  canon dispatch lines --role ui-reviewer --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: LinesOptions) => {
+      process.exitCode = await runLines(opts)
+    })
 
   const prompts = dispatch
     .command('prompts')
