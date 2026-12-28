@@ -67,7 +67,7 @@ Holds the live-session roster and the branch claim, split by what a stub has to 
 Holds the shared log reads the other log readers stand on. No contract describes a log entry, so each reader answers with doubt on a shape it does not know rather than skipping it.
 
 - `tail.ts` reads a transcript's last 1 MiB per roster row, where `stop.ts` answers `unknown` and `context.ts` answers `null`
-- `said.ts` searches the last 64 MiB for the operator's words, and answers `unread`
+- `said.ts` streams one whole log for the operator's words, and answers `unread`
 - `find.ts` matches a name against this repository's logs alone, and `conversation.ts` streams one whole log for its turns, answering `unread`
 
 ## Gotchas
