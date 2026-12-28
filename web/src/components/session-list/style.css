@@ -342,7 +342,7 @@
   }
 }
 
-/* A phone sets each row on two lines, the status under the name. */
+/* A phone sets each row on two lines, the status under the name. Its input stays at 16 px, under which a phone zooms the page into a focused field. */
 @media (max-width: 640px) {
   .session-list {
     font-size: var(--type-view-size);
@@ -394,7 +394,6 @@
     grid-area: 1 / 3;
   }
 
-  /* Under 16 px a phone zooms the page into a focused field. */
   .session-list .fld input {
     font-size: var(--size-body);
   }

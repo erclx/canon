@@ -206,12 +206,12 @@
   }
 }
 
+/* On a phone the panel spans the page, so it hangs from the bar and not from its button. */
 @media (max-width: 640px) {
   .site-nav .links {
     gap: 16px;
   }
 
-  /* The panel spans the page, so it hangs from the bar and not from its button. */
   .site-nav .menu {
     position: static;
   }
