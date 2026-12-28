@@ -41,6 +41,33 @@ The harness reads the `[device-classes]` table in `canon/config/app.toml`, or in
 - Expect fonts, images, and same-origin frames waited out on a bounded condition, since a second `networkidle` does not re-arm for a load a scroll started
 - Expect a section frame to drop floating chrome (`position: sticky` or `fixed`), while the whole-page frame is shot first and keeps its chrome
 
+## Screenshot workers
+
+`bun run screenshot` captures with several workers, each its own process and browser. The default is half the machine's threads, at most eight, and never more workers than captures.
+
+- Set `SCREENSHOT_WORKERS=1` for one capture at a time, or another number up to eight
+- Expect every session on the machine to share eight slots under `~/.cache/canon/capture-slots`. A run starts on whatever is free, waits when nothing is, and takes over a slot whose run has died.
+- Expect one worker under `--require-base-url` or against an address off this machine, so a live site is never loaded by several at once
+- Expect a capture that fails to be listed at the end while the rest go on, and the run to exit 1
+
+### An app that saves files
+
+Workers sharing one server see each other's saves, which changes pictures. Name what the preview saves in the `[preview]` table of `canon/config/app.toml`, and each further worker gets its own server on its own copy.
+
+```toml
+[preview]
+writes = ["data"]
+keep = ["data/.run"]
+env = "DATA_ROOT"
+```
+
+- The server has to save under the folder `env` names, `CANON_PREVIEW_ROOT` by default, and `bun run preview` has to take its port from `PREVIEW_PORT` or `WORKTREE_PORT_OFFSET`
+- List under `keep` what a running server writes about itself, such as its address or lock, since a copy leaves those out
+- Copies keep file times and are made before the first capture, from the folder `env` already names or else the project
+- An app in a subfolder reads the `[preview.targets.<name>]` table whose `root` is that folder
+- In `setup`, read `SCREENSHOT_BASE_URL` and the `env` variable for the server and its files, since each worker sets its own
+- Calling `e2e/screenshot.ts` without `scripts/screenshot.sh` runs one worker for such an app, since nothing would end the further servers
+
 ## Screenshot run flags
 
 - `SCREENSHOT_FILTER` keeps cases whose `<section>/<width>--<theme>` label contains a comma-separated term, and exits 1 listing the labels on no match
@@ -58,7 +85,7 @@ The harness reads the `[device-classes]` table in `canon/config/app.toml`, or in
 
 ## Screenshot scripts and workflows
 
-- `scripts/screenshot.sh` sources `scripts/lib/preview-server.sh`, builds, serves on `PREVIEW_PORT`, waits for the port, and traps the whole process group on exit
+- `scripts/screenshot.sh` sources `scripts/lib/preview-server.sh`, builds, serves on `PREVIEW_PORT`, waits for the port, and ends every server it or the harness started on exit
 - `.github/workflows/verify.yml` runs `static-checks`, `unit-tests`, `build-verify`, and two `e2e-shards` started on the build alone, with `e2e-tests` failing unless every shard passed. `unit-tests` installs Chromium and runs `test:browser` only when the project defines that script.
 - Require `🎭 E2E Tests` in the ruleset and never a shard, since a shard's check name changes with the count
 - Read `governance/rules/tooling/ci-workflow.md` for when a workflow's commit-back is right and when a report is

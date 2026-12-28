@@ -9,7 +9,7 @@ The `[preview]` table of `canon/config/app.toml`. `canon docs app-config` lists 
 
 ## [preview]
 
-Read by `canon pr drive-copy` and `canon pr local`, so a reviewer's preview runs on a fresh copy of the folders the server writes.
+Read by `canon pr drive-copy` and `canon pr local`, so a reviewer's preview runs on a fresh copy of the folders the server writes. The web stack's `bun run screenshot` reads `writes`, `keep`, and `env` too, to give each capture worker its own copy.
 
 | Key       | Type        | Default               | Holds                                                                      |
 | --------- | ----------- | --------------------- | -------------------------------------------------------------------------- |
