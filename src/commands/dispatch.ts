@@ -225,6 +225,9 @@ async function runRefresh(opts: RootOptions): Promise<number> {
         logInfo('Every queued prompt already carries the saved lines.')
       }
       refreshedLines(outcome.refreshed)
+      if (outcome.reordered) {
+        logInfo('Moved the queued prompts back into the order of priority.md.')
+      }
     },
   )
 }
@@ -408,6 +411,8 @@ export function register(program: Command): void {
         'one worker row per plan, each queued with --plan, and a repeat replaces',
         'that plan alone.',
         '',
+        'Rows follow the order of priority.md, and a row off the board goes last.',
+        '',
         'Each row carries a Name: line and a name field, <role>-<project>-<slug>,',
         'the name a background launch passes to -n. The project is the root',
         'basename, the slug the plan slug for a worker, the task stem past its',
@@ -470,7 +475,8 @@ export function register(program: Command): void {
         'A task with nothing queued answers ok with an empty removed list. An',
         'emptied queue reads "No prompts waiting." with no lead line. Without',
         '--plan every worker row of a split task goes, so name the plan that',
-        'launched to leave the other rows queued.',
+        'launched to leave the other rows queued. The rows left follow the order',
+        'of priority.md, and a row off the board goes last.',
         '',
         'Refusals:',
         '  bad-input  --role names no role, --plan off a worker row, neither a task',
@@ -504,9 +510,10 @@ export function register(program: Command): void {
         'Run it after a line under "## In every prompt" in',
         '.canon/dispatch/launch.md changes. Each fence ends on the lines its role',
         'takes, counted by the "Saved lines:" line above it, whose checksum refuses',
-        'malformed on a fence edited by hand. Only those lines change, and text a',
-        '--line typed stays. The rows that changed are named under',
-        'refreshed, and a queue already up to date is left unwritten.',
+        'malformed on a fence edited by hand. Text a --line typed stays. The rows',
+        'whose lines changed are named under refreshed. Run it after a board move',
+        'too, since it also puts the rows back in the order of priority.md and says',
+        'so under reordered. A queue already up to date is left unwritten.',
         '',
         'Refusals:',
         '  malformed         a hand edit broke the prompts file',
@@ -538,7 +545,8 @@ export function register(program: Command): void {
         'worker row carries the plan and the branch its command derives, which',
         'the orchestrator watch matches against the session roster. A row carries',
         'its session name under name, absent on a row an older binary queued, and',
-        'how many of its last lines were saved ones under savedLines.',
+        'how many of its last lines were saved ones under savedLines. Rows read in',
+        'the order of priority.md as of the last add, rm, or refresh.',
         '',
         'Refusals:',
         '  malformed  a hand edit broke the prompts file',

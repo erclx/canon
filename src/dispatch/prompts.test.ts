@@ -741,6 +741,156 @@ describe('a task split into several plans', () => {
   })
 })
 
+describe('board order', () => {
+  const writeBoard = (groups: Record<string, string[]>): Promise<void> =>
+    writeFile(
+      join(ROOT, '.canon', 'tasks', 'priority.md'),
+      [
+        '# Priority',
+        ...Object.entries(groups).flatMap(([group, stems]) => [
+          '',
+          `## ${group}`,
+          '',
+          '| Task | Touches |',
+          '| ---- | ------- |',
+          ...stems.map((stem) => `| [${stem}: A row](${stem}.md) | src |`),
+        ]),
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+
+  const queuedLabels = async (): Promise<string[]> =>
+    [...(await readQueueFile()).matchAll(/^## (\S+): /gm)].map(
+      ([, label]) => label,
+    )
+
+  it('should list rows queued out of order in the order of all three groups', async () => {
+    await writeBoard({
+      'In flight': ['v1.3-gamma'],
+      'Up next': ['v1.2-beta', 'v1.1-alpha'],
+      'Needs a plan': ['v1.4-unplanned'],
+    })
+
+    await add(buildInput({ task: 'v1.4', role: 'planner' }))
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await add(buildInput({ task: 'v1.3', role: 'reviewer', pr: '7' }))
+
+    expect(await queuedLabels()).toEqual(['v1.3', 'v1.2', 'v1.1', 'v1.4'])
+  })
+
+  it('should return a row removed and queued again to its board place', async () => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta'] })
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await removePrompts(ROOT, { task: 'v1.1' })
+
+    await add(buildInput({ task: 'v1.1' }))
+
+    expect(await queuedLabels()).toEqual(['v1.1', 'v1.2'])
+  })
+
+  it('should put rows the board does not hold last, in the order queued', async () => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta'] })
+
+    await add(buildInput({ task: undefined, wave: '2', role: 'reviewer' }))
+    await add(buildInput({ task: 'v1.4', role: 'planner' }))
+    await add(buildInput({ task: 'v1.3' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await add(buildInput({ task: 'v1.1' }))
+
+    expect(await queuedLabels()).toEqual([
+      'v1.1',
+      'v1.2',
+      'wave-2',
+      'v1.4',
+      'v1.3',
+    ])
+  })
+
+  it('should keep the order queued with no board', async () => {
+    await add(buildInput({ task: 'v1.3' }))
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+
+    expect(await queuedLabels()).toEqual(['v1.3', 'v1.1', 'v1.2'])
+  })
+
+  it('should match a padded filename label to an unpadded board label', async () => {
+    await writeTask('v03.9-low', 'Low row', 'feature-gamma')
+    await writeBoard({ 'Up next': ['v3.9-low', 'v1.1-alpha'] })
+    await add(buildInput({ task: 'v1.1' }))
+
+    await add(buildInput({ task: 'v03.9' }))
+
+    expect(await queuedLabels()).toEqual(['v03.9', 'v1.1'])
+  })
+
+  it('should keep the worker rows of a split task together in the order queued', async () => {
+    const GAMMA = '.canon/plans/feature-gamma.md'
+    const ALPHA = '.canon/plans/feature-alpha.md'
+    await writeFile(
+      join(ROOT, '.canon', 'tasks', 'v1.6-split.md'),
+      '# v1.6: Split row\n\nPlan: [a](../plans/feature-alpha.md), [g](../plans/feature-gamma.md)\n',
+      'utf8',
+    )
+    await writeBoard({ 'Up next': ['v1.6-split', 'v1.2-beta'] })
+
+    await add(buildInput({ task: 'v1.6', plan: GAMMA }))
+    await add(buildInput({ task: 'v1.2' }))
+    await add(buildInput({ task: 'v1.6', plan: ALPHA }))
+
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { label: 'v1.6', plan: GAMMA },
+        { label: 'v1.6', plan: ALPHA },
+        { label: 'v1.2' },
+      ],
+    })
+  })
+
+  it('should keep the merge order above the rows it sorts', async () => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta'] })
+    await add(buildInput({ task: 'v1.2' }))
+
+    await add(buildInput({ task: 'v1.1', mergeOrder: 'v1.2 first.' }))
+
+    expect(await readQueueFile()).toMatch(
+      /^# Dispatch prompts\n\nMerge order: v1\.2 first\.\n\n## v1\.1: /,
+    )
+  })
+
+  it.each([
+    ['refresh', () => refreshPrompts(ROOT)],
+    ['rm', () => removePrompts(ROOT, { task: 'v1.3' })],
+  ])('should follow a board move on the next %s', async (_, run) => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta', 'v1.3-gamma'] })
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await add(buildInput({ task: 'v1.3' }))
+    await writeBoard({ 'Up next': ['v1.2-beta', 'v1.1-alpha', 'v1.3-gamma'] })
+
+    const outcome = await run()
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect((await queuedLabels()).slice(0, 2)).toEqual(['v1.2', 'v1.1'])
+  })
+
+  it('should report a refresh that only reorders, then report none on a repeat', async () => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta'] })
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await writeBoard({ 'Up next': ['v1.2-beta', 'v1.1-alpha'] })
+
+    const moved = await refreshPrompts(ROOT)
+    const repeated = await refreshPrompts(ROOT)
+
+    expect(moved).toMatchObject({ ok: true, reordered: true, refreshed: [] })
+    expect(repeated).toMatchObject({ ok: true, reordered: false })
+  })
+})
+
 describe('listPrompts', () => {
   it('should read a missing file as an empty queue', async () => {
     const outcome = await listPrompts(ROOT)

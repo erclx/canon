@@ -14,6 +14,7 @@ import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
 import { LABEL_PATTERN } from '@/tasks/label'
 import { readDeclarations } from '@/tasks/reach'
+import { orderingPath, readBoard } from '@/tasks/validate'
 
 export const PROMPT_ROLES = [
   'worker',
@@ -135,8 +136,10 @@ export interface PromptsRemoved {
 export interface PromptsRefreshed {
   readonly ok: true
   readonly path: string
-  /** Rows whose saved lines changed, empty when the queue already matched. */
+  /** Rows whose saved lines changed, empty when every one already matched. */
   readonly refreshed: readonly PromptRow[]
+  /** Whether a queued row moved to match the board. */
+  readonly reordered: boolean
 }
 
 export type ListOutcome = PromptsListed | PromptRefused
@@ -341,7 +344,7 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
   return { mergeOrder: prompts.length > 0 ? mergeOrder : null, prompts }
 }
 
-/** Groups prompts under their task in first-queued order, one H3 per role. */
+/** Groups prompts under their task in the order given, one H3 per role. */
 export function renderPrompts(queue: PromptQueue): string {
   if (queue.prompts.length === 0) return `${HEADING}\n\n${EMPTY_LINE}\n`
 
@@ -384,10 +387,34 @@ async function readQueue(root: string): Promise<PromptQueue | PromptRefused> {
   return parsePrompts(await readFile(path, 'utf8'))
 }
 
+/**
+ * Sorts prompts by their task's row in `priority.md`, so the first is the next
+ * to launch. A row the board does not hold goes last, in the order queued.
+ */
+async function inBoardOrder(
+  root: string,
+  prompts: readonly Prompt[],
+): Promise<Prompt[]> {
+  const ordering = orderingPath(root)
+  if (!existsSync(ordering)) return [...prompts]
+
+  const { rows } = readBoard(await readFile(ordering, 'utf8'))
+  const labels = rows.map((row) =>
+    labelOf(row.stem ?? row.label.split(': ')[0]),
+  )
+  const placeOf = ({ label }: Prompt): number => {
+    const at = labels.findIndex((held) => isSameLabel(held, label))
+    return at === -1 ? labels.length : at
+  }
+
+  return prompts.toSorted((a, b) => placeOf(a) - placeOf(b))
+}
+
 async function writeQueue(root: string, queue: PromptQueue): Promise<void> {
   const path = promptsPath(root)
+  const prompts = await inBoardOrder(root, queue.prompts)
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, renderPrompts(queue), 'utf8')
+  await writeFile(path, renderPrompts({ ...queue, prompts }), 'utf8')
 }
 
 /**
@@ -1085,8 +1112,8 @@ export async function listPrompts(root: string): Promise<ListOutcome> {
 }
 
 /**
- * Brings every queued prompt's saved lines up to `launch.md`. A queue already
- * matching is left unwritten, so a repeat changes nothing.
+ * Brings every queued prompt's saved lines up to `launch.md` and its place up
+ * to the board. A queue matching both is left unwritten.
  */
 export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
   const queue = await readQueue(root)
@@ -1095,9 +1122,16 @@ export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
   if ('ok' in saved) return saved
 
   const { prompts, refreshed } = await refreshRows(root, queue.prompts, saved)
-  if (refreshed.length > 0) {
+  const ordered = await inBoardOrder(root, prompts)
+  const reordered = ordered.some((prompt, at) => prompt !== prompts[at])
+  if (refreshed.length > 0 || reordered) {
     await writeQueue(root, { mergeOrder: queue.mergeOrder, prompts })
   }
 
-  return { ok: true, path: relative(root, promptsPath(root)), refreshed }
+  return {
+    ok: true,
+    path: relative(root, promptsPath(root)),
+    refreshed,
+    reordered,
+  }
 }
