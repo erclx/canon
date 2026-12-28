@@ -53,10 +53,12 @@ A change to the list reaches a prompt through a command, never on its own.
 canon dispatch prompts refresh --json
 ```
 
-- Run it in the turn that changes the list. It rewrites the saved lines in each queued prompt and leaves the rest alone, `--line` text included.
+- Run it in the turn that changes the list. It rewrites the saved lines in each queued prompt and leaves its other text alone, `--line` text included.
 - Read `refreshed` in the record for the rows that changed, and tell the operator which prompts now read differently
 - `canon dispatch prompts add` puts the lines in a new prompt and updates the queued ones too, so pass no `--line` repeating one
 - On `malformed-launch`, nothing was written. Show the operator the line the message names, and fix it on their word.
 - On `malformed` at a `Saved lines:` line, somebody edited the end of that fence by hand. Undo the edit, or delete the `Saved lines:` line to keep the fence's text as typed.
+
+Run the same command after moving a board row while prompts are queued, since a move alone leaves the wrong prompt first. It puts the prompts back in the board's order and reports a move as `reordered`.
 
 A session already running keeps the prompt it started on, so message it when the change matters to it. For a prompt sent to the background, add the lines as `orchestrator-launch.md` states.
