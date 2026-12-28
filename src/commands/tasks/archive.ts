@@ -10,6 +10,8 @@ import {
   type PlanMove,
   type RelinkFailure,
 } from '@/tasks/archive'
+import { type FoldOutcome, foldTask } from '@/tasks/fold'
+import { groupToken } from '@/tasks/validate'
 import {
   intro,
   logAdd,
@@ -33,6 +35,12 @@ interface DeclineCommandOptions {
   readonly by?: string
   readonly json?: boolean
   readonly reason?: string
+  readonly root?: string
+}
+
+interface FoldCommandOptions {
+  readonly into?: string
+  readonly json?: boolean
   readonly root?: string
 }
 
@@ -333,6 +341,125 @@ function declineRecordFor(
   }
 }
 
+async function runFold(
+  task: string,
+  opts: FoldCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+
+  if (!opts.into) {
+    return reportFold(
+      {
+        ok: false,
+        reason: 'bad-input',
+        message: 'No lead named. Pass --into <task>.',
+        detail: [],
+      },
+      emitJson,
+      process.cwd(),
+    )
+  }
+
+  const root = opts.root ?? (await mainWorktreeRoot())
+
+  return reportFold(await foldTask(root, task, opts.into), emitJson, root)
+}
+
+function reportFold(
+  outcome: FoldOutcome,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (emitJson) {
+    if (outcome.ok) warnAfterFold(outcome, root)
+    process.stdout.write(`${JSON.stringify(foldRecordFor(outcome, root))}\n`)
+    return outcome.ok ? 0 : 1
+  }
+
+  intro('canon tasks fold')
+
+  if (!outcome.ok) {
+    logStep('Refused')
+    logError(outcome.message)
+    if (outcome.detail.length > 0) pipeOutput(outcome.detail.join('\n'))
+    outro()
+    return 1
+  }
+
+  logStep(`Folded into ${outcome.into}`)
+  logRemove(relative(root, outcome.declined.from))
+  logAdd(relative(root, outcome.declined.to))
+  for (const body of outcome.outcomes) logInfo(`added ${body}`)
+  for (const body of outcome.alreadyPresent) logInfo(`already there: ${body}`)
+  for (const issue of outcome.issues) logInfo(`added issue #${issue}`)
+  for (const plan of outcome.plans) logInfo(`linked plan ${plan}`)
+  for (const session of outcome.sessions) logInfo(`added session ${session}`)
+  if (outcome.findings) logInfo('copied the findings')
+  logInfo(
+    `lead row ${outcome.board.moved ? '' : 'not moved, '}${outcome.board.note}`,
+  )
+  warnAfterFold(outcome, root)
+  outro()
+
+  return 0
+}
+
+/** What a person still has to act on, on stderr in both modes. */
+function warnAfterFold(
+  outcome: Extract<FoldOutcome, { ok: true }>,
+  root: string,
+): void {
+  for (const stem of outcome.waiting) {
+    logWarn(
+      `${stem} still waits on ${outcome.stem}. Reword it with: canon tasks block ${stem} "<what it waits on now>"`,
+    )
+  }
+  if (outcome.board.next) {
+    logWarn(
+      `${outcome.into} has no row on the board, so place it with: ${outcome.board.next}`,
+    )
+  }
+  for (const failure of outcome.declined.relinkFailed) {
+    logWarn(
+      `could not repoint ${relative(root, failure.file)}: ${failure.message}`,
+    )
+  }
+}
+
+function foldRecordFor(
+  outcome: FoldOutcome,
+  root: string,
+): Record<string, unknown> {
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      reason: outcome.reason,
+      message: outcome.message,
+      detail: outcome.detail,
+    }
+  }
+
+  const { board, declined } = outcome
+  return {
+    ok: true,
+    task: outcome.stem,
+    into: outcome.into,
+    path: relative(root, outcome.path),
+    outcomes: outcome.outcomes,
+    alreadyPresent: outcome.alreadyPresent,
+    issues: outcome.issues,
+    plans: outcome.plans,
+    sessions: outcome.sessions,
+    findings: outcome.findings,
+    waiting: outcome.waiting,
+    board: {
+      ...board,
+      from: board.from === undefined ? null : groupToken(board.from),
+    },
+    declined: declineRecordFor(declined, root),
+  }
+}
+
 export function registerArchive(tasks: Command): void {
   tasks
     .command('archive')
@@ -432,5 +559,58 @@ export function registerArchive(tasks: Command): void {
     )
     .action(async (task: string, opts: DeclineCommandOptions) => {
       process.exitCode = await runDecline(task, opts)
+    })
+
+  tasks
+    .command('fold')
+    .description('Move what a row holds onto a lead row, then retire the row')
+    .argument('<task>', 'Stem of the row to fold, as in v28.2-trigger-copy')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--into <task>', 'Stem of the lead row that takes it over')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Board root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'The lead gains each open outcome, the findings, the issue numbers, the',
+        'plan link, and the recorded sessions, skipping what it already holds.',
+        'The row is then declined with the reason "Folded into <lead>".',
+        '',
+        'Struck outcomes, the opening text, and any Groundwork: or Intake: line',
+        'stay on the retired row. The lead row is refreshed, and moves to',
+        '## Up next when it sat under ## Needs a plan and now links a plan.',
+        '',
+        'The lead is written first. After a stop halfway, run the same command',
+        'again to finish the move.',
+        '',
+        'The record names each row whose Waiting on cell blocks on the folded',
+        'one under `waiting`. Those cells are not reworded.',
+        '',
+        'Refusals, read off `reason`, each writing nothing:',
+        '  no-board         the repository holds no `.canon/tasks/` board',
+        '  no-match         either task is not live on the board',
+        '  ambiguous        more than one task matches a name',
+        '  bad-input        a missing `--into`, or a row folded into itself',
+        '  started          the row is in flight, or holds a branch, a pull',
+        '                   request, or a ticked outcome',
+        '  plans-differ     the two rows link different plans',
+        '  no-outcomes      the lead has no `## Outcomes` section to add to',
+        '  unreadable-line  an outcome, Issue:, or Sessions: line would not',
+        '                   carry whole',
+        '  unreadable-row   priority.md holds a line no command can place',
+        '  board-busy       another board command holds the lock',
+        '',
+        'Exit codes:',
+        '  0  the row was folded',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon tasks fold v28.2-trigger-copy --into v28.1-trigger-escalation # canon-allow-reference: illustrates the stem-selection form, not a citation of a real task',
+        '',
+      ].join('\n'),
+    )
+    .action(async (task: string, opts: FoldCommandOptions) => {
+      process.exitCode = await runFold(task, opts)
     })
 }
