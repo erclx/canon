@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   type AnswersOutcome,
@@ -967,6 +967,17 @@ describe('resolvePlanReference', () => {
       ROOT,
       '.canon/plans/archive/feature-gate.md',
     )
+
+    expect(outcome.ok === false && outcome.reason).toBe('archived')
+  })
+
+  it('should refuse an absolute archived path under a relative root', async () => {
+    const archive = join(ROOT, '.canon', 'plans', 'archive')
+    mkdirSync(archive, { recursive: true })
+    const plan = join(archive, 'feature-gate.md')
+    await writeFile(plan, planBody([]), 'utf8')
+
+    const outcome = resolvePlanReference(relative(process.cwd(), ROOT), plan)
 
     expect(outcome.ok === false && outcome.reason).toBe('archived')
   })

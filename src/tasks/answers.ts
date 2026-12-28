@@ -225,7 +225,8 @@ export function resolvePlanReference(
   }
 
   // An archived plan answers every question and would clear a dispatch `auto-ship` refuses.
-  if (recordDirs(root, PLANS, ARCHIVE).some((dir) => isUnder(path, dir))) {
+  const archives = recordDirs(root, PLANS, ARCHIVE).map((dir) => resolve(dir))
+  if (archives.some((dir) => isUnder(resolve(path), dir))) {
     return refuse(
       'archived',
       `${relative(root, path)} sits in the plans archive, so it describes work that already shipped.`,
