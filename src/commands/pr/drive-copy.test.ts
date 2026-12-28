@@ -12,6 +12,7 @@ import { execa, execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, PROXY_GH, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
 import { PASS_OFFSET_SHIFT, stopEveryPass } from '@/pr/drive-copy'
+import { freeBasePort } from '@/pr/fixtures/free-base-port'
 
 /**
  * Ends a served stub once this vitest worker is gone. It names the worker
@@ -543,8 +544,16 @@ describe('canon pr drive-copy', () => {
   })
 
   describe('with a pass server', () => {
-    const base = 20_000 + Math.floor(Math.random() * 20_000)
-    const passPort = base + PASS_OFFSET_SHIFT
+    /** The main app's port, with the second app's one above it. */
+    let base: number
+    let passPort: number
+    let webPort: number
+
+    beforeEach(async () => {
+      base = await freeBasePort([1, PASS_OFFSET_SHIFT, 1 + PASS_OFFSET_SHIFT])
+      passPort = base + PASS_OFFSET_SHIFT
+      webPort = base + 1 + PASS_OFFSET_SHIFT
+    })
 
     function writeServe(status = 200, extra: Record<string, unknown> = {}) {
       writeRepoFile(
@@ -663,8 +672,6 @@ describe('canon pr drive-copy', () => {
     })
 
     describe('for two apps', () => {
-      const webPort = base + 1 + PASS_OFFSET_SHIFT
-
       /** Two apps, each answering with its cwd. The main app declares a health path the site does not serve. */
       function writeTwoApps(): void {
         const serveOn = (port: number, health: number) =>
@@ -752,7 +759,7 @@ describe('canon pr drive-copy', () => {
         "require('fs').writeFileSync('installed', '')",
       ]
       /** Answers `/` with the frames file read from the server's own cwd. */
-      const SERVE_CWD_FRAMES = [
+      const serveCwdFrames = () => [
         process.execPath,
         '-e',
         `${RUNNER_WATCH}\nBun.serve({ port: ${base} + Number(process.env.WORKTREE_PORT_OFFSET), fetch: () => new Response(require('fs').readFileSync('board/frames.json', 'utf8'), { headers: { 'content-type': 'text/html' } }) })`,
@@ -776,7 +783,7 @@ describe('canon pr drive-copy', () => {
         writePull('feat/x', git('rev-parse', 'HEAD'))
         writeRepoFile('board/frames.json', '{"x":"later"}')
         git('commit', '-q', '-am', 'mid-pass fix')
-        writeServe(200, { install: INSTALL, serve: SERVE_CWD_FRAMES })
+        writeServe(200, { install: INSTALL, serve: serveCwdFrames() })
 
         const served = await runDriveCopy(['7', '--baseline', '--serve'])
 
