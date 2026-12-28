@@ -15,7 +15,7 @@ The brief names every task file and asks for one plan file per task, so the sess
 claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "planner-<project>-<batch-slug>" "Run /canon:role-planner, then one /canon:plan-change call naming the plan file of every task below, writing one plan file per task in the order listed and linking it before starting the next: <task-1> <task-2>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it once per three plans and on the last one, carrying each path and what its task file got wrong, and message it again if you stop on a question."
 ```
 
-`<batch-slug>` names the shared surface, since the planning wait keys on each task and nothing matches a planner's name to a row. The other placeholders resolve as in the single-row shape of `orchestrator-launch.md`.
+`<batch-slug>` names the shared surface, since the planning wait keys on each task and nothing matches a planner's name to a row. The other placeholders resolve as in the single-row shape of `orchestrator-launch.md`. End the prompt with what `canon dispatch lines --role planner` prints.
 
 ## What stays per row
 

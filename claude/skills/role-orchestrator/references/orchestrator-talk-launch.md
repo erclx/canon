@@ -17,7 +17,7 @@ claude --bg --model <model> --effort <effort> -n "worker-<project>-<slug>-talk" 
 This is a talk session: the operator will talk with you here, so run your role's talk clause, and message your controller when the operator ends the conversation. Your controller is the session whose sessionId is <dispatcher-id>. ..."
 ```
 
-The ellipsis stands for the rest of the cold template's message clauses, unchanged. The build variant keeps `/canon:auto-ship <plan>` at position zero with nothing before it, per `### Position zero` in `orchestrator-launch.md`.
+The ellipsis stands for the rest of the cold template's message clauses, unchanged. The build variant keeps `/canon:auto-ship <plan>` at position zero with nothing before it, per `### Position zero` in `orchestrator-launch.md`. End the prompt with what `canon dispatch lines --role <role>` prints, as the cold shape does.
 
 - A design session, or any talk session that will draw on the board, takes `orchestrator-design-launch.md`'s brief as `planner-<project>-design-<topic>-talk`
 - A flaky row takes the same swap here, running `/canon:plan-groundwork <task>` ahead of `/canon:plan-change <task>` as `orchestrator-launch.md` states under `### A flaky row`

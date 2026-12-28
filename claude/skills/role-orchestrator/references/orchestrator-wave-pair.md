@@ -41,7 +41,7 @@ A failing row stays out of the pair and takes its own worker and reviewer. The r
 
 Launch the reviewer first. It waits for its first pull request, so the worker's launch can carry the reviewer's `sessionId` from the start. A worker launched without that id has nobody to ask for a re-review after a first pass that found nothing, since no review message ever reached it.
 
-Run the checks in `orchestrator-dispatch.md` on the first row before either launch. `<n>` is the wave's label, and every other placeholder resolves as in `orchestrator-launch.md`, with `<model>` and `<effort>` picked for the heaviest row.
+End each prompt with what `canon dispatch lines` prints for `--role reviewer` or `--role worker`. Run the checks in `orchestrator-dispatch.md` on the first row before either launch. `<n>` is the wave's label, and every other placeholder resolves as in `orchestrator-launch.md`, with `<model>` and `<effort>` picked for the heaviest row.
 
 ### The reviewer's launch
 

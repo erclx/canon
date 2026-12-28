@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -7,6 +8,7 @@ import {
   SESSION_ID_PATTERN,
   tasksDir,
 } from '@/tasks/archive'
+import { readSavedLines, type SavedLines } from '@/dispatch/lines'
 import { checkClaim } from '@/sessions/claim'
 import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
@@ -23,8 +25,8 @@ export type PromptRole = (typeof PROMPT_ROLES)[number]
 
 /**
  * `bad-input` describes the command line, `no-task` and `no-plan` the board,
- * `claimed` a worker branch something already holds, and `malformed` a
- * prompts file a hand edit broke, which the verb refuses rather than rewriting.
+ * `claimed` a worker branch something already holds, and the malformed pair a
+ * hand edit to `prompts.md` or `launch.md`, refused rather than rewritten.
  */
 export const PROMPT_REFUSALS = [
   'bad-input',
@@ -32,6 +34,7 @@ export const PROMPT_REFUSALS = [
   'no-plan',
   'claimed',
   'malformed',
+  'malformed-launch',
 ] as const
 export type PromptRefusal = (typeof PROMPT_REFUSALS)[number]
 
@@ -54,6 +57,8 @@ export interface Prompt {
   readonly name?: string
   /** The fence body, its command at position zero. */
   readonly lines: readonly string[]
+  /** How many of the last `lines` came from `launch.md`, absent for none. */
+  readonly savedLines?: number
 }
 
 export interface PromptQueue {
@@ -83,6 +88,13 @@ export interface DroppedPrompt {
   readonly branch: string
 }
 
+/** `plan` is absent on a row that builds none, or none its task links yet. */
+export interface PromptRow {
+  readonly label: string
+  readonly role: PromptRole
+  readonly plan?: string
+}
+
 export interface PromptAdded {
   readonly ok: true
   readonly path: string
@@ -97,6 +109,8 @@ export interface PromptAdded {
    * be read, or the label of a plan-first row whose task links no plan yet.
    */
   readonly claimUnread: readonly string[]
+  /** Rows queued before this one whose saved lines changed. */
+  readonly refreshed: readonly PromptRow[]
 }
 
 export interface ClaimReading {
@@ -113,22 +127,22 @@ export interface AddOptions {
 export interface PromptsRemoved {
   readonly ok: true
   readonly path: string
-  /**
-   * `plan` is the one a worker row builds, absent on a planner or reviewer row
-   * and on a plan-first row whose task links none yet.
-   */
-  readonly removed: readonly {
-    label: string
-    role: PromptRole
-    plan?: string
-  }[]
+  readonly removed: readonly PromptRow[]
   readonly mergeOrder: string | null
   readonly mergeOrderDropped: boolean
+}
+
+export interface PromptsRefreshed {
+  readonly ok: true
+  readonly path: string
+  /** Rows whose saved lines changed, empty when the queue already matched. */
+  readonly refreshed: readonly PromptRow[]
 }
 
 export type ListOutcome = PromptsListed | PromptRefused
 export type AddOutcome = PromptAdded | PromptRefused
 export type RemoveOutcome = PromptsRemoved | PromptRefused
+export type RefreshOutcome = PromptsRefreshed | PromptRefused
 
 export interface AddInput {
   /** The task a row belongs to, absent only on a shared reviewer's `wave` row. */
@@ -163,6 +177,9 @@ export interface RemoveInput {
 const HEADING = '# Dispatch prompts'
 const EMPTY_LINE = 'No prompts waiting.'
 const MERGE_PREFIX = 'Merge order: '
+const SAVED_LINES = /^Saved lines: (\d+) ([0-9a-f]{8})$/
+/** The command and `Controller:`, which open every fence. */
+const OPENING_LINES = 2
 const FENCE_OPEN = '```text'
 const FENCE_CLOSE = '```'
 
@@ -193,6 +210,11 @@ const NAME_CAP = 200
 
 export function promptsPath(root: string): string {
   return join(root, '.canon', 'dispatch', 'prompts.md')
+}
+
+/** Tells a hand edit among the saved lines, which a count alone cannot. */
+function checksum(lines: readonly string[]): string {
+  return createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 8)
 }
 
 function refuse(reason: PromptRefusal, message: string): PromptRefused {
@@ -273,6 +295,10 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
       at += 1
       const name = /^Name: (\S+)$/.exec(lines[at] ?? '')
       if (name) at += 1
+      const countAt = at
+      const count = SAVED_LINES.exec(lines[at] ?? '')
+      const savedLines = Number(count?.[1] ?? 0)
+      if (count) at += 1
       skipBlank()
 
       if (lines[at] !== FENCE_OPEN) return malformed(`"${FENCE_OPEN}"`)
@@ -284,6 +310,16 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
       }
       if (at >= lines.length) return malformed(`a closing "${FENCE_CLOSE}"`)
       if (body.length === 0) return malformed('a command inside the fence')
+      const isEdited =
+        count !== null &&
+        (savedLines > body.length - OPENING_LINES ||
+          checksum(body.slice(body.length - savedLines)) !== count[2])
+      if (isEdited) {
+        at = countAt
+        return malformed(
+          'the count and checksum of the saved lines ending the fence below',
+        )
+      }
       at += 1
       skipBlank()
 
@@ -295,6 +331,7 @@ export function parsePrompts(text: string): PromptQueue | PromptRefused {
         effort: effort[1],
         ...(name ? { name: name[1] } : {}),
         lines: body,
+        ...(savedLines > 0 ? { savedLines } : {}),
       })
       roles += 1
     }
@@ -323,6 +360,11 @@ export function renderPrompts(queue: PromptQueue): string {
         `Model: ${prompt.model}`,
         `Effort: ${prompt.effort}`,
         ...(prompt.name === undefined ? [] : [`Name: ${prompt.name}`]),
+        ...(prompt.savedLines === undefined
+          ? []
+          : [
+              `Saved lines: ${prompt.savedLines} ${checksum(prompt.lines.slice(-prompt.savedLines))}`,
+            ]),
         '',
         FENCE_OPEN,
         ...prompt.lines,
@@ -346,6 +388,53 @@ async function writeQueue(root: string, queue: PromptQueue): Promise<void> {
   const path = promptsPath(root)
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, renderPrompts(queue), 'utf8')
+}
+
+/**
+ * Swaps a prompt's saved lines for the current ones. Its own lines stay, and a
+ * saved line matching one of them is left out, so the text appears once.
+ */
+function withSavedLines(prompt: Prompt, saved: SavedLines): Prompt {
+  const { savedLines = 0, ...rest } = prompt
+  const kept = prompt.lines.slice(0, prompt.lines.length - savedLines)
+  const own = kept.slice(OPENING_LINES)
+  const added = saved[prompt.role].filter((line) => !own.includes(line))
+
+  return {
+    ...rest,
+    lines: [...kept, ...added],
+    ...(added.length > 0 ? { savedLines: added.length } : {}),
+  }
+}
+
+async function refreshRows(
+  root: string,
+  prompts: readonly Prompt[],
+  saved: SavedLines,
+): Promise<{ prompts: Prompt[]; refreshed: PromptRow[] }> {
+  const next = prompts.map((prompt) => withSavedLines(prompt, saved))
+  const changed = next.filter(
+    ({ lines, savedLines }, at) =>
+      savedLines !== prompts[at].savedLines ||
+      lines.join('\n') !== prompts[at].lines.join('\n'),
+  )
+
+  return {
+    prompts: next,
+    refreshed: await Promise.all(
+      changed.map(async (prompt) =>
+        rowOf(prompt, (await describe(root, prompt)).plan),
+      ),
+    ),
+  }
+}
+
+function rowOf(prompt: Prompt, plan: string | undefined): PromptRow {
+  return {
+    label: prompt.label,
+    role: prompt.role,
+    ...(plan === undefined ? {} : { plan }),
+  }
 }
 
 function isPlanFirst(prompt: Prompt): boolean {
@@ -794,6 +883,8 @@ export async function addPrompt(
 
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
+  const saved = await readSavedLines(root)
+  if ('ok' in saved) return saved
 
   const subject =
     input.wave !== undefined && isReviewer(role)
@@ -802,7 +893,7 @@ export async function addPrompt(
   if ('ok' in subject) return subject
 
   const { label, plan, linked } = subject
-  const prompt: Prompt = {
+  const typed: Prompt = {
     label,
     title: subject.title,
     role,
@@ -815,6 +906,7 @@ export async function addPrompt(
       ...(input.lines ?? []).map((line) => line.trim()),
     ],
   }
+  const prompt = withSavedLines(typed, saved)
 
   const listed = await describe(root, prompt)
   const ownUnread: string[] = []
@@ -838,13 +930,9 @@ export async function addPrompt(
     ),
   )
   const index = superseded.indexOf(true)
-  const prompts =
-    index === -1
-      ? [...pruned.kept, prompt]
-      : pruned.kept.flatMap((queued, at) => {
-          if (at === index) return [prompt]
-          return superseded[at] ? [] : [queued]
-        })
+  const staying = pruned.kept.filter((_, at) => !superseded[at])
+  const { prompts, refreshed } = await refreshRows(root, staying, saved)
+  prompts.splice(index === -1 ? prompts.length : index, 0, prompt)
 
   const settled = await settleMergeOrder(
     root,
@@ -861,6 +949,7 @@ export async function addPrompt(
     ...settled,
     dropped: pruned.dropped,
     claimUnread: [...pruned.unread, ...ownUnread],
+    refreshed,
   }
 }
 
@@ -961,11 +1050,7 @@ export async function removePrompts(
   )
   const removed = rows
     .filter((row) => row.isMatch)
-    .map(({ prompt, held }) => ({
-      label: prompt.label,
-      role: prompt.role,
-      ...(held === undefined ? {} : { plan: held }),
-    }))
+    .map(({ prompt, held }) => rowOf(prompt, held))
   const path = relative(root, promptsPath(root))
 
   if (removed.length === 0) {
@@ -997,4 +1082,22 @@ export async function listPrompts(root: string): Promise<ListOutcome> {
       queue.prompts.map((prompt) => describe(root, prompt)),
     ),
   }
+}
+
+/**
+ * Brings every queued prompt's saved lines up to `launch.md`. A queue already
+ * matching is left unwritten, so a repeat changes nothing.
+ */
+export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
+  const queue = await readQueue(root)
+  if ('ok' in queue) return queue
+  const saved = await readSavedLines(root)
+  if ('ok' in saved) return saved
+
+  const { prompts, refreshed } = await refreshRows(root, queue.prompts, saved)
+  if (refreshed.length > 0) {
+    await writeQueue(root, { mergeOrder: queue.mergeOrder, prompts })
+  }
+
+  return { ok: true, path: relative(root, promptsPath(root)), refreshed }
 }

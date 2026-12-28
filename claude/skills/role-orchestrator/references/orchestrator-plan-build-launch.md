@@ -12,7 +12,7 @@ claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion 
 Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it when the plan lands, carrying its path, and when the pull request opens, carrying the number, the branch, the head sha, the CI state, and every point you departed from the plan on, and message it again if you stop on a question."
 ```
 
-`<task>` and `<slug>` resolve off the row the way the planning shape in `orchestrator-launch.md` resolves them, and the rest as its build shape does. Record the worker on its task as the build shape does.
+`<task>` and `<slug>` resolve off the row the way the planning shape in `orchestrator-launch.md` resolves them, and the rest as its build shape does. Record the worker on its task as the build shape does. End the prompt with what `canon dispatch lines --role worker` prints.
 
 ## The arguments after the task
 

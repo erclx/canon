@@ -5,6 +5,8 @@ description: The launch shapes that start a reviewer rather than a builder, bein
 
 Run this once `orchestrator-review-dispatch.md` has sent a pull request to a dispatched reviewer. The build, review-address, and planning shapes, and the rules every launch shares, stay in `orchestrator-launch.md`.
 
+End every reviewer prompt on this page with what `canon dispatch lines --role <reviewer|ui-reviewer>` prints, for the lines the operator saved.
+
 ## Contents
 
 - [Dispatch to review a pull request](#dispatch-to-review-a-pull-request)
