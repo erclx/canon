@@ -56,11 +56,19 @@ The checkbox stays `- [ ]` followed by the action and the result, since the evid
 
 ### An app with no address
 
-Read `[drive]` in `canon/config/app.toml` before writing a box. When `no-address` gives a reason there, no browser can open the app, so a person runs every box and no driver does. An empty reason, or one beside an `access`, a target, or a `[preview]` table, counts as unset, so keep the routes and widths.
+Read `[drive]` in `canon/config/app.toml` before writing a box. When `no-address` gives a reason there, no browser can open the app, so a person runs every box and no driver does. An empty reason, or one beside an `access`, a target, a `[preview]` table, or a `[prove]` table, counts as unset, so keep the routes and widths.
 
 - Write each box as `- [ ] <verb> <target> → <expected visual result>`, with no route, width, or device class
 - Open on the step a person takes in the running app, such as "Open the panel from the command palette"
 - Keep `(taste)` where it applies, and drop `(local only)` and `(app: <name>)`, which only a driver reads
+
+### An app a command proves
+
+When `canon/config/app.toml` declares `[prove]`, the reviewer opens no page and judges each box from the pictures and clip that command leaves. Write each box as something one of them can show, in the form `### An app with no address` gives.
+
+- Name the state and what is visible in it, never a value only a page could report
+- When no case in the project's own suite leaves a picture of the state, the builder adds one before the pull request opens, since a box nothing shows holds the review
+- Drop `(needs fixture)` too, since the case sets up its own state
 
 ## Boxes no engine reads
 
