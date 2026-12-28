@@ -116,7 +116,7 @@ A UI reviewer acts on a worker's re-review request the way a code reviewer does,
 
 - Run the tick `review-ui` runs against that head first, since a push touching only inert paths carries the close and owes no drive
 - On `verdict-behind`, post the verdict for the commit this pass drove and tick again, since no verdict names it. Never move `--head` onto the standing one
-- On `redrive-owed`, start the next `review-ui` pass at the tip in `head`. It compares the page first, per its `same-page.md`, and drives what `drivenPaths` reach when the page differs
+- On `redrive-owed`, start the next `review-ui` pass at the tip in `head`. It compares the page first, per its `same-page.md`, and drives the whole checklist when the page differs
 - Wait while the controller has stated a hold on the pull request, and say what you are waiting on, since a hold is how a pending rebase reaches this session
 - Wait on a request naming no head too, and ask the worker for it rather than driving whatever head the branch shows
 

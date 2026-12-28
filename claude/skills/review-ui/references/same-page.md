@@ -22,6 +22,7 @@ Skip the recording, and so save nothing, where a comparison could never stand:
 - The config declares `access`, since a plain fetch reads the locked page at both heads and finds them equal
 - The drive-copy record's `targets` names more than one app
 - The head declares `[prove]`
+- The address is neither a hosted preview reading `fresh` nor one served by a drive-copy record carrying `checkout`, since any other local server can still show an older build
 
 ## Save the page
 
@@ -33,10 +34,11 @@ Save once Step 6's sweep ends, before it closes the browser and while the addres
 canon browser -s=<project>-<number> --raw run-code "async page => page.context().seen.join('\n')" | jq -r . >> seen.txt
 ```
 
-2. Look for a request that saved something or asked a server for data. Any line printed ends the save here, since a server can change under a page that did not:
+2. Look for a request that saved something or asked a server for data, then count the cookies in each session. Any line printed, or any count but 0, ends the save here:
 
 ```bash
 grep -vE '^GET (document|stylesheet|script|image|font|media|manifest|texttrack) ' seen.txt
+canon browser -s=<project>-<number> --raw run-code "async page => (await page.context().cookies()).length"
 ```
 
 3. Write the evidence record Step 2 read to `evidence.json`, and the paths to `paths.txt`, with `<origin>` the scheme, host, and port the pass drove:
@@ -45,11 +47,13 @@ grep -vE '^GET (document|stylesheet|script|image|font|media|manifest|texttrack) 
 awk '{print $3}' seen.txt | grep '^http' | sed -e 's/#.*//' -e 's|^<origin>/|/|' | sort -u > paths.txt
 ```
 
-4. Fetch every path into `files/`, and list each with its status, its type, its security policy, and its hash:
+4. Fetch every path into `files/`, and list each with its status, its type, its security policy, any cookie it sets, and its hash:
 
 ```bash
-n=0; while read -r path; do n=$((n+1)); case $path in /*) url="<origin>$path" ;; *) url=$path ;; esac; meta=$(curl -s -o "files/$n" -w '%{http_code} %{content_type} %header{content-security-policy}' "$url"); echo "$path $meta $(shasum -a 256 < "files/$n")"; done < paths.txt > files.txt
+n=0; while read -r path; do n=$((n+1)); case $path in /*) url="<origin>$path" ;; *) url=$path ;; esac; meta=$(curl -s -o "files/$n" -w '%{http_code} %{content_type} %header{content-security-policy} %header{set-cookie}' "$url"); echo "$path $meta $(shasum -a 256 < "files/$n")"; done < paths.txt > files.txt
 ```
+
+A server can change under a page that did not, which the first half of step 2 rules out. The fetch in step 4 sends no cookie, so it would miss a page drawn from one, which the second half does.
 
 A folder holding no `files.txt` is no saved copy, so write that file under no other name and never by hand.
 
@@ -60,7 +64,7 @@ Compare only when all of these hold, and drive the whole checklist otherwise.
 - The newest UI verdict is `## UI review closed`, and its marker names an older head
 - The newest folder under `pages/` for that marker's head holds `files.txt`
 - No later folder exists for the head being compared
-- None of the three cases that skip the recording holds now
+- None of the cases that skip the recording holds now, read once the new address is up
 
 ## Compare at the new head
 
