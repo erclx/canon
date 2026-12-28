@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.169.0](https://github.com/erclx/canon/compare/v5.168.0...v5.169.0) (2026-12-28)
+
+
+### Features
+
+* **design-pick:** add rules for making and checking a photo ([#3990](https://github.com/erclx/canon/issues/3990)) ([c70c75b](https://github.com/erclx/canon/commit/c70c75b7fb81d87e7ed194f8d86cd94e454dc94d))
+* **feedback:** file a report on the local board with --board ([#3986](https://github.com/erclx/canon/issues/3986)) ([8e3d9dd](https://github.com/erclx/canon/commit/8e3d9dd9bf5ade5c0bfe04b1b2aebb73c87b131d))
+* **pr:** let a reel show the repository's own public address ([#3994](https://github.com/erclx/canon/issues/3994)) ([72ccf94](https://github.com/erclx/canon/commit/72ccf94af2eab3e201f2f721e51dbc8b31053d5a))
+* **session-worktree:** add a write route for long board files ([#3989](https://github.com/erclx/canon/issues/3989)) ([7b3694c](https://github.com/erclx/canon/commit/7b3694cd3872e50d87d0aba79c5eccc5f49f37d4))
+* **sessions:** show the model and effort each session runs at ([#3991](https://github.com/erclx/canon/issues/3991)) ([36602c9](https://github.com/erclx/canon/commit/36602c94cdb41960c2bcfffe2c1b17443e1066e7))
+* **skills:** offer the steps from an idea to a new repository ([#3988](https://github.com/erclx/canon/issues/3988)) ([6817509](https://github.com/erclx/canon/commit/6817509bd1d93e778ed45334ecd9f9af91aa86c8))
+* **tasks:** file a task from its plan and quiet the markdown check ([#3993](https://github.com/erclx/canon/issues/3993)) ([6867de3](https://github.com/erclx/canon/commit/6867de3fb9ece41513f60f641cd797cbbf67b3d6))
+
 ## [5.168.0](https://github.com/erclx/canon/compare/v5.167.0...v5.168.0) (2026-12-27)
 
 
