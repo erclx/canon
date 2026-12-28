@@ -2,9 +2,9 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { drive } from '@/driver/drive'
+import { drive, foldFindings } from '@/driver/drive'
 import { readDriverPlan, stepProbes } from '@/driver/steps'
-import type { DriverPlan, DriverStep } from '@/driver/steps'
+import type { DriverPlan, DriverStep, Finding } from '@/driver/steps'
 
 /**
  * Covers the two decisions the orchestrator makes before a browser is involved:
@@ -34,6 +34,18 @@ describe('readDriverPlan', () => {
       name: 'open the menu',
       kind: 'click',
       target: '#menu',
+    })
+  })
+
+  it('should read a range of widths in place of one width', () => {
+    const widths = { from: 320, to: 1920, step: 10 }
+    const read = readDriverPlan(
+      planSource({ viewport: { widths, heights: [900] }, steps: ONE_STEP }),
+    )
+
+    expect(read).toMatchObject({
+      kind: 'read',
+      plan: { viewports: [{ widths, height: 900 }] },
     })
   })
 
@@ -239,6 +251,113 @@ describe('stepProbes', () => {
     }
 
     expect(stepProbes(plan, step)).toEqual(['diagram-strokes'])
+  })
+})
+
+describe('foldFindings', () => {
+  function past(px: number, selector = 'pre.code'): Finding {
+    return {
+      probe: 'layout',
+      selector,
+      detail: 'holds text that runs past its right edge',
+      measured: `${px}px past`,
+    }
+  }
+
+  it('should fold a finding held across neighboring widths into one range', () => {
+    const folded = foldFindings([
+      { width: 900, findings: [] },
+      { width: 910, findings: [past(154)] },
+      { width: 920, findings: [past(144)] },
+      { width: 930, findings: [past(134)] },
+      { width: 940, findings: [] },
+    ])
+
+    expect(folded).toEqual([
+      {
+        from: 910,
+        to: 930,
+        finding: {
+          ...past(154),
+          measured: '154px past at 910, 134px past at 930',
+        },
+      },
+    ])
+  })
+
+  it('should keep a finding at one width alone with that width', () => {
+    const folded = foldFindings([
+      { width: 758, findings: [] },
+      { width: 768, findings: [past(12)] },
+      { width: 778, findings: [] },
+    ])
+
+    expect(folded).toEqual([{ from: 768, to: 768, finding: past(12) }])
+  })
+
+  it('should keep a reading that never changes as it was measured', () => {
+    const folded = foldFindings([
+      { width: 320, findings: [past(12)] },
+      { width: 330, findings: [past(12)] },
+    ])
+
+    expect(folded).toEqual([{ from: 320, to: 330, finding: past(12) }])
+  })
+
+  it('should split a finding that clears and comes back into two', () => {
+    const folded = foldFindings([
+      { width: 320, findings: [past(12)] },
+      { width: 330, findings: [] },
+      { width: 340, findings: [past(12)] },
+    ])
+
+    expect(folded).toMatchObject([
+      { from: 320, to: 320 },
+      { from: 340, to: 340 },
+    ])
+  })
+
+  it('should keep two elements failing at the same widths apart', () => {
+    const folded = foldFindings([
+      { width: 320, findings: [past(12), past(12, 'p.lead')] },
+      { width: 330, findings: [past(12), past(12, 'p.lead')] },
+    ])
+
+    expect(folded).toMatchObject([
+      { from: 320, to: 330, finding: { selector: 'pre.code' } },
+      { from: 320, to: 330, finding: { selector: 'p.lead' } },
+    ])
+  })
+
+  it('should keep two readings of one selector at one width apart', () => {
+    const folded = foldFindings([
+      { width: 320, findings: [past(12), past(40)] },
+      { width: 330, findings: [past(10), past(38)] },
+    ])
+
+    expect(folded.map(({ finding }) => finding.measured)).toEqual([
+      '12px past at 320, 10px past at 330',
+      '40px past at 320, 38px past at 330',
+    ])
+  })
+
+  it('should fold a detail whose only change between widths is its size', () => {
+    const sits = (px: number): Finding => ({
+      ...past(px),
+      detail: `sits ${px}px outside the viewport`,
+    })
+    const folded = foldFindings([
+      { width: 320, findings: [sits(30)] },
+      { width: 330, findings: [sits(20)] },
+    ])
+
+    expect(folded).toMatchObject([
+      {
+        from: 320,
+        to: 330,
+        finding: { detail: 'sits 30px outside the viewport' },
+      },
+    ])
   })
 })
 

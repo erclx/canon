@@ -1,5 +1,7 @@
 import type { Page } from 'playwright-core'
 import {
+  type Sweep,
+  type Viewport,
   type ViewportSpec,
   type ViewportRefusal,
   resolveViewports,
@@ -92,10 +94,7 @@ export type DriverStep = StepCommon &
 export interface DriverPlan {
   /** Runs after every step that names no list of its own. */
   readonly probes: readonly ProbeName[]
-  readonly viewports: readonly {
-    readonly width: number
-    readonly height: number
-  }[]
+  readonly viewports: readonly (Viewport | Sweep)[]
   readonly steps: readonly DriverStep[]
   /**
    * Absent when the run names no `colorScheme`, which renders the page's

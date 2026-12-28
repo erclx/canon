@@ -46,6 +46,7 @@ const PLAN_REFUSALS: Record<PlanRefusal, string> = {
   'bad-step': 'A step is missing something the driver needs to perform it.',
   'no-viewport': 'The run declares no viewport to render at.',
   'no-width': 'The run declares no viewport width.',
+  'bad-widths': 'The run names a range of widths this command cannot step.',
   'no-heights':
     'The run names no viewport height, and this command defaults none.',
 }
