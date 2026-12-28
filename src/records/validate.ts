@@ -273,6 +273,7 @@ const QUESTION_ITEM = /^\d+[a-z]?\.[ \t]+\S/
 
 const PLAN_SECTIONS = [
   'Summary',
+  'Outcomes',
   'Context read',
   'Current behavior',
   'Constraints',

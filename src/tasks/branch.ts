@@ -34,7 +34,7 @@ export type BranchOutcome = PlanBranch | AnswersRefused
  * are the two things every plan filename carries and no branch name does, so
  * both come off and whatever is left is the description.
  */
-function slugOf(path: string): string {
+export function slugOf(path: string): string {
   const stem = basename(path, MARKDOWN)
 
   return stem.startsWith(PLAN_PREFIX) ? stem.slice(PLAN_PREFIX.length) : stem

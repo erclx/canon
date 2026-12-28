@@ -1,0 +1,283 @@
+import { statSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { regenOne } from '@/indexes/regen'
+import { linesOutsideFences } from '@/markdown/scan'
+import { splitPlanSections } from '@/records/validate'
+import { recordDir } from '@/roots/record'
+import { type AnswersRefused, resolvePlanReference } from '@/tasks/answers'
+import { linkTo, OUTCOME_PATTERN, planLine, tasksDir } from '@/tasks/archive'
+import { slugOf } from '@/tasks/branch'
+import { claimLabel, type LabelRefused } from '@/tasks/label'
+import {
+  closeOutcomes,
+  openTask,
+  OUTCOME_PREFIX_PATTERN,
+  type RecordRefusal,
+} from '@/tasks/record'
+
+export interface FromPlanOptions {
+  /** The task title, defaulting to the plan's own H1. */
+  readonly title?: string
+  /** One or more issue numbers, comma-separated, each with or without its `#`. */
+  readonly issue?: string
+  readonly intake?: string
+  readonly groundwork?: string
+}
+
+export type FromPlanRefusal =
+  | RecordRefusal
+  | AnswersRefused['reason']
+  | LabelRefused['reason']
+  | 'already-filed'
+  | 'no-origin'
+
+export interface FromPlanRefused {
+  readonly ok: false
+  readonly reason: FromPlanRefusal
+  readonly message: string
+  readonly detail: readonly string[]
+}
+
+export interface FromPlanFiled {
+  readonly ok: true
+  /** `filled` put the outcomes on a task already linking the plan. */
+  readonly action: 'filed' | 'filled' | 'unchanged'
+  readonly stem: string
+  readonly path: string
+  readonly plan: string
+  /** Each outcome as the task carries it, its prefix included. */
+  readonly outcomes: readonly string[]
+}
+
+export type FromPlanOutcome = FromPlanFiled | FromPlanRefused
+
+const CHECK_PREFIX = 'Operator check:'
+const ISSUES = /^#?\d+(?:\s*,\s*#?\d+)*$/
+
+function refuse(
+  reason: FromPlanRefusal,
+  message: string,
+  detail: readonly string[] = [],
+): FromPlanRefused {
+  return { ok: false, reason, message, detail }
+}
+
+/** Every top-level bullet of the plan's `## Outcomes`, joined whole and prefixed as a task writes it. */
+function planOutcomes(text: string): string[] {
+  const bullets: string[] = []
+  let open = false
+
+  for (const line of splitPlanSections(text).get('Outcomes') ?? []) {
+    const bullet = /^[-*+][ \t]+(.*)$/.exec(line)
+    if (bullet) {
+      bullets.push(bullet[1].trim())
+      open = true
+    } else if (line.trim() === '' || line.startsWith('#')) {
+      open = false
+    } else if (open) {
+      bullets.push(`${bullets.pop()} ${line.trim()}`)
+    }
+  }
+
+  return bullets
+    .filter((body) => body !== '')
+    .map((body) =>
+      OUTCOME_PREFIX_PATTERN.test(body) ? body : `Outcome: ${body}`,
+    )
+}
+
+/** The plan's H1 without its `Feature:` label, and the paragraph under it. */
+function planOpening(text: string): { title: string; intro: string } {
+  const lines = linesOutsideFences(text)
+  const heading = lines.findIndex((line) => line.startsWith('# '))
+  const rest = lines.slice(heading + 1)
+  const start = rest.findIndex((line) => line.trim() !== '')
+  const paragraph: string[] = []
+
+  for (const line of start === -1 ? [] : rest.slice(start)) {
+    if (line.trim() === '' || /^(?:#|Approved:)/.test(line)) break
+    paragraph.push(line.trim())
+  }
+
+  return {
+    title: (lines[heading] ?? '').replace(/^# (?:Feature:)?\s*/, '').trim(),
+    intro: paragraph.join(' '),
+  }
+}
+
+const quoted = (value: string): string => `'${value.replaceAll("'", "''")}'`
+
+const firstSentence = (text: string): string =>
+  /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
+
+/** The origin lines under the plan's, or a refusal naming the option that reaches nothing. */
+function originLines(
+  root: string,
+  options: FromPlanOptions,
+): string[] | FromPlanRefused {
+  const lines: string[] = []
+
+  for (const [label, kind] of [
+    ['Groundwork', 'groundwork'],
+    ['Intake', 'intake'],
+  ] as const) {
+    const named = options[kind]
+    if (named === undefined) continue
+    const folder = basename(named)
+    const path = recordDir(root, kind, folder)
+    if (
+      folder === '' ||
+      !statSync(path, { throwIfNoEntry: false })?.isDirectory()
+    ) {
+      return refuse(
+        'no-origin',
+        `No ${kind} folder named ${named}. Pass its full folder name.`,
+        [named],
+      )
+    }
+    lines.push(`${label}: [${folder}](${linkTo(tasksDir(root), path)}/)`)
+  }
+
+  if (options.issue !== undefined) {
+    if (!ISSUES.test(options.issue.trim())) {
+      return refuse(
+        'bad-input',
+        `--issue takes issue numbers separated by commas, not ${options.issue}.`,
+        [options.issue],
+      )
+    }
+    const numbers = options.issue.match(/\d+/g) ?? []
+    lines.push(`Issue: ${numbers.map((number) => `#${number}`).join(', ')}`)
+  }
+
+  return lines
+}
+
+/**
+ * Puts the plan's outcomes on the task already linking it. A row filed ahead of
+ * its plan carries one open outcome standing in for them, so only that is
+ * replaced, and a task whose outcomes someone settled is refused.
+ */
+async function fillTask(
+  root: string,
+  task: { readonly stem: string; readonly path: string },
+  plan: string,
+  outcomes: readonly string[],
+): Promise<FromPlanOutcome> {
+  const { stem, path } = task
+  const held = linesOutsideFences(await readFile(path, 'utf8')).flatMap(
+    (line) => {
+      const match = OUTCOME_PATTERN.exec(line)
+      return match ? [{ open: match[1] === ' ', body: match[2].trim() }] : []
+    },
+  )
+  if (outcomes.every((body) => held.some((entry) => entry.body === body))) {
+    return { ok: true, action: 'unchanged', stem, path, plan, outcomes }
+  }
+
+  const [standIn, ...others] = held
+  if (
+    standIn === undefined ||
+    others.length > 0 ||
+    !standIn.open ||
+    standIn.body.startsWith(CHECK_PREFIX)
+  ) {
+    return refuse(
+      'already-filed',
+      `${stem} already links this plan and holds outcomes of its own, so nothing was written. Change them with canon tasks outcome ${stem}.`,
+      [stem],
+    )
+  }
+
+  const first = outcomes.find((body) => !body.startsWith(CHECK_PREFIX)) ?? ''
+  const written = await closeOutcomes(
+    root,
+    { kind: 'stem', stem },
+    [],
+    undefined,
+    [],
+    undefined,
+    outcomes.filter((body) => body !== first),
+    new Map([[1, first]]),
+  )
+  if (!written.ok) return written
+
+  return { ok: true, action: 'filled', stem, path, plan, outcomes }
+}
+
+/**
+ * Writes the task a plan describes, its outcomes taken from the plan's
+ * `## Outcomes`, so neither the planner nor the controller types them again.
+ */
+export async function taskFromPlan(
+  root: string,
+  reference: string,
+  options: FromPlanOptions = {},
+): Promise<FromPlanOutcome> {
+  const resolved = resolvePlanReference(root, reference)
+  if (!resolved.ok) return resolved
+
+  const text = await readFile(resolved.path, 'utf8')
+  const outcomes = planOutcomes(text)
+  if (outcomes.every((body) => body.startsWith(CHECK_PREFIX))) {
+    return refuse(
+      'no-outcomes',
+      `${resolved.plan} states no outcome. Give it an ## Outcomes section with one bullet per outcome.`,
+      [resolved.plan],
+    )
+  }
+
+  const linked = await openTask(root, { kind: 'plan', plan: resolved.path })
+  if (!('ok' in linked)) {
+    return fillTask(root, linked, resolved.plan, outcomes)
+  }
+  if (linked.reason !== 'no-match') return linked
+
+  const origins = originLines(root, options)
+  if (!Array.isArray(origins)) return origins
+
+  const opening = planOpening(text)
+  const title = (options.title ?? opening.title).trim()
+  if (title === '' || title.includes('\n')) {
+    return refuse('bad-input', 'The task title has to be one line of text.')
+  }
+
+  const claimed = await claimLabel(root)
+  if (!claimed.ok) return refuse(claimed.reason, claimed.message)
+
+  const dir = tasksDir(root)
+  const stem = `${claimed.label}-${slugOf(resolved.path)}`
+  const path = join(dir, `${stem}.md`)
+  const heading = `${claimed.label}: ${title}`
+  const body = [
+    '---',
+    `title: ${quoted(heading)}`,
+    `description: ${quoted(firstSentence(opening.intro) || title)}`,
+    '---',
+    '',
+    `# ${heading}`,
+    '',
+    planLine(linkTo(dir, resolved.path)),
+    ...origins,
+    '',
+    ...(opening.intro === '' ? [] : [opening.intro, '']),
+    '## Outcomes',
+    '',
+    ...outcomes.map((outcome) => `- [ ] ${outcome}`),
+    '',
+  ].join('\n')
+
+  // The claim is the lock, so a file already there is another session's and must not be replaced.
+  await writeFile(path, body, { flag: 'wx' })
+  await regenOne(dir, { dryRun: false })
+
+  return {
+    ok: true,
+    action: 'filed',
+    stem,
+    path,
+    plan: resolved.plan,
+    outcomes,
+  }
+}

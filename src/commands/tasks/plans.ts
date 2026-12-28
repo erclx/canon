@@ -13,6 +13,7 @@ import {
   waitForLaunchable,
 } from '@/tasks/launch-wait'
 import { type BranchOutcome, planBranch } from '@/tasks/branch'
+import { type FromPlanOutcome, taskFromPlan } from '@/tasks/from-plan'
 import {
   type CitationOutcome,
   type PlanCitations,
@@ -52,6 +53,15 @@ interface WavesCommandOptions {
 }
 
 interface BranchCommandOptions {
+  readonly json?: boolean
+  readonly root?: string
+}
+
+interface FromPlanCommandOptions {
+  readonly title?: string
+  readonly issue?: string
+  readonly intake?: string
+  readonly groundwork?: string
   readonly json?: boolean
   readonly root?: string
 }
@@ -353,6 +363,53 @@ function reportBranch(
   return EXIT_FINDINGS
 }
 
+async function runFromPlan(
+  plan: string,
+  opts: FromPlanCommandOptions,
+): Promise<number> {
+  const { json, root: given, ...options } = opts
+  const root = given ?? (await mainWorktreeRoot())
+  const outcome = await taskFromPlan(root, plan, options)
+
+  return reportFromPlan(outcome, options, json ?? false, root)
+}
+
+function reportFromPlan(
+  outcome: FromPlanOutcome,
+  options: object,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (!outcome.ok) {
+    if (emitJson) process.stdout.write(`${JSON.stringify(outcome)}\n`)
+    intro('canon tasks from-plan')
+    logStep('Refused')
+    logError(outcome.message)
+    outro()
+    return 1
+  }
+
+  intro('canon tasks from-plan')
+  logStep(outcome.stem)
+  logInfo(
+    outcome.action === 'unchanged'
+      ? 'already carries every outcome this plan states.'
+      : `${outcome.action} ${outcome.path} from ${outcome.plan}.`,
+  )
+  for (const body of outcome.outcomes) logInfo(body)
+  if (outcome.action !== 'filed' && Object.keys(options).length > 0) {
+    logWarn(
+      'The task was already there, so its title and origin lines were left as they are.',
+    )
+  }
+  outro()
+
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root })}\n`)
+  }
+  return 0
+}
+
 async function runReach(
   plan: string,
   opts: ReachCommandOptions,
@@ -641,8 +698,10 @@ export function registerPlans(tasks: Command): void {
         'Branch on launchable rather than on the exit code, which a shell',
         'function wrapping canon can flatten to zero.',
         '',
-        'An `Approved: operator, <YYYY-MM-DD>, in <session>` line under the',
-        'H1 paragraph records an approval given in the planner session.',
+        'An `Approved: operator, <YYYY-MM-DD>, in <name> (<sessionId>)` line',
+        'under the H1 paragraph records an approval given in that session. The',
+        'id finds the session after a rename, and an older line naming the',
+        'session alone still counts.',
         '`approved` carries its text, or null without one. Under it, an',
         'operator call with a blank slot closes as deferred rather than open:',
         '`deferred` names each value the build still has to ask for, and a',
@@ -777,6 +836,60 @@ export function registerPlans(tasks: Command): void {
     )
     .action(async (plan: string, opts: BranchCommandOptions) => {
       process.exitCode = await runBranch(plan, opts)
+    })
+
+  tasks
+    .command('from-plan')
+    .description('File the task a plan describes, its outcomes included')
+    .argument('<plan>', 'Plan path or its slug, as in dispatch-answer-gate')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--title <text>', "Task title, defaulting to the plan's H1")
+    .option('--issue <numbers>', 'Issue numbers it closes, comma-separated')
+    .option('--intake <folder>', 'Intake folder name it comes from')
+    .option('--groundwork <folder>', 'Groundwork folder name it comes from')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Board root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads the bullets under the plan `## Outcomes`, an `Operator check:`',
+        'one included, claims a label, writes the task file linked to the plan,',
+        'and regenerates the board index. It places no row, so run canon tasks',
+        'place next. An issue several plans share is written only when passed.',
+        '',
+        'A task already linking the plan is filled rather than filed again: its',
+        'one open outcome, the stand-in a row is filed with, becomes the first',
+        'outcome of the plan and the rest follow. Its title and origin lines',
+        'stay. A second run changes nothing.',
+        '',
+        'Record fields: action (filed, filled, or unchanged), stem, path, plan,',
+        'and outcomes, each as the task carries it.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-outcomes      the plan states no outcome under ## Outcomes',
+        '  already-filed    the linked task holds outcomes of its own',
+        '  no-origin        --intake or --groundwork names no folder',
+        '  bad-input        an --issue or a title that does not read',
+        '  no-plan          no plan file there',
+        '  archived         the plan already shipped',
+        '  no-board         the project carries no .canon/tasks/',
+        '  ambiguous        several tasks link the plan',
+        '  label-contended  five label claims lost, so run it again',
+        '',
+        'Exit codes:',
+        '  0  the task carries the outcomes',
+        '  1  refused, with the reason on stderr and in the JSON record',
+        '',
+        'Examples:',
+        '  canon tasks from-plan plan-paperwork',
+        '  canon tasks from-plan plan-paperwork --intake 310-feedback-triage',
+        '  canon tasks from-plan plan-paperwork --issue 412 --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (plan: string, opts: FromPlanCommandOptions) => {
+      process.exitCode = await runFromPlan(plan, opts)
     })
 
   tasks

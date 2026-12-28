@@ -504,19 +504,28 @@ describe('planAnswers', () => {
       ])
     })
 
-    it('should launch a medium plan the operator approved in session', async () => {
-      await writeCitingPlan(
-        'medium',
-        [{ suggested: 'needs your call, either works.' }],
-        'Approved: operator, 2026-12-26, in planner-one-yes-reach',
-      )
+    it.each([
+      ['by name alone', 'planner-one-yes-reach'],
+      [
+        'by name and id',
+        'Plan v241.5–v242.1 tasks (0059df2e-cb20-4bd2-949f-e9eb54e8d7e4)',
+      ],
+    ])(
+      'should launch a medium plan citing its session %s',
+      async (_, session) => {
+        await writeCitingPlan(
+          'medium',
+          [{ suggested: 'needs your call, either works.' }],
+          `Approved: operator, 2026-12-26, in ${session}`,
+        )
 
-      const outcome = await planAnswers(ROOT, 'gate')
+        const outcome = await planAnswers(ROOT, 'gate')
 
-      assertOk(outcome)
-      expect(outcome.launchable).toBe(true)
-      expect(outcome.deferred).toHaveLength(1)
-    })
+        assertOk(outcome)
+        expect(outcome.launchable).toBe(true)
+        expect(outcome.deferred).toHaveLength(1)
+      },
+    )
 
     it.each([
       ['a later line narrows the reach', [BUILDS, PLANS]],

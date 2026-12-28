@@ -85,6 +85,7 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | ---------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
 | `## Summary`           | three to five one-line bullets: the goal, the deliverables, the trade-off | Always                                            |
 | `## Weight`            | how hard the row is, how risky it is, and the reason for each             | Always                                            |
+| `## Outcomes`          | what is true once the work ships, one bullet each                         | Always                                            |
 | `## Context read`      | each context entry read and what it settled, per `onboarding.md`          | When the project carries a context folder         |
 | `## Current behavior`  | each command run against the thing being changed and what it showed       | When the change touches something that runs       |
 | `## Constraints`       | durable rules the work must respect                                       | When supplied                                     |
@@ -190,6 +191,14 @@ The rules below keep a grade checkable.
 - File count, folder spread, and plan length are no weight. A rename across hundreds of files grades light, since the plan pins every edit, and a one-line change to a lock can grade medium or heavy.
 - Re-grade whenever an amendment changes what fired, and rewrite the reason with it
 - Nothing checks that the section is present, so a dispatcher reading a plan without one falls back to its own test
+
+### Outcomes
+
+The outcomes state what a person can check once the work ships. `canon tasks from-plan` copies them into the task file word for word, so nobody types them a second time.
+
+- Write one bullet per outcome, as an observable behavior and never a file or a function
+- Open a bullet on `Operator check:` when only the operator can confirm it, outside this repository or after the merge
+- Size them so one pull request closes all of them, and give each a `## Verification` bullet
 
 ### Current behavior
 
@@ -393,9 +402,9 @@ A decision settled in conversation that no question covers takes a new question 
 
 - Open the rewritten text with `overridden at execution to <pick>,` and follow it with the measurement that moved the pick
 - The fixed phrase tells an override from an authored suggestion, which routinely carries a number too
-- Take a deviation from an answered question back to whoever answered it rather than rewriting either line
+- Take a deviation from an answered question, or from a pick settled in conversation, back to whoever decided it rather than rewriting either line
 - A filled slot is a decision already made, and a suggestion rewritten under one leaves two picks with no default resolving them
-- Record a pick settled in conversation on the `- Suggested:` line, naming who settled it, and leave the slot blank. A deviation from it goes back to whoever settled it.
+- Record a pick settled in conversation on the `- Suggested:` line and leave the slot blank. Name who settled it and the session, as its name then its id in brackets, since a name goes stale.
 
 The plan is archived at ship, so the same deviation takes one line in the open task's `## Findings` naming what shipped. The plan holds why the pick moved and the task holds what the tree now has.
 
@@ -406,11 +415,11 @@ This contract inverts the one an intake folder keeps, where an empty slot means 
 An operator who approves a plan whole in the planner's session leaves no slot behind, and a `needs your call` question whose value stays out of the plan never gets a typed answer. The planner records that approval as one line under the H1 paragraph, ahead of `## Summary`:
 
 ```markdown
-Approved: operator, <YYYY-MM-DD>, in <session name>
+Approved: operator, <YYYY-MM-DD>, in <session name> (<sessionId>)
 ```
 
 - Write it only on the operator's word in that session, never on a controller's message or on silence. The line records the planner's claim, so the controller confirms it as it would any relayed answer.
-- Take the session name from `canon sessions list --self --json`, since the controller looks the claim up by it.
+- Take both from `canon sessions list --self --json`, and write the id in plain brackets with no code span. A session is renamed as its work moves, so the controller looks the claim up by the id.
 - Keep the line outside `## Questions`, since the planner fills no `- Answer:` slot. A line placed after the first section reads as prose and approves nothing.
 - Under the line, `canon tasks plan-answers` launches a blank `needs your call` question and lists it under `deferred`, for the building session to ask at build. A typed answer still wins.
 
@@ -446,6 +455,11 @@ Each H3 below shows where a section groups when it is written past 5 bullets. A 
 - **Weight:** <light, medium, or heavy>
 - **Reason:** <the criterion that fired>
 - **Risk:** <low, medium, or high>, <why a mistake costs that much>
+
+## Outcomes
+
+- <what a person can check once the work ships>
+- Operator check: <what only the operator can confirm>
 
 ## Context read
 
