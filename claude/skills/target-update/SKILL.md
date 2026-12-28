@@ -159,7 +159,7 @@ Treat each governance drift cause the way the preview stated:
 | `hooks.held`                | Runs the fix `hooks.pluginGap` names, or keeps an edit with `canon claude customize <check>`     |
 | `newRules`                  | Lists them, and installs only the ones the operator picks, with `canon gov install --add`        |
 
-A `customized` rule is the file `canon sync` replaces, so read it back after the sync rather than trusting the report from Step 2. Report each kept file with the toolkit's change summarized in a line, so the operator can take it later.
+Read a `customized` rule back after the sync, which replaces it. When a `renamed` entry's notice names it, merge per `${CLAUDE_SKILL_DIR}/references/rename-merge.md` instead. Report each kept file with the toolkit's change in a line.
 
 ### What the toolkit dropped
 
