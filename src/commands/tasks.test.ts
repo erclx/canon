@@ -385,7 +385,9 @@ describe('canon tasks plan-link --json', () => {
     }
     expect(record).toMatchObject({
       ok: true,
-      board: { next: 'canon tasks place v1.0-one --group up-next' },
+      board: {
+        next: "canon tasks place v1.0-one --group up-next --waiting 'Planned, not dispatched yet'",
+      },
     })
     expect(result.stderr).toContain('canon tasks place v1.0-one')
   })
