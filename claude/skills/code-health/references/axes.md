@@ -16,6 +16,7 @@ The skill body holds the order, the guards, and the report shape. This file hold
 | Measures       | Whether a code file has grown past what one read takes in                |
 | Verb           | `canon code audit --json`                                                |
 | Keys           | `fileLimit`, `lengthExtensions`, and `longFiles` with `file` and `lines` |
+| Warning keys   | `nearFileCheckpoint`, and `nearFiles` with `file` and `lines`            |
 | Evidence class | `measured`                                                               |
 
 The record lists each code file past `fileLimit`, tests included. Read the limit from the record rather than from a number written here.
@@ -28,6 +29,13 @@ The record lists each code file past `fileLimit`, tests included. Read the limit
 - **Routes to:** `codebase-layout` for a source file, which splits it along its roles, and a split by behavior for a test file
 - **Missing key:** no `longFiles` means the binary predates the length report, so the axis is unread for that cause. No `lengthExtensions` means it predates the published list, so coverage is unread.
 - **Empty list:** no file passes the limit, which is a result rather than an unread axis
+
+### Files close to the limit
+
+A file in `nearFiles` is past `nearFileCheckpoint` and not past `fileLimit`, longest first. It warns before the limit blocks.
+
+- **Not a finding:** the file still reads `ok` on file length, and the report names it on its own line
+- **Missing key:** no `nearFiles` means the binary predates the warning, so that line is unread while the axis still reads
 
 ## Function length
 
