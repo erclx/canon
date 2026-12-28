@@ -1,11 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { orderingPath } from '@/tasks/validate'
-import { planShares, planWaves, type WavesReport } from '@/tasks/waves'
+import {
+  applyWaves,
+  planShares,
+  planWaves,
+  type WavesReport,
+} from '@/tasks/waves'
 
 let ROOT: string
 
@@ -59,7 +64,7 @@ async function board(
     '| ---- | ------- | ------ | ---------- |',
     ...queued.map(
       (row) =>
-        `| ${cell(row)} | 1 file | worker | ${row.waiting ?? 'Planned, not dispatched yet'} |`,
+        `| ${cell(row)} | 1 file | worker, opus, high, background | ${row.waiting ?? 'Planned, not dispatched yet'} |`,
     ),
     '',
   ].join('\n')
@@ -739,6 +744,135 @@ describe('planShares', () => {
     expect(await planShares(ROOT, 'gone')).toMatchObject({
       ok: false,
       reason: 'no-plan',
+    })
+  })
+})
+
+describe('applyWaves', () => {
+  const text = () => readFile(orderingPath(ROOT), 'utf8')
+
+  /** Reads the trunk as an offline or unborn clone does, which confirms nothing. */
+  const unread = async () => undefined
+
+  async function apply(trunk = unread as () => Promise<boolean | undefined>) {
+    const outcome = await applyWaves(ROOT, { trunk })
+    if (!outcome.ok) throw new Error(outcome.message)
+    return outcome
+  }
+
+  /** Closes a live task's outcomes under a pull request, leaving its file unarchived. */
+  async function closeTask(stem: string) {
+    await writeFile(
+      join(recordDir(ROOT, 'tasks'), `${stem}.md`),
+      `# ${stem}\n\nPull request: #7\n\n## Outcomes\n\n- [x] ships\n`,
+      'utf8',
+    )
+  }
+
+  async function archiveTask(stem: string) {
+    const dir = join(recordDir(ROOT, 'tasks'), 'archive')
+    mkdirSync(dir, { recursive: true })
+    await writeFile(join(dir, `${stem}.md`), `# ${stem}\n`, 'utf8')
+  }
+
+  const HELD = "Launch on the operator's word"
+
+  it('numbers the rows by the split from the lowest wave and keeps them held in order', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/x.ts'], waiting: `Wave 3. ${HELD}` },
+      { stem: 'v2.2-b', paths: ['src/x.ts'], waiting: `Wave 3. ${HELD}` },
+      { stem: 'v2.3-c', paths: ['src/c.ts'], waiting: `Wave 4. ${HELD}` },
+    ])
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({ written: true, start: 3 })
+    const after = await read()
+    expect(after.held).toEqual(['v2.1-a', 'v2.2-b', 'v2.3-c'])
+    const cells = (await text()).match(/Wave \d+\./g)
+    expect(cells).toEqual(['Wave 3.', 'Wave 4.', 'Wave 4.'])
+  })
+
+  it('writes nothing on a second run', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/x.ts'],
+        waiting: 'Wave 3. Ready, after v2.0',
+      },
+      { stem: 'v2.2-b', paths: ['src/x.ts'], waiting: 'Wave 3. Ready' },
+    ])
+    expect((await apply()).written).toBe(true)
+    const once = await text()
+
+    const again = await apply()
+
+    expect(again).toMatchObject({ written: false, changed: [] })
+    expect(await text()).toBe(once)
+  })
+
+  it('clears a wait on an archived task and on one whose pull request landed', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. Ready, after v2.0 and v2.9',
+      },
+    ])
+    await closeTask('v2.9-y')
+
+    const applied = await apply(async () => true)
+
+    expect(applied.changed.map((change) => change.new)).toEqual([
+      'Wave 1. Ready',
+    ])
+  })
+
+  it('keeps a wait whose merge the trunk cannot confirm, and names it', async () => {
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. Ready, after v2.9',
+      },
+    ])
+    await closeTask('v2.9-y')
+    const before = await text()
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({
+      written: false,
+      changed: [],
+      kept: [{ stem: 'v2.1-a', task: 'v2.9-y', reason: 'unconfirmed' }],
+    })
+    expect(await text()).toBe(before)
+  })
+
+  it('leaves the notes of cyclic and unplanned rows and names both', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/a.ts'], waiting: 'After v2.2' },
+      { stem: 'v2.2-b', paths: ['src/b.ts'], waiting: 'After v2.1' },
+      { stem: 'v2.3-c', waiting: 'Ready' },
+      { stem: 'v2.4-d', paths: ['src/d.ts'], waiting: 'Ready' },
+    ])
+
+    const applied = await apply()
+
+    expect(applied.changed.map((change) => change.stem)).toEqual(['v2.4-d'])
+    expect(applied.left).toEqual([
+      { stem: 'v2.1-a', reason: 'cyclic' },
+      { stem: 'v2.2-b', reason: 'cyclic' },
+      { stem: 'v2.3-c', reason: 'unplanned' },
+    ])
+  })
+
+  it('refuses when no board is on disk', async () => {
+    expect(await applyWaves(ROOT)).toMatchObject({
+      ok: false,
+      reason: 'no-board',
     })
   })
 })

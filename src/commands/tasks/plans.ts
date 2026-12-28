@@ -26,8 +26,11 @@ import {
   type ReachOutcome,
 } from '@/tasks/reach'
 import { type EvenSplit, listSizes, type SplitStop } from '@/tasks/even-waves'
+import type { BoardRefused } from '@/tasks/board'
 import { groupTokens } from '@/tasks/validate'
 import {
+  type AppliedWaves,
+  applyWaves,
   planShares,
   planWaves,
   type SharesReport,
@@ -54,6 +57,7 @@ interface LaunchableCommandOptions {
 }
 
 interface WavesCommandOptions {
+  readonly apply?: boolean
   readonly plan?: string
   readonly waves?: string
   readonly json?: boolean
@@ -520,11 +524,12 @@ function reportReach(
 async function runWaves(opts: WavesCommandOptions): Promise<number> {
   const root = opts.root ?? (await mainWorktreeRoot())
   if (opts.plan !== undefined) {
-    if (opts.waves !== undefined) {
+    if (opts.waves !== undefined || opts.apply) {
       return refuseWaves(
         {
           reason: 'bad-input',
-          message: '--plan reads one plan and splits nothing. Drop --waves.',
+          message:
+            '--plan reads one plan and splits nothing. Drop --waves and --apply.',
         },
         opts.json ?? false,
       )
@@ -533,6 +538,9 @@ async function runWaves(opts: WavesCommandOptions): Promise<number> {
   }
 
   const waves = opts.waves === undefined ? undefined : Number(opts.waves)
+  if (opts.apply) {
+    return reportApplied(await applyWaves(root, { waves }), opts.json ?? false)
+  }
   return reportWaves(await planWaves(root, { waves }), opts.json ?? false)
 }
 
@@ -580,11 +588,19 @@ function reportSplit(split: EvenSplit): void {
 }
 
 function refuseWaves(
-  { reason, message }: Pick<WavesRefused, 'reason' | 'message'>,
+  {
+    reason,
+    message,
+    detail,
+  }: Pick<WavesRefused | BoardRefused, 'reason' | 'message'> & {
+    readonly detail?: readonly string[]
+  },
   emitJson: boolean,
 ): number {
   if (emitJson) {
-    process.stdout.write(`${JSON.stringify({ ok: false, reason, message })}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, reason, message, detail })}\n`,
+    )
     return 1
   }
 
@@ -593,6 +609,50 @@ function refuseWaves(
   logError(message)
   outro()
   return 1
+}
+
+const LEFT_REASONS = {
+  unplanned: 'links no live plan',
+  cyclic: 'waits in a cycle',
+  'search-stopped': 'the search stopped at its limit',
+} as const
+
+function reportApplied(
+  outcome: AppliedWaves | WavesRefused | BoardRefused,
+  emitJson: boolean,
+): number {
+  if (!outcome.ok) return refuseWaves(outcome, emitJson)
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify(outcome)}\n`)
+    return 0
+  }
+
+  intro('canon tasks waves')
+  logStep(outcome.written ? 'Notes written' : 'Nothing to write')
+  for (const change of outcome.changed) {
+    logInfo(change.stem)
+    logInfo(`  was "${change.old}"`)
+    logInfo(`  now "${change.new}"`)
+  }
+  if (outcome.left.length > 0) {
+    logStep('Notes left alone')
+    for (const { stem, reason } of outcome.left) {
+      logWarn(`${stem}, since ${LEFT_REASONS[reason]}`)
+    }
+  }
+  if (outcome.kept.length > 0) {
+    logStep('Waits kept')
+    for (const { stem, task, reason } of outcome.kept) {
+      logWarn(
+        reason === 'unconfirmed'
+          ? `${stem} on ${task}, which nothing confirms merged`
+          : `${stem} on ${task}, which merged, though its wording has no safe cut. Reword it with canon tasks block`,
+      )
+    }
+  }
+  reportSplit(outcome.suggested)
+  outro()
+  return 0
 }
 
 function reportShares(
@@ -1004,6 +1064,10 @@ export function registerPlans(tasks: Command): void {
       'Waves in the suggested split, defaulting to as many as the board numbers',
     )
     .option(
+      '--apply',
+      'Write the suggested split onto the board and clear the waits that merged',
+    )
+    .option(
       '--plan <plan>',
       'List every other live plan naming the same files as this one instead',
     )
@@ -1031,6 +1095,25 @@ export function registerPlans(tasks: Command): void {
         '             `even`, the `stops` that keep it uneven, `folders` over',
         '             another row, rows `left` out, and whether it `stopped`',
         '',
+        'With --apply, the record holds in their place:',
+        '  written    whether the board changed, false where every note already fits',
+        '  path       the board file',
+        '  start      the number the first wave took, the lowest the board uses',
+        '  changed    each row rewritten, with its `old` and `new` note',
+        '  left       each row whose note stayed whole, with a reason of unplanned,',
+        '             cyclic, or search-stopped, the last of which leaves every row',
+        '  kept       each wait that stayed though its task is not open, with the',
+        '             `task` and a reason, unconfirmed where nothing shows a merge',
+        '             or wording where it merged and no safe cut exists',
+        '  suggested  the split it wrote, its waves counted from 1',
+        '',
+        'What --apply writes:',
+        '  the wave number of each planned Up next row, held ones included, and',
+        '  nothing else but the cut of a wait such as `, after v1.2` once that task',
+        '  is archived or its pull request reached the trunk',
+        '  every note in one write, or none when one would pass the cell limit',
+        '  no row order, no other group, and no launch',
+        '',
         'With --plan, a plan path or its slug, the record holds in their place:',
         '  plan       the plan read',
         '  declared   how many paths it names, where 0 means nothing was compared',
@@ -1056,22 +1139,26 @@ export function registerPlans(tasks: Command): void {
         '',
         'Exit codes:',
         '  0  the board was read, with an empty Up next included',
-        '  1  refused as no-board, as bad-input on a malformed --waves or one',
-        '     beside --plan, or as no-plan or archived on the plan --plan names,',
-        '     with the reason on stderr or in the JSON record',
+        '  1  refused as no-board, as bad-input on a malformed --waves or on',
+        '     --plan beside another mode, or as no-plan or archived on the plan',
+        '     --plan names, with the reason on stderr or in the JSON record',
+        '     --apply also refuses as cell-long with the row in `detail`, and as',
+        '     board-busy, board-changed, unreadable-row, or group-doubled like',
+        '     canon tasks block, writing nothing',
         '',
         'Rows in one of `waves` declare no common path. A row waiting on another, or',
         'sharing a path with an earlier row, lands in a later wave. A shared path',
         'is a rebase and never a hold, so the orchestrator still decides what',
         'dispatches. A declared set predicts what a branch writes and does not',
         'bound it, so plan-reach at ship stays the read of what was written. A',
-        'cell naming its blocker in a sentence reads as an empty after. It',
-        'reports and never writes.',
+        'cell naming its blocker in a sentence reads as an empty after. Only',
+        '--apply writes.',
         '',
         'Examples:',
         '  canon tasks waves',
         '  canon tasks waves --json',
         '  canon tasks waves --waves 3',
+        '  canon tasks waves --apply --json',
         '  canon tasks waves --plan feature-merge-wave --json',
         '',
       ].join('\n'),

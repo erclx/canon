@@ -646,4 +646,66 @@ describe('canon tasks waves', () => {
     expect(exitCode).toBe(1)
     expect(JSON.parse(stdout)).toMatchObject({ ok: false, reason: 'bad-input' })
   })
+  it('should write the split with --apply and report each old and new note', async () => {
+    writeRows([
+      ['v1.1-a', "Wave 1. Launch on the operator's word", 'src/x.ts'],
+      ['v1.2-b', "Wave 1. Launch on the operator's word", 'src/x.ts'],
+    ])
+
+    const { exitCode, stdout } = await runWaves([
+      '--apply',
+      '--waves',
+      '2',
+      '--json',
+    ])
+
+    expect(exitCode).toBe(0)
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      written: true,
+      changed: [
+        {
+          stem: 'v1.2-b',
+          old: "Wave 1. Launch on the operator's word",
+          new: "Wave 2. Launch on the operator's word",
+        },
+      ],
+    })
+    expect(boardText()).toContain("Wave 2. Launch on the operator's word")
+  })
+
+  it('should write no row when one new note runs past the cap', async () => {
+    const long = `Ready ${'x'.repeat(110)}`
+    writeRows([
+      ['v1.1-a', 'Ready', 'src/a.ts'],
+      ['v1.2-b', long, 'src/b.ts'],
+    ])
+    const before = boardText()
+
+    const { exitCode, stdout } = await runWaves(['--apply', '--json'])
+
+    expect(exitCode).toBe(1)
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: false,
+      reason: 'cell-long',
+      detail: ['v1.2-b'],
+    })
+    expect(boardText()).toBe(before)
+  })
+
+  it('should refuse --apply beside --plan and write nothing', async () => {
+    writeRows([['v1.1-a', 'Ready', 'src/a.ts']])
+    const before = boardText()
+
+    const { exitCode, stdout } = await runWaves([
+      '--apply',
+      '--plan',
+      'v1.1-a',
+      '--json',
+    ])
+
+    expect(exitCode).toBe(1)
+    expect(JSON.parse(stdout)).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(boardText()).toBe(before)
+  })
 })

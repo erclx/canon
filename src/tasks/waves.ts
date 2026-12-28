@@ -2,7 +2,13 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
+import { type NoteRow, type SplitNotes, splitNotes } from '@/tasks/apply-waves'
 import { readPlanTargets, tasksDir } from '@/tasks/archive'
+import {
+  type BoardRefused,
+  type NotesWritten,
+  rewriteNotes,
+} from '@/tasks/board'
 import {
   type EvenSplit,
   evenSplit,
@@ -10,6 +16,7 @@ import {
   readWaveNumber,
 } from '@/tasks/even-waves'
 import { covers, otherPlans, readDeclarations } from '@/tasks/reach'
+import { gitTrunkReader, type TrunkReader } from '@/tasks/trunk'
 import {
   type BlockerClause,
   type BoardGroup,
@@ -19,10 +26,11 @@ import {
   orderingPath,
   readBoard,
   readBlockerClauses,
+  readBlockerState,
 } from '@/tasks/validate'
 
-const UP_NEXT = 'Up next'
-const IN_FLIGHT = 'In flight'
+const UP_NEXT = 'Up next' as const
+const IN_FLIGHT = 'In flight' as const
 const FIRST_WAVE = 1
 
 export const WAVES_REFUSALS = [
@@ -122,12 +130,18 @@ interface Holder {
   readonly waiting: string
 }
 
-function rowStem(row: BoardRow): string {
+/** The cells of a row this module reads, which both board parsers carry. */
+type QueueRow = Pick<BoardRow, 'group' | 'stem' | 'label' | 'waiting'>
+
+function rowStem(row: QueueRow): string {
   return row.stem ?? row.label
 }
 
 /** The live plans a row's task links, in the order its `Plan:` line names them. */
-async function rowPlans(row: BoardRow, root: string): Promise<PlanResolved[]> {
+async function rowPlans(
+  row: Pick<BoardRow, 'stem'>,
+  root: string,
+): Promise<PlanResolved[]> {
   const file = join(tasksDir(root), `${row.stem}.md`)
   if (!row.stem || !existsSync(file)) return []
 
@@ -145,7 +159,7 @@ function planStem(plan: string): string {
  * resolves to no live file leaves the row without one, which reads as unplanned.
  */
 async function readHolder(
-  row: BoardRow,
+  row: QueueRow,
   root: string,
   queued: boolean,
 ): Promise<Holder> {
@@ -238,7 +252,7 @@ interface Queue {
  * cell cut to the tasks still live. A task with no file left has merged.
  */
 async function readQueue(
-  rows: readonly BoardRow[],
+  rows: readonly QueueRow[],
   root: string,
 ): Promise<Queue> {
   const [queued, running] = await Promise.all([
@@ -341,6 +355,17 @@ function noBoard(root: string): WavesRefused {
   }
 }
 
+function checkCount(waves: number | undefined): WavesRefused | undefined {
+  if (waves === undefined || (Number.isSafeInteger(waves) && waves >= 1)) {
+    return undefined
+  }
+  return {
+    ok: false,
+    reason: 'bad-input',
+    message: 'The wave count must be a whole number of 1 or more.',
+  }
+}
+
 /** Another live plan naming a file the read plan also names. */
 export interface PlanShare {
   /** The other plan's filename stem. */
@@ -424,13 +449,8 @@ export async function planWaves(
   root: string,
   { waves }: WavesOptions = {},
 ): Promise<WavesOutcome> {
-  if (waves !== undefined && !(Number.isSafeInteger(waves) && waves >= 1)) {
-    return {
-      ok: false,
-      reason: 'bad-input',
-      message: 'The wave count must be a whole number of 1 or more.',
-    }
-  }
+  const bad = checkCount(waves)
+  if (bad) return bad
 
   const rows = await readRows(root)
   if (rows === undefined) return noBoard(root)
@@ -544,5 +564,79 @@ export async function planWaves(
     held,
     behind,
     suggested: evenSplit(splitRows(queue, root), { waves }),
+  }
+}
+
+export interface ApplyOptions extends WavesOptions {
+  /** Overridden by tests, which supply the trunk rather than reaching for git. */
+  readonly trunk?: TrunkReader
+}
+
+export type AppliedWaves = NotesWritten<
+  SplitNotes & { readonly suggested: EvenSplit }
+>
+
+/**
+ * Writes the suggested split onto the Up next rows, one wave number each, and
+ * cuts the waits whose task has merged. It launches nothing, moves no row, and
+ * writes every note or none.
+ */
+export async function applyWaves(
+  root: string,
+  { waves, trunk = gitTrunkReader(root) }: ApplyOptions = {},
+): Promise<AppliedWaves | WavesRefused | BoardRefused> {
+  const bad = checkCount(waves)
+  if (bad) return bad
+  if (!existsSync(orderingPath(root))) return noBoard(root)
+
+  return rewriteNotes(root, async (board) => {
+    const rows = board.groups[UP_NEXT].map((row) => ({
+      ...row,
+      group: UP_NEXT,
+    }))
+    const [queue, notes] = await Promise.all([
+      readQueue(
+        [
+          ...rows,
+          ...board.groups[IN_FLIGHT].map((row) => ({
+            ...row,
+            group: IN_FLIGHT,
+          })),
+        ],
+        root,
+      ),
+      Promise.all(rows.map((row) => readNote(row, root, trunk))),
+    ])
+
+    // A wait this call clears must not shape the split, or the next run would move rows again.
+    const settled = new Set(notes.flatMap((note) => note.settled))
+    const suggested = evenSplit(
+      splitRows(queue, root).map((row) => ({
+        ...row,
+        after: row.after.filter((stem) => !settled.has(stem)),
+      })),
+      { waves },
+    )
+
+    return { ...splitNotes(notes, suggested), suggested }
+  })
+}
+
+/** Reads one row's note with each task it waits on sorted by whether it merged. */
+async function readNote(
+  row: Pick<QueueRow, 'waiting'> & { readonly stem: string },
+  root: string,
+  trunk: TrunkReader,
+): Promise<NoteRow> {
+  const waiting = row.waiting ?? ''
+  const cited = waitsOf(await readBlockerClauses(waiting, root))
+  const states = await Promise.all(
+    cited.map((stem) => readBlockerState(stem, root, trunk)),
+  )
+  return {
+    stem: row.stem,
+    waiting,
+    settled: cited.filter((_, index) => states[index] === 'settled'),
+    unconfirmed: cited.filter((_, index) => states[index] === 'unconfirmed'),
   }
 }
