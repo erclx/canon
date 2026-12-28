@@ -82,7 +82,7 @@ A move is safe only when no record is left pointing at nothing.
 - A moved file over 25 MB stays out of the backup, so say so
 - When you cannot tell whether a record needs a file, leave it where it is and give its entry no number in Step 4
 
-Name each file moved and each record corrected. When anything changed, run Step 2's command again, still with no path, and list from that run.
+Name each file moved and each record corrected. When anything changed, push as in Step 1 so the backup holds the moved file, then run Step 2's command again, still with no path, and list from that run.
 
 ## Step 4: list what can go
 
@@ -118,12 +118,12 @@ For a design round, a video folder, or a stray folder, list the files the backup
 git -C .canon --git-dir="$PWD/.canon/.records.git" --work-tree="$PWD/.canon" ls-files -o -- <folder>
 ```
 
-| Reading                                  | The line reads           |
-| ---------------------------------------- | ------------------------ |
-| Step 1 succeeded and this prints nothing | `backed up`              |
-| Step 1 succeeded and this prints files   | `not backed up: <files>` |
-| Step 1 found no backup                   | `no backup`              |
-| Step 1 failed any other way              | `backup may be old`      |
+| Reading                                                                          | The line reads           |
+| -------------------------------------------------------------------------------- | ------------------------ |
+| The last push succeeded, this prints nothing, and `skipped` names nothing inside | `backed up`              |
+| The last push succeeded, and this prints files or `skipped` names some           | `not backed up: <files>` |
+| The project has no backup                                                        | `no backup`              |
+| The last push failed any other way                                               | `backup may be old`      |
 
 A folder with a `.git` inside it reads `not backed up: <that clone>`, since the backup keeps only a pointer to a nested repository.
 
