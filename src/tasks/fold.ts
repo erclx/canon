@@ -20,6 +20,7 @@ import {
 import {
   type Board,
   type BoardRefusal,
+  checkWaiting,
   findRow,
   type LinkPromotion,
   parseBoard,
@@ -38,6 +39,7 @@ import {
   BOARD_GROUPS,
   orderingPath,
   readBlockerClauses,
+  statesRank,
 } from '@/tasks/validate'
 
 /** `plans-differ` and `started` are board states, and `unreadable-line` is text a copy would drop. */
@@ -382,6 +384,21 @@ async function rowsWaitingOn(
 }
 
 /**
+ * A `## Needs a plan` cell `placeTask` accepts at the bottom of the group, where
+ * the printed call lands. A cell too long to take the rank gives way to the
+ * default, and the record still carries it as `waitedOn`.
+ */
+function rankedCell(waitedOn: string | undefined): string {
+  if (waitedOn !== undefined && statesRank(waitedOn)) return waitedOn
+
+  const fallback = 'Not planned yet. Closes the group'
+  if (waitedOn === undefined) return fallback
+
+  const ranked = `${waitedOn.replace(/\.$/, '')}. Closes the group`
+  return checkWaiting(ranked) ? fallback : ranked
+}
+
+/**
  * Brings the lead's row up to date, lifting it out of `## Needs a plan` when it
  * now links one, since a planned row parked there fails `canon tasks validate`.
  */
@@ -407,14 +424,14 @@ async function refreshLead(
     return { moved: false, from: promotion?.from, note: written.message }
   }
 
-  const [group, unstated] = isPlanned
-    ? ['up-next', PLANNED_WAITING]
-    : ['needs-a-plan', 'Not planned yet']
+  const [group, waiting] = isPlanned
+    ? ['up-next', waitedOn ?? PLANNED_WAITING]
+    : ['needs-a-plan', rankedCell(waitedOn)]
   return {
     moved: false,
     from: undefined,
     note: 'no row on the board',
-    next: `canon tasks place ${stem} --group ${group} --waiting ${shellQuote(waitedOn ?? unstated)}`,
+    next: `canon tasks place ${stem} --group ${group} --waiting ${shellQuote(waiting)}`,
   }
 }
 

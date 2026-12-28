@@ -26,7 +26,7 @@ A pass stops rather than repeat a verdict that already covers the head.
 - An open verdict at the head stops the same way, unless a `## Review response` or `## Post-review findings` comment is newer, the launch names an address, or it drove no box, as `post.md` defines
 - The hosted preview was not built from the head: stop and post nothing, naming `built`, `tip`, and `canon pr preview <number> --json` for the dispatcher
 - Post, then run `canon pr lift <number> --json` with `run_in_background` on a close. Never merge or ready the PR by hand, and edit the evidence comment only through `canon pr tick`.
-- A push after a close owes a re-drive, which a worker's request naming the head starts, unless every path it changed is inert per `references/tick.md`, since the lift carries the close across those.
+- A push after a close owes a re-drive on a worker's request naming the head, unless every path is inert per `references/tick.md`. Try `references/same-page.md` first.
 
 ## Step 1: resolve the pull request
 
@@ -103,7 +103,7 @@ canon browser -s=<project>-<number> open <url>
 - Stop and post nothing when `open` exits with `unknown option '-s=...'` or `unknown command 'browser'`, since the CLI predates the verb, telling whoever launched the pass to run `canon upgrade`
 - Pass `--config=<path>` on `open` only when the launch names a CLI config path, which is how a machine's GPU recipe reaches the pass. Render in software otherwise.
 - Read the WebGL renderer once with an `eval` through the debug renderer extension and carry it into the comment, since a canvas page can paint differently in software
-- Before `open`, rebuild the drive copy and record the worktree's state per `${CLAUDE_SKILL_DIR}/references/drive-copy.md`
+- Before `open`, rebuild the drive copy per `${CLAUDE_SKILL_DIR}/references/drive-copy.md`. After it, start the `same-page.md` recorder.
 
 ## Step 5: drive each box
 
@@ -138,7 +138,7 @@ Run four checks over every route the boxes reached, and nothing beyond them:
 
 The probes launch their own browser at a URL, so a state the boxes reached by clicks reaches them only as steps the run file repeats. Where a state needs a step kind `canon drive` lacks, probe the route on arrival and say so.
 
-A console error, an overflow, a `wrong-status` refusal, or an axe finding whose `gate` is true is a finding. Every other probe result is a reading to confirm, an `incomplete` axe outcome included, since each probe carries a known class of false finding. Close the browser with `canon browser -s=<project>-<number> close` once the sweep ends.
+A console error, an overflow, a `wrong-status` refusal, or an axe finding whose `gate` is true is a finding. Every other probe result is a reading to confirm, an `incomplete` axe outcome included, since each probe carries a known class of false finding. Save the page per `same-page.md`, then run `canon browser -s=<project>-<number> close`.
 
 ## Step 7: post
 

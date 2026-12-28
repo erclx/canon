@@ -148,6 +148,6 @@ describe('portForSlot', () => {
     await new Promise((resolve) => server.close(resolve))
 
     expect(next).not.toBe(taken)
-    expect((next - taken) % 8).toBe(0)
+    expect(Math.abs(next - taken) % 8).toBe(0)
   })
 })

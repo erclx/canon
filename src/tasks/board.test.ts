@@ -516,7 +516,7 @@ describe('placeTask', () => {
     )
 
     await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
-      waiting: 'Not planned yet',
+      waiting: 'Not planned yet, leads the group',
       position: { before: 'v1.1-two' },
     })
 
@@ -533,7 +533,7 @@ describe('placeTask', () => {
     )
 
     const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
-      waiting: 'new blocker',
+      waiting: 'new blocker, leads the group',
     })
 
     expect(outcome).toMatchObject({ ok: true, position: 1, kept: true })
@@ -546,7 +546,7 @@ describe('placeTask', () => {
     await seedTask('v1.1-two')
     await seedBoard(
       ...NEEDS_A_PLAN,
-      '| [v1.0: One](v1.0-one.md) | old blocker |',
+      '| [v1.0: One](v1.0-one.md) | old blocker, sits below v1.1 |',
       '| [v1.1: Two](v1.1-two.md) | other |',
     )
 
@@ -691,8 +691,12 @@ describe('placeTask', () => {
     await seedBoard(...NEEDS_A_PLAN)
 
     const outcomes = await Promise.all([
-      placeTask(ROOT, 'v1.0-one', 'Needs a plan', { waiting: 'first' }),
-      placeTask(ROOT, 'v1.1-two', 'Needs a plan', { waiting: 'second' }),
+      placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+        waiting: 'opens the group',
+      }),
+      placeTask(ROOT, 'v1.1-two', 'Needs a plan', {
+        waiting: 'closes the group',
+      }),
     ])
     const landed = await stemsUnder('Needs a plan')
 
@@ -721,8 +725,12 @@ describe('placeTask', () => {
     await seedTask('v1.1-two')
 
     const outcomes = await Promise.all([
-      placeTask(ROOT, 'v1.0-one', 'Needs a plan', { waiting: 'first' }),
-      placeTask(ROOT, 'v1.1-two', 'Needs a plan', { waiting: 'second' }),
+      placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+        waiting: 'opens the group',
+      }),
+      placeTask(ROOT, 'v1.1-two', 'Needs a plan', {
+        waiting: 'closes the group',
+      }),
     ])
 
     expect(outcomes).toMatchObject([{ ok: true }, { ok: true }])
@@ -806,6 +814,115 @@ describe('placeTask', () => {
         detail: ['plan-parked'],
         message: expect.stringContaining('canon tasks block'),
       })
+    })
+  })
+
+  describe('an unranked row under Needs a plan', () => {
+    async function seedSibling(): Promise<void> {
+      await seedTask('v1.0-one')
+      await seedTask('v1.1-two')
+      await seedBoard(
+        ...NEEDS_A_PLAN,
+        '| [v1.1: Two](v1.1-two.md) | Not planned, leads the group |',
+      )
+    }
+
+    it.each([
+      ['at the bottom', { at: 'bottom' }, 'Follows v1.1'],
+      ['at the top', { at: 'top' }, 'Precedes v1.1'],
+    ] as const)(
+      'should refuse a row placed %s, suggest the words, and write nothing',
+      async (_, position, words) => {
+        await seedSibling()
+        const before = await readFile(orderingPath(ROOT), 'utf8')
+
+        const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+          waiting: 'Not planned yet',
+          position,
+        })
+
+        expect(outcome).toMatchObject({
+          ok: false,
+          reason: 'unranked',
+          detail: [words],
+          message: expect.stringContaining(words),
+        })
+        expect(await readFile(orderingPath(ROOT), 'utf8')).toBe(before)
+      },
+    )
+
+    it('should suggest words the board check accepts beside a task with no phase label', async () => {
+      await seedTask('v1.0-one')
+      await seedTask('loose')
+      await seedBoard(
+        ...NEEDS_A_PLAN,
+        '| [Loose](loose.md) | Not planned, leads the group |',
+      )
+
+      const refused = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+        waiting: 'Not planned yet',
+      })
+      const words = refused.ok ? '' : refused.detail.join('')
+      const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+        waiting: `Not planned yet. ${words}`,
+      })
+      const checked = await validateBoard(ROOT)
+
+      expect(words).toBe('Follows the row above')
+      expect(outcome).toMatchObject({ ok: true, position: 2 })
+      expect(
+        checked.ok && checked.findings.map((finding) => finding.kind),
+      ).not.toContain('row-unranked')
+    })
+
+    it('should test the kept cell of a row that only moves', async () => {
+      await seedTask('v1.0-one')
+      await seedTask('v1.1-two')
+      await seedBoard(
+        ...NEEDS_A_PLAN,
+        '| [v1.0: One](v1.0-one.md) | Not planned yet |',
+        '| [v1.1: Two](v1.1-two.md) | Not planned, closes the group |',
+      )
+
+      const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+        position: { at: 'bottom' },
+      })
+
+      expect(outcome).toMatchObject({
+        ok: false,
+        reason: 'unranked',
+        detail: ['Follows v1.1'],
+      })
+    })
+
+    it.each(['Not planned, second here', 'Not planned. Last'])(
+      'should accept a cell giving its place by number, as in "%s"',
+      async (waiting) => {
+        await seedSibling()
+
+        const outcome = await placeTask(ROOT, 'v1.0-one', 'Needs a plan', {
+          waiting,
+        })
+
+        expect(outcome).toMatchObject({ ok: true, position: 2 })
+      },
+    )
+
+    it('should ask no rank of a row placed beside another under Up next', async () => {
+      await seedPlan('one', ['a.ts'])
+      await seedPlan('two', ['b.ts'])
+      await seedTask('v1.0-one', { plans: ['one'] })
+      await seedTask('v1.1-two', { plans: ['two'] })
+      await seedBoard(
+        ...UP_NEXT,
+        '| [v1.1: Two](v1.1-two.md) | `b.ts` | Planned |',
+      )
+
+      const outcome = await placeTask(ROOT, 'v1.0-one', 'Up next', {
+        waiting: 'Planned',
+      })
+
+      expect(outcome).toMatchObject({ ok: true, position: 2 })
     })
   })
 })

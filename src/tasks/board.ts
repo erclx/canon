@@ -23,8 +23,10 @@ import {
   groupRuleFindings,
   isOperatorHeld,
   orderingPath,
+  RANK_WORDING,
   readBacklog,
   readBoard,
+  statesRank,
 } from '@/tasks/validate'
 
 /**
@@ -522,6 +524,7 @@ export const BOARD_REFUSALS = [
   'no-column',
   'top-group',
   'cell-long',
+  'unranked',
   'bad-input',
   'effort-floor',
   'in-flight',
@@ -982,6 +985,41 @@ async function writeLocked(
   }
 }
 
+/** The phase label a rank clause can name a task by, undefined when its stem opens on none. */
+function phaseLabel(stem: string): string | undefined {
+  return /^v\d+\.\d+\b/.exec(stem)?.[0]
+}
+
+/** The clause ranking the row at `index` against the row beside it, above where there is one. */
+function rankClause(rows: readonly PlacedRow[], index: number): string {
+  const above = rows[index - 1]
+  if (above) return `Follows ${phaseLabel(above.stem) ?? 'the row above'}`
+
+  const below = rows[index + 1]
+  return `Precedes ${(below && phaseLabel(below.stem)) ?? 'the row below'}`
+}
+
+/**
+ * Refuses a row whose cell states no position beside a sibling, the row
+ * `canon tasks validate` would report as `row-unranked` once written.
+ */
+function checkRank(
+  rows: readonly PlacedRow[],
+  stem: string,
+): BoardRefused | undefined {
+  const index = rows.findIndex((row) => row.stem === stem)
+  if (rows.length === 1 || statesRank(rows[index]?.waiting ?? '')) {
+    return undefined
+  }
+
+  const words = rankClause(rows, index)
+  return refuse(
+    'unranked',
+    `${stem} names no row or class it is ranked against under Needs a plan. Pass --waiting with a clause such as "${words}". ${RANK_WORDING}`,
+    [words],
+  )
+}
+
 export interface PlaceOptions {
   readonly waiting?: string
   readonly position?: Position
@@ -1039,6 +1077,11 @@ export async function placeTask(
         }
       : placed(board, group, row, options.position ?? { at: 'bottom' })
     if ('ok' in next) return next
+
+    if (group === 'Needs a plan') {
+      const unranked = checkRank(next.groups[group], stem)
+      if (unranked) return unranked
+    }
 
     return {
       board: next,
@@ -1286,7 +1329,7 @@ export async function promoteOnLink(
       moved: false,
       from: undefined,
       note: 'no row on the board',
-      next: `canon tasks place ${stem} --group up-next`,
+      next: `canon tasks place ${stem} --group up-next --waiting ${shellQuote(PLANNED_WAITING)}`,
     }
   }
 

@@ -1078,7 +1078,7 @@ describe('recordPlan', () => {
           moved: false,
           from: undefined,
           note: 'no row on the board',
-          next: `canon tasks place ${stem} --group up-next`,
+          next: `canon tasks place ${stem} --group up-next --waiting 'Planned, not dispatched yet'`,
         },
       })
     })

@@ -83,9 +83,9 @@ Holds the runbooks for moments the model cannot detect, shipped inside the skill
 
 ### `claude/skills/session-map/`
 
-Owns the handoff the orchestrator adds sections to, written only when the operator asks or a compaction is near. `orchestrator-handoff.md` fills `## Operator preferences`, with the kickoff answers as one source.
+Owns the handoff the orchestrator adds sections to, written only when the operator asks or a compaction is near. The operator's preferences go to `.canon/dispatch/preferences.md`, which the kickoff answers start.
 
-- `orchestrator-handoff.md` writes the map and `orchestrator-resume.md` reads it, adding delegated decisions, the poll restart, `## Talk sessions held open`, and `## Operator preferences`
+- `orchestrator-handoff.md` writes the map and `orchestrator-resume.md` reads it, adding delegated decisions, `## Talk sessions held open`, the preferences file's path, and the poll restart
 - One file per session keeps two writers off one path, and `isReservedStem` in `src/tasks/archive.ts` stops the task verbs counting it, reading the `session-` prefix from `src/records/session-map.ts`
 - `canon records validate sessions` counts a map against the cap in `src/records/session-map.ts`, which a test pins to `session.md`
 - The count drops the closing block by its exact `## Resume` heading, so renaming it in `orchestrator-handoff.md` puts the block back in the count
