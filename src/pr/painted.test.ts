@@ -37,6 +37,21 @@ describe('isPainted', () => {
   })
 })
 
+describe("this project's own settings", () => {
+  const own = loadPaintedPatterns(
+    fileURLToPath(new URL('../../', import.meta.url)),
+  )
+
+  it.each([
+    ['claude/skills/design-pick/assets/page-note.html', false],
+    ['claude/skills/design-pick/assets/cards/compare.html', false],
+    ['web/src/pages/index.astro', true],
+    ['assets/logo.png', true],
+  ])('should answer for %s', (path, expected) => {
+    expect(isPainted(path, own)).toBe(expected)
+  })
+})
+
 describe('loadPaintedPatterns', () => {
   const roots: string[] = []
 
