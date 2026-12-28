@@ -42,6 +42,33 @@ export function matchInstall(
   return { kind: 'matched', install: matches[0] as PluginInstall }
 }
 
+/**
+ * The other plugins installed from the same marketplace, once per id and sorted
+ * by it, since one repository releases them together. A plugin of the same name
+ * from another marketplace is somebody else's.
+ */
+export function siblingInstalls(
+  install: PluginInstall,
+  installs: readonly PluginInstall[],
+): PluginInstall[] {
+  const marketplace = marketplaceOf(install.id)
+  if (marketplace === undefined) return []
+  const byId = new Map(
+    installs
+      .filter(
+        (row) => row.id !== install.id && marketplaceOf(row.id) === marketplace,
+      )
+      .map((row) => [row.id, row]),
+  )
+  return [...byId.values()].toSorted((a, b) => (a.id < b.id ? -1 : 1))
+}
+
+/** The part of an id past its last `@`, undefined on an id that names no marketplace. */
+function marketplaceOf(id: string): string | undefined {
+  const at = id.lastIndexOf('@')
+  return at === -1 ? undefined : id.slice(at + 1)
+}
+
 export function updatedMessage(before: string, after: string): string {
   return after === before
     ? `Plugin reinstalled ${after}, unchanged.`

@@ -10,7 +10,9 @@ import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
 import { listPluginInstalls } from '@/claude/plugin-installed'
 import {
   matchInstall,
+  type PluginInstall,
   readPluginName,
+  siblingInstalls,
   updatedMessage,
 } from '@/claude/plugin-update'
 import {
@@ -170,6 +172,18 @@ interface PluginUpdateRecord {
   readonly after?: string
   readonly state: 'updated' | 'current' | 'refused'
   readonly reason?: PluginUpdateReason
+  /** The other installed plugins of the same marketplace, present once an update ran. */
+  readonly siblings?: readonly SiblingUpdate[]
+  readonly message: string
+}
+
+/** What the update did to a plugin released beside this one, which never decides the exit. */
+interface SiblingUpdate {
+  readonly id: string
+  readonly before: string
+  /** Absent when the update failed or the version could not be read back. */
+  readonly after?: string
+  readonly state: 'updated' | 'current' | 'failed'
   readonly message: string
 }
 
@@ -448,8 +462,13 @@ export function register(program: Command): void {
         '  version is read back off `claude plugin list --json` again and',
         '  compared to what it was before.',
         '',
+        '  Every other plugin installed from the same marketplace is then',
+        '  updated the same way and listed as `siblings`, each',
+        '  `{ id, before, after, state, message }`. One that fails warns and',
+        '  reads `failed`, and the others still update.',
+        '',
         'Exit codes:',
-        '  0  current already, or the update ran',
+        '  0  current already, or the update ran, whatever a sibling did',
         '  1  refused, with the reason on stderr',
         '',
         'Examples:',
@@ -1220,24 +1239,30 @@ async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
   logInfo(`${install.id} ${install.version}`)
 
   logStep('Updating')
-  const result = await execa('claude', ['plugin', 'update', install.id, '-y'], {
-    reject: false,
-    timeout: PLUGIN_UPDATE_TIMEOUT_MS,
-    env: gitEnv(),
-    extendEnv: false,
-  })
-
-  if (result.exitCode !== 0) {
-    return refusePluginUpdate(
-      opts,
-      'update-failed',
-      `\`claude plugin update ${install.id} -y\` exited ${result.exitCode}. ${(result.stderr || result.stdout).trim()}`,
-      install.id,
-      install.version,
-    )
+  const targets = [install, ...siblingInstalls(install, before.installs)]
+  const failures = new Map<string, string>()
+  // In turn, since each update rewrites the one installed list.
+  for (const target of targets) {
+    const failure = await updateInstall(target.id)
+    if (failure !== undefined) failures.set(target.id, failure)
   }
 
   const after = await listPluginInstalls()
+  const siblings = targets
+    .slice(1)
+    .map((sibling) => siblingUpdate(sibling, failures.get(sibling.id), after))
+
+  const failure = failures.get(install.id)
+  if (failure !== undefined) {
+    return refusePluginUpdate(
+      opts,
+      'update-failed',
+      failure,
+      install.id,
+      install.version,
+      siblings,
+    )
+  }
   if (after.kind !== 'ok') {
     return refusePluginUpdate(
       opts,
@@ -1245,13 +1270,11 @@ async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
       '`claude plugin update` ran, but `claude plugin list --json` failed to read the version back.',
       install.id,
       install.version,
+      siblings,
     )
   }
 
-  const afterVersion =
-    after.installs.find((row) => row.id === install.id)?.version ??
-    install.version
-  const state = afterVersion === install.version ? 'current' : 'updated'
+  const afterVersion = versionOf(install, after.installs)
 
   logStep('Installed')
   logInfo(
@@ -1259,17 +1282,80 @@ async function runPluginUpdate(opts: PluginUpdateOptions): Promise<number> {
       ? `${afterVersion}, unchanged`
       : `${install.version} to ${afterVersion}`,
   )
+  reportSiblings(siblings)
   outro()
 
+  const failed = siblings.filter((sibling) => sibling.state === 'failed')
   emitPluginUpdate(opts, {
     root: PROJECT_ROOT,
     id: install.id,
     before: install.version,
     after: afterVersion,
-    state,
-    message: updatedMessage(install.version, afterVersion),
+    state: afterVersion === install.version ? 'current' : 'updated',
+    siblings,
+    message: [
+      updatedMessage(install.version, afterVersion),
+      ...failed.map((sibling) => `${sibling.id} did not update.`),
+    ].join(' '),
   })
   return 0
+}
+
+/** Runs one plugin's update, answering why it failed or undefined when it ran. */
+async function updateInstall(id: string): Promise<string | undefined> {
+  const result = await execa('claude', ['plugin', 'update', id, '-y'], {
+    reject: false,
+    timeout: PLUGIN_UPDATE_TIMEOUT_MS,
+    env: gitEnv(),
+    extendEnv: false,
+  })
+  return result.exitCode === 0
+    ? undefined
+    : `\`claude plugin update ${id} -y\` exited ${result.exitCode}. ${(result.stderr || result.stdout || '').trim()}`
+}
+
+/** The version a later list reads for an install, or the old one where the list lost it. */
+function versionOf(
+  install: PluginInstall,
+  installs: readonly PluginInstall[],
+): string {
+  return (
+    installs.find((row) => row.id === install.id)?.version ?? install.version
+  )
+}
+
+function siblingUpdate(
+  sibling: PluginInstall,
+  failure: string | undefined,
+  after: Awaited<ReturnType<typeof listPluginInstalls>>,
+): SiblingUpdate {
+  const base = { id: sibling.id, before: sibling.version }
+  if (failure !== undefined) {
+    return { ...base, state: 'failed', message: singleLine(failure) }
+  }
+  if (after.kind !== 'ok') {
+    return {
+      ...base,
+      state: 'failed',
+      message: 'The update ran, but its version could not be read back.',
+    }
+  }
+  const version = versionOf(sibling, after.installs)
+  return {
+    ...base,
+    after: version,
+    state: version === sibling.version ? 'current' : 'updated',
+    message: updatedMessage(sibling.version, version),
+  }
+}
+
+function reportSiblings(siblings: readonly SiblingUpdate[]): void {
+  if (siblings.length === 0) return
+  logStep('Same marketplace')
+  for (const { id, state, message } of siblings) {
+    if (state === 'failed') logWarn(`${id}: ${message}`)
+    else logInfo(`${id}: ${message}`)
+  }
 }
 
 function refusePluginUpdate(
@@ -1278,7 +1364,9 @@ function refusePluginUpdate(
   message: string,
   id?: string,
   before?: string,
+  siblings: readonly SiblingUpdate[] = [],
 ): number {
+  reportSiblings(siblings)
   outro()
   frameError(message)
   emitPluginUpdate(opts, {
@@ -1287,6 +1375,7 @@ function refusePluginUpdate(
     ...(before === undefined ? {} : { before }),
     state: 'refused',
     reason,
+    ...(siblings.length === 0 ? {} : { siblings }),
     message,
   })
   return 1

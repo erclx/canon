@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { chmodSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execa } from 'execa'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   matchInstall,
   readPluginName,
+  siblingInstalls,
   updatedMessage,
 } from '@/claude/plugin-update'
 
@@ -50,6 +56,39 @@ describe('matchInstall', () => {
   })
 })
 
+describe('siblingInstalls', () => {
+  const canon = { id: 'canon@canon', version: '5.0.0' }
+  const media = { id: 'canon-media@canon', version: '4.9.0' }
+
+  it('should match the other plugins of the same marketplace, sorted', () => {
+    const extra = { id: 'canon-a@canon', version: '1.0.0' }
+    expect(siblingInstalls(canon, [media, canon, extra])).toEqual([
+      extra,
+      media,
+    ])
+  })
+
+  it('should leave out plugins from another marketplace', () => {
+    const others = [
+      { id: 'canon-media@fork', version: '4.9.0' },
+      { id: 'frameboard@frameboard', version: '0.78.0' },
+    ]
+    expect(siblingInstalls(canon, [canon, ...others])).toEqual([])
+  })
+
+  it('should list a plugin installed at two scopes once', () => {
+    expect(siblingInstalls(canon, [media, media])).toEqual([media])
+  })
+
+  it('should match nothing when the id names no marketplace', () => {
+    expect(
+      siblingInstalls({ id: 'canon', version: '5.0.0' }, [
+        { id: 'other', version: '1.0.0' },
+      ]),
+    ).toEqual([])
+  })
+})
+
 describe('updatedMessage', () => {
   it('should report the version move when the update changed it', () => {
     expect(updatedMessage('4.67.0', '4.68.0')).toBe(
@@ -61,5 +100,95 @@ describe('updatedMessage', () => {
     expect(updatedMessage('4.68.0', '4.68.0')).toBe(
       'Plugin reinstalled 4.68.0, unchanged.',
     )
+  })
+})
+
+/** Serves two canon plugins, moving each to 5.1.0 on update unless the id is in `refuses`. */
+const FAKE_CLAUDE = `#!/usr/bin/env bash
+cd "$(dirname "$0")"
+case "$2" in
+list) printf '[{"id":"canon@canon","version":"%s"},{"id":"canon-media@canon","version":"%s"}]' "$(cat canon@canon)" "$(cat canon-media@canon)" ;;
+update)
+  grep -qx "$3" refuses && { echo "no such version" >&2; exit 1; }
+  printf 5.1.0 >"$3"
+  ;;
+esac
+`
+
+describe('canon claude plugin-update', () => {
+  let bin: string
+
+  beforeEach(async () => {
+    bin = await mkdtemp(join(tmpdir(), 'canon-plugin-update-'))
+    writeFileSync(join(bin, 'claude'), FAKE_CLAUDE)
+    chmodSync(join(bin, 'claude'), 0o755)
+    writeFileSync(join(bin, 'canon@canon'), '5.0.0')
+    writeFileSync(join(bin, 'canon-media@canon'), '5.0.0')
+    writeFileSync(join(bin, 'refuses'), '')
+  })
+
+  afterEach(() => rm(bin, { recursive: true, force: true }))
+
+  const run = async () => {
+    const result = await execa(
+      process.execPath,
+      [
+        join(import.meta.dirname, '..', 'cli.ts'),
+        'claude',
+        'plugin-update',
+        '--json',
+      ],
+      {
+        reject: false,
+        timeout: 30_000,
+        env: { PATH: `${bin}:${process.env.PATH}` },
+      },
+    )
+    return { record: JSON.parse(result.stdout), exit: result.exitCode }
+  }
+
+  it('should update the plugins of the same marketplace too', async () => {
+    const { record, exit } = await run()
+
+    expect(record).toMatchObject({
+      id: 'canon@canon',
+      after: '5.1.0',
+      state: 'updated',
+      siblings: [
+        {
+          id: 'canon-media@canon',
+          before: '5.0.0',
+          after: '5.1.0',
+          state: 'updated',
+        },
+      ],
+    })
+    expect(exit).toBe(0)
+  })
+
+  it('should keep its own update and name a sibling that failed', async () => {
+    writeFileSync(join(bin, 'refuses'), 'canon-media@canon\n')
+
+    const { record, exit } = await run()
+
+    expect(record).toMatchObject({
+      state: 'updated',
+      siblings: [{ id: 'canon-media@canon', state: 'failed' }],
+      message: expect.stringContaining('canon-media@canon did not update'),
+    })
+    expect(exit).toBe(0)
+  })
+
+  it('should still update a sibling when its own update fails', async () => {
+    writeFileSync(join(bin, 'refuses'), 'canon@canon\n')
+
+    const { record, exit } = await run()
+
+    expect(record).toMatchObject({
+      state: 'refused',
+      reason: 'update-failed',
+      siblings: [{ id: 'canon-media@canon', after: '5.1.0', state: 'updated' }],
+    })
+    expect(exit).toBe(1)
   })
 })
