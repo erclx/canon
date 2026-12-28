@@ -280,6 +280,7 @@ const PLAN_SECTIONS = [
   'Files to touch',
   'Counterparts',
   'Callers',
+  'Descriptions',
   'Deferred',
   'Design references',
   'Behavior rows',
