@@ -154,10 +154,20 @@ function originLines(
   return lines
 }
 
+/** A title or an outcome as its words alone, without its label, prefix, or closing period. */
+const wording = (text: string): string =>
+  text
+    .replace(/^# /, '')
+    .replace(/^v\d+\.\d+:\s*/, '')
+    .replace(OUTCOME_PREFIX_PATTERN, '')
+    .replace(/\.$/, '')
+    .trim()
+    .toLowerCase()
+
 /**
  * Puts the plan's outcomes on the task already linking it. A row filed ahead of
- * its plan carries one open outcome standing in for them, so only that is
- * replaced, and a task whose outcomes someone settled is refused.
+ * its plan carries its title as a stand-in outcome, so only that is replaced,
+ * and a task holding any other outcome is refused.
  */
 async function fillTask(
   root: string,
@@ -166,26 +176,25 @@ async function fillTask(
   outcomes: readonly string[],
 ): Promise<FromPlanOutcome> {
   const { stem, path } = task
-  const held = linesOutsideFences(await readFile(path, 'utf8')).flatMap(
-    (line) => {
-      const match = OUTCOME_PATTERN.exec(line)
-      return match ? [{ open: match[1] === ' ', body: match[2].trim() }] : []
-    },
-  )
+  const lines = linesOutsideFences(await readFile(path, 'utf8'))
+  const title = lines.find((line) => line.startsWith('# ')) ?? ''
+  const held = lines.flatMap((line) => {
+    const match = OUTCOME_PATTERN.exec(line)
+    return match ? [{ open: match[1] === ' ', body: match[2].trim() }] : []
+  })
   if (outcomes.every((body) => held.some((entry) => entry.body === body))) {
     return { ok: true, action: 'unchanged', stem, path, plan, outcomes }
   }
 
-  const [standIn, ...others] = held
-  if (
-    standIn === undefined ||
-    others.length > 0 ||
-    !standIn.open ||
-    standIn.body.startsWith(CHECK_PREFIX)
-  ) {
+  const isStandIn =
+    held.length === 1 &&
+    held[0].open &&
+    !held[0].body.startsWith(CHECK_PREFIX) &&
+    wording(held[0].body) === wording(title)
+  if (held.length > 0 && !isStandIn) {
     return refuse(
       'already-filed',
-      `${stem} already links this plan and holds outcomes of its own, so nothing was written. Change them with canon tasks outcome ${stem}.`,
+      `${stem} already links this plan and holds an outcome its title did not supply, so nothing was written. Change it with canon tasks outcome ${stem}.`,
       [stem],
     )
   }
@@ -198,8 +207,8 @@ async function fillTask(
     undefined,
     [],
     undefined,
-    outcomes.filter((body) => body !== first),
-    new Map([[1, first]]),
+    isStandIn ? outcomes.filter((body) => body !== first) : outcomes,
+    new Map(isStandIn ? [[1, first]] : []),
   )
   if (!written.ok) return written
 

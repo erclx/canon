@@ -220,6 +220,18 @@ describe('taskFromPlan on a plan a task already links', () => {
     expect(await readTask('v03.1-board')).not.toContain('Sort the board\n- [')
   })
 
+  it('should add the outcomes to a task holding none', async () => {
+    await seedPlan('board-sort')
+    await seedTask('v03.1-board', 'board-sort', [])
+
+    const outcome = await filed('board-sort')
+
+    expect(outcome).toMatchObject({ action: 'filled', stem: 'v03.1-board' })
+    expect(await readTask('v03.1-board')).toContain(
+      "- [ ] Outcome: The board's rows sort by wave, oldest first\n- [ ] Operator check: ",
+    )
+  })
+
   it('should leave the task unchanged on a second run', async () => {
     await seedPlan('board-sort')
     const first = await filed('board-sort')
@@ -234,6 +246,7 @@ describe('taskFromPlan on a plan a task already links', () => {
   it.each([
     ['several outcomes', ['- [ ] Outcome: A', '- [ ] Outcome: B']],
     ['a ticked outcome', ['- [x] Outcome: Sort the board']],
+    ['one open outcome worded by hand', ['- [ ] Outcome: Rows never jump']],
     ['an operator check alone', ['- [ ] Operator check: Look at it']],
   ])('should refuse a task holding %s of its own', async (_, outcomes) => {
     await seedPlan('board-sort')

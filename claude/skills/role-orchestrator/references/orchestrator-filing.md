@@ -31,10 +31,10 @@ A filed row carries what this seat saw and nothing it did not measure.
 
 The controller runs `canon tasks from-plan <plan>` on each plan a planner lands, since the planner writes no task file. The verb takes the outcomes and operator checks from the plan's `## Outcomes`, so neither session types them.
 
-- A row already filed is filled, its placeholder outcome replaced by the plan's own
+- A row already filed is filled when it holds no outcome, or only the placeholder that repeats its title
 - A plan with no row gets a new task file. Pass `--intake`, `--groundwork`, and `--issue` for the origins the landing message names, then place the row through `canon tasks place`.
 - Pass `--issue` only for the row that closes the issue, since the verb cannot tell which of several plans does
-- On `already-filed`, the task holds outcomes someone settled, so change them through `canon tasks outcome`
+- On `already-filed`, the task holds an outcome its title did not supply, so read it against the plan and change it through `canon tasks outcome`
 - On `no-outcomes`, or a CLI without the verb, write the outcomes the landing message lists with `canon tasks outcome <stem> --reword 1=<first> --add <next>`
 
 ## Filing a bundle
