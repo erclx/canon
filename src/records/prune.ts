@@ -529,29 +529,50 @@ async function deleteUnits(
   return { deleted, failed }
 }
 
+interface Selection {
+  /** Units a path names outright, which a write takes even when a record names them. */
+  readonly named: readonly RawUnit[]
+  /** Units inside a folder a path names, which a write leaves when a record names them. */
+  readonly inside: readonly RawUnit[]
+  readonly unmatched: readonly string[]
+}
+
 /**
- * The units `paths` name, or the paths naming none. A path is compared with the listed units and
- * never opened, so one climbing out through `..` or a symlink matches nothing and is refused.
+ * The units `paths` select, and the paths selecting none. A path is compared with the listed units
+ * and never opened, so one leaving scratch matches nothing. The scratch folder itself is refused
+ * too, since it would select every old entry.
  */
-function selectNamed(
+function selectUnits(
   root: string,
+  scratchDisplay: string,
   units: readonly RawUnit[],
   paths: readonly string[],
-): { named: RawUnit[]; unmatched: string[] } {
+): Selection {
   const at = (path: string): string => relative(root, resolve(root, path))
+  const holds = (folder: string, unit: RawUnit): boolean =>
+    folder.startsWith(`${scratchDisplay}/`) &&
+    unit.path.startsWith(`${folder}/`)
+
   const wanted = new Set(paths.map(at))
-  const known = new Set(units.map((unit) => unit.path))
+  const folders = [...wanted]
 
   return {
     named: units.filter((unit) => wanted.has(unit.path)),
-    unmatched: paths.filter((path) => !known.has(at(path))),
+    inside: units.filter(
+      (unit) =>
+        !wanted.has(unit.path) && folders.some((folder) => holds(folder, unit)),
+    ),
+    unmatched: paths.filter(
+      (path) =>
+        !units.some((unit) => unit.path === at(path) || holds(at(path), unit)),
+    ),
   }
 }
 
 /**
  * Reports scratch nobody has touched inside the age window, and deletes it only when asked.
- * Naming `paths` narrows the whole run to those units and lets a write take a cited one.
- * Reads mtime as `sizeRecords` does, so a restored machine reads every file new and offers nothing.
+ * `paths` narrows the run to those units or folders of them, and a write takes a cited unit only
+ * by its own path. Reads mtime as `sizeRecords` does, so a restored machine offers nothing.
  */
 export async function pruneScratch(
   root: string,
@@ -577,17 +598,22 @@ export async function pruneScratch(
   const old = units.filter((unit) => isPrunable(unit, thresholdMs, now))
   const fresh = units.filter((unit) => !isPrunable(unit, thresholdMs, now))
 
-  const { named, unmatched } = selectNamed(root, old, paths)
+  const { named, inside, unmatched } = selectUnits(
+    root,
+    scratchDisplay,
+    old,
+    paths,
+  )
   if (unmatched.length > 0) {
     return {
       ok: false,
       reason: 'no-unit',
-      message: `Not an entry older than ${olderThanDays} days, so nothing was deleted: ${unmatched.join(', ')}. Name each path as canon records prune-tmp lists it.`,
+      message: `Not an entry older than ${olderThanDays} days or a folder holding one, so nothing was deleted: ${unmatched.join(', ')}. Name each path as canon records prune-tmp lists it.`,
     }
   }
 
   const isNarrowed = paths.length > 0
-  const prunable = isNarrowed ? named : old
+  const prunable = isNarrowed ? [...named, ...inside] : old
   const citations = await readCitations(root, scratchDir, prunable)
   const candidates = prunable.filter((unit) => !citations.has(unit.path))
   const cited = prunable.flatMap((unit) => {
@@ -595,8 +621,13 @@ export async function pruneScratch(
     return citedBy === undefined ? [] : [{ ...toPublic(unit), citedBy }]
   })
 
+  const takesCited = new Set(named)
   const { deleted, failed } = write
-    ? await deleteUnits(isNarrowed ? prunable : candidates)
+    ? await deleteUnits(
+        prunable.filter(
+          (unit) => takesCited.has(unit) || !citations.has(unit.path),
+        ),
+      )
     : { deleted: [], failed: [] }
 
   return {

@@ -179,6 +179,31 @@ describe('canon records prune-tmp', () => {
     expect(result.stderr).toContain('.canon/tmp/missing')
   })
 
+  it('should tell a deleted entry a record names from one it kept', async () => {
+    await writeOld('.canon/tmp/hooks/guard/gone')
+    await writeOld('.canon/tmp/hooks/guard/stays')
+    await writeFile(
+      join(root, '.canon', 'tasks', 'v2.md'),
+      '`.canon/tmp/hooks/guard/gone` and `.canon/tmp/hooks/guard/stays`\n',
+    )
+
+    const result = await runCli([
+      'records',
+      'prune-tmp',
+      '.canon/tmp/hooks',
+      '.canon/tmp/hooks/guard/gone',
+      '--write',
+      '--root',
+      root,
+    ])
+
+    const [deleted, kept] = result.stderr.split('Named by a record, kept')
+    expect(deleted).toContain('.canon/tmp/hooks/guard/gone')
+    expect(deleted).not.toContain('.canon/tmp/hooks/guard/stays')
+    expect(kept).toContain('.canon/tmp/hooks/guard/stays')
+    expect(kept).not.toContain('.canon/tmp/hooks/guard/gone')
+  })
+
   it('should exit 0 when every old entry is one a record names', async () => {
     await rm(join(root, '.canon', 'tmp', 'free'), { recursive: true })
 

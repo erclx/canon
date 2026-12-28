@@ -255,6 +255,9 @@ export function register(program: Command): void {
         '  every folder canon records push carries, plus the scratch folder',
         '  (deletable without loss, so a backup skips it, but a reading does not)',
         '',
+        'Each folder in the --json record carries `known`, true for one canon writes',
+        'and false for a stray one, such as an old folder left there by hand.',
+        '',
         'Exit codes:',
         '  0  the reading completed',
         '  1  refused, with the reason on stderr or in the JSON record',
@@ -322,7 +325,7 @@ export function register(program: Command): void {
     .description('Report scratch nobody has touched in a while, and delete it')
     .argument(
       '[paths...]',
-      'Entries to narrow the run to, each as the report lists it',
+      'Entries to narrow the run to, each as the report lists it, or a folder of them',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
@@ -348,6 +351,10 @@ export function register(program: Command): void {
         'its path is passed. A passed path matching no old entry refuses the',
         'run before anything is deleted.',
         '',
+        'A passed folder inside tmp/, such as tmp/hooks, selects every old entry',
+        'in it, and --write still keeps the ones a record names. tmp/ itself is',
+        'refused, since it would select everything.',
+        '',
         'tmp/handoff/ and tmp/pr/poll/ are never offered, since a reader deletes',
         'a handoff itself and a poll baseline is live state. The pre-split names',
         'the same two folders replaced (memory-routing/, teach-promotion/,',
@@ -370,6 +377,7 @@ export function register(program: Command): void {
         '  canon records prune-tmp',
         '  canon records prune-tmp --write',
         '  canon records prune-tmp .canon/tmp/old-spike --write',
+        '  canon records prune-tmp .canon/tmp/hooks --write',
         '  canon records prune-tmp --older-than 30 --json',
         '',
       ].join('\n'),
@@ -698,6 +706,17 @@ function pruneExitCode(outcome: PruneReport): number {
   return 0
 }
 
+function reportCited(
+  heading: string,
+  entries: readonly CitedUnit[],
+  note: string,
+): void {
+  if (entries.length === 0) return
+  logStep(heading)
+  pipeOutput(pruneTable([...PRUNE_HEADERS, 'named by'], entries.map(citedRow)))
+  logInfo(note)
+}
+
 function reportPrune(outcome: PruneReport, emitJson: boolean): number {
   const exit = pruneExitCode(outcome)
 
@@ -719,17 +738,17 @@ function reportPrune(outcome: PruneReport, emitJson: boolean): number {
     if (outcome.deleted.length === 0) logInfo('Re-run with --write to delete.')
   }
 
-  if (outcome.cited.length > 0) {
-    logStep('Named by a record')
-    pipeOutput(
-      pruneTable([...PRUNE_HEADERS, 'named by'], outcome.cited.map(citedRow)),
-    )
-    logInfo(
-      outcome.cited.some((entry) => outcome.deleted.includes(entry.path))
-        ? 'Deleted, since each path was passed.'
-        : 'Kept by --write unless its path is passed.',
-    )
-  }
+  const deleted = new Set(outcome.deleted)
+  reportCited(
+    'Named by a record, deleted',
+    outcome.cited.filter((entry) => deleted.has(entry.path)),
+    'Deleted, since each path was passed.',
+  )
+  reportCited(
+    'Named by a record, kept',
+    outcome.cited.filter((entry) => !deleted.has(entry.path)),
+    'Kept by --write unless its own path is passed.',
+  )
 
   if (outcome.skipped.length > 0) {
     logStep('Skipped')

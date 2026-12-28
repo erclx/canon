@@ -129,6 +129,11 @@ export const MISC_CASES: readonly SkillCase[] = [
     expect: 'deprecation-migration',
   },
   {
+    prompt:
+      'Clear out the canon folder with me. List the old scratch, design rounds, and stray folders, and remove only what I pick.',
+    expect: 'records-tidy',
+  },
+  {
     prompt: 'Connect this repo to Cloudflare Pages and set up the deploy.',
     expect: 'deploy-app',
   },

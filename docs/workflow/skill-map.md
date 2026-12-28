@@ -117,6 +117,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:target-check`    | In a target, to compare each domain with the toolkit    |
 | `canon:target-update`   | After a release, to catch a target up to the toolkit    |
 | `canon:document-repair` | Rewrite a failing docs folder to the limits and gate it |
+| `canon:records-tidy`    | Run by name, to clear old files out of `.canon/`        |
 | `canon:canon-feedback`  | The toolkit is broken, missing, or off                  |
 | `canon:session-retro`   | Run by name, after a wave or a finished piece of work   |
 

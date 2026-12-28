@@ -169,6 +169,43 @@ describe('sizeRecords', () => {
     )
   })
 
+  it('should tell a stray folder from each folder canon writes', async () => {
+    const project = join(ROOT, 'with-stray')
+    const written = [
+      'board',
+      'compact',
+      'dispatch',
+      'groundwork',
+      'tmp',
+      'video',
+    ]
+    for (const name of [...written, 'landing-v2'])
+      mkdirSync(join(project, '.canon', name), { recursive: true })
+
+    const outcome = await sizeRecords(project, NOW)
+
+    if (!outcome.ok) throw new Error(`refused: ${outcome.reason}`)
+    expect(
+      Object.fromEntries(
+        outcome.folders.map((entry) => [entry.folder, entry.known]),
+      ),
+    ).toEqual({
+      board: true,
+      compact: true,
+      dispatch: true,
+      groundwork: true,
+      'landing-v2': false,
+      video: true,
+      [SCRATCH]: true,
+    })
+  })
+
+  it('should know every folder of a legacy .claude root', async () => {
+    const report = await read()
+
+    expect(report.folders.filter((entry) => !entry.known)).toEqual([])
+  })
+
   it('should count the files a folder holds and the bytes they occupy', async () => {
     writeRecord('tasks/project-one.md', '12345', 1)
     writeRecord('tasks/project-two.md', '123', 1)
