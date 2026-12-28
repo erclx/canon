@@ -21,6 +21,14 @@ Holds the readers and writers behind `canon pr`, over REST wherever GitHub offer
 - `preview.ts` and `local.ts` find the two addresses. `drive-copy.ts` owns a UI pass's checkout, copy, and server per app `preview-target.ts` picks, and `prove.ts` runs a proof command there
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate
 
+### `src/pr/wave/`
+
+Holds the loop behind `pr merge --when-ready` and the release after it, both over injected reads. `src/commands/pr/merge-wave.ts` wires them, and `src/version/installs.ts` upgrades each `canon` on `PATH`.
+
+- Each lift read and merge is a fresh `canon` process, since a wave can change the merge code the loop started with
+- `src/commands/pr/main-code.ts` hands every merge in this checkout to the main worktree's `src/cli.ts`, so a branch's merge code runs only once it lands
+- It refuses `checkout-behind` when that worktree is off main or its code differs from `origin/main`
+
 ### `src/pr/evidence.ts`
 
 Holds the Evidence comment, one of three parts of a pull request page that each have one owner, so no two commands write the same fact.

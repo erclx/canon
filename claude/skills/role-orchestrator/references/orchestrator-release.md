@@ -13,6 +13,7 @@ A release pull request is opened by a release bot, so no session owns its branch
 
 Merge only under an explicit grant, such as the operator's word or a standing authorization whose scope covers a release. An open release pull request otherwise holds nothing, and dispatch carries on past it.
 
+- Merge it as the last step of its wave with `canon pr merge <row>... --when-ready --release`, per `orchestrator-merge-wave.md`. The checks here are for a release merged on its own.
 - Confirm the release body includes the latest feature merge before the release is marked ready to merge
 - A release opened before that merge carries it in the next one, so wait for the bot to refresh the pull request
 
@@ -37,6 +38,7 @@ Run this section only when the repository publishes the CLI or the plugin its ow
 Until the registry serves the new version, the installed tool is the old one, and an old CLI writes commands the new release retired into the prompts it generates.
 
 - Wait for the registry to serve the new version before generating any output
+- Read `upgrade` on a `--release` record first, since the run may have done the wait and the upgrades, and `notUpgraded` names what is left
 - Upgrade every install this machine runs, the CLI and the plugin each, then read the version back from each before generating output
 - When the release renamed or removed a skill, tell each live session to reload plugins and never to restart, since a session holding the old names stays blocked on skills that no longer resolve
 - Offer to update each project consuming the tooling, and run none unasked

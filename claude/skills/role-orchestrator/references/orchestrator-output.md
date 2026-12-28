@@ -112,12 +112,12 @@ A pull request outside the scope takes a recommendation and nothing runs, and a 
 
 Run the line under it only when every gate below passes at the moment of the merge, and report each merge after it lands with its merge line and proof slot.
 
-| Gate                                                                                          | Report when it fails                                                           |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Both reviews closed at the head, through `canon pr review-state <number> --json`              | The review still open, as the poll reports it                                  |
-| `canon pr lift <number> --check --json` reads `already-ready` or `clear`                      | The refusal, per the CI gate below                                             |
-| `gh pr view <number> --json mergeStateStatus` reads `CLEAN`                                   | The state read, such as `UNKNOWN`, `BLOCKED`, or `UNSTABLE`, and that it waits |
-| The pull request comes first among those open in the scope, per `orchestrator-merge-order.md` | The pull request it waits behind                                               |
+| Gate                                                                                          | Report when it fails                                              |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Both reviews closed at the head, through `canon pr review-state <number> --json`              | The review still open, as the poll reports it                     |
+| `canon pr lift <number> --check --json` reads `already-ready` or `clear`                      | The refusal, per the CI gate below                                |
+| `gh pr view <number> --json mergeStateStatus` reads `CLEAN` or `UNSTABLE`                     | The state read, such as `UNKNOWN` or `BLOCKED`, and that it waits |
+| The pull request comes first among those open in the scope, per `orchestrator-merge-order.md` | The pull request it waits behind                                  |
 
 A failing gate leaves the merge for the next read. No shipped rule makes the client prompt on `canon pr merge`, so the gates above are the whole check before the line runs.
 
@@ -126,7 +126,7 @@ A failing gate leaves the merge for the next read. No shipped rule makes the cli
 "Merge wave 2 when ready" is a standing authorization scoped to rows rather than pull requests, so it holds from before the first one opens.
 
 - Fix its scope as the rows the wave holds at the grant. Each covers the pull request it opens later, and a row added afterwards stays outside.
-- Merge them one at a time on the gates above
+- Merge them through the one command in `orchestrator-merge-wave.md`, which waits on each row and holds it to its gates
 - Leave the release open and offer it separately, unless the operator's words include it, as in "merge wave 2 when ready, and the release"
 - Merge a release the grant names last, per `orchestrator-release.md`, once every row of the wave has merged or left it, even when its own checks pass sooner
 
@@ -164,7 +164,7 @@ Write the line only off `already-ready` or `clear` from `canon pr lift <number> 
 
 - Read a record whose `gates` carries no `ci` entry as CI unread, which a CLI older than the plugin returns, and write no line on it
 - On a `ci-pending` reason, report CI as running and run `canon pr lift <number> --json` with `run_in_background` as the wake, then take a fresh `--check` read and write the line only off that
-- On a record naming checks under `running`, report each name as still going and write no line, then write it only off a later `--check` read naming none
+- On a record naming checks under `running`, write the line and report each name as still going, since the base requires none of them
 - On any other refusal, report the reason and write no line, since a stale standing goes back through the poll's rebase handback
 
 ### A bot pull request
