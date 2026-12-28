@@ -60,7 +60,7 @@ const LIFT_TIMEOUT_MS = 3 * 60_000
 const MERGE_TIMEOUT_MS = 10 * 60_000
 const PLUGINS_TIMEOUT_MS = 5 * 60_000
 
-/** A name git allows for a branch, which `#12` and a flag are not. */
+/** A name git allows for a branch, which a number behind a hash sign and a flag are not. */
 const BRANCH_NAME = /^[^\s#~^:?*[\\-][^\s~^:?*[\\]*$/
 
 /** Why the arguments do not fit together, undefined when they do. */
