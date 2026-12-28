@@ -112,6 +112,19 @@ describe('buildPrototype', () => {
     expect(frame()).toContain('Drops \\u003c/script> from the page.')
   })
 
+  it('should keep the closing tag whole after a letter that lowercases longer', () => {
+    const page = pageOf('<p>\u0130\u0130\u0130</p>').replace(
+      '</body>',
+      '</BODY>',
+    )
+    const folder = board.prototype('prototype', page)
+
+    publish(folder)
+
+    expect(frame()).toContain('<p>\u0130\u0130\u0130</p>')
+    expect(frame()).toMatch(/<\/script>\s*<\/BODY>/)
+  })
+
   it('should add the scenarios of the page once it has some', () => {
     const folder = board.prototype('prototype', pageOf(''))
     publish(folder)

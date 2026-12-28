@@ -1,4 +1,10 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fixtureBoard, type FixtureBoard, pageOf } from '@/prototype/fixture'
@@ -66,6 +72,31 @@ describe('publishPrototype', () => {
 
     expect(publish(folder)).toMatchObject({ kind: 'unchanged', version: 1 })
     expect(readdirSync(join(folder, 'source'))).toEqual(['v01.html'])
+  })
+
+  it('should put the version on the board when publishing again after a failed write', () => {
+    const folder = board.prototype('prototype', pageOf('<p>one</p>'))
+    publish(folder)
+    board.write('assets/prototype/page.html', pageOf('<p>two</p>'))
+    const frame = join(board.project, 'prototype', 'prototype-390.html')
+    rmSync(frame)
+    mkdirSync(frame)
+    expect(() => publish(folder)).toThrow()
+    rmSync(frame, { recursive: true })
+    board.write('prototype/prototype-390.html', 'stale')
+
+    expect(publish(folder)).toMatchObject({ kind: 'unchanged', version: 2 })
+    expect(readFileSync(frame, 'utf8')).toContain('<p>two</p>')
+    expect(read(folder, 'versions.json')).toContain('"n":2')
+  })
+
+  it('should point a picture path a template literal opens at the saved copy', () => {
+    const script = '<script>show(`../assets/robot.webp`)</script>'
+    const folder = board.prototype('prototype', pageOf(script))
+
+    publish(folder)
+
+    expect(read(folder, 'v01.html')).toContain('show(`../robot.webp`)')
   })
 
   it('should give an old version put back a new number and keep the rest', () => {

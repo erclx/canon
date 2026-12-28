@@ -115,7 +115,7 @@ function listing(versions: readonly Version[]): string {
 export function shownPage(place: Place, source: string): string {
   // A saved copy sits in `assets/`, one folder away from the frame it was written for.
   return withSharedStyles(place, source).replace(
-    /(["'(=,\s])\.\.\/assets\//g,
+    /(["'`(=,\s])\.\.\/assets\//g,
     (_match, before: string) => `${before}../`,
   )
 }
@@ -173,9 +173,9 @@ function insertBefore(
   which: 'first' | 'last',
   added: string,
 ): string {
-  const lower = page.toLowerCase()
-  const at = which === 'first' ? lower.indexOf(tag) : lower.lastIndexOf(tag)
-  if (at === -1)
+  const found = [...page.matchAll(new RegExp(tag, 'gi'))]
+  const at = found.at(which === 'first' ? 0 : -1)?.index
+  if (at === undefined)
     return which === 'first' ? `${added}${page}` : `${page}${added}`
   return `${page.slice(0, at)}${added}${page.slice(at)}`
 }

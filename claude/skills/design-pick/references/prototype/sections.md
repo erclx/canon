@@ -61,7 +61,7 @@ The marks let a section's three parts come out of one page and go into another w
 ```
 
 - Start every selector with the section's id, since a class or a bare tag restyles the other sections once they share a page. The command refuses the first one that does not.
-- Name a keyframe `<section>-<name>`, since those names are shared by the whole page
+- Name a keyframe, a view transition, and any other named at-rule `<section>-<name>`, since those names are shared by the whole page
 - Write nothing for the section outside its marks, since only what is between them reaches the main page
 - Look at the page at every width for a hidden section that came back, and run each control once to see that its script fires once
 

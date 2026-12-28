@@ -56,7 +56,7 @@ A page whose `body` carries `data-only="<id>"` is a section of a larger page. It
 
 `--json` prints one record. A publish carries `published`, `version`, `look`, the `source` and `shown` files, and the `frames` it wrote. A build carries `built`, one entry per folder.
 
-- `published: false` means the page is unchanged since `version`, so nothing was saved, and the exit is still `0`
+- `published: false` means the page is unchanged since `version`, so no version was saved. The board is built again from that version, and the exit is still `0`
 - `unlisted` names each saved page with no line, which a publish that stopped halfway leaves behind
 
 Both exit `0` when done and `1` when refused. `build` checks every folder before it writes any.

@@ -54,7 +54,7 @@ canon prototype publish <board>/<project>/assets/<page> --what "<what changed>" 
 
 - Write `--what` as the sentence the operator reads in the version list, naming the change and never the file
 - Branch on `reason` when it refuses, and fix what it names. A refused publish saved nothing.
-- Read `published: false` as a page unchanged since the last version
+- Read `published: false` as a page unchanged since the last version, whose board was written again. Publish once more after an error left the board behind.
 - Report each number in `unlisted`, a saved page with no line. Add the line to `versions.md`, or delete the page when it was never finished.
 - Go back to an older version by copying its file from `source/` over `page.html` and publishing it as `asked`. It takes a new number, and nothing after it is deleted.
 

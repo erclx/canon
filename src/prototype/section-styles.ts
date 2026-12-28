@@ -86,7 +86,14 @@ const INERT = /^@(font-face|charset|page|namespace)\b/i
 
 /** At-rules whose name is shared by the whole page. */
 const NAMED =
-  /^@(?:-webkit-)?(keyframes|property|counter-style)\s+(?:--)?(\S+)/i
+  /^@(?:-webkit-)?(keyframes|property|counter-style|position-try|font-palette-values)\s+(?:--)?(\S+)/i
+
+/** The parts of a view transition, whose name is shared by the whole page too. */
+const TRANSITION =
+  /::view-transition-(?:group|image-pair|old|new|group-children)\(\s*([^)\s]+)\s*\)/i
+
+/** An attribute, whose value may quote an id the selector never names. */
+const ATTRIBUTE = /\[(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[^\]"'\\])*\]/g
 
 function firstOutside(
   css: string,
@@ -143,10 +150,11 @@ function within(selector: string, id: string, parent: Reach): boolean {
  * from the section itself, since a sibling of something under it is under it too.
  */
 function reach(selector: string, id: string, parent: Reach): Reach {
-  const nests = selector.includes('&')
+  const plain = selector.replace(ATTRIBUTE, '[]')
+  const nests = plain.includes('&')
   let lands: Reach = nests ? 'outside' : parent
   let step = ' '
-  for (const token of compounds(selector)) {
+  for (const token of compounds(plain)) {
     if (/^[>+~]$/.test(token)) {
       step = token
       continue
@@ -167,6 +175,7 @@ function isSection(
 ): Reach | undefined {
   const bare = withoutArguments(compound)
   if (new RegExp(`#${id}(?![\\w-])`).test(bare)) return 'on'
+  if (compound.match(TRANSITION)?.[1]?.startsWith(`${id}-`)) return 'under'
   if (bare.includes('&') && parent !== 'outside') return parent
   const list = compound.match(/:(?:is|where)\((.*)\)/i)?.[1]
   if (!list) return undefined
@@ -176,13 +185,10 @@ function isSection(
 }
 
 function withoutArguments(compound: string): string {
-  let depth = 0
   let bare = ''
-  for (const char of compound) {
-    if (char === ')') depth -= 1
+  walk(compound, (char, depth) => {
     if (depth === 0) bare += char
-    if (char === '(') depth += 1
-  }
+  })
   return bare
 }
 

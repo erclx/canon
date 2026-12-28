@@ -99,6 +99,8 @@ export function publishPrototype(request: PublishRequest): PublishOutcome {
   const unlisted = unlistedNumbers(place.folder)
   const last = readVersions(place.folder)[0]?.n
   if (last !== undefined && isSavedAs(place.folder, last, page)) {
+    // The publish that saved it may have stopped before its board was written.
+    buildPrototype(place)
     return { kind: 'unchanged', version: last, unlisted }
   }
 
@@ -180,7 +182,7 @@ function refuseSection(check: SectionCheck): Refused | undefined {
     case 'reaches-out':
       return refuse(
         'section-style-outside',
-        `${check.selector} is not under #${check.id}, so it would restyle another section. Start it with #${check.id}, or name a keyframe ${check.id}-<name>.`,
+        `${check.selector} is not under #${check.id}, so it would restyle another section. Start it with #${check.id}, or open a name the whole page shares, such as a keyframe, with ${check.id}-.`,
       )
   }
 }

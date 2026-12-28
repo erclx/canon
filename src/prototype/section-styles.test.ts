@@ -36,6 +36,15 @@ describe('checkSection', () => {
     ['a scope on the section', '@scope (#checks){.a{top:0}}'],
     ['a motion named for the section', '@keyframes checks-in{to{top:0}}'],
     ['a font', '@font-face{font-family:X;src:url(x.woff2)}'],
+    ['a fallback position', '@position-try --checks-below{top:0}'],
+    ['a palette', '@font-palette-values --checks-p{font-family:X}'],
+    ['a transition', '::view-transition-old(checks-card){top:0}'],
+    [
+      'a transition from the root',
+      ':root::view-transition-new(checks-a){top:0}',
+    ],
+    ['a link in the section', '#checks a[href="#how"]{top:0}'],
+    ['a sibling of an attribute', '#checks [data-on] + .b{top:0}'],
     ['a brace in a string', '#checks .a::before{content:"} .b{"}'],
     ['a comment between rules', '/* .b{} */ #checks .a{top:0}'],
     ['no rule at all', ''],
@@ -70,6 +79,32 @@ describe('checkSection', () => {
       '@keyframes spin',
     ],
     ['a scope on the page', '@scope (main){.a{top:0}}', '@scope (main)'],
+    [
+      'a link to the section from the shared header',
+      'a[href="#checks"]{color:red}',
+      'a[href="#checks"]',
+    ],
+    [
+      'an attribute that quotes a list of the section',
+      'a[title=":is(#checks)"]{top:0}',
+      'a[title=":is(#checks)"]',
+    ],
+    ['a class that escapes a hash', '.a\\#checks{top:0}', '.a\\#checks'],
+    [
+      'a fallback position any section may name',
+      '@position-try --below{top:0}',
+      '@position-try --below',
+    ],
+    [
+      'a transition any section may name',
+      '::view-transition-old(card){top:0}',
+      '::view-transition-old(card)',
+    ],
+    [
+      'every transition on the page',
+      '::view-transition-group(*){top:0}',
+      '::view-transition-group(*)',
+    ],
     ['a sheet it brings in', '@import url(x.css);', '@import url(x.css)'],
   ])('should name %s', (_name, css, selector) => {
     expect(checkSection(page(css))).toEqual({
