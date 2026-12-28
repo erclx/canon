@@ -109,6 +109,7 @@ describe('e2eCliSpawners', () => {
       'src/commands/take.e2e.test.ts': '@/commands/take',
       'src/take/film-step.e2e.test.ts': '@/commands/take',
       'src/browser/swipe.e2e.test.ts': '@/commands/browser',
+      'src/commands/browser.e2e.test.ts': '@/commands/browser',
     }
     const sources = readTestSources(process.cwd())
     const spawners = e2eCliSpawners(sources)
