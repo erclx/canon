@@ -190,3 +190,107 @@ describe('validateRecords Context read', () => {
     expect(outcome.ok && outcome.findings).toEqual([])
   })
 })
+
+describe('validateRecords unread pages', () => {
+  const SESSION = 'planner-1'
+  const PAGE = 'canon/context/take.md'
+  const LINES = Array.from(
+    { length: 20 },
+    (_, at) =>
+      `- Fact ${at + 1} about the take domain, long enough that a session shown it read the page`,
+  )
+
+  /** Lands a page, a plan listing it, and the guard's line naming the plan's writer. */
+  async function seedWrittenPlan(
+    listed = PAGE,
+    writer = 'planner_1',
+  ): Promise<void> {
+    mkdirSync(join(ROOT, 'canon', 'context'), { recursive: true })
+    await writeFile(join(ROOT, listed), LINES.join('\n'))
+    await seedPlan(plan(`- \`${listed}\`: settled the order`))
+    const ledger = join(ROOT, '.canon/tmp/hooks/plan-guard')
+    mkdirSync(ledger, { recursive: true })
+    await writeFile(
+      join(ledger, 'decisions.log'),
+      `<YYYY-MM-DD> pass ${writer} feature-a-b.md latest=2\n`,
+    )
+  }
+
+  /** A transcript whose one tool result printed these lines. */
+  async function showing(lines: readonly string[]): Promise<string> {
+    const path = join(ROOT, 'session.jsonl')
+    const content = [{ type: 'tool_result', content: lines.join('\n') }]
+    await writeFile(
+      path,
+      `${JSON.stringify({ type: 'user', message: { content } })}\n`,
+    )
+    return path
+  }
+
+  async function unreadFor(id: string | null, transcript: string | null) {
+    const outcome = await validateRecords(ROOT, 'plans', undefined, {
+      id,
+      transcript,
+    })
+    return outcome.ok ? outcome.unread : undefined
+  }
+
+  it('should name a page shown under a tenth, with its count', async () => {
+    await seedWrittenPlan()
+
+    const unread = await unreadFor(SESSION, await showing(LINES.slice(0, 1)))
+
+    expect(unread).toMatchObject([
+      { kind: 'context-unread', record: 'feature-a-b.md', subject: PAGE },
+    ])
+    expect(unread?.[0].message).toContain('1 of the 20 lines')
+  })
+
+  it('should pass a page shown exactly a tenth', async () => {
+    await seedWrittenPlan()
+
+    expect(await unreadFor(SESSION, await showing(LINES.slice(0, 2)))).toEqual(
+      [],
+    )
+  })
+
+  it('should skip an index page CLAUDE.md loads', async () => {
+    const index = 'canon/context/index.md'
+    await seedWrittenPlan(index)
+    await writeFile(join(ROOT, 'CLAUDE.md'), `# App\n\n@${index}\n`)
+
+    expect(await unreadFor(SESSION, await showing([]))).toEqual([])
+  })
+
+  it.each([
+    ['no session id', null, 'planner_1', 'nothing names'],
+    ['another writer', SESSION, 'planner_2', 'another session wrote'],
+    ['no logged writer', SESSION, '', 'logged no session'],
+    ['no transcript', SESSION, 'planner_1', 'no transcript'],
+  ])(
+    'should say it compared nothing with %s',
+    async (_, id, writer, reason) => {
+      await seedWrittenPlan(PAGE, writer)
+
+      const unread = await unreadFor(id, null)
+
+      expect(unread).toMatchObject([{ kind: 'context-uncompared' }])
+      expect(unread?.[0].message).toContain(reason)
+    },
+  )
+
+  it('should say it compared nothing with a transcript that will not open', async () => {
+    await seedWrittenPlan()
+
+    const unread = await unreadFor(SESSION, join(ROOT, 'absent.jsonl'))
+
+    expect(unread).toMatchObject([{ kind: 'context-uncompared' }])
+    expect(unread?.[0].message).toContain('did not read')
+  })
+
+  it('should say nothing for a plan listing no page', async () => {
+    await seedPlan(plan('None identified.'))
+
+    expect(await unreadFor(null, null)).toEqual([])
+  })
+})

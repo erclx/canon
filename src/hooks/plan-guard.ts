@@ -470,6 +470,13 @@ function readOwner(
   return owner?.who ? owner : undefined
 }
 
+const LEDGER = '.canon/tmp/hooks/plan-guard'
+
+/** The `sessionKey` of the session the guard last let write this plan as new. */
+export function planWriter(root: string, plan: string): string | undefined {
+  return readOwner(join(root, LEDGER, 'decisions.log'), plan)?.who
+}
+
 const stamp = (now: Date): string => now.toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 // The marker holds the spent invocation's line and the plan it licensed, so a
@@ -486,7 +493,7 @@ class Ledger {
     readonly rest: string,
     readonly now: () => Date,
   ) {
-    this.dir = join(root, '.canon/tmp/hooks/plan-guard')
+    this.dir = join(root, LEDGER)
     this.marker = join(this.dir, key)
     try {
       if (!statSync(this.marker).isFile()) return
