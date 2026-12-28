@@ -220,7 +220,7 @@ const ROLE_HEADINGS: Record<PromptRole, string> = {
   'ui-reviewer': 'UI reviewer',
 }
 
-type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
+export type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
 
 const REVIEW_PASSES: Record<ReviewerRole, { skill: string; title: string }> = {
   reviewer: { skill: 'review-pr', title: 'code reviewer' },
@@ -257,7 +257,7 @@ function isRole(value: string): value is PromptRole {
   return (PROMPT_ROLES as readonly string[]).includes(value)
 }
 
-function isReviewer(role: string): role is ReviewerRole {
+export function isReviewer(role: string): role is ReviewerRole {
   return Object.hasOwn(REVIEW_PASSES, role)
 }
 
@@ -654,7 +654,7 @@ export function labelOf(task: string): string {
   return labelled ? stem.slice(0, labelled[0].length - 1) : stem
 }
 
-interface TaskFile {
+export interface TaskFile {
   readonly stem: string
   readonly path: string
   readonly text: string
@@ -719,7 +719,7 @@ function titleOf(task: TaskFile, label: string): string {
 }
 
 /** Every plan the task links, spelled from the root as a worker row spells it. */
-function linkedPlans(root: string, task: TaskFile): string[] {
+export function linkedPlans(root: string, task: TaskFile): string[] {
   return readPlanTargets(task.text).map((target) =>
     relative(root, resolve(dirname(task.path), target)),
   )
@@ -1024,10 +1024,14 @@ export function sessionName(
   role: PromptRole,
   slug: string,
 ): string {
-  const project = basename(root).replace(/\s+/g, '-')
-  const prefix = role === 'ui-reviewer' ? 'reviewer-ui' : role
+  return `${namePrefix(root, role)}${slug}`.slice(0, NAME_CAP)
+}
 
-  return `${prefix}-${project}-${slug}`.slice(0, NAME_CAP)
+/** What every session name of one role in this project opens with. */
+export function namePrefix(root: string, role: PromptRole): string {
+  const project = basename(root).replace(/\s+/g, '-')
+
+  return `${role === 'ui-reviewer' ? 'reviewer-ui' : role}-${project}-`
 }
 
 /**

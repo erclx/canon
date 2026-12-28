@@ -14,8 +14,24 @@ import {
 } from '@/dispatch/prompts'
 import type { DriftUnread } from '@/dispatch/plan-drift'
 import { type LinesOutcome, listSavedLines } from '@/dispatch/lines'
+import {
+  type HandoverDeps,
+  type HandoverOutcome,
+  type HandoverPull,
+  prepareHandover,
+} from '@/dispatch/handover'
+import { projectRoster } from '@/dispatch/roster'
 import { type StartOutcome, startReviewer } from '@/dispatch/start'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
+import { readEvidenceGate } from '@/commands/pr/gates'
+import { openPullOf } from '@/commands/pr/list'
+import {
+  everyChangedPath,
+  listPullFiles,
+  pullRefusalMessage,
+  readPages,
+  readPull,
+} from '@/commands/pr/pull'
 import { mainWorktreeRoot } from '@/git/worktree'
 
 interface RootOptions {
@@ -45,6 +61,10 @@ interface StartOptions extends RootOptions {
   readonly effort: string
   readonly controller: string
   readonly another?: boolean
+}
+
+interface HandoverOptions extends RootOptions {
+  readonly role: string
 }
 
 interface LinesOptions extends RootOptions {
@@ -93,7 +113,8 @@ function report(
     | ListOutcome
     | RemoveOutcome
     | RefreshOutcome
-    | StartOutcome,
+    | StartOutcome
+    | HandoverOutcome,
   emitJson: boolean,
   describe: () => void,
 ): number {
@@ -347,11 +368,77 @@ async function runStart(
   })
 }
 
+async function handoverPull(
+  root: string,
+  number: number,
+): Promise<HandoverPull> {
+  const read = await readPull(root, String(number))
+  if (read.kind === 'refused') {
+    const { reason } = read
+    return { kind: 'refused', reason, message: pullRefusalMessage(read) }
+  }
+
+  return {
+    kind: 'read',
+    branch: read.row.head?.ref ?? '',
+    state: read.row.state === 'open' ? 'open' : 'closed',
+  }
+}
+
+function handoverDeps(root: string): HandoverDeps {
+  return {
+    pull: (number) => handoverPull(root, number),
+    evidence: (number) => readEvidenceGate(root, String(number)),
+    openPulls: async () => {
+      const read = await readPages(
+        root,
+        'repos/{owner}/{repo}/pulls?state=open',
+      )
+      if (read.kind === 'refused') return undefined
+      return read.rows
+        .flatMap((row) => openPullOf(row) ?? [])
+        .map(({ number, headRef }) => ({ number, branch: headRef }))
+    },
+    files: async (number) => {
+      const files = await listPullFiles(root, number)
+      return files === undefined ? undefined : everyChangedPath(files)
+    },
+    roster: projectRoster(root),
+  }
+}
+
+/** The message goes out bare, since the caller sends it as it is. */
+async function runHandover(
+  number: string,
+  opts: HandoverOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const emitJson = opts.json ?? false
+  const outcome = await prepareHandover(
+    root,
+    { number, role: opts.role },
+    handoverDeps(root),
+  )
+  const code = report('canon dispatch handover', outcome, emitJson, () => {
+    if (!outcome.ok) return
+    const { reviewer, task } = outcome
+    logStep(`#${outcome.pullRequest}, ${task}`)
+    if (reviewer === null) {
+      logWarn(`No live reviewer is recorded on ${task}, so start one first.`)
+    } else {
+      logInfo(`Send this to ${reviewer.name} (${reviewer.sessionId}).`)
+    }
+  })
+  if (outcome.ok && !emitJson) process.stdout.write(`${outcome.message}\n`)
+
+  return code
+}
+
 export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
     .description(
-      "Start a wave's reviewer, and manage the hand-launch queue and saved lines in .canon/dispatch/",
+      "Start a wave's reviewer, hand it pull requests, and manage the hand-launch queue and saved lines in .canon/dispatch/",
     )
     .helpOption('-h, --help', 'Show this help message')
 
@@ -452,6 +539,61 @@ export function register(program: Command): void {
     )
     .action(async (tasks: string[], opts: StartOptions) => {
       process.exitCode = await runStart(tasks, opts)
+    })
+
+  dispatch
+    .command('handover')
+    .description(
+      'Check a pull request and print the message that hands it to its reviewer',
+    )
+    .argument('<pr>', 'Pull request number')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--role <role>', 'reviewer or ui-reviewer', 'reviewer')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It writes nothing and sends nothing. The session that ran it sends the',
+        'message to the reviewer named, adding what only that session knows.',
+        '',
+        'The row is the one task recording the number, or else linking the plan the',
+        'branch builds. The worker is the live session holding the branch. The',
+        'reviewer is the last one on the Sessions: line still alive, or null.',
+        '',
+        'The message for a reviewer names the row, the worker, the plan, a high',
+        "risk with the plan's reason, the uncaptured paths, and the files other",
+        'open pull requests also change. A ui-reviewer gets the row and the worker',
+        'alone, since that pass reads no code.',
+        '',
+        'The record carries pullRequest, role, task, plan, branch, worker, reviewer,',
+        'uncaptured, shared, and message. isEvidenceRead and isSharedRead read false',
+        'when a check could not be made, which the message says too.',
+        '',
+        'Refusals:',
+        '  bad-input         no pull request number, or --role reviews nothing',
+        '  closed            the pull request is no longer open',
+        '  no-task           no one task names it or the plan its branch builds',
+        '  no-roster         the live sessions could not be read',
+        '  evidence-owed     it owes its evidence comment, so send it back to the',
+        '                    session under worker, null when none holds the branch',
+        '  nothing-to-drive  --role ui-reviewer, and no box for a driver to run',
+        '  no-pull, gh-failed',
+        '                    GitHub holds no such number, or could not answer',
+        '',
+        'Exit codes:',
+        '  0  the message was written',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch handover 4024 --json',
+        '  canon dispatch handover 4024 --role ui-reviewer --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (number: string, opts: HandoverOptions) => {
+      process.exitCode = await runHandover(number, opts)
     })
 
   const prompts = dispatch
