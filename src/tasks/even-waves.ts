@@ -52,7 +52,7 @@ export interface FolderOverlap {
 
 export interface EvenSplit {
   readonly waves: readonly SplitWave[]
-  /** The count the caller or the board asked for, null when neither did. The waits and files can need more. */
+  /** The count the caller or the board asked for, null when neither did. The waits, files, and `most` can need more. */
   readonly asked: number | null
   /** Whether the largest and smallest waves differ by at most one row. */
   readonly even: boolean
@@ -67,6 +67,8 @@ export interface EvenSplit {
 export interface SplitOptions {
   /** How many waves to use, defaulting to as many as the board numbers. */
   readonly waves?: number
+  /** The most rows one wave may hold. The board's own count is dropped for the fewest waves that fit. */
+  readonly most?: number
   /** Overridden by tests, which reach the limit on a small board. */
   readonly tries?: number
 }
@@ -266,10 +268,15 @@ function search(
   return best
 }
 
-/** Places each row in the earliest wave its limits allow, which is safe and seldom even. */
-function earliest(rows: number, limits: readonly Limit[]): Placement {
+/** Places each row in the earliest wave with room that its limits allow, which is safe and seldom even. */
+function earliest(
+  rows: number,
+  limits: readonly Limit[],
+  most: number,
+): Placement {
   const { before } = depths(rows, limits)
   const wave = Array<number | undefined>(rows).fill(undefined)
+  const isFull = (to: number) => wave.filter((at) => at === to).length > most
   const order = before
     .map((depth, index) => ({ depth, index }))
     .sort((a, b) => a.depth - b.depth || a.index - b.index)
@@ -277,7 +284,7 @@ function earliest(rows: number, limits: readonly Limit[]): Placement {
   for (const { index } of order) {
     let to = 0
     wave[index] = to
-    while (!allows(limits, wave)) {
+    while (isFull(to) || !allows(limits, wave)) {
       to += 1
       wave[index] = to
     }
@@ -309,13 +316,14 @@ function openWaves(
   rows: number,
   limits: readonly Limit[],
   wanted: number,
+  most: number,
   budget: Budget,
 ): Placement {
-  const safe = earliest(rows, limits)
+  const safe = earliest(rows, limits, most)
   const enough = sizesOf(safe).length
 
   for (let count = wanted; count < enough; count += 1) {
-    const bounds = { count, smallest: 1, largest: rows }
+    const bounds = { count, smallest: 1, largest: most }
     const found = search(rows, limits, bounds, budget, true)
     if (found) return found
     if (budget.left <= 0) break
@@ -328,6 +336,7 @@ function evenest(
   rows: number,
   limits: readonly Limit[],
   start: Placement,
+  most: number,
   budget: Budget,
 ): Placement {
   const count = sizesOf(start).length
@@ -342,6 +351,7 @@ function evenest(
     ) {
       const largest = smallest + gap
       if (largest * count < rows) break
+      if (largest > most) continue
       const bounds = { count, smallest, largest }
       const placement = search(rows, limits, bounds, budget)
       if (!placement) continue
@@ -395,9 +405,10 @@ function stopping(
 
 function askedWaves(
   rows: readonly QueuedRow[],
-  waves: number | undefined,
+  { waves, most }: SplitOptions,
 ): number | null {
   if (waves !== undefined) return waves
+  if (most !== undefined) return null
   const numbers = new Set(
     rows.flatMap((row) => readWaveNumber(row.waiting) ?? []),
   )
@@ -409,18 +420,20 @@ function arrange(
   rows: readonly QueuedRow[],
   limits: readonly Limit[],
   asked: number | null,
-  tries: number,
+  { most = rows.length, tries = TRIES }: SplitOptions,
 ): { readonly placement: Placement; readonly finished: boolean } {
   const budget: Budget = { left: tries }
-  const wanted = Math.min(asked ?? 1, rows.length)
-  const start = openWaves(rows.length, limits, wanted, budget)
-  const placement = evenest(rows.length, limits, start, budget)
+  const fewest = Math.ceil(rows.length / most)
+  const wanted = Math.max(Math.min(asked ?? 1, rows.length), fewest)
+  const start = openWaves(rows.length, limits, wanted, most, budget)
+  const placement = evenest(rows.length, limits, start, most, budget)
   return { placement, finished: budget.left > 0 }
 }
 
 /**
  * Suggests the evenest split of the planned rows. A row follows what it waits
- * on, and two rows naming one file never share a wave. It launches nothing,
+ * on, two rows naming one file never share a wave, and no wave passes `most`,
+ * so a limit can open more waves than were asked for. It launches nothing,
  * so a row held for the operator is counted and stays held.
  */
 export function evenSplit(
@@ -434,7 +447,7 @@ export function evenSplit(
   })
   const rows = queued.filter((row) => row.planned && !cyclic.has(row.stem))
   const folders = folderOverlaps(rows)
-  const asked = askedWaves(rows, options.waves)
+  const asked = askedWaves(rows, options)
 
   if (rows.length === 0) {
     return {
@@ -448,16 +461,17 @@ export function evenSplit(
     }
   }
 
-  const tries = options.tries ?? TRIES
   const limits = limitsOf(rows)
-  const { placement, finished } = arrange(rows, limits, asked, tries)
+  const { placement, finished } = arrange(rows, limits, asked, options)
   const sizes = sizesOf(placement)
   const even = spread(sizes) <= 1
   // A search cut short proves nothing stops an even split, so it names nothing.
   const stops =
     even || !finished
       ? []
-      : stopping(rows.length, limits, sizes.length, { left: tries })
+      : stopping(rows.length, limits, sizes.length, {
+          left: options.tries ?? TRIES,
+        })
 
   return {
     waves: sizes.map((_, wave) => ({
@@ -544,7 +558,7 @@ export function compareBoard(
     rows,
     limitsOf(rows),
     sizes.length,
-    options.tries ?? TRIES,
+    options,
   )
   const fairer = sizesOf(placement)
   const aside =

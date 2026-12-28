@@ -99,6 +99,62 @@ describe('evenSplit', () => {
     expect(split.asked).toBe(5)
   })
 
+  describe('a most-per-wave limit', () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => row(`r${index}`))
+
+    it('opens as many waves as twenty rows at five each need', () => {
+      const split = evenSplit(twenty, { most: 5 })
+
+      expect(sizes(split)).toEqual([5, 5, 5, 5])
+      expect(split.asked).toBeNull()
+    })
+
+    it('drops the count the board numbers for the fewest waves that fit', () => {
+      expect(sizes(evenSplit(numbered(3, 3, 3), { most: 5 }))).toEqual([5, 4])
+    })
+
+    it('gives each row its own wave at a limit of 1', () => {
+      const rows = [row('a'), row('b'), row('c')]
+
+      expect(stems(evenSplit(rows, { most: 1 }))).toEqual([['a'], ['b'], ['c']])
+    })
+
+    it('opens one wave when the limit is larger than the row count', () => {
+      expect(sizes(evenSplit([row('a'), row('b')], { most: 5 }))).toEqual([2])
+    })
+
+    it('opens more waves than it was asked for when the limit needs them', () => {
+      const split = evenSplit(twenty, { waves: 3, most: 5 })
+
+      expect(sizes(split)).toEqual([5, 5, 5, 5])
+      expect(split.asked).toBe(3)
+    })
+
+    it('keeps a larger count it was asked for', () => {
+      expect(sizes(evenSplit(twenty, { waves: 5, most: 5 }))).toEqual([
+        4, 4, 4, 4, 4,
+      ])
+    })
+
+    it('opens a wave past the limit rather than growing one behind a wait', () => {
+      const rows = [
+        row('a'),
+        ...['b', 'c', 'd', 'e', 'f'].map((stem) => row(stem, { after: ['a'] })),
+      ]
+      const split = evenSplit(rows, { most: 3 })
+
+      expect(stems(split)[0]).toEqual(['a'])
+      expect(sizes(split)).toHaveLength(3)
+      expect(Math.max(...sizes(split))).toBe(3)
+    })
+
+    it('finds the fewest waves where filling in board order would open more', () => {
+      const rows = [row('a'), row('b'), row('c'), row('d', { after: ['c'] })]
+
+      expect(sizes(evenSplit(rows, { most: 2 }))).toEqual([2, 2])
+    })
+  })
+
   it('returns no wave for a board with no planned row', () => {
     const split = evenSplit([])
 
@@ -278,6 +334,14 @@ describe('evenSplit', () => {
       expect(placed.size).toBe(20)
       expect(late).toEqual([])
       expect(clashes).toEqual([])
+    })
+
+    it('keeps to the most-per-wave limit when it runs out of tries', () => {
+      const split = evenSplit(chained, { most: 3, tries: 5 })
+
+      expect(split.stopped).toBe(true)
+      expect(waveOf(split).size).toBe(20)
+      expect(Math.max(...sizes(split))).toBeLessThanOrEqual(3)
     })
 
     it('evens twenty rows inside its own limit', () => {
