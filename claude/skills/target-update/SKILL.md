@@ -77,7 +77,7 @@ Target update: `<path>`, canon `<installed>` to `<running>`.
 
 **Calls for you:** <each judgment call below this run meets, with the default this skill takes, then these three when they hold anything>
 
-- Leftover permissions, kept by default: <each `permissions.leftovers` entry with its `removal`>
+- Leftover permissions, kept by default: <each `permissions.leftovers` with its `removal`, then each `userSettings.leftovers` with its `command`>
 - Outdated starter files, kept by default: <each tooling seed whose `cause` is `stale`>
 - Label drift, left alone by default: <each `missing` label with `canon labels sync`, then each `drift` label with an edit on GitHub or in the map>
 
