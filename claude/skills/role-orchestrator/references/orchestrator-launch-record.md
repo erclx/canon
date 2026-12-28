@@ -26,11 +26,12 @@ The promote is the same call a background launch makes, and nothing else moves a
 
 ## Check what it runs at
 
-A session started by hand can run at the wrong model or effort, and nothing else shows it. Before the promote, which drops the `Launch` cell, read `model` and `effort` on the session's row in `canon sessions list --session <sessionId> --json` and compare both with that cell.
+A session started by hand can run at the wrong model or effort, and nothing else shows it. Read the pick off the queued row's `model` and `effort` in `canon dispatch prompts list --json` before `rm` clears it, then compare both with the session's row in `canon sessions list --session <sessionId> --json`.
 
-- The cell names a family, so `opus` matches `claude-opus-5-6` and any other version of it. An effort matches only itself.
+- Never read the pick off the board, whose cells hold a worker's or planner's and lose it on a promote. A row `add` already dropped has no queued pick, so take its `Launch` cell.
+- The pick names a family, so `opus` matches `claude-opus-5-6` and any other version of it. An effort matches only itself.
 - On a mismatch, tell the operator the session's name, what it runs at, and the pick
 - Name the command to type in that session, `/model` or `/effort`, and say to confirm the pick with `s`. A name typed after either command also saves the default for new sessions.
-- Promote the row either way and change nothing in the session, since the operator may have chosen it on purpose
+- Clear and promote the row either way and change nothing in the session, since the operator may have chosen it on purpose
 
-A null is not a mismatch. A session with no reply yet reads both as null, so promote the row and compare on your next turn against the pick its `Session` cell now carries. When either is still null after a reply, say it could not be read.
+A null is not a mismatch. A session with no reply yet reads both as null, so keep the pick you read, clear and promote the row, and compare on your next turn. When either is still null after a reply, say it could not be read.
