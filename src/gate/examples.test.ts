@@ -15,6 +15,7 @@ const STANDARD = 'claude/skills/demo/references/demo.md'
 const STANDARD_SOURCE = '# Standard\n'
 const STAMP = 'b4fbf5c0'
 const REWORDED_STAMP = 'dc9404a1'
+const STAMPED = `"${STANDARD}" = "${STAMP}"\n`
 
 const CLEAN_PLAN = readFileSync(
   join(__dirname, 'fixtures', 'examples', 'feature-tide-sync.md'),
@@ -40,8 +41,8 @@ describe('recordExamples', () => {
     writeFileSync(join(root, rel), source)
   }
 
-  const entry = (label: string, target: string, stamp = STAMP): string =>
-    `- [${label}](${target}): a Tidewell record. Read against \`${STANDARD}\` at \`${stamp}\`.\n`
+  const entry = (label: string, target: string): string =>
+    `- [${label}](${target}): a Tidewell record. Read against \`${STANDARD}\`.\n`
 
   const index = (...entries: string[]): string =>
     `# Examples\n\n## Planning\n\n${entries.join('')}`
@@ -58,6 +59,7 @@ describe('recordExamples', () => {
   describe('a clean set', () => {
     it('passes an invented plan whose stamp matches its standard', async () => {
       write('examples/planning/feature-tide-sync.md', CLEAN_PLAN)
+      write('examples/stamps/planning/feature-tide-sync.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Feature plan', 'planning/feature-tide-sync.md')),
@@ -78,6 +80,7 @@ describe('recordExamples', () => {
         'examples/research/groundwork/04-surge/01-current-state.md',
         '---\ntitle: State\ndescription: Alert state\n---\n\n# State\n',
       )
+      write('examples/stamps/research/groundwork/04-surge.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Groundwork track', 'research/groundwork/04-surge/')),
@@ -92,6 +95,7 @@ describe('recordExamples', () => {
   describe('a stale stamp', () => {
     it('fails naming the example and the standard it was read against', async () => {
       write('examples/planning/feature-tide-sync.md', CLEAN_PLAN)
+      write('examples/stamps/planning/feature-tide-sync.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Feature plan', 'planning/feature-tide-sync.md')),
@@ -103,6 +107,9 @@ describe('recordExamples', () => {
       expect(report.failure).toContain('examples/planning/feature-tide-sync.md')
       expect(report.failure).toContain(STANDARD)
       expect(report.failure).toContain(REWORDED_STAMP)
+      expect(report.failure).toContain(
+        'examples/stamps/planning/feature-tide-sync.toml',
+      )
     })
 
     it('fails an entry that names no stamped standard', async () => {
@@ -120,9 +127,13 @@ describe('recordExamples', () => {
     it('fails a stamp naming a standard that does not exist', async () => {
       write('examples/sessions/handoff-note.md', '# Handoff\n')
       write(
+        'examples/stamps/sessions/handoff-note.toml',
+        '"claude/skills/gone/references/gone.md" = "b4fbf5c0"\n',
+      )
+      write(
         'examples/index.md',
         index(
-          '- [Handoff note](sessions/handoff-note.md): a note. Read against `claude/skills/gone/references/gone.md` at `b4fbf5c0`.\n',
+          '- [Handoff note](sessions/handoff-note.md): a note. Read against `claude/skills/gone/references/gone.md`.\n',
         ),
       )
 
@@ -132,9 +143,73 @@ describe('recordExamples', () => {
     })
   })
 
+  describe('the page and the stamp files', () => {
+    const STAMPS = 'examples/stamps/sessions/handoff-note.toml'
+
+    beforeEach(() => {
+      write('examples/sessions/handoff-note.md', '# Handoff\n')
+      write(
+        'examples/index.md',
+        index(entry('Handoff note', 'sessions/handoff-note.md')),
+      )
+    })
+
+    it('fails an example with no stamp file, naming the file and the line to write', async () => {
+      const report = await recordExamples(context())
+
+      expect(report.failure).toContain(STAMPS)
+      expect(report.failure).toContain(`"${STANDARD}" = "${STAMP}"`)
+    })
+
+    it('fails an empty stamp file, naming the file and the line to write', async () => {
+      write(STAMPS, '')
+
+      const report = await recordExamples(context())
+
+      expect(report.failure).toContain(STAMPS)
+      expect(report.failure).toContain(`"${STANDARD}" = "${STAMP}"`)
+    })
+
+    it('fails a stamp file whose example is gone', async () => {
+      write(STAMPS, STAMPED)
+      write('examples/stamps/planning/gone.toml', STAMPED)
+
+      const report = await recordExamples(context())
+
+      expect(report.failure).toContain('examples/stamps/planning/gone.toml')
+    })
+
+    it('fails a stamp for a standard the entry does not name', async () => {
+      write('claude/skills/demo/references/other.md', STANDARD_SOURCE)
+      write(
+        STAMPS,
+        `${STAMPED}"claude/skills/demo/references/other.md" = "${STAMP}"\n`,
+      )
+
+      const report = await recordExamples(context())
+
+      expect(report.failure).toContain(STAMPS)
+      expect(report.failure).toContain('claude/skills/demo/references/other.md')
+    })
+
+    it.each([
+      ['malformed TOML', `"${STANDARD}" = \n`],
+      ['a value that is not a string', `"${STANDARD}" = 12345678\n`],
+      ['a value that is not a stamp', `"${STANDARD}" = "latest"\n`],
+      ['a bare path, which TOML nests by its dots', `demo.md = "${STAMP}"\n`],
+    ])('fails %s as unreadable', async (_case, source) => {
+      write(STAMPS, source)
+
+      const report = await recordExamples(context())
+
+      expect(report.failure).toContain(`${STAMPS} could not be read`)
+    })
+  })
+
   describe('a broken example', () => {
     it('fails a plan missing its required sections, naming the example path', async () => {
       write('examples/planning/feature-tide-sync.md', '# Feature: Tide sync\n')
+      write('examples/stamps/planning/feature-tide-sync.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Feature plan', 'planning/feature-tide-sync.md')),
@@ -151,6 +226,7 @@ describe('recordExamples', () => {
         'examples/research/groundwork/04-surge/README.md',
         "---\ntitle: Surge\ndescription: Surge alerts\ndate: '2026-03-02'\n---\n\n# Surge\n",
       )
+      write('examples/stamps/research/groundwork/04-surge.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Groundwork track', 'research/groundwork/04-surge/')),
@@ -173,6 +249,7 @@ describe('recordExamples', () => {
         'examples/research/intake/03-feedback/01-display.md',
         '---\ntitle: Display\ndescription: Display items\n---\n\n# Display\n\n### Times read wrong\n\n- **Problem:** the hour is ambiguous\n',
       )
+      write('examples/stamps/research/intake/03-feedback.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Intake folder', 'research/intake/03-feedback/')),
@@ -190,6 +267,7 @@ describe('recordExamples', () => {
         'examples/project/DESIGN.md',
         '# Design\n\n## Motion\n\n- a\n- b\n- c\n- d\n',
       )
+      write('examples/stamps/project/DESIGN.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Design record', 'project/DESIGN.md')),
@@ -207,6 +285,7 @@ describe('recordExamples', () => {
         'examples/project/REQUIREMENTS.md',
         '# Requirements\n\nThis record holds at most 3 words.\n',
       )
+      write('examples/stamps/project/REQUIREMENTS.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Requirements record', 'project/REQUIREMENTS.md')),
@@ -222,6 +301,7 @@ describe('recordExamples', () => {
     it('fails an example the index carries no entry for', async () => {
       write('examples/planning/feature-tide-sync.md', CLEAN_PLAN)
       write('examples/planning/priority.md', '# Priority\n')
+      write('examples/stamps/planning/feature-tide-sync.toml', STAMPED)
       write(
         'examples/index.md',
         index(entry('Feature plan', 'planning/feature-tide-sync.md')),
