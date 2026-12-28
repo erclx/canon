@@ -29,6 +29,7 @@ function record(fields: Record<string, unknown>, exitCode = 0): StepResult {
 /** Keys a call by its verb, so a test names the step it answers rather than the full argv. */
 function stepKey(args: readonly string[]): string {
   if (args[0] === 'tasks') return `archive:${args[3]}`
+  if (args[1] === 'prune-tmp') return 'scratch'
   if (args[0] === 'records') return 'push'
   if (args[1] === 'retire-members') return `members:${args[3]}`
   if (args[0] === 'worktrees') return 'reclaim'
@@ -89,6 +90,7 @@ describe('runPostMerge steps', () => {
     expect(h.calls.map((call) => call.args)).toEqual([
       ['tasks', 'archive', '--pull-request', '7', '--root', ROOT, '--json'],
       ['records', 'push', '--root', ROOT, '--json'],
+      ['records', 'prune-tmp', '--root', ROOT, '--json'],
       ['worktrees', 'retire-members', '--pull-request', '7', '--json'],
       ['worktrees', 'reclaim', '--json'],
       ['upgrade', '--json'],
@@ -159,6 +161,7 @@ describe('runPostMerge skip switches', () => {
     expect(h.calls.map((call) => stepKey(call.args))).toEqual([
       'archive:7',
       'push',
+      'scratch',
       'upgrade',
       'plugin-update',
     ])
@@ -171,6 +174,7 @@ describe('runPostMerge skip switches', () => {
 
     expect(h.calls.map((call) => stepKey(call.args))).toEqual([
       'push',
+      'scratch',
       'reclaim',
       'plugin-update',
     ])
@@ -183,6 +187,7 @@ describe('runPostMerge skip switches', () => {
 
     expect(h.calls.map((call) => stepKey(call.args))).toEqual([
       'push',
+      'scratch',
       'reclaim',
       'upgrade',
     ])
@@ -457,6 +462,72 @@ describe('runPostMerge records push lines', () => {
     expect(h.output()).toBe(
       '\n🗄️  Records not backed up: push-failed\nRun canon records push when the remote is reachable.\n\n',
     )
+  })
+})
+
+describe('runPostMerge scratch line', () => {
+  const GIGABYTE = 1024 ** 3
+
+  it('should name the size and the command once old scratch reaches a gigabyte', async () => {
+    const h = harness({
+      scratch: record(
+        {
+          ok: true,
+          candidates: [{ path: '.canon/tmp/a', bytes: GIGABYTE / 2 }],
+          cited: [{ path: '.canon/tmp/b', bytes: GIGABYTE / 2 }],
+        },
+        2,
+      ),
+    })
+
+    await h.go()
+
+    expect(h.output()).toBe(
+      '\n🗑️  Old scratch holds 1.0G. Run canon records prune-tmp to see what can go.\n\n',
+    )
+  })
+
+  it('should stay quiet below a gigabyte', async () => {
+    const h = harness({
+      scratch: record(
+        {
+          ok: true,
+          candidates: [{ path: '.canon/tmp/a', bytes: GIGABYTE - 1 }],
+          cited: [],
+        },
+        2,
+      ),
+    })
+
+    await h.go()
+
+    expect(h.output()).toBe('')
+  })
+
+  it('should stay quiet on an older record carrying no cited list', async () => {
+    const h = harness({
+      scratch: record(
+        {
+          ok: true,
+          candidates: [{ path: '.canon/tmp/a', bytes: 3 * GIGABYTE }],
+        },
+        2,
+      ),
+    })
+
+    await h.go()
+
+    expect(h.output()).toBe('')
+  })
+
+  it('should stay quiet on a refusal', async () => {
+    const h = harness({
+      scratch: record({ ok: false, reason: 'no-folder', message: 'x' }, 1),
+    })
+
+    await h.go()
+
+    expect(h.output()).toBe('')
   })
 })
 
@@ -805,7 +876,13 @@ describe('runPostMerge resilience', () => {
       write: () => {},
     })
 
-    expect(calls).toEqual(['push', 'reclaim', 'upgrade', 'plugin-update'])
+    expect(calls).toEqual([
+      'push',
+      'scratch',
+      'reclaim',
+      'upgrade',
+      'plugin-update',
+    ])
   })
 })
 

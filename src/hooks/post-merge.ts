@@ -44,6 +44,7 @@ export interface PostMergeInput {
 export const STEP_VERBS = {
   archive: ['tasks', 'archive'],
   push: ['records', 'push'],
+  scratch: ['records', 'prune-tmp'],
   members: ['worktrees', 'retire-members'],
   reclaim: ['worktrees', 'reclaim'],
   upgrade: ['upgrade'],
@@ -248,6 +249,37 @@ function blockedLines(fields: Fields): string[] {
   ]
 }
 
+/** Below this the space is not worth a sentence on every merge. */
+const SCRATCH_NOTICE_BYTES = 1024 ** 3
+
+/** The bytes a list of units holds, or undefined on a record carrying no such list. */
+function listedBytes(fields: Fields, key: string): number | undefined {
+  const units = fields[key]
+  if (!Array.isArray(units)) return undefined
+  return units.reduce(
+    (total: number, unit: unknown) =>
+      unit !== null && typeof unit === 'object'
+        ? total + count(unit as Fields, 'bytes')
+        : total,
+    0,
+  )
+}
+
+/**
+ * Reads the list and never passes `--write`, so a merge deletes nothing. A record with no `cited`
+ * is an older binary, whose `candidates` count what a record still names, so it stays quiet.
+ */
+function scratchLine(fields: Fields): string | undefined {
+  const free = listedBytes(fields, 'candidates')
+  const cited = listedBytes(fields, 'cited')
+  if (free === undefined || cited === undefined) return undefined
+
+  const total = free + cited
+  return total < SCRATCH_NOTICE_BYTES
+    ? undefined
+    : `\n🗑️  Old scratch holds ${formatBytes(total)}. Run canon records prune-tmp to see what can go.\n\n`
+}
+
 /**
  * One line per branch the reclaim deleted, naming its tip. `git branch -D`
  * drops the branch's reflog with it and the verb's own lines go to a stderr the
@@ -382,9 +414,9 @@ async function step(
 }
 
 /**
- * Runs archive, records push, retirement, reclaim, upgrade, and plugin update in
- * order: retirement first so the reclaim never races it, and both before the
- * upgrade, which reinstalls the binary later children run under. Never throws.
+ * Runs the `STEP_VERBS` in order: retirement ahead of the reclaim so the two
+ * never race, and both ahead of the upgrade, which reinstalls the binary later
+ * children run under. Never throws.
  */
 export async function runPostMerge(input: PostMergeInput): Promise<void> {
   const env = gitEnv()
@@ -414,6 +446,12 @@ export async function runPostMerge(input: PostMergeInput): Promise<void> {
     input,
     at([...STEP_VERBS.push, '--root', input.root, '--json']),
     pushLines,
+  )
+
+  await step(
+    input,
+    at([...STEP_VERBS.scratch, '--root', input.root, '--json']),
+    (_, fields) => scratchLine(fields),
   )
 
   // No `--root`, since each verb refuses its own worktree and a pull would delete it.
