@@ -51,19 +51,7 @@ describe('readCoverage', () => {
       rule: '.claude/rules/canon/lang/react.md',
       paths: ['**/*.tsx'],
       files: 2,
-      ui: false,
     })
-  })
-
-  it('flags a rule under the ui folder', async () => {
-    initGit()
-    write('index.html', '')
-    const change = rule('ui', 'a11y', ['**/*.html'])
-
-    const [record] = await readCoverage(target, [change])
-
-    expect(record.ui).toBe(true)
-    expect(record.files).toBe(1)
   })
 
   it('reports a rule without paths as always loaded', async () => {

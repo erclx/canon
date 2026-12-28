@@ -103,7 +103,6 @@ export interface RuleCoverage {
   readonly rule: string
   readonly paths: readonly string[]
   readonly files: number | undefined
-  readonly ui: boolean
 }
 
 /**
@@ -500,9 +499,6 @@ function reportCoverage(coverage: readonly RuleCoverage[]): void {
   logStep('Coverage')
   for (const entry of coverage) {
     logInfo(describeCoverage(entry))
-    if (entry.ui) {
-      logInfo('  Audit those files with /canon:ui-audit.')
-    }
   }
 }
 
@@ -526,7 +522,6 @@ function emitCoverage(
     rule: entry.rule,
     paths: entry.paths,
     files: entry.files ?? null,
-    ui: entry.ui,
   }))
   process.stdout.write(`${JSON.stringify({ coverage: records })}\n`)
 }

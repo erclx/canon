@@ -1016,8 +1016,8 @@ describe('runDomainSync', () => {
       await runDomainSync(
         createAdapter({
           coverage: async () => [
-            { rule: 'a.md', paths: ['**/*.ts'], files: 3, ui: false },
-            { rule: 'b.md', paths: [], files: undefined, ui: true },
+            { rule: 'a.md', paths: ['**/*.ts'], files: 3 },
+            { rule: 'b.md', paths: [], files: undefined },
           ],
         }),
         TARGET,
@@ -1027,8 +1027,8 @@ describe('runDomainSync', () => {
       expect(written).toHaveLength(1)
       expect(JSON.parse(written[0])).toEqual({
         coverage: [
-          { rule: 'a.md', paths: ['**/*.ts'], files: 3, ui: false },
-          { rule: 'b.md', paths: [], files: null, ui: true },
+          { rule: 'a.md', paths: ['**/*.ts'], files: 3 },
+          { rule: 'b.md', paths: [], files: null },
         ],
       })
     })
@@ -1055,9 +1055,7 @@ describe('runDomainSync', () => {
             message: 'refused',
             hint: 'run it',
           },
-          coverage: async () => [
-            { rule: 'a.md', paths: [], files: undefined, ui: false },
-          ],
+          coverage: async () => [{ rule: 'a.md', paths: [], files: undefined }],
         }),
         TARGET,
         { ...options, json: true },

@@ -6,7 +6,7 @@ paths = [
 ]
 
 reply = [
-  { text = "context.md", why = "The report names the customized rule it kept." },
+  { text = "indexes.md", why = "The report names the customized rule it kept." },
 ]
 
 manual = [
@@ -36,6 +36,6 @@ pattern = '^# \S'
 why = "The stale rule came back, H1 included."
 
 [[content]]
-path = ".claude/worktrees/*/.claude/rules/canon/canon/context.md"
+path = ".claude/worktrees/*/.claude/rules/canon/canon/indexes.md"
 pattern = 'project-written bullet'
 why = "The customized rule kept the project's bullet."

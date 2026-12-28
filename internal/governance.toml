@@ -2,26 +2,16 @@
 #
 # Rules under `internal/rules/` install alongside these and need no entry.
 
-# `craft` and `e2e-reliability` cover the surfaces this repository renders.
+# `e2e-reliability` covers the surfaces this repository renders.
 
 # `python` is added because sessions here write Python for groundwork
 # spikes and occasional skill scripts, and the `node` stack alone never loads it.
 
-# `skill` and the `tooling` rules are added because base names its rules one
-# by one and none of them is among the eleven, while this repository edits
-# skills, workflows, configs, and code.
+# `dependencies` is added because base names its rules one by one and leaves it
+# out, while this repository edits a manifest.
 
 # `test-scope` is left out because it names `bun run test:e2e:changed`,
 # which no script in this repository's `package.json` carries.
 
 stack = "node"
-add = [
-  "python",
-  "e2e-reliability",
-  "craft",
-  "ci-workflow",
-  "dependencies",
-  "config-comments",
-  "code-comments",
-  "skill",
-]
+add = ["python", "e2e-reliability", "dependencies"]

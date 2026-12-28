@@ -117,22 +117,18 @@ describe('resolveRules', () => {
 
 describe('resolveRules on the shipped stacks', () => {
   const BASE = [
+    'routing',
     'output',
     'scratch',
     'worktrees',
     'git',
     'indexes',
-    'context',
     'tasks',
     'plan',
-    'markdown',
     'background',
-    'rule',
-    'plugin',
-    'hook',
   ]
 
-  it('should give base its thirteen rules and no folder whole', () => {
+  it('should give base its nine rules and no folder whole', () => {
     expect(resolveRules(PROJECT_ROOT, 'base')).toEqual({
       ok: true,
       rules: BASE,
@@ -142,14 +138,14 @@ describe('resolveRules on the shipped stacks', () => {
   it('should give node the code rules and its language and testing rule alone', () => {
     expect(resolveRules(PROJECT_ROOT, 'node')).toEqual({
       ok: true,
-      rules: [...BASE, 'routing', 'testing', 'typescript', 'testing-ts'],
+      rules: [...BASE, 'testing', 'typescript', 'testing-ts'],
     })
   })
 
   it('should give python the code rules and its language and testing rule alone', () => {
     expect(resolveRules(PROJECT_ROOT, 'python')).toEqual({
       ok: true,
-      rules: [...BASE, 'routing', 'testing', 'python', 'testing-py'],
+      rules: [...BASE, 'testing', 'python', 'testing-py'],
     })
   })
 })

@@ -57,11 +57,9 @@ export const RULE_GATED_FOLDERS: readonly string[] = [
   join('governance', 'rules', 'claude') + sep,
   join('governance', 'rules', 'code') + sep,
   join('governance', 'rules', 'framework') + sep,
-  join('governance', 'rules', 'writing') + sep,
   join('internal', 'rules') + sep,
   join('governance', 'rules', 'lang') + sep,
   join('governance', 'rules', 'lib') + sep,
-  join('governance', 'rules', 'ui') + sep,
   join('governance', 'rules', 'tooling') + sep,
 ]
 
@@ -76,7 +74,6 @@ export const PRACTICE_FOLDERS: readonly string[] = [
   'lang',
   'lib',
   'framework',
-  'ui',
   'tooling',
 ]
 
@@ -85,12 +82,7 @@ export const PRACTICE_FOLDERS: readonly string[] = [
  * wherever one exists and owed only by a rule the branch touched, since the
  * reasoning behind an older bullet was never written down.
  */
-export const CORE_FOLDERS: readonly string[] = [
-  'canon',
-  'claude',
-  'code',
-  'writing',
-]
+export const CORE_FOLDERS: readonly string[] = ['canon', 'claude', 'code']
 
 const SHIPPED_RULES = join('governance', 'rules')
 const LEDGERS = join('governance', 'ledger')

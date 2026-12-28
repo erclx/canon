@@ -13,9 +13,9 @@ Owns the rules that steer AI agents working in a project. Source rules are `.md`
 
 ### `governance/rules/`
 
-Holds the source rules, one subfolder per audience, each at `<folder>/<slug>.md` with no number and a basename that is unique and never a folder name. `ui/` holds only the `craft` pointer, since the ui practice lives in the `ui-craft` skill. A rule's digit-only hex color passes Shipped references in a lone code span.
+Holds the source rules, one subfolder per audience, each at `<folder>/<slug>.md` with no number and a basename that is unique and never a folder name. `code/routing` names the skill to load per kind of file in every session, since a shell edit loads no path-scoped rule. A rule's digit-only hex color passes Shipped references in a lone code span.
 
-- `code/`, `claude/`, `canon/`, `tooling/`, and `writing/` serve a project's code, session conduct, workflow, dev setup, and prose, and `lang/`, `framework/`, `lib/`, and `ui/` are opt-in
+- `code/`, `claude/`, `canon/`, and `tooling/` serve a project's code, session conduct, workflow, and dev setup, and `lang/`, `framework/`, and `lib/` are opt-in
 - A rule with `paths:` loads when Claude reads or writes a matching file, one without always applies like `CLAUDE.md`, and the Cursor keys `globs`, `alwaysApply`, and `priority` must not appear
 - A `description` with a bare word, a colon, and a space breaks `Bun.YAML.parse` and lists the rule as unscoped, so rephrase it rather than quote it
 - Adding a rule means creating the file, committing the regenerated `.claude/rules/` copy, and running `canon gov counts` until clean, as authored, consumed, and `base` counts move apart
@@ -36,7 +36,7 @@ Holds the ledger of each rule that carries one at the rule's own path, never loa
 Holds one `.toml` per stack with an optional `extends` and a `rules` list, where an entry names a rule or a whole rule folder.
 
 - `expandStackEntry` in `src/gov/stacks.ts` turns a folder name into every rule inside it, and dedupe runs on the expanded names
-- `base` names thirteen rules one by one, so a rule authored later under `canon/` or `claude/` reaches no project until it is added there or proposed by detect
+- `base` names nine rules one by one, so a rule authored later under `canon/` or `claude/` reaches no project until it is added there or proposed by detect
 - `node` and `python` extend `base` and take `code` whole plus their language and testing rules, and there is no stack per framework
 - Adding a stack means creating the `.toml`, setting `extends`, and listing rule names without `.md`, taking a folder whole only when it wants every rule there now and later
 - `--add` takes rule names alone, warns on an unknown name, and with no stack named skips `writeChainStamp`, so the target keeps its recorded chain
@@ -97,4 +97,4 @@ A few more surfaces shape where a rule lands.
 - Sync never retracts a rule a stack stopped naming, and `locateSource` matches a held basename in any folder, so a moved rule reaches new installs only
 - A target on the flat `.claude/rules/<subdir>/` layout loads two copies of an edited rule until `canon migrate rule-layout` runs, and neither bootstrap verb sees it
 - `src/comments/vocabulary.ts` reads whichever rule publishes `## Degradation vocabulary`, so adding that heading elsewhere changes what `canon comments scan` sweeps for
-- A shipped rule naming a plugin skill can point at something a governance-only target lacks, so the base `plugin` rule carries the report-if-missing line once for every rule
+- A shipped rule naming a plugin skill can point at something a governance-only target lacks, so the base `routing` rule carries the report-if-missing line once for every rule

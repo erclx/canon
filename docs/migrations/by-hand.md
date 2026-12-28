@@ -81,9 +81,14 @@ The README script writes its frame under `<EVIDENCE_ROOT>/readme/` in place of `
 - Point the README's `srcset` at `<EVIDENCE_ROOT>/readme/`, then delete `assets/evidence/readme/`. The README shows a broken image until you do.
 - Give `RELEASE_PLEASE_TOKEN` Contents write, so the README refresh's push starts the required checks. Without the secret the workflow falls back to the default token, whose push starts none.
 
-## Fold the ui rules onto one pointer, once
+## Fold the pointer rules onto `routing.md`, once
 
-Eleven ui rules moved unchanged into the `ui-craft` skill, being `a11y`, `keyboard`, `pointer`, `forms`, `motion`, `ux-controls`, `ux-completeness`, `surface-capture`, `copy`, `interface-casing`, and `link-behavior`. Update the plugin, then sync, which folds each one you hold and `design-taste.md` onto one `craft.md` pointer without local edits.
+Ten short pointer rules are now lines in `routing.md`, which loads in every session. They are `context`, `plugin`, `hook`, `rule`, `skill`, `ci-workflow`, `code-comments`, `config-comments`, `craft`, and `markdown`.
+
+A sync deletes each one you hold and writes `routing.md`. The older ui rules end there too, being `a11y`, `keyboard`, `pointer`, `forms`, `motion`, `ux-controls`, `ux-completeness`, `surface-capture`, `copy`, `interface-casing`, `link-behavior`, and `design-taste`. Their practice lives in the `ui-craft` and `design-taste` skills.
+
+- Move any line you added to one of these rules, or to `routing.md`, into a rule under `.claude/rules/project/` first. The sync drops local edits.
+- Update the plugin before you sync, so the skills `routing.md` names are there to load.
 
 ```bash
 canon gov sync .

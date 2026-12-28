@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -448,22 +449,68 @@ describe('createGovAdapter', () => {
       expect(plan.changes.map((change) => change.kind)).toEqual(['delete'])
     })
 
-    it('should fold several held ui rules onto the one shipped pointer', async () => {
-      const held = ['a11y', 'keyboard', 'design-taste'].map((name) =>
-        join(TARGET, `.claude/rules/canon/ui/${name}.md`),
+    describe('the ten rules folded into routing', () => {
+      const FOLDED = [
+        'canon/context',
+        'canon/plugin',
+        'claude/hook',
+        'claude/rule',
+        'claude/skill',
+        'tooling/ci-workflow',
+        'tooling/code-comments',
+        'tooling/config-comments',
+        'ui/craft',
+        'writing/markdown',
+      ]
+      const heldPath = (rule: string) =>
+        join(TARGET, `.claude/rules/canon/${rule}.md`)
+      const ROUTING = () => heldPath('code/routing')
+
+      async function syncHeld(rules: readonly string[]) {
+        for (const rule of rules) writeFixture(heldPath(rule), '# held\n')
+        const plan = planSync(createGovAdapter(REPO_ROOT), TARGET)
+        await applyChanges(plan.changes)
+        const kinds = plan.changes.map((change) => change.kind)
+        return {
+          copies: kinds.filter((kind) => kind === 'copy').length,
+          left: rules.filter((rule) => existsSync(heldPath(rule))),
+          routing: existsSync(ROUTING()) && readFileSync(ROUTING(), 'utf8'),
+        }
+      }
+
+      const SHIPPED = readFileSync(
+        join(REPO_ROOT, 'governance/rules/code/routing.md'),
+        'utf8',
       )
-      for (const path of held) writeFixture(path, '# held\n')
-      const plan = planSync(createGovAdapter(REPO_ROOT), TARGET)
 
-      await applyChanges(plan.changes)
+      it('should join ten held rules onto a routing already held', async () => {
+        writeFixture(ROUTING(), '# stale\n')
 
-      expect({
-        copies: plan.changes.filter((change) => change.kind === 'copy').length,
-        deletes: plan.changes.filter((change) => change.kind === 'delete')
-          .length,
-        pointer: existsSync(join(TARGET, '.claude/rules/canon/ui/craft.md')),
-        held: held.filter((path) => existsSync(path)),
-      }).toEqual({ copies: 1, deletes: 3, pointer: true, held: [] })
+        expect(await syncHeld(FOLDED)).toEqual({
+          copies: 1,
+          left: [],
+          routing: SHIPPED,
+        })
+      })
+
+      it('should install one routing where several are held and it is not', async () => {
+        expect(await syncHeld(FOLDED)).toEqual({
+          copies: 1,
+          left: [],
+          routing: SHIPPED,
+        })
+      })
+
+      it.each([...FOLDED, 'ui/a11y', 'ui/design-taste'])(
+        'should give a target holding %s alone the shipped routing',
+        async (rule) => {
+          expect(await syncHeld([rule])).toEqual({
+            copies: 1,
+            left: [],
+            routing: SHIPPED,
+          })
+        },
+      )
     })
 
     it('should install nothing in a target that never held the old name', () => {

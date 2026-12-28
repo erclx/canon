@@ -2,7 +2,7 @@
   "steps": {
     "sync": {
       "exit": 0,
-      "findings": 28
+      "findings": 31
     },
     "sync --check": {
       "exit": 0,

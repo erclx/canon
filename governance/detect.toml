@@ -2,18 +2,6 @@
 # `deps`: package names read from manifests at the root and to depth two.
 # `files`: globs over git-listed paths and folders to depth two, plus disk for a glob with no wildcard.
 
-["skill"]
-deps = []
-files = [".claude/skills", "claude/skills"]
-
-["rule"]
-deps = []
-files = [".claude/rules/project"]
-
-["ci-workflow"]
-deps = []
-files = [".github/workflows"]
-
 ["dependencies"]
 deps = []
 files = [
@@ -22,14 +10,6 @@ files = [
   "**/go.mod",
   "**/composer.json",
 ]
-
-["config-comments"]
-deps = []
-files = [".editorconfig", "**/Dockerfile*", "**/*.config.*", "**/.env.example"]
-
-["code-comments"]
-deps = []
-files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.sh", "**/*.py"]
 
 ["react"]
 deps = ["react"]
@@ -137,7 +117,3 @@ deps = [
   "github.com/jackc/pgx/v5",
 ]
 files = ["**/migrations", "**/schema.prisma", "**/*.sql"]
-
-["craft"]
-deps = ["react", "vue", "svelte", "astro", "next", "solid-js", "preact"]
-files = ["canon/DESIGN.md", "index.html", "*/index.html"]

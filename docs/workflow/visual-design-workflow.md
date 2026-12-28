@@ -24,7 +24,7 @@ The worker opens each cited reference, light and dark, before its first edit to 
 
 The worker never edits a cited board frame, since the reviews compare the build against it. A new layout, color, or component goes back to a design round.
 
-- The `craft` rule fires on the files the worker edits and loads `ui-craft` for behavior and `design-taste` for look.
+- The `routing` rule loads in every session and names `ui-craft` for behavior and `design-taste` for look.
 - The `ui-craft` capture reference has the worker capture the full page in every theme the surface ships, against a preview server and never a dev server.
 - It sets the widths too, being each breakpoint in `canon/DESIGN.md` or 390, 768, and 1280 for a layout case, checked for sideways scroll at 320, and one width for a state case.
 - The `[device-classes]` table in `canon/config/app.toml` drops the widths of every class the changed surface leaves out, and the 320 check with phone. `canon design classes --changed` prints them.

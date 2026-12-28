@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
 import { listRepositoryFiles } from '@/git/files'
-import { canonRulesDir } from '@/gov/install'
 import { parseFrontmatter } from '@/indexes/frontmatter'
 import type { RuleCoverage, SyncChange } from '@/sync/engine'
-
-/** Rule folder whose rules govern rendered output. */
-const UI_FOLDER = 'ui'
 
 /**
  * One record per rule the sync copied, in apply order, and none for a delete.
@@ -21,7 +16,6 @@ export async function readCoverage(
   if (written.length === 0) return []
 
   const listed = await listRepositoryFiles(target)
-  const rulesDir = canonRulesDir(target)
 
   return written.map((change) => {
     const paths = declaredPaths(change.dest)
@@ -29,7 +23,6 @@ export async function readCoverage(
       rule: change.rel,
       paths,
       files: listed === undefined ? undefined : countMatches(listed, paths),
-      ui: relative(rulesDir, change.dest).split(/[\\/]/)[0] === UI_FOLDER,
     }
   })
 }

@@ -88,7 +88,7 @@ env = "DATA_ROOT"
 - `scripts/screenshot.sh` sources `scripts/lib/preview-server.sh`, builds, serves on `PREVIEW_PORT`, waits for the port, and ends every server it or the harness started on exit
 - `.github/workflows/verify.yml` runs `static-checks`, `unit-tests`, `build-verify`, and two `e2e-shards` started on the build alone, with `e2e-tests` failing unless every shard passed. `unit-tests` installs Chromium and runs `test:browser` only when the project defines that script.
 - Require `🎭 E2E Tests` in the ruleset and never a shard, since a shard's check name changes with the count
-- Read `governance/rules/tooling/ci-workflow.md` for when a workflow's commit-back is right and when a report is
+- Load the `canon:ci-workflow` skill for when a workflow's commit-back is right and when a report is
 
 ## Screenshot on a taken port
 

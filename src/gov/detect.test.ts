@@ -85,7 +85,7 @@ describe('detectRules', () => {
     })
   })
 
-  it('should propose the ui pointer and no retired ui rule from the shipped table', async () => {
+  it('should propose no folded or retired ui rule from the shipped table', async () => {
     write(target, 'package.json', packageJson({ react: '^19.0.0' }))
 
     const result = await detectRules(REPO_ROOT, target)
@@ -95,7 +95,7 @@ describe('detectRules', () => {
           .filter((rule) => ['craft', 'a11y', 'design-taste'].includes(rule))
       : []
 
-    expect(ui).toEqual(['craft'])
+    expect(ui).toEqual([])
   })
 
   it('should propose a rule from a folder holding a workflow', async () => {
