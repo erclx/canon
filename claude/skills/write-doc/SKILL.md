@@ -48,10 +48,12 @@ Settle the path and check the catalog for a collision the way the reference stat
 - Draft against the kind's standard, keeping its template and its section order.
 - Draft frontmatter where the standard requires it, then the body, following the reference for what the kind adds.
 - Write for a reader with no source open. Omit an expected section with nothing to put in it rather than padding it.
+- For a root README or a setup guide, run the claim check in `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md` on the draft, and reword or cut each claim with no proof.
 
 ## Confirm
 
 - Show the kind, the resolved path, whatever else the reference names for the preview, and the full drafted content before writing.
+- List each claim beside the command, file, or count that proves it, for a root README or a setup guide
 - Confirm with the user, and wait for that answer rather than treating the tool permission dialog as the gate
 - The kind, the placement, and every detection the reference runs are judgment calls with no diff to preview them against, which is why the dialog cannot stand in
 
@@ -69,6 +71,7 @@ Settle the path and check the catalog for a collision the way the reference stat
 **Subject:** `<subject, or the target path for a README>`
 **Placement:** `<path>`
 <one line per preview field the reference names>
+**Claims:** `<each claim beside its proof, for a root README or a setup guide only>`
 
 ```markdown
 <drafted frontmatter and body>

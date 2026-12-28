@@ -57,6 +57,16 @@ export default scenario({
       ctx.log.info('Action:  /canon:docs-sync')
       ctx.log.info('Expect:  no documentation updates required')
     },
+    rewrite: (ctx) => {
+      stageBase(ctx)
+
+      ctx.log.step('Scenario ready: README rewrite on request')
+      ctx.log.info('Context: nothing changed since main, so no diff to read')
+      ctx.log.info("Action:  /canon:docs-sync rewrite the README's opening")
+      ctx.log.info(
+        'Expect:  current text, what is wrong, new text, then old beside new, with README.md unchanged until a yes',
+      )
+    },
     noop: (ctx) => {
       stageBase(ctx)
       ctx.git('checkout', '-b', 'test/server-unit-tests', '-q')

@@ -7,6 +7,10 @@ description: The target default, authored-versus-scaffold guard, project detecti
 
 `write-doc` reads this file when the request resolves to a `README.md`. An authored README is rewritten by `docs-sync`, never drafted here.
 
+## Standards
+
+Read `${CLAUDE_SKILL_DIR}/../docs-sync/references/readme-message.md` beside the standard for a README at a repository root. It says where the message comes from, which sections a newcomer needs, and what stays a line or a link. A nested README skips it.
+
 The readme standard claims the voice of a repository-root README. `write-human` yields voice there and keeps rhythm, density, and the machine-tell catalog everywhere, the root README included.
 
 ## Guards
@@ -77,7 +81,7 @@ Between agent-facing and plugin alone, a repository with no plugin manifest take
 
 Start from the picked or combined template. Draft the H1, a 2-3 sentence description in plain text, the required sections, then whichever optional sections and per-type content Detect found. A README takes no frontmatter.
 
-- Open with the standard's header block, filled from Detect in order: mark, title, badges, a one-line claim from the manifest description, the live link, then the product screenshot
+- Open with the standard's header block, filled from Detect in order: mark, title, badges, a one-line claim from the source `readme-message.md` names, the live link, then the product screenshot
 - Fill the screenshot slot only with an image the project already commits, with alt text naming what it depicts, since this kind cannot capture one
 - With no such image, omit the slot and say so in the preview. Never write a placeholder path or invent a mark.
 - Omit the link and the screenshot for a project with no page, and the mark for a project with none, with no note in the page

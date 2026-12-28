@@ -81,9 +81,26 @@ The reference came out of a measurement rather than a complaint. Over half of ca
 
 ## Where it applies
 
+### The writing patterns
+
+| Bullet                            | Source                                                                                                                                   | Read       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Pages a stranger reads            | House choice: the measurement that drove the reference read landing pages                                                                | 2026-11-19 |
+| README intros and longer app text | House choice: the operator asked for the patterns there on 2026-12-27, after canon's landing page improved under them                    | 2026-12-28 |
+| Technical docs stay out           | House choice: a reader looking up a flag has already decided, so technical docs keep the reference register the `write-human` skill sets | 2026-12-28 |
+
+### The claim check's reach
+
+| Bullet                               | Source                                                                                                                                                                            | Read       |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| READMEs, setup guides, release notes | House choice: canon's README said twice that every rule links its source while 862 of 1,193 ledger rows held a link. The check stops at changed lines so a small sync stays quick | 2026-12-28 |
+| A false line left alone              | House choice: a silent fix changes a promise nobody was told about                                                                                                                | 2026-12-28 |
+| Nobody to ask                        | House choice: an unattended run cannot wait for an answer, so the report is where the operator sees what a promise became                                                         | 2026-12-28 |
+
+### What stays in force
+
 | Bullet                      | Source                                                                                                                                                                           | Read       |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Pages a stranger reads      | House choice: the measurement that drove the reference read landing pages, and long-form body text keeps the reference register the `write-human` skill sets                     | 2026-11-19 |
 | `copy.md` stays             | House choice: a headline is a rendered heading, so casing and punctuation stay with `copy.md` and this reference adds none of its own                                            | 2026-11-19 |
 | `write-human` stays         | House choice: page copy is still prose a person reads, so the voice and word rules `write-human` states for every surface stay in force, and this reference adds none of its own | 2026-11-19 |
 | A joined sentence wins here | House choice: the operator picked the reworded line when shown both, on a landing page reworked that week, and `write-human` keeps one claim per sentence on every other surface | 2026-12-27 |

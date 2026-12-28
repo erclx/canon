@@ -11,7 +11,7 @@ Read these files in parallel:
 
 - `${CLAUDE_SKILL_DIR}/../markdown-craft/references/markdown.md`: punctuation and formatting for all generated text
 - The `write-human` skill: voice, rhythm, and sentence construction for all generated text
-- `${CLAUDE_SKILL_DIR}/references/readme.md`: README structure, required sections, and content rules
+- `${CLAUDE_SKILL_DIR}/references/readme.md`: README structure, required sections, and content rules, with `readme-message.md` beside it for a root README's message and sections
 - `${CLAUDE_SKILL_DIR}/references/docs.md`: the reader a page under `docs/` serves, its frontmatter, structure, and what it links out rather than carrying
 - `${CLAUDE_SKILL_DIR}/references/placement.md`: the triggers that let a sync create a page or a heading, the default that creates nothing, and the split steps
 
@@ -45,6 +45,7 @@ Run these commands in parallel:
 ## Guards
 
 - If `git diff --cached <base>` output is empty and `git status --short` output is empty, stop: `❌ No changes since main. Nothing to sync.`
+- Skip that stop when the user asked for a README rewrite, which reads the README whole rather than the diff
 - Resolve the base ref first, since a guard reading bare local `main` stops the skill on `main` before it reaches the corrected read
 
 ## Discovery
@@ -79,10 +80,30 @@ Place each surface the diff adds before rewriting any line, per `${CLAUDE_SKILL_
 
 ## Action
 
-Rewrite only the stale sections, and write each page or heading Placement created. Do not touch sections unrelated to the diff.
+Rewrite only the stale sections, and write each page or heading Placement created. Do not touch sections unrelated to the diff, bar a rewrite the user asked for.
 
-- Write the updated file immediately after the preview. Claude Code's tool permission dialog is the confirmation gate, so do not wait for user input.
+- Write the updated file immediately after the preview. Claude Code's tool permission dialog is the confirmation gate, so do not wait for user input. A rewrite is the exception below.
 - Never rewrite a `departed` section. Leave it as written and report it as a finding, since the repair belongs in the code rather than in the prose.
+
+### Prove each claim
+
+Before keeping an edit to a root README or a setup guide, run the claim check in `${CLAUDE_SKILL_DIR}/../ui-craft/references/page-copy.md`. It covers the claims this run adds or changes, so an edit adding none owes nothing.
+
+- Set each claim beside the command, file, or count that proves it, and reword one with none to what is known
+- List each claim and its proof in the summary, with any claim that was reworded
+- Report an unchanged line you know is false, and leave it as written
+
+### Show a rewrite first
+
+A rewrite gives a README new wording beyond the facts the diff changed, in its opening or in several sections. Correcting stale facts is a sync however many sections it touches, and it is written at once.
+
+1. Show the current text.
+2. Say what is wrong with it.
+3. Show the new text, with each claim beside its proof.
+4. Show old beside new, per `${CLAUDE_SKILL_DIR}/../design-pick/references/compare-frame.md`.
+5. Wait for the yes, then edit the file.
+
+With nobody there to answer, such as a dispatched ship run, correct the stale facts alone and report the rewrite as owed.
 
 ## Audit
 
@@ -107,7 +128,7 @@ Run `canon markdown audit <path>` over every page this run rewrote, created, or 
 | docs/api.md | unrelated | skip   |
 | docs/run.md | created   | create |
 
-After outputting the preview, write all stale updates and placements immediately.
+After outputting the preview, write all stale updates and placements immediately. A README rewrite waits for its yes.
 
 ### Summary
 
@@ -122,6 +143,10 @@ One line per file, using the same relative path format as the preview table (e.g
 ⚠️ Unplaced: <name>, no page names <parent>. Nothing written.
 ⚠️ Past limit: <relative-path>, <limit>. Left unsplit, since <the diff does not reach it, or no H2 this run wrote into is left>.
 ⚠️ Audit: <relative-path>, <finding>
+🔎 Claim: <relative-path>, <claim>, proven by <command, file, or count>
+✏️ Reworded: <relative-path>, <old claim> to <new claim>, since <what the check found>
+⚠️ False: <relative-path>, <unchanged line>, since <what the check found>. Left as written.
+⚠️ Rewrite owed: <relative-path>, <what is wrong>. Nobody was there to say yes.
 ```
 
 Name every created and moved path, since another branch may cite the old one.

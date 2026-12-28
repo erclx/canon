@@ -5,7 +5,7 @@
 [![<build status>](<badge image URL>)](<run history URL>)
 [![<license>](<badge image URL>)](<license URL>)
 
-<One-line claim taken from the plugin manifest description.>
+<One-line claim from the source `readme-message.md` names.>
 
 <Two or three sentences expanding the claim: the work a session repeats, then what the plugin adds to it.>
 

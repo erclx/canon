@@ -5,7 +5,7 @@
 [![<build status>](<badge image URL>)](<run history URL>)
 [![<license>](<badge image URL>)](<license URL>)
 
-<One-line claim taken from the repository description.>
+<One-line claim from the source `readme-message.md` names.>
 
 <Two or three sentences expanding the claim: the conventions or tooling an agent working here picks up, and what a session gains from them.>
 
