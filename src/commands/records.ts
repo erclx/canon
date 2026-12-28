@@ -26,6 +26,7 @@ import {
   staleCanonical,
 } from '@/records/stale-canonical'
 import {
+  type CallingSession,
   type Finding,
   isRecordKind,
   RECORD_KINDS,
@@ -35,6 +36,8 @@ import {
   validateRecords,
 } from '@/records/validate'
 import type { SessionMapLength } from '@/records/session-map'
+import { callerIdentity } from '@/sessions/resolve'
+import { locateTranscript } from '@/sessions/transcript'
 import {
   intro,
   logError,
@@ -150,6 +153,12 @@ export function register(program: Command): void {
         '  description-unlisted    a searched phrase still on a markdown page the plan covers',
         '                          nowhere, naming ten pages before a count',
         '  description-malformed   a Descriptions bullet with no path, or no verdict and reason',
+        '',
+        'Unread, under `unread` on plans and never in the exit:',
+        '  context-unread      a page under Context read of which the planning session was shown',
+        '                      under a tenth, by any tool. A page CLAUDE.md imports is skipped',
+        '  context-uncompared  the pages of a plan were not compared, with why. Only the session',
+        '                      the plan guard logged as writing the plan can compare them',
         '',
         'Refusals, read off `reason`:',
         "  no-folder       none of the kind's directories exist at either record root",
@@ -839,6 +848,18 @@ async function runValidate(
   return report(await validateWithStacks(root, kind, stem), emitJson, root)
 }
 
+/** The session this command runs in, whose transcript says which pages it was shown. */
+function callingSession(): CallingSession {
+  const { sessionId } = callerIdentity()
+  return {
+    id: sessionId,
+    transcript:
+      sessionId === null
+        ? null
+        : (locateTranscript(sessionId)?.transcript ?? null),
+  }
+}
+
 /**
  * Appends the plans findings that read across files. They sit in the command
  * layer because `src/records/` sits below `src/tasks/`.
@@ -848,7 +869,7 @@ async function validateWithStacks(
   kind: RecordKind,
   record: string | undefined,
 ): Promise<ValidateOutcome> {
-  const outcome = await validateRecords(root, kind, record)
+  const outcome = await validateRecords(root, kind, record, callingSession())
   if (!outcome.ok || kind !== 'plans') return outcome
 
   const live = await readLivePlans(root)
@@ -902,6 +923,7 @@ function report(
         structure: outcome.structure,
         ...(outcome.evidence && { evidence: outcome.evidence }),
         ...(outcome.coverage && { coverage: outcome.coverage }),
+        ...(outcome.unread && { unread: outcome.unread }),
         ...(outcome.length && { length: outcome.length }),
       })}\n`,
     )
@@ -932,6 +954,11 @@ function report(
       for (const found of outcome.coverage) logInfo(describe(found))
     }
 
+    if (outcome.unread && outcome.unread.length > 0) {
+      logStep('Unread, reported and never in the exit')
+      for (const line of describeUnread(outcome.unread)) logInfo(line)
+    }
+
     if (outcome.length) {
       logStep('Length, reported and never in the exit')
       for (const entry of outcome.length) {
@@ -948,6 +975,26 @@ function report(
 function describe(found: Finding): string {
   const scope = found.record === found.subject ? '' : `${found.record}: `
   return `${scope}${found.subject} ${found.message}`
+}
+
+/**
+ * One line per unread page, and one per reason nothing was compared, since a
+ * run over the whole folder meets the same reason on nearly every plan.
+ */
+function describeUnread(unread: readonly Finding[]): string[] {
+  const gaps = Map.groupBy(
+    unread.filter((found) => found.kind === 'context-uncompared'),
+    (found) => found.message,
+  )
+
+  return [
+    ...unread.filter((found) => found.kind === 'context-unread').map(describe),
+    ...[...gaps.values()].map((plans) =>
+      plans.length === 1
+        ? describe(plans[0])
+        : `${plans.length} plans: ${plans[0].subject} ${plans[0].message}`,
+    ),
+  ]
 }
 
 function describeLength(entry: SessionMapLength): string {

@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type BehaviorRow, readBehaviorRows } from '@/design/behavior'
@@ -8,6 +8,7 @@ import { parseFrontmatter, readField } from '@/indexes/frontmatter'
 import { linesOutsideFences } from '@/markdown/scan'
 import { checkBehaviorRows } from '@/records/behavior'
 import { hasContextFolder } from '@/context/gate'
+import { planWriter, sessionKey } from '@/hooks/plan-guard'
 import {
   checkCeiling,
   documentReader,
@@ -19,6 +20,7 @@ import {
   checkCallers,
   readCallersRoot,
 } from '@/records/callers'
+import { importedPages, readPagesSeen } from '@/records/context-seen'
 import {
   checkCounterparts,
   type CounterpartRoot,
@@ -106,6 +108,8 @@ export const FINDING_KINDS = [
   'evidence-missing',
   'evidence-unresolved',
   'context-unresolved',
+  'context-unread',
+  'context-uncompared',
   'verification-unresolved',
   'case-unhandled',
   'descriptions-missing',
@@ -153,6 +157,12 @@ export interface ValidateReport {
    * since every plan written before the two sections' form misses it.
    */
   readonly coverage?: readonly Finding[]
+  /**
+   * Each page under `## Context read` the planning session hardly saw, or why
+   * a plan's pages were not compared, carried by the plans kind alone. It never
+   * sets the exit, since a page can reach a session outside its tool results.
+   */
+  readonly unread?: readonly Finding[]
   /**
    * Each session map's words against its cap, carried by the sessions kind
    * alone. It never sets the exit, since a map refused near a compaction loses
@@ -558,6 +568,24 @@ function plannedPaths(lines: readonly string[]): Set<string> {
 
 const HEADING_ANCHOR = /#[^/]*$/
 
+/** The path each bullet names ahead of its colon, a command or symbol left out. */
+function contextPaths(
+  spans: readonly string[],
+  pathExists: PathExists,
+): string[] {
+  return spans
+    .map((span) => citedPath(span.replace(HEADING_ANCHOR, ''), pathExists))
+    .filter((path): path is string => path !== undefined)
+}
+
+function contextSpans(lines: readonly string[]): string[] {
+  return lines
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- '))
+    .map((line) => /`([^`]+)`/.exec(splitAtColon(line)[0])?.[1])
+    .filter((span): span is string => span !== undefined)
+}
+
 /**
  * Each bullet's label span names the entry read. A heading anchor is dropped
  * before the test, since the file is what has to exist.
@@ -567,11 +595,7 @@ function checkContextRead(
   lines: readonly string[] | undefined,
   pathExists: PathExists,
 ): Finding[] {
-  const spans = (lines ?? [])
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => /`([^`]+)`/.exec(splitAtColon(line)[0])?.[1])
-    .filter((span): span is string => span !== undefined)
+  const spans = contextSpans(lines ?? [])
   const considered =
     spans.length > 0 ||
     (lines ?? []).some((line) => line.trim() === NONE_IDENTIFIED)
@@ -589,9 +613,7 @@ function checkContextRead(
     ]
   }
 
-  return spans
-    .map((span) => citedPath(span.replace(HEADING_ANCHOR, ''), pathExists))
-    .filter((path): path is string => path !== undefined)
+  return contextPaths(spans, pathExists)
     .filter((path) => !pathExists(path))
     .map((path) =>
       finding(
@@ -599,6 +621,94 @@ function checkContextRead(
         name,
         path,
         'is cited as a context entry read, and no such path exists in the project.',
+      ),
+    )
+}
+
+/** A page under one line in this many shown was searched rather than read. */
+const UNREAD_SHARE = 10
+
+/** The session running the check, with a null for each part it could not state. */
+export interface CallingSession {
+  readonly id: string | null
+  readonly transcript: string | null
+}
+
+const readFileIn = (root: string, rel: string): string | undefined => {
+  const path = join(root, rel)
+  return statSync(path, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(path, 'utf8')
+    : undefined
+}
+
+/** Why the calling session cannot speak for the plan, or its transcript. */
+function writerTranscript(
+  root: string,
+  name: string,
+  caller: CallingSession,
+): { readonly transcript: string } | { readonly gap: string } {
+  if (caller.id === null) return { gap: 'nothing names the calling session' }
+  const writer = planWriter(root, name)
+  if (writer === undefined) {
+    return { gap: 'the plan guard logged no session writing the plan' }
+  }
+  if (writer !== sessionKey(caller.id)) {
+    return { gap: 'another session wrote the plan' }
+  }
+  return caller.transcript === null
+    ? { gap: 'this session has no transcript on disk' }
+    : { transcript: caller.transcript }
+}
+
+/**
+ * Compares each page a plan lists as read with what its writer's tools
+ * returned. Only the writer's own transcript can answer, so a run from any
+ * other session says it compared nothing. A plan listing no page owes neither.
+ */
+function checkContextSeen(
+  root: string,
+  name: string,
+  text: string,
+  caller: CallingSession,
+): Finding[] {
+  const imported = importedPages(readFileIn(root, 'CLAUDE.md') ?? '')
+  const listed = contextPaths(
+    contextSpans(splitPlanSections(text).get('Context read') ?? []),
+    (rel) => existsSync(join(root, rel)),
+  )
+  const pages = [...new Set(listed)]
+    .filter((path) => !imported.includes(path))
+    .flatMap((path) => {
+      const page = readFileIn(root, path)
+      return page === undefined ? [] : [{ path, text: page }]
+    })
+  if (pages.length === 0) return []
+
+  const uncompared = (gap: string): Finding[] => [
+    finding(
+      'context-uncompared',
+      name,
+      preferredMarker('Context read'),
+      `was not compared with what the planning session was shown, since ${gap}.`,
+    ),
+  ]
+
+  const writer = writerTranscript(root, name, caller)
+  if ('gap' in writer) return uncompared(writer.gap)
+
+  const seen = readPagesSeen(pages, writer.transcript)
+  if (seen === undefined) {
+    return uncompared("this session's transcript did not read")
+  }
+
+  return seen
+    .filter(({ shown, total }) => shown * UNREAD_SHARE < total)
+    .map(({ path, shown, total }) =>
+      finding(
+        'context-unread',
+        name,
+        path,
+        `is listed as read, and this session was shown ${shown} of the ${total} lines compared. Read the page, or take it off the list.`,
       ),
     )
 }
@@ -1366,6 +1476,7 @@ async function validateFiles(
   report: (text: string) => StructureEntry[],
   evidence?: (name: string, text: string) => Finding[],
   coverage?: (name: string, text: string) => Finding[],
+  unread?: (name: string, text: string) => Finding[],
 ): Promise<ValidateReport> {
   const perFile = await Promise.all(
     files.map(async (file) => {
@@ -1374,6 +1485,7 @@ async function validateFiles(
         findings: check(file, text),
         evidence: evidence?.(file, text) ?? [],
         coverage: coverage?.(file, text) ?? [],
+        unread: unread?.(file, text) ?? [],
         structure: report(text).map((entry) => ({
           ...entry,
           record: file,
@@ -1391,6 +1503,7 @@ async function validateFiles(
     structure: perFile.flatMap((one) => one.structure),
     ...(evidence && { evidence: perFile.flatMap((one) => one.evidence) }),
     ...(coverage && { coverage: perFile.flatMap((one) => one.coverage) }),
+    ...(unread && { unread: perFile.flatMap((one) => one.unread) }),
   }
 }
 
@@ -1459,6 +1572,7 @@ export async function validateRecords(
   root: string,
   kind: RecordKind,
   record?: string,
+  caller: CallingSession = { id: null, transcript: null },
 ): Promise<ValidateOutcome> {
   const dir = recordsDir(root, kind)
 
@@ -1507,6 +1621,7 @@ export async function validateRecords(
       (name, text) =>
         checkPlanEvidence(name, text, (rel) => existsSync(join(root, rel))),
       (name, text) => checkPlanCoverage(name, text, coverage),
+      (name, text) => checkContextSeen(root, name, text, caller),
     )
   }
   if (kind === 'sessions') return validateSessionMaps(dir, names)

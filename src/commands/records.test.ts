@@ -9,8 +9,9 @@ const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const CLI = join(REPO_ROOT, 'src', 'cli.ts')
 const RUN_TIMEOUT_MS = 30_000
 
-async function runCli(args: string[]) {
+async function runCli(args: string[], env: Record<string, string> = {}) {
   return execa(process.execPath, [CLI, ...args], {
+    env,
     reject: false,
     timeout: RUN_TIMEOUT_MS,
   })
@@ -318,6 +319,86 @@ describe('canon records validate plans', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       findings: [],
       coverage: [{ kind: 'case-unhandled', record: 'feature-old.md' }],
+    })
+  })
+
+  describe('unread pages', () => {
+    const SESSION = 'planner-1'
+    const listing = (page: string): string =>
+      [
+        '# Feature: Unread page',
+        '## Summary',
+        '- The goal',
+        '## Context read',
+        `- \`${page}\`: settled the order`,
+        '## Files to touch',
+        '- `src/a.ts`: the change',
+        '## Verification',
+        '- It works: `bun run check`',
+        '## Risks',
+        'None identified.',
+        '## Review focus',
+        'None identified.',
+        '## Questions',
+        'None identified.',
+      ].join('\n\n')
+
+    beforeEach(async () => {
+      await mkdir(join(root, 'canon', 'context'), { recursive: true })
+      await writeFile(
+        join(root, 'canon', 'context', 'take.md'),
+        'A page line long enough that a session shown it must have read the page.\n',
+      )
+      for (const name of ['feature-a.md', 'feature-b.md']) {
+        await writeFile(
+          join(root, '.canon', 'plans', name),
+          listing('canon/context/take.md'),
+        )
+      }
+    })
+
+    /** Validates as a session whose transcript shows no page, having written both plans. */
+    async function validateAs(session: string, ...args: string[]) {
+      const ledger = join(root, '.canon', 'tmp', 'hooks', 'plan-guard')
+      const project = join(root, 'claude', 'projects', 'app')
+      await mkdir(ledger, { recursive: true })
+      await mkdir(project, { recursive: true })
+      await writeFile(
+        join(ledger, 'decisions.log'),
+        '- pass planner_1 feature-a.md\n- pass planner_1 feature-b.md\n',
+      )
+      await writeFile(join(project, `${session}.jsonl`), '{}\n')
+      return runCli(['records', 'validate', 'plans', '--root', root, ...args], {
+        CLAUDE_CODE_SESSION_ID: session,
+        CLAUDE_CONFIG_DIR: join(root, 'claude'),
+      })
+    }
+
+    it('should report an unread page and exit 0', async () => {
+      const result = await validateAs(SESSION, 'feature-a', '--json')
+
+      expect(result.exitCode).toBe(0)
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        findings: [],
+        unread: [
+          {
+            kind: 'context-unread',
+            record: 'feature-a.md',
+            subject: 'canon/context/take.md',
+          },
+        ],
+      })
+    })
+
+    it('should print one line for every plan it could not compare', async () => {
+      const result = await validateAs('someone-else')
+
+      expect(result.exitCode).toBe(0)
+      const lines = result.stderr
+        .split('\n')
+        .filter((line) => line.includes('another session wrote'))
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain('2 plans')
     })
   })
 

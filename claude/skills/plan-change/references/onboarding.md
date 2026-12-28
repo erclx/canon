@@ -18,6 +18,7 @@ Applies to the first two reads of `plan-change` Step 1 and Step 2, taken ahead o
 `canon records validate plans` requires `## Context read` wherever the project carries a context folder, and reports a cited entry that resolves to no file.
 
 - Write each entry read as a bullet under `## Context read`, its path in a code span before a colon and what it settled after
+- Read an entry whole before listing it, since a search for one word is not a read. Leave out a page only searched, which the check's `unread` report names.
 - Write `None identified.` when no entry matched, so the section reads as considered
 - List a `docs/` page the change alters for a user too, with what it promises, though the section never requires one
 
