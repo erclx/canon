@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,24 +103,15 @@ describe('updatedMessage', () => {
   })
 })
 
-/** Serves two canon plugins, moving each to 5.1.0 on update unless the id is in `refuses`. */
-const FAKE_CLAUDE = `#!/usr/bin/env bash
-cd "$(dirname "$0")"
-case "$2" in
-list) printf '[{"id":"canon@canon","version":"%s"},{"id":"canon-media@canon","version":"%s"}]' "$(cat canon@canon)" "$(cat canon-media@canon)" ;;
-update)
-  grep -qx "$3" refuses && { echo "no such version" >&2; exit 1; }
-  printf 5.1.0 >"$3"
-  ;;
-esac
-`
-
 describe('canon claude plugin-update', () => {
   let bin: string
 
   beforeEach(async () => {
     bin = await mkdtemp(join(tmpdir(), 'canon-plugin-update-'))
-    writeFileSync(join(bin, 'claude'), FAKE_CLAUDE)
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures', 'claude-plugins.sh'),
+      join(bin, 'claude'),
+    )
     chmodSync(join(bin, 'claude'), 0o755)
     writeFileSync(join(bin, 'canon@canon'), '5.0.0')
     writeFileSync(join(bin, 'canon-media@canon'), '5.0.0')
