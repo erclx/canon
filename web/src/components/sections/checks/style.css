@@ -1,0 +1,94 @@
+#checks .trio {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 20px;
+  margin-top: 48px;
+}
+
+#checks .card {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 32px 24px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+}
+
+#checks .when {
+  margin-bottom: 14px;
+  font-size: var(--size-label);
+  color: var(--muted);
+}
+
+#checks h3 {
+  font-size: var(--type-card-size);
+  line-height: var(--type-card-lh);
+  letter-spacing: -0.04em;
+}
+
+#checks .line {
+  max-width: 25em;
+  margin-top: 12px;
+  text-wrap: pretty;
+}
+
+#checks .refusal {
+  grid-area: 1 / 2 / 3 / 3;
+  padding: 40px;
+  background: var(--accent);
+  box-shadow: var(--shadow-refusal);
+}
+
+#checks .refusal > * {
+  color: var(--color-on-accent);
+}
+
+#checks .refusal .when {
+  margin-bottom: auto;
+  font-size: var(--size-body);
+}
+
+#checks .refusal h3 {
+  font-size: var(--type-verdict-size);
+  line-height: var(--type-verdict-lh);
+  letter-spacing: -0.05em;
+}
+
+#checks .refusal .line {
+  font-size: var(--size-lede);
+}
+
+#checks .cap {
+  margin-top: 28px;
+}
+
+@media (max-width: 900px) {
+  #checks .card {
+    padding: 24px;
+  }
+
+  #checks .refusal {
+    padding: 28px;
+  }
+
+  #checks .refusal .line {
+    font-size: var(--size-intro);
+  }
+}
+
+@media (max-width: 640px) {
+  #checks .trio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 14px;
+    margin-top: 32px;
+  }
+
+  #checks .refusal {
+    grid-area: auto;
+  }
+
+  #checks .refusal .when {
+    margin-bottom: 26px;
+  }
+}

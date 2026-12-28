@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { fold, site } from './copy'
+import { hero, site } from './copy'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -17,20 +17,21 @@ function readJson(path: string) {
   }
 }
 
-/** The README's opening sentence, the line under the title. */
-function readmeOpening(): string {
+/** The two sentences under the README's bold line, the first the page's lead and the second the description. */
+function readmeOpening(): readonly [string, string] {
   const line = readText('README.md')
     .split('\n')
-    .find((candidate) => candidate.startsWith('A Claude Code plugin and CLI '))
-  if (line === undefined)
+    .find((candidate) => candidate.startsWith('canon gives '))
+  const [first, second] = line?.split(/(?<=\.) (?=[A-Z])/) ?? []
+  if (first === undefined || second === undefined)
     throw new Error(
-      'README.md has no line opening "A Claude Code plugin and CLI "',
+      'README.md has no line opening "canon gives " with two sentences',
     )
-  return line
+  return [first, second]
 }
 
 describe('public positioning', () => {
-  it('should carry the short variant on every typed surface', () => {
+  it('should carry one description on every typed surface', () => {
     const marketplace = readJson('.claude-plugin/marketplace.json')
 
     const surfaces = [
@@ -44,13 +45,19 @@ describe('public positioning', () => {
     expect(new Set(surfaces).size).toBe(1)
   })
 
-  it('should take the headline claim from the README opening sentence', () => {
-    expect(readmeOpening()).toContain(fold.headline.replace(/^Canon /, ''))
+  it('should take the description from the README second sentence', () => {
+    const [, second] = readmeOpening()
+
+    expect(second.replace(/^It is a /, 'A ')).toBe(site.tagline)
   })
 
-  it('should take the hero lead from the README opening line', () => {
-    const lead = fold.lead.charAt(0).toLowerCase() + fold.lead.slice(1)
+  it('should open the page on the README bold line', () => {
+    expect(readText('README.md')).toContain(`\n**${hero.headline}**\n`)
+  })
 
-    expect(readmeOpening()).toContain(lead)
+  it('should take the lead from the README first sentence', () => {
+    const [first] = readmeOpening()
+
+    expect(first.replace(/^canon /, 'Canon ')).toBe(hero.lead)
   })
 })

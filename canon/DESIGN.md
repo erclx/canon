@@ -1,5 +1,5 @@
 ---
-reviewed: 2026-11-18
+reviewed: 2026-12-28
 ---
 
 # Design
@@ -8,69 +8,80 @@ Authoring guidance: `claude/skills/design-record/references/design.md`. Rendered
 
 ## Overview
 
-A drawn system: a warm neutral ground ruled in a 48px grid, ink text in Geist, and Geist Mono for a path, a command, or shell output. Cards take an ink outline and a hard offset shadow. The vermilion pip of the mark is the one accent, marking a status.
+An open page: a plain neutral ground, near black in dark, with ink text in Geist and Geist Mono for code, a command, or shell output. Space parts the sections rather than lines. The vermilion pip of the mark is the one accent, and it fills one card.
 
 ## Colors
 
 - One accent, the mark's pip, and no second color in a structural role. A theme-fixed surface reads the `--color-dark-*` or `--color-light-*` family.
 - Every text role clears WCAG AA at 4.5:1 against each ground it is drawn on.
-- `waiting` colors product-view glyphs, never text. `warning` and `error` exist only in the terminal, as ANSI codes.
+- `waiting`, `mascot`, `pick`, and `pull-request` belong to the agent list alone. `warning` and `error` exist only in the terminal, as ANSI codes.
 
-| Role             | Intent                                                             | Value   |
-| ---------------- | ------------------------------------------------------------------ | ------- |
-| background       | page canvas                                                        | #1e1e1c |
-| surface          | a drawn card, a stamp, or a control                                | #292927 |
-| window           | the body of a product window                                       | #31312e |
-| chrome           | the window titlebar                                                | #383835 |
-| band             | a quiet fill inside a window, such as a prompt                     | #3d3d39 |
-| grid             | the lines the page ground rules every 48px                         | #242421 |
-| rule             | the soft seam between sections, and under a scrolled nav           | #3d3d39 |
-| border           | every rule and divider inside a card                               | #474742 |
-| outline          | the drawn border around a card, a control, or a stamp              | #8d8c86 |
-| edge             | a control's outline                                                | #4d4d48 |
-| text             | headings, counts, emphasized runs                                  | #f2f2f0 |
-| text-body        | default body copy                                                  | #cfcdc8 |
-| muted            | ledes, labels, captions, trailing notes                            | #a9a7a0 |
-| accent           | the pip, and a status the surface would color                      | #ff6b42 |
-| success          | done, rendered and in the terminal                                 | #6fae6a |
-| waiting          | a product-view glyph for work not yet done                         | #e5b567 |
-| warning          | terminal cautions                                                  | ANSI 33 |
-| error            | terminal failures                                                  | ANSI 31 |
-| light-background | page canvas on a light ground                                      | #fdfdfc |
-| light-surface    | a drawn card, a stamp, or a control, on light                      | #ffffff |
-| light-window     | the body of a product window on light                              | #ffffff |
-| light-chrome     | the window titlebar on light                                       | #f7f7f5 |
-| light-band       | a quiet fill inside a window, on light                             | #f0f0ee |
-| light-grid       | the lines the page ground rules every 48px, on light               | #ececea |
-| light-rule       | the soft seam between sections, and under a scrolled nav, on light | #d6d6d2 |
-| light-border     | rules and dividers inside a card, on light                         | #ececea |
-| light-outline    | the drawn border around a card, a control, or a stamp, on light    | #121212 |
-| light-edge       | a control's outline, on light                                      | #e4e4e1 |
-| light-text       | primary text on a light ground                                     | #121212 |
-| light-text-body  | default body copy on a light ground                                | #3b3b38 |
-| light-muted      | ledes, labels, and captions on a light ground                      | #6b6a66 |
-| light-accent     | the pip, and a status the surface would color, on light            | #c2380e |
-| light-success    | done, rendered and in the terminal, on light                       | #3f7f3e |
-| light-waiting    | a product-view glyph for work not yet done, on light               | #b07d1a |
+| Role               | Intent                                                             | Value   |
+| ------------------ | ------------------------------------------------------------------ | ------- |
+| background         | page canvas                                                        | #0d0d0c |
+| surface            | a check card or a command box                                      | #2a2a27 |
+| raised             | a menu over the page                                               | #333330 |
+| band               | the selected row in the agent list                                 | #373735 |
+| border             | the edge around code, and a divider in a menu                      | #3a3a36 |
+| edge               | the lines above and below a prompt                                 | #5c5c58 |
+| text               | headings, code, a control, the current link                        | #f4f4f2 |
+| text-body          | default body copy                                                  | #d2d0cb |
+| muted              | leads, captions, and links not current                             | #b0aea7 |
+| accent             | the pip, the refusal card, and a state that needs a look           | #ff6b42 |
+| on-accent          | text on the refusal card                                           | #160803 |
+| success            | done, and a string in code                                         | #87d787 |
+| waiting            | the glyph of a session that needs an answer                        | #e5b567 |
+| view-text          | names and headings in the agent list                               | #e6e6e4 |
+| view-muted         | status lines and times in the agent list                           | #b4b4b0 |
+| pick               | the selected name in the agent list and its menu                   | #b1b9f9 |
+| pull-request       | a pull request number in the agent list                            | #b99bff |
+| mascot             | the robot above the agent list                                     | #d97757 |
+| warning            | terminal cautions                                                  | ANSI 33 |
+| error              | terminal failures                                                  | ANSI 31 |
+| light-background   | page canvas on a light ground                                      | #fdfdfc |
+| light-surface      | a check card or a command box, on light                            | #f4f4f2 |
+| light-raised       | a menu over the page, on light                                     | #ffffff |
+| light-band         | the selected row in the agent list, on light                       | #ececea |
+| light-border       | the edge around code, and a divider in a menu, on light            | #dcdcd8 |
+| light-edge         | the lines above and below a prompt, on light                       | #b9b9b4 |
+| light-text         | headings, code, a control, the current link, on light              | #121212 |
+| light-text-body    | default body copy on a light ground                                | #3b3b38 |
+| light-muted        | leads, captions, and links not current, on light                   | #63625e |
+| light-accent       | the pip, the refusal card, and a state that needs a look, on light | #c2380e |
+| light-on-accent    | text on the refusal card, on light                                 | #ffffff |
+| light-success      | done, and a string in code, on light                               | #37733a |
+| light-waiting      | the glyph of a session that needs an answer, on light              | #94670f |
+| light-view-text    | names and headings in the agent list, on light                     | #1c1c1c |
+| light-view-muted   | status lines and times in the agent list, on light                 | #5c5c58 |
+| light-pick         | the selected name in the agent list and its menu, on light         | #121212 |
+| light-pull-request | a pull request number in the agent list, on light                  | #5c5c58 |
+| light-mascot       | the robot above the agent list, on light                           | #c8623f |
 
 ## Typography
 
-- Geist for every role except `code` and `view`, which take Geist Mono.
-- Tracking: `hero` at `-0.04em`, `display` at `-0.03em`, nothing else.
-- Eight steps: five on a 4:3 ratio from body 16, `label` for links and card titles, two in product windows. A role takes one.
+- Geist for every role except `code`, `sample`, and `view`, which take Geist Mono.
+- Tracking tightens with size, from `-0.025em` at `note` to `-0.05em` at `verdict`, and stays at none from `intro` down.
+- Fifteen steps. Drawn sizes within 1px share one unless that moves a line break, and a new size joins the nearest step.
 
-| Role       | Family                                           | Weight | Size      | Tablet    | Phone      | Line height   |
-| ---------- | ------------------------------------------------ | ------ | --------- | --------- | ---------- | ------------- |
-| hero       | Geist Variable, DejaVu Sans, sans-serif          | 600    | 4.5rem    | 3.375rem  | 2.5rem     | 1             |
-| display    | Geist Variable, DejaVu Sans, sans-serif          | 600    | 3.125rem  | 2.5rem    | 2rem       | 1.06          |
-| lede       | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1.3125rem | 1.125rem  | 1.0625rem  | 1.48          |
-| title      | Geist Variable, DejaVu Sans, sans-serif          | 600    | 1rem      | 1rem      | 0.9375rem  | 1.55          |
-| body       | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1rem      | 1rem      | 0.9375rem  | 1.55          |
-| label      | Geist Variable, DejaVu Sans, sans-serif          | 600    | 0.875rem  | 0.875rem  | 0.875rem   | 1.3           |
-| small      | Geist Variable, DejaVu Sans, sans-serif          | 500    | 0.8125rem | 0.8125rem | 0.78125rem | 1.45          |
-| view       | Geist Mono Variable, DejaVu Sans Mono, monospace | 400    | 0.8125rem | 0.8125rem | 0.75rem    | 1.6           |
-| view-small | Geist Variable, DejaVu Sans, sans-serif          | 500    | 0.75rem   | 0.6875rem | 0.6875rem  | 1.45          |
-| code       | Geist Mono Variable, DejaVu Sans Mono, monospace | 400    | 0.8125rem | 0.8125rem | 0.78125rem | 1.45 ? verify |
+| Role    | Family                                           | Weight | Size      | Tablet    | Phone     | Line height |
+| ------- | ------------------------------------------------ | ------ | --------- | --------- | --------- | ----------- |
+| verdict | Geist Variable, DejaVu Sans, sans-serif          | 600    | 8rem      | 5.25rem   | 4.75rem   | 1           |
+| hero    | Geist Variable, DejaVu Sans, sans-serif          | 600    | 4.5rem    | 3.375rem  | 2.5rem    | 1           |
+| card    | Geist Variable, DejaVu Sans, sans-serif          | 600    | 3.75rem   | 2.75rem   | 2.75rem   | 1           |
+| quote   | Geist Variable, DejaVu Sans, sans-serif          | 600    | 3.5rem    | 2.625rem  | 1.9375rem | 1.07        |
+| display | Geist Variable, DejaVu Sans, sans-serif          | 600    | 3.125rem  | 2.5rem    | 2rem      | 1.05        |
+| step    | Geist Variable, DejaVu Sans, sans-serif          | 600    | 3.125rem  | 2.625rem  | 1.875rem  | 1.05        |
+| heading | Geist Variable, DejaVu Sans, sans-serif          | 600    | 1.875rem  | 1.875rem  | 1.375rem  | 1.5         |
+| note    | Geist Variable, DejaVu Sans, sans-serif          | 600    | 1.75rem   | 2rem      | 1.75rem   | 1.18        |
+| intro   | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1.375rem  | 1.1875rem | 1.0625rem | 1.45        |
+| lede    | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1.25rem   | 1.125rem  | 1.0625rem | 1.45        |
+| detail  | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1.125rem  | 1.125rem  | 1rem      | 1.5         |
+| body    | Geist Variable, DejaVu Sans, sans-serif          | 400    | 1.0625rem | 1.0625rem | 1rem      | 1.5         |
+| label   | Geist Variable, DejaVu Sans, sans-serif          | 500    | 0.875rem  | 0.875rem  | 0.875rem  | 1.5         |
+| small   | Geist Variable, DejaVu Sans, sans-serif          | 500    | 0.8125rem | 0.8125rem | 0.8125rem | 1.5         |
+| view    | Geist Mono Variable, DejaVu Sans Mono, monospace | 400    | 0.9375rem | 0.875rem  | 0.8125rem | 1.47        |
+| sample  | Geist Mono Variable, DejaVu Sans Mono, monospace | 400    | 1.125rem  | 1.125rem  | 1rem      | 1.9         |
+| code    | Geist Mono Variable, DejaVu Sans Mono, monospace | 400    | 0.9375rem | 0.875rem  | 0.8125rem | 1.5         |
 
 ## Spacing
 
@@ -94,49 +105,38 @@ A drawn system: a warm neutral ground ruled in a 48px grid, ink text in Geist, a
 
 ## Shapes
 
-- A drawn surface takes a 1.5px `outline` border and an offset shadow. Inside one, a rule is 1px `border`. A section seam is 1px `rule`.
-- Radius and width are independent.
-- No pill. A one-line picker takes `action` at 28px high.
+- A fill marks a card or a command box, and a 1px `border` marks code. Nothing takes both.
+- No line parts two sections, two steps, the header, or the footer. The agent list draws two, above and below its prompt.
+- One shadow drops behind the refusal card on light. A menu takes `popover`.
 
-| Role   | Radius | Width | When used                                          |
-| ------ | ------ | ----- | -------------------------------------------------- |
-| card   | 10px   | 1.5px | a drawn card, a stamp, or the terminal             |
-| frame  | 12px   | none  | windows, sheets, popovers, a picked or hovered row |
-| panel  | 12px   | 1px   | cards and columns                                  |
-| action | 8px    | none  | controls, the install command, one-line pickers    |
-| chip   | 4px    | none  | chips and tags                                     |
-| rule   | none   | 1px   | the soft seam between sections                     |
-| marker | 2px    | none  | status marks and the status dot, sized at 6px      |
+| Role   | Radius | Width | When used                                    |
+| ------ | ------ | ----- | -------------------------------------------- |
+| card   | 14px   | none  | a check card                                 |
+| panel  | 12px   | 1px   | code, a menu, and the install button         |
+| field  | 10px   | none  | a command box                                |
+| action | 8px    | none  | a small control and a menu entry             |
+| chip   | 5px    | none  | the focus ring of a link or a prompt         |
+| marker | 2px    | none  | a scrollbar and the status dot, sized at 6px |
 
-| Token                          | Value                                                                     | When used                                          |
-| ------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------- |
-| `--shadow-offset`              | 5px 5px 0 #5c5b56                                                         | a drawn card, dropped down and right               |
-| `--shadow-offset-small`        | 3px 3px 0 #5c5b56                                                         | a drawn control or a small card                    |
-| `--shadow-offset-raised`       | 8px 8px 0 #5c5b56                                                         | the card brought to the front of a stack           |
-| `--shadow-window`              | 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 60px -28px rgba(0, 0, 0, 0.6) | a Claude Code window set on the page               |
-| `--shadow-popover`             | 0 0 0 1px rgba(255, 255, 255, 0.06), 0 16px 36px -16px rgba(0, 0, 0, 0.6) | a menu or popover over content                     |
-| `--shadow-ring`                | 0 0 0 1px rgba(255, 255, 255, 0.06)                                       | a hairline around a picked row                     |
-| `--shadow-light-offset`        | 5px 5px 0 #121212                                                         | a drawn card, on light                             |
-| `--shadow-light-offset-small`  | 3px 3px 0 #121212                                                         | a drawn control or a small card, on light          |
-| `--shadow-light-offset-raised` | 8px 8px 0 #121212                                                         | the card brought to the front of a stack, on light |
-| `--shadow-light-window`        | 0 0 0 1px rgba(0, 0, 0, 0.07), 0 24px 60px -28px rgba(0, 0, 0, 0.3)       | a Claude Code window set on the page, on light     |
-| `--shadow-light-popover`       | 0 0 0 1px rgba(0, 0, 0, 0.07), 0 16px 36px -16px rgba(0, 0, 0, 0.3)       | a menu or popover over content, on light           |
-| `--shadow-light-ring`          | 0 0 0 1px rgba(0, 0, 0, 0.07)                                             | a hairline around a picked row, on light           |
+| Token                    | Value                                                                    | When used                                  |
+| ------------------------ | ------------------------------------------------------------------------ | ------------------------------------------ |
+| `--shadow-refusal`       | 0 0 #0000                                                                | the refusal card, which casts none on dark |
+| `--shadow-popover`       | 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 36px -16px rgba(0, 0, 0, 0.7) | a menu over content                        |
+| `--shadow-light-refusal` | 8px 8px 0 #121212                                                        | the refusal card, on light                 |
+| `--shadow-light-popover` | 0 0 0 1px rgba(0, 0, 0, 0.08), 0 16px 36px -16px rgba(0, 0, 0, 0.3)      | a menu over content, on light              |
 
 ## Motion
 
-- Four durations and two curves. Progress runs linear, and nothing sets a timing of its own.
-- Product-view loops keep Claude Code's rhythm: a 1.6s spinner, a 1.4s pulse, a 1.1s cursor blink.
+- Three durations and one curve. Nothing fades in on arrival, so every section shows whole before it is reached.
+- The agent list alone moves by itself, on Claude Code's 1.2s spinner and 1.4s pulse. It rests off screen, under a pointer, and on Pause.
 - Under reduced motion every end state renders at once, so a duration is never the only way to reach one.
 
-| Token                 | Value                          | When used                     |
-| --------------------- | ------------------------------ | ----------------------------- |
-| `--duration-feedback` | 120ms                          | hover, press, and toggle      |
-| `--duration-fade`     | 240ms                          | a fade in or out              |
-| `--duration-move`     | 400ms                          | an element moving or resizing |
-| `--duration-draw`     | 1000ms                         | a line or figure drawing on   |
-| `--ease-standard`     | cubic-bezier(0.3, 0.7, 0.3, 1) | fades and moves               |
-| `--ease-draw`         | cubic-bezier(0.65, 0, 0.35, 1) | draws                         |
+| Token                 | Value                          | When used                      |
+| --------------------- | ------------------------------ | ------------------------------ |
+| `--duration-feedback` | 120ms                          | hover, press, and toggle       |
+| `--duration-fade`     | 240ms                          | a fade in or out               |
+| `--duration-move`     | 400ms                          | a row moving in the agent list |
+| `--ease-standard`     | cubic-bezier(0.3, 0.7, 0.3, 1) | fades and moves                |
 
 ## Iconography
 

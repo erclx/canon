@@ -1,51 +1,43 @@
 ---
 import { install } from '../../../content/copy'
+import CopyButton from '../../copy-button/index.astro'
 import './style.css'
 
 /**
- * The heading and lead-in beside the three commands in a drawn card, with one
- * copy control and the first run under them. The control stacks both of its
- * labels in one cell, so the shorter one never shrinks it and the card holds
- * its height through a press.
+ * The two commands, each under what it is for, in a box with its own copy
+ * button. A narrow box wraps the first command ahead of its flag, which stays
+ * on one line with its value.
  */
+const steps = install.steps.map((step) => {
+  const [start = step.command, flag] = step.command.split(/ (?=--marketplace )/)
+  return { ...step, start, flag }
+})
 ---
 
-<section class="part" id="install">
-  <div class="w split">
-    <div class="say">
-      <h2>{install.head}</h2>
-      <p class="lede">{install.lede}</p>
-    </div>
-    <div class="cmd ink" data-commands={install.commands.join('\n')}>
-      <div class="cbody">
-        {
-          install.commands.map((command) => (
+<section class="wrap part" id="install">
+  <h2>{install.head}</h2>
+  <ol class="gets">
+    {
+      steps.map((step) => (
+        <li>
+          <div>
+            <h3>{step.name}</h3>
+            <p class="gives">{step.gives}</p>
+          </div>
+          <div class="cmd">
             <code>
-              <span class="pr" aria-hidden="true">
-                ${' '}
-              </span>
-              {command}
+              {step.start}
+              {step.flag && <span class="whole">{step.flag}</span>}
             </code>
-          ))
-        }
-      </div>
-      <div class="cfoot">
-        <button
-          type="button"
-          class="drawn copy"
-          data-label={install.copy.label}
-          data-done={install.copy.done}
-          data-status={install.copy.status}
-        >
-          <span class="now">{install.copy.label}</span>
-          <span class="hold" aria-hidden="true">{install.copy.label}</span>
-          <span class="hold" aria-hidden="true">{install.copy.done}</span>
-        </button>
-        <span class="note">{install.first}</span>
-        <span class="sr-only" role="status" aria-live="polite"></span>
-      </div>
-    </div>
-  </div>
+            <CopyButton
+              class="one"
+              text={step.command}
+              label={install.copyLabel(step.command)}
+              status={install.status}
+            />
+          </div>
+        </li>
+      ))
+    }
+  </ol>
 </section>
-
-<script src="./client.ts"></script>

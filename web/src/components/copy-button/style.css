@@ -1,0 +1,38 @@
+.copy .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.copy .icon.ok,
+.copy.done .icon:not(.ok) {
+  display: none;
+}
+
+.copy.done .icon.ok {
+  display: block;
+}
+
+/* Every label sits in one cell, so the widest sets the width whichever shows. */
+.copy .label {
+  display: grid;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.copy .label > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.copy .label > .on {
+  visibility: visible;
+}
+
+/* With no script a press copies nothing, so the command stands alone to select. */
+@media (scripting: none) {
+  .copy .icon,
+  .copy .label {
+    display: none;
+  }
+}

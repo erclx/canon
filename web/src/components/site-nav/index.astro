@@ -7,48 +7,48 @@ import SunIcon from './sun.svg'
 import './style.css'
 
 /**
- * The fixed bar on the page's own grid ground: the mark linking the home page, a
- * jump to each section, then Docs and GitHub after a thin rule, and the theme
- * toggle. Below 1100 it drops the jumps `sections` marks to fold, and below
- * 900 every jump, Docs, and GitHub fold into Menu, so focus order matches what
- * shows. Its soft rule shows only once the page scrolls.
+ * The fixed bar on the page's own ground, with no line under it: the mark, a
+ * jump to each section, then Docs, GitHub, and the theme toggle. At 900 and
+ * below every link folds into Menu, so focus order matches what shows.
  *
- * The section in view takes ink and the accent underline. The mark is inlined
- * from its source so the c inherits the bar's ink through `currentColor`, and
- * its pip takes `--pip`, the mark's own pair.
+ * The section being read turns from grey to ink and heavier, in room every link
+ * keeps for that weight, so none of them moves. The mark is inlined from its
+ * source so the c inherits the bar's ink through `currentColor`, and its pip
+ * takes `--pip`, the mark's own pair.
  */
 const glyph = mark.replace(/<!--[\s\S]*?-->/, '').trim()
 ---
 
 <header class="site-nav">
-  <nav aria-label="Site">
-    <a class="brand" href="/" aria-label={nav.back}>
+  <nav class="wrap" aria-label="Site">
+    <a class="brand" href="#top" aria-label={nav.back}>
       <span class="glyph" aria-hidden="true" set:html={glyph} />
       <span>{nav.mark}</span>
     </a>
-    <span class="links">
+    <div class="links">
       {
         sections.map((section) => (
           <a
-            class:list={['sl', { fold: section.fold }]}
+            class="sl"
             href={`#${section.id}`}
             data-section={section.id}
+            data-name={section.label}
           >
             {section.label}
           </a>
         ))
       }
-      <span class="nmw">
+      <div class="menu">
         <button
           type="button"
-          class="nbtn"
+          class="menu-btn"
           aria-expanded="false"
-          aria-controls="nav-panel"
+          aria-controls="menu-panel"
         >
           <span>{nav.menu}</span>
           <ChevronIcon class="chev" aria-hidden="true" />
         </button>
-        <span class="npanel" id="nav-panel">
+        <div class="menu-panel" id="menu-panel">
           {
             sections.map((section) => (
               <a href={`#${section.id}`} data-section={section.id}>
@@ -56,12 +56,11 @@ const glyph = mark.replace(/<!--[\s\S]*?-->/, '').trim()
               </a>
             ))
           }
-          <span class="ndiv" aria-hidden="true"></span>
-          <a class="pext" href={nav.docs.href}>{nav.docs.label}</a>
-          <a class="pext" href={nav.github.href}>{nav.github.label}</a>
-        </span>
-      </span>
-      <i class="sep" aria-hidden="true"></i>
+          <hr />
+          <a href={nav.docs.href}>{nav.docs.label}</a>
+          <a href={nav.github.href}>{nav.github.label}</a>
+        </div>
+      </div>
       <a class="ext" href={nav.docs.href}>{nav.docs.label}</a>
       <a class="ext" href={nav.github.href}>{nav.github.label}</a>
       <button
@@ -74,7 +73,7 @@ const glyph = mark.replace(/<!--[\s\S]*?-->/, '').trim()
         <MoonIcon class="moon" aria-hidden="true" />
         <SunIcon class="sun" aria-hidden="true" />
       </button>
-    </span>
+    </div>
   </nav>
 </header>
 

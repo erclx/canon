@@ -1,0 +1,121 @@
+/* No rule crosses the page, only the short mark under the open tab. */
+#practices .tabs {
+  display: flex;
+  gap: 30px;
+  margin-top: 44px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+#practices .tabs button {
+  padding: 12px 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color var(--duration-feedback) var(--ease-standard);
+}
+
+#practices .tabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* The row scrolls and so clips, which leaves the ring no room outside the tab. */
+#practices .tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+#practices .panels {
+  display: grid;
+  padding-top: 32px;
+}
+
+#practices .panels > div {
+  grid-area: 1 / 1;
+}
+
+#practices .panels > [inert] {
+  visibility: hidden;
+}
+
+#practices .panels > .enter {
+  animation: practices-enter var(--duration-fade) var(--ease-standard);
+}
+
+@keyframes practices-enter {
+  from {
+    opacity: 0.25;
+  }
+}
+
+#practices blockquote {
+  font-size: var(--type-quote-size);
+  line-height: var(--type-quote-lh);
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+#practices .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  margin-top: 36px;
+}
+
+#practices .src a {
+  display: inline-block;
+  padding: 3px 0;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--duration-feedback);
+}
+
+#practices .told b {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  #practices .tabs button:hover {
+    color: var(--ink);
+  }
+
+  #practices .src a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (pointer: coarse) {
+  #practices .tabs button {
+    min-height: 44px;
+  }
+
+  #practices .src a {
+    padding: 10px 0;
+  }
+}
+
+/* The row runs edge to edge, so a tab cut at the screen's edge says there are more. */
+@media (max-width: 640px) {
+  #practices .tabs {
+    gap: 22px;
+    margin: 28px calc(var(--gutter) * -1) 0;
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+  }
+
+  #practices .pair {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 24px;
+  }
+}

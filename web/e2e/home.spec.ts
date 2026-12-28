@@ -1,638 +1,1146 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 import { type Page, expect, test } from '@playwright/test'
+
+/**
+ * Journeys and layout only a real browser computes, one test per behavior the
+ * locked prototype was checked for. The copy is unit tested beside
+ * `web/src/content/copy.ts`, so nothing here asserts wording the page only shows.
+ */
 
 /** Every settle on an observer or a transition is bounded explicitly. */
 const SETTLE = { timeout: 5_000 }
 
-/**
- * Journeys and layout only a real browser computes. The copy is unit tested
- * beside `web/src/content/copy.ts`, so nothing here asserts wording.
- */
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 
-const SECTIONS = [
-  'top',
-  'worktrees',
-  'records',
-  'craft',
-  'guardrails',
-  'evidence',
-  'board',
-  'health',
-  'install',
+const SECTIONS = ['practices', 'checks', 'how', 'agents', 'install'] as const
+
+/** The three drawn widths, and the narrowest the page reflows to. */
+const DRAWN = [
+  { width: 1280, height: 832 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+] as const
+
+/** The drawn widths, each side of every breakpoint, and two past them. */
+const EVERY_WIDTH = [
+  320, 330, 380, 381, 390, 480, 640, 641, 657, 690, 720, 721, 768, 834, 900,
+  901, 960, 1024, 1055, 1100, 1101, 1150, 1200, 1201, 1280, 1440, 1920,
 ]
 
-test('renders the opening and eight sections in order', async ({ page }) => {
-  await page.goto('/')
+const scrollTo = (page: Page, top: number) =>
+  page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
 
-  const ids = await page
-    .locator('main > section')
-    .evaluateAll((nodes) => nodes.map((node) => node.id))
+const pageHeight = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollHeight)
 
-  expect(ids).toEqual(SECTIONS)
-})
-
-test('parts each section from the one above by a 1 px soft rule', async ({
-  page,
-}) => {
-  await page.goto('/')
-
-  const tops = await page
-    .locator('main > section')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => getComputedStyle(node).borderTopWidth),
-    )
-
-  expect(tops).toEqual(['0px', ...SECTIONS.slice(1).map(() => '1px')])
-})
-
-test('every nav link and menu entry resolves to a section or an absolute address', async ({
-  page,
-}) => {
-  await page.goto('/')
-  const hrefs = await page
-    .locator('nav[aria-label="Site"] a')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('href') ?? ''),
-    )
-
-  const anchors = [...new Set(hrefs.filter((href) => href.startsWith('#')))]
-  const outward = hrefs.filter((href) => !href.startsWith('#'))
-  const missing = await page.evaluate(
-    (ids) => ids.filter((id) => !document.querySelector(id)),
-    anchors,
-  )
-
-  expect(anchors.length).toBeGreaterThan(6)
-  expect(missing).toEqual([])
-  expect(
-    outward.filter((href) => href !== '/' && !href.startsWith('https://')),
-  ).toEqual([])
-  await expect(page.locator('nav[aria-label="Site"] a.brand')).toHaveAttribute(
-    'href',
-    '/',
-  )
-})
-
-test('the toggle flips the theme and a reload keeps it', async ({ page }) => {
-  await page.goto('/')
-  const root = page.locator('html')
-  const before = await root.getAttribute('data-theme')
-  expect(before).toMatch(/^(light|dark)$/)
-
-  await page.locator('.theme-toggle').click()
-  await expect(root).not.toHaveAttribute('data-theme', before as string)
-  const after = await root.getAttribute('data-theme')
-  await page.reload()
-
-  await expect(root).toHaveAttribute('data-theme', after as string, SETTLE)
-})
-
-test.describe('the fixed bar', () => {
-  test('lands a section jump with its heading below the bar', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    await page.locator('.links > a.sl[href="#guardrails"]').click()
-
-    await expect(page.locator('#guardrails h2')).toBeInViewport(SETTLE)
-    const bar = await page.locator('.site-nav').boundingBox()
-    const section = await page.locator('#guardrails').boundingBox()
-    expect(bar).not.toBeNull()
-    expect(section).not.toBeNull()
-    // The section's top lands at the bar's bottom, which only scroll-padding-top puts there.
-    expect(Math.abs(section!.y - (bar!.y + bar!.height))).toBeLessThan(2)
-  })
-
-  for (const width of [1101, 1099, 901, 899, 641, 639]) {
-    test(`fits the bar at ${width} with no sideways scroll`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await page.goto('/')
-
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      )
-
-      expect(overflow).toBe(0)
-    })
-  }
-
-  test('shows all eight section links above 1100', async ({ page }) => {
-    await page.setViewportSize({ width: 1101, height: 800 })
-    await page.goto('/')
-
-    await expect(page.locator('.links > a.sl:visible')).toHaveCount(8)
-    await expect(page.locator('.nbtn')).toBeHidden()
-  })
-
-  test('drops Worktrees and Health from the bar under 1100', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1099, height: 800 })
-    await page.goto('/')
-
-    const shown = page.locator('.links > a.sl:visible')
-    await expect(shown).toHaveCount(6)
-    await expect(shown.filter({ hasText: /Worktrees|Health/ })).toHaveCount(0)
-  })
-
-  test('folds the sections, Docs, and GitHub into Menu under 900', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 899, height: 800 })
-    await page.goto('/')
-
-    await expect(page.locator('.links > a.sl:visible')).toHaveCount(0)
-    await expect(page.locator('.links > a.ext:visible')).toHaveCount(0)
-    await page.locator('.nbtn').click()
-    await expect(page.locator('#nav-panel a.pext:visible')).toHaveCount(2)
-    await page.locator('#nav-panel a[href="#install"]').click()
-
-    await expect(page.locator('#install')).toBeInViewport(SETTLE)
-    await expect(page.locator('.nbtn')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-  })
-
-  test('closes the menu on Escape and returns focus to its button', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 899, height: 800 })
-    await page.goto('/')
-    await page.locator('.nbtn').click()
-
-    await page.keyboard.press('Escape')
-
-    await expect(page.locator('.nbtn')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    await expect(page.locator('.nbtn')).toBeFocused()
-  })
-
-  for (const width of [834, 700]) {
-    test(`keeps the open menu inside the viewport at ${width}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await page.goto('/')
-
-      await page.locator('.nbtn').click()
-      const panel = await page.locator('#nav-panel').boundingBox()
-
-      expect(panel).not.toBeNull()
-      expect(panel!.x).toBeGreaterThanOrEqual(0)
-      expect(panel!.x + panel!.width).toBeLessThanOrEqual(width)
-    })
-  }
-
-  test('shows its rule only once the page scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-    const bar = page.locator('.site-nav')
-    await expect(bar).not.toHaveClass(/(^| )scrolled( |$)/)
-    await expect(bar).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)')
-
-    await page.mouse.wheel(0, 400)
-
-    await expect(bar).toHaveClass(/(^| )scrolled( |$)/, SETTLE)
-    await expect(bar).not.toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)')
-  })
-})
-
-test.describe('the footer columns', () => {
-  test('sets three link columns beside the mark at 1440', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    const tops = await page
-      .locator('.site-footer .col')
-      .evaluateAll((columns) =>
-        columns.map((column) => Math.round(column.getBoundingClientRect().top)),
-      )
-    const lead = await page.locator('.site-footer .lead').boundingBox()
-
-    expect(tops).toHaveLength(3)
-    expect(new Set(tops).size).toBe(1)
-    expect(lead).not.toBeNull()
-    expect(Math.abs(lead!.y - tops[0]!)).toBeLessThan(2)
-  })
-
-  test('every footer section link reaches its section, and none reads as a nav link', async ({
-    page,
-  }) => {
-    await page.goto('/')
-    const anchors = await page
-      .locator('.site-footer .col a[href^="#"]')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
-
-    const missing = await page.evaluate(
-      (ids) => ids.filter((id) => !id || !document.querySelector(id)),
-      anchors,
-    )
-
-    expect(anchors.length).toBeGreaterThan(6)
-    expect(missing).toEqual([])
-    await expect(page.locator('.site-footer a.sl')).toHaveCount(0)
-    await expect(page.locator('.links > a.sl')).toHaveCount(8)
-  })
-
-  test('a footer section link lands its section under the bar', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    await page.locator('.site-footer .col a[href="#worktrees"]').click()
-
-    await expect(page.locator('#worktrees h2')).toBeInViewport(SETTLE)
-    expect(new URL(page.url()).hash).toBe('#worktrees')
-  })
-
-  for (const width of [900, 840, 641]) {
-    test(`sets three link columns in one row under the mark at ${width}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto('/')
-
-      const boxes = await page
-        .locator('.site-footer .col')
-        .evaluateAll((columns) =>
-          columns.map((column) => {
-            const box = column.getBoundingClientRect()
-            return { top: Math.round(box.top), left: Math.round(box.left) }
-          }),
-        )
-      const lead = await page.locator('.site-footer .lead').boundingBox()
-
-      expect(boxes).toHaveLength(3)
-      expect(new Set(boxes.map((box) => box.top)).size).toBe(1)
-      expect(new Set(boxes.map((box) => box.left)).size).toBe(3)
-      expect(lead).not.toBeNull()
-      expect(lead!.y + lead!.height).toBeLessThanOrEqual(boxes[0]!.top)
-    })
-  }
-
-  test('carries no base line under the columns', async ({ page }) => {
-    await page.goto('/')
-
-    await expect(page.locator('.site-footer .col')).toHaveCount(3)
-    await expect(page.locator('.site-footer .base')).toHaveCount(0)
-  })
-
-  test('pairs the columns two by two at 390', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 })
-    await page.goto('/')
-
-    const lefts = await page
-      .locator('.site-footer .col')
-      .evaluateAll((columns) =>
-        columns.map((column) =>
-          Math.round(column.getBoundingClientRect().left),
+const marked = (page: Page) =>
+  page.evaluate(() => [
+    ...new Set(
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '.site-nav [data-section][aria-current]',
         ),
-      )
+      ].map((link) => link.dataset.section),
+    ),
+  ])
 
-    expect(lefts).toHaveLength(3)
-    expect(lefts[0]).toBe(lefts[2])
-    expect(lefts[1]).toBeGreaterThan(lefts[0]!)
+/** Records what the page copies, since only Chromium can be granted the clipboard. */
+const stubClipboard = (page: Page, works = true) =>
+  page.addInitScript((ok) => {
+    const copied: string[] = []
+    Object.assign(window, { copied })
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          if (!ok) return Promise.reject(new Error('refused'))
+          copied.push(text)
+          return Promise.resolve()
+        },
+      },
+    })
+    if (!ok) document.execCommand = () => false
+  }, works)
+
+const copied = (page: Page) =>
+  page.evaluate(() => (window as unknown as { copied: string[] }).copied)
+
+test.describe('the page', () => {
+  test('runs the first screen and five sections in order', async ({ page }) => {
+    await page.goto('/')
+
+    const ids = await page
+      .locator('main > section')
+      .evaluateAll((nodes) => nodes.map((node) => node.id))
+
+    expect(ids).toEqual(['top', ...SECTIONS])
   })
-})
 
-test('both logos link to the home page and the skip link still reaches the opening section', async ({
-  page,
-}) => {
-  await page.goto('/')
-
-  await expect(page.locator('.site-nav a.brand')).toHaveAttribute('href', '/')
-  await expect(page.locator('.site-footer a.brand')).toHaveAttribute(
-    'href',
-    '/',
-  )
-  await expect(page.locator('a[href="#top"]')).toHaveCount(1)
-  await expect(page.locator('#top')).toHaveCount(1)
-})
-
-test('the footer mark carries no underline under hover', async ({ page }) => {
-  await page.goto('/')
-  const brand = page.locator('.site-footer a.brand')
-  const link = page.locator('.site-footer a:not(.brand)').first()
-  await brand.scrollIntoViewIfNeeded()
-
-  await link.hover()
-  const linkLine = await link.evaluate(
-    (node) => getComputedStyle(node).textDecorationLine,
-  )
-  await brand.hover()
-  const brandLine = await brand.evaluate(
-    (node) => getComputedStyle(node).textDecorationLine,
-  )
-
-  expect(linkLine).toBe('underline')
-  expect(brandLine).toBe('none')
-})
-
-test.describe('the craft section', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  test('a chip swaps the quote and points both links at that skill', async ({
+  test('scrolls down alone and cuts nothing at an edge at every width', async ({
     page,
   }) => {
     await page.goto('/')
-    const chips = page.locator('#craft .chip')
-    await expect(chips).toHaveCount(8)
+    const faults: string[] = []
+    for (const width of EVERY_WIDTH) {
+      await page.setViewportSize({ width, height: 900 })
+      faults.push(
+        ...(await page.evaluate(() => {
+          const root = document.documentElement
+          const found: string[] = []
+          const at = (what: string) => found.push(`${innerWidth}: ${what}`)
+          if (root.scrollWidth > root.clientWidth) at('sideways scroll')
+          // The tab row scrolls, and the list clips its own rows.
+          const clips = '.tabs, .lst, .menu-list, .sr-only, .skip'
+          for (const node of document.body.querySelectorAll('*')) {
+            const box = node.getBoundingClientRect()
+            if (box.width && box.right > innerWidth + 1 && !node.closest(clips))
+              at(`${node.tagName}.${node.getAttribute('class')} past the edge`)
+          }
+          const reach = (selector: string) => {
+            const range = document.createRange()
+            const node = document.querySelector(selector)
+            if (!node) return 0
+            range.selectNodeContents(node)
+            return range.getBoundingClientRect().right
+          }
+          const code = document.querySelector('.code')?.getBoundingClientRect()
+          if (code?.width && reach('.code') > code.right - 8)
+            at('the test runs past its edge')
+          const hero = document.querySelector('#top')
+          const gutter = hero
+            ? parseFloat(getComputedStyle(hero).paddingRight)
+            : 0
+          if (reach('.intro .cap') > innerWidth - gutter + 1)
+            at('the line under the button runs past the page')
+          const command = document.querySelector('.install-bar code')
+          if (command && command.scrollWidth > command.clientWidth)
+            at('the command in the button is cut')
+          return found
+        })),
+      )
+    }
 
-    await chips.last().click()
-
-    const shown = page.locator('#craft .pair:visible')
-    await expect(shown).toHaveCount(1)
-    await expect(shown.locator('a.path')).toHaveAttribute(
-      'href',
-      /\/blob\/main\/claude\/skills\/systematic-debugging\//,
-    )
-    await expect(shown.locator('a.src')).toHaveAttribute(
-      'href',
-      /obra\/superpowers/,
-    )
-    await expect(chips.last()).toHaveAttribute('aria-pressed', 'true')
+    expect(faults).toEqual([])
   })
 
-  test('sets every quote beside its rule at 1440', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const { width, height } of [DRAWN[0], DRAWN[2]]) {
+      test(`passes the accessibility rules in ${theme} at ${width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.emulateMedia({ colorScheme: theme })
+        await page.goto('/')
+        await page.addScriptTag({ path: AXE })
+
+        const violations = await page.evaluate(async () => {
+          const { axe } = window as unknown as {
+            axe: {
+              run: (
+                context: Document,
+                options: object,
+              ) => Promise<{
+                violations: { id: string; nodes: { target: string[] }[] }[]
+              }>
+            }
+          }
+          const result = await axe.run(document, {
+            runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
+          })
+          return result.violations.map(
+            ({ id, nodes }) =>
+              `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
+          )
+        })
+
+        expect(violations).toEqual([])
+      })
+    }
+  }
+
+  test('links to nothing that is missing', async ({ page }) => {
     await page.goto('/')
-    const chips = page.locator('#craft .chip')
-    const count = await chips.count()
-    expect(count).toBe(8)
 
-    for (let index = 0; index < count; index += 1) {
-      await chips.nth(index).click()
-      const shown = page.locator('#craft .pair:visible')
-      await expect(shown).toHaveCount(1)
-      const quote = await shown.locator('blockquote').boundingBox()
-      const rule = await shown.locator('.rule').boundingBox()
-      expect(quote).not.toBeNull()
-      expect(rule).not.toBeNull()
+    const dead = await page
+      .locator('a')
+      .evaluateAll((links) =>
+        links
+          .map((link) => link.getAttribute('href') ?? '')
+          .filter((href) =>
+            href.startsWith('#')
+              ? href === '#' || !document.querySelector(href)
+              : !href.startsWith('https://'),
+          ),
+      )
 
-      expect(rule!.x).toBeGreaterThan(quote!.x + quote!.width)
-      expect(rule!.y).toBeLessThan(quote!.y + quote!.height)
+    expect(dead).toEqual([])
+  })
+
+  test('draws no line between sections, steps, or around the header and footer', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await scrollTo(page, 900)
+
+    const lined = await page
+      .locator(
+        '.site-nav, .site-nav nav, .site-footer, .site-footer .wrap, main > section, .steps, .steps li, .tabs, .session-list',
+      )
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => {
+            const style = getComputedStyle(node)
+            return (
+              parseFloat(style.borderTopWidth) > 0 ||
+              parseFloat(style.borderBottomWidth) > 0
+            )
+          })
+          .map((node) => node.className),
+      )
+
+    expect(lined).toEqual([])
+  })
+
+  test.describe('with scripts off', () => {
+    test.use({ javaScriptEnabled: false })
+
+    test('reads every section and shows one practice', async ({ page }) => {
+      await page.goto('/')
+
+      for (const id of SECTIONS)
+        await expect(page.locator(`#${id} h2`)).toBeVisible()
+      await expect(page.locator('#practices blockquote:visible')).toHaveCount(1)
+      await expect(page.locator('#install code').first()).toBeVisible()
+      await expect(page.locator('.session-list')).toBeHidden()
+    })
+  })
+})
+
+test.describe('the theme', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`opens in the ${theme} theme of a system set to it`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.goto('/', { waitUntil: 'commit' })
+
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    })
+  }
+
+  test('sets its theme before the first section is parsed', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const seen: (string | null)[] = []
+      Object.assign(window, { seen })
+      new MutationObserver((_, observer) => {
+        if (!document.body) return
+        seen.push(document.documentElement.getAttribute('data-theme'))
+        observer.disconnect()
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: string[] }).seen,
+    )
+
+    expect(seen).toEqual(['light'])
+  })
+
+  test('switches on its button, which names the other one, and stays through a reload', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+    const toggle = page.locator('.theme-toggle')
+    const lightName = await toggle.getAttribute('aria-label')
+
+    await toggle.click()
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(toggle).not.toHaveAttribute('aria-label', lightName ?? '')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+})
+
+test.describe('the header', () => {
+  test('stays at the top and covers what passes under it', async ({ page }) => {
+    await page.goto('/')
+
+    await scrollTo(page, 900)
+
+    const held = await page.evaluate(() => {
+      const bar = document.querySelector('.site-nav')
+      const over = document.elementFromPoint(innerWidth / 2, 20)
+      return {
+        top: bar?.getBoundingClientRect().top,
+        covers: over !== null && bar?.contains(over),
+      }
+    })
+    expect(held).toEqual({ top: 0, covers: true })
+  })
+
+  for (const { width, height } of DRAWN) {
+    test(`lands and marks each section it links to at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+
+      for (const id of SECTIONS) {
+        if (width <= 900) await page.locator('.menu-btn').click()
+        const row = width <= 900 ? '.menu-panel' : '.links'
+        await page.locator(`${row} > a[href="#${id}"]`).click()
+
+        await expect.poll(() => marked(page), SETTLE).toEqual([id])
+        const gap = await page.evaluate((section) => {
+          const heading = document.querySelector(`#${section} h2`)
+          const bar = document.querySelector('.site-nav')
+          if (!heading || !bar) return -1
+          return (
+            heading.getBoundingClientRect().top -
+            bar.getBoundingClientRect().bottom
+          )
+        }, id)
+        // The last section is short, so the page's end can hold it lower.
+        expect(gap).toBeGreaterThanOrEqual(0)
+        expect(gap).toBeLessThan(height / 2)
+        if (width <= 900) await expect(page.locator('.menu-panel')).toBeHidden()
+      }
+
+      await page.locator('.site-nav .brand').click()
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY), SETTLE)
+        .toBe(0)
+    })
+  }
+
+  for (const viewport of [
+    ...DRAWN,
+    { width: 1280, height: 650 },
+    { width: 2560, height: 1400 },
+  ]) {
+    test(`marks the section being read all the way down at ${viewport.width} by ${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('/')
+
+      const wrong = await page.evaluate(async (ids) => {
+        const root = document.documentElement
+        const end = root.scrollHeight - innerHeight
+        const found: string[] = []
+        const frame = () => new Promise((done) => requestAnimationFrame(done))
+        for (let top = 0; top <= end + 90; top += 90) {
+          window.scrollTo({ top, behavior: 'instant' })
+          await frame()
+          await frame()
+          const read = ids.filter((id) => {
+            const heading = document.querySelector(`#${id} h2`)
+            const y = heading?.getBoundingClientRect().top ?? Infinity
+            return y < innerHeight * 0.6
+          })
+          const want = scrollY >= end - 2 ? ids.at(-1) : read.at(-1)
+          const got = document.querySelector<HTMLElement>(
+            '.links > [aria-current]',
+          )?.dataset.section
+          if (got !== want) found.push(`${top}: ${got} for ${want}`)
+        }
+        return found
+      }, SECTIONS)
+
+      expect(wrong).toEqual([])
+    })
+  }
+
+  test('lets go of a pressed link on a scroll that sends no wheel or key', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.locator('.links > a[href="#install"]').click()
+    await expect.poll(() => marked(page), SETTLE).toEqual(['install'])
+    // The marker holds until the page has stood still for a moment.
+    await page.waitForTimeout(400)
+
+    await page.evaluate(() =>
+      document.querySelector('#checks')?.scrollIntoView(),
+    )
+
+    await expect.poll(() => marked(page), SETTLE).toEqual(['checks'])
+  })
+
+  test('marks where Back lands', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.links > a[href="#practices"]').click()
+    await expect.poll(() => marked(page), SETTLE).toEqual(['practices'])
+    await page.locator('.links > a[href="#install"]').click()
+    await expect.poll(() => marked(page), SETTLE).toEqual(['install'])
+
+    await page.goBack()
+
+    await expect.poll(() => marked(page), SETTLE).toEqual(['practices'])
+  })
+
+  test('marks a link by weight and ink, moving no link', async ({ page }) => {
+    await page.goto('/')
+    const row = page.locator('.links > a')
+    const lefts = () =>
+      row.evaluateAll((links) =>
+        links.map((link) => link.getBoundingClientRect().left),
+      )
+    const before = await lefts()
+
+    await page.locator('.links > a[href="#how"]').click()
+    await expect.poll(() => marked(page), SETTLE).toEqual(['how'])
+
+    const [now, other] = await Promise.all(
+      ['how', 'checks'].map((id) =>
+        page.locator(`.links > a[href="#${id}"]`).evaluate((link) => {
+          const { fontWeight, color, textDecorationLine } =
+            getComputedStyle(link)
+          return { fontWeight, color, textDecorationLine }
+        }),
+      ),
+    )
+    expect(now?.fontWeight).toBe('650')
+    expect(other?.fontWeight).toBe('500')
+    expect(now?.color).not.toBe(other?.color)
+    expect(now?.textDecorationLine).toBe('none')
+    expect(await lefts()).toEqual(before)
+  })
+})
+
+test.describe('the menu', () => {
+  for (const { width, height } of DRAWN.slice(1)) {
+    test(`opens inside the screen with nothing over it after a scroll at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await expect(page.locator('.menu-panel')).toBeHidden()
+      await scrollTo(page, 900)
+
+      await page.locator('.menu-btn').click()
+
+      const drawn = await page.locator('.menu-panel').evaluate((panel) => {
+        const box = panel.getBoundingClientRect()
+        const top = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + 4,
+        )
+        return {
+          inside: box.left >= 0 && box.right <= innerWidth,
+          onTop: panel.contains(top),
+        }
+      })
+      expect(drawn).toEqual({ inside: true, onTop: true })
+    })
+  }
+
+  test.describe('at 768', () => {
+    test.use({ viewport: { width: 768, height: 1024 } })
+
+    test('closes on Escape and returns focus to its button', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      await page.locator('.menu-btn').click()
+
+      await page.keyboard.press('Escape')
+
+      await expect(page.locator('.menu-panel')).toBeHidden()
+      await expect(page.locator('.menu-btn')).toBeFocused()
+    })
+
+    test('closes on a press outside it', async ({ page }) => {
+      await page.goto('/')
+      await page.locator('.menu-btn').click()
+
+      await page.mouse.click(300, 900)
+
+      await expect(page.locator('.menu-panel')).toBeHidden()
+    })
+
+    test('closes once focus moves past its last link', async ({ page }) => {
+      await page.goto('/')
+      await page.locator('.menu-btn').click()
+      await page.locator('.menu-panel a').last().focus()
+      await expect(page.locator('.menu-panel')).toBeVisible()
+
+      await page.locator('.theme-toggle').focus()
+
+      await expect(page.locator('.menu-panel')).toBeHidden()
+    })
+  })
+})
+
+test.describe('the first screen', () => {
+  for (const { width, height } of DRAWN) {
+    test(`stacks the title, its line, and the button on one edge at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+
+      const boxes = await Promise.all(
+        ['h1', '.intro .lead', '.install-bar'].map(async (part) => {
+          const box = await page.locator(`#top ${part}`).boundingBox()
+          expect(box).not.toBeNull()
+          return box!
+        }),
+      )
+
+      expect(new Set(boxes.map((box) => Math.round(box.x))).size).toBe(1)
+      expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height)
+      expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height)
+    })
+  }
+
+  test('sets the guidance beside the name of the test it shaped at 1280', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DRAWN[0])
+    await page.goto('/')
+    const code = await page.locator('#top .code').boundingBox()
+    const said = await page.locator('#top .aside .file').boundingBox()
+    expect(code).not.toBeNull()
+    expect(said).not.toBeNull()
+
+    expect(said!.x).toBeGreaterThan(code!.x + code!.width)
+    // The first line of the test runs from 20 to 56 px under its edge.
+    expect(said!.y).toBeGreaterThan(code!.y)
+    expect(said!.y).toBeLessThan(code!.y + 56)
+  })
+
+  test('leaves the test out on a phone and keeps the guidance', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DRAWN[2])
+    await page.goto('/')
+
+    await expect(page.locator('#top .code')).toBeHidden()
+    await expect(page.locator('#top .guidance')).toBeVisible()
+  })
+})
+
+test.describe('copying', () => {
+  for (const { width, height } of [DRAWN[0], DRAWN[2]]) {
+    test(`takes both commands from the first screen and says so for 1.6 s at ${width}`, async ({
+      page,
+    }) => {
+      await stubClipboard(page)
+      await page.clock.install()
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      const bar = page.locator('.install-bar')
+      const before = await bar.boundingBox()
+
+      await bar.click()
+
+      await expect(bar.locator('[data-state="done"]')).toBeVisible()
+      await expect(bar.locator('[data-state="rest"]')).toBeHidden()
+      expect(await copied(page)).toEqual([
+        'claude plugin install canon --marketplace erclx/canon\nbun install --global @erclx/canon',
+      ])
+      expect(await bar.boundingBox()).toEqual(before)
+      await page.clock.runFor(100)
+      await expect(page.locator('#copy-status')).toHaveText(/both/)
+      await page.clock.runFor(1_400)
+      await expect(bar.locator('[data-state="done"]')).toBeVisible()
+      await page.clock.runFor(200)
+      await expect(bar.locator('[data-state="rest"]')).toBeVisible()
+      await expect(page.locator('#copy-status')).toHaveText('')
+    })
+  }
+
+  test('starts the time again on a second press', async ({ page }) => {
+    await stubClipboard(page)
+    await page.clock.install()
+    await page.goto('/')
+    const bar = page.locator('.install-bar')
+    await bar.click()
+    await expect(bar).toHaveClass(/done/)
+    await page.clock.runFor(1_200)
+
+    await bar.click()
+    await expect.poll(async () => (await copied(page)).length).toBe(2)
+    await page.clock.runFor(1_200)
+
+    await expect(bar).toHaveClass(/done/)
+  })
+
+  for (const { width, height } of DRAWN) {
+    test(`takes one command from its own box, holding its row at ${width}`, async ({
+      page,
+    }) => {
+      await stubClipboard(page)
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      const rows = page.locator('#install .gets li')
+      await expect(rows).toHaveCount(2)
+
+      for (const row of await rows.all()) {
+        const button = row.locator('.one')
+        const tall = (await row.boundingBox())?.height
+        await expect(button.locator('.icon:visible')).toHaveCount(1)
+
+        await button.click()
+
+        await expect(button.locator('.icon.ok')).toBeVisible()
+        await expect(button.locator('.icon:visible')).toHaveCount(1)
+        const shown = (await row.locator('code').innerText()).replace(
+          /\s+/g,
+          ' ',
+        )
+        expect((await copied(page)).at(-1)).toBe(shown.trim())
+        expect((await row.boundingBox())?.height).toBe(tall)
+      }
+    })
+  }
+
+  test('says it failed where the browser refuses, in both places', async ({
+    page,
+  }) => {
+    await stubClipboard(page, false)
+    await page.goto('/')
+
+    await page.locator('.install-bar').click()
+    await expect(
+      page.locator('.install-bar [data-state="failed"]'),
+    ).toBeVisible()
+    await expect(page.locator('#copy-status')).toHaveText(/by hand/)
+
+    const one = page.locator('#install .one').first()
+    await one.click()
+    await expect(one).toHaveClass(/failed/)
+    const word = await one.evaluate(
+      (button) => getComputedStyle(button, '::before').content,
+    )
+    expect(word).toContain('Failed')
+  })
+})
+
+test.describe('the practices', () => {
+  const open = (page: Page) =>
+    page.evaluate(() => ({
+      tab: [...document.querySelectorAll('[role="tab"]')].findIndex(
+        (tab) => tab.getAttribute('aria-selected') === 'true',
+      ),
+      panels: [...document.querySelectorAll('[role="tabpanel"]')].flatMap(
+        (panel, index) =>
+          getComputedStyle(panel).visibility === 'visible' ? [index] : [],
+      ),
+    }))
+
+  for (const { width, height } of DRAWN) {
+    test(`shows each pick in one spot, never moving the page at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      expect(await open(page)).toEqual({ tab: 1, panels: [1] })
+      const tall = await pageHeight(page)
+      const tops = await page
+        .locator('[role="tabpanel"]')
+        .evaluateAll((panels) =>
+          panels.map((panel) => Math.round(panel.getBoundingClientRect().top)),
+        )
+      expect(new Set(tops).size).toBe(1)
+
+      for (const index of [0, 1, 2, 3, 4]) {
+        await page.locator(`#tab-${index}`).click()
+
+        expect(await open(page)).toEqual({ tab: index, panels: [index] })
+        expect(await pageHeight(page)).toBe(tall)
+      }
+    })
+  }
+
+  test('moves by arrow, Home, and End, and wraps past the last', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.locator('#tab-4').click()
+
+    await page.keyboard.press('ArrowRight')
+    expect(await open(page)).toEqual({ tab: 0, panels: [0] })
+    await expect(page.locator('#tab-0')).toBeFocused()
+
+    await page.keyboard.press('ArrowLeft')
+    expect(await open(page)).toEqual({ tab: 4, panels: [4] })
+    await page.keyboard.press('Home')
+    expect(await open(page)).toEqual({ tab: 0, panels: [0] })
+    await page.keyboard.press('End')
+    expect(await open(page)).toEqual({ tab: 4, panels: [4] })
+  })
+
+  test('brings a picked tab into view on a phone', async ({ page }) => {
+    await page.setViewportSize(DRAWN[2])
+    await page.goto('/')
+    await page.locator('#tab-1').focus()
+
+    await page.keyboard.press('End')
+
+    await expect(page.locator('#tab-4')).toBeInViewport({ ratio: 1, ...SETTLE })
+  })
+
+  test('holds one stop in the tab order', async ({ page }) => {
+    await page.goto('/')
+
+    const stops = await page
+      .locator('[role="tab"]')
+      .evaluateAll((tabs) =>
+        tabs.map((tab) => (tab as HTMLButtonElement).tabIndex),
+      )
+
+    expect(stops).toEqual([-1, 0, -1, -1, -1])
+  })
+})
+
+test.describe('the checks', () => {
+  test('fills the merge card alone, and drops a shadow behind it on light alone', async ({
+    page,
+  }) => {
+    const look = () =>
+      page.locator('#checks .card').evaluateAll((cards) =>
+        cards.map((card) => {
+          const { backgroundColor, boxShadow } = getComputedStyle(card)
+          return { backgroundColor, shadow: boxShadow.includes('8px 8px') }
+        }),
+      )
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+    const light = await look()
+    await page.locator('.theme-toggle').click()
+    const dark = await look()
+
+    expect(light.map((card) => card.shadow)).toEqual([false, false, true])
+    expect(dark.map((card) => card.shadow)).toEqual([false, false, false])
+    for (const cards of [light, dark]) {
+      expect(cards[0]!.backgroundColor).toBe(cards[1]!.backgroundColor)
+      expect(cards[2]!.backgroundColor).not.toBe(cards[0]!.backgroundColor)
     }
   })
 
-  test('stacks the rule under its quote at 834', async ({ page }) => {
-    await page.setViewportSize({ width: 834, height: 900 })
+  test('sets the merge beside the other two at 768 and last under them on a phone', async ({
+    page,
+  }) => {
+    const boxes = () =>
+      page.locator('#checks .card').evaluateAll((cards) =>
+        cards.map((card) => {
+          const { left, right, top, bottom } = card.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }),
+      )
+    await page.setViewportSize(DRAWN[1])
     await page.goto('/')
-    const shown = page.locator('#craft .pair:visible')
-    const quote = await shown.locator('blockquote').boundingBox()
-    const rule = await shown.locator('.rule').boundingBox()
-    expect(quote).not.toBeNull()
-    expect(rule).not.toBeNull()
+    const wide = await boxes()
+    await page.setViewportSize(DRAWN[2])
+    const narrow = await boxes()
 
-    expect(rule!.y).toBeGreaterThan(quote!.y + quote!.height)
-  })
-
-  test('sets the quote larger than the rule it became', async ({ page }) => {
-    await page.goto('/')
-    const size = (selector: string) =>
-      page
-        .locator(selector)
-        .first()
-        .evaluate((node) => parseFloat(getComputedStyle(node).fontSize))
-
-    expect(await size('#craft .pair:visible blockquote')).toBeGreaterThan(
-      await size('#craft .pair:visible .rule .text'),
-    )
+    expect(wide[2]!.left).toBeGreaterThan(wide[0]!.right)
+    expect(wide[2]!.top).toBe(wide[0]!.top)
+    expect(wide[2]!.bottom).toBe(wide[1]!.bottom)
+    expect(narrow[2]!.top).toBeGreaterThan(narrow[1]!.bottom)
+    expect(narrow[2]!.left).toBe(narrow[0]!.left)
   })
 })
 
-test.describe('the opening relay', () => {
-  test('passes the change card to card, and Pause holds it', async ({
+test.describe('the agent list', () => {
+  const list = (page: Page) => page.locator('#av-list')
+  const ask = (page: Page) => page.locator('#av-ask')
+  /** The list's words without its ages, which step on their own. */
+  const words = async (page: Page) =>
+    (await list(page).innerText()).replace(/\d+[mh]\b/g, '')
+
+  for (const { width, height } of DRAWN) {
+    test(`opens with every row whole and clear of its prompt at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+
+      const drawn = await page.evaluate(() => {
+        const box = document.querySelector('#av-list')?.getBoundingClientRect()
+        const prompt = document
+          .querySelector('.session-list .prompt')
+          ?.getBoundingClientRect()
+        const rows = [...document.querySelectorAll('#av-list .r')]
+        const counts = document.querySelector('#av-counts')
+        return {
+          rows: rows.length,
+          faded: rows.filter((row) => getComputedStyle(row).opacity !== '1')
+            .length,
+          over: rows.filter(
+            (row) =>
+              row.getBoundingClientRect().bottom > (box?.bottom ?? 0) + 1,
+          ).length,
+          crosses: (box?.bottom ?? 0) > (prompt?.top ?? 0) + 1,
+          countsCut: (counts?.scrollWidth ?? 1) > (counts?.clientWidth ?? 0),
+        }
+      })
+
+      expect(drawn.rows).toBeGreaterThan(5)
+      expect(drawn).toMatchObject({
+        faded: 0,
+        over: 0,
+        crosses: false,
+        countsCut: false,
+      })
+    })
+  }
+
+  test('selects the pinned row by its fill, with no blue on light', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+
+    const look = await page.evaluate(() => {
+      const pin = document.querySelector('#av-list .pin')
+      const blue = [
+        ...document.querySelectorAll('#av-list .pin *, #av-list .pr'),
+      ].filter((node) => {
+        const [r = 0, g = 0, b = 0] = (
+          getComputedStyle(node).color.match(/\d+/g) ?? []
+        ).map(Number)
+        return b - Math.max(r, g) > 20
+      })
+      return {
+        fill: pin && getComputedStyle(pin, '::before').opacity,
+        blue: blue.length,
+      }
+    })
+
+    expect(look).toEqual({ fill: '1', blue: 0 })
+  })
+
+  test('fills the row under the pointer lighter than the selected one', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const row = list(page).locator('.r:not(.pin)').first()
+    const size = await row.boundingBox()
+
+    await row.hover()
+
+    await expect(row).toHaveClass(/hot/)
+    const look = await row.evaluate((node) => ({
+      fill: getComputedStyle(node, '::before').opacity,
+      own: getComputedStyle(node).backgroundColor,
+      shadow: getComputedStyle(node).boxShadow,
+    }))
+    expect(look).toEqual({
+      fill: '0.45',
+      own: 'rgba(0, 0, 0, 0)',
+      shadow: 'none',
+    })
+    expect((await row.boundingBox())?.height).toBe(size?.height)
+  })
+
+  for (const { width, height } of DRAWN) {
+    test(`opens Canon skills on / and takes one, holding the page at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      const tall = await pageHeight(page)
+      const menu = page.locator('#av-menu')
+
+      await ask(page).click()
+      await page.keyboard.type('/')
+      await expect(menu).toBeVisible()
+      await page.keyboard.press('ArrowDown')
+      await expect(menu.locator('.mi.on')).toHaveAttribute('data-i', '1')
+      await page.keyboard.type('test-c')
+      await expect(menu.locator('.mi.on .mn')).toHaveText('/canon:test-craft')
+      await page.keyboard.press('Enter')
+
+      await expect(ask(page)).toHaveValue('/canon:test-craft ')
+      await expect(menu).toBeHidden()
+      expect(await pageHeight(page)).toBe(tall)
+    })
+  }
+
+  test('says when no skill matches, and Escape closes the menu', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const menu = page.locator('#av-menu')
+    await ask(page).click()
+
+    await page.keyboard.type('/zzz')
+    await expect(menu).toHaveText('No matching command')
+    await page.keyboard.press('Escape')
+
+    await expect(menu).toBeHidden()
+    await expect(ask(page)).toHaveValue('/zzz')
+  })
+
+  test('enters shell mode on ! and leaves it on Backspace', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const prompt = page.locator('.session-list .prompt')
+    await ask(page).click()
+
+    await page.keyboard.type('!ls')
+    await expect(prompt).toHaveClass(/shell/)
+    await expect(ask(page)).toHaveValue('ls')
+    await ask(page).fill('')
+    await page.keyboard.press('Backspace')
+
+    await expect(prompt).not.toHaveClass(/shell/)
+  })
+
+  test('starts a planner on a typed task and puts no markup in the list', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await ask(page).click()
+
+    await page.keyboard.type('Please add <b>dark mode</b> to the settings')
+    await page.keyboard.press('Enter')
+
+    await expect(list(page)).toContainText('planner-add-b-dark')
+    await expect(list(page).locator('b')).toHaveCount(0)
+    await expect(page.locator('.session-list .keys')).toContainText('demo')
+  })
+
+  test('says a shell command runs nothing, then shows its hints again', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.goto('/')
+    const keys = page.locator('.session-list .keys')
+    const usual = await keys.innerText()
+    await ask(page).click()
+
+    await page.keyboard.type('!rm x')
+    await page.keyboard.press('Enter')
+    await expect(keys).toContainText('nothing runs')
+    await page.clock.runFor(2_700)
+
+    await expect(keys).toHaveText(usual)
+  })
+
+  test('keeps eight typed tasks inside the list on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DRAWN[2])
+    await page.goto('/')
+    await ask(page).click()
+
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.type(`task number${index}`)
+      await page.keyboard.press('Enter')
+    }
+
+    const over = await list(page).evaluate(
+      (box) =>
+        [...box.querySelectorAll<HTMLElement>('.r:not(.leave)')].filter(
+          (row) =>
+            parseFloat(row.style.top) + row.offsetHeight > box.clientHeight,
+        ).length,
+    )
+    expect(over).toBe(0)
+  })
+
+  test('rests off screen, moves in view, and holds on Pause and while typed in', async ({
     page,
   }) => {
     await page.clock.install()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
-    const cards = page.locator('#top .relay .st')
-    const pause = page.locator('#top .pz-relay')
-    await expect(cards).toHaveCount(5)
-    await expect(cards.nth(0)).toHaveClass(/(^| )act( |$)/, SETTLE)
+    const pause = page.locator('#agents .pz')
+    const start = await words(page)
+    await page.clock.runFor(8_000)
+    expect(await words(page)).toBe(start)
 
-    await page.clock.runFor(1_400)
-    await expect(cards.nth(1)).toHaveClass(/(^| )act( |$)/, SETTLE)
+    await page.locator('.session-list').scrollIntoViewIfNeeded()
+    await page.mouse.move(2, 2)
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(2_600)
+        return (await words(page)) === start
+      }, SETTLE)
+      .toBe(false)
+
     await pause.click()
-    await page.clock.runFor(5_000)
+    await page.mouse.move(2, 2)
+    await expect(pause).toHaveAttribute('aria-label', /^Play/)
+    const paused = await words(page)
+    await page.clock.runFor(8_000)
+    expect(await words(page)).toBe(paused)
 
-    await expect(cards.nth(1)).toHaveClass(/(^| )act( |$)/)
-    await expect(pause).toHaveText('Play')
-    await expect(pause).toHaveAccessibleName('Play the handoff')
+    await pause.click()
+    await page.mouse.move(2, 2)
+    await page.clock.runFor(8_000)
+    expect(await words(page)).not.toBe(paused)
+
+    await ask(page).click()
+    await page.mouse.move(2, 2)
+    await page.clock.runFor(500)
+    const typing = await words(page)
+    await page.clock.runFor(8_000)
+    expect(await words(page)).toBe(typing)
   })
 
-  test('rests with every card unlit and no pause under reduced motion', async ({
+  test('rests under reduced motion with no Pause, and its prompt still works', async ({
     page,
   }) => {
+    await page.clock.install()
     await page.goto('/')
-    await expect(page.locator('#top .relay .st')).toHaveCount(5)
+    await page.locator('.session-list').scrollIntoViewIfNeeded()
+    const start = await words(page)
 
-    await expect(page.locator('#top .relay .st.act')).toHaveCount(0)
-    await expect(page.locator('#top .pz-relay')).toBeHidden()
-  })
+    await page.clock.runFor(8_000)
 
-  test('stacks the orchestrator above the cards at 390', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 })
-    await page.goto('/')
-    const bar = await page.locator('#top .ob').boundingBox()
-    const first = await page.locator('#top .relay .st').first().boundingBox()
-    expect(bar).not.toBeNull()
-    expect(first).not.toBeNull()
-
-    expect(bar!.y + bar!.height).toBeLessThanOrEqual(first!.y)
+    expect(await words(page)).toBe(start)
+    await expect(page.locator('#agents .pz')).toBeHidden()
+    await ask(page).click()
+    await page.keyboard.type('/')
+    await expect(page.locator('#av-menu')).toBeVisible()
   })
 })
 
-test.describe('the worktree graph', () => {
-  test('draws its branches out of main once the graph is in view', async ({
+test.describe('the keyboard', () => {
+  test.skip(
+    ({ browserName }) => browserName === 'webkit',
+    'WebKit leaves links out of the Tab order unless the system asks for them',
+  )
+
+  test('reaches the skip link first, then rings every stop clear of the header', async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
-    const section = page.locator('#worktrees')
-    const tracks = page.locator('#worktrees .track')
-    await expect(section).toHaveClass(/(^| )armed( |$)/)
-    await expect(section).not.toHaveClass(/(^| )in( |$)/)
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.skip')).toBeFocused()
+    await expect(page.locator('.skip')).toBeInViewport({ ratio: 1 })
 
-    await page.locator('#worktrees .graph').scrollIntoViewIfNeeded()
+    const faults: string[] = []
+    let stops = 0
+    for (; stops < 60; stops += 1) {
+      await page.keyboard.press('Tab')
+      const stop = await page.evaluate(() => {
+        const node = document.activeElement
+        if (!node || node === document.body) return null
+        const ringed = [node, node.parentElement].some((box) => {
+          if (!box) return false
+          const { outlineStyle, outlineWidth } = getComputedStyle(box)
+          return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2
+        })
+        const bar = document.querySelector('.site-nav')
+        const under =
+          !bar?.contains(node) &&
+          node.getBoundingClientRect().top <
+            (bar?.getBoundingClientRect().bottom ?? 0)
+        return {
+          name: node.getAttribute('aria-label') ?? node.textContent?.trim(),
+          ringed,
+          under,
+        }
+      })
+      if (!stop) break
+      if (!stop.ringed) faults.push(`${stop.name} shows no ring`)
+      if (stop.under) faults.push(`${stop.name} sits under the header`)
+    }
 
-    await expect(section).toHaveClass(/(^| )in( |$)/, SETTLE)
-    await expect(tracks).toHaveCount(3)
-    await expect(tracks.first()).toHaveCSS('transform', 'none', SETTLE)
+    expect(stops).toBeGreaterThan(20)
+    expect(faults).toEqual([])
   })
 
-  test('shows its branches drawn under reduced motion', async ({ page }) => {
+  test('leaves the practices row for the source of the open one', async ({
+    page,
+  }) => {
     await page.goto('/')
-    const tracks = page.locator('#worktrees .track')
-    await expect(tracks).toHaveCount(3)
+    await page.locator('#tab-1').focus()
 
-    await expect(page.locator('#worktrees')).not.toHaveClass(/(^| )armed( |$)/)
-    await expect(tracks.first()).toHaveCSS('transform', 'none')
-    await expect(page.locator('#worktrees .meta').first()).toHaveCSS(
-      'opacity',
-      '1',
-    )
+    await page.keyboard.press('Tab')
+
+    await expect(page.locator('#panel-1 .src a')).toBeFocused()
   })
 })
 
-test.describe('the guardrail stamps', () => {
-  test('land in firing order once the grid is in view', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-    const stamps = page.locator('#guardrails .stamp')
-    await expect(stamps).toHaveCount(4)
-    await expect(page.locator('#guardrails')).toHaveClass(/(^| )armed( |$)/)
-    await expect(stamps.first()).toHaveCSS('opacity', '0')
+test.describe('a finger', () => {
+  test.use({ viewport: DRAWN[2], hasTouch: true })
+  test.skip(
+    ({ browserName }) => browserName === 'firefox',
+    'Firefox reports a fine pointer whatever the emulation',
+  )
 
-    await page.locator('#guardrails .grid').scrollIntoViewIfNeeded()
-    await expect(page.locator('#guardrails')).toHaveClass(
-      /(^| )in( |$)/,
-      SETTLE,
-    )
-    const delays = await stamps.evaluateAll((nodes) =>
-      nodes.map((node) => parseFloat(getComputedStyle(node).transitionDelay)),
+  test('gets 44 px targets, and a tapped prompt draws no ring', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    test.skip(
+      !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
+      'this engine emulates touch with a fine pointer',
     )
 
-    expect(delays).toEqual([...delays].sort((a, b) => a - b))
-    expect(new Set(delays).size).toBe(4)
-    await expect(stamps.last()).toHaveCSS('opacity', '1', SETTLE)
-  })
-
-  test('show all four landed under reduced motion', async ({ page }) => {
-    await page.goto('/')
-    const stamps = page.locator('#guardrails .stamp')
-    await expect(stamps).toHaveCount(4)
-
-    await expect(page.locator('#guardrails')).not.toHaveClass(/(^| )armed( |$)/)
-    await expect(stamps.last()).toHaveCSS('opacity', '1')
-  })
-
-  test('stack one stamp a row at 390', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 })
-    await page.goto('/')
-    const boxes = await page
-      .locator('#guardrails .stamp')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getBoundingClientRect().left),
+    const small = await page
+      .locator(
+        '.site-nav button, .site-nav .brand, .install-bar, #install .one, [role="tab"], #agents .pz, .site-footer a, .cap a, #panel-1 .src a',
       )
-
-    expect(boxes).toHaveLength(4)
-    expect(new Set(boxes).size).toBe(1)
-  })
-})
-
-test.describe('the records fan', () => {
-  test('a chip brings its record to the front', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-    const chips = page.locator('#records .chip')
-    await expect(chips).toHaveCount(12)
-    const front = page.locator('#records .sheet[data-at="0"]')
-    await expect(front).toHaveAttribute('aria-label', 'Plan')
-
-    await chips.filter({ hasText: 'Board' }).click()
-
-    await expect(front).toHaveAttribute('aria-label', 'Board')
-    await expect(front).toContainText('In flight')
-    await expect(chips.filter({ hasText: 'Board' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await expect(
-      page.locator('#records .sheet:not([aria-hidden])'),
-    ).toHaveCount(1)
-  })
-
-  test('fans the two records either side of the front one', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-
-    const shown = await page
-      .locator('#records .sheet')
       .evaluateAll((nodes) =>
         nodes
-          .filter((node) => getComputedStyle(node).visibility === 'visible')
-          .map((node) => node.getAttribute('aria-label')),
+          .filter((node) => {
+            const { height } = node.getBoundingClientRect()
+            return height > 0 && height < 43.5
+          })
+          .map((node) => node.textContent?.trim()),
       )
+    expect(small).toEqual([])
 
-    expect(shown).toEqual(['Intake', 'Groundwork', 'Plan', 'Task', 'Board'])
+    await page.locator('#av-ask').tap()
+    await page.keyboard.type('/')
+    await expect(page.locator('.session-list .fld')).toHaveCSS(
+      'outline-style',
+      'none',
+    )
+    const row = await page.locator('.mi').first().boundingBox()
+    expect(row!.height).toBeGreaterThanOrEqual(44)
   })
+})
 
-  const fanWidths = [
-    641, 700, 762, 768, 900, 901, 1024, 1155, 1263, 1279, 1280, 1359, 1360,
-    1409, 1440,
-  ]
-
-  for (const width of fanWidths) {
-    test(`keeps every fanned sheet inside its column and the window at ${width}`, async ({
+test.describe('the footer', () => {
+  for (const [width, columns] of [
+    [1280, 4],
+    [768, 3],
+    [390, 2],
+  ] as const) {
+    test(`sets its lists in ${columns} columns at ${width}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/')
 
-      const edges = await page.locator('#records .fan').evaluate((fan) => {
-        const boxes = [...fan.querySelectorAll('.sheet')]
-          .filter((node) => getComputedStyle(node).visibility === 'visible')
-          .map((node) => node.getBoundingClientRect())
-        return {
-          column: fan.getBoundingClientRect().right,
-          window: document.documentElement.clientWidth,
-          lefts: boxes.map((box) => box.left),
-          rights: boxes.map((box) => box.right),
-        }
-      })
+      const lefts = await page
+        .locator('.site-footer .wrap > div')
+        .evaluateAll((parts) =>
+          parts.map((part) => Math.round(part.getBoundingClientRect().left)),
+        )
 
-      expect(edges.rights).toHaveLength(5)
-      expect(Math.max(...edges.rights)).toBeLessThanOrEqual(edges.column)
-      expect(Math.max(...edges.rights)).toBeLessThanOrEqual(edges.window)
-      expect(Math.min(...edges.lefts)).toBeGreaterThanOrEqual(0)
+      expect(lefts).toHaveLength(4)
+      expect(new Set(lefts).size).toBe(columns)
     })
   }
 
-  test('shows the front record alone at 390', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 })
+  test('keeps the current section mark out of its own links', async ({
+    page,
+  }) => {
     await page.goto('/')
-    await expect(page.locator('#records .sheet')).toHaveCount(12)
 
-    await expect(page.locator('#records .sheet:visible')).toHaveCount(1)
+    await page.locator('.site-footer a[href="#practices"]').click()
+
+    await expect.poll(() => marked(page), SETTLE).toEqual(['practices'])
+    await expect(page.locator('.site-footer [aria-current]')).toHaveCount(0)
   })
-})
-
-test.describe('at the 320 pixel floor', () => {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`the ${theme} page scrolls no wider than the viewport`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme: theme })
-      await page.setViewportSize({ width: 320, height: 800 })
-      await page.goto('/')
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      )
-
-      expect(overflow).toBe(0)
-    })
-  }
 })
 
 test.describe('the social card', () => {
@@ -696,421 +1204,5 @@ test.describe('the page name', () => {
       'content',
       'canon.erclx.com',
     )
-  })
-})
-
-test.describe('the board night', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  /** The first move lands this long after the board arrives, and each next one a beat later. */
-  const FIRST = 600
-  const BEAT = 1200
-  const MOVES = 6
-
-  const settleFonts = (page: Page) =>
-    page.evaluate(async () => {
-      await document.fonts.ready
-    })
-
-  // An installed clock still flows on real time, so it pauses once the bar marks the night started.
-  const arrive = async (page: Page) => {
-    await page.locator('#board .after .bd').scrollIntoViewIfNeeded()
-    await expect(page.locator('#board .pg')).toHaveClass(
-      /(^| )run( |$)/,
-      SETTLE,
-    )
-    await expect(page.locator('#board .after .stamp')).toHaveText(/^23:00 /)
-    // A target read a moment ago can already be past on a slow engine, so it sits a margin ahead.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100)
-  }
-
-  test('replays the night a move a beat, and Replay starts it again', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.clock.install()
-    await page.goto('/')
-    const stamp = page.locator('#board .after .stamp')
-
-    await arrive(page)
-    await page.clock.runFor(FIRST)
-    await expect(stamp).toHaveText(
-      /^23:40 · the orchestrator moves take-timer$/,
-    )
-    await page.clock.runFor(MOVES * BEAT)
-    await expect(stamp).toHaveText(/what you come back to$/)
-    await expect(page.locator('#board .after .cd.wt')).toHaveCount(1)
-    await page.locator('#board .replay').click()
-
-    await expect(stamp).toHaveText(/^23:00 /)
-  })
-
-  for (const width of [1440, 390]) {
-    test(`holds the section at one height through the night at ${width}`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ reducedMotion: 'no-preference' })
-      await page.setViewportSize({ width, height: 900 })
-      await page.clock.install()
-      await page.goto('/')
-      await settleFonts(page)
-      const section = page.locator('#board')
-      // Firefox reports a still box with float noise in the sixth decimal, so a hundredth of a pixel is the grain.
-      const height = async () =>
-        Math.round(((await section.boundingBox())?.height ?? 0) * 100) / 100
-      const before = await height()
-      expect(before).toBeGreaterThan(0)
-
-      await arrive(page)
-      const during: number[] = []
-      for (let step = 0; step < MOVES * 4 + 2; step += 1) {
-        await page.clock.runFor(BEAT / 4)
-        during.push(await height())
-      }
-
-      await expect(page.locator('#board .after .stamp')).toHaveText(
-        /what you come back to$/,
-      )
-      expect(new Set([...during, await height()])).toEqual(new Set([before]))
-    })
-  }
-
-  test('starts the night only once the moving board is in view', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.clock.install()
-    await page.goto('/')
-    const stamp = page.locator('#board .after .stamp')
-    await expect(page.locator('#board')).toHaveClass(/(^| )armed( |$)/)
-
-    await page.evaluate(() => {
-      const board = document.getElementById('board')
-      if (!board) throw new Error('the page carries no #board section')
-      window.scrollBy(0, board.getBoundingClientRect().top - innerHeight + 300)
-    })
-    await page.clock.runFor(FIRST + 2 * BEAT)
-    await expect(stamp).toHaveText(/^23:00 /)
-    await page.locator('#board .after .bd').scrollIntoViewIfNeeded()
-    await page.clock.runFor(FIRST)
-
-    await expect(stamp).toHaveText(/^23:40 /, SETTLE)
-  })
-
-  test('opens a slot, carries the row, and keeps it in place through a scroll', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.clock.install()
-    await page.goto('/')
-    const after = page.locator('#board .after')
-    const ghost = page.locator('#board .ghost')
-    const fly = page.locator('#board .fly')
-    const moved = page.locator('#board .after .cd.mv')
-    /** A box in the second board's frame, where the slot and the landed row are drawn. */
-    const offset = async (node: typeof ghost) => {
-      const frame = await after.boundingBox()
-      const box = await node.boundingBox()
-      if (!frame || !box) throw new Error('the board or the row is not drawn')
-      return { x: box.x - frame.x, y: box.y - frame.y }
-    }
-
-    await arrive(page)
-    await page.clock.runFor(FIRST)
-    await expect(ghost).toHaveCount(1)
-    const slot = await offset(ghost)
-    await page.clock.runFor(300)
-    await expect(fly).toHaveCount(1)
-    const scrolled = await page.evaluate(() => scrollY)
-    await page.mouse.wheel(0, 120)
-    await expect
-      .poll(() => page.evaluate(() => scrollY), SETTLE)
-      .toBeGreaterThan(scrolled)
-    await page.clock.runFor(500)
-
-    await expect(fly).toHaveCount(0)
-    await expect(ghost).toHaveCount(0)
-    await expect(moved).toHaveAttribute('data-name', 'take-timer')
-    // The landing pulse scales the row on real time, which the page clock does not hold, so settle on its end.
-    await expect
-      .poll(async () => {
-        const landed = await offset(moved)
-        return Math.max(
-          Math.abs(landed.x - slot.x),
-          Math.abs(landed.y - slot.y),
-        )
-      }, SETTLE)
-      .toBeLessThan(0.5)
-  })
-
-  test('marks a row that changes in place with no slot or travel', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.clock.install()
-    await page.goto('/')
-
-    await arrive(page)
-    await page.clock.runFor(FIRST + 2 * BEAT)
-
-    await expect(page.locator('#board .after .stamp')).toHaveText(/sync-stamp$/)
-    await expect(page.locator('#board .after .cd.mv')).toHaveAttribute(
-      'data-name',
-      'sync-stamp',
-    )
-    await expect(page.locator('#board .ghost, #board .fly')).toHaveCount(0)
-  })
-
-  test('rests where the night ends under reduced motion until Replay is pressed', async ({
-    page,
-  }) => {
-    await page.clock.install()
-    await page.goto('/')
-    const stamp = page.locator('#board .after .stamp')
-    const replay = page.locator('#board .replay')
-
-    await expect(stamp).toHaveText(/what you come back to\s*$/)
-    await expect(page.locator('#board .after .cd.wt')).toHaveCount(1)
-    await expect(replay).toBeVisible()
-    await page.clock.runFor(FIRST + MOVES * BEAT)
-    await expect(stamp).toHaveText(/what you come back to\s*$/)
-    await replay.click()
-
-    await expect(stamp).toHaveText(/^23:00 /)
-    await page.clock.runFor(FIRST)
-    await expect(stamp).toHaveText(/^23:40 /)
-    await expect(page.locator('#board .ghost, #board .fly')).toHaveCount(0)
-    await page.clock.runFor(MOVES * BEAT)
-    await expect(stamp).toHaveText(/what you come back to\s*$/)
-  })
-})
-
-test.describe('the health ranking', () => {
-  test('grows its bars past the checkpoint once in view', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
-    const bar = page.locator('#health .trk i').first()
-    const check = page.locator('#health .ck').first()
-    await expect(page.locator('#health .rk')).toHaveCount(3)
-    await expect(bar).toHaveCSS('width', '0px')
-
-    await page.locator('#health .rank').scrollIntoViewIfNeeded()
-
-    await expect(page.locator('#health')).toHaveClass(/(^| )in( |$)/, SETTLE)
-    await expect
-      .poll(
-        async () =>
-          ((await bar.boundingBox())?.width ?? 0) >
-          ((await check.boundingBox())?.x ?? 0) -
-            ((await bar.boundingBox())?.x ?? 0),
-        SETTLE,
-      )
-      .toBe(true)
-  })
-
-  test('shows its bars grown under reduced motion', async ({ page }) => {
-    await page.goto('/')
-    const bars = page.locator('#health .trk i')
-    await expect(bars).toHaveCount(3)
-
-    await expect(page.locator('#health')).not.toHaveClass(/(^| )armed( |$)/)
-    expect((await bars.first().boundingBox())?.width ?? 0).toBeGreaterThan(0)
-    await expect(page.locator('#health .sp li')).toHaveCount(6)
-  })
-})
-
-test.describe('the evidence section', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  /** The stamp `scripts/core/regen-web-film.ts` writes beside the reel the page plays. */
-  const stamp = Object.fromEntries(
-    readFileSync(
-      fileURLToPath(new URL('../../assets/loops/reel.stamp', import.meta.url)),
-      'utf8',
-    )
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => [
-        line.slice(0, line.indexOf(': ')),
-        line.slice(line.indexOf(': ') + 2),
-      ]),
-  )
-
-  test('rests on its still, plays on its control, and stops on it again', async ({
-    page,
-  }) => {
-    await page.goto('/')
-    const frame = page.locator('#evidence .frame')
-    const play = page.locator('#evidence .play')
-    await expect(frame).toHaveAttribute('src', '/reel-still.webp')
-    await frame.scrollIntoViewIfNeeded()
-    await expect
-      .poll(
-        () => frame.evaluate((node: HTMLImageElement) => node.naturalWidth),
-        SETTLE,
-      )
-      .toBeGreaterThan(0)
-
-    await play.click()
-    await expect(frame).toHaveAttribute('src', '/reel.webp')
-    await expect(play).toHaveAccessibleName('Stop the reel')
-    await play.click()
-
-    await expect(frame).toHaveAttribute('src', '/reel-still.webp')
-    await expect(play).toHaveAccessibleName('Play the reel')
-  })
-
-  test('returns to its still once the reel has played through', async ({
-    page,
-  }) => {
-    await page.clock.install()
-    await page.goto('/')
-    const frame = page.locator('#evidence .frame')
-
-    await page.locator('#evidence .play').click()
-    await expect(page.locator('#evidence .play')).toHaveAccessibleName(
-      'Stop the reel',
-      SETTLE,
-    )
-    await page.clock.runFor(Math.ceil(Number(stamp['reel-seconds']) * 1000))
-
-    await expect(frame).toHaveAttribute('src', '/reel-still.webp')
-  })
-
-  test('counts the reel from when it arrives, not from the press', async ({
-    page,
-  }) => {
-    let release = () => {}
-    const held = new Promise<void>((resolve) => (release = resolve))
-    await page.route('**/reel.webp', async (route) => {
-      await held
-      await route.continue()
-    })
-    await page.clock.install()
-    await page.goto('/')
-    const frame = page.locator('#evidence .frame')
-    const play = page.locator('#evidence .play')
-
-    await play.click()
-    await expect(play).toHaveAccessibleName('Loading the reel')
-    await page.clock.runFor(Math.ceil(Number(stamp['reel-seconds']) * 1000))
-    await expect(frame).toHaveAttribute('src', '/reel.webp')
-    release()
-    await expect(play).toHaveAccessibleName('Stop the reel', SETTLE)
-    await page.clock.runFor(Math.ceil(Number(stamp['reel-seconds']) * 1000))
-
-    await expect(frame).toHaveAttribute('src', '/reel-still.webp')
-  })
-
-  test('plays nothing on its own once in view', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.clock.install()
-    await page.goto('/')
-    const frame = page.locator('#evidence .frame')
-
-    await frame.scrollIntoViewIfNeeded()
-    await page.clock.runFor(Math.ceil(Number(stamp['reel-seconds']) * 1000))
-
-    await expect(frame).toHaveAttribute('src', '/reel-still.webp')
-  })
-
-  test('links the pull request its stamp names', async ({ page }) => {
-    await page.goto('/')
-    const link = page.locator('#evidence figcaption a')
-    expect(stamp['pull-request']).toMatch(/^\d+$/)
-
-    await expect(link).toHaveAttribute('href', stamp.address ?? '')
-    await expect(link).toHaveText(
-      `pull request #${stamp['pull-request']} on ${stamp.repository}`,
-    )
-    await expect(page.locator('#evidence')).not.toContainText('#412')
-  })
-
-  test('draws the reel no wider than it was recorded', async ({ page }) => {
-    await page.goto('/')
-    const frame = await page.locator('#evidence .frame').boundingBox()
-
-    expect(frame).not.toBeNull()
-    expect(frame!.width).toBeLessThanOrEqual(Number(stamp.width))
-    expect(frame!.width).toBeGreaterThan(Number(stamp.width) / 2)
-  })
-
-  test('centers the reel in its column', async ({ page }) => {
-    await page.goto('/')
-    const column = await page.locator('#evidence .w').boundingBox()
-    const screen = await page.locator('#evidence .screen').boundingBox()
-
-    expect(column).not.toBeNull()
-    expect(screen).not.toBeNull()
-    const left = screen!.x - column!.x
-    const right = column!.x + column!.width - (screen!.x + screen!.width)
-    expect(left).toBeGreaterThan(40)
-    expect(Math.abs(left - right)).toBeLessThanOrEqual(1)
-  })
-})
-
-test.describe('the install section', () => {
-  test('the copy control says it copied the three commands', async ({
-    page,
-    context,
-    browserName,
-  }) => {
-    test.skip(
-      browserName !== 'chromium',
-      'Only Chromium grants clipboard permissions to a test',
-    )
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto('/')
-    const copy = page.locator('#install .copy')
-
-    await copy.click()
-
-    await expect(copy.locator('.now')).toHaveText('Copied')
-    await expect(copy).toHaveAccessibleName('Copied')
-    await expect(page.locator('#install [role="status"]')).toHaveText(
-      'Copied the three commands',
-    )
-    const copied = await page.evaluate(() => navigator.clipboard.readText())
-    expect(copied.split('\n')).toHaveLength(3)
-  })
-
-  test('holds the command card at one size through a copy at 840', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 840, height: 900 })
-    await page.goto('/')
-    const card = page.locator('#install .cmd')
-    const copy = page.locator('#install .copy')
-    await card.scrollIntoViewIfNeeded()
-    const before = await card.boundingBox()
-    const width = (await copy.boundingBox())?.width
-
-    await copy.click()
-    await expect(copy.locator('.now')).toHaveText('Copied')
-
-    expect(before).not.toBeNull()
-    expect((await card.boundingBox())?.height).toBe(before!.height)
-    expect((await copy.boundingBox())?.width).toBe(width)
-  })
-
-  test('sets the heading beside the command card at 1440 and above it at 834', async ({
-    page,
-  }) => {
-    const place = async (width: number) => {
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto('/')
-      const head = await page.locator('#install h2').boundingBox()
-      const card = await page.locator('#install .cmd').boundingBox()
-      expect(head).not.toBeNull()
-      expect(card).not.toBeNull()
-      return { head: head!, card: card! }
-    }
-
-    const wide = await place(1440)
-    expect(wide.card.x).toBeGreaterThan(wide.head.x + wide.head.width)
-    const narrow = await place(834)
-    expect(narrow.card.y).toBeGreaterThan(narrow.head.y + narrow.head.height)
-    await expect(page.locator('#install .term, #install .stg')).toHaveCount(0)
   })
 })

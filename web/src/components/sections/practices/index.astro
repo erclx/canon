@@ -1,0 +1,58 @@
+---
+import { practicesCopy } from '../../../content/copy'
+import { OPEN_PRACTICE, practices } from '../../../content/practice'
+import './style.css'
+
+/**
+ * One moment at a time: its source's words set large, over the link to that
+ * source and the line the skill makes of it. Every panel is rendered into one
+ * shared cell, so a pick never moves the page, and the open one is chosen in
+ * the markup, so it shows with scripts off.
+ */
+---
+
+<section class="wrap part" id="practices">
+  <h2>{practicesCopy.head}</h2>
+  <p class="lead">{practicesCopy.lead}</p>
+  <div class="tabs" role="tablist" aria-label={practicesCopy.tabs}>
+    {
+      practices.map(({ moment }, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${index}`}
+          aria-controls={`panel-${index}`}
+          aria-selected={index === OPEN_PRACTICE ? 'true' : 'false'}
+          tabindex={index === OPEN_PRACTICE ? 0 : -1}
+        >
+          {moment}
+        </button>
+      ))
+    }
+  </div>
+  <div class="panels">
+    {
+      practices.map((practice, index) => (
+        <div
+          role="tabpanel"
+          id={`panel-${index}`}
+          aria-labelledby={`tab-${index}`}
+          inert={index !== OPEN_PRACTICE}
+        >
+          <blockquote>“{practice.shown ?? practice.quote}”</blockquote>
+          <div class="pair">
+            <p class="src">
+              <a href={practice.url}>{practice.source}</a>
+            </p>
+            <p class="told">
+              <b>{practicesCopy.told}</b>
+              {practice.rule}
+            </p>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<script src="./client.ts"></script>

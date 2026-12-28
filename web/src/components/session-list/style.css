@@ -1,41 +1,34 @@
-.session-list .win-bar {
-  height: 44px;
+.session-list {
+  --rule: var(--color-edge);
+  --pick: var(--color-pick);
+  font-family: var(--type-view-family);
+  font-size: var(--type-view-size);
+  font-variant-ligatures: none;
+  line-height: 22px;
+  color: var(--color-view-muted);
 }
 
-.session-list .win-bar i {
-  top: 16px;
+.session-list .who {
+  display: flex;
+  gap: 16px;
+  align-items: center;
 }
 
-.session-list .win-bar i:nth-child(1) {
-  left: 16px;
+.session-list .who b {
+  font-weight: 600;
+  color: var(--color-view-text);
 }
 
-.session-list .win-bar i:nth-child(2) {
-  left: 36px;
-}
-
-.session-list .win-bar i:nth-child(3) {
-  left: 56px;
-}
-
-.session-list .av {
-  position: relative;
-  padding: 22px 28px 0;
-}
-
-.session-list .cnts {
-  color: var(--muted);
-}
-
-.session-list .cnts b {
-  font-weight: 500;
-  color: var(--ink);
+.session-list .bot {
+  flex: none;
+  width: 76px;
+  color: var(--color-mascot);
 }
 
 .session-list .lst {
   position: relative;
-  height: 404px;
-  margin-top: 14px;
+  height: 380px;
+  margin: 22px 0 14px;
   overflow: hidden;
 }
 
@@ -49,21 +42,23 @@
     opacity var(--duration-fade) var(--ease-standard);
 }
 
+/* The rows a page opens with show at once, and only a later arrival fades in. */
+.session-list .lst.first * {
+  transition: none;
+}
+
 .session-list .lst .g {
-  font-family: var(--sans);
-  font-size: var(--size-small);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink);
+  padding-left: 16px;
+  color: var(--color-view-text);
 }
 
 .session-list .lst .r {
   isolation: isolate;
   display: grid;
-  grid-template-columns: 22px 360px minmax(0, 1fr) 46px;
-  column-gap: 18px;
-  align-items: center;
-  height: 30px;
+  grid-template-columns: 12px 350px minmax(0, 1fr) 68px;
+  column-gap: 8px;
+  height: 22px;
+  padding-left: 16px;
   white-space: nowrap;
 }
 
@@ -84,40 +79,59 @@
   opacity: 0;
 }
 
+.session-list .lst.first .r.enter {
+  opacity: 1;
+  transition: none;
+}
+
+/* The selected row fills the list's full width, and the pointer's row takes the same fill lighter. */
 .session-list .lst .r::before {
   content: '';
   position: absolute;
-  inset: 1px -10px;
+  inset: 0;
   z-index: -1;
-  border-radius: var(--radius-action);
-  background: var(--hover);
+  background: var(--color-band);
   opacity: 0;
   transition: opacity var(--duration-feedback) var(--ease-standard);
   pointer-events: none;
 }
 
 .session-list .lst .r.hot::before {
+  opacity: 0.45;
+}
+
+.session-list .lst .r.pin::before {
   opacity: 1;
 }
 
-.session-list .lst .r.hot .n {
-  color: var(--ink);
+.session-list .lst .pin::after {
+  content: '❯';
+  position: absolute;
+  left: 0;
 }
 
-.session-list .lst .r.hot .d,
-.session-list .lst .r.hot .t {
-  color: var(--body);
+.session-list .lst .n,
+.session-list .lst .pin .d {
+  color: var(--color-view-text);
 }
 
-.session-list .lst .s {
-  display: inline-block;
-  width: 16px;
-  text-align: center;
-  color: var(--accent);
+.session-list .lst .pin::after,
+.session-list .lst .pin .n,
+.session-list .lst .pin .s {
+  color: var(--pick);
+}
+
+.session-list .lst .t {
+  padding-right: 8px;
+  text-align: right;
+}
+
+.session-list .lst .t.pr {
+  color: var(--color-pull-request);
 }
 
 .session-list .lst .s.sp::after {
-  content: '✻';
+  content: '✶';
   animation: av-glyph 1.2s steps(1) infinite;
 }
 
@@ -126,38 +140,15 @@
   animation: av-pulse 1.4s ease-in-out infinite;
 }
 
-/* The waiting color is a state color, not a text one, so the label reads in body text. */
-.session-list .lst .t.pr {
-  color: var(--body);
-}
-
 .session-list .lst .s.dn {
   color: var(--color-success);
 }
 
 .session-list .lst .s.old {
-  color: var(--muted);
+  color: var(--color-view-muted);
 }
 
-.session-list .lst .n {
-  font-weight: 500;
-  color: var(--body);
-}
-
-.session-list .lst .r.pin .n {
-  color: var(--ink);
-}
-
-.session-list .lst .d,
-.session-list .lst .t {
-  color: var(--muted);
-}
-
-.session-list .lst .t {
-  text-align: right;
-}
-
-.session-list .lst .r.flash .d {
+.session-list .lst .flash .d {
   animation: av-flash 0.9s ease;
 }
 
@@ -196,40 +187,36 @@
   0% {
     opacity: 0.2;
   }
-  100% {
-    opacity: 1;
-  }
 }
 
 .session-list .prompt {
   position: relative;
-  margin: 0 -28px;
-  padding: 18px 28px 20px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
 }
 
 .session-list .ask-line {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   cursor: text;
 }
 
-.session-list .ask-line .p {
-  flex: none;
-  color: var(--ink);
+/* Shell mode takes the accent on the mark, the hint, and both lines. */
+.session-list .prompt.shell {
+  border-color: var(--accent);
 }
 
-.session-list .ask-line:focus-within .p {
+.session-list .prompt.shell .p,
+.session-list .prompt.shell .ph {
   color: var(--accent);
 }
 
 /* The input draws no outline of its own, since the block caret stands in for the text caret, so its field carries the ring. */
 .session-list .fld:has(input:focus-visible) {
+  border-radius: var(--radius-chip);
   outline: 2px solid var(--ink);
-  outline-offset: 4px;
-  border-radius: var(--radius-action);
+  outline-offset: 3px;
 }
 
 /* A click matches :focus-visible on a text input, so the script flags a pointer press and the ring waits for the keyboard. */
@@ -248,12 +235,8 @@
 .session-list .fld input {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  height: 24px;
   outline: 0;
-  background: transparent;
-  font: inherit;
   color: var(--ink);
   caret-color: transparent;
 }
@@ -266,10 +249,10 @@
   position: absolute;
   left: 0;
   top: 50%;
-  width: 9px;
-  height: 17px;
+  width: 8px;
+  height: 18px;
   margin-top: -9px;
-  background: var(--color-light-window);
+  background: var(--color-light-raised);
   mix-blend-mode: difference;
   pointer-events: none;
 }
@@ -286,155 +269,152 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-  color: var(--muted);
   pointer-events: none;
 }
 
+.session-list .fld:not(:focus-within) .c,
 .session-list .fld input:not(:placeholder-shown) ~ .ph {
   display: none;
 }
 
-.session-list .fld input:not(:placeholder-shown):not(:focus) ~ .c {
-  display: none;
-}
-
-/* Shell mode takes the accent on the mark, the hint, and the rule. */
-.session-list .prompt.shell {
-  border-top-color: var(--accent);
-}
-
-.session-list .prompt.shell .p,
-.session-list .prompt.shell .ph {
-  color: var(--accent);
-}
-
-/* The menu opens upward over the list, so the window never grows. */
-.session-list .menu {
+/* The menu opens upward over the list, so the view never grows. */
+.session-list .menu-list {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(100% + 11px);
+  bottom: calc(100% + 1px);
   z-index: 5;
-  max-height: 172px;
-  padding: 4px 28px 0;
+  max-height: 142px;
+  padding-top: 8px;
   overflow: hidden;
-  background: var(--win);
+  background: var(--ground);
+  border-top: 1px solid var(--line);
 }
 
-.session-list .menu[hidden] {
-  display: none;
-}
-
-.session-list .menu .mi {
+.session-list .mi {
   display: grid;
-  grid-template-columns: 22px 360px minmax(0, 1fr);
-  column-gap: 18px;
-  align-items: center;
-  height: 28px;
+  grid-template-columns: 8px 328px minmax(0, 1fr);
+  column-gap: 8px;
+  height: 22px;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.session-list .menu .mk {
-  color: transparent;
-}
-
-.session-list .menu .mn,
-.session-list .menu .md {
+.session-list .mi span {
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--muted);
 }
 
-.session-list .menu .mi.on .mk,
-.session-list .menu .mi.on .mn {
-  color: var(--accent);
+.session-list .mi .mk {
+  visibility: hidden;
 }
 
-.session-list .menu .mi.on .md {
-  color: var(--ink);
+.session-list .mi.on {
+  color: var(--pick);
 }
 
-.session-list .menu .none {
-  height: 28px;
-  padding-left: 40px;
-  line-height: 28px;
-  color: var(--muted);
+.session-list .mi.on .mk {
+  visibility: visible;
 }
 
-@media (max-width: 900px) {
+.session-list .menu-list .none {
+  padding-left: 16px;
+}
+
+.session-list .keys {
+  padding: 10px 0 0 16px;
+}
+
+@media (pointer: coarse) {
+  .session-list .mi {
+    height: 44px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 1100px) {
+  .session-list {
+    font-size: var(--size-label);
+  }
+
   .session-list .lst .r {
-    grid-template-columns: 22px 250px minmax(0, 1fr) 40px;
-    column-gap: 14px;
-  }
-
-  .session-list .menu .mi {
-    grid-template-columns: 22px 250px minmax(0, 1fr);
-    column-gap: 14px;
+    grid-template-columns: 12px 270px minmax(0, 1fr) 62px;
   }
 }
 
+/* A phone sets each row on two lines, the status under the name. */
 @media (max-width: 640px) {
-  .session-list .av {
-    padding: 16px 16px 0;
+  .session-list {
+    font-size: var(--type-view-size);
+    line-height: 20px;
   }
 
-  .session-list .prompt {
-    margin: 0 -16px;
-    padding-left: 16px;
-    padding-right: 16px;
+  .session-list .who {
+    gap: 12px;
   }
 
-  .session-list .cnts {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  .session-list .bot {
+    width: 50px;
+  }
+
+  .session-list .who .set {
+    display: none;
+  }
+
+  .session-list .lst {
+    height: 500px;
+    margin: 16px 0 8px;
+  }
+
+  .session-list .lst .g {
+    padding-left: 0;
   }
 
   .session-list .lst .r {
-    grid-template-columns: 18px minmax(0, 1fr) 34px;
-    column-gap: 10px;
+    grid-template-columns: 10px minmax(0, 1fr) 54px;
+    grid-template-rows: 20px 20px;
+    align-content: center;
+    height: 48px;
+    padding-left: 0;
+  }
+
+  .session-list .lst .n {
+    font-weight: 500;
+  }
+
+  .session-list .lst .pin::after {
+    content: none;
   }
 
   .session-list .lst .d {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+
+  .session-list .lst .t {
+    grid-area: 1 / 3;
+  }
+
+  /* Under 16 px a phone zooms the page into a focused field. */
+  .session-list .fld input {
+    font-size: var(--size-body);
+  }
+
+  .session-list .mi {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
+
+  .session-list .mi .md {
     display: none;
   }
 
-  .session-list .menu {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  .session-list .menu .mi {
-    grid-template-columns: 18px minmax(0, 1fr);
-    column-gap: 10px;
-  }
-
-  .session-list .menu .md {
-    display: none;
+  .session-list .keys {
+    padding-left: 0;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .session-list .lst .s.sp::after {
-    content: '✻';
+/* The hints wrap here and a message does not, so the line keeps its height. */
+@media (max-width: 380px) {
+  .session-list .keys {
+    min-height: 50px;
   }
-}
-
-/* The window in the drawn language: an ink outline and a hard offset shadow, its bar ruled in the same ink. */
-.session-list .win {
-  background: var(--card);
-  border: 1.5px solid var(--outline);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-offset);
-}
-
-.session-list .win-bar {
-  background: transparent;
-  border-bottom: 1.5px solid var(--outline);
-}
-
-.session-list .win-bar i {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--outline);
 }

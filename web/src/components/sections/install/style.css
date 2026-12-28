@@ -1,60 +1,110 @@
-#install .split {
+#install .gets {
+  margin-top: 42px;
+}
+
+#install .gets li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 5fr 7fr;
   gap: 56px;
-  align-items: start;
+  align-items: center;
+  padding: 14px 0;
 }
 
-#install .say .lede {
-  margin-bottom: 0;
+#install h3 {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-lh);
+  letter-spacing: -0.03em;
 }
 
-/* The three commands in a drawn card, one copy control under them. */
-#install .cbody {
-  display: flex;
-  flex-direction: column;
-  padding: 18px 20px;
+#install .gives {
+  margin-top: 2px;
+  font-size: var(--size-body);
+  color: var(--muted);
 }
 
-#install .cbody code {
-  font-family: var(--mono);
-  font-size: var(--size-small);
-  line-height: 1.75;
+#install .cmd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 5px 5px 18px;
+  background: var(--surface);
+  border-radius: var(--radius-field);
+}
+
+#install .cmd code {
+  padding: 8px 0;
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-lh);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-#install .pr {
-  color: var(--muted);
-  user-select: none;
+#install .whole {
+  white-space: nowrap;
 }
 
-#install .cfoot {
+#install .one {
+  position: relative;
+  padding: 13px;
+  border-radius: var(--radius-action);
+  color: var(--ink);
+  transition:
+    background-color var(--duration-feedback) var(--ease-standard),
+    transform var(--duration-feedback) var(--ease-standard);
+}
+
+#install .one:active {
+  transform: scale(0.985);
+}
+
+#install .one.failed {
+  color: var(--accent);
+}
+
+/* A failed copy says so beside its icon. It lies over the end of the command, so nothing moves. */
+#install .one.failed::before {
+  content: attr(data-failed);
+  position: absolute;
+  right: 100%;
+  top: 0;
+  bottom: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
-  border-top: 1.5px solid var(--outline);
+  padding: 0 2px 0 28px;
+  font-size: var(--size-label);
+  font-weight: 600;
+  background: linear-gradient(90deg, transparent, var(--surface) 22px);
 }
 
-/* Every label sits in one cell, so the widest sets the width whichever shows. */
-#install .copy {
-  display: inline-grid;
-  justify-items: center;
+@media (hover: hover) {
+  #install .one:hover {
+    background: var(--hover);
+  }
 }
 
-#install .copy > span {
-  grid-area: 1 / 1;
-}
-
-#install .copy .hold {
-  visibility: hidden;
+@media (pointer: coarse) {
+  #install .one {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 900px) {
-  #install .split {
+  #install .gets li {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  #install .gets {
+    margin-top: 26px;
+  }
+}
+
+@media (max-width: 380px) {
+  #install .whole {
+    white-space: normal;
   }
 }

@@ -1,0 +1,71 @@
+---
+import { copyState, hero } from '../../../content/copy'
+import { sample, sampleLines } from '../../../content/sample'
+import CopyButton from '../../copy-button/index.astro'
+import TypeScriptIcon from './typescript.svg'
+import './style.css'
+
+/**
+ * The first screen: the claim, one line under it, and the install button, then
+ * a real test beside the line of guidance it follows. Everything shows at once.
+ * The guidance comes first in the markup, since it loads before the test is
+ * written, and a phone shows it alone.
+ */
+const className = { string: 'st', keyword: 'kw' } as const
+---
+
+<section class="wrap" id="top" tabindex="-1">
+  <h1>{hero.headline}</h1>
+  <div class="intro">
+    <p class="lead">{hero.lead}</p>
+    <div>
+      <CopyButton
+        class="install-bar"
+        text={hero.install.copied}
+        label={hero.install.name}
+        status={hero.install.status}
+      >
+        <code>{hero.install.shown}</code>
+        <span class="label" aria-hidden="true">
+          <span class="on" data-state="rest">
+            <b class="short">{hero.install.label}</b>
+            <b class="long">{hero.install.long}</b>
+          </span>
+          <span data-state="done">{copyState.done}</span>
+          <span data-state="failed">{copyState.failed}</span>
+        </span>
+      </CopyButton>
+      <p class="cap">{hero.install.note}</p>
+    </div>
+  </div>
+  <ol class="proof" aria-label={hero.proof.label}>
+    <li class="aside">
+      <p class="file">{hero.proof.said}</p>
+      <p class="guidance">“{hero.proof.guidance}”</p>
+    </li>
+    <li class="wrote">
+      <p class="file">
+        {hero.proof.wrote}
+        <b class="fname">
+          <TypeScriptIcon class="ts" aria-hidden="true" />{sample.file}
+        </b>
+      </p>
+      <pre
+        class="code"
+        set:html={sampleLines
+          .map((line) =>
+            line
+              .map(({ text, kind }) => {
+                const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                return kind
+                  ? `<span class="${className[kind]}">${safe}</span>`
+                  : safe
+              })
+              .join(''),
+          )
+          .join('\n')}
+      />
+    </li>
+  </ol>
+  <p class="cap from">{hero.proof.note}</p>
+</section>

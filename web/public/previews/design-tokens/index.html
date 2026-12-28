@@ -8,10 +8,10 @@
 <style>
   :root {
     --preview-paper: #fdfdfc;
-    --preview-panel: #ffffff;
+    --preview-panel: #f4f4f2;
     --preview-ink: #121212;
-    --preview-muted: #6b6a66;
-    --preview-rule: #ececea;
+    --preview-muted: #63625e;
+    --preview-rule: #dcdcd8;
     --preview-accent: #c2380e;
   }
   body { font-family: Geist Variable, DejaVu Sans, sans-serif; margin: 2rem; max-width: 960px; color: var(--preview-ink); background: var(--preview-paper); }
@@ -24,61 +24,70 @@
   .bar { display: inline-block; height: 1rem; background: var(--preview-muted); border-radius: 2px; vertical-align: middle; }
   .note { color: var(--preview-muted); font-size: 13px; margin-top: 0.5rem; }
   .empty { color: var(--preview-muted); font-style: italic; }
-  .verify { color: var(--preview-accent); font-size: 12px; font-weight: 600; margin-left: 0.35rem; white-space: nowrap; }
 </style>
 </head>
 <body>
 <h1>Design tokens</h1>
 <p class="note">Generated from <code>canon/DESIGN.md</code> by <code>bun run web:previews</code>. Token preview only, not a screen mock.</p>
-<p class="note">128 of 129 cells are anchored to a source. The other 1 carries <code>? verify</code>, so nothing anchors them yet.</p>
 <h2>Overview</h2>
-<p>A drawn system: a warm neutral ground ruled in a 48px grid, ink text in Geist, and Geist Mono for a path, a command, or shell output. Cards take an ink outline and a hard offset shadow. The vermilion pip of the mark is the one accent, marking a status.</p>
+<p>An open page: a plain neutral ground, near black in dark, with ink text in Geist and Geist Mono for code, a command, or shell output. Space parts the sections rather than lines. The vermilion pip of the mark is the one accent, and it fills one card.</p>
 <h2>Colors</h2>
-<table><thead><tr><th>Role</th><th>Intent</th><th>Value</th></tr></thead><tbody><tr><td><span class="swatch" style="background:#1e1e1c"></span>background</td><td>page canvas</td><td><code>#1e1e1c</code></td></tr>
-<tr><td><span class="swatch" style="background:#292927"></span>surface</td><td>a drawn card, a stamp, or a control</td><td><code>#292927</code></td></tr>
-<tr><td><span class="swatch" style="background:#31312e"></span>window</td><td>the body of a product window</td><td><code>#31312e</code></td></tr>
-<tr><td><span class="swatch" style="background:#383835"></span>chrome</td><td>the window titlebar</td><td><code>#383835</code></td></tr>
-<tr><td><span class="swatch" style="background:#3d3d39"></span>band</td><td>a quiet fill inside a window, such as a prompt</td><td><code>#3d3d39</code></td></tr>
-<tr><td><span class="swatch" style="background:#242421"></span>grid</td><td>the lines the page ground rules every 48px</td><td><code>#242421</code></td></tr>
-<tr><td><span class="swatch" style="background:#3d3d39"></span>rule</td><td>the soft seam between sections, and under a scrolled nav</td><td><code>#3d3d39</code></td></tr>
-<tr><td><span class="swatch" style="background:#474742"></span>border</td><td>every rule and divider inside a card</td><td><code>#474742</code></td></tr>
-<tr><td><span class="swatch" style="background:#8d8c86"></span>outline</td><td>the drawn border around a card, a control, or a stamp</td><td><code>#8d8c86</code></td></tr>
-<tr><td><span class="swatch" style="background:#4d4d48"></span>edge</td><td>a control's outline</td><td><code>#4d4d48</code></td></tr>
-<tr><td><span class="swatch" style="background:#f2f2f0"></span>text</td><td>headings, counts, emphasized runs</td><td><code>#f2f2f0</code></td></tr>
-<tr><td><span class="swatch" style="background:#cfcdc8"></span>text-body</td><td>default body copy</td><td><code>#cfcdc8</code></td></tr>
-<tr><td><span class="swatch" style="background:#a9a7a0"></span>muted</td><td>ledes, labels, captions, trailing notes</td><td><code>#a9a7a0</code></td></tr>
-<tr><td><span class="swatch" style="background:#ff6b42"></span>accent</td><td>the pip, and a status the surface would color</td><td><code>#ff6b42</code></td></tr>
-<tr><td><span class="swatch" style="background:#6fae6a"></span>success</td><td>done, rendered and in the terminal</td><td><code>#6fae6a</code></td></tr>
-<tr><td><span class="swatch" style="background:#e5b567"></span>waiting</td><td>a product-view glyph for work not yet done</td><td><code>#e5b567</code></td></tr>
+<table><thead><tr><th>Role</th><th>Intent</th><th>Value</th></tr></thead><tbody><tr><td><span class="swatch" style="background:#0d0d0c"></span>background</td><td>page canvas</td><td><code>#0d0d0c</code></td></tr>
+<tr><td><span class="swatch" style="background:#2a2a27"></span>surface</td><td>a check card or a command box</td><td><code>#2a2a27</code></td></tr>
+<tr><td><span class="swatch" style="background:#333330"></span>raised</td><td>a menu over the page</td><td><code>#333330</code></td></tr>
+<tr><td><span class="swatch" style="background:#373735"></span>band</td><td>the selected row in the agent list</td><td><code>#373735</code></td></tr>
+<tr><td><span class="swatch" style="background:#3a3a36"></span>border</td><td>the edge around code, and a divider in a menu</td><td><code>#3a3a36</code></td></tr>
+<tr><td><span class="swatch" style="background:#5c5c58"></span>edge</td><td>the lines above and below a prompt</td><td><code>#5c5c58</code></td></tr>
+<tr><td><span class="swatch" style="background:#f4f4f2"></span>text</td><td>headings, code, a control, the current link</td><td><code>#f4f4f2</code></td></tr>
+<tr><td><span class="swatch" style="background:#d2d0cb"></span>text-body</td><td>default body copy</td><td><code>#d2d0cb</code></td></tr>
+<tr><td><span class="swatch" style="background:#b0aea7"></span>muted</td><td>leads, captions, and links not current</td><td><code>#b0aea7</code></td></tr>
+<tr><td><span class="swatch" style="background:#ff6b42"></span>accent</td><td>the pip, the refusal card, and a state that needs a look</td><td><code>#ff6b42</code></td></tr>
+<tr><td><span class="swatch" style="background:#160803"></span>on-accent</td><td>text on the refusal card</td><td><code>#160803</code></td></tr>
+<tr><td><span class="swatch" style="background:#87d787"></span>success</td><td>done, and a string in code</td><td><code>#87d787</code></td></tr>
+<tr><td><span class="swatch" style="background:#e5b567"></span>waiting</td><td>the glyph of a session that needs an answer</td><td><code>#e5b567</code></td></tr>
+<tr><td><span class="swatch" style="background:#e6e6e4"></span>view-text</td><td>names and headings in the agent list</td><td><code>#e6e6e4</code></td></tr>
+<tr><td><span class="swatch" style="background:#b4b4b0"></span>view-muted</td><td>status lines and times in the agent list</td><td><code>#b4b4b0</code></td></tr>
+<tr><td><span class="swatch" style="background:#b1b9f9"></span>pick</td><td>the selected name in the agent list and its menu</td><td><code>#b1b9f9</code></td></tr>
+<tr><td><span class="swatch" style="background:#b99bff"></span>pull-request</td><td>a pull request number in the agent list</td><td><code>#b99bff</code></td></tr>
+<tr><td><span class="swatch" style="background:#d97757"></span>mascot</td><td>the robot above the agent list</td><td><code>#d97757</code></td></tr>
 <tr><td><span class="swatch" style="background:ANSI 33"></span>warning</td><td>terminal cautions</td><td><code>ANSI 33</code></td></tr>
 <tr><td><span class="swatch" style="background:ANSI 31"></span>error</td><td>terminal failures</td><td><code>ANSI 31</code></td></tr>
 <tr><td><span class="swatch" style="background:#fdfdfc"></span>light-background</td><td>page canvas on a light ground</td><td><code>#fdfdfc</code></td></tr>
-<tr><td><span class="swatch" style="background:#ffffff"></span>light-surface</td><td>a drawn card, a stamp, or a control, on light</td><td><code>#ffffff</code></td></tr>
-<tr><td><span class="swatch" style="background:#ffffff"></span>light-window</td><td>the body of a product window on light</td><td><code>#ffffff</code></td></tr>
-<tr><td><span class="swatch" style="background:#f7f7f5"></span>light-chrome</td><td>the window titlebar on light</td><td><code>#f7f7f5</code></td></tr>
-<tr><td><span class="swatch" style="background:#f0f0ee"></span>light-band</td><td>a quiet fill inside a window, on light</td><td><code>#f0f0ee</code></td></tr>
-<tr><td><span class="swatch" style="background:#ececea"></span>light-grid</td><td>the lines the page ground rules every 48px, on light</td><td><code>#ececea</code></td></tr>
-<tr><td><span class="swatch" style="background:#d6d6d2"></span>light-rule</td><td>the soft seam between sections, and under a scrolled nav, on light</td><td><code>#d6d6d2</code></td></tr>
-<tr><td><span class="swatch" style="background:#ececea"></span>light-border</td><td>rules and dividers inside a card, on light</td><td><code>#ececea</code></td></tr>
-<tr><td><span class="swatch" style="background:#121212"></span>light-outline</td><td>the drawn border around a card, a control, or a stamp, on light</td><td><code>#121212</code></td></tr>
-<tr><td><span class="swatch" style="background:#e4e4e1"></span>light-edge</td><td>a control's outline, on light</td><td><code>#e4e4e1</code></td></tr>
-<tr><td><span class="swatch" style="background:#121212"></span>light-text</td><td>primary text on a light ground</td><td><code>#121212</code></td></tr>
+<tr><td><span class="swatch" style="background:#f4f4f2"></span>light-surface</td><td>a check card or a command box, on light</td><td><code>#f4f4f2</code></td></tr>
+<tr><td><span class="swatch" style="background:#ffffff"></span>light-raised</td><td>a menu over the page, on light</td><td><code>#ffffff</code></td></tr>
+<tr><td><span class="swatch" style="background:#ececea"></span>light-band</td><td>the selected row in the agent list, on light</td><td><code>#ececea</code></td></tr>
+<tr><td><span class="swatch" style="background:#dcdcd8"></span>light-border</td><td>the edge around code, and a divider in a menu, on light</td><td><code>#dcdcd8</code></td></tr>
+<tr><td><span class="swatch" style="background:#b9b9b4"></span>light-edge</td><td>the lines above and below a prompt, on light</td><td><code>#b9b9b4</code></td></tr>
+<tr><td><span class="swatch" style="background:#121212"></span>light-text</td><td>headings, code, a control, the current link, on light</td><td><code>#121212</code></td></tr>
 <tr><td><span class="swatch" style="background:#3b3b38"></span>light-text-body</td><td>default body copy on a light ground</td><td><code>#3b3b38</code></td></tr>
-<tr><td><span class="swatch" style="background:#6b6a66"></span>light-muted</td><td>ledes, labels, and captions on a light ground</td><td><code>#6b6a66</code></td></tr>
-<tr><td><span class="swatch" style="background:#c2380e"></span>light-accent</td><td>the pip, and a status the surface would color, on light</td><td><code>#c2380e</code></td></tr>
-<tr><td><span class="swatch" style="background:#3f7f3e"></span>light-success</td><td>done, rendered and in the terminal, on light</td><td><code>#3f7f3e</code></td></tr>
-<tr><td><span class="swatch" style="background:#b07d1a"></span>light-waiting</td><td>a product-view glyph for work not yet done, on light</td><td><code>#b07d1a</code></td></tr></tbody></table>
+<tr><td><span class="swatch" style="background:#63625e"></span>light-muted</td><td>leads, captions, and links not current, on light</td><td><code>#63625e</code></td></tr>
+<tr><td><span class="swatch" style="background:#c2380e"></span>light-accent</td><td>the pip, the refusal card, and a state that needs a look, on light</td><td><code>#c2380e</code></td></tr>
+<tr><td><span class="swatch" style="background:#ffffff"></span>light-on-accent</td><td>text on the refusal card, on light</td><td><code>#ffffff</code></td></tr>
+<tr><td><span class="swatch" style="background:#37733a"></span>light-success</td><td>done, and a string in code, on light</td><td><code>#37733a</code></td></tr>
+<tr><td><span class="swatch" style="background:#94670f"></span>light-waiting</td><td>the glyph of a session that needs an answer, on light</td><td><code>#94670f</code></td></tr>
+<tr><td><span class="swatch" style="background:#1c1c1c"></span>light-view-text</td><td>names and headings in the agent list, on light</td><td><code>#1c1c1c</code></td></tr>
+<tr><td><span class="swatch" style="background:#5c5c58"></span>light-view-muted</td><td>status lines and times in the agent list, on light</td><td><code>#5c5c58</code></td></tr>
+<tr><td><span class="swatch" style="background:#121212"></span>light-pick</td><td>the selected name in the agent list and its menu, on light</td><td><code>#121212</code></td></tr>
+<tr><td><span class="swatch" style="background:#5c5c58"></span>light-pull-request</td><td>a pull request number in the agent list, on light</td><td><code>#5c5c58</code></td></tr>
+<tr><td><span class="swatch" style="background:#c8623f"></span>light-mascot</td><td>the robot above the agent list, on light</td><td><code>#c8623f</code></td></tr></tbody></table>
 <h2>Typography</h2>
-<table><thead><tr><th>Role</th><th>Family</th><th>Weight</th><th>Size</th><th>Line height</th><th>Sample</th></tr></thead><tbody><tr><td>hero</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>4.5rem</td><td>1</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:4.5rem;line-height:1">The quick brown fox</span></td></tr>
-<tr><td>display</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>3.125rem</td><td>1.06</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:3.125rem;line-height:1.06">The quick brown fox</span></td></tr>
-<tr><td>lede</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1.3125rem</td><td>1.48</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1.3125rem;line-height:1.48">The quick brown fox</span></td></tr>
-<tr><td>title</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>1rem</td><td>1.55</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:1rem;line-height:1.55">The quick brown fox</span></td></tr>
-<tr><td>body</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1rem</td><td>1.55</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1rem;line-height:1.55">The quick brown fox</span></td></tr>
-<tr><td>label</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>0.875rem</td><td>1.3</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:0.875rem;line-height:1.3">The quick brown fox</span></td></tr>
-<tr><td>small</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>500</td><td>0.8125rem</td><td>1.45</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.45">The quick brown fox</span></td></tr>
-<tr><td>view</td><td>Geist Mono Variable, DejaVu Sans Mono, monospace</td><td>400</td><td>0.8125rem</td><td>1.6</td><td><span style="font-family:Geist Mono Variable, DejaVu Sans Mono, monospace;font-weight:400;font-size:0.8125rem;line-height:1.6">The quick brown fox</span></td></tr>
-<tr><td>view-small</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>500</td><td>0.75rem</td><td>1.45</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:500;font-size:0.75rem;line-height:1.45">The quick brown fox</span></td></tr>
-<tr><td>code</td><td>Geist Mono Variable, DejaVu Sans Mono, monospace</td><td>400</td><td>0.8125rem</td><td>1.45 <span class="verify" title="No source anchors this value">? verify</span></td><td><span style="font-family:Geist Mono Variable, DejaVu Sans Mono, monospace;font-weight:400;font-size:0.8125rem;line-height:1.45">The quick brown fox</span></td></tr></tbody></table>
+<table><thead><tr><th>Role</th><th>Family</th><th>Weight</th><th>Size</th><th>Line height</th><th>Sample</th></tr></thead><tbody><tr><td>verdict</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>8rem</td><td>1</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:8rem;line-height:1">The quick brown fox</span></td></tr>
+<tr><td>hero</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>4.5rem</td><td>1</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:4.5rem;line-height:1">The quick brown fox</span></td></tr>
+<tr><td>card</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>3.75rem</td><td>1</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:3.75rem;line-height:1">The quick brown fox</span></td></tr>
+<tr><td>quote</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>3.5rem</td><td>1.07</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:3.5rem;line-height:1.07">The quick brown fox</span></td></tr>
+<tr><td>display</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>3.125rem</td><td>1.05</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:3.125rem;line-height:1.05">The quick brown fox</span></td></tr>
+<tr><td>step</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>3.125rem</td><td>1.05</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:3.125rem;line-height:1.05">The quick brown fox</span></td></tr>
+<tr><td>heading</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>1.875rem</td><td>1.5</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:1.875rem;line-height:1.5">The quick brown fox</span></td></tr>
+<tr><td>note</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>600</td><td>1.75rem</td><td>1.18</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:600;font-size:1.75rem;line-height:1.18">The quick brown fox</span></td></tr>
+<tr><td>intro</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1.375rem</td><td>1.45</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1.375rem;line-height:1.45">The quick brown fox</span></td></tr>
+<tr><td>lede</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1.25rem</td><td>1.45</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1.25rem;line-height:1.45">The quick brown fox</span></td></tr>
+<tr><td>detail</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1.125rem</td><td>1.5</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1.125rem;line-height:1.5">The quick brown fox</span></td></tr>
+<tr><td>body</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>400</td><td>1.0625rem</td><td>1.5</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:400;font-size:1.0625rem;line-height:1.5">The quick brown fox</span></td></tr>
+<tr><td>label</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>500</td><td>0.875rem</td><td>1.5</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:500;font-size:0.875rem;line-height:1.5">The quick brown fox</span></td></tr>
+<tr><td>small</td><td>Geist Variable, DejaVu Sans, sans-serif</td><td>500</td><td>0.8125rem</td><td>1.5</td><td><span style="font-family:Geist Variable, DejaVu Sans, sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.5">The quick brown fox</span></td></tr>
+<tr><td>view</td><td>Geist Mono Variable, DejaVu Sans Mono, monospace</td><td>400</td><td>0.9375rem</td><td>1.47</td><td><span style="font-family:Geist Mono Variable, DejaVu Sans Mono, monospace;font-weight:400;font-size:0.9375rem;line-height:1.47">The quick brown fox</span></td></tr>
+<tr><td>sample</td><td>Geist Mono Variable, DejaVu Sans Mono, monospace</td><td>400</td><td>1.125rem</td><td>1.9</td><td><span style="font-family:Geist Mono Variable, DejaVu Sans Mono, monospace;font-weight:400;font-size:1.125rem;line-height:1.9">The quick brown fox</span></td></tr>
+<tr><td>code</td><td>Geist Mono Variable, DejaVu Sans Mono, monospace</td><td>400</td><td>0.9375rem</td><td>1.5</td><td><span style="font-family:Geist Mono Variable, DejaVu Sans Mono, monospace;font-weight:400;font-size:0.9375rem;line-height:1.5">The quick brown fox</span></td></tr></tbody></table>
 <h2>Spacing</h2>
 <table><thead><tr><th>Step</th><th>Multiplier</th><th>Value</th><th>Sample</th></tr></thead><tbody><tr><td>xs</td><td>1</td><td><code>0.25rem</code></td><td><span class="bar" style="width:0.25rem"></span></td></tr>
 <tr><td>sm</td><td>2</td><td><code>0.5rem</code></td><td><span class="bar" style="width:0.5rem"></span></td></tr>
@@ -88,15 +97,14 @@
 <tr><td>2xl</td><td>16</td><td><code>4rem</code></td><td><span class="bar" style="width:4rem"></span></td></tr>
 <tr><td>3xl</td><td>24</td><td><code>6rem</code></td><td><span class="bar" style="width:6rem"></span></td></tr></tbody></table>
 <h2>Shapes</h2>
-<table><thead><tr><th>Role</th><th>Radius</th><th>Width</th><th>When used</th><th>Sample</th></tr></thead><tbody><tr><td>card</td><td><code>10px</code></td><td><code>1.5px</code></td><td>a drawn card, a stamp, or the terminal</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:1.5px solid #888;border-radius:10px;vertical-align:middle"></span></td></tr>
-<tr><td>frame</td><td><code>12px</code></td><td><code>none</code></td><td>windows, sheets, popovers, a picked or hovered row</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:12px;vertical-align:middle"></span></td></tr>
-<tr><td>panel</td><td><code>12px</code></td><td><code>1px</code></td><td>cards and columns</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:1px solid #888;border-radius:12px;vertical-align:middle"></span></td></tr>
-<tr><td>action</td><td><code>8px</code></td><td><code>none</code></td><td>controls, the install command, one-line pickers</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:8px;vertical-align:middle"></span></td></tr>
-<tr><td>chip</td><td><code>4px</code></td><td><code>none</code></td><td>chips and tags</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:4px;vertical-align:middle"></span></td></tr>
-<tr><td>rule</td><td><code>none</code></td><td><code>1px</code></td><td>the soft seam between sections</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:1px solid #888;border-radius:none;vertical-align:middle"></span></td></tr>
-<tr><td>marker</td><td><code>2px</code></td><td><code>none</code></td><td>status marks and the status dot, sized at 6px</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:2px;vertical-align:middle"></span></td></tr></tbody></table>
+<table><thead><tr><th>Role</th><th>Radius</th><th>Width</th><th>When used</th><th>Sample</th></tr></thead><tbody><tr><td>card</td><td><code>14px</code></td><td><code>none</code></td><td>a check card</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:14px;vertical-align:middle"></span></td></tr>
+<tr><td>panel</td><td><code>12px</code></td><td><code>1px</code></td><td>code, a menu, and the install button</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:1px solid #888;border-radius:12px;vertical-align:middle"></span></td></tr>
+<tr><td>field</td><td><code>10px</code></td><td><code>none</code></td><td>a command box</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:10px;vertical-align:middle"></span></td></tr>
+<tr><td>action</td><td><code>8px</code></td><td><code>none</code></td><td>a small control and a menu entry</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:8px;vertical-align:middle"></span></td></tr>
+<tr><td>chip</td><td><code>5px</code></td><td><code>none</code></td><td>the focus ring of a link or a prompt</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:5px;vertical-align:middle"></span></td></tr>
+<tr><td>marker</td><td><code>2px</code></td><td><code>none</code></td><td>a scrollbar and the status dot, sized at 6px</td><td><span style="display:inline-block;width:2rem;height:1.5rem;background:#eee;border:none solid #888;border-radius:2px;vertical-align:middle"></span></td></tr></tbody></table>
 <h2>Motion</h2>
-<ul><li>Four durations and two curves. Progress runs linear, and nothing sets a timing of its own.</li><li>Product-view loops keep Claude Code's rhythm: a 1.6s spinner, a 1.4s pulse, a 1.1s cursor blink.</li><li>Under reduced motion every end state renders at once, so a duration is never the only way to reach one.</li></ul>
+<ul><li>Three durations and one curve. Nothing fades in on arrival, so every section shows whole before it is reached.</li><li>The agent list alone moves by itself, on Claude Code's 1.2s spinner and 1.4s pulse. It rests off screen, under a pointer, and on Pause.</li><li>Under reduced motion every end state renders at once, so a duration is never the only way to reach one.</li></ul>
 <h2>Iconography</h2>
 <ul><li>No icon library. `assets/brand/mark.svg` is the one authored icon.</li><li>The mark takes its colors from `src/design/favicon.ts`: the c in the text ink and the pip in the accent pair.</li><li>The terminal draws glyphs: `│ ├ ✓ ! ✗ + - ◆ ◇ ❯`.</li></ul>
 </body>

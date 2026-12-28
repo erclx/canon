@@ -30,12 +30,20 @@ interface Data {
   skills: { name: string; line: string }[]
   noMatch: string
   shellHint: string
+  /** What the hints say after a shell command or a skill, and after a typed task. */
+  nothingRuns: string
+  started: string
 }
 type Kind = 'pin' | 'rv' | 'aw' | 'wk' | 'dn'
 interface Row extends HTMLDivElement {
   kind?: Kind
   line?: string
 }
+
+/** Words a typed task drops on its way to a session name. */
+const SMALL_WORDS = new Set(
+  'a an the to for of and my our please in on'.split(' '),
+)
 
 const source = document.getElementById('av-data')
 const list = document.getElementById('av-list')
@@ -52,10 +60,12 @@ if (
   source.textContent
 ) {
   const data = JSON.parse(source.textContent) as Data
-  const ROW = 30
-  const HEAD = 26
-  const GAP = 16
-  const HEIGHT = 404
+  /* A phone sets each row on two lines, so the list there is taller and its rows fewer. */
+  const narrow = matchMedia('(max-width: 640px)')
+  const size = () =>
+    narrow.matches
+      ? { row: 48, head: 24, gap: 10, height: 500 }
+      : { row: 22, head: 22, gap: 20, height: 380 }
   const esc = (text: string) =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
@@ -79,7 +89,7 @@ if (
     const lines = data.lines[role]
     const asks = role === 'planner' ? changeOf(slug)?.asks : undefined
     return {
-      n: `${role}-canon-${slug}`,
+      n: `${role}-${slug}`,
       ...(asks ? { aw: asks } : {}),
       wk: lines.wk[Math.min(li, lines.wk.length - 1)] ?? '',
       dn: lines.dn,
@@ -117,13 +127,13 @@ if (
       : kind === 'wk'
         ? '<span class="s sp"></span>'
         : kind === 'pin'
-          ? '<span class="s">✻</span>'
-          : '<span class="s dn">✓</span>'
+          ? '<span class="s">✶</span>'
+          : '<span class="s dn">∙</span>'
   const age = (minutes: number) =>
     minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`
   /** The pull request label a row ready for review carries, in place of its age. */
   const pullRequest = (name: string) =>
-    `#${data.firstPullRequest + data.changes.findIndex((c) => name.endsWith(`-canon-${c.slug}`))}`
+    `#${data.firstPullRequest + data.changes.findIndex((c) => name.endsWith(`-${c.slug}`))}`
 
   function row(
     key: string,
@@ -177,6 +187,7 @@ if (
   }
 
   function layout() {
+    const { row: ROW, head: HEAD, gap: GAP, height: HEIGHT } = size()
     let y = 0
     const seen = new Set<string>()
     const place = (node: HTMLElement, id: string) => {
@@ -201,11 +212,6 @@ if (
     showHead('pin', 'Pinned', true)
     place(row('pin', 'pin', data.pinned.name, state.pin, 0), 'pin:pin')
     y += GAP
-    showHead('rv', 'Ready for review', state.rv.length > 0)
-    state.rv.forEach((s) =>
-      place(row(s.key, 'rv', s.n, s.dn, s.age), `${s.key}:rv`),
-    )
-    if (state.rv.length) y += GAP
     showHead('aw', 'Needs input', state.aw.length > 0)
     state.aw.forEach((s) =>
       place(row(s.key, 'aw', s.n, s.aw ?? '', s.age), `${s.key}:aw`),
@@ -219,6 +225,10 @@ if (
     // A heading with no row under it reads as an empty group, so it waits for room.
     const roomForDone = y + HEAD + ROW <= HEIGHT
     showHead('dn', 'Completed', roomForDone)
+    state.rv.forEach((s) => {
+      if (!roomForDone || y + ROW > HEIGHT) return
+      place(row(s.key, 'rv', s.n, s.dn, s.age), `${s.key}:rv`)
+    })
     state.dn.forEach((s, i) => {
       if (!roomForDone || y + ROW > HEIGHT) return
       place(row(s.key, 'dn', s.n, s.dn, s.age, i >= 3), `${s.key}:dn`)
@@ -232,24 +242,23 @@ if (
     writeCounts()
   }
 
-  /* A phone width cuts the long wording mid-word, so it takes the short one. */
-  const narrow = matchMedia('(max-width: 640px)')
   function writeCounts() {
     if (!counts) return
+    // A phone width cuts the long wording mid-word, so it takes the short one.
     const [awaiting, completed] = narrow.matches
-      ? ['awaiting', 'done']
+      ? ['waiting', 'done']
       : ['awaiting input', 'completed']
-    counts.innerHTML = `<b>${state.aw.length}</b> ${awaiting} · <b>${state.wk.length}</b> working · <b>${done}</b> ${completed}`
+    counts.textContent = `${state.aw.length} ${awaiting} · ${state.wk.length} working · ${done} ${completed}`
   }
-  narrow.addEventListener('change', writeCounts)
+  narrow.addEventListener('change', layout)
 
   const inFlight = (slug: string) =>
     [...state.rv, ...state.aw, ...state.wk].some((s) => s.slug === slug)
 
   /**
    * Finishes the oldest working session and starts whatever its change runs
-   * next. A worker waits under Ready for review while its reviewers run, and
-   * moves to Completed once the last of them closes.
+   * next. A worker shows its pull request number while its reviews run, and
+   * its age once the last of them closes.
    */
   function finish() {
     const s = state.wk.shift()
@@ -260,7 +269,7 @@ if (
       state.wk.push(make('reviewer', s.slug))
       const ui = Boolean(changeOf(s.slug)?.ui)
       if (ui) state.wk.push(make('ui-reviewer', s.slug))
-      state.pin = `${s.slug} opened its pull request, ${ui ? 'both reviews start' : 'code review starts'}`
+      state.pin = `${s.slug} opened its pull request, ${ui ? 'two reviews start' : 'a review starts'}`
       return
     }
     state.dn.unshift(s)
@@ -278,10 +287,10 @@ if (
     ready.age = 0
     state.dn.unshift(ready)
     done++
-    state.pin = `${s.slug}: ${changeOf(s.slug)?.ui ? 'both reviews' : 'code review'} closed, ready to merge`
+    state.pin = `${s.slug}: ${changeOf(s.slug)?.ui ? 'reviews' : 'review'} done, ready to merge`
   }
 
-  /** Dispatches a planner on the next change nothing holds, into Awaiting when it opens on questions and none waits. */
+  /** Dispatches a planner on the next change nothing holds, into Needs input when it opens on questions and none waits. */
   function dispatch() {
     for (let i = 0; i < data.changes.length; i++) {
       const change = data.changes[cursor++ % data.changes.length]
@@ -489,9 +498,11 @@ if (
         const on = menu.children[selected]
         if (on instanceof HTMLElement) {
           const top = on.offsetTop - 4
-          const bottom = top + 28
+          const bottom = top + on.offsetHeight
+          const room = menu.clientHeight - 8
           if (top < menu.scrollTop) menu.scrollTop = top
-          else if (bottom > menu.scrollTop + 168) menu.scrollTop = bottom - 168
+          else if (bottom > menu.scrollTop + room)
+            menu.scrollTop = bottom - room
         }
       }
     } else {
@@ -572,6 +583,9 @@ if (
     }
     if (event.key === 'Enter') {
       event.preventDefault()
+      const typed = ask.value.trim()
+      if (typed && (shell || typed.startsWith('/'))) tell(data.nothingRuns)
+      else if (typed) start(typed)
       ask.value = ''
       shut = false
       selected = 0
@@ -599,18 +613,62 @@ if (
     hideUnder()
   })
 
+  /* What an entered line did shows in the hints for a moment, then they return. */
+  const keys = prompt?.parentElement?.querySelector<HTMLElement>('.keys')
+  const usual = keys?.textContent ?? ''
+  let telling: ReturnType<typeof setTimeout> | undefined
+  function tell(text: string) {
+    if (!keys) return
+    keys.textContent = text
+    clearTimeout(telling)
+    telling = setTimeout(() => (keys.textContent = usual), 2600)
+  }
+
+  /** A slug from the first three words of a typed task that say what it is. */
+  function slugOf(typed: string): string {
+    const words = typed
+      .toLowerCase()
+      .replace(/[^a-z0-9 -]/g, ' ')
+      .split(/[\s-]+/)
+      .filter((word) => word && !SMALL_WORDS.has(word))
+    const slug = words.slice(0, 3).join('-').slice(0, 24).replace(/-$/, '')
+    return slug || 'new-task'
+  }
+
+  /** Starts a planner on a typed task, dropping the last working session where the list has no room. */
+  function start(typed: string) {
+    const slug = slugOf(typed)
+    if (!changeOf(slug)) data.changes.push({ slug, ui: false })
+    if (state.wk.length > 5) state.wk.pop()
+    const s = make('planner', slug)
+    state.wk.unshift(s)
+    state.pin = `Started ${s.n}`
+    layout()
+    tell(data.started)
+  }
+
   layout()
+  // Long enough for the opening rows to paint with no transition on them.
+  setTimeout(() => list.classList.remove('first'), 120)
 
   /*
-   * The loop halts while the reader holds the view, by pointer or focus,
+   * The loop runs only while the list is in view, so a reader meets it as it
+   * opened, and it halts while the reader holds the view, by pointer or focus,
    * so moving content stops under the person reading it.
    */
+  const view = list.closest('.session-list')
   const held = holdOn(
-    list.closest('.av'),
+    view,
     list.closest('[data-loop]')?.querySelector<HTMLButtonElement>('.pz'),
   )
+  let seen = false
+  if (view)
+    new IntersectionObserver(
+      (entries) => (seen = entries.some((entry) => entry.isIntersecting)),
+      { threshold: 0.2 },
+    ).observe(view)
   if (!reducedMotion())
     setInterval(() => {
-      if (!held()) step()
+      if (seen && !held()) step()
     }, 2600)
 }

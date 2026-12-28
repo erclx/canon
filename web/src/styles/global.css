@@ -2,10 +2,10 @@
 @import './tokens.css';
 
 /*
- * The page is built to the picked arms on the `landing-v6` board, in the drawn
- * system `src/design/tokens.ts` generates into `tokens.css`. Every size,
+ * The page is built to the locked `pick-02-landing` prototype, version 31, in
+ * the system `src/design/tokens.ts` generates into `tokens.css`. Every size,
  * color, corner, shadow, and duration reads a token. Layout spacing reads the
- * arms' pixels, since the system sets no spacing ladder.
+ * design's pixels, since the system sets no spacing ladder.
  *
  * Tailwind v4 generates its utility classes inside `@layer utilities`, and an
  * unlayered rule always wins over a layered one regardless of specificity, so
@@ -14,31 +14,28 @@
  * section's id, so a rule never reaches a second section.
  */
 @layer base {
-  /* Role names over tokens, in the mocks' vocabulary. */
+  /* Role names over tokens, in the design's vocabulary. */
   :root {
     --ground: var(--color-background);
-    --win: var(--color-window);
-    --winbar: var(--color-chrome);
-    --band: var(--color-band);
+    --surface: var(--color-surface);
+    --raised: var(--color-raised);
     --line: var(--color-border);
-    --edge: var(--color-edge);
     --ink: var(--color-text);
     --body: var(--color-text-body);
     --muted: var(--color-muted);
     --accent: var(--color-accent);
-    --grid: var(--color-grid);
-    --rule: var(--color-rule);
-    --outline: var(--color-outline);
-    --card: var(--color-surface);
-    --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+    --hover: color-mix(in srgb, var(--ink) 9%, transparent);
     --mono: var(--type-code-family);
     --sans: var(--type-body-family);
     --nav-h: 76px;
-    --page-w: 1180px;
+    --gutter: 64px;
+    --page: 1152px;
+    --gap: 150px;
     color-scheme: dark;
   }
 
   [data-theme='light'] {
+    --hover: color-mix(in srgb, var(--ink) 6%, transparent);
     color-scheme: light;
   }
 
@@ -46,46 +43,40 @@
     box-sizing: border-box;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
   html {
     /* The bar is fixed, so a jump lands clear of it and a focused control never sits behind it. */
     scroll-padding-top: var(--nav-h);
-  }
-
-  /*
-   * The ground: the canvas ruled in a 48px grid, fixed to the viewport so its
-   * lines run unbroken behind the nav and footer, which paint the same ground.
-   * A color change goes through `background-color`, since the shorthand resets
-   * the tile and the attachment.
-   */
-  body,
-  .site-nav,
-  .site-footer {
-    background-color: var(--ground);
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 48px 48px;
-    background-attachment: fixed;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     margin: 0;
+    background: var(--ground);
     color: var(--body);
     font-family: var(--sans);
-    font-size: var(--size-body);
+    font-size: var(--type-body-size);
     line-height: var(--type-body-lh);
     -webkit-font-smoothing: antialiased;
   }
 
   main {
-    padding-top: var(--nav-h);
+    overflow-x: clip;
   }
 
   code,
-  kbd,
-  samp,
   pre {
     font-family: var(--mono);
+    /* A flag's two hyphens and an arrow read as typed, never as one drawn sign. */
+    font-variant-ligatures: none;
+  }
+
+  button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
   a:focus-visible,
@@ -95,16 +86,20 @@
     outline-offset: 2px;
   }
 
+  a:focus-visible {
+    border-radius: var(--radius-chip);
+  }
+
   .skip {
     position: absolute;
     left: -9999px;
     top: 0;
     z-index: 60;
-    padding: 8px 14px;
+    padding: 9px 14px;
     background: var(--ink);
     color: var(--ground);
     border-radius: 0 0 var(--radius-action) 0;
-    font-size: var(--size-small);
+    font-size: var(--size-label);
   }
 
   .skip:focus {
@@ -116,32 +111,24 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 
-  /*
-   * A part of the drawn page: full width, so the soft rule between two parts
-   * runs edge to edge, with its content held to the page width inside `.w`.
-   */
+  /* Holds the header, every section, and the footer to one width and one edge. */
+  .wrap {
+    max-width: calc(var(--page) + var(--gutter) * 2);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  /* A section keeps its space above it, and a jump gives most of it back. */
   .part {
-    padding: 112px 64px;
-    overflow-x: clip;
-  }
-
-  /* `~` rather than `+`, since each section's hoisted script sits between it and the next. */
-  main > section ~ section {
-    border-top: 1px solid var(--rule);
-  }
-
-  .part .w {
-    max-width: var(--page-w);
-    margin: 0 auto;
+    padding-top: var(--gap);
+    scroll-margin-top: -70px;
   }
 
   .part h2 {
-    margin: 0;
-    max-width: 16ch;
     font-size: var(--type-display-size);
     line-height: var(--type-display-lh);
     letter-spacing: -0.03em;
@@ -150,145 +137,55 @@
     text-wrap: balance;
   }
 
-  .part .lede {
-    margin: 24px 0 0;
-    max-width: 44ch;
+  .part h3 {
+    font-weight: 600;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .lead {
+    max-width: 34em;
+    margin-top: 16px;
     font-size: var(--type-lede-size);
     line-height: var(--type-lede-lh);
     color: var(--muted);
     text-wrap: pretty;
   }
 
-  .part code {
-    font-family: var(--mono);
-    font-size: 0.9em;
-    color: var(--ink);
-  }
-
-  /* A drawn card: the outline in ink and a hard shadow dropped down and right. */
-  .ink {
-    background: var(--card);
-    border: 1.5px solid var(--outline);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-offset);
-  }
-
-  /* A mono label: a path, a step, a session name. */
-  .note {
-    font-family: var(--mono);
-    font-size: var(--size-view-small);
-    font-weight: 500;
-    line-height: 1.35;
+  .cap {
+    margin-top: 12px;
+    font-size: var(--size-label);
     color: var(--muted);
   }
 
-  /* A drawn control: ink outline, the small offset, pressed flat. */
-  .drawn {
-    all: unset;
-    box-sizing: border-box;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border: 1.5px solid var(--outline);
-    border-radius: var(--radius-action);
-    background: var(--card);
-    box-shadow: var(--shadow-offset-small);
-    font-family: var(--mono);
-    font-size: var(--size-view-small);
-    font-weight: 500;
-    line-height: 1;
-    color: var(--ink);
-    transition:
-      transform var(--duration-feedback) var(--ease-standard),
-      box-shadow var(--duration-feedback) var(--ease-standard);
+  .cap a {
+    display: inline-block;
+    padding: 3px 0;
+    text-decoration: underline;
   }
 
-  .drawn:active {
-    transform: translate(3px, 3px);
-    box-shadow: none;
-  }
-
-  .drawn:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  .drawn[hidden] {
-    display: none;
-  }
-
-  /* A Claude Code window: a chrome bar with three dots and a centered title, over a monospace view. */
-  .win {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: var(--win);
-    border-radius: var(--radius-frame);
-    box-shadow: var(--shadow-window);
-    font-family: var(--type-view-family);
-    font-size: var(--type-view-size);
-    line-height: var(--type-view-lh);
-    color: var(--body);
-  }
-
-  .win-bar {
-    flex: none;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 40px;
-    background: var(--winbar);
-    border-bottom: 1px solid var(--line);
-    font-family: var(--sans);
-    font-size: var(--size-view-small);
-    font-weight: 500;
-    color: var(--muted);
-    user-select: none;
-  }
-
-  .win-bar i {
-    position: absolute;
-    top: 14px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--edge);
-  }
-
-  .win-bar i:nth-child(1) {
-    left: 14px;
-  }
-
-  .win-bar i:nth-child(2) {
-    left: 34px;
-  }
-
-  .win-bar i:nth-child(3) {
-    left: 54px;
-  }
-
-  @media (max-width: 1240px) {
-    :root {
-      --page-w: 100%;
+  @media (pointer: coarse) {
+    .cap a {
+      padding: 10px 0;
     }
   }
 
   @media (max-width: 900px) {
-    .part {
-      padding: 80px 32px;
+    :root {
+      --gutter: 32px;
+      --gap: 104px;
     }
   }
 
   @media (max-width: 640px) {
     :root {
       --nav-h: 64px;
+      --gutter: 20px;
+      --gap: 84px;
     }
 
     .part {
-      padding: 48px 20px;
+      scroll-margin-top: -40px;
     }
   }
 

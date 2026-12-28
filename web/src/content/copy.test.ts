@@ -24,8 +24,8 @@ describe('copy', () => {
   const strings = collectStrings(copy)
 
   it('should read every exported string, including those built from counts', () => {
-    expect(strings).toContain(copy.guardrails.parts[1]?.verdict)
-    expect(strings).toContain(copy.install.copy.done)
+    expect(strings).toContain(copy.checks.cards[1]?.verdict)
+    expect(strings).toContain(copy.copyState.done)
     expect(strings).toContain(copy.footer.read[0]?.label)
   })
 
@@ -42,13 +42,13 @@ describe('copy', () => {
   })
 })
 
-describe('worktreeCards', () => {
-  it('should light only a folder the band names on every card', () => {
-    const strays = copy.worktreeCards.filter(
-      (card) => !copy.worktrees.band.dirs.includes(card.dir),
+describe('the claim about sources', () => {
+  // About a quarter of the ledger's rows are house choices with no link, so the claim is false.
+  it('should say nowhere that every rule links to its source', () => {
+    const offenders = collectStrings(copy).filter((text) =>
+      /every rule.{0,30}link/i.test(text),
     )
 
-    expect(copy.worktreeCards.length).toBeGreaterThan(0)
-    expect(strays).toEqual([])
+    expect(offenders).toEqual([])
   })
 })

@@ -1,0 +1,31 @@
+---
+import { checks } from '../../../content/copy'
+import './style.css'
+
+/**
+ * The three points where a check stops an agent, as cards in the order the work
+ * reaches them. The merge comes last, tall and filled with the accent, since it
+ * is the one the reader decides.
+ */
+const last = checks.cards.length - 1
+---
+
+<section class="wrap part" id="checks">
+  <h2>{checks.head}</h2>
+  <p class="lead">{checks.lead}</p>
+  <div class="trio">
+    {
+      checks.cards.map((card, index) => (
+        <article class:list={['card', { refusal: index === last }]}>
+          <p class="when">{card.when}</p>
+          <h3>{card.verdict}</h3>
+          <p class="line">{card.line}</p>
+        </article>
+      ))
+    }
+  </div>
+  <p class="cap">
+    {checks.setup.before}
+    <a href={checks.setup.href}>{checks.setup.link}</a>
+  </p>
+</section>
