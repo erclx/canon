@@ -43,7 +43,8 @@ A `push` refusal taken once the records history exists carries `refusedSince`, t
 `prune-tmp` ages an entry by its newest file. It groups the files in `pr/review/` and `pr/review-ui/` by pull request, and never offers `tmp/handoff/` or `tmp/pr/poll/`.
 
 - A clone's `.git/` counts toward its size and not its age, since a background fetch rewrites it
-- An old entry a markdown record names is listed under `cited`, with the records in `citedBy`, and a bare `--write` keeps it. A path carrying a placeholder or wildcard holds nothing.
+- An old entry a markdown record names is listed under `cited`, with the records in `citedBy`, and a bare `--write` keeps it
+- A path with a `<slug>` placeholder holds nothing, and a wildcard in a file name holds the folder around it
 - Paths narrow the run to those entries, as in `canon records prune-tmp .canon/tmp/old-spike --write`, which deletes one even when a record names it
 - `canon hooks post-merge` prints one line when old entries reach 1 GB, `cited` ones included, and deletes nothing
 

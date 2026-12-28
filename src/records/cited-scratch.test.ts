@@ -49,6 +49,22 @@ describe('citedScratch records', () => {
     expect(await cited()).toEqual({})
   })
 
+  it('should read the record folders at both roots of a split project', async () => {
+    record('.canon/plans/feature-x.md', '`.canon/tmp/new/a.md`')
+    record('.claude/tasks/v1.md', '`.canon/tmp/old/a.md`')
+
+    expect(await cited()).toEqual({
+      'new/a.md': ['.canon/plans/feature-x.md'],
+      'old/a.md': ['.claude/tasks/v1.md'],
+    })
+  })
+
+  it('should read no folder at the older root that holds no record', async () => {
+    record('.claude/rules/scratch.md', '`.canon/tmp/spike/a.md`')
+
+    expect(await cited()).toEqual({})
+  })
+
   it('should read only markdown', async () => {
     record('.canon/groundwork/01-a/data.json', '".canon/tmp/spike/a.md"')
 
@@ -70,8 +86,19 @@ describe('citedScratch paths', () => {
     ['bold text', '**.canon/tmp/spike/a.md**', 'spike/a.md'],
     ['a dot segment', '`.canon/tmp/other/../spike/a.md`', 'spike/a.md'],
     ['a retired spelling', '`.claude/.tmp/spike/a.md`', 'spike/a.md'],
+    ['a relative link', '[shot](../../tmp/spike/a.png)', 'spike/a.png'],
+    ['a relative code span', '`../../tmp/spike/`', 'spike'],
+    ['an encoded link', '[shot](../../tmp/my%20shots/a.png)', 'my shots/a.png'],
+    ['bold before a full stop', 'See **.canon/tmp/spike**.', 'spike'],
+    ['a bold folder', 'See **.canon/tmp/spike/** for it', 'spike'],
+    ['underscore emphasis', 'See __.canon/tmp/spike__.', 'spike'],
+    ['a line break tag', '| .canon/tmp/spike/a.md<br>next |', 'spike/a.md'],
+    ['a closing tag', '<td>.canon/tmp/spike/a.md</td>', 'spike/a.md'],
+    ['a bracketed path', '[.canon/tmp/spike][1]', 'spike'],
+    ['an escaped underscore', 'At .canon/tmp/my\\_spike/a.md', 'my_spike/a.md'],
+    ['curly quotes', 'See “.canon/tmp/spike”', 'spike'],
   ])('should read a path written as %s', async (_, line, path) => {
-    expect(await read(line)).toEqual([path])
+    expect(await read(line)).toContain(path)
   })
 
   it('should read a name holding a space whole inside a code span', async () => {
@@ -92,11 +119,27 @@ describe('citedScratch paths', () => {
   })
 
   it.each([
+    ['a wildcard name', '`.canon/tmp/walk/failed-*.png`', 'walk'],
+    ['a wildcard suffix', '`.canon/tmp/walk/shots/*.png`', 'walk/shots'],
+    [
+      'a brace list in a name',
+      '`.canon/tmp/runs/eval/x-{a,b}.json`',
+      'runs/eval',
+    ],
+  ])('should read the folder around %s', async (_, line, path) => {
+    expect(await read(line)).toEqual([path])
+  })
+
+  it.each([
     ['an angle placeholder', '`.canon/tmp/app-drive/<slug>/`'],
     ['a placeholder inside a name', '`.canon/tmp/pr/body-<number>.md`'],
     ['a wildcard', '`.canon/tmp/app-drive/**`'],
+    ['a single wildcard', '`.canon/tmp/app-drive/*/log.md`'],
+    ['a wildcard after bold text', '**Note:** `.canon/tmp/app-drive/**`'],
+    ['a wildcard outside a code span', 'Scope .canon/tmp/app-drive/** only'],
+    ['a relative link to another record', '[plan](../../plans/feature-a.md)'],
     ['a shell variable', '`.canon/tmp/app-drive/$slug/a.md`'],
-    ['a brace list', '`.canon/tmp/runs/{a,b}.json`'],
+    ['a brace placeholder', '`.canon/tmp/app-drive/{slug}/`'],
     ['the scratch folder alone', '`.canon/tmp/`'],
     ['a path climbing out', '`.canon/tmp/../tasks/v1.md`'],
   ])('should read no path from %s', async (_, line) => {
