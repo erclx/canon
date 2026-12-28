@@ -449,11 +449,11 @@ describe('foldTask what the row waited on', () => {
 
 describe('foldTask placing a lead with no row', () => {
   it.each([
-    ['no plan', [], 'needs-a-plan'],
-    ['a plan', [PLAN], 'up-next'],
+    ['no plan', [], 'needs-a-plan', '. Closes the group'],
+    ['a plan', [PLAN], 'up-next', ''],
   ])(
     'should name a place call for a lead with %s',
-    async (_, origins, group) => {
+    async (_, origins, group, rank) => {
       await seedTask(LEAD, { origins })
       await seedTask(ROW, { origins })
       await seedBoard({ unplanned: { [ROW]: "The vendor's key" } })
@@ -462,7 +462,26 @@ describe('foldTask placing a lead with no row', () => {
 
       expect(result).toMatchObject({
         board: {
-          next: `canon tasks place ${LEAD} --group ${group} --waiting 'The vendor'\\''s key'`,
+          next: `canon tasks place ${LEAD} --group ${group} --waiting 'The vendor'\\''s key${rank}'`,
+        },
+      })
+    },
+  )
+
+  it.each([
+    [`${'a'.repeat(115)}`, 'Not planned yet. Closes the group'],
+    ['After v03.0, second here', 'After v03.0, second here'],
+    ['The key.', 'The key. Closes the group'],
+  ])(
+    'should fit a rank onto the cell "%s" it carries over',
+    async (cell, waiting) => {
+      await seedTask(LEAD)
+      await seedTask(ROW)
+      await seedBoard({ unplanned: { [ROW]: cell } })
+
+      expect(await fold()).toMatchObject({
+        board: {
+          next: `canon tasks place ${LEAD} --group needs-a-plan --waiting '${waiting}'`,
         },
       })
     },
@@ -474,7 +493,7 @@ describe('foldTask placing a lead with no row', () => {
 
     expect(await fold()).toMatchObject({
       board: {
-        next: `canon tasks place ${LEAD} --group needs-a-plan --waiting 'Not planned yet'`,
+        next: `canon tasks place ${LEAD} --group needs-a-plan --waiting 'Not planned yet. Closes the group'`,
       },
     })
   })
