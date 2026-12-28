@@ -113,7 +113,7 @@ A Testing question or a `## For the reviewer` bullet Step 3 read takes its own b
 
 A stale ticked box goes in a `**PR body**` block, ahead of every file block, since it precedes the code the diff carries rather than sitting inside it.
 
-Run `canon labels scan --title "<title>" --body "<body>" --head <headRefName>` against the PR under review, since Step 1 already holds all three and this pass is the last human-shaped gate before merge. A hit lands in the same block as a `should-fix`.
+Save the pull request with `gh api repos/{owner}/{repo}/pulls/<number> --jq '{pull_request: .}' > <event-file>`, being `event-<number>-<short-sha>.json` beside `<body-file>`, then run `canon labels scan --event <event-file> --json`. Never open that file, since it holds the author's argument. A hit lands in the same block as a `should-fix`.
 
 - Name the token quoted from the title or body for a phase label, a board identifier, or a session link
 - Name the broken rule, being `structure`, a casing issue, or `length`, for a title-format hit

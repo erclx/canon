@@ -40,4 +40,4 @@ This instruction once sent the question to three pull requests in one day over b
 - `no-claims` means the reader resolved no path out of a section that exists, the extractor failing over prose, so say so and raise nothing
 - `no-section` means the body carries no such heading, a finding only where the pull request template asks for one
 
-Compose this on the body read Step 4 already performs rather than opening a second one. That step scans the title and body for a leaked phase label, and both reads answer from the same text at the same head.
+Read a bullet from the `Key changes` entry on the `canon pr sections` record Step 1 holds rather than opening the body, which carries the author's argument beside it.
