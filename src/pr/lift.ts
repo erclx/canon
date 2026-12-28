@@ -3,7 +3,12 @@ import {
   type PendingMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
-import { EXAMPLES_DIR, EXAMPLES_INDEX, stampedStandards } from '@/gate/examples'
+import {
+  EXAMPLES_DIR,
+  isStampedBy,
+  parseStamps,
+  STAMPS_DIR,
+} from '@/gate/examples'
 import type { FailedCheck, StalledRun } from '@/pr/checks'
 import {
   coversHead,
@@ -1093,9 +1098,9 @@ function nonEmptyLines(output: string): string[] {
 }
 
 /**
- * The standards the examples gate stage stamps at the head, for a branch writing
- * an example, since a base edit to one fails that stage after the merge. A head
- * with no index stamps nothing, and a failed read answers undefined.
+ * The standards stamped at the head for each example the branch writes, since a
+ * base edit to one fails the examples stage after the merge. A stamp file that
+ * cannot be read or parsed answers undefined, never an empty list.
  */
 async function readStampedPaths(
   git: GitRunner,
@@ -1107,17 +1112,26 @@ async function readStampedPaths(
   // Listed first, since `git show` fails alike on an absent file and a failed read.
   const listed = await git([
     'ls-tree',
+    '-r',
     '--full-tree',
     '--name-only',
     head,
     '--',
-    EXAMPLES_INDEX,
+    STAMPS_DIR,
   ])
   if (listed === undefined) return undefined
-  if (nonEmptyLines(listed).length === 0) return []
 
-  const source = await git(['show', `${head}:${EXAMPLES_INDEX}`])
-  return source === undefined ? undefined : stampedStandards(source)
+  const touched = nonEmptyLines(listed).filter((stampPath) =>
+    writes.some((path) => isStampedBy(path, stampPath)),
+  )
+  const standards = new Set<string>()
+  for (const stampPath of touched) {
+    const source = await git(['show', `${head}:${stampPath}`])
+    const stamps = source === undefined ? undefined : parseStamps(source)
+    if (stamps === undefined) return undefined
+    for (const { standard } of stamps) standards.add(standard)
+  }
+  return [...standards]
 }
 
 /**

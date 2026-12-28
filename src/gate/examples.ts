@@ -17,6 +17,7 @@ import {
 export const EXAMPLES_DIR = 'examples'
 export const EXAMPLES_INDEX = join(EXAMPLES_DIR, 'index.md')
 const STAMPS_PREFIX = 'stamps/'
+export const STAMPS_DIR = join(EXAMPLES_DIR, 'stamps')
 
 /**
  * A stamp is the first eight hex digits of the standard's sha256, so any edit
@@ -41,7 +42,6 @@ const ENTRY_LINK = /^-[ \t]+\[[^\]]+\]\(([^)\s#]+)\)/
 const STANDARDS_LEAD = 'Read against '
 const STANDARD_SPAN = /`([^`\s]+\.md)`/g
 const STAMP_VALUE = /^[0-9a-f]{8}$/
-const STAMP_SPAN = /`([^`\s]+\.md)`[ \t]+at[ \t]+`([0-9a-f]{8})`/g
 
 function readEntries(source: string): Entry[] {
   return source.split('\n').flatMap((line) => {
@@ -61,6 +61,23 @@ function stampFile(target: string): string {
 }
 
 /**
+ * Whether a written path belongs to the example a stamp file covers, both
+ * relative to the repository root. The stamp file counts as part of its example.
+ */
+export function isStampedBy(written: string, stampPath: string): boolean {
+  const example = join(
+    EXAMPLES_DIR,
+    stampPath.slice(`${STAMPS_DIR}/`.length).replace(/\.toml$/, ''),
+  )
+  return (
+    written === stampPath ||
+    written === example ||
+    written === `${example}.md` ||
+    written.startsWith(`${example}/`)
+  )
+}
+
+/**
  * Undefined for a file holding anything but quoted paths at stamps, so a file
  * nobody can read never passes for one that stamps nothing.
  */
@@ -77,16 +94,6 @@ export function parseStamps(source: string): readonly Stamp[] | undefined {
     stamps.push({ standard, stamp })
   }
   return stamps
-}
-
-/** Each standard an index entry stamps, once, in index order. */
-export function stampedStandards(source: string): string[] {
-  const standards = source
-    .split('\n')
-    .filter((line) => ENTRY_LINK.test(line))
-    .flatMap((line) => [...line.matchAll(STAMP_SPAN)])
-    .map((match) => match[1])
-  return [...new Set(standards)]
 }
 
 async function listFiles(dir: string, prefix = ''): Promise<string[]> {

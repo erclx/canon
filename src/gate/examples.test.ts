@@ -8,7 +8,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { recordExamples, stampedStandards } from '@/gate/examples'
+import { isStampedBy, recordExamples } from '@/gate/examples'
 import type { MeasureContext } from '@/gate/measures'
 
 const STANDARD = 'claude/skills/demo/references/demo.md'
@@ -328,29 +328,36 @@ describe('recordExamples', () => {
   })
 })
 
-describe('stampedStandards', () => {
-  const PLAN_STANDARD = 'claude/skills/demo/references/plan.md'
-  const BODY_STANDARD = 'claude/skills/demo/references/body.md'
+describe('isStampedBy', () => {
+  const FILE = 'examples/stamps/shipping/pull-request-body.toml'
+  const FOLDER = 'examples/stamps/research/drive/05-tide.toml'
 
-  it('should name a standard two entries cite once', () => {
-    const source = [
-      `- [Plan](planning/plan.md): a plan. Read against \`${PLAN_STANDARD}\` at \`11b4687c\`.`,
-      `- [Body](shipping/body.md): a body. Read against \`${BODY_STANDARD}\` at \`cb10464a\`.`,
-      `- [Perf](shipping/perf.md): a body. Read against \`${BODY_STANDARD}\` at \`cb10464a\`.`,
-    ].join('\n')
-
-    expect(stampedStandards(source)).toEqual([PLAN_STANDARD, BODY_STANDARD])
+  it.each([
+    ['the example file', 'examples/shipping/pull-request-body.md', FILE],
+    ['the stamp file itself', FILE, FILE],
+    [
+      'a file deep in a folder example',
+      'examples/research/drive/05-tide/evidence/log.md',
+      FOLDER,
+    ],
+  ])('should match %s', (_case, written, stampPath) => {
+    expect(isStampedBy(written, stampPath)).toBe(true)
   })
 
-  it('should name every standard one entry cites', () => {
-    const source = `- [Plan](planning/plan.md): a plan. Read against \`${PLAN_STANDARD}\` at \`11b4687c\` and \`${BODY_STANDARD}\` at \`cb10464a\`.`
-
-    expect(stampedStandards(source)).toEqual([PLAN_STANDARD, BODY_STANDARD])
-  })
-
-  it('should leave out a stamp no entry carries, which the stage never checks', () => {
-    const source = `Each entry reads \`${PLAN_STANDARD}\` at \`11b4687c\`.`
-
-    expect(stampedStandards(source)).toEqual([])
+  it.each([
+    ['the page', 'examples/index.md', FILE],
+    [
+      'an example whose name extends it',
+      'examples/shipping/pull-request-body-perf.md',
+      FILE,
+    ],
+    [
+      'a folder whose name extends it',
+      'examples/research/drive/05-tide-two/log.md',
+      FOLDER,
+    ],
+    ['a stamp file of another example', FOLDER, FILE],
+  ])('should not match %s', (_case, written, stampPath) => {
+    expect(isStampedBy(written, stampPath)).toBe(false)
   })
 })
