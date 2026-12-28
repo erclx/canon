@@ -97,6 +97,7 @@ Show only the path line and the `Next:` line when there are no questions.
 
 After the plan is written, the user may re-ping with follow-up questions or pushback.
 
+- Answer a question with a suggestion, and change the plan only once the operator picks. Carry out a clear instruction at once, and name a mistake of your own in the message that fixes it.
 - State each pick as one-line pick plus one-line reason. Section headers, context blocks, and multi-section breakdowns belong in the plan file.
 - Put numbered decisions to resolve at the bottom of the response, not interleaved with findings
 - When a finding needs more than two lines, update `.canon/plans/feature-<slug>.md` in place and point the user at the file

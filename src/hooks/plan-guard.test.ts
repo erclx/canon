@@ -48,6 +48,10 @@ const slashCommand = (skill: string, args = ''): string =>
     type: 'user',
   })
 const SKILL_CALL = skillCall('canon:plan-change')
+const NAMING_CALL = skillCall(
+  'canon:plan-change',
+  '.canon/plans/feature-a.md, `.canon/plans/feature-b.md` and .canon/plans/feature-c.md.',
+)
 // A tool call naming no plan skill reads as today's format with no invocation, not an unread one.
 const OTHER_CALL = JSON.stringify({
   message: {
@@ -127,6 +131,17 @@ const judge = (
   judgePlanWrite(payload, depsFor(project, overrides))
 
 const heredoc = (path: string): string => `cat > ${path} <<'EOF'\n# Plan\nEOF`
+
+/** Judges each plan's write and lands its file, as the harness does on a pass. */
+const landPlans = async (
+  project: Project,
+  ...plans: readonly string[]
+): Promise<void> => {
+  for (const plan of plans) {
+    await judge(project, bash(project, heredoc(`.canon/plans/${plan}`)))
+    writeFileSync(join(project.root, '.canon/plans', plan), '# Plan\n')
+  }
+}
 
 const logLines = (root: string): string[] => {
   const log = join(root, '.canon/tmp/hooks/plan-guard/decisions.log')
@@ -275,6 +290,81 @@ describe('judgePlanWrite on a new plan', () => {
     const verdict = await judge(
       project,
       bash(project, heredoc('.canon/plans/feature-b.md')),
+    )
+
+    expect(verdict.code).toBe(0)
+  })
+
+  it('should pass the third of three plans one call names', async () => {
+    const project = planProject(`${NAMING_CALL}\n`)
+    await landPlans(project, 'feature-a.md', 'feature-b.md')
+
+    const verdict = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-c.md')),
+    )
+
+    expect(verdict).toEqual({ code: 0 })
+  })
+
+  it('should pass the plans a typed command names on its arguments', async () => {
+    const project = planProject(
+      `${slashCommand('canon:plan-change', '.canon/plans/feature-a.md feature-b.md')}\n`,
+    )
+    await landPlans(project, 'feature-a.md')
+
+    const verdict = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-b.md')),
+    )
+
+    expect(verdict.code).toBe(0)
+  })
+
+  it('should block a fourth plan the naming call leaves out once the three have landed', async () => {
+    const project = planProject(`${NAMING_CALL}\n`)
+    await landPlans(project, 'feature-a.md', 'feature-b.md', 'feature-c.md')
+
+    const verdict = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-d.md')),
+    )
+
+    expect(verdict.code).toBe(2)
+    expect(verdict.message).toContain(
+      'at transcript line 2, names feature-a.md, feature-b.md, feature-c.md and not this plan',
+    )
+  })
+
+  it('should license one new plan on a call citing only a plan already there', async () => {
+    const project = planProject(
+      `${skillCall('canon:plan-change', 'Follow .canon/plans/feature-old.md')}\n`,
+    )
+    const first = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-a.md')),
+    )
+
+    const second = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-b.md')),
+    )
+
+    expect([first.code, second.code]).toEqual([0, 2])
+  })
+
+  it('should license one new plan on a later call citing a plan this session wrote before it', async () => {
+    const project = planProject(`${NAMING_CALL}\n`)
+    await landPlans(project, 'feature-a.md')
+    const later = {
+      ...JSON.parse(skillCall('canon:plan-change', 'After feature-a.md')),
+      timestamp: '2026-12-12T11:00:00.000Z',
+    }
+    appendFileSync(project.transcript, `${JSON.stringify(later)}\n`)
+
+    const verdict = await judge(
+      project,
+      bash(project, heredoc('.canon/plans/feature-d.md')),
     )
 
     expect(verdict.code).toBe(0)

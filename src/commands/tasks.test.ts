@@ -445,6 +445,57 @@ describe('canon tasks promote with no recorded session', () => {
   })
 })
 
+describe('canon tasks from-plan', () => {
+  let root: string
+
+  async function runFromPlan(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'from-plan', '--json', '--root', root, ...args],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    return {
+      exitCode: result.exitCode,
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+    }
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-from-plan-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should carry the filed task on the record and exit 0', async () => {
+    writeFileSync(
+      join(root, '.canon', 'plans', 'feature-a.md'),
+      '# Feature: A\n\nWhy.\n\n## Outcomes\n\n- It works\n',
+    )
+
+    const { exitCode, record } = await runFromPlan(['a', '--issue', '4'])
+
+    expect(exitCode).toBe(0)
+    expect(record).toMatchObject({ action: 'filed', stem: 'v01.0-a' })
+    expect(
+      readFileSync(join(root, '.canon', 'tasks', 'v01.0-a.md'), 'utf8'),
+    ).toContain('Issue: #4\n')
+  })
+
+  it('should exit 1 with the reason on a plan stating no outcomes', async () => {
+    writeFileSync(
+      join(root, '.canon', 'plans', 'feature-a.md'),
+      '# Feature: A\n',
+    )
+
+    const { exitCode, record } = await runFromPlan(['a'])
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'no-outcomes' })
+  })
+})
+
 describe('canon tasks outcome --reword', () => {
   let root: string
 

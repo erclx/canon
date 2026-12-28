@@ -62,7 +62,11 @@ import {
   scanReach,
 } from '@/claude/skills-reach'
 import { SKILL_CASES } from '@/claude/cases/all'
-import { callersOf, readCallerIndex } from '@/claude/skills-callers'
+import {
+  callersOf,
+  planBullets,
+  readCallerIndex,
+} from '@/claude/skills-callers'
 import {
   loadCaseCorpus,
   type RankRefusal,
@@ -625,9 +629,14 @@ export function register(program: Command): void {
     .argument('<verb...>', "The verb, such as 'tooling scaffold'")
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
+    .option('--plan', 'Print one plan bullet per skill on stdout')
     .addHelpText(
       'after',
       [
+        '',
+        '--plan drafts the ## Callers section of a plan, one bullet per skill',
+        'with the verdict left blank. Fill each as `here, <what changes>` or',
+        '`none, <why>`. Under --json the bullets join the record as `bullets`.',
         '',
         'Scope:',
         '  Every SKILL.md and references/*.md under claude/skills/ and',
@@ -645,6 +654,7 @@ export function register(program: Command): void {
         'Examples:',
         '  canon claude skills callers tooling scaffold',
         '  canon claude skills callers "pr drive-copy" --json',
+        '  canon claude skills callers "sessions list" --plan',
         '',
       ].join('\n'),
     )
@@ -1294,6 +1304,7 @@ function emitPluginUpdate(
 
 interface SkillsCallersOptions {
   json?: boolean
+  plan?: boolean
 }
 
 function runSkillsCallers(verb: string, opts: SkillsCallersOptions): number {
@@ -1311,6 +1322,12 @@ function runSkillsCallers(verb: string, opts: SkillsCallersOptions): number {
   }
 
   const callers = callersOf(readCallerIndex(root), verb)
+  const bullets = opts.plan ? planBullets(callers) : undefined
+
+  if (bullets !== undefined && bullets.length > 0 && !opts.json) {
+    process.stdout.write(`${bullets.join('\n')}\n`)
+    return 0
+  }
 
   intro('canon claude skills callers')
   logStep(`canon ${verb}`)
@@ -1326,7 +1343,9 @@ function runSkillsCallers(verb: string, opts: SkillsCallersOptions): number {
   outro()
 
   if (opts.json) {
-    process.stdout.write(`${JSON.stringify({ root, verb, callers })}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ root, verb, callers, bullets })}\n`,
+    )
   }
 
   return 0

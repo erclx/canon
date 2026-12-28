@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   callersOf,
+  planBullets,
   readCallerIndex,
   verbsOfCommandFile,
 } from '@/claude/skills-callers'
@@ -22,6 +23,23 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true })
+})
+
+describe('planBullets', () => {
+  it('should draft one bullet per calling skill with its verdict left blank', () => {
+    const call = 'Run `canon tasks place` here.\n'
+    write('claude/skills/board/SKILL.md', call)
+    write('claude/skills/board/references/rows.md', call)
+    write('.claude/skills/triage/SKILL.md', call)
+    write('claude/skills/other/SKILL.md', 'Nothing to run.\n')
+
+    const callers = callersOf(readCallerIndex(root), 'tasks place')
+
+    expect(planBullets(callers)).toEqual([
+      '- `claude/skills/board`:',
+      '- `.claude/skills/triage`:',
+    ])
+  })
 })
 
 describe('verbsOfCommandFile', () => {

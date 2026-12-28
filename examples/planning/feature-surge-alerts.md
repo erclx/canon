@@ -2,7 +2,7 @@
 
 Push a surge advisory to everyone who saved the station, with the app closed, and drop the push when the advisory lifts first. The groundwork track settled push over email on a 71 second worst case against a 38 minute floor, and the beta closes in three weeks.
 
-Approved: operator, 2026-03-11, in planner-a
+Approved: operator, 2026-03-11, in planner-a (3c5d8b12-90ae-4f27-b6d1-e74a02c8f915)
 
 ## Summary
 
@@ -15,6 +15,13 @@ Approved: operator, 2026-03-11, in planner-a
 - **Weight:** medium
 - **Reason:** new logic in one module, the send queue, and a narrow contract change to the advisory feed record with both consumers named
 - **Risk:** medium, a push sent late or after a lift misleads people about a surge, and the queue change can be reverted in one deploy
+
+## Outcomes
+
+- Saving a first station asks for notification permission, and declining it still saves the station
+- A surge advisory on a saved station arrives as a notification with the app closed
+- An advisory lifted before delivery never shows
+- Operator check: a push reaches a real phone on the Cascais station during a live advisory
 
 ## Context read
 

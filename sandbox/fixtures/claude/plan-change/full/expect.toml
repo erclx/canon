@@ -24,6 +24,11 @@ why = "The plan carries the section the plan standard requires. Either spelling 
 
 [[content]]
 path = ".canon/plans/feature-*.md"
+pattern = '^## Outcomes[ \t]*$'
+why = "The plan states its outcomes under the heading canon tasks from-plan reads, so the task is filed without retyping them."
+
+[[content]]
+path = ".canon/plans/feature-*.md"
 pattern = '^(\*\*Verification:\*\*|## Verification)[ \t]*$'
 why = "The plan carries its verification section, in either accepted spelling."
 

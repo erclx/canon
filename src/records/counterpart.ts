@@ -171,8 +171,8 @@ export function covers(stated: string, path: string): boolean {
 }
 
 /**
- * No shipped standard describes the section, since the canon-versus-seeded
- * split exists only in this toolkit, so each message carries the form itself.
+ * `plan.md` says when the section is owed in general terms, and the paths that
+ * fire this check exist only in this toolkit, so each message carries the form.
  */
 const BULLET_FORM =
   'Write it as "- `<path>`: here", "- `<path>`: none, <reason>", or "- `<path>`: filed `<row stem>`" under ## Counterparts, where a directory path covers every file under it.'

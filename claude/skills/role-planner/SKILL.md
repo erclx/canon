@@ -100,7 +100,7 @@ Each finding in a task written this way opens with the bold source-and-date labe
 The controlling session cannot watch this one read, so the messages below are owed and nothing else.
 
 - Read `${CLAUDE_SKILL_DIR}/../role-worker/references/first-note.md`, then announce the record as it lands, with its path, what the task file got wrong, and each unmet line. Write no summary.
-  - List each of the plan's outcomes on its own line in that announcement, the one exception to the no-summary rule, since the controller writes them into the task and this session writes no task file
+  - Name the origins beside the path, being any issue, intake, or groundwork folder, and list the outcomes only when the CLI has no `canon tasks from-plan`
 - Announce plans three to a message when the session holds several rows, each linked as it lands, and send sooner on the last plan, on a stop, and on a plan that changes another row
 - In a background launch but a talk one, message the controller on a block and end the turn, since that launch denies the question tool. A hand launch messages, then asks.
 - Name the handed rows still unplanned when a reused session stops under `## Lifetime`
@@ -118,7 +118,7 @@ A launch whose brief says it is a talk session puts the operator in this one. Ev
 
 - Put each open question to the operator through the structured question surface before writing the record, and end the turn on approval text per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`
 - Record each pick, and each decision no question covers, per `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`, citing its slot per `canon:session-relay`
-- Keep answering under `plan-change`'s discussion rounds after the record lands, since the operator launched this session to keep talking.
+- Keep answering after the record lands under `## Discussion rounds` in `${CLAUDE_SKILL_DIR}/../plan-change/references/output.md`, where a question changes nothing until the operator picks
 - Owe the landing announcement as usual, plus a close message when the operator ends the conversation. Send an ask about a building row to the controller, never the worker.
 - Skip the before-prompt block message for a question put to the operator in the session. Keep it for a block the operator cannot answer, since a controller learns of a stall only from a message.
 
@@ -148,7 +148,7 @@ When the operator approves the plan whole here, or its intake's reach covers it,
 ## Lifetime
 
 - The role runs from the launch to the record landing, and the operator closes a talk session. A session handed a second row works it under the same role and reads the tree again for it.
-- Invoke that record's skill again for a second row, being `plan-change`, `plan-groundwork`, or `plan-intake`, rather than writing from the reference of the one run before
+- Invoke `plan-change` once naming every handed row's plan file, and invoke `plan-groundwork` or `plan-intake` again per row, rather than writing from the reference of the one run before
 - A reused session's picture of the tree ages, and a compaction silently drops the reasoning behind its earlier records
 - Run the in-flight read again before each handed row, and stop when the operator ends the session or a compaction nears, telling the controller which rows are still unplanned
 
