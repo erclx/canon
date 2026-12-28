@@ -13,7 +13,7 @@ import {
   selfOf,
   sessionOf,
 } from '@/sessions/resolve'
-import { contextTokens } from '@/sessions/context'
+import { contextTokens, runsAt, type RunsAt } from '@/sessions/context'
 import { nearestExisting } from '@/sessions/find'
 import {
   launchCwd,
@@ -85,7 +85,8 @@ interface SaidCommandOptions {
 }
 
 type ListedSession = ResolvedSession &
-  StopReading & { readonly contextTokens: number | null }
+  StopReading &
+  RunsAt & { readonly contextTokens: number | null }
 
 const REASONS: Record<string, string> = {
   'not-a-repository': 'working outside any git repository',
@@ -249,6 +250,13 @@ export function register(program: Command): void {
         'when the transcript could not be read, holds no such entry in its last',
         '1 MiB, or the entry lacks a count, and a "busy" row carries a count',
         'too. The framed listing does not print it.',
+        '',
+        'Each row also carries "model" and "effort", what the last reply a model',
+        'wrote ran at, read from the same tail past the same entries and past a',
+        'compaction. A change made partway shows from the next reply. Claude Code',
+        'documents neither field, so each is null when that reply lacks it, and',
+        'both are null before the first reply or when the transcript could not be',
+        'read. The framed listing prints each on the row when it is known.',
         '',
         '--stopped keeps the "usage-limit" rows after --branch, --self,',
         'and --session apply.',
@@ -1180,6 +1188,7 @@ async function runList(opts: ListCommandOptions): Promise<number> {
       ...session,
       ...stopFromTail(session, tail),
       contextTokens: contextTokens(tail),
+      ...runsAt(tail),
     }
   })
   const stopsUnread = read.filter(
@@ -1378,7 +1387,7 @@ function reportSessions(
         const dwell = formatDwell(session.statusDwellMs)
         const status = dwell ? `${session.status} ${dwell}` : session.status
         return [
-          `${session.name}  ${status}  ${held}`,
+          [session.name, status, held, ...runsAtParts(session)].join('  '),
           `  ${session.cwd}`,
           ...stopLine(session),
         ].join('\n')
@@ -1405,6 +1414,13 @@ function noneStopped(
   return branch
     ? `No session holding ${branch} is stopped.`
     : 'No session is stopped.'
+}
+
+function runsAtParts({ model, effort }: RunsAt): string[] {
+  return [
+    ...(model === null ? [] : [model]),
+    ...(effort === null ? [] : [`effort ${effort}`]),
+  ]
 }
 
 function stopLine(session: StopReading): string[] {
