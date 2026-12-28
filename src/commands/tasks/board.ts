@@ -73,6 +73,9 @@ interface LaunchCommandOptions extends BoardCommandOptions {
 
 const NO_ORDERING_LINE = '  no-ordering     the board has no priority.md'
 
+const BAD_INPUT_LINE =
+  '  bad-input       a malformed group, position, or Waiting on text'
+
 const BOARD_WRITE_REFUSALS = [
   'Refusals, read off `reason`:',
   '  no-board        the repository holds no `.canon/tasks/` board',
@@ -87,7 +90,7 @@ const BOARD_WRITE_REFUSALS = [
   '  top-group       the row already sits under In flight',
   '  group-doubled   the board opens one group twice, as Run now beside In flight',
   `  cell-long       the Waiting on cell renders past ${WAITING_LIMIT} characters`,
-  '  bad-input       a malformed group, position, or Waiting on text',
+  BAD_INPUT_LINE,
   '  effort-floor    canon tasks launch picked low on opus or sonnet with no --override',
   '',
   'Exit codes:',
@@ -102,10 +105,13 @@ const BOARD_WRITE_REFUSALS = [
   'board root in-process.',
 ]
 
-/** What `place` can refuse, which writes the file every other verb refuses without. */
+const UNRANKED_LINE =
+  '  unranked        the row sits beside another under Needs a plan and its Waiting on cell names no rank, with the words to add in `detail`'
+
+/** What `place` can refuse, which writes the file every other verb refuses without and alone tests a rank. */
 const PLACE_REFUSALS = BOARD_WRITE_REFUSALS.filter(
   (line) => line !== NO_ORDERING_LINE,
-)
+).flatMap((line) => (line === BAD_INPUT_LINE ? [UNRANKED_LINE, line] : [line]))
 
 const GROUP_FLAGS: Readonly<Record<string, BoardGroup | 'backlog'>> = {
   'in-flight': 'In flight',
@@ -163,7 +169,7 @@ export function registerBoard(tasks: Command): void {
         '  in-backlog      the task already has a backlog line',
         '',
         'Examples:',
-        '  canon tasks place v28.1-trigger-escalation --group needs-a-plan --bottom --waiting "Not planned yet"',
+        '  canon tasks place v28.1-trigger-escalation --group needs-a-plan --bottom --waiting "Not planned yet. Follows v28.0"',
         '  canon tasks place v28.1-trigger-escalation --group up-next --before v28.2-other --json',
         '  canon tasks place v28.1-trigger-escalation --group backlog',
         '',

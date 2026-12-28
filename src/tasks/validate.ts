@@ -449,7 +449,7 @@ function oneOf(items: readonly string[]): string {
 }
 
 /** What clears a `row-unranked` finding, printed from the lists the check tests against. */
-const RANK_WORDING = `Its Waiting on cell clears this with one clause holding one of ${oneOf(RANK_VERB_WORDS)}, and one of ${oneOf(RANK_OBJECT_FORMS.map(({ named }) => named))}.`
+export const RANK_WORDING = `Its Waiting on cell clears this with one clause holding one of ${oneOf(RANK_VERB_WORDS)}, and one of ${oneOf(RANK_OBJECT_FORMS.map(({ named }) => named))}.`
 
 /**
  * A clause boundary: the three punctuation marks that end one plus the two
@@ -467,6 +467,11 @@ function readRank(cell: string): boolean {
   return cell
     .split(CLAUSE_BREAK)
     .some((clause) => RANK_VERB.test(clause) && RANK_OBJECT.test(clause))
+}
+
+/** Whether a `Waiting on` cell states its row's position, by naming what it ranks against or by an ordinal. */
+export function statesRank(cell: string): boolean {
+  return readOrdinal(cell) !== undefined || readRank(cell)
 }
 
 function isRowLine(line: string): boolean {
