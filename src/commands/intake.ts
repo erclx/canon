@@ -26,6 +26,7 @@ import {
   recordBaseline,
   type UnrunScenario,
 } from '@/intake/drive-check'
+import { type IssuesRead, readFolderIssues } from '@/intake/issues'
 import { isUnread } from '@/intake/items'
 import { type OverviewWritten, writeOverview } from '@/intake/overview'
 import {
@@ -329,6 +330,51 @@ export function register(program: Command): void {
     })
 
   intake
+    .command('issues')
+    .description('List what still holds each GitHub issue in a folder open')
+    .argument('<slug>', 'Intake folder name, as in toolkit-overview')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Intake root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Pairs each issue an item heading closes on, as in (#12), with that',
+        "item's answer and with every task whose Issue: line carries it, live,",
+        'archived, or declined. It reads the folder and the board alone and',
+        'never asks GitHub, so an issue closed there still lists here.',
+        '',
+        'What holds an issue, read off `holds` on each item and task:',
+        '  a live task citing it',
+        '  an item unread, waiting on a pick, or answered ask or later',
+        '  an accepted item, while fewer tasks cite the issue than its',
+        '  accepted items need, an agreed group counting as one',
+        '',
+        'A task carrying no Issue: line is not seen, so an accepted item may',
+        'already have shipped under one. Read the board before trusting a hold',
+        'on an item alone.',
+        '',
+        'Refusals, read off `reason`:',
+        '  no-intake       the project holds no intake folder',
+        '  no-folder       no folder matches the slug',
+        '  ambiguous-slug  a bare slug matches more than one folder',
+        '',
+        'Exit codes:',
+        '  0  the issues were listed, held or not',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon intake issues feedback-triage',
+        '  canon intake issues feedback-triage --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (slug: string, opts: FolderCommandOptions) => {
+      process.exitCode = await runIssues(slug, opts)
+    })
+
+  intake
     .command('drive-check')
     .description(
       'Check an app drive against its goals, the checkout, and its evidence',
@@ -624,6 +670,19 @@ async function runAgree(
     : reportRefusal('canon intake agree', outcome, emitJson, root)
 }
 
+async function runIssues(
+  slug: string,
+  opts: FolderCommandOptions,
+): Promise<number> {
+  const emitJson = opts.json ?? false
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await readFolderIssues(root, slug)
+
+  return outcome.ok
+    ? reportIssues(outcome, emitJson, root)
+    : reportRefusal('canon intake issues', outcome, emitJson, root)
+}
+
 async function runDriveCheck(
   slug: string,
   opts: DriveCheckCommandOptions,
@@ -838,6 +897,41 @@ function reportAgree(
   for (const row of outcome.added) logInfo(row)
   for (const row of outcome.removed) logWarn(`Taken out: ${row}`)
   logAdd(path)
+  outro()
+
+  return 0
+}
+
+function reportIssues(
+  outcome: IssuesRead,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ...outcome, root })}\n`)
+    return 0
+  }
+
+  intro('canon intake issues')
+  if (outcome.issues.length === 0) logStep('No item heading cites an issue')
+
+  for (const { issue, held, items, tasks } of outcome.issues) {
+    logStep(`#${issue}, ${held ? 'still held' : 'nothing holds it'}`)
+    for (const item of items) {
+      const line = `${item.cluster} item ${item.label}: ${item.call}`
+      const why =
+        item.call === 'plan' || item.call === 'other'
+          ? 'matched to no task'
+          : 'holds it'
+      if (item.holds) logWarn(`${line}, ${why}`)
+      else logInfo(line)
+    }
+    for (const task of tasks) {
+      const line = `${task.path}: ${task.state}`
+      if (task.holds) logWarn(`${line}, holds it`)
+      else logInfo(line)
+    }
+  }
   outro()
 
   return 0
