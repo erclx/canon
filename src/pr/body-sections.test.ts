@@ -145,6 +145,20 @@ describe('readClaim', () => {
     expect(claim).toBe('Startup drops from 1.2 s to 0.4 s.')
   })
 
+  it.each([
+    ['a number', '41 ms drops to 12 ms.'],
+    ['a lowercase code span', '`walk()` drops from 41 ms to 12 ms.'],
+    ['a lowercase word', 'startup drops from 41 ms to 12 ms.'],
+    ['a code span holding a full stop', '`a. b` drops to 12 ms.'],
+    ['an abbreviation inside it', 'It takes 12 ms vs. 41 ms.'],
+  ])('should return a headline sentence with %s', (_, headline) => {
+    const claim = readClaim(
+      body('## Summary', '', `Cache the \`x. y\` walk. ${headline} Secret.`),
+    )
+
+    expect(claim).toBe(headline)
+  })
+
   it('should return null when the first paragraph holds one sentence', () => {
     const claim = readClaim(
       body('## Summary', '', 'Cache it.', '', 'Closes #7'),

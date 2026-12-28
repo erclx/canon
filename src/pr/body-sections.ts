@@ -1,5 +1,5 @@
 import { ALLOWED_HEADINGS } from '@/labels/sections'
-import { bodyLines } from '@/markdown/scan'
+import { bodyLines, maskCodeSpans } from '@/markdown/scan'
 
 /** The headings a reviewer may read. Every other one is held back, listed or not. */
 const SHOWN: ReadonlySet<string> = new Set([
@@ -12,6 +12,9 @@ const SHOWN: ReadonlySet<string> = new Set([
 const SUMMARY = 'Summary'
 const ABOVE_FIRST_HEADING = '(text above the first heading)'
 const H2 = /^##\s+/
+
+/** The space after a sentence, whatever opens the next one, and never after an abbreviation. */
+const SENTENCE_END = /(?<=[.?!][)"'*_]*)(?<!\b(?:e\.g|i\.e|vs|approx)\.) /g
 
 /** The closed list's own spelling by its lower case, since an older body varies the case. */
 const LISTED = new Map(
@@ -76,9 +79,10 @@ export function sortSections(body: string): SortedSections {
 export function readClaim(body: string): string | null {
   const summary = splitSections(body).find(({ heading }) => heading === SUMMARY)
   const [paragraph = ''] = summary?.text.split(/\n\s*\n/) ?? []
-  // A line break ends a sentence to the segmenter, so a wrapped paragraph joins first.
-  const joined = paragraph.replace(/\s+/g, ' ')
-  const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
-  const [, second] = sentences.segment(joined)
-  return second?.segment.trim() ?? null
+  const joined = paragraph.replace(/\s+/g, ' ').trim()
+  // Read off the masked text, which holds each width, so a stop in a code span ends nothing.
+  const [first, second] = [...maskCodeSpans(joined).matchAll(SENTENCE_END)]
+  if (first === undefined) return null
+  const start = first.index + first[0].length
+  return joined.slice(start, second?.index).trim() || null
 }

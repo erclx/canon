@@ -30,6 +30,7 @@ A `perf` pull request carries a table of measurements under Outcome in place of 
 Read the table against `claim` on the `canon pr sections` record instead, the one sentence of the Summary a review reads.
 
 - A headline number the table does not support, a `null` claim, or a table with no run behind its figures, is a `should-fix` under the `**PR body**` block
+- With no record, on a CLI predating the command, name the headline number as unchecked in the review and file nothing on it
 - A row reading `not measured` with its reason beside it takes no finding
 - A row reading `pending` is named in the review, and the close waits on the filled row, since `canon pr lift` refuses `measurement-pending` while one stands
 - A `pending` row linking no Actions run is a `should-fix` under the same block, since nothing says what it waits on
