@@ -405,10 +405,30 @@ const PLAN_TYPED =
   /<command-name>\/?(canon:)?(plan-change|plan-feature)<\/command-name>/ // canon-keep-retired
 const SHIP_TYPED = /<command-name>\/?(canon:)?auto-ship<\/command-name>/
 
+const PLAN_ARGS = /<command-args>([\s\S]*?)<\/command-args>/
+
+/** A path under the plans folder, or a bare `feature-<slug>.md` outside any other folder. */
+const PLAN_NAME =
+  /\.canon\/plans\/(?!archive\/)([\w./-]+?\.md)\b|(?<![\w./-])(feature-[\w.-]+?\.md)\b/g
+
+const planNames = (args: string): string[] => [
+  ...new Set(
+    [...args.matchAll(PLAN_NAME)].map((match) => match[1] ?? match[2] ?? ''),
+  ),
+]
+
+/** One `plan-change` invocation and the plans its arguments name. */
+interface PlanCall {
+  readonly line: number
+  /** Its time to the second as digits alone, empty where the line carries none. */
+  readonly at: string
+  readonly names: readonly string[]
+}
+
 /** What one transcript read yields, folded line by line so no text is kept. */
 interface TranscriptFacts {
-  /** The transcript line of the latest `plan-change` invocation. */
-  readonly latest: number | undefined
+  /** Every `plan-change` invocation, in transcript order. */
+  readonly calls: readonly PlanCall[]
   /** Whether an `auto-ship` launch names the plan, which licenses it. */
   readonly launched: boolean
   readonly lines: number
@@ -419,6 +439,14 @@ interface TranscriptFacts {
 }
 
 const NEEDS_INVOCATION = ['plan-change', 'plan-feature', 'auto-ship'] // canon-keep-retired
+
+const digits = (value: string): string => value.replace(/[^0-9]/g, '')
+
+/** A timestamp cut to the second, or undefined for one too short to hold it. */
+const second = (value: unknown): string | undefined => {
+  const characters = [...text(value)]
+  return characters.length < 19 ? undefined : characters.slice(0, 19).join('')
+}
 
 const isToolCall = (line: Record<string, unknown>): boolean =>
   line.type === 'assistant' &&
@@ -439,7 +467,7 @@ function readFacts(
 ): TranscriptFacts | undefined {
   const named = `.canon/plans/${rest}`
   const suffix = `/.canon/plans/${rest}`
-  let latest: number | undefined
+  const calls: PlanCall[] = []
   let launched = false
   let parses = false
   let readAt: string | undefined
@@ -447,44 +475,43 @@ function readFacts(
   const lines = deps.readTranscript(transcript, NEEDLES, ({ n, text: raw }) => {
     const invokes = NEEDS_INVOCATION.some((needle) => raw.includes(needle))
     const reads = raw.includes('"Read"')
-    const calls = !parses && raw.includes('"tool_use"')
-    if (!invokes && !reads && !calls) return
+    const tools = !parses && raw.includes('"tool_use"')
+    if (!invokes && !reads && !tools) return
     const line = parse(raw)
     if (!isObject(line)) return
-    if (calls && isToolCall(line)) parses = true
+    if (tools && isToolCall(line)) parses = true
+
+    const at = second(line.timestamp)
+    const called = (args: string): void => {
+      calls.push({ line: n, at: digits(at ?? ''), names: planNames(args) })
+    }
 
     if (invokes && line.type === 'assistant') {
       for (const item of contentObjects(line)) {
-        if (skillCall(item, PLAN_SKILL)) latest = n
+        const args = isObject(item.input) ? stringOf(item.input.args) : ''
+        if (skillCall(item, PLAN_SKILL)) called(args)
         else if (skillCall(item, SHIP_SKILL)) {
-          const args = isObject(item.input) ? item.input.args : undefined
           // The bash copy matched launches line by line, so only the first counts.
-          const first = (args === undefined ? '' : stringOf(args)).split(
-            '\n',
-          )[0]
-          if (first?.includes(named)) launched = true
+          if (args.split('\n')[0]?.includes(named)) launched = true
         }
       }
     } else if (invokes && line.type === 'user') {
       const body = contentText(line)
-      if (PLAN_TYPED.test(body)) latest = n
+      if (PLAN_TYPED.test(body)) called(PLAN_ARGS.exec(body)?.[1] ?? '')
       else if (SHIP_TYPED.test(body) && body.includes(named)) launched = true
     }
 
-    const stamp = line.timestamp
-    if (!reads || line.type !== 'assistant' || typeof stamp !== 'string') return
-    if ([...stamp].length < 19) return
-    const second = [...stamp].slice(0, 19).join('')
+    if (!reads || line.type !== 'assistant' || at === undefined) return
     for (const item of contentObjects(line)) {
       if (item.type !== 'tool_use' || item.name !== 'Read') continue
       const file = isObject(item.input) ? stringOf(item.input.file_path) : ''
       if (!file.endsWith(suffix) || !file.startsWith('/')) continue
       if (!paths.atRoot(file, rest)) continue
-      if (readAt === undefined || second > readAt) readAt = second
+      if (readAt === undefined || at > readAt) readAt = at
     }
   })
   if (lines === undefined) return undefined
-  return { latest, launched, lines, parses, readAt }
+  return { calls, launched, lines, parses, readAt }
 }
 
 /** The owner is the session on the last `pass` line naming this plan. */
@@ -507,8 +534,6 @@ function readOwner(
   }
   return owner?.who ? owner : undefined
 }
-
-const digits = (value: string): string => value.replace(/[^0-9]/g, '')
 
 const stamp = (now: Date): string => now.toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -569,14 +594,74 @@ class Ledger {
   }
 }
 
-function licensed(ledger: Ledger, found: TranscriptFacts): boolean {
-  if (found.launched) return true
-  if (ledger.spent > 0 && ledger.spentPlan === ledger.rest) return true
-  if (found.latest !== undefined && found.latest > ledger.spent) {
-    ledger.spend(found.latest)
-    return true
+/**
+ * Splits the invocations by whether they name the plans they are for. A call whose
+ * every named plan stood before it cites them as context, so it reads as naming none.
+ */
+function splitCalls(
+  ledger: Ledger,
+  root: string,
+  calls: readonly PlanCall[],
+): { bare: number | undefined; naming: readonly PlanCall[] } {
+  const wroteSince = (name: string, call: PlanCall): boolean => {
+    const owner = readOwner(join(ledger.dir, 'decisions.log'), name)
+    return (
+      owner?.who === ledger.key && digits(second(owner.at) ?? '') >= call.at
+    )
   }
-  return false
+  const isNaming = (call: PlanCall): boolean =>
+    call.names.some(
+      (name) =>
+        !existsSync(join(root, '.canon/plans', name)) || wroteSince(name, call),
+    )
+  return {
+    bare: calls.findLast((call) => !isNaming(call))?.line,
+    naming: calls.filter(isNaming),
+  }
+}
+
+/** Whether the plan may be written, with the two readings a refusal is explained by. */
+interface License {
+  readonly granted: boolean
+  readonly bare: number | undefined
+  readonly naming: PlanCall | undefined
+}
+
+function license(
+  ledger: Ledger,
+  root: string,
+  found: TranscriptFacts,
+): License {
+  const { bare, naming } = splitCalls(ledger, root, found.calls)
+  const read = { bare, naming: naming.at(-1) }
+  if (
+    found.launched ||
+    naming.some((call) => call.names.includes(ledger.rest)) ||
+    (ledger.spent > 0 && ledger.spentPlan === ledger.rest)
+  ) {
+    return { ...read, granted: true }
+  }
+  if (bare !== undefined && bare > ledger.spent) {
+    ledger.spend(bare)
+    return { ...read, granted: true }
+  }
+  return { ...read, granted: false }
+}
+
+/** Why no invocation covers the plan, read off the latest one in the session. */
+function refusalReason(ledger: Ledger, { bare, naming }: License): string {
+  const latest = (line: number): string =>
+    `The latest canon:plan-change invocation in this session, at transcript line ${line},`
+  if (naming !== undefined && naming.line > (bare ?? 0)) {
+    return `${latest(naming.line)} names ${naming.names.join(', ')} and not this plan`
+  }
+  if (bare === undefined) {
+    return 'This session has not invoked canon:plan-change'
+  }
+  const other = `.canon/plans/${ledger.spentPlan || 'another plan'}`
+  return bare === ledger.spent
+    ? `${latest(bare)} was spent on ${other}`
+    : `${latest(bare)} is not after line ${ledger.spent}, which was spent on ${other}`
 }
 
 /**
@@ -623,9 +708,9 @@ async function judgeNewPlan(
   reread: () => TranscriptFacts | undefined,
   deps: PlanGuardDeps,
 ): Promise<PlanGuardVerdict> {
-  let found = first
-  let judged = `latest=${found.latest ?? '-'} spent=${ledger.spent} spent_plan=${ledger.spentPlan || '-'} lines=${found.lines}`
-  if (licensed(ledger, found)) {
+  let read = license(ledger, deps.root, first)
+  let judged = `latest=${read.bare ?? '-'} spent=${ledger.spent} spent_plan=${ledger.spentPlan || '-'} lines=${first.lines}`
+  if (read.granted) {
     ledger.log('pass', judged)
     return PASS
   }
@@ -636,24 +721,18 @@ async function judgeNewPlan(
 
   // A transcript may not yet hold a fresh invocation, so a refusal reads again.
   await deps.wait(RETRY_MS)
-  found = reread() ?? { ...first, latest: undefined, launched: false, lines: 0 }
-  judged += ` retry_latest=${found.latest ?? '-'} retry_lines=${found.lines}`
-  if (licensed(ledger, found)) {
+  const again = reread() ?? { ...first, calls: [], launched: false, lines: 0 }
+  read = license(ledger, deps.root, again)
+  judged += ` retry_latest=${read.bare ?? '-'} retry_lines=${again.lines}`
+  if (read.granted) {
     ledger.log('pass', judged)
     return PASS
   }
 
-  const other = `.canon/plans/${ledger.spentPlan || 'another plan'}`
-  const why =
-    found.latest === undefined
-      ? 'This session has not invoked canon:plan-change'
-      : found.latest === ledger.spent
-        ? `The latest canon:plan-change invocation in this session, at transcript line ${found.latest}, was spent on ${other}`
-        : `The latest canon:plan-change invocation in this session, at transcript line ${found.latest}, is not after line ${ledger.spent}, which was spent on ${other}`
   ledger.log('block', judged)
   return {
     code: 2,
-    message: `${why}, so .canon/plans/${ledger.rest} would be written outside the skill that owns its shape. Invoke the canon:plan-change skill for this plan, then resend the write. A session writing several plans invokes it once per new plan.`,
+    message: `${refusalReason(ledger, read)}, so .canon/plans/${ledger.rest} would be written outside the skill that owns its shape. Invoke the canon:plan-change skill for this plan, then resend the write. A session writing several plans names each file in that one call, or invokes it once per new plan.`,
   }
 }
 

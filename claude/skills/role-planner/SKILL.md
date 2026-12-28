@@ -148,7 +148,7 @@ When the operator approves the plan whole here, or its intake's reach covers it,
 ## Lifetime
 
 - The role runs from the launch to the record landing, and the operator closes a talk session. A session handed a second row works it under the same role and reads the tree again for it.
-- Invoke that record's skill again for a second row, being `plan-change`, `plan-groundwork`, or `plan-intake`, rather than writing from the reference of the one run before
+- Invoke `plan-change` once naming every handed row's plan file, and invoke `plan-groundwork` or `plan-intake` again per row, rather than writing from the reference of the one run before
 - A reused session's picture of the tree ages, and a compaction silently drops the reasoning behind its earlier records
 - Run the in-flight read again before each handed row, and stop when the operator ends the session or a compaction nears, telling the controller which rows are still unplanned
 
