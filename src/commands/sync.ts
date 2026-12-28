@@ -294,11 +294,11 @@ export function userSettingsNotes(
     ? `~${report.path.slice(home.length)}`
     : report.path
   return {
-    warning: `${path} hides Claude's credit on commits and pull requests. An older canon wrote this.`,
+    warning: `${path} hides Claude's credit on commits and pull requests. An older canon wrote this value, so it may not be your choice.`,
     next: [
       `Run \`${leftover.command}\` to clear it. It also refreshes your statusline, permissions, and skill budget.`,
-      'To hide credit on purpose, set `attribution` to `false`, and this stops.',
-      'That value needs Claude Code 2.1.281 or later.',
+      'To hide credit on purpose, add `"sessionUrl": false` beside the two empty strings, and this stops.',
+      'From Claude Code 2.1.281, `"attribution": false` does the same. An older version rejects it and skips your whole settings file, deny rules included.',
     ],
   }
 }

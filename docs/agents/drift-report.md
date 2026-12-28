@@ -65,7 +65,10 @@ Each `permissions.leftovers` entry carries its `list`, the `entry`, and a `remov
 
 `userSettings` reads `settings.json` under `CLAUDE_CONFIG_DIR`, or `~/.claude` when that is unset or empty, and names the file in `path`. Its `state` is `read`, `absent`, or `unreadable`, and the last carries a `reason` and says nothing about leftovers.
 
-Each leftover carries its `key`, the `effect` it has, and the `command` that clears it. The one key is `attribution`, set to a pair of empty strings that hides Claude's credit. A person who wants no credit sets it to `false` instead, which the check leaves alone.
+Each leftover carries its `key`, the `effect` it has, and the `command` that clears it. The one key is `attribution`, set to a pair of empty strings that hides Claude's credit. The check cannot tell an old canon write from a person's choice, so it leaves two other forms alone for someone who wants no credit:
+
+- The pair with `sessionUrl` set to `false` beside it, which older Claude Code versions read too
+- `attribution` set to `false`, which needs Claude Code 2.1.281 or later. An older version rejects it and skips the whole settings file, deny rules included.
 
 ## Starter file causes
 

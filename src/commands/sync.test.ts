@@ -86,13 +86,22 @@ describe('userSettingsNotes', () => {
     ],
   }
 
-  it('should name the file, the command, and the way to keep the choice', () => {
+  it('should name the file and the command', () => {
     const { warning, next } = userSettingsNotes(held, '/home/me')
 
     expect(warning).toContain('~/.claude/settings.json')
     expect(next.join(' ')).toContain('`canon claude setup`')
-    expect(next.join(' ')).toContain('`attribution` to `false`')
-    expect(next.join(' ')).toContain('2.1.281')
+  })
+
+  it('should offer the form every version reads before the one an older version rejects', () => {
+    const notes = userSettingsNotes(held, '/home/me').next.join(' ')
+
+    expect(notes).toContain('`"sessionUrl": false`')
+    expect(notes.indexOf('sessionUrl')).toBeLessThan(
+      notes.indexOf('`"attribution": false`'),
+    )
+    expect(notes).toContain('2.1.281')
+    expect(notes).toContain('skips your whole settings file')
   })
 
   it('should keep the full path of a file outside the home folder', () => {
