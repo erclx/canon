@@ -21,6 +21,7 @@ import {
 import { botKind } from '@/pr/merge'
 import type { RestPull } from '@/pr/rest'
 import {
+  findReleasedRows,
   lastMergeOf,
   leaveRelease,
   mergeRelease,
@@ -229,6 +230,7 @@ function releasesIn(rows: readonly RestPull[]): ReleasePull[] {
               ...(typeof row.merged_at === 'string' &&
                 typeof row.merge_commit_sha === 'string' && {
                   sha: row.merge_commit_sha,
+                  mergedAt: row.merged_at,
                 }),
             },
           ],
@@ -360,6 +362,18 @@ async function runStages(
   opts: WaveOptions,
   explained: (row: WaveRow) => WaveRow,
 ): Promise<WaveRecord> {
+  // Before anything merges, since a release published without a row cannot be undone.
+  const released = opts.release ? await findReleasedRows(api, names) : []
+  if (released === undefined || released.length > 0) {
+    return {
+      root,
+      reason: released === undefined ? 'unread' : 'already-released',
+      isOk: false,
+      stage: 'rows',
+      rows: released ?? [],
+    }
+  }
+
   const wave = await mergeWhenReady(api, names, deadline)
   const rows = wave.rows.map(explained)
   if (wave.reason !== 'merged') {

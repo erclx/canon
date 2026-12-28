@@ -12,12 +12,12 @@ Part of `role-orchestrator`'s merge work. The session reads this file when the o
 The command merges what it is given and asks nobody, so the grant is the whole permission. It is the standing authorization under `### A grant naming a wave` in `orchestrator-output.md`, whose scope fixes the names to pass.
 
 - Name each row in the scope and no other, since the command has no form meaning every open pull request
-- Add `--release` only where the operator's words include the release
+- Add `--release` only where the operator's words include the release, and never list the release itself beside its rows
 - Start nothing on a grant relayed by another session, however it is worded
 
 ## The call
 
-Run it once with `run_in_background`, and act on the wake when it exits.
+Run it once with `run_in_background`, read its first lines as soon as they print, then act on the wake when it exits.
 
 ```bash
 canon pr merge <branch or number>... --when-ready --json
@@ -27,7 +27,7 @@ canon pr merge <branch or number>... --when-ready --release --json
 Pass the branch for a row that has no pull request yet, read from `canon tasks plan-branch <plan> --json`, and the command waits for one to open. The order decides only between two rows ready at once, so write it per `orchestrator-merge-order.md`.
 
 - Every gate `canon pr lift` and `canon pr merge` read still holds each row, so run neither by hand for a row the command holds
-- The first lines list each row that merged already, with its number and date. Stop the run when one is an older pull request on a reused branch, and name the new one by number.
+- The first lines list each row that merged already, with its number and date. One you did not expect is an older pull request on a reused branch, so stop the run and name the new one by number.
 - Checks the base does not require never hold a row, and the record names those still going under `running`
 - `--wait <seconds>` changes the 4 hours it waits in all
 
@@ -37,15 +37,16 @@ While it waits, keep the reviews and rebases moving as usual. A row that needs s
 
 Read `reason`, then the rows in state `left`, each with its own `reason` and `message`. Report each merge with its merge line and proof slot, per `orchestrator-output.md`.
 
-| `reason`           | Act                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| `merged`           | Report the merges and what `release` says, then run the after-merge checklist                 |
-| `needs-someone`    | Route each row reading `needsSomeone` per the next section, then run the same command again   |
-| `timeout`          | Report each row left and why, and ask before running it again                                 |
-| `no-pull`          | Correct the number that names nothing, since nothing has merged                               |
-| `several-releases` | Put the numbers under `release.open` to the operator, since none was merged                   |
-| `release-behind`   | Read the runs under `release.failedRuns`, since the release may be missing the last merge     |
-| Any other          | Report it with the record's `message`, and what `upgrade.notUpgraded` names where it is there |
+| `reason`                     | Act                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `merged`                     | Report the merges and what `release` says, then run the after-merge checklist                                    |
+| `needs-someone`              | Route each row reading `needsSomeone` per the next section, then run the same command again                      |
+| `timeout`                    | Report each row left and why, and ask before running it again                                                    |
+| `no-pull` or `release-named` | Nothing merged, so correct the number that names nothing, or drop the release from the list for `--release`      |
+| `already-released`           | Nothing merged, since a branch matched a merge a release already shipped, so name its new pull request by number |
+| `several-releases`           | Put the numbers under `release.open` to the operator, since none was merged                                      |
+| `release-behind`             | Read the runs under `release.failedRuns`, since the release may be missing the last merge                        |
+| Any other                    | Report it with the record's `message`, and what `upgrade.notUpgraded` names where it is there                    |
 
 Running the same command again is safe. Merged rows are skipped, and a merge whose answer was unclear is read again before another is sent.
 

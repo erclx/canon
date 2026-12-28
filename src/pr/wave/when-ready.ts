@@ -29,8 +29,8 @@ export type RowReason =
   | 'not-marked-ready'
   /** The merge gave no clear answer, and the pull request still reads open. */
   | 'merge-unclear'
-  /** A release, which waits for the rows named beside it. */
-  | 'release-last'
+  /** A release named beside other rows, which would merge before it holds them. */
+  | 'release-named'
 
 /**
  * Whether each reason can clear while nobody acts on this run. A lift names its
@@ -60,7 +60,6 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   'rate-limited': 'waits',
   unread: 'waits',
   'no-pull': 'waits',
-  'release-last': 'waits',
   'ci-failing': 'needs-someone',
   'ci-conflicted': 'needs-someone',
   'ci-stalled': 'needs-someone',
@@ -76,6 +75,7 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   'not-mergeable': 'needs-someone',
   'checkout-behind': 'needs-someone',
   'merge-unclear': 'needs-someone',
+  'release-named': 'needs-someone',
 }
 
 /** What GitHub holds under a name, an open pull request winning over an older one. */
@@ -156,8 +156,14 @@ export interface WaveRow {
 }
 
 export interface WaveRun {
-  /** `no-pull` when a number names nothing, read before anything merges. */
-  readonly reason: 'merged' | 'needs-someone' | 'timeout' | 'no-pull'
+  /** `no-pull` and `release-named` are read before anything merges. */
+  readonly reason:
+    | 'merged'
+    | 'needs-someone'
+    | 'timeout'
+    /** A number that names no pull request. */
+    | 'no-pull'
+    | 'release-named'
   readonly rows: readonly WaveRow[]
 }
 
@@ -179,7 +185,7 @@ function leftRow(
   }
 }
 
-function mergedRow(
+export function mergedRow(
   name: string,
   pull: WavePull,
   state: 'merged' | 'already-merged',
@@ -237,7 +243,7 @@ interface Step {
 async function stepRow(
   api: WaveApi,
   name: string,
-  isLast: boolean,
+  isAlone: boolean,
 ): Promise<Step> {
   const read = await api.readPull(name)
   if (read.kind === 'unread') return { row: leftRow(name, undefined, 'unread') }
@@ -254,8 +260,8 @@ async function stepRow(
   if (pull.state === 'closed') {
     return { row: leftRow(name, pull, 'pull-closed') }
   }
-  if (pull.bot === 'release-please' && !isLast) {
-    return { row: leftRow(name, pull, 'release-last') }
+  if (pull.bot === 'release-please' && !isAlone) {
+    return { row: leftRow(name, pull, 'release-named') }
   }
 
   const lift = await api.readLift(pull.number)
@@ -320,7 +326,7 @@ async function mergeRow(
 }
 
 /** Whether a name is a pull request number rather than a branch. */
-function isNumber(name: string): boolean {
+export function isNumber(name: string): boolean {
   return /^\d+$/.test(name)
 }
 
@@ -364,12 +370,15 @@ export async function mergeWhenReady(
   const { opening, isMissing } = await openRows(api, names)
   for (const row of opening) settle({ row })
   if (isMissing) return end('no-pull')
+  if (opening.some((row) => row.reason === 'release-named')) {
+    return end('release-named')
+  }
 
   let gap = CHECKS_POLL_MS
   while (left().length > 0) {
     let hasMerged = false
     for (const { name } of left()) {
-      const step = await stepRow(api, name, left().length === 1)
+      const step = await stepRow(api, name, rows.size === 1)
       settle(step)
       if (step.row.state !== 'merged') continue
       hasMerged = true
@@ -404,6 +413,7 @@ async function openRows(
   names: readonly string[],
 ): Promise<{ opening: WaveRow[]; isMissing: boolean }> {
   const rows: WaveRow[] = []
+  const releases = new Set<string>()
   let isMissing = false
   for (const name of new Set(names)) {
     const read = await api.readPull(name)
@@ -415,17 +425,26 @@ async function openRows(
     }
     const { pull } = read
     if (rows.some((row) => row.number === pull.number)) continue
+    if (pull.state === 'open' && pull.bot === 'release-please') {
+      releases.add(name)
+    }
     rows.push(
       pull.state === 'merged'
         ? mergedRow(name, pull, 'already-merged')
         : leftRow(name, pull, 'unread'),
     )
   }
+  // The bot adds a merge to its release minutes later, so one merged beside its rows omits them.
+  const opening = rows.map((row) =>
+    rows.length > 1 && releases.has(row.name)
+      ? { ...row, reason: 'release-named', needsSomeone: true }
+      : row,
+  )
   const isMerged = (row: WaveRow) => row.state === 'already-merged'
   return {
     opening: [
-      ...rows.filter(isMerged),
-      ...rows.filter((row) => !isMerged(row)),
+      ...opening.filter(isMerged),
+      ...opening.filter((row) => !isMerged(row)),
     ],
     isMissing,
   }

@@ -435,23 +435,47 @@ describe('mergeWhenReady over a bot pull request', () => {
     expect(run.merges).toEqual([])
   })
 
-  it('should merge a release named beside other rows last', async () => {
-    const clear = {
-      reason: 'review-missing',
-      gates: [gate('standing'), gate('ci')],
-    }
+  it('should merge nothing when a release is named beside other rows', async () => {
     const run = start({
       pulls: {
-        '1': () => open(1, { bot: 'release-please' }),
-        '2': () => open(2),
-      },
-      lifts: {
-        1: () => clear,
-        2: (minute) => (minute < 15 ? { reason: 'review-open' } : READY),
+        '1': () => open(1),
+        '50': () => open(50, { bot: 'release-please' }),
       },
     })
 
-    expect((await wave(run, ['1', '2'])).reason).toBe('merged')
-    expect(run.merges).toEqual([2, 1])
+    expect(await wave(run, ['1', '50'])).toMatchObject({
+      reason: 'release-named',
+      rows: [{ number: 1 }, { number: 50, reason: 'release-named' }],
+    })
+    expect(run.merges).toEqual([])
+  })
+
+  it('should never merge a release that opens on a branch named beside a row', async () => {
+    const run = start({
+      pulls: {
+        '1': () => open(1),
+        'release-please--branches--main': (minute) =>
+          minute < 5 ? { kind: 'absent' } : open(50, { bot: 'release-please' }),
+      },
+    })
+
+    expect(
+      await wave(run, ['1', 'release-please--branches--main']),
+    ).toMatchObject({ reason: 'needs-someone' })
+    expect(run.merges).toEqual([1])
+  })
+
+  it('should merge a release named alone on its own checks', async () => {
+    const run = start({
+      pulls: { '50': () => open(50, { bot: 'release-please' }) },
+      lifts: {
+        50: () => ({
+          reason: 'review-missing',
+          gates: [gate('standing'), gate('ci')],
+        }),
+      },
+    })
+
+    expect((await wave(run, ['50'])).reason).toBe('merged')
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CanonInstall, InstallUpgrade } from '@/version/installs'
 import {
+  findReleasedRows,
   lastMergeOf,
   leaveRelease,
   mergeRelease,
@@ -13,7 +14,7 @@ import {
 
 const MINUTE = 60_000
 const START = Date.parse('2026-12-28T10:00:00Z')
-const LAST = { number: 40, sha: 'last' }
+const LAST = { number: 40, sha: 'last', mergedAt: '2026-12-28T09:00:00Z' }
 
 const release = (number: number, body: string): ReleasePull => ({
   number,
@@ -189,6 +190,54 @@ describe('mergeRelease', () => {
     expect(merges).toEqual([])
   })
 
+  it('should merge no release once one merged after the last row without naming it', async () => {
+    const { api, merges } = start({
+      open: () => [release(52, NAMES_OTHER)],
+      merged: [
+        {
+          ...release(50, NAMES_OTHER),
+          sha: 'shipped',
+          mergedAt: '2026-12-28T09:30:00Z',
+        },
+      ],
+    })
+
+    expect(await mergeRelease(api, LAST, HOUR)).toMatchObject({
+      reason: 'already-merged',
+      number: 50,
+    })
+    expect(merges).toEqual([])
+  })
+
+  it('should merge an open release naming the last row though another package released later', async () => {
+    const { api, merges } = start({
+      open: () => [release(52, NAMES_LAST)],
+      merged: [
+        {
+          ...release(51, NAMES_OTHER),
+          sha: 'other',
+          mergedAt: '2026-12-28T09:30:00Z',
+        },
+      ],
+    })
+
+    expect((await mergeRelease(api, LAST, HOUR)).reason).toBe('merged')
+    expect(merges).toEqual([52])
+  })
+
+  it('should take a release merged as the last row for the release', async () => {
+    const { api, merges } = start({
+      open: () => [],
+      merged: [{ ...release(40, NAMES_OTHER), sha: 'shipped' }],
+    })
+
+    expect(await mergeRelease(api, LAST, HOUR)).toMatchObject({
+      reason: 'already-merged',
+      sha: 'shipped',
+    })
+    expect(merges).toEqual([])
+  })
+
   it('should end at the deadline when the runs never end', async () => {
     const { api, merges } = start({
       open: () => [release(50, NAMES_OTHER)],
@@ -215,6 +264,69 @@ describe('leaveRelease', () => {
   })
 })
 
+describe('findReleasedRows', () => {
+  const SHIPPED = {
+    ...release(30, ''),
+    sha: 's',
+    mergedAt: '2026-12-20T00:00:00Z',
+  }
+
+  function reading(rows: Record<string, string | undefined>, isRead = true) {
+    const { api } = start({ open: () => [] })
+    return {
+      readReleases: async () =>
+        isRead ? { open: [], merged: [SHIPPED] } : undefined,
+      readPull: async (name: string) =>
+        rows[name] === undefined
+          ? ({ kind: 'absent' } as const)
+          : ({
+              kind: 'read',
+              pull: {
+                number: 9,
+                title: 'old',
+                state: 'merged',
+                mergedAt: rows[name],
+              },
+            } as const),
+      now: api.now,
+    }
+  }
+  const BEFORE = '2026-10-01T00:00:00Z'
+  const AFTER = '2026-12-27T00:00:00Z'
+
+  it('should find a branch whose merge an earlier release already shipped', async () => {
+    const api = reading({ 'feat/old': BEFORE })
+
+    expect(await findReleasedRows(api, ['feat/new', 'feat/old'])).toMatchObject(
+      [{ name: 'feat/old', number: 9, mergedAt: BEFORE }],
+    )
+  })
+
+  it('should find nothing for a branch merged since the last release', async () => {
+    const api = reading({ 'feat/a': AFTER })
+
+    expect(await findReleasedRows(api, ['feat/new', 'feat/a'])).toEqual([])
+  })
+
+  it('should trust a number, which names one pull request alone', async () => {
+    const api = reading({ '9': BEFORE })
+
+    expect(await findReleasedRows(api, ['feat/new', '9'])).toEqual([])
+  })
+
+  it('should let a rerun through once a release shipped every row', async () => {
+    const api = reading({ 'feat/a': BEFORE, 'feat/b': BEFORE })
+
+    expect(await findReleasedRows(api, ['feat/a', 'feat/b'])).toEqual([])
+  })
+
+  it('should answer nothing when the releases could not be read', async () => {
+    expect(
+      await findReleasedRows(reading({}, false), ['feat/a']),
+    ).toBeUndefined()
+  })
+})
+
 describe('lastMergeOf', () => {
   it('should take the newest merge, whatever the order of the rows', () => {
     expect(
@@ -234,7 +346,7 @@ describe('lastMergeOf', () => {
           sha: 'a',
         },
       ]),
-    ).toEqual({ number: 2, sha: 'b' })
+    ).toEqual({ number: 2, sha: 'b', mergedAt: '2026-12-28T11:00:00Z' })
   })
 })
 

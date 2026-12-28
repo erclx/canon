@@ -1,7 +1,7 @@
 import type { CanonInstall, InstallUpgrade } from '@/version/installs'
 import { CHECKS_POLL_MS, nextPollMs, quotaSleepMs } from '@/pr/lift'
 import type { WaveApi, WaveRow } from '@/pr/wave/when-ready'
-import { mergeWhenReady } from '@/pr/wave/when-ready'
+import { isNumber, mergedRow, mergeWhenReady } from '@/pr/wave/when-ready'
 
 /** How long a merge commit may show no run before the project is read as having none. */
 export const RUNS_APPEAR_MS = 2 * 60_000
@@ -18,6 +18,8 @@ export interface ReleasePull {
   readonly body: string
   /** The squash commit, present on a merged one. */
   readonly sha?: string
+  /** Present on a merged one. */
+  readonly mergedAt?: string
 }
 
 /** One workflow run a push to the trunk started. */
@@ -44,12 +46,13 @@ export interface ReleaseApi extends WaveApi {
 export interface LastMerge {
   readonly number: number
   readonly sha?: string
+  readonly mergedAt?: string
 }
 
 export interface ReleaseOutcome {
   readonly reason:
     | 'merged'
-    /** An earlier run, or a person, merged the release that names the last row. */
+    /** A release merged after the last row already, by an earlier run or a person. */
     | 'already-merged'
     | 'no-release'
     /** The release stays open, since nobody asked for it. */
@@ -81,7 +84,43 @@ export function lastMergeOf(rows: readonly WaveRow[]): LastMerge | undefined {
     )
   return last?.number === undefined
     ? undefined
-    : { number: last.number, ...(last.sha !== undefined && { sha: last.sha }) }
+    : {
+        number: last.number,
+        ...(last.sha !== undefined && { sha: last.sha }),
+        ...(last.mergedAt !== undefined && { mergedAt: last.mergedAt }),
+      }
+}
+
+/** Whether a release merged after `mergedAt`, so its tag holds that merge. */
+function isAfter(release: ReleasePull, mergedAt: string | undefined): boolean {
+  return Date.parse(release.mergedAt ?? '') > Date.parse(mergedAt ?? '')
+}
+
+/**
+ * The branches whose only match is a merge some release already shipped, which
+ * is a reused name standing in for a pull request not open yet. Empty when every
+ * row shipped, since that is a rerun with nothing left to publish. Undefined on
+ * a failed read of the releases.
+ */
+export async function findReleasedRows(
+  api: Pick<ReleaseApi, 'readReleases' | 'readPull'>,
+  names: readonly string[],
+): Promise<WaveRow[] | undefined> {
+  const releases = await api.readReleases()
+  if (releases === undefined) return undefined
+
+  const shipped: WaveRow[] = []
+  let isAllShipped = true
+  for (const name of new Set(names)) {
+    const read = await api.readPull(name)
+    const isShipped =
+      read.kind === 'read' &&
+      read.pull.state === 'merged' &&
+      releases.merged.some((release) => isAfter(release, read.pull.mergedAt))
+    if (isShipped) shipped.push(mergedRow(name, read.pull, 'already-merged'))
+    else isAllShipped = false
+  }
+  return isAllShipped ? [] : shipped.filter((row) => !isNumber(row.name))
 }
 
 /** Whether a changelog names a pull request, by its `#` form or its link. */
@@ -127,7 +166,7 @@ export async function mergeRelease(
     if (releases !== undefined) {
       const found = settleRelease(
         releases,
-        last.number,
+        last,
         endedRuns(runs, api.now() - startedAt),
       )
       if (found.kind === 'done') return found.outcome
@@ -162,22 +201,28 @@ function settleRelease(
     readonly open: readonly ReleasePull[]
     readonly merged: readonly ReleasePull[]
   },
-  last: number,
+  last: LastMerge,
   ended: readonly TrunkRun[] | undefined,
 ): Settled {
   const done = (outcome: ReleaseOutcome): Settled => ({ kind: 'done', outcome })
 
-  const shipped = releases.merged.find((pull) => names(pull.body, last))
-  if (shipped !== undefined) {
-    const { number, title, sha } = shipped
-    return done({
-      reason: 'already-merged',
-      isOk: true,
-      number,
-      title,
-      ...(sha !== undefined && { sha }),
-    })
-  }
+  const shippedBy = (pull: ReleasePull | undefined): Settled | undefined =>
+    pull === undefined
+      ? undefined
+      : done({
+          reason: 'already-merged',
+          isOk: true,
+          number: pull.number,
+          title: pull.title,
+          ...(pull.sha !== undefined && { sha: pull.sha }),
+        })
+
+  const holding = shippedBy(
+    releases.merged.find(
+      (pull) => pull.number === last.number || names(pull.body, last.number),
+    ),
+  )
+  if (holding !== undefined) return holding
   if (releases.open.length > 1) {
     return done({
       reason: 'several-releases',
@@ -187,9 +232,14 @@ function settleRelease(
   }
 
   const [pull] = releases.open
-  if (pull !== undefined && names(pull.body, last)) {
+  if (pull !== undefined && names(pull.body, last.number)) {
     return { kind: 'merge', pull }
   }
+  // Read after the open release, which can be another package's beside the one that merged.
+  const later = shippedBy(
+    releases.merged.find((pull) => isAfter(pull, last.mergedAt)),
+  )
+  if (later !== undefined) return later
   if (ended === undefined) return { kind: 'wait' }
 
   const failedRuns = ended

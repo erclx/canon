@@ -24,7 +24,8 @@ const WAVE_REASONS: Readonly<Record<string, string>> = {
     'Every gate reads clear and it is still a draft. Run `canon pr lift` on it.',
   'merge-unclear':
     'The merge gave no clear answer and the pull request still reads open. Read it on GitHub before merging again.',
-  'release-last': 'A release merges after the rows named beside it.',
+  'release-named':
+    'A release merges after the rows it holds, so leave it out of the list and add --release.',
   'pull-draft': 'It is still a draft.',
   'rate-limited': 'The GitHub quota is spent, so this waits for its reset.',
 }
@@ -88,6 +89,12 @@ export function endLine(record: WaveRecord): string {
   const { release, upgrade } = record
   if (record.stage === 'rows') {
     const left = record.rows.filter((row) => row.state === 'left')
+    if (record.reason === 'already-released') {
+      return `Nothing was merged. ${record.rows.map((row) => `${row.name} matches #${row.number}, which a release shipped already`).join(', ')}. Name the new pull request by number once it opens.`
+    }
+    if (record.reason === 'unread') {
+      return 'Nothing was merged, since the releases could not be read. Run the same command again.'
+    }
     if (left.length > 0) {
       return `Stopped on ${record.reason} with ${left.map((row) => row.name).join(', ')} not merged. Run the same command again once it is fixed.`
     }

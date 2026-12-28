@@ -1318,6 +1318,39 @@ describe('canon pr reads through REST alone', () => {
         expect(exit).toBe(1)
       })
 
+      it('should merge nothing under --release when a branch matches a shipped merge', async () => {
+        stageLiftedPull()
+        writeFixture('listing.json', [
+          pullRow({
+            number: 3,
+            state: 'closed',
+            merged_at: '2026-10-01T00:00:00Z',
+          }),
+        ])
+        writeFixture('releases.json', [
+          {
+            ...releasePull(30),
+            merged_at: '2026-10-02T00:00:00Z',
+            merge_commit_sha: 'shipped',
+          },
+        ])
+
+        const { record, exit } = await runMerge([
+          '7',
+          'feat/reused',
+          '--when-ready',
+          '--release',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'already-released',
+          isOk: false,
+          rows: [{ name: 'feat/reused', number: 3 }],
+        })
+        expect(exit).toBe(1)
+        expect(mergeCall()).toBeUndefined()
+      })
+
       it('should merge nothing when one number names no pull request', async () => {
         stageLiftedPull()
 
