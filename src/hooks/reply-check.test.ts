@@ -27,6 +27,17 @@ const REVIEWER: RosterSession = {
   sessionId: '631880bb-5e1b-4a01-a360-b4d28698a4ac',
 }
 
+const ORCHESTRATOR: RosterSession = {
+  name: 'orchestrator-canon',
+  sessionId: 'ac740c2e-f2f8-4056-86f0-f1711b41c410',
+}
+const LAUNCH_PROMPT = [
+  '```text',
+  '/canon:auto-ship .canon/plans/feature-demo.md',
+  `Controller: ${ORCHESTRATOR.sessionId}`,
+  '```',
+].join('\n')
+
 /** Builds the inputs a case varies, with a disk holding nothing and an empty roster. */
 function inputs(overrides: Partial<ReplyCheckInputs> = {}): ReplyCheckInputs {
   return {
@@ -34,6 +45,7 @@ function inputs(overrides: Partial<ReplyCheckInputs> = {}): ReplyCheckInputs {
     worktree: ROOT,
     isLinked: false,
     written: [],
+    session: undefined,
     exists: () => false,
     roster: () => Promise.resolve([]),
     ...overrides,
@@ -271,6 +283,83 @@ describe('checkReply', () => {
     })
   })
 
+  describe('launch prompts', () => {
+    // The name stands in each reply, so the session check stays quiet.
+    const said = (block: string): string =>
+      `From orchestrator-canon:\n\n${block}`
+
+    const fromOrchestrator = inputs({
+      session: ORCHESTRATOR.sessionId,
+      roster: () => Promise.resolve([ORCHESTRATOR, REVIEWER]),
+    })
+
+    it.each([
+      ['a Controller line', LAUNCH_PROMPT],
+      [
+        'the longer form',
+        `\`\`\`\nRun /canon:role-planner. Your controller is the session whose sessionId is ${ORCHESTRATOR.sessionId}. Plan it.\n\`\`\``,
+      ],
+    ])(
+      'should flag a fenced block naming a controller by %s',
+      async (_, block) => {
+        const check = await checkReply(said(block), fromOrchestrator)
+
+        expect(check.ok).toBe(false)
+        expect(check.findings).toEqual([{ kind: 'launch-prompt' }])
+        expect(check.message).toContain('.canon/dispatch/prompts.md')
+      },
+    )
+
+    it.each([
+      ['a resume command', '```\n/canon:role-orchestrator resume\n```'],
+      [
+        'a launch command with no controller',
+        '```\n/canon:auto-ship .canon/plans/feature-demo.md\n```',
+      ],
+      [
+        'a prompts add command',
+        `\`\`\`bash\ncanon dispatch prompts add --controller ${ORCHESTRATOR.sessionId}\n\`\`\``,
+      ],
+      [
+        'a Controller line outside a fence',
+        `Controller: ${ORCHESTRATOR.sessionId}`,
+      ],
+    ])('should pass %s', async (_, block) => {
+      const check = await checkReply(said(block), fromOrchestrator)
+
+      expect(check).toEqual({ ok: true, findings: [] })
+    })
+
+    it.each([
+      ['a session that is no orchestrator', REVIEWER.sessionId],
+      ['a payload with no session id', undefined],
+    ])('should pass a launch prompt from %s', async (_, session) => {
+      const check = await checkReply(
+        said(LAUNCH_PROMPT),
+        inputs({
+          session,
+          roster: () => Promise.resolve([ORCHESTRATOR, REVIEWER]),
+        }),
+      )
+
+      expect(check).toEqual({ ok: true, findings: [] })
+    })
+
+    it('should name the launch prompt check unchecked when the roster cannot be read', async () => {
+      const check = await checkReply(
+        said(LAUNCH_PROMPT),
+        inputs({
+          session: ORCHESTRATOR.sessionId,
+          roster: () => Promise.resolve(undefined),
+        }),
+      )
+
+      expect(check.findings).toEqual([])
+      expect(check.unchecked).toEqual(['sessions', 'launch-prompt'])
+      expect(check.message).toContain('The launch prompt check did not run')
+    })
+  })
+
   it('should carry three findings in one message', async () => {
     const check = await checkReply(
       'Launched 631880bb. See [it](src/gone.ts).',
@@ -301,6 +390,7 @@ describe('parseStopPayload', () => {
           hook_event_name: 'Stop',
           last_assistant_message: 'Done.',
           prompt_id: 'p1',
+          session_id: 's1',
           stop_hook_active: true,
           transcript_path: '/t.jsonl',
         }),
@@ -311,6 +401,7 @@ describe('parseStopPayload', () => {
       event: 'Stop',
       promptId: 'p1',
       reply: 'Done.',
+      sessionId: 's1',
       transcriptPath: '/t.jsonl',
     })
   })
@@ -501,7 +592,7 @@ describe('canon hooks reply-check', () => {
   })
 
   it('should pass the continuation without checking', async () => {
-    const result = await verb(stop('Done.', { stop_hook_active: true }))
+    const result = await verb(stop(LAUNCH_PROMPT, { stop_hook_active: true }))
 
     expect(JSON.parse(result.stdout)).toEqual({ ok: true, findings: [] })
     expect(result.exitCode).toBe(0)

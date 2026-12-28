@@ -1,6 +1,8 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import { basename, isAbsolute, relative, sep } from 'node:path'
 import { findMissingReplyLinks, formatMissing } from '@/hooks/reply-links'
+import { bodyLines } from '@/markdown/scan'
+import { CONTROLLER_PREFIX } from '@/sessions/reap'
 
 /** The fields of a Claude Code `Stop` payload the check reads. */
 export interface StopPayload {
@@ -10,6 +12,7 @@ export interface StopPayload {
   readonly cwd: string | undefined
   readonly transcriptPath: string | undefined
   readonly promptId: string | undefined
+  readonly sessionId: string | undefined
 }
 
 /** One live session as the roster reports it, by the two fields the check reads. */
@@ -38,9 +41,10 @@ export type ReplyFinding =
       readonly id: string
       readonly name: string
     }
+  | { readonly kind: 'launch-prompt' }
 
 /** A check the reply could not be measured against, named so a pass never stands in for it. */
-export type UncheckedCheck = 'sessions'
+export type UncheckedCheck = 'sessions' | 'launch-prompt'
 
 export interface ReplyCheck {
   readonly ok: boolean
@@ -58,6 +62,8 @@ export interface ReplyCheckInputs {
   readonly isLinked: boolean
   /** Every path the turn wrote or edited. */
   readonly written: readonly string[]
+  /** The id of the session that wrote the reply, or undefined when the payload named none. */
+  readonly session: string | undefined
   readonly exists: (path: string) => boolean
   /** The live roster, or undefined when it could not be read. Read only when the reply holds an id. */
   readonly roster: () => Promise<readonly RosterSession[] | undefined>
@@ -70,6 +76,11 @@ const SCRATCH_SEGMENT = '/.canon/tmp/'
 // between characters that are not letters, digits, or a slash, so an id inside a
 // path passes. A 40-character hash never matches, and a short one only until the roster read.
 const SESSION_TOKEN = /(?<![0-9A-Za-z/])[0-9a-f]{8}(?![0-9A-Za-z/])/g
+
+// The two forms a launch prompt names its controller in. A `--controller` flag
+// carries the same id in a command to type, so a leading dash rules it out.
+const CONTROLLER_LINE =
+  /(?<![-\w])controller(?::| is\b.*?)\s*[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit'])
 
@@ -102,6 +113,7 @@ export function readStopPayload(
     cwd: text(parsed.cwd),
     transcriptPath: text(parsed.transcript_path),
     promptId: text(parsed.prompt_id),
+    sessionId: text(parsed.session_id),
   }
 }
 
@@ -259,9 +271,24 @@ function bareSessions(
   })
 }
 
+const holdsLaunchPrompt = (reply: string): boolean =>
+  bodyLines(reply).some(
+    (line) => line.fenced && CONTROLLER_LINE.test(line.text),
+  )
+
+const isOrchestrator = (
+  id: string,
+  roster: readonly RosterSession[],
+): boolean =>
+  roster.some(
+    (entry) =>
+      entry.sessionId === id && entry.name.startsWith(CONTROLLER_PREFIX),
+  )
+
 /**
- * Runs the three reply checks on one final reply: every project file written named,
- * every link resolving, and every live session named rather than given by id.
+ * Runs the four reply checks on one final reply: every project file written named,
+ * every link resolving, every live session named rather than given by id, and no
+ * launch prompt pasted by an orchestrator.
  */
 export async function checkReply(
   reply: string,
@@ -283,6 +310,14 @@ export async function checkReply(
     const roster = await inputs.roster()
     if (roster === undefined) unchecked.push('sessions')
     else findings.push(...bareSessions(reply, ids, roster))
+
+    // A launch prompt holds its controller's id, so none escapes the token test.
+    if (inputs.session !== undefined && holdsLaunchPrompt(reply)) {
+      if (roster === undefined) unchecked.push('launch-prompt')
+      else if (isOrchestrator(inputs.session, roster)) {
+        findings.push({ kind: 'launch-prompt' })
+      }
+    }
   }
 
   const message = formatReplyCheck(findings, unchecked, inputs)
@@ -331,6 +366,12 @@ function formatReplyCheck(
     )
   }
 
+  if (findings.some((finding) => finding.kind === 'launch-prompt')) {
+    sections.push(
+      'The final reply holds a launch prompt, which belongs in .canon/dispatch/prompts.md, where the operator copies it from. Queue it with canon dispatch prompts add and give that path instead. The one exception is the operator saying to write it in the chat, in those words and not by a guess.',
+    )
+  }
+
   if (sections.length > 0) {
     sections.push(
       'Fix each in a short follow-up. This block fires once, so the follow-up ends the turn whatever it says.',
@@ -339,6 +380,11 @@ function formatReplyCheck(
   if (unchecked.includes('sessions')) {
     sections.push(
       'The session check did not run, since the session roster could not be read.',
+    )
+  }
+  if (unchecked.includes('launch-prompt')) {
+    sections.push(
+      'The launch prompt check did not run, since the session roster could not be read.',
     )
   }
   return sections.length > 0 ? sections.join('\n\n') : undefined

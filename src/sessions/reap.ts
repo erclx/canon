@@ -106,7 +106,7 @@ const PLANNER_PREFIX = 'planner-'
 const TALK_MARKER = '-talk'
 
 /** The roster name every orchestrator launch carries, the controller of its wave. */
-const CONTROLLER_PREFIX = 'orchestrator'
+export const CONTROLLER_PREFIX = 'orchestrator'
 
 export interface ReapGuards {
   /** The caller's own sessionId, or null where the environment names none. */

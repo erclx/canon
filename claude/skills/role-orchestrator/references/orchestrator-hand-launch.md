@@ -177,4 +177,4 @@ Once a session starts, read `${CLAUDE_SKILL_DIR}/references/orchestrator-launch-
 
 ## Reporting the queue
 
-Report the file in the turn that queues to it by its path, then one line per row naming its label and the roles it carries, read from `canon dispatch prompts list --json`. Paste no fence into the reply, since the operator copies from the file and a second copy in chat goes stale at the next `add`.
+Report the file in the turn that queues to it by its path, then one line per row naming its label and the roles it carries, read from `canon dispatch prompts list --json`. Paste no fence into the reply unless the operator says to write it in the chat, since the operator copies from the file and a second copy in chat goes stale at the next `add`.
