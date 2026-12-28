@@ -12,7 +12,7 @@ Without this prompt, a user who wants to see one thing on the design board retyp
 ## Must
 
 - The sent prompt asks for one version of the thing in the argument, drawn on the project's board with the design skills loaded
-- It asks for related frames in named sections, and for a board to be started when none exists
+- It asks for related frames in named sections, and for the project's own board to be found, or started when none exists
 - It asks for a look in light and dark before the user sees it, and a link checked to open on their computer
 - An ask that is really a choice between looks comes back pointing at `design-pick`
 
