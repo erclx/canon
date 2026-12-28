@@ -8,10 +8,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gitEnv } from '@/git/env'
 import {
   baseFolders,
+  buildCheckReport,
   buildToolingReport,
   type CheckReport,
   countStates,
@@ -69,6 +70,7 @@ function buildReport(
     reverse: emptyReverseReport(),
     hooks: { state: 'read', unwired: [] },
     permissions: { state: 'read', leftovers: [] },
+    userSettings: { state: 'absent', path: '', leftovers: [] },
     skew: {
       state: 'current',
       name: '@erclx/canon',
@@ -605,6 +607,61 @@ describe('hasDrift', () => {
       },
     })
 
+    expect(hasDrift(report)).toBe(false)
+  })
+})
+
+describe('buildCheckReport', () => {
+  const TOOLKIT = join(import.meta.dirname, '../..')
+  let CONFIG: string
+
+  // The version read is the one network call the report makes, and it reports a failure as unknown.
+  beforeEach(() => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
+    CONFIG = join(TARGET, 'config')
+    mkdirSync(CONFIG)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('should carry the empty attribution pair as no drift on a managed target', async () => {
+    mkdirSync(join(TARGET, '.claude'))
+    writeFileSync(
+      join(CONFIG, 'settings.json'),
+      '{ "attribution": { "commit": "", "pr": "" } }',
+    )
+
+    const report = await buildCheckReport(TOOLKIT, TARGET, CONFIG)
+
+    expect(report.managed).toBe(true)
+    expect(report.userSettings.leftovers.map(({ key }) => key)).toEqual([
+      'attribution',
+    ])
+    expect(hasDrift(report)).toBe(false)
+  })
+
+  it('should read the user settings on an unmanaged target too', async () => {
+    writeFileSync(
+      join(CONFIG, 'settings.json'),
+      '{ "attribution": { "commit": "", "pr": "" } }',
+    )
+
+    const report = await buildCheckReport(TOOLKIT, TARGET, CONFIG)
+
+    expect(report.managed).toBe(false)
+    expect(report.userSettings.leftovers).toHaveLength(1)
+  })
+
+  it('should keep the rest of the report when the user settings are broken', async () => {
+    mkdirSync(join(TARGET, '.claude'))
+    writeFileSync(join(CONFIG, 'settings.json'), '{')
+
+    const report = await buildCheckReport(TOOLKIT, TARGET, CONFIG)
+
+    expect(report.userSettings.state).toBe('unreadable')
+    expect(report.seeds.entries.length).toBeGreaterThan(0)
     expect(hasDrift(report)).toBe(false)
   })
 })

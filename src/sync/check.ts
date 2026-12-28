@@ -45,6 +45,10 @@ import {
   stampedCommit,
   type StampDomain,
 } from '@/sync/stamp'
+import {
+  buildUserSettingsReport,
+  type UserSettingsReport,
+} from '@/sync/user-settings'
 import { isDirectory } from '@/targets/validate'
 import {
   isWholeStack,
@@ -356,6 +360,11 @@ export interface CheckReport {
   /** Leftovers of an older settings seed, report-only since the project may want one and only a hand edit removes it. */
   readonly permissions: PermissionsReport
   /**
+   * Leftovers in the user's own settings, reported on an unmanaged target too since they describe
+   * the machine. `hasDrift` ignores them, since a project's CI cannot fix a person's machine.
+   */
+  readonly userSettings: UserSettingsReport
+  /**
    * The binary running the check, not the target, reported on an unmanaged target too. `hasDrift`
    * ignores it, since a registry lookup in a gating check would fail CI offline.
    */
@@ -527,6 +536,7 @@ export function hasDrift(report: CheckReport): boolean {
 export async function buildCheckReport(
   toolkitRoot: string,
   target: string,
+  configDir?: string,
 ): Promise<CheckReport> {
   const stamp = readStamp(target)
 
@@ -545,6 +555,7 @@ export async function buildCheckReport(
 
   const unmigrated = detectUnmigrated(toolkitRoot, target)
   const managed = isManagedTarget(target, unmigrated)
+  const userSettings = await buildUserSettingsReport(configDir)
 
   if (!managed) {
     return {
@@ -562,6 +573,7 @@ export async function buildCheckReport(
       reverse: emptyReverseReport(),
       hooks: SKIPPED_HOOKS,
       permissions: { state: 'skipped', leftovers: [] },
+      userSettings,
       skew: await skewRead,
     }
   }
@@ -587,6 +599,7 @@ export async function buildCheckReport(
     reverse: buildReverseReport(toolkitRoot, target),
     hooks: await buildHooksReport(toolkitRoot, target, seeds),
     permissions: await buildPermissionsReport(toolkitRoot, target),
+    userSettings,
     skew: await skewRead,
   }
 }
