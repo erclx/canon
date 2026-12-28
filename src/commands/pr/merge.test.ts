@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execa, execaSync } from 'execa'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CLI, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
 import { failureLines, ghAnswer, refusalText } from '@/commands/pr/merge'
 
 describe('refusalText for standing-stale', () => {
@@ -154,5 +160,69 @@ describe('failureLines', () => {
 
   it('should add no line to a refusal no call made', () => {
     expect(failureLines({ reason: 'pull-draft' })).toEqual([])
+  })
+})
+
+describe("pr merge in canon's own checkout", () => {
+  let temp: string
+  let main: string
+
+  const git = (...args: string[]): void => {
+    execaSync('git', ['-C', main, ...args], {
+      env: {
+        GIT_AUTHOR_NAME: 't',
+        GIT_AUTHOR_EMAIL: 't@t',
+        GIT_COMMITTER_NAME: 't',
+        GIT_COMMITTER_EMAIL: 't@t',
+      },
+    })
+  }
+
+  beforeEach(async () => {
+    temp = realpathSync(await mkdtemp(join(tmpdir(), 'canon-merge-main-')))
+    main = join(temp, 'main')
+    const origin = join(temp, 'origin.git')
+    execaSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    execaSync('git', ['init', '-q', '-b', 'main', main])
+    mkdirSync(join(main, 'src'))
+    writeFileSync(join(main, 'package.json'), '{"name":"@erclx/canon"}\n')
+    writeFileSync(
+      join(main, 'src', 'cli.ts'),
+      'console.log(JSON.stringify({ ranMain: process.argv.slice(2) }))\nprocess.exit(4)\n',
+    )
+    git('remote', 'add', 'origin', origin)
+    git('add', '.')
+    git('commit', '-q', '-m', 'init')
+    git('push', '-q', 'origin', 'main')
+  })
+
+  afterEach(() => rm(temp, { recursive: true, force: true }))
+
+  const run = () =>
+    execa(process.execPath, [CLI, 'pr', 'merge', '7', '--json'], {
+      cwd: main,
+      reject: false,
+      timeout: RUN_TIMEOUT_MS,
+    })
+
+  it("should run main's CLI with the same arguments and answer its exit code", async () => {
+    const result = await run()
+
+    expect(JSON.parse(result.stdout)).toEqual({
+      ranMain: ['pr', 'merge', '7', '--json'],
+    })
+    expect(result.exitCode).toBe(4)
+  })
+
+  it('should refuse checkout-behind over edited code and run nothing', async () => {
+    writeFileSync(join(main, 'src', 'cli.ts'), 'edited\n')
+
+    const result = await run()
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      reason: 'checkout-behind',
+      files: ['src/cli.ts'],
+    })
+    expect(result.exitCode).toBe(1)
   })
 })

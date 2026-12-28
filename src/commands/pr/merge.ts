@@ -30,6 +30,7 @@ import {
   resolvePullNumber,
   withRateLimit,
 } from '@/commands/pr/pull'
+import { handOver, readMainCode } from '@/commands/pr/main-code'
 import { readChecksGate, warnAdvisory, warnFailed } from '@/commands/pr/gates'
 
 interface MergeCommandOptions extends ReadOptions {
@@ -105,6 +106,13 @@ export function registerMerge(pr: Command): void {
         'reruns CI before it lands. No flag merges past it. It does not wait on',
         'checks or delete the branch.',
         '',
+        "In canon's own checkout the verb hands itself to the CLI in the main",
+        "worktree, so main's code writes every commit whichever canon you typed.",
+        'It refuses `checkout-behind` when that worktree sits off main, holds',
+        'edited code, or differs in code from `origin/main`, with the files as',
+        '`files` and the command that fixes it as `message`. No other project',
+        'takes this step.',
+        '',
         'After a merge lands, the verb fast-forwards the checkout at --root when',
         'it is the main worktree on the trunk, which fires the `post-merge` hook',
         'as a hand pull does, with git and hook output on stderr. The record',
@@ -144,7 +152,8 @@ export function registerMerge(pr: Command): void {
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
         '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
-        '  a positive whole number), no-pull (a number naming no pull request)',
+        '  a positive whole number), checkout-behind, no-pull (a number naming no',
+        '  pull request)',
         '',
         'A read or the merge GitHub refused for a spent quota reports',
         '`rate-limited` with `bucket` and `resetAt` rather than `gh-failed`.',
@@ -438,7 +447,18 @@ async function runMerge(
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
+  const code = await readMainCode(root)
+  if (code.kind === 'hand-over') {
+    return handOver(code.cli, process.argv.slice(2))
+  }
+
   intro('canon pr merge')
+
+  if (code.kind === 'behind') {
+    return refuseWith('checkout-behind', code.message, emitJson, root, {
+      files: code.files,
+    })
+  }
 
   if (Bun.which('gh') === null) {
     return refuseWith(
