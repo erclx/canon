@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.175.0](https://github.com/erclx/canon/compare/v5.174.0...v5.175.0) (2026-12-28)
+
+
+### Features
+
+* **dispatch:** run a wave's launches and handovers by command ([#4031](https://github.com/erclx/canon/issues/4031)) ([e5436f0](https://github.com/erclx/canon/commit/e5436f095fa6157b6cedd13888ce2cc6f377bd65))
+* **pr:** wait for checks and clear old warnings on a review close ([#4030](https://github.com/erclx/canon/issues/4030)) ([8c21ab3](https://github.com/erclx/canon/commit/8c21ab39c13aeb3e1d642a79f8ca415dc02389f6))
+* **skills:** suggest two changes at most from a retro ([#4026](https://github.com/erclx/canon/issues/4026)) ([ef5e980](https://github.com/erclx/canon/commit/ef5e980fb48e3e5225f43f5d02303a79d0bd9fdc))
+* **tasks:** fold one board row into another with canon tasks fold ([#4028](https://github.com/erclx/canon/issues/4028)) ([510f902](https://github.com/erclx/canon/commit/510f90275a411b2c83eda330d51eb32cedff3ec2))
+
+
+### Bug Fixes
+
+* **pr:** keep the commit a reposted reel was filmed at ([#4027](https://github.com/erclx/canon/issues/4027)) ([a9aa26b](https://github.com/erclx/canon/commit/a9aa26b5c200877ed90dbcb9a8f59066157a2ffe))
+* **skills:** stop two needless waits on the operator and a release ([#4025](https://github.com/erclx/canon/issues/4025)) ([c590f2a](https://github.com/erclx/canon/commit/c590f2addc2f69f319c4a27c96233a77e1982062))
+
 ## [5.174.0](https://github.com/erclx/canon/compare/v5.173.0...v5.174.0) (2026-12-28)
 
 
