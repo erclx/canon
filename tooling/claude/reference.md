@@ -95,7 +95,7 @@ Older releases seeded each check as a script under `.claude/hooks/`. `canon sync
 
 ### The reply check
 
-The `reply-check` check sends the reply back at most once, naming every unnamed write, missing link, and bare session id together.
+The `reply-check` check sends the reply back at most once, naming together every unnamed write, missing link, bare session id, and launch prompt an orchestrator pasted.
 
 - A write under a linked worktree must appear by its absolute path, and any other by its basename
 - A write under a `.canon/tmp/` folder is skipped, and so is one outside both the main worktree and the working tree of the session
