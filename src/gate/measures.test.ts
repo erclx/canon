@@ -1296,6 +1296,7 @@ describe('skillDescriptionTotal', () => {
 
   it('passes a total exactly at the ceiling', async () => {
     writeSkills(80, 300)
+    writeSkill('git-pr', `description: ${'b'.repeat(100)}\n`)
 
     const report = await skillDescriptionTotal(context())
 
@@ -1304,11 +1305,11 @@ describe('skillDescriptionTotal', () => {
 
   it('fails one character past the ceiling', async () => {
     writeSkills(80, 300)
-    writeSkill('git-pr', 'description: b\n')
+    writeSkill('git-pr', `description: ${'b'.repeat(101)}\n`)
 
     const report = await skillDescriptionTotal(context())
 
-    expect(report.failure).toContain('24001 description characters')
+    expect(report.failure).toContain('24101 description characters')
   })
 
   it('names the three longest skills and leaves the shortest out', async () => {

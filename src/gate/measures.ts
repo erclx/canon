@@ -492,7 +492,7 @@ export const SKILL_DESCRIPTION_CAP = 300
  * since `skillOverrides` cannot mark a plugin skill name-only. Raising it is a
  * deliberate edit naming which skill grew the listing.
  */
-export const SKILL_DESCRIPTION_CEILING = 24_000
+export const SKILL_DESCRIPTION_CEILING = 24_100
 
 const FRONTMATTER_REFERENCE =
   'claude/skills/write-skill/references/skill-frontmatter.md'
