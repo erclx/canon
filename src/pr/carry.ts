@@ -17,7 +17,7 @@ export const DEFAULT_INERT: readonly string[] = [
   'docs/**/*.md',
   '**/e2e/capture/**/*.ts',
   '**/e2e/screenshot.ts',
-  '**/e2e/capture-types.ts',
+  '**/e2e/capture-*.ts',
 ]
 
 /**

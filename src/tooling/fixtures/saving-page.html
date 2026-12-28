@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Saving page</title>
+<body style="margin: 40px; font: 80px monospace">
+  <p id="name"></p>
+  <script>
+    // Read back late, so a visit elsewhere has time to save over this one.
+    setTimeout(async () => {
+      const response = await fetch('/last')
+      document.getElementById('name').textContent = await response.text()
+    }, 300)
+  </script>
+</body>

@@ -41,6 +41,9 @@ describe('isInert', () => {
     'web/e2e/capture/cases.ts',
     'e2e/screenshot.ts',
     'web/e2e/capture-types.ts',
+    'e2e/capture-servers.ts',
+    'e2e/capture-slots.ts',
+    'web/e2e/capture-workers.ts',
   ])('should classify %s as inert', (path) => {
     expect(isInert(path)).toBe(true)
   })

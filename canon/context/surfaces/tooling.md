@@ -38,7 +38,7 @@ Holds the capture harness, the served port, and a stub design index. Its `verify
 - `configs/scripts/worktree-port.sh` prints a base plus an offset hashed from the worktree folder name, and refuses a leftover folder under `.claude/worktrees/` whose `.git` is gone
 - Every manifest script calling the helper guards it with `&& export VAR &&`, because an assignment prefix discards the substitution's exit status
 - A case flagged `evidence: true` lands under `EVIDENCE_ROOT` (default `e2e/evidence`), and the toolkit's own `web/e2e/capture/cases.ts` feeds `capture-home.sh`
-- `configs/scripts/screenshot.sh` builds, previews, and polls, and its `EXIT` trap kills the preview by pid and by port, as `src/tooling/screenshot-trap.test.ts` exercises
+- `configs/scripts/screenshot.sh` builds, previews, and polls, the harness captures in parallel workers, and an `EXIT` trap ends every server, as `src/tooling/screenshot-trap.test.ts` exercises
 - `bun run screenshot` shoots the running app, where `canon capture` shoots one element of an HTML file or URL, or one PNG per section under `--sections`
 
 ### `tooling/base/configs/`
