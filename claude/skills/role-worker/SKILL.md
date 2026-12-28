@@ -102,7 +102,7 @@ Ask for the re-review on every push of this session's own commits after a review
 
 - Send it to each reviewer `${CLAUDE_SKILL_DIR}/../review-address/references/handback.md` derives from `canon pr review-state` at the new head, each resolved from its sessionId at sending
 - Send it to the controller instead when the dispatch named no reviewer or the id resolves to no live session
-- In a non-talk background launch, message the controller on a block and end the turn, skill steps included. A hand launch messages, then asks.
+- On a block outside a talk launch, message the controller and end the turn, skill steps included. Only a hand launch with no live controller asks here.
 - Cite the slot an operator's answer was written in when relaying it to the controller, in the `Answer at:` line whose form `canon:session-relay` states
 - Send nothing on progress. A worker reporting progress rebuilds, on this side of the channel, the poll the announcement retired on the other.
 
