@@ -20,7 +20,7 @@ canon tasks promote <stem>
 
 The promote is the same call a background launch makes, and nothing else moves a hand-launched row out of `## Up next` into `## In flight`. A planner or reviewer row takes no branch the watch can match, so it stays on the operator's word, then `rm` with its role.
 
-- A shared planner clears with `rm --shared` on its own ready message, per `orchestrator-planner-reuse.md`
+- A shared planner takes the same check, then clears with `rm --shared`, on its own ready message, per `orchestrator-planner-reuse.md`
 - On a split task, pass `--plan <path>` to `rm` so the other rows stay queued, reading the slug off the launched session's name, and promote on the first launch alone
 - `rm` answers `ok` with nothing removed for a row no longer queued, so a second clear is harmless
 - Once a worker's pull request opens, queue `--role reviewer` for that row alone, since the worker's prompt is already gone. A wave with a shared reviewer queues none.

@@ -86,8 +86,9 @@ canon dispatch prompts add --shared --role planner --model <model> --effort <eff
 A planner started by hand messages this session once it is ready, so nobody has to say it launched.
 
 - Hold every row filed before that message and queue no second planner. A `shared: true` row in `canon dispatch prompts list --json` means one is already waiting.
-- On the message, record the planner's sessionId, run `canon dispatch prompts rm --shared --json`, and send it the held rows by message
-- Address it by that id and never by name, since a full planner finishing its rows and the one after it carry the same name
+- On the message, record the planner's sessionId and run `## Check what it runs at` in `orchestrator-launch-record.md`, while the queued row still holds the pick
+- Then run `canon dispatch prompts rm --shared --json` and send the planner the held rows by message
+- Address the planner by that id and never by name, since a full planner finishing its rows and the one after it carry the same name
 - Read `canon sessions list --json` for the id before each later row. When the operator closed that session, start a new one rather than messaging it.
 
 ## Reviving a stopped planner
