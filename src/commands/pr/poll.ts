@@ -24,6 +24,7 @@ interface PollCommandOptions {
   readonly check?: string
   readonly wait?: string
   readonly every?: string
+  readonly reported?: boolean
   readonly record: boolean
 }
 
@@ -40,6 +41,10 @@ export function registerPoll(pr: Command): void {
     )
     .option('--wait <seconds>', 'Hold until a line routes to an act or the cap')
     .option('--every <seconds>', 'Seconds between reads in a wait')
+    .option(
+      '--reported',
+      'In a wait, end only on what no session reports by message',
+    )
     .option('--no-record', 'Write neither the baseline nor the held lines')
     .addHelpText(
       'after',
@@ -61,17 +66,22 @@ export function registerPoll(pr: Command): void {
         'HELD count. It outlasts a foreground shell call, so run it in the',
         'background.',
         '',
+        '`--reported` is for a wave whose builders and reviewers message the',
+        'caller. It ends a wait only on STALLED, CONFLICT, OVERLAP, or',
+        'UNMATCHED, and holds the rest to the cap. It needs `--wait`.',
+        '',
         '`--check <number>` prints CLEAR, STALE, CONFLICT, or UNKNOWN for one',
         "pull request, read live through the lift's standing gate.",
         '',
         'Exit codes:',
         '  0  the pass ran, whether anything moved or not',
-        '  1  the open list could not be read, a flag was malformed, or',
-        '     --check read no head',
+        '  1  the open list could not be read, a flag was malformed,',
+        '     --reported came without --wait, or --check read no head',
         '',
         'Examples:',
         '  canon pr poll',
         '  canon pr poll --wait 1200',
+        '  canon pr poll --wait 3600 --reported',
         '  canon pr poll --check 1341',
         '',
       ].join('\n'),
@@ -102,6 +112,11 @@ async function runPollCommand(opts: PollCommandOptions): Promise<number> {
     return 1
   }
 
+  if (opts.reported && opts.wait === undefined) {
+    io.err('poll: --reported needs --wait')
+    return 1
+  }
+
   const reads = liveReads(cwd)
   if (opts.check !== undefined) return runCheck(cwd, opts.check, reads, io)
 
@@ -112,8 +127,10 @@ async function runPollCommand(opts: PollCommandOptions): Promise<number> {
     return 1
   }
 
+  const mode = opts.reported ? 'reported' : 'plain'
+
   return runPoll(
-    { cwd, root, record: opts.record, wait, every, mode: 'plain' },
+    { cwd, root, record: opts.record, wait, every, mode },
     reads,
     io,
   )

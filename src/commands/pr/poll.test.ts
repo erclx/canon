@@ -180,6 +180,34 @@ describe('canon pr poll', () => {
     )
   })
 
+  it('should refuse a reported run with no wait', async () => {
+    openPull(7)
+
+    const run = await poll(['--reported'])
+
+    expect(run.exit).toBe(1)
+    expect(run.stdout).toBe('')
+    expect(run.stderr).toBe('poll: --reported needs --wait')
+  })
+
+  it('should hold a closed review to the cap only in a reported wait', async () => {
+    openPull(7)
+    await poll()
+    write('reviews-7', [
+      {
+        body: '## Review closed\n\nbody',
+        commit_id: HEAD,
+        submitted_at: '2026-08-20T02:00:00Z',
+      },
+    ])
+
+    const run = await poll(['--wait', '1', '--reported'])
+
+    expect(run.stdout).toBe(
+      'CODE-CLOSED #7 at 1111111\nHELD      1 line(s) above ended no wait',
+    )
+  })
+
   it('should refuse a standing check on a pull request it cannot read', async () => {
     const run = await poll(['--check', '9'])
 
