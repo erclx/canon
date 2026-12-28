@@ -2,6 +2,7 @@ import { namesMeasurement } from '@/labels/measurement'
 import { findBacktickSpans } from '@/markdown/backticks'
 import { type DensityKind, densityFindings } from '@/markdown/density'
 import { bodyLines, visibleText } from '@/markdown/scan'
+import { bulletStacks } from '@/markdown/stacks'
 import {
   BLOCKQUOTE,
   CHECKPOINTS,
@@ -255,7 +256,13 @@ function measuredRunUnplaced(text: string): StructureEntry[] {
 }
 
 /**
- * The structure report for a plan. A path with its reason, or a command with what it showed, is
+ * The most plain bullets one plan section may carry before it is reported. A plan is
+ * amended after it is written, so it has room past the groups of 5 it is written in.
+ */
+export const PLAN_BULLET_CAP = 8
+
+/**
+ * The structure report for a plan, holding `S2` to `PLAN_BULLET_CAP`. A path with its reason, or a command with what it showed, is
  * what the plan standard asks a bullet to carry, and a writer cannot shorten the path or the
  * command, so `S4` counts a bullet outside its code spans.
  */
@@ -264,7 +271,16 @@ export function planStructure(text: string): StructureEntry[] {
 
   return [
     ...structureFindings(text).filter(
-      (entry) => !(entry.criterion === 'S4' && withinProse(lines, entry)),
+      (entry) =>
+        entry.criterion !== 'S2' &&
+        !(entry.criterion === 'S4' && withinProse(lines, entry)),
+    ),
+    ...bulletStacks(bodyLines(text), PLAN_BULLET_CAP).map(
+      (stack): StructureEntry => ({
+        criterion: 'S2',
+        line: stack.line,
+        message: `opens a run of more than ${PLAN_BULLET_CAP} plain bullets. Group them under H3s.`,
+      }),
     ),
     ...measuredRunUnplaced(text),
   ].sort((a, b) => a.line - b.line)

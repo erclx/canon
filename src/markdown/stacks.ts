@@ -30,16 +30,19 @@ interface Run {
 }
 
 /**
- * Every run of top-level bullets past `CAP`, in document order. A run is
+ * Every run of top-level bullets past `cap`, in document order. A run is
  * consecutive column-zero items, which a blank line, a continuation, a nested
  * item, and a fenced line do not break, and a run led by bold labels or links is exempt.
  */
-export function bulletStacks(lines: readonly BodyLine[]): StackFinding[] {
+export function bulletStacks(
+  lines: readonly BodyLine[],
+  cap = CAP,
+): StackFinding[] {
   const found: StackFinding[] = []
   let run: Run | undefined
 
   const close = (): void => {
-    if (run && run.count > CAP && run.labeled < run.count) {
+    if (run && run.count > cap && run.labeled < run.count) {
       found.push({ line: run.line, count: run.count })
     }
     run = undefined

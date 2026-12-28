@@ -116,7 +116,7 @@ Every hand-written record under `.canon/` holds to six criteria, being a plan, a
 | ID   | Criterion                                                                    |
 | ---- | ---------------------------------------------------------------------------- |
 | `S1` | An H2 per section, never a bold label standing alone as a section marker     |
-| `S2` | A section past 5 plain bullets groups them under H3s                         |
+| `S2` | A section past 5 plain bullets groups them under H3s, past 8 in a plan       |
 | `S3` | An H3 opens with a lead sentence carrying what its bullets share             |
 | `S4` | A bullet past 200 characters becomes a short paragraph or splits             |
 | `S5` | No H4                                                                        |
@@ -127,6 +127,7 @@ A run of labeled field bullets, each opening on a bold label, is exempt from `S2
 A plan's and a groundwork track's `S4` counts a bullet's characters outside its code spans, since a path or a command is most of the length and a writer cannot shorten it. An unclosed backtick counts as text, and a question's `- Suggested:` line is held to the limit on its prose.
 
 - `canon records validate <kind> <record>` reports `S1` to `S5` under `structure`, and never in the exit, since every record written before the criteria misses `S1`
+- Write a plan's section in groups of up to 5, and regroup it only once it passes 8, which leaves an amendment room for a late bullet
 - `canon tasks plan-reach` reports an `S6` miss as an unclaimed bare filename
 - A writing skill reads the report for the one record it wrote and fixes each entry before it stops
 - An existing record takes the shape on its next rewrite, never in a sweep
@@ -427,7 +428,7 @@ Approved: operator, <YYYY-MM-DD>, by the reach in `.canon/intake/<nn>-<slug>/00-
 
 ## Template
 
-Each H3 below shows where a section groups once it passes 5 bullets. A section of 5 or fewer drops its H3s and keeps its bullets flat, except `## Risks` and `## Verbatim`, which take an H3 per risk or block at any count.
+Each H3 below shows where a section groups when it is written past 5 bullets. A section of 5 or fewer drops its H3s and keeps its bullets flat, except `## Risks` and `## Verbatim`, which take an H3 per risk or block at any count.
 
 ````markdown
 # Feature: <short title>

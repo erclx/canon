@@ -295,6 +295,14 @@ describe('intakeStructure', () => {
     expect(intakeStructure(text)).toEqual([])
   })
 
+  it('should still report S2 on 6 plain bullets', () => {
+    const text = ['## Notes', '', ...bullets(6)].join('\n')
+
+    expect(intakeStructure(text).map((entry) => entry.criterion)).toEqual([
+      'S2',
+    ])
+  })
+
   it('should still report S3 on an H3 that is not an item', () => {
     const text = ['### Notes', '', '- one'].join('\n')
 
@@ -387,5 +395,18 @@ describe('planStructure', () => {
         (e) => e.criterion,
       ),
     ).toEqual(['S4'])
+  })
+
+  it('should pass a run of 8 plain bullets', () => {
+    expect(planStructure(['## Risks', '', ...bullets(8)].join('\n'))).toEqual(
+      [],
+    )
+  })
+
+  it('should report S2 naming 8 on a run of 9 plain bullets', () => {
+    const [entry] = planStructure(['## Risks', '', ...bullets(9)].join('\n'))
+
+    expect(entry).toMatchObject({ criterion: 'S2', line: 3 })
+    expect(entry.message).toContain('more than 8')
   })
 })
