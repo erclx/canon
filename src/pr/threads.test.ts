@@ -370,6 +370,72 @@ describe('threads', () => {
     })
 
     it.each([
+      ['first line', 'line 12'],
+      ['middle line', 'line 13'],
+      ['last line', 'line 14'],
+      ['whole span', 'lines 12-14'],
+    ])('should match a span an answer names by its %s', (_name, named) => {
+      const { replies } = splitResponse(
+        response(`- **minor**, \`src/a.ts\` ${named}: fixed.`),
+        [thread({ last: 14 }), thread({ id: 2, first: 20, last: 22 })],
+      )
+
+      expect(replies.map((reply) => reply.thread.id)).toEqual([1])
+    })
+
+    it('should take the thread starting on the line over a span holding it', () => {
+      const { replies } = splitResponse(response(line), [
+        thread({ id: 2, first: 10, last: 14 }),
+        thread(),
+      ])
+
+      expect(replies.map((reply) => reply.thread.id)).toEqual([1])
+    })
+
+    it.each([
+      [
+        'two spans hold',
+        [
+          thread({ first: 10, last: 14 }),
+          thread({ id: 2, first: 11, last: 12 }),
+        ],
+      ],
+      [
+        'no span reaches',
+        [
+          thread({ first: 9, last: 11 }),
+          thread({ id: 2, first: 13, last: 15 }),
+        ],
+      ],
+    ])('should keep an answer naming a line %s', (_name, threads) => {
+      const body = response(line)
+
+      expect(splitResponse(body, threads)).toMatchObject({ body, replies: [] })
+    })
+
+    it.each([
+      ['whole', ''],
+      ['torn at the margin', '\ntext that runs on'],
+    ])(
+      'should keep an answer to a listed span that is %s and holds the line',
+      (_name, tail) => {
+        const body = response(line)
+        const listed = findingsIn(
+          review(
+            '**`src/a.ts`**',
+            '',
+            `- **minor** (${address('src/a.ts', 'L11-L13')}): kept.${tail}`,
+          ),
+          REPO,
+        )
+
+        expect(
+          splitResponse(body, [thread({ first: 10, last: 14 })], listed),
+        ).toMatchObject({ body, replies: [] })
+      },
+    )
+
+    it.each([
       ['no thread', []],
       ['two threads', [thread(), thread({ id: 2 })]],
       [
