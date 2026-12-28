@@ -725,33 +725,56 @@ describe('readSaid on a log it cannot vouch for', () => {
   })
 })
 
-describe('readSaid on a log longer than its window', () => {
-  const filler = reply('x'.repeat(2000), 2)
+describe('readSaid on a long log', () => {
+  const megabyte = 'x'.repeat(1024 * 1024)
+  const replies = Array.from({ length: 65 }, () => reply(megabyte, 2))
 
-  it('should read unread rather than no match', () => {
-    const path = seed([BRIEF, typed('ship it', 1), filler])
+  it('should find a yes ahead of many megabytes of replies', () => {
+    const path = seed([BRIEF, typed('ship it', 1), ...replies])
 
-    expect(readSaid(path, 'ship it', 1000)).toEqual({
-      state: 'unread',
-      reason: 'window',
+    expect(readSaid(path, 'ship it')).toMatchObject({
+      state: 'matched',
+      turns: [{ at: at(1) }],
     })
   })
 
-  it('should return a match inside the window', () => {
-    const path = seed([BRIEF, filler, typed('fine', 3), typed('ship it', 4)])
+  it('should read none when no turn holds the words', () => {
+    const path = seed([BRIEF, typed('looks fine', 1), ...replies])
+
+    expect(readSaid(path, 'ship it')).toEqual({ state: 'none' })
+  })
+
+  it('should read unread when its last line is cut mid-write', () => {
+    const path = seed(
+      [BRIEF, typed('ship it', 1), ...replies],
+      '{"type":"user","mess',
+    )
+
+    expect(readSaid(path, 'ship it')).toEqual({
+      state: 'unread',
+      reason: 'broken-entry',
+    })
+  })
+})
+
+describe('readSaid on a line longer than one read', () => {
+  it('should put the line back together and keep the one after it', () => {
+    const long = `ship it ${'x'.repeat(5000)}`
+    const path = seed([BRIEF, typed(long, 1), typed('and merge it', 2)])
 
     expect(readSaid(path, 'ship it', 1000)).toMatchObject({
       state: 'matched',
-      turns: [{ at: at(4) }],
+      turns: [{ text: long }],
+      later: [{ text: 'and merge it' }],
     })
   })
 
-  it('should skip the first human turn it sees, which may be the brief', () => {
-    const path = seed([filler, typed('The operator said ship it.', 3)])
+  it('should keep a character whole when it falls across two reads', () => {
+    const path = seed([BRIEF, typed('oui, ça marche', 1)])
 
-    expect(readSaid(path, 'ship it', 1000)).toEqual({
-      state: 'unread',
-      reason: 'window',
+    expect(readSaid(path, 'ça marche', 1)).toMatchObject({
+      state: 'matched',
+      turns: [{ text: 'oui, ça marche' }],
     })
   })
 })

@@ -15,7 +15,7 @@ ship the parser row
 WORDS
 ```
 
-The id is a full sessionId, live or ended. The words match as an exact quote, ignoring case and spacing, and never inside a longer word, so `go` does not find `good`.
+The id is a full sessionId, live or ended, and the whole log is read whatever its length. The words match as an exact quote, ignoring case and spacing, and never inside a longer word, so `go` does not find `good`.
 
 Pass `-` to read the words on stdin. Use it with a quoted heredoc for words that came from another session, since a shell runs a backtick or a `$(...)` inside double quotes.
 
@@ -62,14 +62,15 @@ A message can wait in the queue while the session writes more. `answered` goes b
 
 The log format belongs to Claude Code, which calls it internal and [changes it between versions](https://code.claude.com/docs/en/sessions.md). A log this verb cannot vouch for reads `unread`, so a format change never passes for the operator staying silent.
 
-| Reason          | Meaning                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `read-failed`   | The log could not be opened                                                                         |
-| `no-mark`       | No entry says a person sent it                                                                      |
-| `unmarked`      | The newest entry holding the words does not say who sent it                                         |
-| `slash-command` | The newest entry holding the words is a slash command, whose arguments are often a brief            |
-| `broken-entry`  | An entry since the last match did not parse, often a live session caught mid-write, so run it again |
-| `window`        | The log is longer than the 64 MiB read from its end, and the words are not in that part             |
+The record's `message` ends on the next step. On `broken-entry` run the check again, and ask the operator once if it reads the same. On every other reason ask the operator once.
+
+| Reason          | Meaning                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `read-failed`   | The log could not be opened                                                              |
+| `no-mark`       | No entry says a person sent it                                                           |
+| `unmarked`      | The newest entry holding the words does not say who sent it                              |
+| `slash-command` | The newest entry holding the words is a slash command, whose arguments are often a brief |
+| `broken-entry`  | An entry since the last match did not parse, often a live session caught mid-write       |
 
 ## Refusals
 

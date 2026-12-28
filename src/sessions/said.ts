@@ -1,10 +1,4 @@
-import {
-  entryMessage,
-  parseEntry,
-  readHead,
-  readTail,
-  type TranscriptTail,
-} from '@/sessions/tail'
+import { entryMessage, parseEntry, readHead, readLines } from '@/sessions/tail'
 
 type Entry = Record<string, unknown>
 
@@ -31,7 +25,6 @@ export type SaidUnread =
   | 'unmarked'
   | 'slash-command'
   | 'broken-entry'
-  | 'window'
 
 export type SaidReading =
   | {
@@ -46,12 +39,6 @@ export type SaidReading =
     }
   | { readonly state: 'none' }
   | { readonly state: 'unread'; readonly reason: SaidUnread }
-
-/**
- * The largest transcript measured ran to 876 MB and the median to 2 MB, so the
- * read covers nearly every log whole and holds one string of this size at most.
- */
-const WINDOW_BYTES = 64 * 1024 * 1024
 
 /** The marks a turn carries when something other than the operator sent it. */
 const OTHER_SENDERS = new Set(['peer', 'task-notification'])
@@ -223,8 +210,7 @@ class OperatorLog {
 
   /**
    * Skips the first human turn seen, since a launch writes its session's first
-   * one and the log marks it human. A read starting mid-log cannot place that
-   * turn, so it skips one there too.
+   * one and the log marks it human.
    */
   private addPrompt(prompt: Prompt, isProgram = false): void {
     const sender = isRecord(prompt.origin) ? prompt.origin.kind : undefined
@@ -316,12 +302,10 @@ function matcher(words: string): (text: string) => boolean {
   return (text) => pattern.test(text.replace(PASTED, '\0').replace(SHELL, '\0'))
 }
 
-function readLog(tail: TranscriptTail): OperatorLog {
-  const lines = tail.text.split('\n')
-  if (tail.cut) lines.shift()
-
+/** A last line cut mid-write is broken too, since it may hold the words. */
+function readLog(path: string, chunkBytes?: number): OperatorLog {
   const log = new OperatorLog()
-  for (const line of lines) {
+  for (const { line } of readLines(path, chunkBytes)) {
     if (line === '') continue
     const entry = parseEntry(line)
     if (entry === null) log.addBroken()
@@ -338,16 +322,16 @@ function readLog(tail: TranscriptTail): OperatorLog {
 export function readSaid(
   path: string,
   words: string,
-  windowBytes: number = WINDOW_BYTES,
+  chunkBytes?: number,
 ): SaidReading {
-  let tail: TranscriptTail
+  let log: OperatorLog
   try {
-    tail = readTail(path, windowBytes)
+    log = readLog(path, chunkBytes)
   } catch {
     return { state: 'unread', reason: 'read-failed' }
   }
 
-  const { candidates, isMarked } = readLog(tail)
+  const { candidates, isMarked } = log
   const holds = matcher(words)
   const mayHold = (candidate: Candidate): boolean => {
     return candidate.kind === 'broken-entry' || holds(candidate.turn.text)
@@ -356,7 +340,6 @@ export function readSaid(
   const newest = candidates.findLastIndex(mayHold)
   const decider = candidates[newest]
   if (decider === undefined) {
-    if (tail.cut) return { state: 'unread', reason: 'window' }
     if (!isMarked) return { state: 'unread', reason: 'no-mark' }
     return { state: 'none' }
   }

@@ -1,4 +1,3 @@
-import { closeSync, openSync, readSync } from 'node:fs'
 import {
   answerText,
   isFromProgram,
@@ -6,7 +5,7 @@ import {
   isToolResult,
   stringOf,
 } from '@/sessions/said'
-import { entryMessage, parseEntry } from '@/sessions/tail'
+import { entryMessage, parseEntry, readLines } from '@/sessions/tail'
 
 type Entry = Record<string, unknown>
 
@@ -53,9 +52,6 @@ export interface ConversationOptions {
 
 /** About 30,000 tokens, over four times the median orchestrator's conversation. */
 export const MAX_CHARS = 120_000
-
-const CHUNK_BYTES = 8 * 1024 * 1024
-const NEWLINE = 0x0a
 
 /** The blocks that carry no words, being work the session did between turns. */
 const SILENT_BLOCKS = new Set([
@@ -114,40 +110,6 @@ export function typedText(content: unknown): string | null {
   }
   const args = COMMAND_ARGS.exec(words)?.[1]?.trim() ?? ''
   return `${command} ${args}`.trim()
-}
-
-/**
- * Yields each line of a log of any size, holding one chunk and one line at a
- * time. `ended` is false on a last line still missing its newline.
- */
-function* readLines(
-  path: string,
-  chunkBytes: number,
-): Generator<{ readonly line: string; readonly ended: boolean }> {
-  const fd = openSync(path, 'r')
-  try {
-    const chunk = Buffer.alloc(chunkBytes)
-    let pending: Buffer[] = []
-    for (;;) {
-      const read = readSync(fd, chunk, 0, chunkBytes, null)
-      if (read === 0) break
-
-      let start = 0
-      let end = chunk.subarray(0, read).indexOf(NEWLINE)
-      while (end !== -1) {
-        pending.push(chunk.subarray(start, end))
-        yield { line: Buffer.concat(pending).toString('utf8'), ended: true }
-        pending = []
-        start = end + 1
-        end = chunk.subarray(0, read).indexOf(NEWLINE, start)
-      }
-      // Copied, since the next read overwrites the chunk.
-      pending.push(Buffer.from(chunk.subarray(start, read)))
-    }
-    yield { line: Buffer.concat(pending).toString('utf8'), ended: false }
-  } finally {
-    closeSync(fd)
-  }
 }
 
 /**
@@ -356,10 +318,7 @@ export function readConversation(
   const { all = false, maxChars = MAX_CHARS } = options
   const conversation = new Conversation(all)
   try {
-    for (const { line, ended } of readLines(
-      path,
-      options.chunkBytes ?? CHUNK_BYTES,
-    )) {
+    for (const { line, ended } of readLines(path, options.chunkBytes)) {
       if (line === '') continue
       const entry = parseEntry(line)
       if (entry !== null) conversation.add(entry)
