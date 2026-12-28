@@ -19,6 +19,7 @@ description: Names the skill to load before each kind of edit, asks for a read b
 ## Other files
 
 - Load `canon:ui-craft` for how a page or component behaves and `canon:design-taste` for how it looks.
+- Load `canon:design-taste` before drawing a board frame, and `canon:ui-craft` too for a screen people use.
 - Load `canon:markdown-craft` before a substantial markdown edit, `canon:write-human` before prose, and `canon:draw-figure` before a figure. Run `canon markdown audit <path>` after.
 - Load `canon:ci-workflow` before editing a workflow.
 - Load `canon:write-skill`, `canon:write-hook`, or `canon:write-rule` before a hand edit to a skill, a hook script, or a rule. A new project convention is a rule, not a `CLAUDE.md` section.
