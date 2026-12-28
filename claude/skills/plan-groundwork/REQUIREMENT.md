@@ -19,12 +19,16 @@ A track fanning out to subagents returns findings without their reasoning. A fix
 - Route a finding the conclusion leaves out through `plan-intake` in the same session on every route, hand a named controller the conclusion instead of a task file, and name the route
 - Put a headless run's fixture outside the repository, write a mid-track pause note self-contained, and plan the conclusion in the closing session unless `role-planner`'s bar holds, saying which
 
+### New products
+
+Offer each next step up to a repository once a track decides on a new product, holding requirements before the prototype and a name before the repository.
+
 ## Must not
 
 - Write a feature plan from its own steps rather than through `plan-change`, or write a source change, a standard, a rule, or a reference doc
 - Dispatch subagents, since a search too large to run inline is a finding that the question is too broad
 - Close while an open question quietly fails an outcome, or spawn more than three billed headless runs without asking
-- Pause for approval between steps outside that one question, or open a track with no topic or fewer than two of the three qualifying conditions
+- Pause for approval between steps outside that one question and the new product offers, or open a track with no topic or fewer than two of the three qualifying conditions
 - Draw to settle a measurement, write into a standalone pick's project or an accepted frame, cite a frame from the board alone, or remove its own board project at close
 
 ## Out of scope
