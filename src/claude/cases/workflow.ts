@@ -123,6 +123,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'Put one drawing of how these services connect on our design board and hand me a link that opens.',
+    expect: 'prompt-draw',
+  },
+  {
+    prompt:
       'Open the preview for that pull request and click through each box on its visual checklist, then post what happened.',
     expect: 'review-ui',
   },

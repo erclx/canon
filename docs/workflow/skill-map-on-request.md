@@ -21,6 +21,7 @@ These skills serve a request rather than a moment. With the [skill map](skill-ma
 | `canon:ci-workflow`     | A GitHub Actions workflow file                    |
 | `canon:design-identity` | A logo mark and social card                       |
 | `canon:ui-film`         | Real footage of the app for a video               |
+| `canon:prompt-draw`     | To ask for one drawing on the design board        |
 
 ## Answer a question at any point
 
