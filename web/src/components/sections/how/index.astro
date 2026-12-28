@@ -1,0 +1,24 @@
+---
+import { how } from '../../../content/copy'
+import './style.css'
+
+/**
+ * The four steps from a task to a merge, one line each. Ink marks the two the
+ * reader takes and grey the two an agent does, which each name also says.
+ */
+---
+
+<section class="wrap part" id="how">
+  <h2>{how.head}</h2>
+  <p class="lead">{how.lead}</p>
+  <ol class="steps">
+    {
+      how.steps.map((step) => (
+        <li class:list={{ you: step.you }}>
+          <h3>{step.name}</h3>
+          <p>{step.line}</p>
+        </li>
+      ))
+    }
+  </ol>
+</section>

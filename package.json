@@ -2,7 +2,7 @@
   "name": "@erclx/canon",
   "type": "module",
   "version": "5.168.0",
-  "description": "A Claude Code plugin and CLI that runs your agent's work from plan to merge, holds it to cited engineering practice, and sets up every repo the same way.",
+  "description": "A Claude Code plugin and CLI that runs an agent's work from plan to merge, and sets up every repo the same way.",
   "license": "MIT",
   "bin": {
     "canon": "src/cli.ts"
@@ -49,8 +49,7 @@
     "web:readme-loop": "bun scripts/core/capture-readme-loop.ts",
     "web:favicon": "bun scripts/core/regen-web-favicon.ts",
     "web:previews": "bun scripts/core/regen-web-previews.ts",
-    "web:film": "bun scripts/core/regen-web-film.ts",
-    "web:build": "bun run web:tokens && bun run web:favicon && bun run web:previews && bun run web:film && cd web && astro check && astro build",
+    "web:build": "bun run web:tokens && bun run web:favicon && bun run web:previews && cd web && astro check && astro build",
     "web:card": "cd web && astro dev --config card.config.mjs",
     "web:card:check": "PROJECT_ROOT=web bash tooling/astro/configs/scripts/check-card-exclusion.sh",
     "web:preview": "cd web && astro preview",
@@ -81,7 +80,6 @@
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "html-validate": "11.30.0",
     "husky": "^9.1.7",
-    "marked": "18.4.4",
     "micromatch": "^4.0.8",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",

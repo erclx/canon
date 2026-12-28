@@ -1,0 +1,45 @@
+/* Space parts the rows, with no rule between them. */
+#how .steps {
+  margin-top: 44px;
+}
+
+#how .steps li {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 56px;
+  align-items: center;
+  padding: 20px 0;
+}
+
+#how .steps h3 {
+  font-size: var(--type-step-size);
+  line-height: var(--type-step-lh);
+  letter-spacing: -0.035em;
+  color: var(--muted);
+}
+
+#how .steps .you h3 {
+  color: var(--ink);
+}
+
+#how .steps p {
+  font-size: var(--type-detail-size);
+  text-wrap: pretty;
+}
+
+@media (max-width: 900px) {
+  #how .steps li {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  #how .steps {
+    margin-top: 28px;
+  }
+
+  #how .steps li {
+    padding: 15px 0;
+  }
+}

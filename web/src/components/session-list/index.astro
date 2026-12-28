@@ -1,23 +1,22 @@
 ---
-import { fold } from '../../content/copy'
+import { agents } from '../../content/copy'
 import {
   changes,
   completed,
   firstPullRequest,
+  header,
   menuFlow,
   opening,
   pinned,
   roleLines,
 } from '../../content/sessions'
 import { readSkills } from '../../lib/skills'
+import MascotIcon from './mascot.svg'
 import './style.css'
 
 /**
- * Claude Code's agent view, which the README loop is filmed from. It runs
- * changes through their roles, a finished worker starting both reviewers of
- * its change, and its prompt takes typing, opening the canon skill menu on `/`
- * and shell mode on `!`. The menu reads the catalog at build time. A pause
- * button holds the loop when an ancestor marked `data-loop` carries one.
+ * Claude Code's agent list, moving and taking input, which the Agents section shows and the README loop is filmed from.
+ * Its `/` menu reads the catalog at build time, and a pause button in an ancestor marked `data-loop` holds it.
  */
 const data = {
   changes,
@@ -28,56 +27,60 @@ const data = {
   opening,
   flow: menuFlow,
   skills: readSkills(),
-  noMatch: fold.view.noMatch,
-  shellHint: fold.view.shellHint,
+  noMatch: agents.view.noMatch,
+  shellHint: agents.view.shellHint,
+  nothingRuns: agents.view.nothingRuns,
+  started: agents.view.started,
 }
 ---
 
 <div class="session-list">
-  <div class="win term">
-    <div class="win-bar">
-      <i></i><i></i><i></i><span>{fold.view.title}</span>
-    </div>
-    <div class="av">
-      <div class="cnts" id="av-counts"></div>
-      <div class="lst" id="av-list"></div>
-      <div class="prompt">
-        <label class="ask-line">
-          <span class="p">❯</span>
-          <span class="fld">
-            <input
-              id="av-ask"
-              type="text"
-              placeholder=" "
-              aria-label={fold.view.askLabel}
-              autocomplete="off"
-              spellcheck="false"
-              maxlength="120"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-controls="av-menu"
-              aria-expanded="false"
-            />
-            <span class="c"></span>
-            <span class="ph">{fold.view.hint}</span>
-            <span class="mz" aria-hidden="true">xxxxxxxxxxxxxxxxxxxx</span>
-          </span>
-        </label>
-        <div
-          class="menu"
-          id="av-menu"
-          role="listbox"
-          aria-label={fold.view.menuLabel}
-          hidden
-        >
-        </div>
-      </div>
+  <div class="who">
+    <MascotIcon class="bot" aria-hidden="true" />
+    <div>
+      <p><b>{agents.view.product}</b> {header.version}</p>
+      <p class="set">{header.setup}</p>
+      <p id="av-counts"></p>
     </div>
   </div>
+  <div class="lst first" id="av-list"></div>
+  <div class="prompt">
+    <label class="ask-line">
+      <span class="p" aria-hidden="true">❯</span>
+      <span class="fld">
+        <input
+          id="av-ask"
+          type="text"
+          placeholder=" "
+          aria-label={agents.view.askLabel}
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="120"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="av-menu"
+          aria-expanded="false"
+        />
+        <span class="c"></span>
+        <span class="ph">{agents.view.hint}</span>
+        <span class="mz" aria-hidden="true">xxxxxxxxxxxxxxxxxxxx</span>
+      </span>
+    </label>
+    <div
+      class="menu-list"
+      id="av-menu"
+      role="listbox"
+      aria-label={agents.view.menuLabel}
+      hidden
+    >
+    </div>
+  </div>
+  <p class="keys">{agents.view.keys}</p>
   <script
     type="application/json"
     id="av-data"
-    set:html={JSON.stringify(data)}
+    set:html={JSON.stringify(data).replace(/</g, '\\u003c')}
   />
 </div>
 

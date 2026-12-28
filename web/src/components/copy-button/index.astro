@@ -1,0 +1,37 @@
+---
+import { copyState } from '../../content/copy'
+import CheckIcon from './check.svg'
+import CopyIcon from './copy.svg'
+import './style.css'
+
+/**
+ * Copies `text` and says so for 1.6 s, in its icon and in the page's one status line, which `base.astro` renders.
+ * A `[data-state]` in the slot shows only in that state.
+ */
+interface Props {
+  text: string
+  /** The accessible name, which says what is copied. */
+  label: string
+  /** What a screen reader hears once the text is copied. */
+  status: string
+  class?: string
+}
+
+const { text, label, status, class: extra } = Astro.props
+---
+
+<button
+  type="button"
+  class:list={['copy', extra]}
+  aria-label={label}
+  data-copy={text}
+  data-status={status}
+  data-failed={copyState.failed}
+  data-failed-status={copyState.failedStatus}
+>
+  <slot />
+  <CopyIcon class="icon" aria-hidden="true" />
+  <CheckIcon class="icon ok" aria-hidden="true" />
+</button>
+
+<script src="./client.ts"></script>

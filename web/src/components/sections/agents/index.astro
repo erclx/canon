@@ -1,0 +1,38 @@
+---
+import { agents } from '../../../content/copy'
+import SessionList from '../../session-list/index.astro'
+import PauseIcon from './pause.svg'
+import PlayIcon from './play.svg'
+import './style.css'
+
+/**
+ * Claude Code's own agent list, moving and taking input, over a caption calling
+ * it a demo and the control that pauses it.
+ */
+---
+
+<section class="wrap part" id="agents">
+  <h2>{agents.head}</h2>
+  <p class="lead">{agents.lead}</p>
+  <div class="view" data-loop>
+    <SessionList />
+    <div class="under">
+      <p class="cap">{agents.note}</p>
+      <button
+        type="button"
+        class="pz"
+        data-paused="false"
+        aria-label={agents.pauseLabel}
+        data-pause={agents.pauseLabel}
+        data-play={agents.playLabel}
+      >
+        <PauseIcon class="pa" aria-hidden="true" />
+        <PlayIcon class="pl" aria-hidden="true" />
+        <span class="pa">{agents.pause}</span>
+        <span class="pl">{agents.play}</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script src="./client.ts"></script>

@@ -54,35 +54,43 @@ describe('readings', () => {
   it('measures success, which holds a hex a surface renders', () => {
     const measured = readings().filter((reading) => reading.role === 'success')
 
-    expect(measured.map((reading) => reading.ground)).toEqual([
-      'background',
-      'window',
-    ])
+    expect(measured.map((reading) => reading.ground)).toEqual(['background'])
   })
 
   it.each([
-    ['text', ['background', 'surface', 'window']],
-    ['text-body', ['background', 'surface', 'window']],
-    ['accent', ['background', 'surface', 'window']],
-    ['light-text', ['light-background', 'light-surface', 'light-window']],
-    ['light-text-body', ['light-background', 'light-surface', 'light-window']],
-  ])('measures %s on the canvas, the tray, and the window', (role, grounds) => {
-    const measured = readings().filter((reading) => reading.role === role)
-
-    expect(measured.map((reading) => reading.ground)).toEqual(grounds)
-  })
-
-  // A typed request's glyph and a record's frontmatter labels sit on the band.
-  it.each([
-    ['muted', ['background', 'surface', 'window', 'band']],
+    ['text', ['background', 'surface', 'raised', 'band']],
+    ['text-body', ['background', 'surface', 'raised', 'band']],
+    ['muted', ['background', 'surface', 'raised', 'band']],
+    [
+      'light-text',
+      ['light-background', 'light-surface', 'light-raised', 'light-band'],
+    ],
+    [
+      'light-text-body',
+      ['light-background', 'light-surface', 'light-raised', 'light-band'],
+    ],
     [
       'light-muted',
-      ['light-background', 'light-surface', 'light-window', 'light-band'],
+      ['light-background', 'light-surface', 'light-raised', 'light-band'],
     ],
-  ])('measures %s on the band as well', (role, grounds) => {
-    const measured = readings().filter((reading) => reading.role === role)
+  ])(
+    'measures %s on the canvas, a card, a menu, and the selected row',
+    (role, grounds) => {
+      const measured = readings().filter((reading) => reading.role === role)
 
-    expect(measured.map((reading) => reading.ground)).toEqual(grounds)
+      expect(measured.map((reading) => reading.ground)).toEqual(grounds)
+    },
+  )
+
+  it('measures the refusal card text on the accent it sits on', () => {
+    const measured = readings().filter((reading) =>
+      reading.role.endsWith('on-accent'),
+    )
+
+    expect(measured.map((reading) => reading.ground)).toEqual([
+      'accent',
+      'light-accent',
+    ])
   })
 
   it('refuses a ground the record does not declare', () => {

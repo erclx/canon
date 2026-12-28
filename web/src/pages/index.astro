@@ -1,25 +1,19 @@
 ---
-import Board from '../components/sections/board/index.astro'
-import Craft from '../components/sections/craft/index.astro'
-import Evidence from '../components/sections/evidence/index.astro'
-import Guardrails from '../components/sections/guardrails/index.astro'
-import Health from '../components/sections/health/index.astro'
+import Agents from '../components/sections/agents/index.astro'
+import Checks from '../components/sections/checks/index.astro'
+import Hero from '../components/sections/hero/index.astro'
+import How from '../components/sections/how/index.astro'
 import Install from '../components/sections/install/index.astro'
-import Opening from '../components/sections/opening/index.astro'
-import Records from '../components/sections/records/index.astro'
-import Worktrees from '../components/sections/worktrees/index.astro'
+import Practices from '../components/sections/practices/index.astro'
 import { site } from '../content/copy'
 import Base from '../layouts/base.astro'
 ---
 
 <Base title={site.title} description={site.description}>
-  <Opening />
-  <Worktrees />
-  <Records />
-  <Craft />
-  <Guardrails />
-  <Evidence />
-  <Board />
-  <Health />
+  <Hero />
+  <Practices />
+  <Checks />
+  <How />
+  <Agents />
   <Install />
 </Base>

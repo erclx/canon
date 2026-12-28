@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 
 const run = promisify(execFile)
 
-/** The capture itself launches a browser and shoots nine frames. */
+/** The capture itself launches a browser and shoots seven frames. */
 const CAPTURE_TIMEOUT = 180_000
 
 const HARNESS = fileURLToPath(
@@ -36,13 +36,10 @@ const FILTER = 'home/1280--dark'
  */
 const SECTIONS = [
   'top',
-  'worktrees',
-  'records',
-  'craft',
-  'guardrails',
-  'evidence',
-  'board',
-  'health',
+  'practices',
+  'checks',
+  'how',
+  'agents',
   'install',
 ] as const
 

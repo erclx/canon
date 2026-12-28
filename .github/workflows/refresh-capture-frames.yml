@@ -7,10 +7,9 @@ on:
     branches:
       - main
     paths:
-      # The inputs to the home render, web/ and the poster in assets/loops/.
-      # The rest of assets/** holds this job's output and would loop it.
+      # The home render's own source. assets/** holds this job's output and
+      # would loop it.
       - 'web/**'
-      - 'assets/loops/**'
       - 'scripts/core/capture-home.sh'
   workflow_dispatch:
 
@@ -39,8 +38,6 @@ jobs:
         with:
           # Not GITHUB_TOKEN, which opens a pull request no check ever runs on
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          # The health section charts merges a week, which a shallow clone cannot read.
-          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

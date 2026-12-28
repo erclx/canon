@@ -79,8 +79,8 @@ describe('buildDesignCss', () => {
   it('emits one custom property per color role a browser can render', () => {
     const css = buildDesignCss()
 
-    expect(css).toContain('--color-background: #1e1e1c;')
-    expect(css).toContain('--color-light-muted: #6b6a66;')
+    expect(css).toContain('--color-background: #0d0d0c;')
+    expect(css).toContain('--color-light-muted: #63625e;')
   })
 
   it('leaves an ANSI role out, since no browser renders one', () => {
@@ -91,14 +91,14 @@ describe('buildDesignCss', () => {
   })
 
   it('emits success, which holds a hex a browser does render', () => {
-    expect(buildDesignCss()).toContain('--color-success: #6fae6a;')
+    expect(buildDesignCss()).toContain('--color-success: #87d787;')
   })
 
   it('carries the spacing, type, and radius layers beside the colors', () => {
     const css = buildDesignCss()
 
     expect(css).toContain('--space-md: 0.875rem;')
-    expect(css).toContain('--type-body-lh: 1.55;')
+    expect(css).toContain('--type-body-lh: 1.5;')
     expect(css).toContain(
       '--type-body-family: Geist Variable, DejaVu Sans, sans-serif;',
     )
@@ -106,7 +106,7 @@ describe('buildDesignCss', () => {
       '--type-code-family: Geist Mono Variable, DejaVu Sans Mono, monospace;',
     )
     expect(css).toContain('--size-hero: 4.5rem;')
-    expect(css).toContain('--size-view-small: 0.75rem;')
+    expect(css).toContain('--size-small: 0.8125rem;')
     expect(css).toContain('--radius-marker: 2px;')
   })
 
@@ -177,9 +177,9 @@ describe('buildDesignCss', () => {
     const css = buildDesignCss()
 
     // An unmapped one resolves a dark value against a light canvas.
-    expect(css).toContain('--color-chrome: var(--color-light-chrome);')
+    expect(css).toContain('--color-raised: var(--color-light-raised);')
     expect(css).toContain('--color-text-body: var(--color-light-text-body);')
-    expect(css).toContain('--color-window: var(--color-light-window);')
+    expect(css).toContain('--color-on-accent: var(--color-light-on-accent);')
     expect(css).toContain('--color-success: var(--color-light-success);')
   })
 
@@ -251,9 +251,9 @@ describe('buildDesignCss', () => {
     it('emits a member for every value the shipped dark surfaces read', () => {
       const root = declarationsOf(buildDesignCss(), ':root')
 
-      expect(root).toContain('--color-dark-text-body: #cfcdc8;')
-      expect(root).toContain('--color-dark-chrome: #383835;')
-      expect(root).toContain('--color-dark-window: #31312e;')
+      expect(root).toContain('--color-dark-text-body: #d2d0cb;')
+      expect(root).toContain('--color-dark-raised: #333330;')
+      expect(root).toContain('--color-dark-band: #373735;')
       expect(root).toContain('--color-dark-accent: #ff6b42;')
     })
   })

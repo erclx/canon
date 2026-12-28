@@ -1,0 +1,68 @@
+#agents .view {
+  margin-top: 52px;
+}
+
+#agents .view.still * {
+  animation-play-state: paused !important;
+}
+
+#agents .under {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 26px;
+}
+
+#agents .under .cap {
+  margin: 0;
+}
+
+#agents .pz {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin: -6px -10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-action);
+  font-size: var(--size-label);
+  font-weight: 600;
+  color: var(--ink);
+  transition: background-color var(--duration-feedback) var(--ease-standard);
+}
+
+#agents .pz svg {
+  width: 15px;
+  height: 15px;
+}
+
+#agents .pz[data-paused='false'] .pl,
+#agents .pz[data-paused='true'] .pa {
+  display: none;
+}
+
+@media (hover: hover) {
+  #agents .pz:hover {
+    background: var(--hover);
+  }
+}
+
+@media (pointer: coarse) {
+  #agents .pz {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  #agents .view {
+    margin-top: 32px;
+  }
+}
+
+/* The rows are drawn by script, so with none the section keeps its heading and line. */
+@media (scripting: none) {
+  #agents .view {
+    display: none;
+  }
+}

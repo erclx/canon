@@ -17,7 +17,7 @@ The same stage drift-checks the landing page's token preview, and that drift is 
 
 Owns the token module, the component layer, the renderers, the markdown parser, and the contrast reading. `behavior.ts` reads the record's `## Behavior` rows for both `canon intake drive-check` and `canon records validate plans`, so the two match a row one way.
 
-- `tokens.ts` holds the values and `REVIEWED`, which the record's frontmatter renders. Its values were picked on the board's `system` project, with the mark's pip pair as the accent.
+- `tokens.ts` holds the values and `REVIEWED`, which the record's frontmatter renders. Its values come from the board's locked `pick-02-landing` prototype, with the mark's pip pair as the accent.
 - `components.ts` holds the component layer, since the record keeps CSS class names out. `template.ts` reads its rules, the preview, and the favicon from `templates/`.
 - `document.ts` renders and `regen.ts` writes the record. `css.ts` builds the stylesheet, `budget.ts` counts prose, and `audit.ts` with `themes.ts` checks tokens per theme.
 - `parse.ts` and `render.ts` write the token preview the landing page embeds, and `prose()` reads only Overview, Motion, and Iconography, so no other rule reaches it

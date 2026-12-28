@@ -1,6 +1,6 @@
 {
   "name": "canon",
-  "description": "A Claude Code plugin and CLI that runs your agent's work from plan to merge, holds it to cited engineering practice, and sets up every repo the same way.",
+  "description": "A Claude Code plugin and CLI that runs an agent's work from plan to merge, and sets up every repo the same way.",
   "version": "5.168.0",
   "author": {
     "name": "Eric Le",

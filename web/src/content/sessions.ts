@@ -1,5 +1,5 @@
 /**
- * The opening's agent view, page fiction with no local path or account detail.
+ * The agent list's sessions, page fiction with no real path or account detail.
  * `completed` is a tally inside the fiction, never a count of the repository.
  */
 
@@ -14,32 +14,22 @@ export interface Change {
 }
 
 export const changes: readonly Change[] = [
-  { slug: 'take-timer', ui: true },
-  { slug: 'sync-stamp', ui: true },
+  { slug: 'dark-mode', ui: true },
+  { slug: 'export-csv', ui: true },
   {
-    slug: 'gate-stages',
+    slug: 'search-filter',
     ui: false,
-    asks: 'Measure first? One question open',
+    asks: 'One question about the empty state',
   },
-  {
-    slug: 'landing-page',
-    ui: true,
-    asks: 'Two questions, each with a suggested answer',
-  },
-  { slug: 'sync-coverage', ui: false },
-  {
-    slug: 'review-lift',
-    ui: false,
-    asks: 'Three questions, each with a suggested answer',
-  },
-  { slug: 'session-limits', ui: false },
-  { slug: 'toolbar', ui: true },
-  { slug: 'drive-check', ui: false },
-  { slug: 'plan-guard', ui: false },
-  { slug: 'intake-sort', ui: false, asks: 'Two items need a call' },
-  { slug: 'records-push', ui: false },
-  { slug: 'board-picks', ui: true },
-  { slug: 'film-beats', ui: true, asks: 'Which take opens the film?' },
+  { slug: 'password-reset', ui: true, asks: 'Two questions for you' },
+  { slug: 'email-digest', ui: false },
+  { slug: 'undo-delete', ui: false, asks: 'Should an undo expire?' },
+  { slug: 'rate-limit', ui: false },
+  { slug: 'mobile-menu', ui: true },
+  { slug: 'date-format', ui: false },
+  { slug: 'image-upload', ui: true, asks: 'Which file types should it take?' },
+  { slug: 'audit-log', ui: false },
+  { slug: 'price-table', ui: true },
 ]
 
 /** The status lines a working session steps through in place, and the line it finishes on. */
@@ -48,49 +38,48 @@ export const roleLines: Readonly<
 > = {
   planner: {
     wk: [
-      'Reading the tree before planning',
-      'Writing the plan from the answers',
+      'Reading the code before planning',
+      'Writing the plan from your answers',
     ],
-    dn: 'Plan written, linked to its task',
+    dn: 'Plan written, ready to build',
   },
   worker: {
     wk: [
-      'Rules loaded: code-craft, test-craft',
-      'Committing the first slice',
-      'Tests green, checking the gate',
-      'Gate: 9 of 14 stages passed',
+      'Loading the testing guidance',
+      'Writing the tests first',
+      'Writing the code',
+      'Running lint, types and tests',
     ],
-    dn: 'Pull request opened, evidence posted',
+    dn: 'Pull request opened',
   },
   reviewer: {
-    wk: [
-      'First pass against the whole change',
-      'Second pass on the added commits',
-    ],
-    dn: 'Review closed, no findings',
+    wk: ['Reading the whole change', 'Checking the fixes'],
+    dn: 'Review done, nothing left to fix',
   },
   'ui-reviewer': {
-    wk: [
-      'Starting the app from the branch',
-      'Driving the checklist in the running app',
-      'Box 4 of 9: focus returns to the frame',
-    ],
-    dn: 'All nine boxes passed',
+    wk: ['Starting the app', 'Trying the new screen', 'Checking it on a phone'],
+    dn: 'The new screen works',
   },
 }
 
+/** The two header lines Claude Code draws over its list, part of the fiction and read off no install. */
+export const header = {
+  version: 'v2.1.358',
+  setup: 'New sessions: Sonnet 5.6 · medium effort · ~/code/shop',
+}
+
 export const pinned = {
-  name: 'orchestrator-canon',
-  line: 'Wave 3 queued behind two plans',
+  name: 'orchestrator',
+  line: 'Three changes queued',
   age: '3d',
 }
 
 export const completed = 41
 
 /** The number the first change's pull request takes, each later change one more, inside the fiction. */
-export const firstPullRequest = 3612
+export const firstPullRequest = 212
 
-/** One session the view opens on: its role and change, the status line it has reached, and its age in minutes. */
+/** One session the list opens on: its role and change, the status line it has reached, and its age in minutes. */
 export interface Seat {
   readonly role: Role
   readonly slug: string
@@ -99,7 +88,7 @@ export interface Seat {
 }
 
 /**
- * The sessions the view opens on, a worker and both reviewers of one change
+ * The sessions the list opens on, a worker and both reviewers of one change
  * already in flight so the first ticks show a handoff, and the change the
  * next dispatch takes.
  */
@@ -110,37 +99,33 @@ export const opening: {
   readonly done: readonly Seat[]
   readonly next: string
 } = {
-  review: [{ role: 'worker', slug: 'sync-stamp', line: 0, age: 5 }],
-  awaiting: [{ role: 'planner', slug: 'landing-page', line: 0, age: 2 }],
+  review: [{ role: 'worker', slug: 'export-csv', line: 0, age: 5 }],
+  awaiting: [{ role: 'planner', slug: 'password-reset', line: 0, age: 2 }],
   working: [
-    { role: 'worker', slug: 'take-timer', line: 3, age: 9 },
-    { role: 'reviewer', slug: 'sync-stamp', line: 1, age: 4 },
-    { role: 'ui-reviewer', slug: 'sync-stamp', line: 1, age: 4 },
-    { role: 'planner', slug: 'gate-stages', line: 0, age: 1 },
+    { role: 'worker', slug: 'dark-mode', line: 0, age: 9 },
+    { role: 'reviewer', slug: 'export-csv', line: 0, age: 4 },
+    { role: 'ui-reviewer', slug: 'export-csv', line: 1, age: 4 },
+    { role: 'planner', slug: 'search-filter', line: 0, age: 1 },
   ],
   done: [
-    { role: 'planner', slug: 'take-timer', line: 0, age: 25 },
-    { role: 'planner', slug: 'sync-stamp', line: 0, age: 45 },
-    { role: 'reviewer', slug: 'sync-coverage', line: 0, age: 70 },
-    { role: 'worker', slug: 'sync-coverage', line: 0, age: 95 },
+    { role: 'planner', slug: 'dark-mode', line: 0, age: 25 },
+    { role: 'planner', slug: 'export-csv', line: 0, age: 45 },
+    { role: 'reviewer', slug: 'email-digest', line: 0, age: 70 },
+    { role: 'worker', slug: 'email-digest', line: 0, age: 95 },
   ],
-  next: 'review-lift',
+  next: 'undo-delete',
 }
 
 /** The order an empty `/` lists the workflow skills in, ahead of the rest of the catalog. */
 export const menuFlow = [
-  'role-orchestrator',
   'plan-change',
   'role-worker',
   'review-pr',
   'review-ui',
   'git-ship',
-  'plan-groundwork',
-  'role-planner',
-  'build-in-slices',
-  'review-address',
+  'test-craft',
+  'code-craft',
+  'systematic-debugging',
   'app-drive',
   'design-pick',
-  'session-compact',
-  'session-resume',
 ]

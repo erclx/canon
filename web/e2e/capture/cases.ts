@@ -7,19 +7,16 @@ import type {
 export const EVIDENCE_ROOT = 'evidence'
 
 /**
- * The landing page's nine sections, top to bottom. Every entry is a section
+ * The landing page's first screen and five sections, top to bottom. Every entry is a section
  * a reviewer reads on its own, so a diff lands on the part that moved rather
  * than on one image of the whole page.
  */
 const HOME_SECTIONS: CaptureSection[] = [
   { name: 'top', selector: '#top' },
-  { name: 'worktrees', selector: '#worktrees' },
-  { name: 'records', selector: '#records' },
-  { name: 'craft', selector: '#craft' },
-  { name: 'guardrails', selector: '#guardrails' },
-  { name: 'evidence', selector: '#evidence' },
-  { name: 'board', selector: '#board' },
-  { name: 'health', selector: '#health' },
+  { name: 'practices', selector: '#practices' },
+  { name: 'checks', selector: '#checks' },
+  { name: 'how', selector: '#how' },
+  { name: 'agents', selector: '#agents' },
   { name: 'install', selector: '#install' },
 ]
 

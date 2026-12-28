@@ -7,19 +7,19 @@ description: The canon.erclx.com landing page, its composition and build-time re
 
 ## Overview
 
-Owns `web/`, the Astro app behind the `canon.erclx.com` landing page, and the images the page and the README carry. The page is one route of nine sections in a drawn system on a grid ground, from the relay of sessions down to the install. It ships to no target, so the application-code non-goal in `canon/REQUIREMENTS.md` does not reach it.
+Owns `web/`, the Astro app behind the `canon.erclx.com` landing page, and the images the page and the README carry. The page is one route, a first screen over Practices, Checks, How it works, Agents, and Install. It ships to no target, so the application-code non-goal in `canon/REQUIREMENTS.md` does not reach it.
 
 ## Layout
 
 ### `web/src/`
 
-Holds the page, built from components that read their figures through `lib/`. A section sheet sits under its id, since its script writes markup a scoped style never reaches, and the nav and footer sheets sit under their root class. `components/markup.test.ts` fails on a style block, a script body, or SVG written inline.
+Holds the page, whose one build-time read is the skill catalog the agent list opens on `/`. A section sheet sits under its id, since its script writes markup a scoped style never reaches, and the nav and footer sheets sit under their root class. `components/markup.test.ts` fails on a style block, a script body, or SVG written inline.
 
-- `components/` holds a folder per section, `site-nav/`, `site-footer/`, and `session-list/`, each splitting `index.astro` from its style, script, and icons, which `pages/` assembles into one route
-- `content/copy.ts` holds the copy and the product views' scenes, each string cited to `README.md` or marked as a paraphrase, gated by `readmeCitations`
-- `content/` also holds the sessions, craft's practices with each quote's ledger row, and the record sheets, each rendered at build from one file under `examples/` by the renderer in `lib/`
-- `lib/` reads the catalog in `skills.ts`, the audits and history in `health.ts`, which refuses a shallow clone, and the reel's stamp in `film.ts`, and `scene.ts` paces each motion
-- `styles/global.css` maps roles onto `tokens.css` in `@layer base` beside the grid ground, the `.part` frame, and the drawn card, and `base.astro` embeds Geist and Geist Mono
+- `components/` holds a folder per section, `site-nav/`, `site-footer/`, `session-list/`, and the `copy-button/` two sections share, each splitting `index.astro` from its style, script, and icons
+- `content/copy.ts` holds the copy, each string cited to `README.md` or marked as a paraphrase, gated by `readmeCitations`
+- `content/` also holds the agent list's invented sessions, the five practices with each quote's ledger row and skill line, and the real test on the first screen, copied from the commit it names
+- `lib/` reads the catalog in `skills.ts` through `canon-cli.ts`, and `scene.ts` holds a moving view while a reader points at it, types in it, or pauses it
+- `styles/global.css` maps roles onto `tokens.css` in `@layer base` beside the `.wrap` width and the `.part` spacing, and `base.astro` embeds Geist and Geist Mono
 
 ### `web/`
 
@@ -37,7 +37,7 @@ This repository's self-portrait for a visitor who never opens the source, where 
 
 - `evidence/home/` is the committed baseline of the page, one folder per section holding a frame per theme at the two widths `capture-home.sh` keeps, rewritten on `main` by `refresh-capture-frames.yml`
 - `frames/` holds the social card and its stamp
-- `loops/` holds the `readme` pair, the launch film, and the reel, which `web:film -- --write --pr <n> [--repo <owner/name>]` copies from `canon/frames` and `web:build` checks against `reel.stamp`
+- `loops/` holds the `readme` pair, filmed off the agent list by `capture-readme-loop.ts`, and the launch film
 - `merge/` and the whole-page frames come from a `workflow_dispatch` artifact on `main`, since a local capture falls back to another font
 - Every README image ships as a `<name>` and `<name>-light` pair behind a `<picture>`
 
@@ -48,8 +48,8 @@ Holds the two workflows that build and check the page.
 - `deploy-site.yml` publishes the page. `pr-visual-checks.yml` runs the e2e job and a capture job that only reports drift, since any merge can move the render
 - The two files carry literal copies of the same path globs, which the `visual-path-globs` stage compares
 - The visual copy adds `tooling/web/configs/e2e/**` through `VISUAL_ONLY_GLOBS`
-- Both lists hold `web/**`, `assets/**` minus `assets/evidence/**`, `src/design/**`, `examples/**`, and the deploy workflow file
-- The catalogs (`claude/skills/`, `governance/rules/`, the skill map) are out of both lists because the page reads none at build time, so add one back in the change that makes it read one
+- Both lists hold `web/**`, `assets/**` minus `assets/evidence/**`, `src/design/**`, `claude/skills/*/SKILL.md`, and the deploy workflow file
+- Skill bodies are in both lists because the agent list shows each name and first sentence. Rules and `examples/` are out until a change makes the page read them.
 
 ### `web/.htmlvalidate.cjs`
 
@@ -73,4 +73,3 @@ Two folders outside `web/` shape what the page renders and captures.
 - `web/` has no `package.json` and sits outside the `types` stage, so `bun run web:build` through `astro check` is its only typecheck
 - A root `src/` module importing through `@/` cannot load from a `web/` config, which aliases `@` to `web/src`, so the card route spells its `@font-face` itself
 - The social card stamp digests the capture address, so an edit to `card-src`, `copy.ts`, the mark, or `FAVICON_COLORS` leaves the PNG stale until `bun run web:card` re-captures both themes
-- A lazy `<img>` or `<iframe>` stays unloaded until scrolled into view, or forever under a hidden parent, and `networkidle` does not re-arm, so a capture waits on `readyState`

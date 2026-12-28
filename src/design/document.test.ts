@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
 
+/** The shipped roles with the code line height marked untried, since the record marks none today. */
+const UNTRIED = TOKENS.typography.map((role) =>
+  role.role === 'code' ? { ...role, verify: ['lineHeight'] as const } : role,
+)
+
 let root: string
 
 beforeEach(() => {
@@ -111,17 +116,20 @@ describe('renderDesignDocument', () => {
   })
 
   it('tags a cell the record marks and leaves the rest bare', () => {
-    const document = renderDesignDocument()
+    const document = renderDesignDocument({ ...TOKENS, typography: UNTRIED })
 
-    expect(document).toContain('| 1.45 ? verify |')
+    expect(document).toContain('| 1.5 ? verify |')
     // The role column pads to the widest role, so this width moves when a longer name is declared.
-    expect(document).toContain('| background       | page canvas')
+    expect(document).toContain('| background         | page canvas')
   })
 
   // The preview parses the document back, so a render it cannot read shows an empty record.
   it('round-trips through the parser the preview reads it with', () => {
     const path = join(root, 'DESIGN.md')
-    writeFileSync(path, renderDesignDocument())
+    writeFileSync(
+      path,
+      renderDesignDocument({ ...TOKENS, typography: UNTRIED }),
+    )
 
     const parsed = parseDesignDoc(path)
 
@@ -132,10 +140,10 @@ describe('renderDesignDocument', () => {
     const border = parsed.color.find(
       (row) => row['Role'].value === 'light-border',
     )
-    expect(border?.['Value']).toEqual({ value: '#ececea', tagged: false })
+    expect(border?.['Value']).toEqual({ value: '#dcdcd8', tagged: false })
 
     const code = parsed.typography.find((row) => row['Role'].value === 'code')
-    expect(code?.['Line height']).toEqual({ value: '1.45', tagged: true })
+    expect(code?.['Line height']).toEqual({ value: '1.5', tagged: true })
   })
 
   it('renders a role at the tablet and phone sizes of the step it takes', () => {
