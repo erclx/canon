@@ -73,6 +73,7 @@ import {
   logStep,
   logWarn,
   outro,
+  palette,
   pipeOutput,
   plural,
 } from '@/cli/ui'
@@ -92,8 +93,13 @@ const EXIT_GATE = 2
  */
 const EXIT_UNUSABLE = 3
 
+interface GatedAddCommandOptions {
+  readonly json?: boolean
+}
+
 interface AuditCommandOptions {
   readonly json?: boolean
+  readonly explain?: boolean
 }
 
 interface FileReport {
@@ -135,6 +141,10 @@ export function register(program: Command): void {
     )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Add a machine-readable record on stdout')
+    .option(
+      '--explain',
+      'Print every section with what it measures and how to fix a finding',
+    )
     .addHelpText(
       'after',
       [
@@ -147,7 +157,11 @@ export function register(program: Command): void {
         '     on a gated path',
         '  3  a shipped ban set is empty, so the run measured nothing',
         '',
-        'A run without --json that measures ends on one closing line on stderr.',
+        'A run prints each section carrying a finding, then one closing line on',
+        'stderr, so a clean file prints that line alone. --explain prints every',
+        'section, what it measures, how to fix a finding, and the cadence of the',
+        'prose. A script reads --json, whose record is the same either way.',
+        '',
         'A failing run names each check that failed it with its finding count,',
         'and a passing one names the sections that reported without failing.',
         'Under --json the failing line still prints and the passing one does not.',
@@ -262,7 +276,7 @@ export function register(program: Command): void {
         '',
       ].join('\n'),
     )
-    .action(async (prefix: string, opts: AuditCommandOptions) => {
+    .action(async (prefix: string, opts: GatedAddCommandOptions) => {
       process.exitCode = await runGatedAdd(prefix, opts)
     })
 }
@@ -276,7 +290,7 @@ type GatedAddRefusal =
 
 async function runGatedAdd(
   prefix: string,
-  opts: AuditCommandOptions,
+  opts: GatedAddCommandOptions,
 ): Promise<number> {
   const root = process.cwd()
   const json = opts.json ?? false
@@ -436,21 +450,8 @@ async function runAudit(
     }),
   )
 
-  intro('canon markdown audit')
-  reportScope(scope.files, scope.unmatched)
-  reportBans(reports, bans, empty)
-  reportLinks(reports, root)
-  reportColons(reports)
-  reportHeadingCase(reports)
-  reportDensity(reports, gated, resolution.source)
-  reportTables(reports)
-  reportReferenceShape(reports, gated)
-  reportBullets(reports, checkpoints)
-  reportParagraphs(reports, checkpoints)
-  reportCadence(reports, checkpoints)
-  reportDepth(reports, checkpoints)
-  reportLength(reports, checkpoints)
-
+  const explain = opts.explain ?? false
+  const open = sectionsFor(explain)
   const failing = failingChecks({
     bans: reports.flatMap((report) => report.bans),
     links: reports.flatMap((report) => report.links),
@@ -461,9 +462,30 @@ async function runAudit(
     referenceShape: reports.flatMap((report) => report.referenceShape),
   })
   const reporting = reportingSections(reports, checkpoints, failing)
+  const bare =
+    !explain &&
+    failing.length + reporting.length === 0 &&
+    scope.unmatched.length + empty.length === 0
+
+  if (!bare) intro('canon markdown audit')
+  reportScope(open, scope.files, scope.unmatched)
+  reportBans(open, reports, bans, empty)
+  reportLinks(open, reports, root)
+  reportColons(open, reports)
+  reportHeadingCase(open, reports)
+  reportDensity(open, reports, gated, resolution.source)
+  reportTables(open, reports)
+  reportReferenceShape(open, reports, gated)
+  reportBullets(open, reports, checkpoints)
+  reportParagraphs(open, reports, checkpoints)
+  if (explain) reportCadence(reports, checkpoints)
+  reportDepth(open, reports, checkpoints)
+  reportLength(open, reports, checkpoints)
+
   // An empty set measured nothing, so the run reached no verdict to close on.
-  if (empty.length === 0) reportVerdict(failing, reporting)
-  outro()
+  if (bare) reportBarePass(opts.json ?? false)
+  else if (empty.length === 0) reportVerdict(failing, reporting)
+  if (!bare) outro()
 
   if (opts.json) {
     process.stdout.write(
@@ -585,6 +607,8 @@ function reportingSections(
   )
 }
 
+const NO_FINDINGS = 'Passed with no findings.'
+
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join('')
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
@@ -604,11 +628,7 @@ function reportVerdict(
       : `, with findings from ${joinNames(reporting.map((section) => SECTION_LABELS[section]))} that do not fail the run`
 
   if (failing.length === 0) {
-    logInfo(
-      reporting.length === 0
-        ? 'Passed with no findings.'
-        : `Passed${reported}.`,
-    )
+    logInfo(reporting.length === 0 ? NO_FINDINGS : `Passed${reported}.`)
     return
   }
 
@@ -616,6 +636,13 @@ function reportVerdict(
     failing.map((entry) => `${CHECK_LABELS[entry.check]} (${entry.count})`),
   )
   logError(`Failed on ${failed}${reported}.`)
+}
+
+/** The closing line alone, with no frame around it, for a run that found nothing. */
+function reportBarePass(json: boolean): void {
+  if (json) return
+  const { GREEN, NC } = palette(process.stderr)
+  process.stderr.write(`${GREEN}✓${NC} ${NO_FINDINGS}\n`)
 }
 
 function refuse(
@@ -636,16 +663,50 @@ function refuse(
   return EXIT_REFUSED
 }
 
+/**
+ * One section of the page. It prints only once it carries a finding, and under
+ * `--explain` always, with what it measures and how to fix what it found.
+ */
+interface Section {
+  /** Opens the section on its count, which prints on every run. */
+  readonly found: (text: string) => void
+  /** A reason, a fix, or a clean result, printed under `--explain` alone. */
+  readonly explain: (text: string) => void
+  /** That the finding fails the run, which the closing line already says. */
+  readonly fails: (text: string) => void
+}
+
+type OpenSection = (title: string) => Section
+
+const sectionsFor =
+  (explained: boolean): OpenSection =>
+  (title) => {
+    if (explained) logStep(title)
+    return {
+      found: (text) => {
+        if (!explained) logStep(title)
+        logWarn(text)
+      },
+      explain: (text) => {
+        if (explained) logInfo(text)
+      },
+      fails: (text) => {
+        if (explained) logWarn(text)
+      },
+    }
+  }
+
 function reportScope(
+  open: OpenSection,
   files: readonly string[],
   unmatched: readonly string[],
 ): void {
-  logStep('Scope')
-  logInfo(`${plural(files.length, 'markdown file')}`)
+  const section = open('Scope')
+  section.explain(`${plural(files.length, 'markdown file')}`)
 
   if (unmatched.length === 0) return
 
-  logWarn(`Matched no markdown file: ${unmatched.join(', ')}`)
+  section.found(`Matched no markdown file: ${unmatched.join(', ')}`)
 }
 
 /**
@@ -654,26 +715,27 @@ function reportScope(
  * alone would read as a verdict on the whole standard.
  */
 function reportBans(
+  open: OpenSection,
   reports: readonly FileReport[],
   bans: BanSets,
   empty: readonly string[],
 ): void {
-  logStep('Bans')
+  const section = open('Bans')
 
   if (empty.length > 0) {
-    logWarn(
+    section.found(
       `Not measured. The shipped set is empty for: ${empty.join(', ')}. The set ships with the canon package, so an empty set is a defect in the build rather than a missing install.`,
     )
     return
   }
 
-  logInfo(
+  section.explain(
     `${plural(bans.characters.length, 'character')} shipped with the canon package`,
   )
-  logInfo(
+  section.explain(
     'Frontmatter, fenced blocks, code spans, link destinations, and character references are excluded.',
   )
-  logInfo(
+  section.explain(
     'Word bans, phrase bans, and every voice rule are guidance for the reader',
   )
 
@@ -682,17 +744,19 @@ function reportBans(
     .sort((a, b) => b.bans.length - a.bans.length)
 
   if (carrying.length === 0) {
-    logInfo('No banned character.')
+    section.explain('No banned character.')
     return
   }
 
   const total = carrying.reduce((sum, report) => sum + report.bans.length, 0)
-  logWarn(`${plural(total, 'hit')} across ${plural(carrying.length, 'file')}`)
-  logWarn('This fails the run. Every other check below reports.')
-  logInfo(
+  section.found(
+    `${plural(total, 'hit')} across ${plural(carrying.length, 'file')}`,
+  )
+  section.fails('This fails the run. Every other check below reports.')
+  section.explain(
     "Rewrite the sentence rather than swapping the token for a near-synonym, or a colon or a comma in the dash's place. That is the same sentence.",
   )
-  logInfo(
+  section.explain(
     'A code span clears the report and is the answer only where the token is genuinely an identifier under discussion, which is what markdown.md reserves the span for.',
   )
   pipeOutput(
@@ -725,12 +789,16 @@ function resolvedLinkPath(
   return relative(root, resolve(dirname(resolve(root, rel)), path))
 }
 
-function reportLinks(reports: readonly FileReport[], root: string): void {
-  logStep('Links')
-  logInfo(
+function reportLinks(
+  open: OpenSection,
+  reports: readonly FileReport[],
+  root: string,
+): void {
+  const section = open('Links')
+  section.explain(
     "A relative link's destination resolves against the filesystem, over the same corpus the ban scan reads.",
   )
-  logInfo(
+  section.explain(
     'A destination carrying a template placeholder in angle brackets reads as an illustration rather than a literal path.',
   )
 
@@ -739,15 +807,15 @@ function reportLinks(reports: readonly FileReport[], root: string): void {
     .sort((a, b) => b.links.length - a.links.length)
 
   if (carrying.length === 0) {
-    logInfo('No relative link resolving to nothing on disk.')
+    section.explain('No relative link resolving to nothing on disk.')
     return
   }
 
   const total = carrying.reduce((sum, report) => sum + report.links.length, 0)
-  logWarn(
+  section.found(
     `${plural(total, 'dead link')} across ${plural(carrying.length, 'file')}`,
   )
-  logWarn('This fails the run. Every other check below reports.')
+  section.fails('This fails the run. Every other check below reports.')
   pipeOutput(
     carrying
       .map(
@@ -795,25 +863,26 @@ function describeDensity(finding: GatedDensityFinding): string {
  * reader has to tell the two apart in one frame.
  */
 function reportDensity(
+  open: OpenSection,
   reports: readonly FileReport[],
   gated: GatedList,
   source: 'canon' | 'config' | 'absent',
 ): void {
-  logStep('Density')
-  logInfo(
+  const section = open('Density')
+  section.explain(
     `Paragraphs past ${CHECKPOINTS.paragraph} characters, more than 2 paragraphs in a row, bullets past ${CHECKPOINTS.bullet} characters, more than 5 plain bullets in a row, a heading past H3, an H3 opening with neither a paragraph nor a table, a table cell past ${TABLE_CELL} characters, and a list directly after a table.`,
   )
-  logInfo(
+  section.explain(
     'Measured on context entries, docs, skill bodies, references, and requirements, tooling seeds and stack references, the wiki, README.md, and CONTRIBUTING.md. CLAUDE.md and its seed take the bullet run and the H3 opening inside Key paths alone, with no table finding. Every other path takes no density finding.',
   )
-  logInfo(densityGatingLine(gated, source))
+  section.explain(densityGatingLine(gated, source))
 
   const carrying = reports
     .filter((report) => report.density.length > 0)
     .sort((a, b) => b.density.length - a.density.length)
 
   if (carrying.length === 0) {
-    logInfo('No density finding.')
+    section.explain('No density finding.')
     return
   }
 
@@ -823,11 +892,11 @@ function reportDensity(
       sum + report.density.filter((finding) => finding.gating).length,
     0,
   )
-  logWarn(
+  section.found(
     `${plural(total, 'finding')} across ${plural(carrying.length, 'file')}, ${gating} gating`,
   )
-  if (gating > 0) logWarn('A gating finding fails the run.')
-  logInfo(
+  if (gating > 0) section.fails('A gating finding fails the run.')
+  section.explain(
     'Split a long block at its seam, put a heading or a table between paragraphs, give a long list H3s, open each H3 with a sentence or a table, move a long cell into a bullet under the lead, and give a trailing list its own lead sentence.',
   )
   pipeOutput(
@@ -881,12 +950,12 @@ function describeTable(finding: TableFinding): string {
  * cell and the trailing list gate as density kinds, so `reportDensity` lists
  * them.
  */
-function reportTables(reports: readonly FileReport[]): void {
-  logStep('Tables')
-  logInfo(
+function reportTables(open: OpenSection, reports: readonly FileReport[]): void {
+  const section = open('Tables')
+  section.explain(
     `Tables past ${TABLE_ROWS} body rows and a code span in a cell holding a run past ${TABLE_TOKEN} characters.`,
   )
-  logInfo(
+  section.explain(
     'Measured on the paths density measures in full, so never on CLAUDE.md, outside fenced blocks. This never fails a run.',
   )
 
@@ -895,15 +964,15 @@ function reportTables(reports: readonly FileReport[]): void {
     .sort((a, b) => b.tables.length - a.tables.length)
 
   if (carrying.length === 0) {
-    logInfo('No table finding.')
+    section.explain('No table finding.')
     return
   }
 
   const total = carrying.reduce((sum, report) => sum + report.tables.length, 0)
-  logWarn(
+  section.found(
     `${plural(total, 'finding')} across ${plural(carrying.length, 'file')}`,
   )
-  logInfo(
+  section.explain(
     'Split a long table into groups each under a lead sentence, and move a wide token out of the table.',
   )
   pipeOutput(
@@ -935,14 +1004,15 @@ function describeReferenceShape(finding: GatedReferenceShapeFinding): string {
  * prefixes the density step names.
  */
 function reportReferenceShape(
+  open: OpenSection,
   reports: readonly FileReport[],
   gated: GatedList,
 ): void {
-  logStep('Reference shape')
-  logInfo(
+  const section = open('Reference shape')
+  section.explain(
     `A page whose frontmatter carries kind: reference holds its opening, then ${REFERENCE_SECTIONS.join(', ')}, each at most once and in that order, with no H3 and no table of flags. An unmarked page is never measured.`,
   )
-  logInfo(
+  section.explain(
     gated.prefixes.length > 0
       ? 'A finding gates under the prefixes the density step names. Every other finding reports.'
       : 'No prefix is gated, so every reference shape finding reports and none gates.',
@@ -951,7 +1021,7 @@ function reportReferenceShape(
   const carrying = reports.filter((report) => report.referenceShape.length > 0)
 
   if (carrying.length === 0) {
-    logInfo('No reference shape finding.')
+    section.explain('No reference shape finding.')
     return
   }
 
@@ -964,11 +1034,11 @@ function reportReferenceShape(
       sum + report.referenceShape.filter((finding) => finding.gating).length,
     0,
   )
-  logWarn(
+  section.found(
     `${plural(total, 'finding')} across ${plural(carrying.length, 'file')}, ${gating} gating`,
   )
-  if (gating > 0) logWarn('A gating finding fails the run.')
-  logInfo(
+  if (gating > 0) section.fails('A gating finding fails the run.')
+  section.explain(
     "Fold an H3 into its section, move a section the shape lacks into the opening or a linked page, and point at the command's own --help for flags.",
   )
   pipeOutput(
@@ -983,15 +1053,15 @@ function reportReferenceShape(
   )
 }
 
-function reportColons(reports: readonly FileReport[]): void {
-  logStep('Colons')
-  logInfo(
+function reportColons(open: OpenSection, reports: readonly FileReport[]): void {
+  const section = open('Colons')
+  section.explain(
     'A colon followed by more text in a prose line, outside a label, a code span, and a link.',
   )
-  logInfo(
+  section.explain(
     'A list where every item opens on a lead and a colon reads each lead as a label.',
   )
-  logInfo(
+  section.explain(
     'A heading, a table row, a fenced block, and a line-final colon are excluded. This never fails a run.',
   )
 
@@ -1000,13 +1070,15 @@ function reportColons(reports: readonly FileReport[]): void {
     .sort((a, b) => b.colons.length - a.colons.length)
 
   if (carrying.length === 0) {
-    logInfo('No colon joining two clauses.')
+    section.explain('No colon joining two clauses.')
     return
   }
 
   const total = carrying.reduce((sum, report) => sum + report.colons.length, 0)
-  logWarn(`${plural(total, 'colon')} across ${plural(carrying.length, 'file')}`)
-  logInfo(
+  section.found(
+    `${plural(total, 'colon')} across ${plural(carrying.length, 'file')}`,
+  )
+  section.explain(
     'Split the sentence or rewrite it. A colon belongs after a label or at the end of a line introducing a list.',
   )
   pipeOutput(
@@ -1021,12 +1093,15 @@ function reportColons(reports: readonly FileReport[]): void {
   )
 }
 
-function reportHeadingCase(reports: readonly FileReport[]): void {
-  logStep('Heading case')
-  logInfo(
+function reportHeadingCase(
+  open: OpenSection,
+  reports: readonly FileReport[],
+): void {
+  const section = open('Heading case')
+  section.explain(
     'A heading or frontmatter title with a capitalized word after its first, outside code spans and all-caps tokens.',
   )
-  logInfo(
+  section.explain(
     'A proper noun reports too and is left as it is. This never fails a run.',
   )
 
@@ -1035,7 +1110,7 @@ function reportHeadingCase(reports: readonly FileReport[]): void {
     .sort((a, b) => b.headingCase.length - a.headingCase.length)
 
   if (carrying.length === 0) {
-    logInfo('No heading carrying a capital after its first word.')
+    section.explain('No heading carrying a capital after its first word.')
     return
   }
 
@@ -1043,7 +1118,7 @@ function reportHeadingCase(reports: readonly FileReport[]): void {
     (sum, report) => sum + report.headingCase.length,
     0,
   )
-  logWarn(
+  section.found(
     `${plural(total, 'heading')} across ${plural(carrying.length, 'file')}`,
   )
   pipeOutput(
@@ -1059,14 +1134,17 @@ function reportHeadingCase(reports: readonly FileReport[]): void {
 }
 
 function reportBullets(
+  open: OpenSection,
   reports: readonly FileReport[],
   checkpoints: Checkpoints,
 ): void {
-  logStep('Bullets')
-  logInfo(
+  const section = open('Bullets')
+  section.explain(
     'Bullets measure characters, folding in continuation lines, and a nested bullet measures on its own.',
   )
-  logInfo('Fenced blocks are excluded. Weight is a judgment, never a defect.')
+  section.explain(
+    'Fenced blocks are excluded. Weight is a judgment, never a defect.',
+  )
 
   const carrying = reports
     .filter((report) => report.structure.heavyBullets.length > 0)
@@ -1076,7 +1154,9 @@ function reportBullets(
     )
 
   if (carrying.length === 0) {
-    logInfo(`No bullet past the ${checkpoints.bullet}-character checkpoint.`)
+    section.explain(
+      `No bullet past the ${checkpoints.bullet}-character checkpoint.`,
+    )
     return
   }
 
@@ -1084,7 +1164,7 @@ function reportBullets(
     (sum, report) => sum + report.structure.heavyBullets.length,
     0,
   )
-  logWarn(
+  section.found(
     `${plural(total, 'bullet')} past the ${checkpoints.bullet}-character checkpoint across ${plural(carrying.length, 'file')}`,
   )
   pipeOutput(
@@ -1104,17 +1184,18 @@ function reportBullets(
  * tell why a two-sentence paragraph is listed.
  */
 function reportParagraphs(
+  open: OpenSection,
   reports: readonly FileReport[],
   checkpoints: Checkpoints,
 ): void {
-  logStep('Paragraphs')
-  logInfo(
+  const section = open('Paragraphs')
+  section.explain(
     `Prose paragraphs report past ${checkpoints.sentences} sentences or past ${checkpoints.paragraph} characters.`,
   )
-  logInfo(
+  section.explain(
     'The standard states both, and weight moves independently of the bullet checkpoint.',
   )
-  logInfo(
+  section.explain(
     'Bullets, headings, tables, quotes, and fenced blocks each end a paragraph, so a bullet is measured once.',
   )
 
@@ -1126,7 +1207,7 @@ function reportParagraphs(
     )
 
   if (carrying.length === 0) {
-    logInfo('No paragraph past either checkpoint.')
+    section.explain('No paragraph past either checkpoint.')
     return
   }
 
@@ -1134,7 +1215,7 @@ function reportParagraphs(
     (sum, report) => sum + report.structure.heavyParagraphs.length,
     0,
   )
-  logWarn(
+  section.found(
     `${plural(total, 'paragraph')} past a checkpoint across ${plural(carrying.length, 'file')}`,
   )
   pipeOutput(
@@ -1243,20 +1324,21 @@ function reportCadence(
  * count in rendered lines cannot be reproduced without the width.
  */
 function reportDepth(
+  open: OpenSection,
   reports: readonly FileReport[],
   checkpoints: Checkpoints,
 ): void {
-  logStep('Depth')
-  logInfo(
+  const section = open('Depth')
+  section.explain(
     `Runs measure rendered lines at ${checkpoints.renderWidth} columns and count blank lines.`,
   )
-  logInfo(
+  section.explain(
     `Fenced blocks are excluded, and so are peer lists averaging under ${checkpoints.peerBullet} characters a bullet.`,
   )
-  logInfo(
+  section.explain(
     'A run that is entirely table rows is excluded too, since a heading inside a table splits the table rather than the run.',
   )
-  logInfo(
+  section.explain(
     'A heading breaks a run and so does a bold section marker at column zero, such as a line reading only Risks in bold. A colon-less one breaks when it holds one whole code span, or when it runs to 20 characters or fewer, and an indented one stays prose.',
   )
 
@@ -1265,11 +1347,11 @@ function reportDepth(
     .sort((a, b) => b.structure.longestRun - a.structure.longestRun)
 
   if (over.length === 0) {
-    logInfo(`No run past the ${checkpoints.run}-line checkpoint.`)
+    section.explain(`No run past the ${checkpoints.run}-line checkpoint.`)
     return
   }
 
-  logWarn(`${over.length} past the ${checkpoints.run}-line checkpoint`)
+  section.found(`${over.length} past the ${checkpoints.run}-line checkpoint`)
   pipeOutput(
     over
       .map(
@@ -1285,14 +1367,15 @@ function reportDepth(
  * naming them, since an exemption is settled where its marker sits.
  */
 function reportLength(
+  open: OpenSection,
   reports: readonly FileReport[],
   checkpoints: Checkpoints,
 ): void {
-  logStep('Length')
-  logInfo(
+  const section = open('Length')
+  section.explain(
     `Whole documents measure rendered lines at ${checkpoints.renderWidth} columns, frontmatter and fenced blocks included.`,
   )
-  logInfo(
+  section.explain(
     'A changelog is exempt by name, and so is a document carrying a canon-length-exempt marker that names a reason.',
   )
 
@@ -1304,9 +1387,9 @@ function reportLength(
   const exempt = past.length - over.length
 
   if (over.length === 0) {
-    logInfo(`No document past ${caps}.`)
+    section.explain(`No document past ${caps}.`)
   } else {
-    logWarn(`${plural(over.length, 'document')} past ${caps}`)
+    section.found(`${plural(over.length, 'document')} past ${caps}`)
     pipeOutput(
       over
         .map(
@@ -1318,6 +1401,6 @@ function reportLength(
   }
 
   if (exempt > 0) {
-    logInfo(`${plural(exempt, 'exempt document')} past the ceiling.`)
+    section.explain(`${plural(exempt, 'exempt document')} past the ceiling.`)
   }
 }

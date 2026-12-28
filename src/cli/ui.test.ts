@@ -255,6 +255,7 @@ describe('a --json run', () => {
         'markdown',
         'audit',
         join(ROOT, 'canon/REQUIREMENTS.md'),
+        '--explain',
       ],
       { encoding: 'utf8' },
     )

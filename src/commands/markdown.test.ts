@@ -193,7 +193,7 @@ describe('markdown audit', () => {
     const output = `${result.stdout}${result.stderr}`
 
     expect(output).toContain('`src/a/` holds 1 of 5 bullets and a lead of 9')
-    expect(output).toContain('move a long cell into a bullet')
+    expect(output).not.toContain('move a long cell into a bullet')
   })
 
   it('should leave the room advice off a finding in a skill file', async () => {
@@ -202,7 +202,7 @@ describe('markdown audit', () => {
       `# X\n\nThe lead.\n\n- ${'a long bullet '.repeat(20)}\n`,
     )
 
-    const result = await run(['markdown', 'audit'])
+    const result = await run(['markdown', 'audit', '--explain'])
     const output = `${result.stdout}${result.stderr}`
 
     expect(output).toContain('give a long list H3s')
@@ -275,6 +275,51 @@ describe('markdown audit closing verdict', () => {
 
     const result = await run(['markdown', 'audit', 'notes'])
 
+    expect(lastLine(result.stderr)).toBe('✓ Passed with no findings.')
+  })
+
+  it('should print one line for a clean file', async () => {
+    write('notes/short.md', '# Notes\n\nShort.\n')
+
+    const result = await run(['markdown', 'audit', 'notes'])
+
+    expect(result.stderr.trimEnd()).toBe('✓ Passed with no findings.')
+  })
+
+  it('should print only the section carrying a finding, with its file and place', async () => {
+    write('notes/ban.md', '# Notes\n\nOne \u2014 two.\n')
+
+    const result = await run(['markdown', 'audit', 'notes'])
+
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr.trimEnd().split('\n')).toEqual([
+      'canon markdown audit',
+      'Bans',
+      '! 1 hit across 1 file',
+      '  notes/ban.md  1 hit',
+      '    :3:5  character  \u2014',
+      '✗ Failed on bans (1).',
+    ])
+  })
+
+  it('should name a path that matched nothing on a run with no finding', async () => {
+    write('notes/short.md', '# Notes\n\nShort.\n')
+
+    const result = await run(['markdown', 'audit', 'notes', 'gone.md'])
+
+    expect(result.stderr).toContain('Matched no markdown file: gone.md')
+  })
+
+  it('should print every section with its reasons under --explain', async () => {
+    write('notes/short.md', '# Notes\n\nShort.\n')
+
+    const result = await run(['markdown', 'audit', 'notes', '--explain'])
+
+    expect(result.stderr).toContain('Heading case\n')
+    expect(result.stderr).toContain(
+      'Fenced blocks are excluded. Weight is a judgment, never a defect.',
+    )
+    expect(result.stderr).toContain('No banned character.')
     expect(lastLine(result.stderr)).toBe('✓ Passed with no findings.')
   })
 

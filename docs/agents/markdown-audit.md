@@ -11,12 +11,13 @@ kind: reference
 ```bash
 canon markdown audit
 canon markdown audit --json
+canon markdown audit --explain docs/
 canon markdown audit .claude/rules governance
 canon markdown audit docs/agents/install-and-sync.md
 canon markdown audit 'docs/**/*.md'
 ```
 
-An argument is a file, a directory, or a glob, taken against the corpus git lists. A bare run measures every tracked or untracked-and-not-ignored file. An explicit file is taken as given, so a gitignored draft can be measured, and an argument matching nothing is named on the scope line.
+An argument is a file, a directory, or a glob, taken against the corpus git lists. A bare run measures every tracked or untracked-and-not-ignored file. An explicit file is taken as given, so a gitignored draft can be measured, and an argument matching nothing is named under `Scope`.
 
 ## Output
 
@@ -75,7 +76,9 @@ Five measures report and never set the exit code on their own.
 | Depth      | A run past about 40 rendered lines at 80 columns                                     | Reports                                |
 | Length     | Past 200 rendered lines under `docs/` or 300 elsewhere, unless `canon-length-exempt` | Reports, and the gate owns the verdict |
 
-A run without `--json` that measures ends on one closing line on stderr. A failing run names each check that failed it with its finding count, and a passing one names the sections that reported without failing. Under `--json` the failing line still prints and the passing one does not.
+A run prints each section carrying a finding, as a count and one line per place, and nothing for a section without one. `--explain` prints every section, what it measures, how to fix a finding, and the cadence figures, which report no finding and so never show on a bare run.
+
+Every run without `--json` that measures ends on one closing line on stderr, and a clean file prints that line alone. A failing run names each check that failed it with its finding count, and a passing one names the sections that reported without failing. Under `--json` the failing line still prints and the passing one does not.
 
 - The `--json` record carries it as `verdict`, holding `failing` as check and count pairs and `reporting` as section names
 - A refused run and an empty ban set carry neither
