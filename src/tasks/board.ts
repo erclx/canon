@@ -845,7 +845,7 @@ async function withTaskBoard<T>(
  * write, so two sessions cannot each replace the file with an edit that drops
  * the other's. The render reads every task and plan, so the stale age is long.
  */
-async function withBoardLock<T>(
+export async function withBoardLock<T>(
   path: string,
   run: () => Promise<T | BoardRefused>,
 ): Promise<T | BoardRefused> {

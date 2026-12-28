@@ -391,6 +391,86 @@ describe('canon tasks plan-link --json', () => {
   })
 })
 
+describe('canon tasks fold --json', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-fold-'))
+    const tasks = join(root, '.canon', 'tasks')
+    mkdirSync(tasks, { recursive: true })
+    for (const stem of ['v1.0-one', 'v2.0-two']) {
+      writeFileSync(
+        join(tasks, `${stem}.md`),
+        `# ${stem}\n\n## Outcomes\n\n- [ ] Outcome: ${stem} ships\n`,
+      )
+    }
+    writeFileSync(
+      join(tasks, 'priority.md'),
+      [
+        '## Needs a plan',
+        '',
+        '| Task | Waiting on |',
+        '| ---- | ---------- |',
+        '| [v1.0](v1.0-one.md) | A plan |',
+        '| [v2.0](v2.0-two.md) | A plan |',
+        '| [v3.0](v3.0-three.md) | After v2.0 |',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  const runFold = (args: readonly string[]) =>
+    execa(
+      process.execPath,
+      [CLI, 'tasks', 'fold', 'v2.0-two', '--json', '--root', root, ...args],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+  it('should warn of a waiting row on stderr beside a clean record', async () => {
+    const result = await runFold(['--into', 'v1.0-one'])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      task: 'v2.0-two',
+      into: 'v1.0-one',
+      waiting: ['v3.0-three'],
+      board: { moved: false, from: 'Needs a plan' },
+      declined: { to: '.canon/tasks/declined/v2.0-two.md' },
+    })
+    expect(result.stderr).toContain('canon tasks block v3.0-three')
+  })
+
+  it('should warn of what the folded row waited on, naming the call for the lead', async () => {
+    const board = join(root, '.canon', 'tasks', 'priority.md')
+    writeFileSync(
+      board,
+      readFileSync(board, 'utf8').replace(
+        '(v2.0-two.md) | A plan',
+        '(v2.0-two.md) | After v3.0',
+      ),
+    )
+
+    const result = await runFold(['--into', 'v1.0-one'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ waitedOn: 'After v3.0' })
+    expect(result.stderr).toContain('After v3.0')
+    expect(result.stderr).toContain('canon tasks block v1.0-one')
+  })
+
+  it('should refuse a call naming no lead', async () => {
+    const result = await runFold([])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      reason: 'bad-input',
+    })
+  })
+})
+
 describe('canon tasks promote with no recorded session', () => {
   let root: string
 
