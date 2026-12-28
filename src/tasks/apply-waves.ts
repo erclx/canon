@@ -15,6 +15,13 @@ export interface NoteRow {
   readonly settled: readonly string[]
   /** Tasks the cell waits on that read as neither merged nor open. */
   readonly unconfirmed: readonly string[]
+  readonly cut: Cut
+}
+
+/** A cell's text past its wave marker, and the settled tasks no longer in it. */
+export interface Cut {
+  readonly reason: string
+  readonly removed: readonly string[]
 }
 
 export interface NoteChange {
@@ -81,7 +88,13 @@ function listTasks(tasks: readonly string[]): string {
   return `${tasks.slice(0, -1).join(', ')}, and ${tasks.at(-1)}`
 }
 
+/** A word that ties what follows a wait to the wait, so cutting it would strand the rest. */
+const TIED =
+  /^[,;.]?\s*(?:and|or|but|nor|so|then|yet|plus|which|who|whose|that|because|since|while|where|when|unless|if|though|although)\b/i
+
+/** Opens a sentence with a capital, sparing a task label, which the board reads in lowercase alone. */
 function capitalized(text: string): string {
+  if (/^v\d/.test(text)) return text
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
@@ -95,13 +108,8 @@ function closeGap(before: string, open: string, rest: string): string {
   return `${before}${rest}`
 }
 
-interface Cleared {
-  readonly reason: string
-  readonly removed: readonly string[]
-}
-
 /** Cuts the settled tasks out of a reason, a whole wait once none of its tasks is left. */
-function clearSettled(reason: string, settled: readonly string[]): Cleared {
+function clearSettled(reason: string, settled: readonly string[]): Cut {
   const wait = [
     ...reason.matchAll(WAIT),
     ...reason.matchAll(new RegExp(BARE, 'gi')),
@@ -120,6 +128,8 @@ function clearSettled(reason: string, settled: readonly string[]): Cleared {
 
     const live = cited.filter((task) => !settledBy(task, settled))
     const rest = reason.slice(match.index + match[0].length)
+    if (TIED.test(rest)) continue
+
     const next =
       live.length > 0
         ? `${before}${open}${verb}${listTasks(live)}${tail}${rest}`
@@ -131,6 +141,11 @@ function clearSettled(reason: string, settled: readonly string[]): Cleared {
     }
   }
   return { reason, removed: [] }
+}
+
+/** Cuts the settled tasks out of a `Waiting on` cell, whose wave marker goes with them. */
+export function cutSettled(waiting: string, settled: readonly string[]): Cut {
+  return clearSettled(waiting.replace(WAVE_MARKER, ''), settled)
 }
 
 /**
@@ -160,14 +175,11 @@ export function splitNotes(
   const changed: NoteChange[] = []
   const kept: KeptWait[] = []
 
-  for (const { stem, waiting, settled, unconfirmed } of rows) {
+  for (const { stem, waiting, settled, unconfirmed, cut } of rows) {
     const wave = waves.get(stem)
     if (wave === undefined) continue
 
-    const { reason, removed } = clearSettled(
-      waiting.replace(WAVE_MARKER, ''),
-      settled,
-    )
+    const { reason, removed } = cut
     kept.push(
       ...unconfirmed.map((task) => ({
         stem,

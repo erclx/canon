@@ -2,7 +2,12 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
-import { type NoteRow, type SplitNotes, splitNotes } from '@/tasks/apply-waves'
+import {
+  cutSettled,
+  type NoteRow,
+  type SplitNotes,
+  splitNotes,
+} from '@/tasks/apply-waves'
 import { readPlanTargets, tasksDir } from '@/tasks/archive'
 import {
   type BoardRefused,
@@ -633,10 +638,20 @@ async function readNote(
   const states = await Promise.all(
     cited.map((stem) => readBlockerState(stem, root, trunk)),
   )
+  const settled = cited.filter((_, index) => states[index] === 'settled')
+  const cut = cutSettled(waiting, settled)
+
+  // The cut note must still wait on every task not cut, or a row would read as free while its blocker is open.
+  const left = waitsOf(await readBlockerClauses(cut.reason, root))
+  const owed = cited.filter((stem) => !cut.removed.includes(stem))
+  const isSafe =
+    left.length === owed.length && owed.every((stem) => left.includes(stem))
+
   return {
     stem: row.stem,
     waiting,
-    settled: cited.filter((_, index) => states[index] === 'settled'),
+    settled,
+    cut: isSafe ? cut : cutSettled(waiting, []),
     unconfirmed: cited.filter((_, index) => states[index] === 'unconfirmed'),
   }
 }

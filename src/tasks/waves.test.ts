@@ -830,6 +830,41 @@ describe('applyWaves', () => {
     ])
   })
 
+  it('keeps a note whose cut would change what it still waits on', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. After v2.0, needs v2.0 for the contract',
+      },
+    ])
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({
+      written: false,
+      kept: [{ stem: 'v2.1-a', task: 'v2.0-z', reason: 'wording' }],
+    })
+  })
+
+  it('still waits on the open task beside a merged one it cut', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. After v2.0; v2.2',
+      },
+      { stem: 'v2.2-b', paths: ['src/b.ts'], waiting: 'Wave 1. Ready' },
+    ])
+
+    await apply()
+
+    const report = await read()
+    expect(stems(report)).toEqual([['v2.2-b'], ['v2.1-a']])
+  })
+
   it('keeps a wait whose merge the trunk cannot confirm, and names it', async () => {
     await board([
       {

@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { type NoteRow, splitNotes } from '@/tasks/apply-waves'
+import { cutSettled, type NoteRow, splitNotes } from '@/tasks/apply-waves'
 import { evenSplit, type QueuedRow } from '@/tasks/even-waves'
 
-function note(stem: string, waiting: string, rest: Partial<NoteRow> = {}) {
-  return { stem, waiting, settled: [], unconfirmed: [], ...rest }
+function note(
+  stem: string,
+  waiting: string,
+  rest: Partial<NoteRow> = {},
+): NoteRow {
+  const settled = rest.settled ?? []
+  return {
+    stem,
+    waiting,
+    settled,
+    unconfirmed: [],
+    cut: cutSettled(waiting, settled),
+    ...rest,
+  }
 }
 
 /** Splits rows in the given waves, one list of stems per wave. */
@@ -100,10 +112,22 @@ describe('splitNotes', () => {
     },
   )
 
-  it('keeps a merged wait worded so that cutting it would break the note, and names it', () => {
-    const rows = [
-      note('a', 'Wave 3. Rebases after v240.4', { settled: ['v240.4-a'] }),
-    ]
+  it.each([
+    'After v240.4; v240.5',
+    'After v240.4. v240.5',
+    'After v240.4, v240.5 rebases',
+  ])('keeps the label of the open task following the cut in %j', (reason) => {
+    expect(cleared(reason)).toMatch(/^Wave 3\. v240\.5/)
+  })
+
+  it.each([
+    'Rebases after v240.4',
+    'Needs v240.4, and a design pick',
+    'Needs v240.4 or a design pick',
+    'Ready, after v240.4, which it rebases over',
+    'After v240.4, then a design pick',
+  ])('keeps the merged wait in %j and names it', (reason) => {
+    const rows = [note('a', `Wave 3. ${reason}`, { settled: ['v240.4-a'] })]
 
     const applied = splitNotes(rows, split(['a']))
 
