@@ -5,6 +5,13 @@ import { join } from 'node:path'
 import { execa, execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
+import {
+  lastRecord,
+  pickBranchPull,
+  pluginRows,
+  waveInputProblem,
+} from '@/commands/pr/merge-wave'
+import { rowMessage } from '@/commands/pr/wave-text'
 import { failureLines, ghAnswer, refusalText } from '@/commands/pr/merge'
 
 describe('refusalText for standing-stale', () => {
@@ -224,5 +231,156 @@ describe("pr merge in canon's own checkout", () => {
       files: ['src/cli.ts'],
     })
     expect(result.exitCode).toBe(1)
+  })
+})
+
+describe('waveInputProblem', () => {
+  it.each([
+    [[], {}],
+    [['7'], {}],
+    [['7'], { dryRun: true }],
+    [['7', 'feat/next-row'], { whenReady: true }],
+    [['7'], { whenReady: true, release: true, wait: '0' }],
+  ])('should accept %j with %j', (pulls, opts) => {
+    expect(waveInputProblem(pulls, opts)).toBeUndefined()
+  })
+
+  it.each([
+    ['several pulls without the wait', ['7', '8'], {}, '--when-ready'],
+    ['a release without the wait', ['7'], { release: true }, '--when-ready'],
+    ['a limit without the wait', ['7'], { wait: '5' }, '--when-ready'],
+    ['no pull named', [], { whenReady: true }, 'by number or branch'],
+    ['a dry run', ['7'], { whenReady: true, dryRun: true }, '--dry-run'],
+    ['a limit in words', ['7'], { whenReady: true, wait: '2h' }, '--wait'],
+    ['a # form', ['#7'], { whenReady: true }, '#7'],
+    ['zero', ['0'], { whenReady: true }, '"0"'],
+  ])('should refuse %s', (_name, pulls, opts, named) => {
+    expect(waveInputProblem(pulls, opts)).toContain(named)
+  })
+
+  it('should refuse several pulls before anything is read', async () => {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'pr', 'merge', '7', '8', '--json'],
+      { cwd: tmpdir(), reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ reason: 'bad-input' })
+    expect(result.exitCode).toBe(1)
+  })
+})
+
+describe('pickBranchPull', () => {
+  const old = {
+    number: 3,
+    state: 'closed',
+    merged_at: '2026-10-01T00:00:00Z',
+    merge_commit_sha: 'old',
+  }
+  const recent = { ...old, number: 5, merged_at: '2026-12-01T00:00:00Z' }
+
+  it('should take the open pull request over a merged one, without its test merge', () => {
+    const open = { number: 9, state: 'open', merge_commit_sha: 'test-merge' }
+
+    expect(pickBranchPull([old, open])).toEqual({
+      kind: 'read',
+      pull: { number: 9, title: '', state: 'open' },
+    })
+  })
+
+  it('should take the newest merge of a reused branch, with its date', () => {
+    expect(pickBranchPull([old, recent])).toMatchObject({
+      pull: {
+        number: 5,
+        state: 'merged',
+        mergedAt: '2026-12-01T00:00:00Z',
+        sha: 'old',
+      },
+    })
+  })
+
+  it('should read a branch closed without a merge as closed', () => {
+    expect(
+      pickBranchPull([{ number: 4, state: 'closed', merged_at: null }]),
+    ).toMatchObject({ pull: { state: 'closed' } })
+  })
+
+  it('should answer absent for no pull request and ambiguous for two open', () => {
+    const open = { number: 1, state: 'open' }
+
+    expect(pickBranchPull([])).toEqual({ kind: 'absent' })
+    expect(pickBranchPull([open, { ...open, number: 2 }])).toEqual({
+      kind: 'ambiguous',
+    })
+  })
+})
+
+describe('lastRecord', () => {
+  it('should read the record under a line a hook printed', () => {
+    expect(lastRecord('noise\n{"reason":"merged"}\n')).toEqual({
+      reason: 'merged',
+    })
+  })
+
+  it.each(['', 'killed', '[1]', 'null'])(
+    'should answer nothing for %j',
+    (stdout) => {
+      expect(lastRecord(stdout)).toBeUndefined()
+    },
+  )
+})
+
+describe('pluginRows', () => {
+  it('should read the plugin and its siblings against the release', () => {
+    const rows = pluginRows(
+      {
+        id: 'canon@canon',
+        after: '5.1.0',
+        message: 'ok',
+        siblings: [{ id: 'canon-media@canon', state: 'failed', message: 'no' }],
+      },
+      '5.1.0',
+    )
+
+    expect(rows).toEqual([
+      { id: 'canon@canon', after: '5.1.0', isCurrent: true, message: 'ok' },
+      { id: 'canon-media@canon', isCurrent: false, message: 'no' },
+    ])
+  })
+
+  it('should owe nothing on a machine without the plugin', () => {
+    expect(pluginRows({ reason: 'no-plugin' }, '5.1.0')).toEqual([])
+  })
+
+  it('should read an update that gave no record as not upgraded', () => {
+    expect(pluginRows(undefined, '5.1.0')).toMatchObject([{ isCurrent: false }])
+  })
+})
+
+describe('rowMessage', () => {
+  it('should tell a canceled check from a failed one', () => {
+    const message = rowMessage(
+      {
+        name: '7',
+        state: 'left',
+        reason: 'ci-failing',
+        failed: [
+          { name: 'tests', conclusion: 'cancelled' },
+          { name: 'lint', conclusion: 'failure' },
+        ],
+      },
+      () => undefined,
+    )
+
+    expect(message).toMatch(/Failed: lint\..*Canceled.*rerun: tests\./)
+  })
+
+  it('should name a reason it does not know rather than hiding it', () => {
+    expect(
+      rowMessage(
+        { name: '7', state: 'left', reason: 'from-later' },
+        () => undefined,
+      ),
+    ).toContain('from-later')
   })
 })

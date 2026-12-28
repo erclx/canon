@@ -875,6 +875,7 @@ describe('canon pr reads through REST alone', () => {
         pullRow({
           draft: false,
           state: 'open',
+          node_id: 'PR_7',
           title: 'feat(pr): add a merge verb',
           body: '## Summary\n\n- Merge one pull request\n\n## Key changes\n\n- Add `src/a.ts`\n\n## Testing\n\n- [x] check\n',
         }),
@@ -1228,6 +1229,103 @@ describe('canon pr reads through REST alone', () => {
       })
       expect(stderr).toContain('gh pr update-branch 7')
       expect(mergeCall()).toBeUndefined()
+    })
+
+    describe('--when-ready', () => {
+      /** A pull request the lift reads as ready, its code review closed at the tip. */
+      function stageLiftedPull(): void {
+        stageReadyPull()
+        writeFixture('reviews.json', [
+          {
+            body: `## Review closed\n\nclean\n\n<!-- review-pr: commit=${tip} read-at=2026-10-12T10:00:00Z -->`,
+            commit_id: tip,
+            submitted_at: '2026-10-12T10:01:00Z',
+          },
+        ])
+      }
+
+      const releasePull = (number: number) => ({
+        number,
+        title: 'chore(main): release 1.1.0',
+        body: ':robot: I have created a release *beep* *boop*\n\n* a change (#7)',
+        head: { ref: `release-please--branches--main--${number}` },
+        merged_at: null,
+      })
+
+      it('should merge a ready row through its own calls and name the release left open', async () => {
+        stageLiftedPull()
+        writeFixture('releases.json', [releasePull(50)])
+
+        const { record, exit, stderr } = await runMerge([
+          '7',
+          '--when-ready',
+          '--wait',
+          '0',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'merged',
+          isOk: true,
+          stage: 'rows',
+          rows: [
+            {
+              name: '7',
+              state: 'merged',
+              sha: 'c0ffee0000000000000000000000000000000000',
+            },
+          ],
+          release: { reason: 'not-asked', open: [50] },
+        })
+        expect(exit).toBe(0)
+        expect(stderr).toContain('Commit message for #7')
+      })
+
+      it('should merge nothing under an open review and say why the row is left', async () => {
+        stageReadyPull()
+
+        const { record, exit } = await runMerge([
+          '7',
+          '--when-ready',
+          '--wait',
+          '0',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'timeout',
+          isOk: false,
+          rows: [{ state: 'left', reason: 'review-missing' }],
+        })
+        expect(exit).toBe(1)
+        expect(mergeCall()).toBeUndefined()
+      })
+
+      it('should merge no release while several are open', async () => {
+        stageLiftedPull()
+        writeFixture('releases.json', [releasePull(50), releasePull(51)])
+
+        const { record, exit } = await runMerge([
+          '7',
+          '--when-ready',
+          '--release',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'several-releases',
+          stage: 'release',
+          rows: [{ state: 'merged' }],
+          release: { open: [50, 51] },
+        })
+        expect(exit).toBe(1)
+      })
+
+      it('should merge nothing when one number names no pull request', async () => {
+        stageLiftedPull()
+
+        const { record } = await runMerge(['7', '404', '--when-ready'])
+
+        expect(record).toMatchObject({ reason: 'no-pull', isOk: false })
+        expect(mergeCall()).toBeUndefined()
+      })
     })
   })
 })
