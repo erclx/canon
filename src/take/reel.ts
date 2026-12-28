@@ -51,6 +51,19 @@ export const REEL_MAX_BYTES = 10_000_000
  */
 const LOSSY_QUALITY = 60
 
+/** FFmpeg's output options for a looping animated WebP, ahead of the file it writes. */
+export function webpOutput(lossless: boolean): string[] {
+  return [
+    '-c:v',
+    'libwebp_anim',
+    ...(lossless ? ['-lossless', '1'] : ['-quality', String(LOSSY_QUALITY)]),
+    '-loop',
+    '0',
+    '-f',
+    'webp',
+  ]
+}
+
 export interface ReelFrame extends Frame {
   /** Which beat of the take, in plan order. */
   readonly beat: number
@@ -384,13 +397,7 @@ async function encode(
       String(REEL_FPS),
       '-i',
       '-',
-      '-c:v',
-      'libwebp_anim',
-      ...(lossless ? ['-lossless', '1'] : ['-quality', String(LOSSY_QUALITY)]),
-      '-loop',
-      '0',
-      '-f',
-      'webp',
+      ...webpOutput(lossless),
       file,
     ],
     { stdio: ['pipe', 'ignore', 'pipe'] },

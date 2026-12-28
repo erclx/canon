@@ -53,10 +53,18 @@ export function writeReelStrings(
     }
     return { name: beat.name, strings }
   })
+  return writeReelBeats(reel, joined)
+}
+
+/** Writes what each beat of `reel` showed into the file beside it, and returns that file's path. */
+export function writeReelBeats(
+  reel: string,
+  beats: readonly BeatStrings[],
+): string {
   const path = reelStringsPath(reel)
   writeFileSync(
     path,
-    `${JSON.stringify({ version: STRINGS_VERSION, beats: joined }, null, 2)}\n`,
+    `${JSON.stringify({ version: STRINGS_VERSION, beats }, null, 2)}\n`,
   )
   return path
 }

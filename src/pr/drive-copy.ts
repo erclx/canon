@@ -117,7 +117,7 @@ export function branchSlug(branch: string): string {
   return rest.join('-')
 }
 
-function isContained(path: string): boolean {
+export function isContained(path: string): boolean {
   return (
     path.length > 0 && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')
   )
@@ -133,7 +133,7 @@ export function isWithin(path: string, parent: string): boolean {
 }
 
 /** An argv list opening on a non-empty command. */
-function isArgv(value: unknown): value is readonly string[] {
+export function isArgv(value: unknown): value is readonly string[] {
   return (
     Array.isArray(value) &&
     value.every((item): item is string => typeof item === 'string') &&
@@ -546,7 +546,8 @@ export interface PinnedCheckoutInput {
   /** The branch fetched from `origin` when the commit is not local. */
   readonly branch: string
   readonly commit: string
-  readonly install: readonly string[]
+  /** Absent leaves the checkout uninstalled, for a caller that runs its own. */
+  readonly install?: readonly string[]
   /** The folder in the checkout the install runs from, defaulting to its root. */
   readonly folder?: string
   readonly timeoutMs?: number
@@ -586,7 +587,7 @@ function checkoutParent(): string {
 
 /**
  * Adds a detached checkout of `commit` outside the repository, so an install's walk-up never reaches the project, and
- * installs there. It fetches a commit the repository lacks, and leaves no checkout behind on any failure.
+ * runs any install there. It fetches a commit the repository lacks, and leaves no checkout behind on any failure.
  */
 export async function addPinnedCheckout(
   input: PinnedCheckoutInput,
@@ -627,6 +628,8 @@ export async function addPinnedCheckout(
       `git could not add a checkout of ${commit} at ${path}.`,
     )
   }
+
+  if (input.install === undefined) return { kind: 'ready', path }
 
   const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
   const run = await runBounded(
@@ -889,7 +892,7 @@ async function isRecordedLeader(
 }
 
 /** Ends every process in the group, TERM first and KILL after the grace, and reports whether none is left. */
-async function endGroup(pid: number): Promise<boolean> {
+export async function endGroup(pid: number): Promise<boolean> {
   for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
     signalGroup(pid, signal)
     const deadline = Date.now() + STOP_GRACE_MS
@@ -936,7 +939,7 @@ async function statusOf(
   }
 }
 
-function logTail(log: string): readonly string[] {
+export function logTail(log: string): readonly string[] {
   const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n') : []
   while (lines.length > 0 && lines.at(-1)?.trim() === '') lines.pop()
   return lines.slice(-SEED_STDERR_LINES)
