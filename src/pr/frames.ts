@@ -296,7 +296,7 @@ const HOMES_FOLDER = '[/\\\\](?:home|users)'
  * names an account on this machine.
  */
 function publicAddress(repo: string): RegExp {
-  const before = `(?<![\\w/\\\\~.:@…-]|(?:[/\\\\]|${HOMES_FOLDER})\\s+)`
+  const before = `(?<![\\w/\\\\~.:@…-]|[/\\\\]\\s+|${HOMES_FOLDER}\\W+)`
   const host = '(?:https?://|(?:ssh://)?git@)?github\\.com[/:]'
   const after = '(?!\\.*[\\w/\\\\-])'
   return new RegExp(
@@ -306,11 +306,14 @@ function publicAddress(repo: string): RegExp {
 }
 
 /**
- * A string ending in a folder and its closing slash, or in a folder of homes,
- * which a page can draw apart from the rest of the path. A slash alone is a
- * typed key or a separator.
+ * A string ending in a folder and its closing slash, or in a folder of homes and
+ * any punctuation, which a page can draw apart from the rest of the path. A
+ * slash alone is a typed key or a separator.
  */
-const PARENT_FOLDER = new RegExp(`[^\\s/\\\\].*[/\\\\]$|${HOMES_FOLDER}$`, 'i')
+const PARENT_FOLDER = new RegExp(
+  `[^\\s/\\\\].*[/\\\\]$|${HOMES_FOLDER}\\W*$`,
+  'i',
+)
 
 /**
  * Each kind of local text each beat showed, in beat order. The user name matches

@@ -1138,6 +1138,8 @@ describe('localText', () => {
       ['a macOS user root spaced at the split', '/Users casey/widget'],
       ['a Linux user root spaced at the split', '/home casey/widget'],
       ['a Windows user root at the split', 'C:\\Users casey/widget'],
+      ['a user root and a colon at the split', '/home: casey/widget'],
+      ['a quoted user root at the split', '"/mnt/c/Users" casey/widget'],
     ])('should name the user name in %s', (_, text) => {
       const hits = localText([beat('open', text)], machine, repo)
 
@@ -1159,6 +1161,9 @@ describe('localText', () => {
       ['a Windows user root', ['C:\\Users', 'casey/widget']],
       ['a Windows user root read after it', ['casey/widget', 'C:\\Users']],
       ['a command ending in a user root', ['cd /home', 'casey/widget']],
+      ['a quoted user root', ['"/mnt/c/Users"', 'casey/widget']],
+      ['a quoted user root and slash', ['"/mnt/c/Users/"', 'casey/widget']],
+      ['a user root and a separator', ['/Users ›', 'casey/widget']],
     ])('should name the user name in the address beside %s', (_, strings) => {
       const hits = localText([beat('open', ...strings)], machine, repo)
 
@@ -1176,6 +1181,7 @@ describe('localText', () => {
       ['the word Home', ['Home', 'casey/widget']],
       ['a folder that holds no user homes', ['/srv/app', 'casey/widget']],
       ['a longer name starting like home', ['/homepage', 'casey/widget']],
+      ['a longer name joined by a dash', ['/home-page', 'casey/widget']],
       ['the word home before it', ['at home casey/widget']],
       ['a command before it', ['/plugin install casey/widget']],
     ])('should pass the address beside %s', (_, strings) => {
