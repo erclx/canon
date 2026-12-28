@@ -293,7 +293,7 @@ function literal(text: string): string {
  * names an account on this machine.
  */
 function publicAddress(repo: string): RegExp {
-  const before = '(?<![\\w/\\\\~.:@-])'
+  const before = '(?<![\\w/\\\\~.:@…-]|[/\\\\]\\s+)'
   const host = '(?:https?://|(?:ssh://)?git@)?github\\.com[/:]'
   const after = '(?!\\.*[\\w/\\\\-])'
   return new RegExp(
@@ -301,6 +301,12 @@ function publicAddress(repo: string): RegExp {
     'gi',
   )
 }
+
+/**
+ * A string holding a folder and its closing slash, which a page can draw apart
+ * from the rest of the path. A slash alone is a typed key or a separator.
+ */
+const PARENT_FOLDER = /[^\s/\\].*[/\\]$/
 
 /**
  * Each kind of local text each beat showed, in beat order. The user name matches
@@ -323,14 +329,22 @@ export function localText(
       ? undefined
       : new RegExp(`(?<!${WORD})${literal(machine.user)}(?!${WORD})`, 'i')
   const address = repo ? publicAddress(repo) : undefined
-  const outsideAddress = (text: string) =>
-    address === undefined ? text : text.replace(address, ' ')
-  const shows: Record<LocalKind, (text: string) => boolean> = {
+  const outsideAddress = (text: string, beside: readonly string[]) =>
+    address === undefined || beside.some((other) => PARENT_FOLDER.test(other))
+      ? text
+      : text.replace(address, ' ')
+  const shows: Record<
+    LocalKind,
+    (text: string, beside: readonly string[]) => boolean
+  > = {
     'home-folder': (text) => home !== undefined && text.includes(home),
-    'user-name': (text) =>
+    'user-name': (text, beside) =>
       user !== undefined &&
       user.test(
-        outsideAddress(home === undefined ? text : text.replaceAll(home, '')),
+        outsideAddress(
+          home === undefined ? text : text.replaceAll(home, ''),
+          beside,
+        ),
       ),
     'jobs-folder': (text) =>
       jobs !== undefined &&
@@ -344,7 +358,9 @@ export function localText(
   ]
   return beats.flatMap((beat) =>
     kinds
-      .filter((kind) => beat.strings.some(shows[kind]))
+      .filter((kind) =>
+        beat.strings.some((text) => shows[kind](text, beat.strings)),
+      )
       .map((kind) => ({ beat: beat.name, kind })),
   )
 }

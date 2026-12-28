@@ -53,7 +53,7 @@ A skip whose cause is a state the drive fixture lacks, such as `target-missing` 
 An app that renders a file path, such as a project folder in a header or a saved file's location, films that path into the reel. Served from a worktree under the home folder, the path carries the home folder and the user name onto a public pull request.
 
 - Expect the push to refuse such a reel as `reel-local-text`. Its `hits` name each beat and whether it showed the home folder, the user name, or the jobs folder, and never the text.
-- The repository's own public address passes, such as `owner/name` or `@owner/name` in an install command. The owner alone, another repository of that owner, and a path holding the address still refuse.
+- The repository's own public address passes, as `owner/name` or `@owner/name`. The owner alone, another repository, a path holding it, and a folder ending in a slash shown beside it still refuse.
 - Treat the refusal as work the building session owes, the way a missing fixture state is. This procedure starts no server, so it cannot move the root.
 - Name the fix on the `--reel-skip` line and in the closing report, being a server run from a neutral root and a new push
 - A neutral root is a copy of the project outside the home folder whose path names no user, such as one under the system's temporary folder

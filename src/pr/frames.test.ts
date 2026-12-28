@@ -1130,10 +1130,39 @@ describe('localText', () => {
       ['another repository', 'casey/other'],
       ['another package', '@casey/other'],
       ['a host that only ends like GitHub', 'evilgithub.com/casey/widget'],
+      ['a path spaced at the split', '/mnt/c/Users/ casey/widget'],
+      ['a Windows path spaced at the split', 'C:\\Users\\  casey/widget'],
+      ['a path cut off at the front', '…casey/widget'],
     ])('should name the user name in %s', (_, text) => {
       const hits = localText([beat('open', text)], machine, repo)
 
       expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+    })
+
+    it.each([
+      ['a parent folder', ['/mnt/c/Users/', 'casey/widget']],
+      ['a Windows parent folder', ['C:\\Users\\', 'casey/widget']],
+      ['a parent folder read after it', ['casey/widget', '/mnt/c/Users/']],
+    ])('should name the user name in the address beside %s', (_, strings) => {
+      const hits = localText([beat('open', ...strings)], machine, repo)
+
+      expect(hits).toEqual([{ beat: 'open', kind: 'user-name' }])
+    })
+
+    it('should pass the address beside a slash typed on its own', () => {
+      const hits = localText([beat('open', '/', 'casey/widget')], machine, repo)
+
+      expect(hits).toEqual([])
+    })
+
+    it('should pass the address when only another beat shows a parent folder', () => {
+      const hits = localText(
+        [beat('open', 'Saved in src/'), beat('save', 'casey/widget')],
+        machine,
+        repo,
+      )
+
+      expect(hits).toEqual([])
     })
 
     it('should read a dot in the address as a dot and not as any character', () => {
