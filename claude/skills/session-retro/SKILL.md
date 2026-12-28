@@ -1,41 +1,46 @@
 ---
 name: session-retro
-description: Lists this session's toolkit friction as a ranked shortlist, matched against what is open, and files each pick where `canon feedback` routes it. Use when asked "anything worth filing" or to "run a retro". Do NOT auto-trigger, and do NOT use to file one report already chosen.
+description: Asks what a finished wave or piece of work showed should change in how we work, suggests two changes at most, and files each pick where `canon feedback` routes it. Use when asked "anything worth filing" or to "run a retro". Do NOT auto-trigger, and do NOT use to file one report already chosen.
 metadata:
   family: upkeep
 ---
 
 # Session retro
 
-Turn what this session cost into toolkit feedback with evidence behind it. The scan, the filter, and the issue match run here. Filing belongs to `canon-feedback` or `task-create`, which this skill hands each pick to and never stands in for.
+Ask whether the work that just finished showed something we should change about how we work. Nothing to file is the normal answer. Filing belongs to `canon-feedback` or `task-create`, which this skill hands each pick to and never stands in for.
 
 ## Guards
 
-- Run only on the operator's request. Never start this pass at a handoff, a compaction, or the end of a task.
+- Run only on the operator's request, once after a wave or a finished piece of work, in the session that ran it. Never start this pass at a handoff, a compaction, or the end of a task.
+- Keep the same steps and limits when the operator runs it in any other session, such as a reviewer or a planner, or in a project that has no waves.
 - Read only the session's own context, the open issue list, and on a board arm the rows `canon tasks list --json` names.
-- Do not probe the project, list files, grep, or read toolkit surfaces to find or enrich a candidate.
+- Do not probe the project, list files, grep, or read toolkit surfaces to find or enrich a problem.
 
-## Step 1: collect candidates
+## Step 1: look at the work
 
-Read the session for friction that actually happened, being each of these that the session holds:
+Judge how the work went from what the session already knows, rather than searching it for problems. Four things show that it went badly:
 
-- An extra session, a relaunch, or a second worker on one row
-- An extra review round, or a fix the review sent back
-- A wait, such as a stalled verb, a timeout, or a check waited on by hand
-- A wrong output a later step had to repair, or a refusal from a verb, a gate, or a hook
-- An operator intervention, being a correction, a repeated question, or a manual step
+- Extra review rounds
+- Work that was redone
+- Anything broken that merged
+- Times the operator stepped in
 
-Write each as one line naming what happened and what it cost. A friction the session only imagines is no candidate.
+When the work went fine, say `The work went fine, so there is nothing to file.` and stop. Ask nothing.
 
-When the session holds none, say `No toolkit friction in this session, so nothing to propose.` and stop. Never stretch a candidate to fill the list.
+## Step 2: keep what passes every test
 
-## Step 2: filter
+Keep a problem only when all four tests hold:
 
-Read `${CLAUDE_SKILL_DIR}/references/filter.md` on reaching this step, for the six tests, the order they run in, and the shortlist's shape. Test 5 needs the issue list from Step 3, so run tests 1 to 4 first.
+1. **Canon caused it.** A skill, the CLI, a rule, a template, or a default did, rather than the project.
+2. **It repeated or did real damage.** It happened on two separate occasions, or it did real damage, being lost work or a wrong result that merged.
+   - One command retried several times in a row is one occasion
+   - A single correction from the operator is one occasion too, so drop it unless they ask to file it
+3. **A fix can be named**, even roughly.
+4. **Living with it costs more than fixing it**, counting the plan, the build, and the review a fix takes.
 
-Record the first test each dropped candidate fails. A candidate dropped without its test reads as one that was never weighed.
+When nothing passes, say `Nothing here is worth a change, so there is nothing to file.` and stop. Ask nothing, and do not say what was dropped.
 
-## Step 3: match the open feedback issues
+## Step 3: check what is already open
 
 Read the open queue through the CLI, never through `gh`, since only the CLI knows the toolkit's repository:
 
@@ -55,42 +60,39 @@ Branch on the record's `ok` rather than the exit, which a shell function wrappin
 
 Then read the issue match off `ok`:
 
-- `ok: true`. Match each surviving candidate against the `issues` by surface and by failure. A candidate a listed issue covers becomes a follow-up on its `number`, unless the issue is an open digest.
-- `ok: false`. Say `The open-issue match did not run: <message>` above the shortlist, and propose every survivor as new with that stated.
+- `ok: true`. Match each kept problem against the `issues` by surface and by failure. One a listed issue covers becomes a follow-up on its `number`, and counts toward the two Step 4 shows.
+- `ok: false`. Say `The open-issue match did not run: <message>` above the suggestions, and suggest each kept problem as new with that stated.
 - No record, or the binary carries no `--list`. Treat it as `ok: false` with the message `canon feedback --list is not available`.
 
 Read an empty `issues` array as a queue with nothing open, which is a match that ran.
 
 ### The board arms
 
-When `route` reads `board` or `checkout`, also read the live rows through `canon tasks list --json` and match each surviving candidate against them by surface and by failure, a row under `## In flight` included. A candidate an open row covers becomes a follow-up on that row, unless the row is an open digest.
+When `route` reads `board` or `checkout`, also read the live rows through `canon tasks list --json` and match each kept problem against them by surface and by failure, a row under `## In flight` included. One an open row covers becomes a follow-up on that row, and counts toward the two the same way.
 
-On `checkout`, run that command with the record's `board` folder as the working directory, since the rows are on that board and not this project's. On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the shortlist and carry on, since the picks still file as rows.
+On `checkout`, run that command with the record's `board` folder as the working directory, since the rows are on that board and not this project's. On a refusal such as `no-board`, say `The open-row match did not run: <reason>` above the suggestions and carry on, since the picks still file as rows.
 
-### An open digest
+## Step 4: suggest two at most
 
-An issue or row carrying the phrase `minor friction digest` is an open digest, which covers no candidate under test 5 in `filter.md`. A candidate matching one of its lines has now recurred, so it graduates.
+Show the two costliest, highest cost first, or the one when only one is left. Never list what was dropped, and never say how many more there were.
 
-- Show it under `## Worth filing` as a report of its own, labeled graduated from that digest, since graduating lifts it over the floor
-- Leave the open digest as it is, adding no follow-up to it
-- A candidate matching nothing in it reads as new, so it sorts by the floor like any other
+```markdown
+**1. <short title>** (<new, or follow-up on #n or the open row <title>>)
 
-## Step 4: present the shortlist
+- **What happened:** <the occasions, or the damage>
+- **Cost:** <what it cost, with the number>
+- **Fix:** <direction, one sentence>
+```
 
-Run tests 5 and 6 on each survivor, then merge by surface and sort by the cost floor per `filter.md`. Show the reports, the digest, and the dropped list in the shape it fixes, and stop for the operator's pick. File nothing the operator did not pick.
+Then ask one question, shaped per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`, and stop for the answer. Name each suggestion in the options by its short title.
 
-### Asking for the picks
-
-Ask for one choice whose first option is the suggested set, shaped per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`. Suggest the reports worth filing now, and name every survivor by its short title, so the operator picks by the names the list shows.
-
-- Name the digest as in the set or left out, since it files a record too and goes out only on the operator's word
-- Beside the set, offer two options, going through the reports one by one and filing none. Read none as the answer for every survivor, and ask nothing more.
-- Go one by one only when the operator picks that option. Give each survivor its own question, four to a call, highest cost first and the digest last.
-- Leave a survivor unasked there only when the operator stops the questions, and say which ones those were
+- With two suggestions, offer filing both, filing only the first, filing only the second, and filing none
+- With one, offer filing it and filing none
+- Put your recommendation first, and file nothing the operator did not pick
 
 ## Step 5: file each pick
 
-File each pick by the `route` Step 3 read, one record per pick. When the operator says board with the picks, run Step 3's read again with `--board` and match the picks against the open rows it reaches before filing. A picked digest is one record holding every digest line, never one record per line.
+File each pick by the `route` Step 3 read, one record per pick. When the operator says board with the picks, run Step 3's read again with `--board` and match the picks against the open rows it reaches before filing.
 
 - `route: board`: invoke `canon:task-create` once per pick, carrying the evidence in full. Strip nothing, since the board is not public.
 - `route: checkout`: invoke `canon:canon-feedback` once per pick, carrying the evidence in full, project names included.
@@ -101,17 +103,12 @@ A follow-up on an open row names that row. On `checkout`, a follow-up on a row o
 
 ### Filing on the issue queue
 
-Invoke `canon:canon-feedback` once per pick, carrying the candidate's evidence from this session in full, being the commands, the outputs, the rounds, and the cost.
+Invoke `canon:canon-feedback` once per pick, carrying the evidence from this session in full, being the commands, the outputs, the rounds, and the cost.
 
 Each pick becomes a public issue. Strip every project path and project name from the carried evidence first, and name the project by kind, as `canon-feedback` does for its project field.
 
 - A new report goes through as a new issue
 - A follow-up names its issue number, so `canon-feedback` builds the follow-up block
-- A project-only candidate the operator picks anyway goes to the project's own board through `task-create`, never to the toolkit
-
-### Filing a digest
-
-File a picked digest in the fields `filter.md` fixes under `## Digest`, so `canon feedback` or `task-create` gets a surface, an observation, and a fix for every line. File a graduated pick as a new report, carrying the open digest's number or row title as evidence that it recurred.
 
 ### Reporting
 
