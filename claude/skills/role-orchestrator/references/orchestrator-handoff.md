@@ -1,6 +1,6 @@
 ---
 title: Orchestrator handoff runbook
-description: Retirement act the wind-down owes the fleet it dispatched, the talk sessions it exempts, the four sections an orchestrating session adds over the shared session map, where a lesson goes from a session that never commits, and the resume invocation the file carries out
+description: Retirement act the wind-down owes the fleet it dispatched, the talk sessions it exempts, the sections an orchestrating session adds over the shared session map, the file the operator's preferences go to, where a lesson goes from a session that never commits, and the resume invocation the file carries out
 ---
 
 ## Retire what the wave delivered
@@ -67,11 +67,13 @@ Settle all four steps below before the door writes, so one write carries the cor
    - It sits there because a decision is read against the state it was taken in
 2. Add `## Talk sessions held open` directly after that, one line per open talk session giving its name, its `sessionId`, and its row, or `None.`.
    - The next session reads it to know which sessions it must not retire on a delivery
-3. Add `## Operator preferences` directly after that, one line per answer with no reasoning, from the prior map, the kickoff, and this session.
+3. Write each preference the operator stated since the last handoff to `.canon/dispatch/preferences.md`, one bullet per answer with no reasoning.
+   - Copy none of them into the map, since the closing block names the file
    - Record only what the operator chose that differs from a runbook, quoted in their own words, and never a runbook's default
-   - Core sections cannot hold them, and the next session would otherwise ask the operator again
-   - Leave out where each role runs, which `.canon/dispatch/launch.md` holds, and record only a spoken change still covering a live wave
-   - Omit the section when no answer differs from a runbook
+   - Read the file right before the write and keep every line it holds, dropping one only on the operator's word
+   - Start a missing file under `# Operator preferences` with the lines of the prior map's `## Operator preferences` section, since a resume stops reading that section once the file exists
+   - Leave out where each role runs, which `.canon/dispatch/launch.md` holds, and a choice covering only a live wave, which goes under step 1 with its `(until <event>)`
+   - Write no file when no answer differs from a runbook
 4. Close the file with the block below under a `## Resume` heading, resolving each runbook path to an absolute one as you write it.
    - The heading is what keeps the block out of the map's word count
    - Paste `${CLAUDE_SKILL_DIR}/references/orchestrator-resume.md` resolved in place of `<RESUME_RUNBOOK>`
@@ -81,6 +83,8 @@ Settle all four steps below before the door writes, so one write carries the cor
 ## Resume
 
 Resume by loading the orchestrator skill and asking it to resume after a compaction. This repository spells that `/canon:role-orchestrator` followed by the request. Following <RESUME_RUNBOOK> reaches the same place with no skill loaded at all.
+
+The operator's standing preferences are in `.canon/dispatch/preferences.md`, when that file exists.
 
 That resume reads the board and stops. It restarts nothing, so the review poll is a second thing owed here, and <POLL_RUNBOOK> holds the background start and the condition. Do not reach for `session-resume`, which reads only the session's own compact note, with no board or map, and restarts no poll.
 ```
@@ -97,7 +101,7 @@ A decision is in force or it is history, and only the first changes what the nex
 
 The delegated-authority section is the orchestrator's alone because a worker holds no delegation to have exercised, and a section a session cannot fill teaches its reader to skip the file. The closing block is the orchestrator's because it restarts a review poll no other role runs.
 
-- The substitution sits in step 3 because that step ends the write
+- The substitution sits in step 4 because that step ends the write
 - The variable expands while this runbook renders, never when the handoff is read back
 - A path left unresolved reaches a session holding no skill as a string matching nothing. `orchestrator-poll.md` resolves its script at the same point.
 
