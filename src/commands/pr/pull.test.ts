@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  everyTouchedPath,
   forgetGhReads,
   gh,
   isNotFound,
@@ -23,6 +24,26 @@ import {
   waitSleep,
 } from '@/commands/pr/pull'
 import { commentRowOf } from '@/pr/rest'
+
+describe('everyTouchedPath', () => {
+  it('should name a renamed file under both paths beside added and removed ones', () => {
+    const touched = everyTouchedPath({
+      present: new Map([
+        ['src/new.ts', true],
+        ['src/edited.ts', false],
+      ]),
+      removed: ['src/gone.ts'],
+      renamedFrom: new Map([['src/new.ts', 'src/old.ts']]),
+    })
+
+    expect(touched.toSorted()).toEqual([
+      'src/edited.ts',
+      'src/gone.ts',
+      'src/new.ts',
+      'src/old.ts',
+    ])
+  })
+})
 
 describe('parsePullNumber', () => {
   it.each(['3348]', '33x8', '0', '007', '-1', '#12', '', ' 12', '1.5'])(

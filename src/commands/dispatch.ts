@@ -32,7 +32,7 @@ import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import { readEvidenceGate } from '@/commands/pr/gates'
 import { openPullOf } from '@/commands/pr/list'
 import {
-  everyChangedPath,
+  everyTouchedPath,
   listPullFiles,
   pullRefusalMessage,
   readPages,
@@ -408,7 +408,7 @@ function handoverDeps(root: string): HandoverDeps {
     },
     files: async (number) => {
       const files = await listPullFiles(root, number)
-      return files === undefined ? undefined : everyChangedPath(files)
+      return files === undefined ? undefined : everyTouchedPath(files)
     },
     roster: projectRoster(root),
   }
