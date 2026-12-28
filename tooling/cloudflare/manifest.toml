@@ -2,4 +2,4 @@
 name = "cloudflare"
 extends = ""
 runtime = "bun"
-scaffold = "npm create cloudflare@latest {{name}} -- --type hello-world --lang ts --no-deploy --no-git"
+scaffold = "npm create cloudflare@2 {{name}} -- --type hello-world --lang ts --no-deploy --no-git"

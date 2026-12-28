@@ -17,8 +17,9 @@ Both workflows ship to every cloudflare project, and each reads the Wrangler con
 
 ## Scaffold
 
-The manifest's scaffold starts a new project as a TypeScript Worker from the `hello-world` template, through `npm create cloudflare@latest` with deploy and git both off. `canon tooling scaffold cloudflare` runs it in an empty folder.
+The manifest's scaffold starts a new project as a TypeScript Worker from the `hello-world` template, through `npm create cloudflare@2` with deploy and git both off. `canon tooling scaffold cloudflare` runs it in an empty folder.
 
+- The pin holds major 2, since `create-cloudflare` 3.0.0 only prints a retirement notice and exits without making a project. A later 2.x fix still arrives.
 - The starter installs its own dependencies, since `create-cloudflare` runs the install itself.
 - A project already on `astro` or `vite-react` never takes this scaffold. It syncs the stack onto the framework it has.
 - The stack extends nothing and ships no scripts, so `canon tooling verify cloudflare` syncs `base` onto the starter first, as `canon init` would
