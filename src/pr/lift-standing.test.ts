@@ -276,6 +276,75 @@ describe('readBaseReading over stamped examples', () => {
     })
   })
 
+  it('should read stale on a moved standard when the head was forked before the stamp files', async () => {
+    await git('checkout', '-q', 'main')
+    await git('rm', '-q', '-r', 'examples/stamps')
+    await git('commit', '-q', '-m', 'drop stamps')
+    await git('checkout', '-q', '-B', 'feat')
+    const head = await commit({ [EXAMPLE]: '# Plan\n\nReworked.\n' })
+    await moveBase({
+      [STAMPS]: STAMPS_SOURCE,
+      [STANDARD]: '# Standard\n\nReworded.\n',
+    })
+
+    expect(await readBaseReading(runner, 1, head, 'origin/main')).toEqual({
+      standing: 'stale',
+      moved: [STANDARD],
+    })
+  })
+
+  it('should read stale when the base added an example stamping a standard the branch writes', async () => {
+    const added = 'examples/stamps/planning/added.toml'
+    const head = await commit({
+      [STANDARD]: '# Standard\n\nReworded.\n',
+      [STAMPS]: `"${STANDARD}" = "dc9404a1"\n`,
+    })
+    await moveBase({
+      'examples/planning/added.md': '# Added\n',
+      [added]: STAMPS_SOURCE,
+    })
+
+    expect(await readBaseReading(runner, 1, head, 'origin/main')).toEqual({
+      standing: 'stale',
+      moved: [added],
+    })
+  })
+
+  it('should stay fresh when the base added an example stamping a standard the branch leaves alone', async () => {
+    const head = await commit({
+      [STANDARD]: '# Standard\n\nReworded.\n',
+      [STAMPS]: `"${STANDARD}" = "dc9404a1"\n`,
+    })
+    await moveBase({
+      'examples/planning/added.md': '# Added\n',
+      'examples/stamps/planning/added.toml': `"${FOLDER_STANDARD}" = "a5c1a9bf"\n`,
+    })
+
+    expect(await readBaseReading(runner, 1, head, 'origin/main')).toEqual({
+      standing: 'fresh',
+    })
+  })
+
+  it('should read unknown when a stamp file the base added does not parse', async () => {
+    const head = await commit({ [STANDARD]: '# Standard\n\nReworded.\n' })
+    await moveBase({ 'examples/stamps/planning/added.toml': '"broken\n' })
+
+    expect(await readBaseReading(runner, 1, head, 'origin/main')).toEqual({
+      standing: 'unknown',
+    })
+  })
+
+  it('should stay fresh when the base deleted an unrelated example and its stamp file', async () => {
+    const head = await commit({ [EXAMPLE]: '# Plan\n\nReworked.\n' })
+    await git('checkout', '-q', 'main')
+    await git('rm', '-q', '-r', FOLDER_EXAMPLE, FOLDER_STAMPS)
+    await git('commit', '-q', '-m', 'drop folder example')
+
+    expect(await readBaseReading(runner, 1, head, 'origin/main')).toEqual({
+      standing: 'fresh',
+    })
+  })
+
   it('should name a stamped standard the base renamed by the path the stamp cites', async () => {
     const head = await commit({ [EXAMPLE]: '# Plan\n\nReworked.\n' })
     await git('checkout', '-q', 'main')
@@ -306,8 +375,11 @@ describe('readBaseReading over stamped examples', () => {
     })
   })
 
-  it('should stay fresh when the head carries no stamp files under its own examples', async () => {
+  it('should stay fresh when neither side carries stamp files under its examples', async () => {
+    await git('checkout', '-q', 'main')
     await git('rm', '-q', '-r', 'examples/stamps')
+    await git('commit', '-q', '-m', 'drop stamps')
+    await git('checkout', '-q', '-B', 'feat')
     const head = await commit({ 'examples/demo.ts': 'export {}\n' })
     await moveBase({ [STANDARD]: '# Standard\n\nReworded.\n' })
 
