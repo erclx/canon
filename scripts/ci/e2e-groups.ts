@@ -39,6 +39,7 @@ export const E2E_GROUPS = {
     'src/take/film-slow.e2e.test.ts',
     'src/take/stills.e2e.test.ts',
     'src/tooling/screenshot-mask.e2e.test.ts',
+    'src/tooling/screenshot-parallel.e2e.test.ts',
     'src/tooling/screenshot-reflow.e2e.test.ts',
   ],
 } as const satisfies Record<string, readonly string[]>
