@@ -14,7 +14,7 @@ One batch is one pull request, and one pull request is one plan file, named for 
 - A `**Batch N**` sub-heading inside one file's `## Files to touch` shares that branch across every batch, so the first merge strands the rest
 - Write a plan opening five batches as five files before the first line of any of them
 - Name every plan file in the one `canon:plan-change` call, by its `.canon/plans/feature-<slug>.md` path, since the plugin's plan guard passes the plans a call names and refuses any other
-- Call it again for a plan the call left out. A call naming none covers one new plan.
+- Call it again for a plan the call left out. A call naming none, or only plans already there, covers one new plan.
 - Put two fixes that must be undone apart in two pull requests, since `canon pr merge` lands each one as a single squash commit
 
 ### Splitting one task
