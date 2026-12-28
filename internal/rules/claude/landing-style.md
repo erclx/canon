@@ -18,6 +18,8 @@ paths:
 
 - Read the accent as `--color-accent`, whose pair is the pip's own in `FAVICON_COLORS`, so the page, favicon, and card share one hue. A second hue splits the one signal the page carries.
 - Color the mark's pip from `--pip`, which `base.astro` sets from `FAVICON_COLORS`, since the mark is drawn from its own pair rather than a page token.
-- Keep the accent to the section marker in the nav, the focused prompt, and the live state a product view shows, such as a working session, an active skill, a refusal, or a branch.
+- Keep the accent to the mark's pip, the fill of the one refusal card, the prompt in shell mode, and a copy that failed.
+- Mark the current header link in heavier ink, never the accent, with room kept for that weight.
 - Draw every action, link, and focus ring in ink, so a control never borrows the accent to look pressed.
 - Reach for `--color-success`, `--color-waiting`, or a surface and border token for any other state.
+- Keep `--color-pick`, `--color-pull-request`, and `--color-mascot` inside the agent list.
