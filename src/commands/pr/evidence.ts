@@ -640,7 +640,7 @@ async function readHeadTables(
 }
 
 /** Runs `task` over `inputs` with at most `limit` in flight, keeping input order. */
-async function mapPool<T, R>(
+export async function mapPool<T, R>(
   inputs: readonly T[],
   limit: number,
   task: (input: T) => Promise<R>,

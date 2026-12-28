@@ -10,6 +10,7 @@ import {
   type WriteOutcome,
 } from '@/pr/post'
 import type { PostFacts } from '@/pr/post-links'
+import type { ReviewRow } from '@/pr/review-scope'
 import { type DiffFile, markReply, type ReviewThread } from '@/pr/threads'
 
 const HEAD = 'a'.repeat(40)
@@ -26,7 +27,8 @@ interface Answers {
   readonly comment?: PostRead<PostedComment>
   readonly commit?: PostRead<string>
   readonly changed?: PostRead<PostFacts['changed']>
-  readonly reviews?: PostRead<PostFacts['reviews']>
+  /** Numbered from 1 in the order given, below the id every write answers with. */
+  readonly reviews?: PostRead<readonly ReviewRow[]>
   readonly comments?: PostRead<PostFacts['comments']>
   readonly diff?: PostRead<readonly DiffFile[]>
   readonly threads?: PostRead<readonly ReviewThread[]>
@@ -63,7 +65,13 @@ function fakeApi(answers: Answers = {}) {
     },
     readReviews: async () => {
       reads.push('reviews')
-      return answers.reviews ?? { kind: 'read', value: [] }
+      const { reviews = { kind: 'read', value: [] } } = answers
+      return reviews.kind === 'read'
+        ? {
+            kind: 'read',
+            value: reviews.value.map((row, at) => ({ id: at + 1, ...row })),
+          }
+        : reviews
     },
     readComments: async () => {
       reads.push('comments')
@@ -262,6 +270,151 @@ describe('post', () => {
         mayHaveLanded: false,
       })
       expect(sent).toEqual([])
+    })
+  })
+
+  describe('the box on an earlier open review', () => {
+    const CODE_MARK = `<!-- review-pr: commit=${OLD} read-at=2026-12-28T10:00:00Z -->`
+    const UI_MARK = `<!-- review-ui: head=${OLD} -->`
+    const CLOSE = '## Review closed\n\nAll fixed.\n'
+    const BOX = '> [!WARNING]\n> **2 findings to fix**\n\n'
+    const REST =
+      '0 critical, 2 should-fix, 0 minor.\n\n> quoted \u2014 text\n\n'
+    const open = (box = BOX, mark = CODE_MARK, heading = '## Review') => ({
+      body: `${heading}\n\n${box}${REST}${mark}`,
+    })
+    const listing = (...value: ReviewRow[]) => ({
+      kind: 'read' as const,
+      value,
+    })
+    const REVIEW: PostTarget = { kind: 'review' }
+
+    it('should be cleared by a close, with the rest of the review as it was', async () => {
+      const { api, sent } = fakeApi({ reviews: listing(open(), open()) })
+
+      const record = await run(api, REVIEW, CLOSE)
+
+      const cleared = `## Review\n\n${REST}${CODE_MARK}`
+      expect(sent.slice(1)).toEqual([
+        { target: { kind: 'edit-review', id: 1 }, body: cleared },
+        { target: { kind: 'edit-review', id: 2 }, body: cleared },
+      ])
+      expect(record).toMatchObject({
+        isOk: true,
+        id: 11,
+        callouts: { cleared: [1, 2], left: [] },
+      })
+    })
+
+    it('should be cleared when a standing close is rewritten', async () => {
+      const { api } = fakeApi({ reviews: listing(open()) })
+
+      const record = await run(api, { kind: 'edit-review', id: 11 }, CLOSE)
+
+      expect(record).toMatchObject({ callouts: { cleared: [1] } })
+    })
+
+    it('should be cleared from a body with Windows line endings', async () => {
+      const body = open().body.replaceAll('\n', '\r\n')
+      const { api, sent } = fakeApi({ reviews: listing({ body }) })
+
+      await run(api, REVIEW, CLOSE)
+
+      expect(sent[1]?.body).toBe(
+        `## Review\n\n${REST}${CODE_MARK}`.replaceAll('\n', '\r\n'),
+      )
+    })
+
+    it.each([
+      ['code', CLOSE, { cleared: [1], left: [] }],
+      [
+        'UI',
+        `## UI review closed\n\nAll passed.\n\n${UI_MARK}\n`,
+        { cleared: [2], left: [] },
+      ],
+    ])(
+      'should be cleared by a %s close on its own kind alone',
+      async (_name, close, callouts) => {
+        const { api } = fakeApi({
+          reviews: listing(open(), open(BOX, UI_MARK, '## UI review')),
+        })
+
+        const record = await run(api, REVIEW, close)
+
+        expect(record).toMatchObject({ callouts })
+      },
+    )
+
+    it.each([
+      ['carries no marker', open(BOX, 'A person wrote this.')],
+      ['opens on no box', open('')],
+      ['is a close itself', open(BOX, CODE_MARK, '## Review closed')],
+      ['went up after the close', { id: 12, ...open() }],
+    ])('should be left alone on a review that %s', async (_name, row) => {
+      const { api, sent } = fakeApi({ reviews: listing(row) })
+
+      const record = await run(api, REVIEW, CLOSE)
+
+      expect(sent).toHaveLength(1)
+      expect(record).toMatchObject({ callouts: { cleared: [], left: [] } })
+    })
+
+    it('should be left and named when it is not the two lines a review writes', async () => {
+      const long = '> [!WARNING]\n> **2 findings**\n> and a third line\n\n'
+      const { api, sent } = fakeApi({ reviews: listing(open(long)) })
+
+      const record = await run(api, REVIEW, CLOSE)
+
+      expect(sent).toHaveLength(1)
+      expect(record).toMatchObject({ callouts: { left: [{ id: 1 }] } })
+    })
+
+    it('should be named as left when GitHub refuses, with the close still posted', async () => {
+      const { api } = fakeApi({
+        reviews: listing(open(), open()),
+        write: [SENT, { kind: 'refused', detail: 'HTTP 403' }, SENT],
+      })
+
+      const record = await run(api, REVIEW, CLOSE)
+
+      expect(record).toMatchObject({
+        isOk: true,
+        reason: 'posted',
+        callouts: { cleared: [2], left: [{ id: 1, detail: 'HTTP 403' }] },
+      })
+    })
+
+    it('should be reported unread when the reviews cannot be listed', async () => {
+      const { api } = fakeApi({
+        reviews: { kind: 'failed', detail: 'HTTP 502' },
+      })
+
+      const record = await run(api, REVIEW, CLOSE)
+
+      expect(record).toMatchObject({
+        isOk: true,
+        callouts: { cleared: [], left: [], failure: 'HTTP 502' },
+      })
+    })
+
+    it('should not be read when the close never landed', async () => {
+      const { api, reads } = fakeApi({
+        reviews: listing(open()),
+        write: { kind: 'unconfirmed', detail: 'timeout' },
+      })
+
+      await run(api, REVIEW, CLOSE)
+
+      expect(reads).not.toContain('reviews')
+    })
+
+    it.each([
+      ['an open review', REVIEW, CLEAN],
+      ['a comment', { kind: 'comment' } as const, CLOSE],
+    ])('should be kept by %s', async (_name, target, body) => {
+      const { api } = fakeApi({ reviews: listing(open()) })
+
+      expect(await run(api, target, body)).not.toHaveProperty('callouts')
     })
   })
 

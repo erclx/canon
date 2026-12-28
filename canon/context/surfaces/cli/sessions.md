@@ -16,7 +16,7 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 Holds the readers and writers behind `canon pr`, over REST wherever GitHub offers it. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
 
 - `rest.ts` is the one boundary where REST payloads take the folder's field names
-- `head.ts` and `checks.ts` key on the remote tip, not the local branch, and `checks.ts` tells a conflicted branch from runs that have not started
+- `head.ts` and `checks.ts` key on the remote tip, not the local branch. `checks-wait.ts` ends only when two reads agree, since GitHub lists a job once those it needs finish
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
 - `preview.ts` and `local.ts` find the two addresses. `drive-copy.ts` owns a UI pass's checkout, copy, and server per app `preview-target.ts` picks, and `prove.ts` runs a proof command there
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate
@@ -43,7 +43,8 @@ Holds the split behind `canon pr post`, `thread --threads`, and `resolve`. Only 
 
 - `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, and a refused reply goes back into the comment.
 - The module decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
-- A reply matches on severity and the original line, since GitHub nulls the current one after a push. Two matches, or a finding the review still lists, keep it in the comment.
+- A reply matches on severity and any original line, since GitHub nulls the current one after a push. Two matches, or a finding the review still lists, keep it in the comment.
+- A close clears the warning box from earlier open reviews of its kind once it is up, so a failure there never costs the close
 - A reply a response sent ends on a hidden marker, since the reviewer and the worker post from one account and a later edit has to find its own
 
 ### `src/listeners/`

@@ -87,6 +87,26 @@ describe('linkPost', () => {
       },
     )
 
+    it('should match a span by a line inside it', () => {
+      expect(linkLine('## Review response', '`local.ts` line 371')).toBe(
+        `[\`local.ts\` line 371](${blob(LOCAL, 'L366-L371')})`,
+      )
+    })
+
+    it('should leave a line two reviewed spans hold plain', () => {
+      const line = '`local.ts` line 368: fixed.'
+      const reviews = [
+        {
+          body: review(
+            finding(LOCAL, 'L366-L371'),
+            finding(LOCAL, 'L360-L368'),
+          ),
+        },
+      ]
+
+      expect(linkLine('## Review response', line, { reviews })).toBe(line)
+    })
+
     it.each([
       ['another line', '`drive-copy.md` line 124'],
       ['a name that only ends alike', '`copy.md` line 123'],

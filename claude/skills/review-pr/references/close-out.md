@@ -1,11 +1,11 @@
 ---
-title: Rewrite a repeated close-out, clear old callouts, and raise the risk label
-description: The branch of review-pr Step 4 which replaces a standing close-out in place rather than posting a second one, the edit every close makes to drop the callout from each earlier open review, and the risk label any pass can raise
+title: Rewrite a repeated close-out, check the old callouts, and raise the risk label
+description: The branch of review-pr Step 4 which replaces a standing close-out in place rather than posting a second one, the record that says which earlier callouts a close cleared, and the risk label any pass can raise
 ---
 
 # After a close-out
 
-Part of Step 4 of `review-pr`. Only a close repeating a standing one runs the rewrite, every close clears the earlier callouts, and any pass can raise the risk. The body shape and the marker still come from `post.md`.
+Part of Step 4 of `review-pr`. Only a close repeating a standing one runs the rewrite, every close reads which earlier callouts were cleared, and any pass can raise the risk. The body shape and the marker still come from `post.md`.
 
 ## A close that repeats the standing one
 
@@ -50,29 +50,13 @@ The marker answers both, because `PUT` replaces the body and the marker is in it
 - `submittedAt` still stays at the original submission, and the poll's age test reads it
 - A rewritten close-out therefore ages from when it first landed, which is the right reading for a thread waiting on a human
 
-## Clear the earlier callouts
+## The earlier callouts
 
-A callout on a finished review still reads as something owed. Once a close has posted, first or rewritten, list each open review this skill posted that still opens on one:
+A callout on a finished review still reads as something owed, so `canon pr post` drops it from each earlier open review this skill posted once a close is up, first or rewritten. Read `callouts` on the record it printed.
 
-```bash
-gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | select((.body // "") | (split("\n") | (.[0] | rtrimstr("\r")) == "## Review" and ((.[2] // "") | startswith("> [!"))) and contains("<!-- review-pr: commit=")) | .id'
-```
-
-Write each body back without the callout's two lines and the blank under them:
-
-```bash
-gh api 'repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>' --jq '.body | split("\n") | .[0:2] + .[5:] | join("\n")' > <main-root>/.canon/tmp/pr/review/body-<number>-<review-id>.md
-```
-
-Read the written file. Its third line is the count line, and a file reading otherwise is left unposted. Then replace the review:
-
-```bash
-canon pr post <number> --body-file <main-root>/.canon/tmp/pr/review/body-<number>-<review-id>.md --edit-review <review-id> --json
-```
-
-- The edit keeps the heading, the count line, every finding in the comment, and the marker, and leaves the threads as they are
-- The marker in the filter is what keeps a review by a person or another bot out of the list, so never edit one it does not print
-- A refusal leaves that callout standing. Name the review and the `reason` in the Step 5 output, and never hold the close for it.
+- `cleared` names the reviews that lost their callout, and nothing else in them changed
+- Name each review in `left` with its `detail`, or the `failure` when the reviews went unlisted, in the Step 5 output, and never hold the close for it
+- A record with no `callouts` came from an installed command older than this page. Say the earlier callouts still stand.
 
 ## Raising the risk
 

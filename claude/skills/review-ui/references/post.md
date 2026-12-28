@@ -193,7 +193,7 @@ The orchestrator's poll reads it off the last non-empty line to decide whether t
 
 - Post a review, never an issue comment, an approval, or a change request, since the poll reads none of those
 - Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead of posting when Step 1's newest verdict reads `## UI review closed` at an older head and this pass closes too
-- After a close posts, clear the earlier callouts per `## Clear the earlier callouts` in that file
+- After a close posts, read which earlier callouts it cleared per `## The earlier callouts` in that file
 - Record the instant just before the post, in UTC, as `<posted-at>`, since Step 9 keeps only later review-event runs and the code review fires one too
 
 ```bash

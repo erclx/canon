@@ -164,11 +164,8 @@ export function namesIn(body: string): PostNames {
 }
 
 /** The lines a finding was read at, taken from its address. */
-export interface ReviewedLines {
+export interface ReviewedLines extends FindingSpan {
   readonly commit: string
-  readonly path: string
-  readonly first: number
-  readonly last: number
 }
 
 /** The path as the file is named, or as the address spells it when it does not decode. */
@@ -238,28 +235,41 @@ function reviewedLines(facts: PostFacts): ReviewedLines[] {
   })
 }
 
-/**
- * Whether a response's file and line name these lines. A response may shorten
- * the path and give a span's first line alone, so those two decide.
- */
-export function isNamedBy(
-  name: { readonly file: string; readonly first: number },
-  { path, first }: { readonly path: string; readonly first: number },
-): boolean {
-  return (
-    first === name.first &&
-    (path === name.file || path.endsWith(`/${name.file}`))
-  )
+/** The lines a finding covers in one file. */
+export interface FindingSpan {
+  readonly path: string
+  readonly first: number
+  readonly last: number
 }
 
-/** The reviewed address a response's file and line name, or none when two files answer to the name. */
+/**
+ * The spans a response's file and line name. A response may shorten the path
+ * and give any line of a span, so one starting on the line comes first, and a
+ * span holding it counts only when none does.
+ */
+export function namedAmong<T extends FindingSpan>(
+  { file, first: line }: { readonly file: string; readonly first: number },
+  spans: readonly T[],
+): T[] {
+  const inFile = spans.filter(
+    ({ path }) => path === file || path.endsWith(`/${file}`),
+  )
+  const starting = inFile.filter(({ first }) => first === line)
+  if (starting.length > 0) return starting
+  return inFile.filter(({ first, last }) => first < line && line <= last)
+}
+
+/** The reviewed address a response's file and line name, or none when two files, or two spans around the line, answer to the name. */
 function findReviewed(
   name: Extract<Named, { kind: 'finding' }>,
   reviewed: readonly ReviewedLines[],
   repoUrl: string,
 ): string | undefined {
-  const matches = reviewed.filter((lines) => isNamedBy(name, lines))
+  const matches = namedAmong(name, reviewed)
   if (new Set(matches.map(({ path }) => path)).size !== 1) return undefined
+  const around = matches.filter(({ first }) => first !== name.first)
+  const spans = new Set(around.map(({ first, last }) => `${first}-${last}`))
+  if (spans.size > 1) return undefined
   const found = matches.find(({ last }) => last === name.last) ?? matches[0]
   if (found === undefined) return undefined
   const { commit, path, first, last } = found

@@ -1,6 +1,6 @@
 ---
 title: Read the retried tests
-description: Part of Step 3 of review-pr, which reads the job logs for tests that passed only on a retry, waits for running jobs before a close, and grades or relays what it finds
+description: Part of Step 3 of review-pr, which lists the tests that passed only on a retry, waits for running jobs before a close, and grades or relays what it finds
 ---
 
 # Read the retried tests
@@ -9,19 +9,38 @@ Part of Step 3 of `review-pr`, run on every pass. A check stays green when a tes
 
 ## Read the logs
 
+A pass that already carries a finding posts now, so read once, since the next head gets its own read:
+
 ```bash
-gh api --paginate "repos/{owner}/{repo}/commits/<headRefOid>/check-runs?per_page=100" --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion != "skipped") | [.id, .status, .name] | @tsv' | { n=0; while IFS=$'\t' read -r id state name; do n=$((n+1)); if [ "$state" != completed ]; then echo "pending: $name"; continue; fi; log=$(gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null) || { echo "unread: $name"; continue; }; found=$(printf '%s\n' "$log" | LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' | grep -aE -A 50 ' [0-9]+ flaky$' | grep -a '›') && printf 'in: %s\n%s\n' "$name" "$found"; done; echo "checks read: $n"; }
+canon pr checks <number> --retried --json
 ```
 
-- Each test sits under its `in:` line as project, file, line, and title. A runner that annotates prints it twice, which is one test.
-- The pattern is the summary Playwright writes. Vitest prints nothing for a retried pass, so an empty answer says nothing about unit tests.
-- Never read `checks read: 0`, an `unread:` line, a `pending:` line on a pass that posts, or a failed command as clean. Write `Retried tests unread: <names>` in the Step 5 output.
+A pass about to close waits for the running jobs first. Run this in the background and act on the wake:
 
-## Wait before a close
+```bash
+canon pr checks <number> --wait 1200 --retried --json
+```
 
-A `pending:` line means a job still runs. A pass that already carries a finding posts now, since the next head gets its own read.
+- Add `--skip <name>` to either call for each job the launch said not to wait on, by any part of its name, such as `--skip macos`
+- `retried` lists each test with its `file`, `line`, `title`, and `job`
+- The command reads the summary Playwright writes. Vitest prints nothing for a retried pass, so an empty list says nothing about unit tests.
+- When `tip` is not the `<headRefOid>` this pass read, a push landed, so nothing here answers for the head under review
 
-A pass about to close waits instead, in the background, until no check run on the head is unfinished, for at most 20 minutes. It then reads once more, and past the bound it closes and says which jobs went unread.
+## Read the record
+
+Never read any of these as clean. Write `Retried tests unread: <names>` in the Step 5 output, naming each job.
+
+| Record                      | What it means                                                           |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `unreadLogs` names a job    | It still ran, or its log could not be read                              |
+| `skipped` names a job       | It was left out as told                                                 |
+| `unmatchedSkips` names one  | The skip matched no job, so fix its spelling and run again              |
+| `logsRead` is 0             | No log was read at all                                                  |
+| `reason` reads `timeout`    | The wait ran out. Close, and say which jobs in `unfinished` went unread |
+| `reason` reads `conflicted` | No job will start until the branch is rebased, which the worker owes    |
+| Any other `reason`          | The read was refused, bar `finished`                                    |
+
+On `unknown option`, the installed command is older than this page. Run `canon pr checks <number> --json` for the state alone, and report the retried tests as unread for every job.
 
 ## Grade each test
 

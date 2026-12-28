@@ -213,29 +213,43 @@ export function resolveUiScope(listing: ReviewListing): UiScope {
   }
 }
 
+/** What one review body is, read off its heading and its last line. */
+export interface PassKind {
+  readonly family: 'code' | 'ui'
+  readonly isOpen: boolean
+  /** Whether it ends on its own family's marker, which a person's review does not. */
+  readonly isMarked: boolean
+}
+
+/** The pass a body opens as, or undefined under any other heading. */
+export function passKindOf(body: string): PassKind | undefined {
+  const heading = headingOf(body)
+  if (heading !== undefined) {
+    const isMarked = markerOf(body) !== undefined
+    return { family: 'code', isOpen: heading === '## Review', isMarked }
+  }
+  const { state } = resolveUiScope({ reviews: [{ body }] })
+  if (state === 'none') return undefined
+  const isMarked = UI_MARKER.test(lastLine(body) ?? '')
+  return { family: 'ui', isOpen: state === 'open', isMarked }
+}
+
 /**
  * The newest code pass and the newest UI pass, each only when its own marker
  * closes it, skipping any pass the operator dismissed. A body with no pass
  * heading never stands, nor does an older pass a newer one replaced.
  */
 export function standingPasses(reviews: readonly ReviewRow[]): ReviewRow[] {
-  let code: ReviewRow | undefined
-  let ui: ReviewRow | undefined
+  const newest = new Map<PassKind['family'], ReviewRow>()
   for (const row of reviews) {
     if (row.state === 'DISMISSED') continue
-    const body = row.body ?? ''
-    if (headingOf(body) !== undefined) code = row
-    else if (resolveUiScope({ reviews: [row] }).state !== 'none') ui = row
+    const kind = passKindOf(row.body ?? '')
+    if (kind !== undefined) newest.set(kind.family, row)
   }
-
-  const passes: ReviewRow[] = []
-  if (code !== undefined && markerOf(code.body ?? '') !== undefined) {
-    passes.push(code)
-  }
-  if (ui !== undefined && UI_MARKER.test(lastLine(ui.body ?? '') ?? '')) {
-    passes.push(ui)
-  }
-  return passes
+  const passes = (['code', 'ui'] as const).flatMap(
+    (family) => newest.get(family) ?? [],
+  )
+  return passes.filter((row) => passKindOf(row.body ?? '')?.isMarked === true)
 }
 
 /**

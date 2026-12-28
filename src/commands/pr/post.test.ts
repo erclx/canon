@@ -128,6 +128,37 @@ describe('canon pr post', () => {
     expect(payload()).toEqual({ body: REVIEW })
   })
 
+  it('should clear the box on the earlier review its own account wrote, after the close', async () => {
+    const row = (id: number, login: string) => ({
+      id,
+      user: { login },
+      body: `## Review\n\n> [!WARNING]\n> **1 finding to fix**\n\nCounts.\n\n<!-- review-pr: commit=${PINNED} read-at=2026-12-28T10:00:00Z -->`,
+      submitted_at: '2026-12-28T10:00:00Z',
+    })
+    writeFileSync(
+      join(dir, 'reviews.json'),
+      JSON.stringify([row(4, 'stranger'), row(5, 'me')]),
+    )
+    writeFileSync(bodyFile, '## Review closed\n\nAll fixed.\n')
+
+    const { record, exit } = await runPost([
+      '7',
+      '--body-file',
+      bodyFile,
+      '--review',
+    ])
+
+    expect(exit).toBe(0)
+    expect(record.callouts).toEqual({ cleared: [5], left: [] })
+    expect(writes()).toEqual([
+      'api -X POST repos/{owner}/{repo}/pulls/7/reviews --input -',
+      'api -X PUT repos/{owner}/{repo}/pulls/7/reviews/5 --input -',
+    ])
+    expect(payload()).toEqual({
+      body: `## Review\n\nCounts.\n\n<!-- review-pr: commit=${PINNED} read-at=2026-12-28T10:00:00Z -->`,
+    })
+  })
+
   describe('links', () => {
     const RESPONSE =
       '## Review response\n\n- `a.ts` line 4: fixed in `bbbbbbb`, not `deadbeef`.\n'

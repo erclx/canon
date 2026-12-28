@@ -70,6 +70,11 @@ case "$*" in
   [ -f "$fx/status-fail" ] && exit 1
   [ -f "$fx/status.json" ] && cat "$fx/status.json" || echo '{"total_count":0,"statuses":[]}'
   ;;
+*"/actions/jobs/"*"/logs")
+  call="$*"
+  id=${call##*/actions/jobs/}
+  cat "$fx/log-${id%/logs}.txt" 2>/dev/null || exit 1
+  ;;
 *"/actions/runs/"*"/jobs"*) [ -f "$fx/jobs.json" ] && cat "$fx/jobs.json" || exit 1 ;;
 *"/actions/runs/"[0-9]*) [ -f "$fx/run.json" ] && cat "$fx/run.json" || exit 1 ;;
 *"/actions/runs?"*) [ -f "$fx/runs.json" ] && cat "$fx/runs.json" || exit 1 ;;

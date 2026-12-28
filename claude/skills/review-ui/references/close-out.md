@@ -1,6 +1,6 @@
 ---
 title: Close out a UI review
-description: The branch of review-ui Step 7 which replaces a standing close in place rather than posting a second one, and the edit every close makes to drop the callout from each earlier open UI review
+description: The branch of review-ui Step 7 which replaces a standing close in place rather than posting a second one, and the record that says which earlier callouts a close cleared
 ---
 
 # Close out a UI review
@@ -56,25 +56,10 @@ The body ends on `<!-- review-ui: head=<head> -->` at the full head this pass dr
 - A submitted review cannot be deleted, which is why this rewrites the standing close rather than posting a fresh one
 - The standing verdict's frames sit under their own pass stamp on the frames branch, so the new body links this pass's frames and the old stay reachable by path
 
-## Clear the earlier callouts
+## The earlier callouts
 
-A callout on a finished review still reads as something owed. Once a close has posted, first or rewritten, list every open UI review that opens on one:
+A callout on a finished review still reads as something owed, so `canon pr post` drops it from each earlier open review this skill posted once a close is up, first or rewritten. Read `callouts` on the record it printed.
 
-```bash
-gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --jq '.[] | select((.body // "") | split("\n") | (.[0] | rtrimstr("\r")) == "## UI review" and ((.[2] // "") | startswith("> [!"))) | .id'
-```
-
-Write each body back without the callout's two lines and the blank under them:
-
-```bash
-gh api 'repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>' --jq '.body | split("\n") | .[0:2] + .[5:] | join("\n")' > <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md
-```
-
-Read the written file. Its third line is the count line, and a file reading otherwise is left unposted. Then replace the review:
-
-```bash
-canon pr post <number> --body-file <main-root>/.canon/tmp/pr/review-ui/body-<number>-<review-id>.md --edit-review <review-id> --json
-```
-
-- The edit keeps the heading, the count line, every box, and the marker, so the thread still shows what the pass found
-- A refusal leaves that callout standing. Name the review and the `reason` in the closing output, and never hold the close for it.
+- `cleared` names the reviews that lost their callout, and nothing else in them changed
+- Name each review in `left` with its `detail`, or the `failure` when the reviews went unlisted, in the closing output, and never hold the close for it
+- A record with no `callouts` came from an installed command older than this page. Say the earlier callouts still stand.

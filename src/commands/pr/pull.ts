@@ -131,6 +131,19 @@ export async function gh(
   return result.kind === 'read' ? result.stdout : null
 }
 
+/**
+ * One Actions job's log, or null when GitHub serves none. It goes around the
+ * etag store, which would keep megabytes of log nobody reads twice.
+ */
+export async function readJobLog(
+  cwd: string,
+  job: number,
+): Promise<string | null> {
+  const path = `repos/{owner}/{repo}/actions/jobs/${job}/logs`
+  const result = await ghPlain(cwd, ['api', path])
+  return result.kind === 'read' ? result.stdout : null
+}
+
 type GhRead =
   | { readonly kind: 'read'; readonly stdout: string }
   | { readonly kind: 'failed'; readonly stderr: string }

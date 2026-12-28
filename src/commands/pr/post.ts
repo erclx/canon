@@ -18,6 +18,7 @@ import {
 import { gitEnv } from '@/git/env'
 import type { BodyScan } from '@/labels/body-scan'
 import {
+  type CalloutReport,
   post,
   type PostApi,
   type PostRead,
@@ -105,6 +106,11 @@ export function registerPost(pr: Command): void {
         'An edit of either updates the threads and replies it posted. It opens no new',
         'one, and leaves a thread its text no longer names as it is.',
         '',
+        'Once a `## Review closed` or `## UI review closed` is up as a review, posted or',
+        'edited, the warning box comes off each earlier open review of the same kind',
+        'that the posting account wrote and that ends on its marker line. Nothing else',
+        'in those reviews changes, and nothing that fails there costs the close.',
+        '',
         'A review, a response, a close, or a rebase note goes out with links added:',
         '  a commit in backticks           to the commit, when GitHub knows it',
         '  a file and line in a response   to the line the review linked',
@@ -134,6 +140,8 @@ export function registerPost(pr: Command): void {
         'counts the links added. `threads` holds `opened`, `replied`, `edited`, and',
         '`kept`, each a list of severity, file, and line, and `kept` is what stayed in',
         'the comment. A refusal carries `message`, and `detail` where GitHub gave one.',
+        'A close adds `callouts`, with the review ids it `cleared`, each one `left` with',
+        'an `id` and a `detail`, and `failure` when the reviews could not be listed.',
         '',
         'Read `reason` on the JSON record:',
         '  posted        the comment or review is up',
@@ -330,13 +338,19 @@ function linkReads(
         : { kind: 'read', value: everyChangedPath(files) }
     },
     readReviews: async () => {
-      const own = await ownRows<RestReview>(
+      const own = await ownRows<RestReview & { readonly id: number }>(
         root,
         `repos/{owner}/{repo}/pulls/${number}/reviews`,
-        ['body', 'submitted_at'],
+        ['id', 'body', 'submitted_at'],
       )
       return own.kind === 'read'
-        ? { kind: 'read', value: own.value.map(reviewRowOf) }
+        ? {
+            kind: 'read',
+            value: own.value.map((row) => ({
+              ...reviewRowOf(row),
+              id: row.id,
+            })),
+          }
         : own
     },
     readComments: async () => {
@@ -559,6 +573,19 @@ function logThreads({ opened, replied, edited, kept }: ThreadReport): void {
   say(kept, 'kept in the comment')
 }
 
+/** Says which earlier reviews lost their warning box, and which still carry one. */
+function logCallouts({ cleared, left, failure }: CalloutReport): void {
+  if (cleared.length > 0) {
+    logInfo(`warning box cleared from review ${cleared.join(', ')}`)
+  }
+  for (const { id, detail } of left) {
+    logWarn(`The warning box on review ${id} still stands. ${detail}`)
+  }
+  if (failure !== undefined) {
+    logWarn(`No earlier warning box was looked for. ${failure}`)
+  }
+}
+
 async function runPost(
   number: string,
   opts: PostCommandOptions,
@@ -630,6 +657,7 @@ async function runPost(
 
   const { reason, id, url, linked, linkFailure, threads, threadFailure } =
     record
+  const { callouts } = record
   logStep(reason === 'posted' ? 'Posted' : 'Edited')
   logInfo(url)
   if (linked > 0) logInfo(plural(linked, 'link'))
@@ -640,10 +668,11 @@ async function runPost(
   if (threadFailure !== undefined) {
     logWarn(`A finding due a thread stayed in the comment. ${threadFailure}`)
   }
+  if (callouts !== undefined) logCallouts(callouts)
   outro()
   if (emitJson) {
     process.stdout.write(
-      `${JSON.stringify({ root, number: Number(number), reason, id, url, linked, ...(linkFailure !== undefined && { linkFailure }), threads, ...(threadFailure !== undefined && { threadFailure }), density })}\n`,
+      `${JSON.stringify({ root, number: Number(number), reason, id, url, linked, ...(linkFailure !== undefined && { linkFailure }), threads, ...(threadFailure !== undefined && { threadFailure }), ...(callouts !== undefined && { callouts }), density })}\n`,
     )
   }
   return 0

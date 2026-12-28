@@ -100,7 +100,7 @@ Read each test file the branch added or changed against the final filter in `can
 
 - A fixed-pause wait is a `should-fix`, since the end to end rules already forbid it
 - A test at a higher layer than it needs is `minor`, unless it is flaky or slows the gate measurably
-- On every pass, read `${CLAUDE_SKILL_DIR}/references/retried-tests.md` and run its log read, since a test that passed only on a retry leaves the check green
+- On every pass, read `${CLAUDE_SKILL_DIR}/references/retried-tests.md` and run the command it gives, since a test that passed only on a retry leaves the check green
 
 ### The testing section
 
@@ -161,7 +161,7 @@ A prior finding can also be settled by argument, such as a reply naming the plan
 
 Read `post.md`, `threads.md`, and `body-variants.md` under `${CLAUDE_SKILL_DIR}/references/`. They hold the body and the one call that posts it, the findings that become threads, and the callout with the added blocks and close-outs.
 
-Every close goes on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites a repeated one in place and clears old callouts.
+Every close goes on to `${CLAUDE_SKILL_DIR}/references/close-out.md`, which rewrites a repeated one in place and reads which old callouts the post cleared.
 
 - Treat a `density` entry on the post's record as a finding, regroup or split the item it names, and replace the posted review the way that file states
 - Read the record rather than the exit, since the post exits 0 on density alone

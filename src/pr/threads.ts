@@ -1,8 +1,8 @@
 import { bodyLines } from '@/markdown/scan'
 import {
   headingOf,
-  isNamedBy,
   NAMED_LINES,
+  namedAmong,
   OPEN,
   readFinding,
   RESPONSE,
@@ -190,7 +190,9 @@ function isEmptied(
 export interface Finding {
   readonly item: Item
   readonly name: FindingName
-  /** The lines its address names, only on a whole finding under a file's own heading. */
+  /** The lines its address names, whether or not its text is whole. */
+  readonly span?: ReviewedLines
+  /** The same lines, only on a whole finding under a file's own heading. */
   readonly at?: ReviewedLines
 }
 
@@ -216,6 +218,7 @@ export function findingsIn(
         file: named?.path ?? block.replace(/^`|`$/g, ''),
         ...(named !== undefined && { line: named.first }),
       },
+      ...(named !== undefined && { span: named }),
       ...(named !== undefined && item.isWhole && { at: named }),
     }
   })
@@ -375,8 +378,8 @@ export function answersLines(body: string): boolean {
 }
 
 /**
- * The one thread an answer names, or none when no thread or several match. A UI
- * box, a finding of another severity, and one the review still lists in its
+ * The one thread an answer names by any of its lines, or none when several match.
+ * A UI box, another severity's finding, and one the review still lists in its
  * comment each name a line too, and an older thread there is not theirs.
  */
 function threadFor(
@@ -390,22 +393,19 @@ function threadFor(
   if (line === undefined || isBox) return undefined
   const isSame = (other: string | undefined): boolean =>
     severity === undefined || other === undefined || other === severity
-  const isListed = listed.some(
-    ({ name: finding }) =>
-      finding.line !== undefined &&
-      isSame(finding.severity) &&
-      isNamedBy(
-        { file, first: line },
-        { path: finding.file, first: finding.line },
-      ),
-  )
-  if (isListed) return undefined
-  const matches = threads.filter(
-    (thread) =>
-      isNamedBy({ file, first: line }, thread) &&
-      isSame(severityOf(thread.body)),
-  )
-  return matches.length === 1 ? matches[0] : undefined
+  // A finding still in the comment stands beside the threads, so an answer to it reaches none.
+  const candidates = [
+    ...threads
+      .filter(({ body }) => isSame(severityOf(body)))
+      .map((thread) => ({ ...thread, thread })),
+    ...listed.flatMap(({ name: finding, span }) =>
+      span !== undefined && isSame(finding.severity)
+        ? [{ ...span, thread: undefined }]
+        : [],
+    ),
+  ]
+  const matches = namedAmong({ file, first: line }, candidates)
+  return matches.length === 1 ? matches[0].thread : undefined
 }
 
 export interface SplitResponse {
