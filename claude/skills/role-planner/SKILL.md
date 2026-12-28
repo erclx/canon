@@ -100,7 +100,7 @@ Each finding in a task written this way opens with the bold source-and-date labe
 The controlling session cannot watch this one read, so the messages below are owed and nothing else.
 
 - Read `${CLAUDE_SKILL_DIR}/../role-worker/references/first-note.md`, then announce the record as it lands, with its path, what the task file got wrong, and each unmet line. Write no summary.
-  - Name the origins beside the path, being any issue, intake, or groundwork folder, and list the outcomes only when the CLI has no `canon tasks from-plan`
+  - Name any issue, intake, or groundwork folder beside the path, the files `canon tasks waves --plan <plan>` reports shared, and the outcomes only when the CLI has no `canon tasks from-plan`
 - Announce plans three to a message when the session holds several rows, each linked as it lands, and send sooner on the last plan, on a stop, and on a plan that changes another row
 - In a background launch but a talk one, message the controller on a block and end the turn, since that launch denies the question tool. A hand launch messages, then asks.
 - Name the handed rows still unplanned when a reused session stops under `## Lifetime`
