@@ -1535,6 +1535,26 @@ async function checkCitedTask(
   )
 }
 
+/** What a cited blocker reads as: merged, still open, or neither where nothing confirms a merge. */
+export type BlockerState = 'settled' | 'open' | 'unconfirmed'
+
+/** Reads one cited task the way the parked-row check does, so a verb clears only what `validate` reports. */
+export async function readBlockerState(
+  cited: string,
+  root: string,
+  trunk: TrunkReader,
+): Promise<BlockerState> {
+  const { findings, untested } = await checkCitedTask(
+    'Up next',
+    cited,
+    cited,
+    root,
+    trunk,
+  )
+  if (findings.some(({ kind }) => kind === 'blocker-settled')) return 'settled'
+  return findings.length + untested.length === 0 ? 'open' : 'unconfirmed'
+}
+
 function settled(
   group: BoardGroup,
   subject: string,

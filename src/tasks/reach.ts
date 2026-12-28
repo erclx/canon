@@ -161,7 +161,7 @@ function stemOf(path: string): string {
  * archive is a folder below this one and is never walked, so a shipped plan
  * cannot claim a path against a branch building today.
  */
-async function otherPlans(
+export async function otherPlans(
   root: string,
   own: string,
 ): Promise<{ stem: string; declared: readonly string[] }[]> {

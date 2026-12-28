@@ -1,11 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { orderingPath } from '@/tasks/validate'
-import { planWaves, type WavesReport } from '@/tasks/waves'
+import {
+  applyWaves,
+  planShares,
+  planWaves,
+  type WavesReport,
+} from '@/tasks/waves'
 
 let ROOT: string
 
@@ -59,7 +64,7 @@ async function board(
     '| ---- | ------- | ------ | ---------- |',
     ...queued.map(
       (row) =>
-        `| ${cell(row)} | 1 file | worker | ${row.waiting ?? 'Planned, not dispatched yet'} |`,
+        `| ${cell(row)} | 1 file | worker, opus, high, background | ${row.waiting ?? 'Planned, not dispatched yet'} |`,
     ),
     '',
   ].join('\n')
@@ -410,21 +415,6 @@ describe('planWaves', () => {
     expect(stems(report)).toEqual([['b']])
   })
 
-  it('still places a row waiting on a held row and names the held row in after', async () => {
-    await board([
-      {
-        stem: 'a',
-        paths: ['src/a.ts'],
-        waiting: "Launch on the operator's word",
-      },
-      { stem: 'b', paths: ['src/b.ts'], waiting: 'Waits on [a](a.md)' },
-    ])
-
-    const report = await read()
-    expect(stems(report)).toEqual([['b']])
-    expect(report.waves[0].rows[0].after).toEqual(['a'])
-  })
-
   it('lists a held row that waits in a cycle as held alone', async () => {
     await board([
       {
@@ -562,6 +552,80 @@ describe('planWaves', () => {
     })
   })
 
+  describe('behind', () => {
+    const HELD = "Wave 5. Launch on the operator's word"
+
+    it('puts a row waiting on a held row in no wave and names the held row', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        {
+          stem: 'v1.2-b',
+          paths: ['src/b.ts'],
+          waiting: 'Wave 5. Launch after v1.1',
+        },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.held).toEqual(['v1.1-a'])
+      expect(report.behind).toEqual([{ stem: 'v1.2-b', held: ['v1.1-a'] }])
+    })
+
+    it('follows a wait two rows deep to the held row', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/b.ts'], waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.behind).toEqual([
+        { stem: 'v1.2-b', held: ['v1.1-a'] },
+        { stem: 'v1.3-c', held: ['v1.1-a'] },
+      ])
+    })
+
+    it('follows a wait through a row with no plan', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([])
+      expect(report.unplanned).toEqual(['v1.2-b'])
+      expect(report.behind).toEqual([{ stem: 'v1.3-c', held: ['v1.1-a'] }])
+    })
+
+    it('leaves a row in a wait cycle under cyclic alone', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/b.ts'], waiting: 'After v1.1 and v1.3' },
+        { stem: 'v1.3-c', paths: ['src/c.ts'], waiting: 'After v1.2' },
+      ])
+
+      const report = await read()
+      expect(report.cyclic).toEqual(['v1.2-b', 'v1.3-c'])
+      expect(report.behind).toEqual([])
+    })
+
+    it('keeps a row sharing a path with a row behind a held one in the first wave', async () => {
+      await board([
+        { stem: 'v1.1-a', paths: ['src/a.ts'], waiting: HELD },
+        { stem: 'v1.2-b', paths: ['src/x.ts'], waiting: 'After v1.1' },
+        { stem: 'v1.3-c', paths: ['src/x.ts'] },
+      ])
+
+      const report = await read()
+      expect(stems(report)).toEqual([['v1.3-c']])
+      expect(report.shared).toEqual([
+        { path: 'src/x.ts', stems: ['v1.2-b', 'v1.3-c'], rebases: 'v1.3-c' },
+      ])
+    })
+  })
+
   it.each([0, 1.5, Number.NaN])('refuses %s as a wave count', async (waves) => {
     await board([{ stem: 'a', paths: ['src/a.ts'] }])
 
@@ -581,5 +645,269 @@ describe('planWaves', () => {
   it('refuses when no board is on disk', async () => {
     const outcome = await planWaves(ROOT)
     expect(outcome).toMatchObject({ ok: false, reason: 'no-board' })
+  })
+})
+
+describe('planShares', () => {
+  async function shares(reference: string) {
+    const outcome = await planShares(ROOT, reference)
+    if (!outcome.ok) throw new Error(outcome.message)
+    return outcome
+  }
+
+  it('lists held rows and running rows naming the same files, each with its paths and wave', async () => {
+    await board(
+      [
+        { stem: 'own', paths: ['src/x.ts', 'src/y.ts', 'src/own.ts'] },
+        {
+          stem: 'held',
+          paths: ['src/y.ts', 'src/x.ts', 'src/held.ts'],
+          waiting: "Wave 7. Launch on the operator's word",
+        },
+        { stem: 'apart', paths: ['src/apart.ts'] },
+      ],
+      [{ stem: 'run', paths: ['src/x.ts'] }],
+    )
+
+    expect(await shares('own')).toEqual({
+      ok: true,
+      plan: 'feature-own',
+      declared: 3,
+      shares: [
+        {
+          plan: 'feature-held',
+          stem: 'held',
+          group: 'Up next',
+          wave: 7,
+          held: true,
+          paths: ['src/x.ts', 'src/y.ts'],
+        },
+        {
+          plan: 'feature-run',
+          stem: 'run',
+          group: 'In flight',
+          wave: null,
+          held: false,
+          paths: ['src/x.ts'],
+        },
+      ],
+    })
+  })
+
+  it('lists a live plan no row links, with no stem or group', async () => {
+    await board([{ stem: 'own', paths: ['src/x.ts'] }])
+    await writePlan('loose', ['src/x.ts'])
+
+    expect((await shares('own')).shares).toEqual([
+      {
+        plan: 'feature-loose',
+        stem: null,
+        group: null,
+        wave: null,
+        held: false,
+        paths: ['src/x.ts'],
+      },
+    ])
+  })
+
+  it('names the row of a plan its task links second', async () => {
+    await board([
+      { stem: 'own', paths: ['src/x.ts'] },
+      { stem: 'other', paths: ['src/other.ts'] },
+    ])
+    await writePlan('second', ['src/x.ts'])
+    await writeFile(
+      join(recordDir(ROOT, 'tasks'), 'other.md'),
+      '# other\n\nPlan: [a](../plans/feature-other.md), [b](../plans/feature-second.md)\n',
+      'utf8',
+    )
+
+    expect((await shares('own')).shares).toMatchObject([
+      { plan: 'feature-second', stem: 'other' },
+    ])
+  })
+
+  it('names the folder where one plan declares a folder over the file', async () => {
+    await board([
+      { stem: 'own', paths: ['src/tasks/x.ts'] },
+      { stem: 'wide', paths: ['src/tasks'] },
+    ])
+
+    expect((await shares('own')).shares).toMatchObject([
+      { stem: 'wide', paths: ['src/tasks'] },
+    ])
+  })
+
+  it('refuses a plan that resolves to no file', async () => {
+    await board([])
+
+    expect(await planShares(ROOT, 'gone')).toMatchObject({
+      ok: false,
+      reason: 'no-plan',
+    })
+  })
+})
+
+describe('applyWaves', () => {
+  const text = () => readFile(orderingPath(ROOT), 'utf8')
+
+  /** Reads the trunk as an offline or unborn clone does, which confirms nothing. */
+  const unread = async () => undefined
+
+  async function apply(trunk = unread as () => Promise<boolean | undefined>) {
+    const outcome = await applyWaves(ROOT, { trunk })
+    if (!outcome.ok) throw new Error(outcome.message)
+    return outcome
+  }
+
+  /** Closes a live task's outcomes under a pull request, leaving its file unarchived. */
+  async function closeTask(stem: string) {
+    await writeFile(
+      join(recordDir(ROOT, 'tasks'), `${stem}.md`),
+      `# ${stem}\n\nPull request: #7\n\n## Outcomes\n\n- [x] ships\n`,
+      'utf8',
+    )
+  }
+
+  async function archiveTask(stem: string) {
+    const dir = join(recordDir(ROOT, 'tasks'), 'archive')
+    mkdirSync(dir, { recursive: true })
+    await writeFile(join(dir, `${stem}.md`), `# ${stem}\n`, 'utf8')
+  }
+
+  const HELD = "Launch on the operator's word"
+
+  it('numbers the rows by the split from the lowest wave and keeps them held in order', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/x.ts'], waiting: `Wave 3. ${HELD}` },
+      { stem: 'v2.2-b', paths: ['src/x.ts'], waiting: `Wave 3. ${HELD}` },
+      { stem: 'v2.3-c', paths: ['src/c.ts'], waiting: `Wave 4. ${HELD}` },
+    ])
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({ written: true, start: 3 })
+    const after = await read()
+    expect(after.held).toEqual(['v2.1-a', 'v2.2-b', 'v2.3-c'])
+    const cells = (await text()).match(/Wave \d+\./g)
+    expect(cells).toEqual(['Wave 3.', 'Wave 4.', 'Wave 4.'])
+  })
+
+  it('writes nothing on a second run', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/x.ts'],
+        waiting: 'Wave 3. Ready, after v2.0',
+      },
+      { stem: 'v2.2-b', paths: ['src/x.ts'], waiting: 'Wave 3. Ready' },
+    ])
+    expect((await apply()).written).toBe(true)
+    const once = await text()
+
+    const again = await apply()
+
+    expect(again).toMatchObject({ written: false, changed: [] })
+    expect(await text()).toBe(once)
+  })
+
+  it('clears a wait on an archived task and on one whose pull request landed', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. Ready, after v2.0 and v2.9',
+      },
+    ])
+    await closeTask('v2.9-y')
+
+    const applied = await apply(async () => true)
+
+    expect(applied.changed.map((change) => change.new)).toEqual([
+      'Wave 1. Ready',
+    ])
+  })
+
+  it('keeps a note whose cut would change what it still waits on', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. After v2.0, needs v2.0 for the contract',
+      },
+    ])
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({
+      written: false,
+      kept: [{ stem: 'v2.1-a', task: 'v2.0-z', reason: 'wording' }],
+    })
+  })
+
+  it('still waits on the open task beside a merged one it cut', async () => {
+    await archiveTask('v2.0-z')
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. After v2.0; v2.2',
+      },
+      { stem: 'v2.2-b', paths: ['src/b.ts'], waiting: 'Wave 1. Ready' },
+    ])
+
+    await apply()
+
+    const report = await read()
+    expect(stems(report)).toEqual([['v2.2-b'], ['v2.1-a']])
+  })
+
+  it('keeps a wait whose merge the trunk cannot confirm, and names it', async () => {
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'Wave 1. Ready, after v2.9',
+      },
+    ])
+    await closeTask('v2.9-y')
+    const before = await text()
+
+    const applied = await apply()
+
+    expect(applied).toMatchObject({
+      written: false,
+      changed: [],
+      kept: [{ stem: 'v2.1-a', task: 'v2.9-y', reason: 'unconfirmed' }],
+    })
+    expect(await text()).toBe(before)
+  })
+
+  it('leaves the notes of cyclic and unplanned rows and names both', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/a.ts'], waiting: 'After v2.2' },
+      { stem: 'v2.2-b', paths: ['src/b.ts'], waiting: 'After v2.1' },
+      { stem: 'v2.3-c', waiting: 'Ready' },
+      { stem: 'v2.4-d', paths: ['src/d.ts'], waiting: 'Ready' },
+    ])
+
+    const applied = await apply()
+
+    expect(applied.changed.map((change) => change.stem)).toEqual(['v2.4-d'])
+    expect(applied.left).toEqual([
+      { stem: 'v2.1-a', reason: 'cyclic' },
+      { stem: 'v2.2-b', reason: 'cyclic' },
+      { stem: 'v2.3-c', reason: 'unplanned' },
+    ])
+  })
+
+  it('refuses when no board is on disk', async () => {
+    expect(await applyWaves(ROOT)).toMatchObject({
+      ok: false,
+      reason: 'no-board',
+    })
   })
 })

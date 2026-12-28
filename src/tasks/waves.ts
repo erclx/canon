@@ -1,25 +1,49 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { resolvePlanReference } from '@/tasks/answers'
+import { basename, join } from 'node:path'
+import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
+import {
+  cutSettled,
+  type NoteRow,
+  type SplitNotes,
+  splitNotes,
+} from '@/tasks/apply-waves'
 import { readPlanTargets, tasksDir } from '@/tasks/archive'
-import { type EvenSplit, evenSplit, type QueuedRow } from '@/tasks/even-waves'
-import { covers, readDeclarations } from '@/tasks/reach'
+import {
+  type BoardRefused,
+  type NotesWritten,
+  rewriteNotes,
+} from '@/tasks/board'
+import {
+  type EvenSplit,
+  evenSplit,
+  type QueuedRow,
+  readWaveNumber,
+} from '@/tasks/even-waves'
+import { covers, otherPlans, readDeclarations } from '@/tasks/reach'
+import { gitTrunkReader, type TrunkReader } from '@/tasks/trunk'
 import {
   type BlockerClause,
+  type BoardGroup,
   type BoardRow,
   isFolder,
   isOperatorHeld,
   orderingPath,
   readBoard,
   readBlockerClauses,
+  readBlockerState,
 } from '@/tasks/validate'
 
-const UP_NEXT = 'Up next'
-const IN_FLIGHT = 'In flight'
+const UP_NEXT = 'Up next' as const
+const IN_FLIGHT = 'In flight' as const
 const FIRST_WAVE = 1
 
-export const WAVES_REFUSALS = ['no-board', 'bad-input'] as const
+export const WAVES_REFUSALS = [
+  'no-board',
+  'bad-input',
+  'no-plan',
+  'archived',
+] as const
 
 export type WavesRefusal = (typeof WAVES_REFUSALS)[number]
 
@@ -71,6 +95,13 @@ export interface WaveCycle {
   readonly parse: readonly WaveParse[]
 }
 
+/** A row whose wait leads to a row held for the operator, directly or through other rows. */
+export interface BehindRow {
+  readonly stem: string
+  /** The held rows its waits reach, in board order. */
+  readonly held: readonly string[]
+}
+
 export interface WavesReport {
   readonly ok: true
   readonly waves: readonly Wave[]
@@ -83,6 +114,8 @@ export interface WavesReport {
   readonly cycles: readonly WaveCycle[]
   /** Up next rows whose `Waiting on` cell holds them for the operator's word, in no wave and in no other list. */
   readonly held: readonly string[]
+  /** Planned Up next rows waiting on a held row, in no wave until that row launches. */
+  readonly behind: readonly BehindRow[]
   /** The evenest split of every planned row, held ones included, which launches nothing. */
   readonly suggested: EvenSplit
 }
@@ -102,8 +135,28 @@ interface Holder {
   readonly waiting: string
 }
 
-function rowStem(row: BoardRow): string {
+/** The cells of a row this module reads, which both board parsers carry. */
+type QueueRow = Pick<BoardRow, 'group' | 'stem' | 'label' | 'waiting'>
+
+function rowStem(row: QueueRow): string {
   return row.stem ?? row.label
+}
+
+/** The live plans a row's task links, in the order its `Plan:` line names them. */
+async function rowPlans(
+  row: Pick<BoardRow, 'stem'>,
+  root: string,
+): Promise<PlanResolved[]> {
+  const file = join(tasksDir(root), `${row.stem}.md`)
+  if (!row.stem || !existsSync(file)) return []
+
+  return readPlanTargets(await readFile(file, 'utf8'))
+    .map((target) => resolvePlanReference(root, target))
+    .flatMap((resolved) => (resolved.ok ? [resolved] : []))
+}
+
+function planStem(plan: string): string {
+  return basename(plan, '.md')
 }
 
 /**
@@ -111,20 +164,14 @@ function rowStem(row: BoardRow): string {
  * resolves to no live file leaves the row without one, which reads as unplanned.
  */
 async function readHolder(
-  row: BoardRow,
+  row: QueueRow,
   root: string,
   queued: boolean,
 ): Promise<Holder> {
   const stem = rowStem(row)
   const waiting = row.waiting ?? ''
-  const file = join(tasksDir(root), `${row.stem}.md`)
   const none = { stem, plan: undefined, declared: [], queued, waiting }
-  if (!row.stem || !existsSync(file)) return none
-
-  const targets = readPlanTargets(await readFile(file, 'utf8'))
-  const plans = targets
-    .map((target) => resolvePlanReference(root, target))
-    .flatMap((resolved) => (resolved.ok ? [resolved] : []))
+  const plans = await rowPlans(row, root)
   if (plans.length === 0) return none
 
   const declared = await Promise.all(
@@ -135,16 +182,30 @@ async function readHolder(
 
   return {
     ...none,
-    plan: plans[0].plan.replace(/^.*\//, '').replace(/\.md$/, ''),
+    plan: planStem(plans[0].plan),
     declared: [...new Set(declared.flat())],
   }
+}
+
+/** The broader of two declarations when one covers the other. */
+function broader(left: string, right: string): string | undefined {
+  if (covers(left, right)) return left
+  return covers(right, left) ? right : undefined
+}
+
+/** Every path two declared sets share, sorted and each as the broader declaration. */
+function commonPaths(a: readonly string[], b: readonly string[]): string[] {
+  const common = a.flatMap((left) =>
+    b.flatMap((right) => broader(left, right) ?? []),
+  )
+  return [...new Set(common)].sort()
 }
 
 function overlap(a: Holder, b: Holder): string | undefined {
   for (const left of a.declared) {
     for (const right of b.declared) {
-      if (covers(left, right)) return left
-      if (covers(right, left)) return right
+      const path = broader(left, right)
+      if (path !== undefined) return path
     }
   }
   return undefined
@@ -160,19 +221,11 @@ function sharedPaths(holders: readonly Holder[]): SharedPath[] {
 
   for (let i = 0; i < holders.length; i += 1) {
     for (let j = i + 1; j < holders.length; j += 1) {
-      for (const left of holders[i].declared) {
-        for (const right of holders[j].declared) {
-          const path = covers(left, right)
-            ? left
-            : covers(right, left)
-              ? right
-              : undefined
-          if (path === undefined) continue
-
-          const stems = byPath.get(path) ?? new Set<string>()
-          stems.add(holders[i].stem).add(holders[j].stem)
-          byPath.set(path, stems)
-        }
+      const [left, right] = [holders[i], holders[j]]
+      for (const path of commonPaths(left.declared, right.declared)) {
+        const stems = byPath.get(path) ?? new Set<string>()
+        stems.add(left.stem).add(right.stem)
+        byPath.set(path, stems)
       }
     }
   }
@@ -192,7 +245,7 @@ function sharedPaths(holders: readonly Holder[]): SharedPath[] {
     .sort((a, b) => a.path.localeCompare(b.path))
 }
 
-/** The rows a wave read works from, and the live tasks each planned row waits on. */
+/** The rows a wave read works from, and the live tasks each queued row waits on. */
 interface Queue {
   readonly queued: readonly Holder[]
   readonly running: readonly Holder[]
@@ -200,11 +253,11 @@ interface Queue {
 }
 
 /**
- * Reads the Up next and In flight rows, with each planned row's `Waiting on`
+ * Reads the Up next and In flight rows, with each queued row's `Waiting on`
  * cell cut to the tasks still live. A task with no file left has merged.
  */
 async function readQueue(
-  rows: readonly BoardRow[],
+  rows: readonly QueueRow[],
   root: string,
 ): Promise<Queue> {
   const [queued, running] = await Promise.all([
@@ -225,16 +278,14 @@ async function readQueue(
     (onBoard.has(stem) || existsSync(join(tasksDir(root), `${stem}.md`)))
 
   const reads = await Promise.all(
-    queued
-      .filter((holder) => holder.plan !== undefined)
-      .map(async (holder) => {
-        const clauses = await readBlockerClauses(holder.waiting, root)
-        const cut = clauses.map(({ clause, stems }) => ({
-          clause,
-          stems: stems.filter((stem) => live(holder, stem)),
-        }))
-        return [holder.stem, cut] as const
-      }),
+    queued.map(async (holder) => {
+      const clauses = await readBlockerClauses(holder.waiting, root)
+      const cut = clauses.map(({ clause, stems }) => ({
+        clause,
+        stems: stems.filter((stem) => live(holder, stem)),
+      }))
+      return [holder.stem, cut] as const
+    }),
   )
 
   return { queued, running, reads: new Map(reads) }
@@ -255,12 +306,143 @@ function waitsOf(clauses: readonly BlockerClause[]): string[] {
   return [...new Set(clauses.flatMap((clause) => clause.stems))]
 }
 
+/**
+ * Finds the rows whose waits reach a held one. A held row's own waits are not
+ * followed, since it stops the chain whatever it waits on, and a row waiting in
+ * a cycle is left to `cyclic`.
+ */
+function behindRows(
+  planned: readonly Holder[],
+  held: readonly string[],
+  waits: (stem: string) => readonly string[],
+): BehindRow[] {
+  const reach = (from: string): Set<string> => {
+    const seen = new Set<string>()
+    const pending = [...waits(from)]
+    for (let stem = pending.pop(); stem !== undefined; stem = pending.pop()) {
+      if (seen.has(stem)) continue
+      seen.add(stem)
+      if (!held.includes(stem)) pending.push(...waits(stem))
+    }
+    return seen
+  }
+  const cycles = (stem: string) => !held.includes(stem) && reach(stem).has(stem)
+
+  return planned.flatMap(({ stem }) => {
+    const reached = reach(stem)
+    const stops = held.filter((other) => reached.has(other))
+    const cyclic = cycles(stem) || [...reached].some(cycles)
+    return stops.length === 0 || cyclic ? [] : [{ stem, held: stops }]
+  })
+}
+
 /** Reads a board's Up next rows as the even split takes them. */
 export async function readSplitRows(
   rows: readonly BoardRow[],
   root: string,
 ): Promise<QueuedRow[]> {
   return splitRows(await readQueue(rows, root), root)
+}
+
+async function readRows(
+  root: string,
+): Promise<readonly BoardRow[] | undefined> {
+  const ordering = orderingPath(root)
+  if (!existsSync(ordering)) return undefined
+  return readBoard(await readFile(ordering, 'utf8')).rows
+}
+
+function noBoard(root: string): WavesRefused {
+  return {
+    ok: false,
+    reason: 'no-board',
+    message: `No board at ${orderingPath(root)}, so there are no rows to group.`,
+  }
+}
+
+function checkCount(waves: number | undefined): WavesRefused | undefined {
+  if (waves === undefined || (Number.isSafeInteger(waves) && waves >= 1)) {
+    return undefined
+  }
+  return {
+    ok: false,
+    reason: 'bad-input',
+    message: 'The wave count must be a whole number of 1 or more.',
+  }
+}
+
+/** Another live plan naming a file the read plan also names. */
+export interface PlanShare {
+  /** The other plan's filename stem. */
+  readonly plan: string
+  /** The row whose task links it, null for a plan no row links. */
+  readonly stem: string | null
+  readonly group: BoardGroup | null
+  /** The number the row's `Waiting on` cell opens with, null when it carries none. */
+  readonly wave: number | null
+  /** Whether the row waits for the operator's word. */
+  readonly held: boolean
+  readonly paths: readonly string[]
+}
+
+export interface SharesReport {
+  readonly ok: true
+  readonly plan: string
+  /** How many paths the read plan declares, since none shares nothing. */
+  readonly declared: number
+  /** Sorted by plan. */
+  readonly shares: readonly PlanShare[]
+}
+
+/**
+ * Lists every other live plan declaring a path this one declares, whatever
+ * group its row sits in and whether or not that row is held. It writes nothing.
+ */
+export async function planShares(
+  root: string,
+  reference: string,
+): Promise<SharesReport | WavesRefused> {
+  const resolved = resolvePlanReference(root, reference)
+  if (!resolved.ok) return resolved
+
+  const rows = await readRows(root)
+  if (rows === undefined) return noBoard(root)
+
+  const declared = readDeclarations(await readFile(resolved.path, 'utf8'))
+  const [others, linked] = await Promise.all([
+    otherPlans(root, resolved.path),
+    Promise.all(
+      rows.map(async (row) => {
+        const plans = await rowPlans(row, root)
+        return { row, plans: plans.map(({ plan }) => planStem(plan)) }
+      }),
+    ),
+  ])
+
+  const shares = others.flatMap((other): PlanShare[] => {
+    const paths = commonPaths(declared, other.declared)
+    if (paths.length === 0) return []
+
+    const row = linked.find(({ plans }) => plans.includes(other.stem))?.row
+    const waiting = row?.waiting ?? ''
+    return [
+      {
+        plan: other.stem,
+        stem: row ? rowStem(row) : null,
+        group: row?.group ?? null,
+        wave: readWaveNumber(waiting) ?? null,
+        held: isOperatorHeld(waiting),
+        paths,
+      },
+    ]
+  })
+
+  return {
+    ok: true,
+    plan: planStem(resolved.plan),
+    declared: declared.length,
+    shares,
+  }
 }
 
 /**
@@ -272,24 +454,12 @@ export async function planWaves(
   root: string,
   { waves }: WavesOptions = {},
 ): Promise<WavesOutcome> {
-  if (waves !== undefined && !(Number.isSafeInteger(waves) && waves >= 1)) {
-    return {
-      ok: false,
-      reason: 'bad-input',
-      message: 'The wave count must be a whole number of 1 or more.',
-    }
-  }
+  const bad = checkCount(waves)
+  if (bad) return bad
 
-  const ordering = orderingPath(root)
-  if (!existsSync(ordering)) {
-    return {
-      ok: false,
-      reason: 'no-board',
-      message: `No board at ${ordering}, so there are no rows to group.`,
-    }
-  }
+  const rows = await readRows(root)
+  if (rows === undefined) return noBoard(root)
 
-  const { rows } = readBoard(await readFile(ordering, 'utf8'))
   const queue = await readQueue(rows, root)
   const { queued, running, reads } = queue
 
@@ -298,6 +468,12 @@ export async function planWaves(
     .map((holder) => holder.stem)
   const open = queued.filter((holder) => !held.includes(holder.stem))
   const planned = open.filter((holder) => holder.plan !== undefined)
+  const behind = behindRows(planned, held, (stem) =>
+    waitsOf(reads.get(stem) ?? []),
+  )
+  const placeable = planned.filter(
+    (holder) => !behind.some((row) => row.stem === holder.stem),
+  )
   const unplanned = open
     .filter((holder) => holder.plan === undefined)
     .map((holder) => holder.stem)
@@ -321,8 +497,8 @@ export async function planWaves(
     }))
 
     // An earlier row whose own cell cites this row already waits on it, so the shared path must not wait back.
-    const shared = planned
-      .slice(0, planned.indexOf(holder))
+    const shared = placeable
+      .slice(0, placeable.indexOf(holder))
       .filter((other) => !after.get(other.stem)?.includes(holder.stem))
       .flatMap((other): WaveEdge[] => {
         const path = overlap(holder, other)
@@ -341,7 +517,7 @@ export async function planWaves(
     const known = placed.get(stem)
     if (known !== undefined) return known
 
-    const holder = planned.find((entry) => entry.stem === stem)
+    const holder = placeable.find((entry) => entry.stem === stem)
     if (holder === undefined) return unplanned.includes(stem) ? FIRST_WAVE : 0
     if (visiting.has(stem)) return null
 
@@ -360,7 +536,7 @@ export async function planWaves(
   const cyclic: string[] = []
   const cycles: WaveCycle[] = []
 
-  for (const holder of planned) {
+  for (const holder of placeable) {
     const wave = place(holder.stem)
     if (wave === null || wave === undefined) {
       cyclic.push(holder.stem)
@@ -391,6 +567,91 @@ export async function planWaves(
     cyclic,
     cycles,
     held,
+    behind,
     suggested: evenSplit(splitRows(queue, root), { waves }),
+  }
+}
+
+export interface ApplyOptions extends WavesOptions {
+  /** Overridden by tests, which supply the trunk rather than reaching for git. */
+  readonly trunk?: TrunkReader
+}
+
+export type AppliedWaves = NotesWritten<
+  SplitNotes & { readonly suggested: EvenSplit }
+>
+
+/**
+ * Writes the suggested split onto the Up next rows, one wave number each, and
+ * cuts the waits whose task has merged. It launches nothing, moves no row, and
+ * writes every note or none.
+ */
+export async function applyWaves(
+  root: string,
+  { waves, trunk = gitTrunkReader(root) }: ApplyOptions = {},
+): Promise<AppliedWaves | WavesRefused | BoardRefused> {
+  const bad = checkCount(waves)
+  if (bad) return bad
+  if (!existsSync(orderingPath(root))) return noBoard(root)
+
+  return rewriteNotes(root, async (board) => {
+    const rows = board.groups[UP_NEXT].map((row) => ({
+      ...row,
+      group: UP_NEXT,
+    }))
+    const [queue, notes] = await Promise.all([
+      readQueue(
+        [
+          ...rows,
+          ...board.groups[IN_FLIGHT].map((row) => ({
+            ...row,
+            group: IN_FLIGHT,
+          })),
+        ],
+        root,
+      ),
+      Promise.all(rows.map((row) => readNote(row, root, trunk))),
+    ])
+
+    // A wait this call clears must not shape the split, or the next run would move rows again.
+    const settled = new Set(notes.flatMap((note) => note.settled))
+    const suggested = evenSplit(
+      splitRows(queue, root).map((row) => ({
+        ...row,
+        after: row.after.filter((stem) => !settled.has(stem)),
+      })),
+      { waves },
+    )
+
+    return { ...splitNotes(notes, suggested), suggested }
+  })
+}
+
+/** Reads one row's note with each task it waits on sorted by whether it merged. */
+async function readNote(
+  row: Pick<QueueRow, 'waiting'> & { readonly stem: string },
+  root: string,
+  trunk: TrunkReader,
+): Promise<NoteRow> {
+  const waiting = row.waiting ?? ''
+  const cited = waitsOf(await readBlockerClauses(waiting, root))
+  const states = await Promise.all(
+    cited.map((stem) => readBlockerState(stem, root, trunk)),
+  )
+  const settled = cited.filter((_, index) => states[index] === 'settled')
+  const cut = cutSettled(waiting, settled)
+
+  // The cut note must still wait on every task not cut, or a row would read as free while its blocker is open.
+  const left = waitsOf(await readBlockerClauses(cut.reason, root))
+  const owed = cited.filter((stem) => !cut.removed.includes(stem))
+  const isSafe =
+    left.length === owed.length && owed.every((stem) => left.includes(stem))
+
+  return {
+    stem: row.stem,
+    waiting,
+    settled,
+    cut: isSafe ? cut : cutSettled(waiting, []),
+    unconfirmed: cited.filter((_, index) => states[index] === 'unconfirmed'),
   }
 }

@@ -74,15 +74,15 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - Take its route from `.canon/dispatch/launch.md`, where that file names the role
    - Run it after the links, since a promoted row gets its plan only at this step
    - The finding refuses nothing, so a row left unfilled still waits on its pick before it dispatches
-   - Run `canon tasks waves --json` once the plans are linked, since a row with no plan reads as unplanned. It writes nothing, so a row's place and its `Waiting on` cell stay here.
-     - A row under `cyclic` carries its edges under `cycles`, each a stem and a source, `waiting` or `shared`
-   - Number the waves by that record's `suggested` split, which counts held rows, and open each row's cell with its number through `canon tasks block <stem> "Wave <n>. <reason>"`
-     - The split counts from 1, so give its first wave the lowest number the board uses
-     - Name each of its `stops` when `even` is false, and say why when you place the waves another way
-     - The split launches nothing, so a held row still waits for the operator's word
+   - Run `canon tasks waves --apply --json` once the plans are linked, and after every merge even when nothing was promoted, since a row with no plan is left out
+     - It writes each row's wave number and cuts each wait whose task merged. It launches nothing, so a held row still waits for the operator's word.
+     - Report every row under `changed`, since the split knows nothing of a row the operator placed on purpose, and the next run renumbers one put back by hand
+     - Name each of the `stops` under `suggested` when its `even` is false
+     - Reword a `kept` wait marked `wording` through `canon tasks block`, and leave an `unconfirmed` one for the next run
+     - Read the edges of a row `left` as `cyclic` from `cycles` on the plain `canon tasks waves --json`
    - The block below carries each pick on its `Launch filled:` line
 9. Under the attended run of `orchestrator-unattended.md`, fill each freed slot with the top row whose dependencies have merged, without asking, and print it on the `Launched:` line below.
-   - Read the dependencies from `canon tasks waves --json`
+   - Read the dependencies from `canon tasks waves --json`, and leave a row listed in `behind`, which waits on a held row
    - A hold in that section stops the launch, and the row stays in the report
 10. Run `canon records push --json` in the main worktree and read the backup off its record, since the merge line that reports a refusal scrolls past unread.
     - `ok: true` reads `current`
@@ -99,7 +99,7 @@ Close by hand: <session names, once the wave has no row left>, or not yet
 Struck: <outcome>, owed by <operator or repository>, <reason>
 Operator checks: <outcome>, left unticked on <task>
 Launch filled: <task>, <role, model, effort, route> or none
-Waves: <rows per wave>, as suggested, or <why not>
+Waves: <rows per wave>, moved <task: old wave to new> or none, cut <task: settled wait> or none
 Launched: <task> into the freed slot, or none (attended run only)
 Promoted: <task>, touches <surfaces>, parallel with <task>, sharing <paths or none>
 Serialized: <task> behind <task>, held on <dependency, contract, relocation, sweep, or reason>

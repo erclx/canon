@@ -13,7 +13,7 @@ description: The task, plan, and ready artifacts coordinating multi-session work
 
 ### `.canon/tasks/`
 
-Holds one task file per task, the board surfaces `priority.md` and `backlog.md`, and one `session-<slug>.md` handoff per session. `canon tasks place`, `promote`, `move`, `block`, `launch`, and `plan-link` write `priority.md`, each rendering every table from the task files and their plans, so only `Waiting on` and `Launch` are typed.
+Holds one task file per task, the board surfaces `priority.md` and `backlog.md`, and one `session-<slug>.md` handoff per session. `canon tasks place`, `promote`, `move`, `block`, `launch`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the task files and plans, so only `Waiting on` and `Launch` are typed.
 
 - `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog.md` holds decided work nobody has scheduled, which is no fourth group
 - `canon tasks validate` reads and never writes, since a validator repairing a row asserts the claim it tests, and lists `## In flight` overlaps in `shared` without moving an exit code
@@ -48,7 +48,7 @@ Owns the `canon tasks` verbs that validate, archive, derive from, and write the 
 - `plan-answers` holds an empty `needs your call` slot unless an `Approved:` line defers it, and an unpushed fan-in set. `approval.ts` parses `Reach:` by exact form, so a reworded line refuses plans.
 - `resolvePlanReference` tries the project root and then the board directory, and an archived plan refuses as `archived`
 - The overlap checks read a row's paths from its plans, since a `Touches` cell only counts them. `sharesPath` collides a folder a plan declares with every file under it on purpose.
-- `plan-reach` lists what a branch wrote past its plan, `waves` groups rows by declared path and suggests an even split counting held rows, and `validate` warns on a fairer one. None gates or writes.
+- `plan-reach` lists what a branch wrote past its plan. `waves` groups rows by declared path and suggests an even split with held rows, and only its `--apply` writes. `validate` warns on a fairer one.
 
 ### `src/intake/`
 

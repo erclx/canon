@@ -15,6 +15,7 @@ import {
   placeTask,
   promoteTask,
   renderBoard,
+  rewriteNotes,
   touchesCell,
 } from '@/tasks/board'
 import { backlogPath, orderingPath, validateBoard } from '@/tasks/validate'
@@ -1329,5 +1330,90 @@ describe('blockTask', () => {
       ok: false,
       reason: 'no-column',
     })
+  })
+})
+
+describe('rewriteNotes', () => {
+  const ROWS = board(
+    '## Up next',
+    '',
+    '| Task | Touches | Launch | Waiting on |',
+    '| --- | --- | --- | --- |',
+    '| [one](one.md) |  |  | Wave 1. Ready |',
+    '| [two](two.md) |  |  | Wave 1. Also ready |',
+    '',
+  )
+  const text = () => readFile(orderingPath(ROOT), 'utf8')
+
+  beforeEach(async () => {
+    await seedTask('one')
+    await seedTask('two')
+    await writeFile(orderingPath(ROOT), ROWS)
+  })
+
+  it('should rewrite several cells in one write', async () => {
+    const outcome = await rewriteNotes(ROOT, async () => ({
+      changed: [
+        { stem: 'one', old: 'Wave 1. Ready', new: 'Wave 2. Ready' },
+        { stem: 'two', old: 'Wave 1. Also ready', new: 'Wave 3. Also ready' },
+      ],
+    }))
+
+    expect(outcome).toMatchObject({ ok: true, written: true })
+    expect(
+      parsed(await text()).groups['Up next'].map((row) => row.waiting),
+    ).toEqual(['Wave 2. Ready', 'Wave 3. Also ready'])
+  })
+
+  it('should write no row and name the one whose cell runs past the cap', async () => {
+    const outcome = await rewriteNotes(ROOT, async () => ({
+      changed: [
+        { stem: 'one', old: 'Wave 1. Ready', new: 'Wave 2. Ready' },
+        { stem: 'two', old: 'Wave 1. Also ready', new: 'x'.repeat(121) },
+      ],
+    }))
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: 'cell-long',
+      detail: ['two'],
+    })
+    expect(outcome).toHaveProperty('message', expect.stringContaining('two'))
+    expect(await text()).toBe(ROWS)
+  })
+
+  it('should leave the file as it was when no cell changed', async () => {
+    const outcome = await rewriteNotes(ROOT, async () => ({ changed: [] }))
+
+    expect(outcome).toMatchObject({ ok: true, written: false })
+    expect(await text()).toBe(ROWS)
+  })
+
+  it('should refuse when a hand edit lands while the notes are worked out', async () => {
+    const edited = ROWS.replace('Also ready', 'Edited by hand')
+
+    const outcome = await rewriteNotes(ROOT, async () => {
+      await writeFile(orderingPath(ROOT), edited)
+      return {
+        changed: [{ stem: 'one', old: 'Wave 1. Ready', new: 'Wave 2. Ready' }],
+      }
+    })
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'board-changed' })
+    expect(await text()).toBe(edited)
+  })
+
+  it('should keep both writes when a block call races it', async () => {
+    const [rewritten, blocked] = await Promise.all([
+      rewriteNotes(ROOT, async () => ({
+        changed: [{ stem: 'one', old: 'Wave 1. Ready', new: 'Wave 2. Ready' }],
+      })),
+      blockTask(ROOT, 'two', 'Wave 1. Held'),
+    ])
+
+    expect([rewritten.ok, blocked.ok]).toEqual([true, true])
+    expect(
+      parsed(await text()).groups['Up next'].map((row) => row.waiting),
+    ).toEqual(['Wave 2. Ready', 'Wave 1. Held'])
   })
 })

@@ -753,6 +753,66 @@ export async function writeBoard(
   })
 }
 
+/** One `Waiting on` cell a caller rewrites. */
+export interface NoteRewrite {
+  readonly stem: string
+  readonly new: string
+}
+
+export type NotesWritten<T> = T & {
+  readonly ok: true
+  readonly written: boolean
+  readonly path: string
+}
+
+/**
+ * Rewrites the `Waiting on` cells of several Up next rows as one read and one
+ * write, or writes nothing when any new cell is refused. `decide` runs under
+ * the lock on the board as read, and no change leaves the file untouched.
+ */
+export async function rewriteNotes<
+  T extends { readonly changed: readonly NoteRewrite[] },
+>(
+  root: string,
+  decide: (board: Board) => Promise<T>,
+): Promise<NotesWritten<T> | BoardRefused> {
+  const path = orderingPath(root)
+  if (!existsSync(path)) {
+    return refuse('no-ordering', `No ordering file at ${path}.`)
+  }
+
+  return withBoardLock<NotesWritten<T>>(path, async () => {
+    const read = await readForWrite(path)
+    if (!read.ok) return read
+
+    const decided = await decide(read.board)
+    for (const change of decided.changed) {
+      const bad = checkWaiting(change.new)
+      if (bad) {
+        const message = `${change.stem} would not fit the board, so no row was written. ${bad.message}`
+        return refuse(bad.reason, message, [change.stem])
+      }
+    }
+
+    const notes = new Map(decided.changed.map((each) => [each.stem, each.new]))
+    if (notes.size > 0) {
+      const groups = {
+        ...read.board.groups,
+        'Up next': read.board.groups['Up next'].map((row) => ({
+          ...row,
+          waiting: notes.get(row.stem) ?? row.waiting,
+        })),
+      }
+      const text = await renderBoard(root, { ...read.board, groups })
+      const changed = await handEdited(path, read.text)
+      if (changed) return changed
+      await writeFile(path, text)
+    }
+
+    return { ...decided, ok: true, written: notes.size > 0, path }
+  })
+}
+
 /**
  * Runs a write under the board lock, refusing first when the board or the
  * task's file is missing. A missing `priority.md` is refused too, unless the

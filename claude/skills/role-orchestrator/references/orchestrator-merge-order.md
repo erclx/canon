@@ -7,7 +7,7 @@ description: Which branch of a wave merges first, the rebase each sibling owes a
 
 Part of `role-orchestrator`'s `## Parallelism`. The session reads this file before recommending a merge in a wave where two tracks share a file or two workers run a server.
 
-Two tracks sharing a file both build, and the one merging second rebases and resolves in its own session after the first lands.
+Two tracks sharing a file both build, and the one merging second rebases and resolves in its own session after the first lands. Read which live plans share a branch's files from `canon tasks waves --plan <plan> --json`.
 
 - Merge the branch with the smallest shared-file footprint first, so the rebases spread across the wave
 - Merge a branch touching `CLAUDE.md`, a Claude context entry, or a regenerated `index.md` last
