@@ -9,6 +9,12 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import { readSavedLines, type SavedLines } from '@/dispatch/lines'
+import {
+  type DriftReader,
+  type DriftUnread,
+  type PlanDrift,
+  readPlanDrift,
+} from '@/dispatch/plan-drift'
 import { checkClaim } from '@/sessions/claim'
 import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
@@ -98,6 +104,13 @@ export interface PromptRow {
   readonly plan?: string
 }
 
+/** A queued plan whose files could not be compared with main. */
+export interface UnreadDrift {
+  readonly label: string
+  readonly plan: string
+  readonly reason: DriftUnread
+}
+
 export interface PromptAdded {
   readonly ok: true
   readonly path: string
@@ -112,8 +125,9 @@ export interface PromptAdded {
    * be read, or the label of a plan-first row whose task links no plan yet.
    */
   readonly claimUnread: readonly string[]
-  /** Rows queued before this one whose saved lines changed. */
+  /** Rows queued before this one whose saved or changed-files lines changed. */
   readonly refreshed: readonly PromptRow[]
+  readonly driftUnread: readonly UnreadDrift[]
 }
 
 export interface ClaimReading {
@@ -123,7 +137,11 @@ export interface ClaimReading {
 
 export type ClaimReader = (branch: string) => Promise<ClaimReading>
 
-export interface AddOptions {
+export interface RefreshOptions {
+  readonly readDrift?: DriftReader
+}
+
+export interface AddOptions extends RefreshOptions {
   readonly readClaim?: ClaimReader
 }
 
@@ -138,8 +156,9 @@ export interface PromptsRemoved {
 export interface PromptsRefreshed {
   readonly ok: true
   readonly path: string
-  /** Rows whose saved lines changed, empty when every one already matched. */
+  /** Rows whose saved or changed-files lines changed, empty when all matched. */
   readonly refreshed: readonly PromptRow[]
+  readonly driftUnread: readonly UnreadDrift[]
   /** Whether a queued row moved to match the board. */
   readonly reordered: boolean
 }
@@ -188,6 +207,9 @@ const MERGE_PREFIX = 'Merge order: '
 const SAVED_LINES = /^Saved lines: (\d+) ([0-9a-f]{8})$/
 /** The command and `Controller:`, which open every fence. */
 const OPENING_LINES = 2
+/** How the queue's own changed-files line opens, by which it is found again. */
+const CHANGED_FILES =
+  'Main changed these files of the plan since it was written, so read them as they are now: '
 const FENCE_OPEN = '```text'
 const FENCE_CLOSE = '```'
 
@@ -198,7 +220,7 @@ const ROLE_HEADINGS: Record<PromptRole, string> = {
   'ui-reviewer': 'UI reviewer',
 }
 
-type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
+export type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
 
 const REVIEW_PASSES: Record<ReviewerRole, { skill: string; title: string }> = {
   reviewer: { skill: 'review-pr', title: 'code reviewer' },
@@ -235,7 +257,7 @@ function isRole(value: string): value is PromptRole {
   return (PROMPT_ROLES as readonly string[]).includes(value)
 }
 
-function isReviewer(role: string): role is ReviewerRole {
+export function isReviewer(role: string): role is ReviewerRole {
   return Object.hasOwn(REVIEW_PASSES, role)
 }
 
@@ -441,25 +463,85 @@ function withSavedLines(prompt: Prompt, saved: SavedLines): Prompt {
   }
 }
 
+/**
+ * Swaps a prompt's changed-files line for what main changed now, right after
+ * `Controller:`. A failed read keeps the line it has, since it proves nothing.
+ */
+function withChangedFiles(prompt: Prompt, drift: PlanDrift): Prompt {
+  if (drift.kind === 'unread' && drift.reason !== 'no-commit') return prompt
+
+  const changed = drift.kind === 'read' ? drift.changed : []
+  const end = prompt.lines.length - (prompt.savedLines ?? 0)
+  const typed = prompt.lines
+    .slice(OPENING_LINES, end)
+    .filter((line) => !line.startsWith(CHANGED_FILES))
+
+  return {
+    ...prompt,
+    lines: [
+      ...prompt.lines.slice(0, OPENING_LINES),
+      ...(changed.length > 0 ? [CHANGED_FILES + changed.join(', ')] : []),
+      ...typed,
+      ...prompt.lines.slice(end),
+    ],
+  }
+}
+
+interface CurrentPrompt {
+  readonly prompt: Prompt
+  readonly plan: string | undefined
+  readonly unread: readonly UnreadDrift[]
+}
+
+/** Brings both parts of a prompt the queue writes itself up to date. */
+async function toCurrent(
+  root: string,
+  queued: Prompt,
+  saved: SavedLines,
+  readDrift: DriftReader,
+): Promise<CurrentPrompt> {
+  const { plan } = await describe(root, queued)
+  if (plan === undefined) {
+    return { prompt: withSavedLines(queued, saved), plan, unread: [] }
+  }
+
+  const drift = await readDrift(root, plan)
+
+  return {
+    prompt: withSavedLines(withChangedFiles(queued, drift), saved),
+    plan,
+    unread:
+      drift.kind === 'unread'
+        ? [{ label: queued.label, plan, reason: drift.reason }]
+        : [],
+  }
+}
+
+interface RefreshedRows {
+  readonly prompts: Prompt[]
+  readonly refreshed: PromptRow[]
+  readonly driftUnread: UnreadDrift[]
+}
+
 async function refreshRows(
   root: string,
   prompts: readonly Prompt[],
   saved: SavedLines,
-): Promise<{ prompts: Prompt[]; refreshed: PromptRow[] }> {
-  const next = prompts.map((prompt) => withSavedLines(prompt, saved))
-  const changed = next.filter(
-    ({ lines, savedLines }, at) =>
+  readDrift: DriftReader,
+): Promise<RefreshedRows> {
+  const current = await Promise.all(
+    prompts.map((prompt) => toCurrent(root, prompt, saved, readDrift)),
+  )
+  const changed = current.filter(
+    ({ prompt: { lines, savedLines } }, at) =>
       savedLines !== prompts[at].savedLines ||
       lines.join('\n') !== prompts[at].lines.join('\n'),
   )
 
   return {
-    prompts: next,
-    refreshed: await Promise.all(
-      changed.map(async (prompt) =>
-        rowOf(prompt, (await describe(root, prompt)).plan),
-      ),
-    ),
+    prompts: current.map(({ prompt }) => prompt),
+    refreshed: changed.map(({ prompt, plan }) => rowOf(prompt, plan)),
+    driftUnread: current.flatMap(({ unread }) => unread),
   }
 }
 
@@ -572,13 +654,13 @@ export function labelOf(task: string): string {
   return labelled ? stem.slice(0, labelled[0].length - 1) : stem
 }
 
-interface TaskFile {
+export interface TaskFile {
   readonly stem: string
   readonly path: string
   readonly text: string
 }
 
-async function findTask(
+export async function findTask(
   root: string,
   task: string,
 ): Promise<TaskFile | PromptRefused> {
@@ -637,7 +719,7 @@ function titleOf(task: TaskFile, label: string): string {
 }
 
 /** Every plan the task links, spelled from the root as a worker row spells it. */
-function linkedPlans(root: string, task: TaskFile): string[] {
+export function linkedPlans(root: string, task: TaskFile): string[] {
   return readPlanTargets(task.text).map((target) =>
     relative(root, resolve(dirname(task.path), target)),
   )
@@ -724,7 +806,8 @@ function checkTarget(target: Target): PromptRefused | null {
   return null
 }
 
-function checkInput(input: AddInput): PromptRefused | null {
+/** Checks everything about a row the command line alone can say. */
+export function checkInput(input: AddInput): PromptRefused | null {
   if (!isRole(input.role)) {
     return refuse(
       'bad-input',
@@ -810,14 +893,26 @@ interface Subject {
   readonly linked: readonly string[]
 }
 
-function waveSubject(role: ReviewerRole, wave: string): Subject {
+/** What a wave's shared reviewer is told first, null for a role that reviews nothing. */
+export function sharedReviewerCommand(
+  role: string,
+  wave: string,
+): { readonly role: ReviewerRole; readonly text: string } | null {
+  if (!isReviewer(role)) return null
   const { skill, title } = REVIEW_PASSES[role]
 
+  return {
+    role,
+    text: `Run /canon:role-reviewer. You are the shared ${title} for wave ${wave}. Wait for the controller to message you each pull request, then run /canon:${skill} on that number. Review nothing before a message names it.`,
+  }
+}
+
+function waveSubject(wave: string, command: string): Subject {
   return {
     label: `wave-${wave}`,
     title: `Shared reviewers for wave ${wave}`,
     slug: `wave${wave}`,
-    command: `Run /canon:role-reviewer. You are the shared ${title} for wave ${wave}. Wait for the controller to message you each pull request, then run /canon:${skill} on that number. Review nothing before a message names it.`,
+    command,
     plan: null,
     linked: [],
   }
@@ -842,8 +937,9 @@ async function subjectOf(
   input: AddInput,
 ): Promise<Subject | PromptRefused> {
   if (input.shared === true) return sharedPlannerSubject()
-  if (input.wave !== undefined && isReviewer(role)) {
-    return waveSubject(role, input.wave)
+  if (input.wave !== undefined) {
+    const command = sharedReviewerCommand(role, input.wave)
+    if (command !== null) return waveSubject(input.wave, command.text)
   }
 
   return taskSubject(root, role, input.task ?? '', input)
@@ -889,6 +985,11 @@ function workerPlan(
   )
 }
 
+/** What a worker row runs to build one plan. */
+export function workerCommand(plan: string): string {
+  return `/canon:auto-ship ${plan}`
+}
+
 function commandFor(
   role: PromptRole,
   task: TaskFile,
@@ -899,7 +1000,7 @@ function commandFor(
     const anySize = input.anySize === true ? ' --any-size' : ''
     return `/canon:auto-ship --plan-first .canon/tasks/${task.stem}.md${anySize}`
   }
-  if (role === 'worker') return `/canon:auto-ship ${plan}`
+  if (role === 'worker' && plan !== null) return workerCommand(plan)
   if (isReviewer(role)) {
     return `Run /canon:role-reviewer, then /canon:${REVIEW_PASSES[role].skill} ${input.pr}`
   }
@@ -923,11 +1024,19 @@ function slugFor(
  * The name the background launch passes to `-n` for the same row, so a hand
  * launch and a background one of one row carry one name.
  */
-function sessionName(root: string, role: PromptRole, slug: string): string {
-  const project = basename(root).replace(/\s+/g, '-')
-  const prefix = role === 'ui-reviewer' ? 'reviewer-ui' : role
+export function sessionName(
+  root: string,
+  role: PromptRole,
+  slug: string,
+): string {
+  return `${namePrefix(root, role)}${slug}`.slice(0, NAME_CAP)
+}
 
-  return `${prefix}-${project}-${slug}`.slice(0, NAME_CAP)
+/** What every session name of one role in this project opens with. */
+export function namePrefix(root: string, role: PromptRole): string {
+  const project = basename(root).replace(/\s+/g, '-')
+
+  return `${role === 'ui-reviewer' ? 'reviewer-ui' : role}-${project}-`
 }
 
 /**
@@ -962,6 +1071,7 @@ export async function addPrompt(
   opts: AddOptions = {},
 ): Promise<AddOutcome> {
   const readClaim = opts.readClaim ?? claimReaderAt(root)
+  const readDrift = opts.readDrift ?? readPlanDrift
   const invalid = checkInput(input)
   if (invalid) return invalid
   const role = input.role as PromptRole
@@ -988,7 +1098,7 @@ export async function addPrompt(
       ...(input.lines ?? []).map((line) => line.trim()),
     ],
   }
-  const prompt = withSavedLines(typed, saved)
+  const { prompt, unread } = await toCurrent(root, typed, saved, readDrift)
 
   const listed = await describe(root, prompt)
   const ownUnread: string[] = []
@@ -1013,7 +1123,12 @@ export async function addPrompt(
   )
   const index = superseded.indexOf(true)
   const staying = pruned.kept.filter((_, at) => !superseded[at])
-  const { prompts, refreshed } = await refreshRows(root, staying, saved)
+  const { prompts, refreshed, driftUnread } = await refreshRows(
+    root,
+    staying,
+    saved,
+    readDrift,
+  )
   prompts.splice(index === -1 ? prompts.length : index, 0, prompt)
 
   const settled = await settleMergeOrder(
@@ -1032,6 +1147,7 @@ export async function addPrompt(
     dropped: pruned.dropped,
     claimUnread: [...pruned.unread, ...ownUnread],
     refreshed,
+    driftUnread: [...driftUnread, ...unread],
   }
 }
 
@@ -1172,16 +1288,25 @@ export async function listPrompts(root: string): Promise<ListOutcome> {
 }
 
 /**
- * Brings every queued prompt's saved lines up to `launch.md` and its place up
- * to the board. A queue matching both is left unwritten.
+ * Brings every queued prompt's saved lines up to `launch.md`, its changed-files
+ * line up to main, and its place up to the board. A queue matching all three is
+ * left unwritten.
  */
-export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
+export async function refreshPrompts(
+  root: string,
+  opts: RefreshOptions = {},
+): Promise<RefreshOutcome> {
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
   const saved = await readSavedLines(root)
   if ('ok' in saved) return saved
 
-  const { prompts, refreshed } = await refreshRows(root, queue.prompts, saved)
+  const { prompts, refreshed, driftUnread } = await refreshRows(
+    root,
+    queue.prompts,
+    saved,
+    opts.readDrift ?? readPlanDrift,
+  )
   const ordered = await inBoardOrder(root, prompts)
   const reordered = ordered.some((prompt, at) => prompt !== prompts[at])
   if (refreshed.length > 0 || reordered) {
@@ -1192,6 +1317,7 @@ export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
     ok: true,
     path: relative(root, promptsPath(root)),
     refreshed,
+    driftUnread,
     reordered,
   }
 }

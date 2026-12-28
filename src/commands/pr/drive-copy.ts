@@ -35,7 +35,7 @@ import {
 } from '@/git/status'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
-  everyChangedPath,
+  everyTouchedPath,
   listPullFiles,
   PullRefusal,
   ReadOptions,
@@ -877,9 +877,7 @@ async function readChangedPaths(
 ): Promise<readonly string[] | undefined> {
   if (number !== undefined) {
     const files = await listPullFiles(root, Number(number))
-    return files === undefined
-      ? undefined
-      : [...everyChangedPath(files), ...files.renamedFrom.values()]
+    return files === undefined ? undefined : everyTouchedPath(files)
   }
   return readBranchPaths(worktree, logWarn)
 }

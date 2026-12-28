@@ -13,6 +13,7 @@ import {
   removePrompts,
 } from '@/dispatch/prompts'
 import { launchPath } from '@/dispatch/lines'
+import type { DriftReader, PlanDrift } from '@/dispatch/plan-drift'
 
 let ROOT: string
 
@@ -66,13 +67,22 @@ const readClaim: ClaimReader = async (branch) => ({
   readable: !UNREADABLE.has(branch),
 })
 
-const add = (input: AddInput) => addPrompt(ROOT, input, { readClaim })
+let DRIFT: Record<string, PlanDrift>
+
+const readDrift: DriftReader = async (_, plan) =>
+  DRIFT[plan] ?? { kind: 'read', changed: [] }
+
+const add = (input: AddInput) =>
+  addPrompt(ROOT, input, { readClaim, readDrift })
+
+const refresh = () => refreshPrompts(ROOT, { readDrift })
 
 const readQueueFile = (): Promise<string> => readFile(promptsPath(ROOT), 'utf8')
 
 beforeEach(async () => {
   CLAIMED = new Set()
   UNREADABLE = new Set()
+  DRIFT = {}
   ROOT = mkdtempSync(join(tmpdir(), 'dispatch-prompts-'))
   mkdirSync(join(ROOT, '.canon', 'plans'), { recursive: true })
   mkdirSync(join(ROOT, '.canon', 'tasks'), { recursive: true })
@@ -862,7 +872,7 @@ describe('board order', () => {
   })
 
   it.each([
-    ['refresh', () => refreshPrompts(ROOT)],
+    ['refresh', refresh],
     ['rm', () => removePrompts(ROOT, { task: 'v1.3' })],
   ])('should follow a board move on the next %s', async (_, run) => {
     await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta', 'v1.3-gamma'] })
@@ -883,8 +893,8 @@ describe('board order', () => {
     await add(buildInput({ task: 'v1.2' }))
     await writeBoard({ 'Up next': ['v1.2-beta', 'v1.1-alpha'] })
 
-    const moved = await refreshPrompts(ROOT)
-    const repeated = await refreshPrompts(ROOT)
+    const moved = await refresh()
+    const repeated = await refresh()
 
     expect(moved).toMatchObject({ ok: true, reordered: true, refreshed: [] })
     expect(repeated).toMatchObject({ ok: true, reordered: false })
@@ -1263,7 +1273,7 @@ describe('saved lines', () => {
       await add(buildInput({ lines: ['Own line.'] }))
       await saveLines(...after)
 
-      const outcome = await refreshPrompts(ROOT)
+      const outcome = await refresh()
 
       expect(outcome).toMatchObject({
         ok: true,
@@ -1281,10 +1291,10 @@ describe('saved lines', () => {
   it('should change nothing on a second refresh', async () => {
     await add(buildInput())
     await saveLines('Be brief.')
-    await refreshPrompts(ROOT)
+    await refresh()
     const first = await readQueueFile()
 
-    const outcome = await refreshPrompts(ROOT)
+    const outcome = await refresh()
 
     expect(outcome).toMatchObject({ ok: true, refreshed: [] })
     expect(await readQueueFile()).toBe(first)
@@ -1298,7 +1308,7 @@ describe('saved lines', () => {
     await saveLines('**Planner:** Ask first.')
     const before = await readWithoutChecksums()
 
-    const outcome = await refreshPrompts(ROOT)
+    const outcome = await refresh()
 
     expect(outcome).toMatchObject({
       refreshed: [{ label: 'v1.4', role: 'planner' }],
@@ -1312,7 +1322,7 @@ describe('saved lines', () => {
     await add(buildInput({ lines: ['Be brief.'] }))
     await saveLines('Be brief.', 'Be kind.')
 
-    await refreshPrompts(ROOT)
+    await refresh()
 
     expect(await queued()).toEqual([
       ALPHA,
@@ -1328,7 +1338,7 @@ describe('saved lines', () => {
     expect(await queued()).toEqual([ALPHA, CONTROLLER_LINE, 'Be brief.'])
     await saveLines('Be kind.')
 
-    await refreshPrompts(ROOT)
+    await refresh()
 
     expect(await queued()).toEqual([
       ALPHA,
@@ -1341,7 +1351,7 @@ describe('saved lines', () => {
   it('should write no queue file when none exists', async () => {
     await saveLines('Be brief.')
 
-    const outcome = await refreshPrompts(ROOT)
+    const outcome = await refresh()
 
     expect(outcome).toMatchObject({ ok: true, refreshed: [] })
     await expect(readQueueFile()).rejects.toThrow('ENOENT')
@@ -1349,7 +1359,7 @@ describe('saved lines', () => {
 
   it.each([
     ['add', () => add(buildInput({ task: 'v1.3' }))],
-    ['refresh', () => refreshPrompts(ROOT)],
+    ['refresh', refresh],
   ])(
     'should refuse %s on a launch file it cannot read and leave the queue',
     async (_, run) => {
@@ -1377,10 +1387,157 @@ describe('saved lines', () => {
       const edited = (await readQueueFile()).replace(before, after)
       await writeFile(promptsPath(ROOT), edited, 'utf8')
 
-      const outcome = await refreshPrompts(ROOT)
+      const outcome = await refresh()
 
       expect(outcome).toMatchObject({ ok: false, reason: 'malformed' })
       expect(await readQueueFile()).toBe(edited)
     },
   )
+})
+
+describe('the changed-files line', () => {
+  const ALPHA_PLAN = '.canon/plans/feature-alpha.md'
+  const GAMMA_PLAN = '.canon/plans/feature-gamma.md'
+  const HEAD_LINES = [
+    `/canon:auto-ship ${ALPHA_PLAN}`,
+    `Controller: ${CONTROLLER}`,
+  ]
+  const OPENING =
+    'Main changed these files of the plan since it was written, so read them as they are now: '
+
+  const mainChanged = (...changed: string[]): void => {
+    DRIFT = { [ALPHA_PLAN]: { kind: 'read', changed } }
+  }
+
+  const queued = async (): Promise<readonly string[]> => {
+    const listed = await listPrompts(ROOT)
+    if (!listed.ok) throw new Error(listed.message)
+
+    return listed.prompts[0].lines
+  }
+
+  it('should name the changed files right after the controller on an add', async () => {
+    mainChanged('src/shared.ts', 'src/a.ts')
+
+    await add(buildInput({ lines: ['Rebase over v1.2.'] }))
+
+    expect(await queued()).toEqual([
+      ...HEAD_LINES,
+      `${OPENING}src/shared.ts, src/a.ts`,
+      'Rebase over v1.2.',
+    ])
+  })
+
+  it('should write no line when main changed none of the files', async () => {
+    const outcome = await add(buildInput())
+
+    expect(outcome).toMatchObject({ ok: true, driftUnread: [] })
+    expect(await queued()).toEqual(HEAD_LINES)
+  })
+
+  it('should write no line for a plan naming no commit and say it was not read', async () => {
+    DRIFT = { [ALPHA_PLAN]: { kind: 'unread', reason: 'no-commit' } }
+
+    const outcome = await add(buildInput())
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      driftUnread: [{ label: 'v1.1', plan: ALPHA_PLAN, reason: 'no-commit' }],
+    })
+    expect(await queued()).toEqual(HEAD_LINES)
+  })
+
+  it('should replace the line on a refresh and leave typed lines alone', async () => {
+    mainChanged('src/a.ts')
+    await add(buildInput({ lines: ['Typed.'] }))
+    mainChanged('src/a.ts', 'src/shared.ts')
+
+    const outcome = await refresh()
+
+    expect(outcome).toMatchObject({ refreshed: [{ label: 'v1.1' }] })
+    expect(await queued()).toEqual([
+      ...HEAD_LINES,
+      `${OPENING}src/a.ts, src/shared.ts`,
+      'Typed.',
+    ])
+  })
+
+  it('should remove an old line once nothing differs', async () => {
+    mainChanged('src/a.ts')
+    await add(buildInput({ lines: ['Typed.'] }))
+    mainChanged()
+
+    await refresh()
+
+    expect(await queued()).toEqual([...HEAD_LINES, 'Typed.'])
+  })
+
+  it('should keep the line it has when git cannot answer', async () => {
+    mainChanged('src/a.ts')
+    await add(buildInput())
+    DRIFT = { [ALPHA_PLAN]: { kind: 'unread', reason: 'git-failed' } }
+
+    const outcome = await refresh()
+
+    expect(outcome).toMatchObject({
+      refreshed: [],
+      driftUnread: [{ label: 'v1.1', reason: 'git-failed' }],
+    })
+    expect(await queued()).toEqual([...HEAD_LINES, `${OPENING}src/a.ts`])
+  })
+
+  it('should update a row already queued when another is added', async () => {
+    await add(buildInput())
+    mainChanged('src/a.ts')
+
+    const outcome = await add(buildInput({ task: 'v1.3' }))
+
+    expect(outcome).toMatchObject({ refreshed: [{ label: 'v1.1' }] })
+    expect(await queued()).toEqual([...HEAD_LINES, `${OPENING}src/a.ts`])
+  })
+
+  it('should add the line to a file an older canon wrote and keep its saved lines', async () => {
+    mkdirSync(join(ROOT, '.canon', 'dispatch'), { recursive: true })
+    await writeFile(launchPath(ROOT), '## In every prompt\n\n- Be brief.\n')
+    await writeFile(
+      promptsPath(ROOT),
+      [
+        '# Dispatch prompts',
+        '',
+        '## v1.1: Alpha row',
+        '',
+        '### Worker',
+        '',
+        'Model: opus',
+        'Effort: high',
+        'Saved lines: 1 213c22ed',
+        '',
+        '```text',
+        ...HEAD_LINES,
+        'Typed.',
+        'Be brief.',
+        '```',
+        '',
+      ].join('\n'),
+    )
+    mainChanged('src/a.ts')
+
+    await refresh()
+
+    expect(await queued()).toEqual([
+      ...HEAD_LINES,
+      `${OPENING}src/a.ts`,
+      'Typed.',
+      'Be brief.',
+    ])
+  })
+
+  it('should read no plan for a row that builds none', async () => {
+    DRIFT = { [GAMMA_PLAN]: { kind: 'read', changed: ['src/c.ts'] } }
+
+    const outcome = await add(buildInput({ task: 'v1.3', role: 'planner' }))
+
+    expect(outcome).toMatchObject({ ok: true, driftUnread: [] })
+    expect((await queued()).join('\n')).not.toContain(OPENING)
+  })
 })

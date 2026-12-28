@@ -7,7 +7,7 @@ Run this on every first pass, from `### The review dispatch` in the skill body. 
 
 ## Proof before any reviewer
 
-A painted pull request owing its evidence comment goes back to its worker before any reviewer launches, and one with an uncaptured path goes to the reviewers. Read it on every first pass, ahead of every launch below, and on every `MOVED` the poll routes here:
+A painted pull request owing its evidence comment goes back to its worker before any reviewer launches, and one with an uncaptured path goes to the reviewers. Read it on every first pass and every `MOVED` the poll routes here. For a shared reviewer, `canon dispatch handover` makes this same read, so run that instead:
 
 ```bash
 canon pr evidence <number> --check --json
@@ -149,7 +149,7 @@ A pull request whose Testing section names a billed run waits on the operator's 
 Take the reviewer shape in `orchestrator-reviewer-launch.md`, or its UI reviewer shape for a pull request whose `drivable` count is above zero.
 
 - Check `canon sessions list --json` first for a live `reviewer-<project>-` or `reviewer-ui-<project>-` session whose trailing numbers include `<number>`, and message it instead of launching
-- Hand a wave row's pull request to the live wave reviewer its task's `Sessions:` line names, the last recorded where it names two, since that name carries no number
+- Hand a wave row over with `canon dispatch handover <number> --json`, which refuses `evidence-owed` and otherwise writes the message to the wave's live reviewer
 - Match a number among the trailing ones rather than the whole name, since a batch reviewer's name lists every pull request it holds
 - Two reviewers on one pull request post two verdicts
 - The re-review after a worker's address pass reaches the reviewer from the worker, and this session sends it only as the fallback `orchestrator-handback.md` states

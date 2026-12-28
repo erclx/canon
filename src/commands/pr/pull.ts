@@ -619,6 +619,11 @@ export function everyChangedPath(files: PullFiles): string[] {
   return [...files.present.keys(), ...files.removed]
 }
 
+/** Every path the change touches, a renamed file under its old name too. */
+export function everyTouchedPath(files: PullFiles): string[] {
+  return [...everyChangedPath(files), ...files.renamedFrom.values()]
+}
+
 /** GitHub's cap on the files one compare lists, which it signals with no flag, so a listing that reaches it may be cut. */
 const COMPARE_FILES_CAP = 300
 

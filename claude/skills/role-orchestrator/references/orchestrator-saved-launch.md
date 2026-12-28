@@ -1,6 +1,6 @@
 ---
 title: Orchestrator saved launch
-description: The layout of `.canon/dispatch/launch.md`, being where each role runs and the lines every prompt carries, what each part means, and the calls that bring queued and background prompts up to date after a change
+description: The layout of `.canon/dispatch/launch.md`, being where each role runs and the lines every prompt carries, what each part means, and the calls that bring queued and background prompts up to date after a change or a merge
 ---
 
 Read this to write `.canon/dispatch/launch.md` or to act on a change to it. Which route wins for a row, and what a spoken change covers, stay in `orchestrator-hand-launch.md`.
@@ -53,12 +53,15 @@ A change to the list reaches a prompt through a command, never on its own.
 canon dispatch prompts refresh --json
 ```
 
-- Run it in the turn that changes the list. It rewrites the saved lines in each queued prompt and leaves its other text alone, `--line` text included.
+- Run it in the turn that changes the list. It rewrites the saved lines and the changed-files line in each queued prompt and leaves `--line` text alone.
 - Read `refreshed` in the record for the rows that changed, and tell the operator which prompts now read differently
 - `canon dispatch prompts add` puts the lines in a new prompt and updates the queued ones too, so pass no `--line` repeating one
 - On `malformed-launch`, nothing was written. Show the operator the line the message names, and fix it on their word.
 - On `malformed` at a `Saved lines:` line, somebody edited the end of that fence by hand. Undo the edit, or delete the `Saved lines:` line to keep the fence's text as typed.
 
-Run the same command after moving a board row while prompts are queued, since a move alone leaves the wrong prompt first. It puts the prompts back in the board's order and reports a move as `reordered`.
+Two other changes owe the same command while prompts are queued.
+
+- After a merge, run `git fetch` and then `refresh`, so each worker prompt names the plan files `main` has changed by now. A plan it could not compare is under `driftUnread`.
+- After moving a board row, run it to put the prompts back in the board's order, which it reports as `reordered`. A move alone leaves the wrong prompt first.
 
 A session already running keeps the prompt it started on, so message it when the change matters to it. For a prompt sent to the background, add the lines as `orchestrator-launch.md` states.

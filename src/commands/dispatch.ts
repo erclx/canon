@@ -4,20 +4,40 @@ import {
   addPrompt,
   type ListOutcome,
   listPrompts,
-  type PromptRefused,
   PROMPT_ROLES,
   type PromptRow,
   type RefreshOutcome,
   refreshPrompts,
   type RemoveOutcome,
   removePrompts,
+  type UnreadDrift,
 } from '@/dispatch/prompts'
+import type { DriftUnread } from '@/dispatch/plan-drift'
+import { type LinesOutcome, listSavedLines } from '@/dispatch/lines'
 import {
-  type LinesOutcome,
-  type LinesRefused,
-  listSavedLines,
-} from '@/dispatch/lines'
+  type HandoverDeps,
+  type HandoverOutcome,
+  type HandoverPull,
+  prepareHandover,
+} from '@/dispatch/handover'
+import {
+  type LaunchedOutcome,
+  type LaunchedRow,
+  type LaunchMatch,
+  recordLaunched,
+} from '@/dispatch/launched'
+import { projectRoster } from '@/dispatch/roster'
+import { type StartOutcome, startReviewer } from '@/dispatch/start'
 import { intro, logError, logInfo, logStep, logWarn, outro } from '@/cli/ui'
+import { readEvidenceGate } from '@/commands/pr/gates'
+import { openPullOf } from '@/commands/pr/list'
+import {
+  everyTouchedPath,
+  listPullFiles,
+  pullRefusalMessage,
+  readPages,
+  readPull,
+} from '@/commands/pr/pull'
 import { mainWorktreeRoot } from '@/git/worktree'
 
 interface RootOptions {
@@ -38,6 +58,19 @@ interface AddOptions extends RootOptions {
   readonly anySize?: boolean
   readonly line?: readonly string[]
   readonly mergeOrder?: string
+}
+
+interface StartOptions extends RootOptions {
+  readonly wave: string
+  readonly role: string
+  readonly model: string
+  readonly effort: string
+  readonly controller: string
+  readonly another?: boolean
+}
+
+interface HandoverOptions extends RootOptions {
+  readonly role: string
 }
 
 interface LinesOptions extends RootOptions {
@@ -81,7 +114,14 @@ function collect(value: string, previous: readonly string[] = []): string[] {
 
 function report(
   command: string,
-  outcome: AddOutcome | ListOutcome | RemoveOutcome | RefreshOutcome,
+  outcome:
+    | AddOutcome
+    | ListOutcome
+    | RemoveOutcome
+    | RefreshOutcome
+    | StartOutcome
+    | HandoverOutcome
+    | LaunchedOutcome,
   emitJson: boolean,
   describe: () => void,
 ): number {
@@ -104,7 +144,10 @@ function report(
   return 0
 }
 
-function reportRefusal(outcome: PromptRefused | LinesRefused): void {
+function reportRefusal(outcome: {
+  readonly reason: string
+  readonly message: string
+}): void {
   logStep(`Refused (${outcome.reason})`)
   logError(outcome.message)
 }
@@ -123,7 +166,21 @@ function refreshedLines(rows: readonly PromptRow[]): void {
   for (const row of rows) {
     const plan = row.plan === undefined ? '' : ` on ${row.plan}`
     logInfo(
-      `Updated the saved lines in the ${row.role} prompt for ${row.label}${plan}.`,
+      `Updated the lines in the ${row.role} prompt for ${row.label}${plan}.`,
+    )
+  }
+}
+
+const DRIFT_UNREAD: Record<DriftUnread, string> = {
+  'no-plan': 'the plan file is missing',
+  'no-commit': 'it opens no line with "Measured against `<commit>`"',
+  'git-failed': 'git could not compare its commit with main',
+}
+
+function unreadDrift(rows: readonly UnreadDrift[]): void {
+  for (const { plan, reason } of rows) {
+    logWarn(
+      `What main changed since ${plan} was not read, since ${DRIFT_UNREAD[reason]}.`,
     )
   }
 }
@@ -164,6 +221,7 @@ async function runAdd(
       }
       mergeLine(outcome.mergeOrder, outcome.mergeOrderDropped)
       refreshedLines(outcome.refreshed)
+      unreadDrift(outcome.driftUnread)
       for (const entry of outcome.dropped) {
         logWarn(
           `Dropped the ${entry.role} prompt for ${entry.label}, since ${entry.branch} is claimed.`,
@@ -229,9 +287,10 @@ async function runRefresh(opts: RootOptions): Promise<number> {
       if (!outcome.ok) return
       logStep(outcome.path)
       if (outcome.refreshed.length === 0) {
-        logInfo('Every queued prompt already carries the saved lines.')
+        logInfo('Every queued prompt already carries its current lines.')
       }
       refreshedLines(outcome.refreshed)
+      unreadDrift(outcome.driftUnread)
       if (outcome.reordered) {
         logInfo('Moved the queued prompts back into the order of priority.md.')
       }
@@ -291,11 +350,150 @@ async function runLines(opts: LinesOptions): Promise<number> {
   return printLines(await listSavedLines(root, opts.role), opts.json ?? false)
 }
 
+async function runStart(
+  tasks: readonly string[],
+  opts: StartOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const { wave, role, model, effort, controller, another } = opts
+  const outcome = await startReviewer(root, {
+    tasks,
+    wave,
+    role,
+    model,
+    effort,
+    controller,
+    another,
+  })
+
+  return report('canon dispatch start', outcome, opts.json ?? false, () => {
+    if (!outcome.ok) return
+    const { name, sessionId } = outcome.session
+    logStep('Started')
+    logInfo(`${name} (${sessionId})`)
+    logInfo(`Recorded on ${outcome.recorded.join(', ')}.`)
+  })
+}
+
+async function handoverPull(
+  root: string,
+  number: number,
+): Promise<HandoverPull> {
+  const read = await readPull(root, String(number))
+  if (read.kind === 'refused') {
+    const { reason } = read
+    return { kind: 'refused', reason, message: pullRefusalMessage(read) }
+  }
+
+  return {
+    kind: 'read',
+    branch: read.row.head?.ref ?? '',
+    state: read.row.state === 'open' ? 'open' : 'closed',
+  }
+}
+
+function handoverDeps(root: string): HandoverDeps {
+  return {
+    pull: (number) => handoverPull(root, number),
+    evidence: (number) => readEvidenceGate(root, String(number)),
+    openPulls: async () => {
+      const read = await readPages(
+        root,
+        'repos/{owner}/{repo}/pulls?state=open',
+      )
+      if (read.kind === 'refused') return undefined
+      return read.rows
+        .flatMap((row) => openPullOf(row) ?? [])
+        .map(({ number, headRef }) => ({ number, branch: headRef }))
+    },
+    files: async (number) => {
+      const files = await listPullFiles(root, number)
+      return files === undefined ? undefined : everyTouchedPath(files)
+    },
+    roster: projectRoster(root),
+  }
+}
+
+/** The message goes out bare, since the caller sends it as it is. */
+async function runHandover(
+  number: string,
+  opts: HandoverOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const emitJson = opts.json ?? false
+  const outcome = await prepareHandover(
+    root,
+    { number, role: opts.role },
+    handoverDeps(root),
+  )
+  const code = report('canon dispatch handover', outcome, emitJson, () => {
+    if (!outcome.ok) return
+    const { reviewer, task } = outcome
+    logStep(`#${outcome.pullRequest}, ${task}`)
+    if (reviewer === null) {
+      logWarn(`No live reviewer is recorded on ${task}, so start one first.`)
+    } else {
+      logInfo(`Send this to ${reviewer.name} (${reviewer.sessionId}).`)
+    }
+  })
+  if (outcome.ok && !emitJson) process.stdout.write(`${outcome.message}\n`)
+
+  return code
+}
+
+const MATCHED_BY: Record<LaunchMatch, string> = {
+  branch: 'its branch',
+  name: 'its queued name',
+  command: 'the command in its log',
+}
+
+function launchedRow(row: LaunchedRow): void {
+  const { task, session, picked, runs, runsAsPicked } = row
+  logInfo(
+    `${task} is built by ${session.name} (${session.sessionId}), told by ${MATCHED_BY[row.by]}.`,
+  )
+  const pick =
+    picked === null
+      ? 'the board holds no pick'
+      : `${picked.model} at ${picked.effort} was picked`
+  if (runsAsPicked === false) {
+    logWarn(
+      `${session.name} runs ${runs.model ?? 'an unread model'} at ${runs.effort ?? 'an unread effort'}, and ${pick}.`,
+    )
+  } else if (runsAsPicked === null) {
+    logWarn(
+      `What ${session.name} runs at could not be read in full, and ${pick}.`,
+    )
+  }
+}
+
+async function runLaunched(opts: RootOptions): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await recordLaunched(root)
+
+  return report('canon dispatch launched', outcome, opts.json ?? false, () => {
+    if (!outcome.ok) return
+    const { launched, several, waiting } = outcome
+    logStep('Launched')
+    if (launched.length === 0) logInfo('No new builder was found.')
+    launched.forEach(launchedRow)
+    for (const { task, sessions } of several) {
+      const names = sessions
+        .map(({ name, sessionId }) => `${name} (${sessionId})`)
+        .join(', ')
+      logWarn(`${task} was left alone, since several match it: ${names}.`)
+    }
+    for (const { task } of waiting) {
+      logInfo(`${task} stays queued, since no live session runs it.`)
+    }
+  })
+}
+
 export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
     .description(
-      'Manage the hand-launch queue and saved lines in .canon/dispatch/',
+      "Start a wave's reviewer, hand it pull requests, record builders started by hand, and manage the hand-launch queue and saved lines in .canon/dispatch/",
     )
     .helpOption('-h, --help', 'Show this help message')
 
@@ -334,6 +532,175 @@ export function register(program: Command): void {
     )
     .action(async (opts: LinesOptions) => {
       process.exitCode = await runLines(opts)
+    })
+
+  dispatch
+    .command('start')
+    .description(
+      "Start a wave's shared reviewer in the background and record it on every row",
+    )
+    .argument('<task...>', 'Each row of the wave, by task stem or label')
+    .helpOption('-h, --help', 'Show this help message')
+    .requiredOption('--wave <n>', 'Wave the reviewer serves')
+    .requiredOption('--role <role>', 'reviewer or ui-reviewer')
+    .requiredOption('--model <model>', 'Model the session runs on')
+    .requiredOption('--effort <effort>', 'Effort the session runs at')
+    .requiredOption(
+      '--controller <sessionId>',
+      'Full sessionId of the controlling session',
+    )
+    .option(
+      '--another',
+      'Start a second reviewer beside a live one that is nearly full',
+    )
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It runs claude --bg with the question tool off and the prompt a queued',
+        '--wave row carries, saved lines included, under the name',
+        'reviewer-<project>-wave<n> or reviewer-ui-<project>-wave<n>. Then it adds',
+        "the session to each named row's Sessions: line. Record a row joining later",
+        'with canon tasks session.',
+        '',
+        'The record carries session, with its name and sessionId, and recorded, the',
+        'stems now naming it.',
+        '',
+        'Refusals, every one but the last two before anything starts:',
+        '  bad-input         a flag carries a value no launch takes',
+        '  no-task           no live task under .canon/tasks/ matches a row',
+        '  malformed-launch  launch.md cannot be read, as canon dispatch lines says',
+        '  no-roster         the live sessions could not be read',
+        '  live              the wave has a live reviewer, named under session',
+        '  launch-failed     claude printed no session id, so look for the name in',
+        '                    canon sessions list before trying again',
+        '  unrecorded        the session runs and is named under session, but the',
+        '                    rows under left do not name it. Record each with canon',
+        '                    tasks session, and never start it again',
+        '',
+        'Exit codes:',
+        '  0  the reviewer started and every row names it',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch start v245.7 v245.8 --wave 10 --role reviewer \\',
+        '    --model opus --effort high --controller <sessionId> --json',
+        '  canon dispatch start v245.7 --wave 10 --role ui-reviewer --another \\',
+        '    --model sonnet --effort high --controller <sessionId> --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (tasks: string[], opts: StartOptions) => {
+      process.exitCode = await runStart(tasks, opts)
+    })
+
+  dispatch
+    .command('handover')
+    .description(
+      'Check a pull request and print the message that hands it to its reviewer',
+    )
+    .argument('<pr>', 'Pull request number')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--role <role>', 'reviewer or ui-reviewer', 'reviewer')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It writes nothing and sends nothing. The session that ran it sends the',
+        'message to the reviewer named, adding what only that session knows.',
+        '',
+        'The row is the one task recording the number, or else linking the plan the',
+        'branch builds. The worker is the live session holding the branch. The',
+        'reviewer is the last one on the Sessions: line still alive, or null.',
+        '',
+        'The message for a reviewer names the row, the worker, the plan, a high',
+        "risk with the plan's reason, the uncaptured paths, and the files other",
+        'open pull requests also change. A ui-reviewer gets the row and the worker',
+        'alone, since that pass reads no code.',
+        '',
+        'The record carries pullRequest, role, task, plan, branch, worker, reviewer,',
+        'uncaptured, shared, and message. isEvidenceRead and isSharedRead read false',
+        'when a check could not be made, which the message says too.',
+        '',
+        'Refusals:',
+        '  bad-input         no pull request number, or --role reviews nothing',
+        '  closed            the pull request is no longer open',
+        '  no-task           no one task names it or the plan its branch builds',
+        '  no-roster         the live sessions could not be read',
+        '  evidence-owed     it owes its evidence comment, so send it back to the',
+        '                    session under worker, null when none holds the branch',
+        '  nothing-to-drive  --role ui-reviewer, and no box for a driver to run',
+        '  no-pull, gh-failed',
+        '                    GitHub holds no such number, or could not answer',
+        '',
+        'Exit codes:',
+        '  0  the message was written',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch handover 4024 --json',
+        '  canon dispatch handover 4024 --role ui-reviewer --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (number: string, opts: HandoverOptions) => {
+      process.exitCode = await runHandover(number, opts)
+    })
+
+  dispatch
+    .command('launched')
+    .description(
+      'Record each builder the operator started by hand and move its row',
+    )
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'It reads every queued worker prompt, every row under Up next marked for a',
+        'hand launch whose prompt an add already dropped, and every row In flight',
+        'whose task links several plans, for a builder its Sessions: line lacks.',
+        '',
+        'Each is matched to a live session of this project by the branch it holds,',
+        'then by its queued name, then by the launch command in its log. A plan-first',
+        'row is matched by its branch alone, and the calling session never matches.',
+        '',
+        "A match goes on the task's Sessions: line, moves the row from Up next to In",
+        'flight, and clears the queued prompt. Run it again at any time.',
+        '',
+        'The record carries three lists:',
+        '  launched  each builder recorded, with task, plan, session, by, picked, and',
+        '            runs. runsAsPicked is false on another model or effort, and null',
+        '            when either could not be read, as before a first reply.',
+        '            picked is null on a row the board holds no pick for',
+        '  several   rows two or more live sessions match, left as they were',
+        '  waiting   queued rows no live session runs, which stay queued',
+        '',
+        'Refusals:',
+        '  malformed   a hand edit broke the prompts file',
+        '  no-board    priority.md is missing or could not be read',
+        '  no-roster   the live sessions could not be read',
+        '  unrecorded  a builder was found and not written down, named under left with',
+        '              the cause. The lists above still say what was done',
+        '',
+        'Exit codes:',
+        '  0  every builder found was recorded, none included',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch launched',
+        '  canon dispatch launched --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: RootOptions) => {
+      process.exitCode = await runLaunched(opts)
     })
 
   const prompts = dispatch
@@ -420,8 +787,14 @@ export function register(program: Command): void {
         'session writes one, naming the row by label under claimUnread until then.',
         'Each fence carries the command, then Controller:, then each --line, then',
         'the lines saved under "## In every prompt" in .canon/dispatch/launch.md',
-        'for its role. A saved line matching a --line appears once. Every add also',
-        'updates the saved lines in the rows already queued, named under refreshed.',
+        'for its role. A saved line matching a --line appears once.',
+        '',
+        'A worker row whose plan opens a line with "Measured against `<commit>`"',
+        'also names, after Controller:, each file the plan lists that main changed',
+        'since that commit. It reads main as last fetched. A plan it could not',
+        'compare is named under driftUnread, with no-commit, no-plan, or',
+        'git-failed. Every add updates this line and the saved ones in the rows',
+        'already queued, named under refreshed.',
         '',
         'A task and role already queued is replaced, so a retried call lands once,',
         'and a wave and role the same way. A task split into several plans takes',
@@ -522,7 +895,9 @@ export function register(program: Command): void {
 
   prompts
     .command('refresh')
-    .description('Update the saved lines in every queued prompt')
+    .description(
+      'Update the saved lines and the changed-files line in every queued prompt',
+    )
     .helpOption('-h, --help', 'Show this help message')
     .option('--json', 'Emit a machine-readable record on stdout')
     .option('--root <path>', 'Repository root, defaulting to the main worktree')
@@ -534,9 +909,15 @@ export function register(program: Command): void {
         '.canon/dispatch/launch.md changes. Each fence ends on the lines its role',
         'takes, counted by the "Saved lines:" line above it, whose checksum refuses',
         'malformed on a fence edited by hand. Text a --line typed stays. The rows',
-        'whose lines changed are named under refreshed. Run it after a board move',
-        'too, since it also puts the rows back in the order of priority.md and says',
-        'so under reordered. A queue already up to date is left unwritten.',
+        'whose lines changed are named under refreshed.',
+        '',
+        'Run it after a merge too, since it rewrites the line naming the plan files',
+        'main changed, or drops it once none did. It reads main as last fetched,',
+        'and a plan it could not compare is named under driftUnread.',
+        '',
+        'Run it after a board move as well, since it puts the rows back in the order',
+        'of priority.md and says so under reordered. A queue already up to date is',
+        'left unwritten.',
         '',
         'Refusals:',
         '  malformed         a hand edit broke the prompts file',

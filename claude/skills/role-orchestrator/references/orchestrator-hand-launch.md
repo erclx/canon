@@ -45,7 +45,7 @@ Each short ask reads one way, so the operator names the wave and nothing else.
 | The operator says                          | What this session does                                                                                 |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | "Launch wave 2"                            | Clears the operator's hold, runs the dispatch checks, and queues or starts each row by the order above |
-| "Launched"                                 | Matches queued rows to live sessions, records and promotes each match, and names the rest              |
+| "Launched"                                 | Runs `canon dispatch launched`, which records and moves each builder it finds, and names the rest      |
 | "Merge wave 2 when ready"                  | Takes a grant for that wave's rows, per `### A grant naming a wave` in `orchestrator-output.md`        |
 | "Merge wave 2 when ready, and the release" | Takes the same grant and adds the release, merged last                                                 |
 | "Wave 2 all in background"                 | Starts that wave's remaining rows in the background, and leaves the file alone                         |
@@ -53,8 +53,8 @@ Each short ask reads one way, so the operator names the wave and nothing else.
 The word reaches only what the operator can settle, and a match rests on a live session.
 
 - "Launch wave 2" clears the wait for the operator, never a dependency, so a row behind an unmerged one stays held
-- On "Launched", read `canon dispatch prompts list --json` against `canon sessions list --json`, matching a worker row by its branch and any other by its `Name:` line
-- On a `Name:` miss, list the unmatched live sessions beside the row and ask which is which, since a session started in the desktop app carries a title of its own
+- On "Launched", run `canon dispatch launched --json` as `orchestrator-launch-record.md` states, then match a planner or reviewer row to a live session by its `Name:` line
+- For a row nothing matches, list the unmatched live sessions beside it and ask which is which
 - Keep a row queued and name it in the reply once the operator says its session never started
 - An unattended run leaves a `by hand` row waiting and reports it, unless the operator said background for that run
 
@@ -86,12 +86,21 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
 - `--role planner` writes the `role-planner` then `plan-change` command for the task. For a planner kept open, pass `--shared` in place of the task, per `orchestrator-planner-reuse.md`.
 - `--role reviewer` and `--role ui-reviewer` take `--pr <number>` and write the `role-reviewer` command, then `review-pr` or `review-ui`. A code reviewer takes sibling facts as lines.
-- `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `launch.md` saves, which `add` fills.
+- `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `add` fills in itself.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
-Branch on the record's `ok` and `reason` rather than the exit. Treat a `dropped` row as launched and run `canon tasks promote <stem>` for it, as `orchestrator-launch-record.md` states, and report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
+Branch on the record's `ok` and `reason` rather than the exit. A `dropped` row has launched, so run `canon dispatch launched --json`, which records its builder and moves the row, never a promote by hand. Report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
 
 The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
+
+### What the verb fills in
+
+`add` writes two parts of a fence itself, and updates both in every queued prompt each time it runs.
+
+- A worker prompt names, after `Controller:`, each file its plan lists that `main` changed since the commit the plan was measured against
+- It reads `main` as last fetched, so run `git fetch` first. After a merge, fetch and run `canon dispatch prompts refresh`.
+- A plan under `driftUnread` was not compared, so check its files yourself. `no-commit` means its `## Constraints` opens on no `Measured against` line.
+- Every prompt ends on the lines `launch.md` saves for its role
 
 ### A task with no plan
 
@@ -126,7 +135,7 @@ canon dispatch prompts add --wave <n> --role <reviewer|ui-reviewer> --model <mod
 
 - The row takes no task and no `--pr`, and sits under its own `## wave-<n>` heading
 - The session waits for messages, so hand it each pull request as `orchestrator-reviewer-launch.md` states, and start no second reviewer when the first one opens
-- Clear it with `canon dispatch prompts rm --wave <n> --role <role> --json` once it is live, and record its sessionId on every row of the wave
+- Clear it with `canon dispatch prompts rm --wave <n> --role <role> --json` once it is live, and record its sessionId on every row of the wave with `canon tasks session`
 
 ### The shape the verb writes
 
@@ -152,6 +161,7 @@ Saved lines: 1 <checksum>
 ```text
 /canon:auto-ship .canon/plans/feature-<slug>.md
 Controller: <sessionId>
+Main changed these files of the plan since it was written, so read them as they are now: <file>.
 <branch-a> edits the section of <file> this plan leaves alone. Rebase over it when told.
 Do not wait on the macOS tests.
 ```
@@ -173,7 +183,7 @@ Two things are owed when the prompt is queued, before any session starts.
 - Start the watch in `orchestrator-watch.md` when a wave queues a worker prompt, if it is not running already
 - Write the row's `Launch` cell with `--route hand`, since the promote carries its model and effort into the `Session` cell
 
-Once a session starts, read `${CLAUDE_SKILL_DIR}/references/orchestrator-launch-record.md` for the check of its model and effort against the row's pick, and the calls that clear and promote the row.
+Once a session starts, read `${CLAUDE_SKILL_DIR}/references/orchestrator-launch-record.md` for the call that records it, and what its record leaves to do.
 
 ## Reporting the queue
 
