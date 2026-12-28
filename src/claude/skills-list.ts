@@ -120,23 +120,33 @@ interface ListedFields {
  * does not hide the rest of the catalog from a caller counting it.
  */
 function readListedFields(path: string): ListedFields {
-  const empty = { description: '', family: null }
-  const match = FRONTMATTER.exec(readFileSync(path, 'utf8'))
-  if (!match) return empty
-
-  let parsed: unknown
-  try {
-    parsed = Bun.YAML.parse(match[1])
-  } catch {
-    return empty
-  }
-  if (!isRecord(parsed)) return empty
-
-  const { description, metadata } = parsed
+  const { description, metadata } = readFields(path)
   const family = isRecord(metadata) ? metadata.family : undefined
   return {
     description: typeof description === 'string' ? description : '',
     family: typeof family === 'string' ? family : null,
+  }
+}
+
+/**
+ * Whether only a person typing the name can start a shipped skill. Claude Code
+ * keeps such a skill's description out of context, so it spends no listing
+ * budget. Kept off `SkillListing`, which `canon claude skills list` prints whole.
+ */
+export function isUserOnlySkill(root: string, name: string): boolean {
+  const fields = readFields(join(root, 'claude', 'skills', name, 'SKILL.md'))
+  return fields['disable-model-invocation'] === true
+}
+
+function readFields(path: string): Record<string, unknown> {
+  const match = FRONTMATTER.exec(readFileSync(path, 'utf8'))
+  if (!match) return {}
+
+  try {
+    const parsed: unknown = Bun.YAML.parse(match[1])
+    return isRecord(parsed) ? parsed : {}
+  } catch {
+    return {}
   }
 }
 

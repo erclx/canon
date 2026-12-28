@@ -16,7 +16,11 @@ import {
   SHIPPED_CORPUS,
 } from '@/claude/skills-audit'
 import { familyKeys } from '@/claude/skills-families'
-import { type SkillListing, listSkills } from '@/claude/skills-list'
+import {
+  isUserOnlySkill,
+  type SkillListing,
+  listSkills,
+} from '@/claude/skills-list'
 import { measureDesignProse } from '@/design/budget'
 import { APP_CONFIG_REL, readAppTable } from '@/config/app'
 import { CONFIG_DIR_REL, checkConfigFolder } from '@/config/check'
@@ -504,8 +508,8 @@ const describeLengths = (skills: readonly SkillListing[]): string =>
 
 /**
  * Each shipped description against the cap and the total against the ceiling,
- * since past the listing budget Claude Code drops the least-invoked skills'
- * descriptions, leaving those skills nothing to trigger on.
+ * past which Claude Code drops the least-invoked skills' descriptions. The
+ * total leaves out a user-only skill, which Claude Code never lists.
  */
 export const skillDescriptionTotal: Measure = async (ctx) => {
   const skills = listSkills(ctx.root)
@@ -519,8 +523,11 @@ export const skillDescriptionTotal: Measure = async (ctx) => {
   const longestFirst = [...skills].sort(
     (a, b) => b.description.length - a.description.length,
   )
-  const total = skills.reduce((sum, skill) => sum + skill.description.length, 0)
-  const measured = `${total} description characters across ${plural(skills.length, 'shipped skill')}`
+  const listed = longestFirst.filter(
+    (skill) => !isUserOnlySkill(ctx.root, skill.name),
+  )
+  const total = listed.reduce((sum, skill) => sum + skill.description.length, 0)
+  const measured = `${total} description characters across ${plural(listed.length, 'shipped skill')} Claude can start`
   const failures: string[] = []
 
   const overCap = longestFirst.filter(
@@ -534,7 +541,7 @@ export const skillDescriptionTotal: Measure = async (ctx) => {
 
   if (total > SKILL_DESCRIPTION_CEILING) {
     failures.push(
-      `${measured}, over the ceiling of ${SKILL_DESCRIPTION_CEILING}. The longest are ${describeLengths(longestFirst.slice(0, 3))}. Shorten them per ${FRONTMATTER_REFERENCE}, or raise SKILL_DESCRIPTION_CEILING in src/gate/measures.ts and say which skill grew it.`,
+      `${measured}, over the ceiling of ${SKILL_DESCRIPTION_CEILING}. The longest are ${describeLengths(listed.slice(0, 3))}. Shorten them per ${FRONTMATTER_REFERENCE}, or raise SKILL_DESCRIPTION_CEILING in src/gate/measures.ts and say which skill grew it.`,
     )
   }
 

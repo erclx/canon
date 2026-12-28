@@ -108,6 +108,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:prompt-triage-issues`      | To ask the orchestrator for a planner on open issues                                     |
 | `canon:prompt-ship-with-reviewer` | To ship this session's work and settle it with a reviewer, with no orchestrator          |
 | `canon:prompt-one-off`            | To take one task from an idea to a reviewed draft, with no orchestrator                  |
+| `canon:prompt-start-session`      | To start a planner, a reviewer, or a builder from this session, with no orchestrator     |
 
 ## Keep the project current with the toolkit
 
