@@ -39,6 +39,7 @@ Owns the plan shape that a planner writes and a worker or controller reads.
 - The numbered questions are coupled, so re-read every answer as one set for a later answer whose mechanism an earlier one chose not to supply
 - Where a `- Suggested:` line conflicts with a Files-to-touch line for the same file, the suggestion wins and the reconciliation is reported
 - A plan's file list is a measurement from the day it was written, so re-run its count before treating it as the scope
+- The `coverage` search in `src/records/coverage.ts` reads pages at the main root, so from a linked worktree it still names a page the branch already fixed
 
 ### `src/tasks/`
 
