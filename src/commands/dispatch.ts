@@ -452,7 +452,10 @@ function launchedRow(row: LaunchedRow): void {
   logInfo(
     `${task} is built by ${session.name} (${session.sessionId}), told by ${MATCHED_BY[row.by]}.`,
   )
-  const pick = `${picked.model} at ${picked.effort} was picked`
+  const pick =
+    picked === null
+      ? 'the board holds no pick'
+      : `${picked.model} at ${picked.effort} was picked`
   if (runsAsPicked === false) {
     logWarn(
       `${session.name} runs ${runs.model ?? 'an unread model'} at ${runs.effort ?? 'an unread effort'}, and ${pick}.`,
@@ -660,11 +663,13 @@ export function register(program: Command): void {
       'after',
       [
         '',
-        'It reads every queued worker prompt, and every row under Up next marked for',
-        'a hand launch whose prompt an add already dropped. Each is matched to a live',
-        'session of this project by the branch it holds, then by its queued name,',
-        'then by the launch command in its log. A plan-first row is matched by its',
-        'branch alone, and the calling session never matches.',
+        'It reads every queued worker prompt, every row under Up next marked for a',
+        'hand launch whose prompt an add already dropped, and every row In flight',
+        'whose task links several plans, for a builder its Sessions: line lacks.',
+        '',
+        'Each is matched to a live session of this project by the branch it holds,',
+        'then by its queued name, then by the launch command in its log. A plan-first',
+        'row is matched by its branch alone, and the calling session never matches.',
         '',
         "A match goes on the task's Sessions: line, moves the row from Up next to In",
         'flight, and clears the queued prompt. Run it again at any time.',
@@ -672,7 +677,8 @@ export function register(program: Command): void {
         'The record carries three lists:',
         '  launched  each builder recorded, with task, plan, session, by, picked, and',
         '            runs. runsAsPicked is false on another model or effort, and null',
-        '            when either could not be read, as before a first reply',
+        '            when either could not be read, as before a first reply.',
+        '            picked is null on a row the board holds no pick for',
         '  several   rows two or more live sessions match, left as they were',
         '  waiting   queued rows no live session runs, which stay queued',
         '',

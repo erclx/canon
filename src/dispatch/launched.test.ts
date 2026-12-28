@@ -254,6 +254,66 @@ describe('recordLaunched', () => {
   })
 })
 
+describe('a task split into several plans', () => {
+  const THREE = '33334444-1111-4222-8333-444455556666'
+
+  const plan = (slug: string) =>
+    `[feature-${slug}](../plans/feature-${slug}.md)`
+
+  beforeEach(async () => {
+    await writeFile(
+      taskPath('v1.1-alpha'),
+      `# v1.1: Row\n\nPlan: ${plan('alpha')}, ${plan('second')}\n`,
+    )
+    ROSTER = [session(ONE, 'Build alpha', 'feat/alpha')]
+    await launched()
+  })
+
+  it('should record a later builder once the first moved the row', async () => {
+    ROSTER?.push(session(TWO, 'Build second', 'feat/second'))
+
+    const outcome = await launched()
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      launched: [
+        {
+          task: 'v1.1-alpha',
+          plan: '.canon/plans/feature-second.md',
+          session: { sessionId: TWO },
+          picked: { model: 'opus', effort: 'high' },
+        },
+      ],
+      several: [],
+    })
+    expect(await read(taskPath('v1.1-alpha'))).toContain(
+      `Build second (${TWO})`,
+    )
+    expect(await stemsUnder('In flight')).toEqual(['v1.1-alpha'])
+  })
+
+  it('should report nothing new once every builder is on the row', async () => {
+    ROSTER?.push(session(TWO, 'Build second', 'feat/second'))
+    await launched()
+
+    expect(await launched()).toMatchObject({ launched: [], several: [] })
+  })
+
+  it('should not report a second session beside a builder the row names', async () => {
+    ROSTER?.push(session(THREE, 'a visitor', 'feat/alpha'))
+
+    expect(await launched()).toMatchObject({ launched: [], several: [] })
+  })
+})
+
+it('should leave a row in flight on one plan to the session that builds it', async () => {
+  ROSTER = [session(ONE, 'Build alpha', 'feat/alpha')]
+  await launched()
+  ROSTER = [session(TWO, 'a visitor', 'feat/alpha')]
+
+  expect(await launched()).toMatchObject({ launched: [], several: [] })
+})
+
 describe('the model and effort a builder runs at', () => {
   it.each([
     ['another model', 'claude-sonnet-5-6', 'high', false],

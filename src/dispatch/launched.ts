@@ -22,6 +22,7 @@ import { readSessionTail } from '@/sessions/tail'
 import { locateTranscript, projectsDir } from '@/sessions/transcript'
 import { type Board, parseBoard, promoteTask } from '@/tasks/board'
 import { branchOfPlan, slugOf } from '@/tasks/branch'
+import { readSessions } from '@/tasks/archive'
 import { recordSession } from '@/tasks/record'
 import { orderingPath } from '@/tasks/validate'
 
@@ -45,9 +46,10 @@ export interface LaunchedRow {
   readonly plan: string | null
   readonly session: LaunchedSession
   readonly by: LaunchMatch
-  readonly picked: Picked
+  /** Null on a row the board holds no pick for. */
+  readonly picked: Picked | null
   readonly runs: RunsAt
-  /** Null when what it runs at could not be read, as before its first reply. */
+  /** Null when either side could not be read, as before a first reply. */
   readonly runsAsPicked: boolean | null
 }
 
@@ -140,8 +142,10 @@ function liveDeps(root: string): LaunchedDeps {
 interface HandRow {
   readonly task: string
   readonly plan: string | null
-  readonly picked: Picked
+  readonly picked: Picked | null
   readonly isQueued: boolean
+  /** The sessions a row in flight already names, none on any other row. */
+  readonly known: ReadonlySet<string>
   /** What each match compares, absent where the row cannot be told that way. */
   readonly expects: Readonly<Partial<Record<LaunchMatch, string>>>
 }
@@ -172,11 +176,18 @@ export async function recordLaunched(
   }
 
   const queued = await queuedRows(root, listed.prompts)
-  const rows = [...queued, ...(await droppedRows(root, board, queued))]
-  const { found, several } = matchRows(
+  const rows = [...queued, ...(await unqueuedRows(root, board, queued))]
+  const matched = matchRows(
     rows,
     live.filter((session) => session.sessionId !== deps.ownId),
     deps.commandOf,
+  )
+  const found = matched.found.filter(
+    ({ row, session }) => !row.known.has(session.sessionId),
+  )
+  const several = matched.several.filter(
+    ({ row, sessions }) =>
+      !sessions.some((session) => row.known.has(session.sessionId)),
   )
 
   const launched: LaunchedRow[] = []
@@ -270,6 +281,7 @@ async function queuedRows(
           plan,
           picked: { model, effort },
           isQueued: true,
+          known: new Set<string>(),
           expects: isPlanFirst ? { branch } : { branch, name, command },
         }
       }),
@@ -278,26 +290,44 @@ async function queuedRows(
   return rows
 }
 
-/** The hand launches whose prompt `add` already dropped as claimed. */
-async function droppedRows(
+/**
+ * The hand launches whose prompt `add` already dropped as claimed. A task split
+ * into several plans moves to In flight with its first builder, so a row there
+ * is read too, for the slices that start later.
+ */
+async function unqueuedRows(
   root: string,
   board: Board,
   queued: readonly HandRow[],
 ): Promise<HandRow[]> {
   const held = new Set(queued.map((row) => row.plan))
+  const byHand = board.groups['Up next'].flatMap(({ stem, launch }) =>
+    launch?.route === 'hand' && launch.role === 'worker'
+      ? [{ stem, picked: launch, isInFlight: false }]
+      : [],
+  )
+  const inFlight = board.groups['In flight'].map(({ stem, pick }) => ({
+    stem,
+    picked: pick ?? null,
+    isInFlight: true,
+  }))
+
   const rows = await Promise.all(
-    board.groups['Up next'].map(async ({ stem, launch }) => {
-      if (launch?.route !== 'hand' || launch.role !== 'worker') return []
+    [...byHand, ...inFlight].map(async ({ stem, picked, isInFlight }) => {
       const task = await findTask(root, stem)
       if ('ok' in task) return []
+      const plans = linkedPlans(root, task)
+      if (isInFlight && plans.length < 2) return []
+      const named = isInFlight ? readSessions(task.text) : []
 
-      return linkedPlans(root, task)
+      return plans
         .filter((plan) => !held.has(plan))
         .map((plan) => ({
           task: task.stem,
           plan,
-          picked: { model: launch.model, effort: launch.effort },
+          picked: picked && { model: picked.model, effort: picked.effort },
           isQueued: false,
+          known: new Set(named.map((entry) => entry.sessionId)),
           expects: {
             branch: branchOfPlan(plan),
             name: sessionName(root, 'worker', slugOf(plan)),
@@ -410,7 +440,8 @@ async function settleRow(
 }
 
 /** A pick names a model family, so `opus` matches any version of it. */
-function isAsPicked(picked: Picked, runs: RunsAt): boolean | null {
+function isAsPicked(picked: Picked | null, runs: RunsAt): boolean | null {
+  if (picked === null) return null
   const checks = [
     runs.model === null ? null : runs.model.split('-').includes(picked.model),
     runs.effort === null ? null : runs.effort === picked.effort,
