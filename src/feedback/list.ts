@@ -7,27 +7,34 @@ import {
 import { isWithinOwnCheckout } from '@/roots/project'
 
 /**
- * Where a caller's feedback goes. A session in the toolkit's own checkout files
- * on its board, and any other project files on the public queue.
+ * Where a caller's feedback goes. `board` is a session inside the toolkit's own
+ * checkout, `checkout` any other project beside one, whose report becomes a task
+ * on that checkout's board, and `issues` the public queue.
  */
-export type FeedbackRoute = 'board' | 'issues'
+export type FeedbackRoute = 'board' | 'checkout' | 'issues'
 
 export function feedbackRoute(
   root: string,
+  checkout: string | undefined,
   own: boolean = isWithinOwnCheckout(root),
 ): FeedbackRoute {
-  return own ? 'board' : 'issues'
+  if (own) return 'board'
+  return checkout === undefined ? 'issues' : 'checkout'
 }
 
 export interface ListRefusal {
   readonly ok: false
   readonly route: FeedbackRoute
+  /** The checkout whose board takes the report, set on the `checkout` route alone. */
+  readonly board?: string
   readonly reason: IssueFailureReason
   readonly message: string
 }
 
 export interface ListRead extends IssueList {
   readonly route: FeedbackRoute
+  /** The checkout whose board takes the report, set on the `checkout` route alone. */
+  readonly board?: string
 }
 
 export type ListRecord = ListRead | ListRefusal
@@ -39,11 +46,13 @@ export type ListRecord = ListRead | ListRefusal
 export function listRecord(
   result: IssueList | IssueFailure,
   route: FeedbackRoute,
+  checkout?: string,
 ): ListRecord {
-  if (result.ok) return { ok: true, route, issues: result.issues }
+  const place = route === 'checkout' ? { route, board: checkout } : { route }
+  if (result.ok) return { ok: true, ...place, issues: result.issues }
   return {
     ok: false,
-    route,
+    ...place,
     reason: result.reason,
     message: issueListFailureMessage(result),
   }

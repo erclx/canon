@@ -1,4 +1,6 @@
-import { Option, type Command } from 'commander'
+import { basename } from 'node:path'
+import type { Command } from 'commander'
+import { fileOnBoard, type ReportOrigin } from '@/feedback/board'
 import {
   deriveDomainLabels,
   deriveTitle,
@@ -19,8 +21,12 @@ import {
   issueReadFailureMessage,
   keepExistingLabels,
 } from '@/feedback/github-format'
+import { readCheckout } from '@/feedback/checkout'
 import { feedbackRoute, listFlagProblem, listRecord } from '@/feedback/list'
 import { frameError, frameSuccess } from '@/cli/ui'
+import { mainWorktreeRoot } from '@/git/worktree'
+import { day } from '@/records/size'
+import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
 
 function readStdin(): Promise<string> {
   return new Promise((resolveStream, rejectStream) => {
@@ -98,10 +104,59 @@ async function postFollowUp(issue: number, body: string): Promise<void> {
   process.exitCode = 1
 }
 
-async function listOpen(json: boolean): Promise<void> {
+/** The caller's roster name beside its id, or the id alone when no row carries it. */
+async function callerSession(): Promise<string | undefined> {
+  const identity = callerIdentity()
+  const roster = await resolveSessions().catch(() => undefined)
+  if (roster?.kind === 'resolved') {
+    const self = selfOf(roster.sessions, identity)
+    if (self.kind === 'self') {
+      const { name, sessionId } = self.session
+      return sessionId === null ? name : `${name} (${sessionId})`
+    }
+  }
+  return identity.sessionId ?? undefined
+}
+
+async function reportOrigin(): Promise<ReportOrigin> {
+  const [root, session] = await Promise.all([
+    mainWorktreeRoot(),
+    callerSession(),
+  ])
+  return {
+    project: basename(root),
+    session,
+    date: day(Date.now()),
+  }
+}
+
+/**
+ * A refusal hands the report back and never falls through to GitHub, since a
+ * report meant for a private board must not turn public over a held lock.
+ */
+async function fileTask(checkout: string, body: string): Promise<void> {
+  const filed = await fileOnBoard(checkout, body, await reportOrigin())
+  if (filed.ok) {
+    const note = filed.indexed ? '' : ', though its index was not refreshed'
+    frameSuccess('canon feedback', `${filed.path}${note}`)
+    process.stdout.write(`${filed.path}\n`)
+    return
+  }
+  frameError(
+    `The board at ${checkout} did not take the report, and nothing went to GitHub. ${filed.message}`,
+  )
+  process.stdout.write(`${body}\n`)
+  process.exitCode = 1
+}
+
+async function listOpen(
+  json: boolean,
+  checkout: string | undefined,
+): Promise<void> {
   const record = listRecord(
     await listFeedbackIssues(),
-    feedbackRoute(process.cwd()),
+    feedbackRoute(process.cwd(), checkout),
+    checkout,
   )
   if (!record.ok) {
     frameError(record.message)
@@ -124,12 +179,34 @@ async function listOpen(json: boolean): Promise<void> {
 
 const ISSUE_NUMBER = /^[1-9]\d*$/
 
+const HELP = [
+  '',
+  'Where a report goes:',
+  '  board   a toolkit checkout on this machine holds a task board, so the',
+  '          report becomes a task on its backlog and nothing public is written',
+  '  issue   no such checkout, or --github, so the report opens a GitHub issue',
+  '',
+  'A canon tasks command run in that checkout is what records it here. --on',
+  'always comments on the GitHub issue it names.',
+  '',
+  'Stdout carries the path of the task, the URL of the issue or comment, or',
+  'the report itself when it could not be filed, with the reason on stderr.',
+  '',
+].join('\n')
+
+interface FeedbackOptions {
+  readonly on?: string
+  readonly list?: boolean
+  readonly json?: boolean
+  readonly github?: boolean
+}
+
 export function register(program: Command): void {
   program
     .command('feedback')
     .helpOption('-h, --help', 'Show this help message')
     .description(
-      'Open a GitHub issue on the toolkit repo from a feedback block on stdin',
+      'File a feedback block from stdin, as a task on the board of a toolkit checkout on this machine or as a GitHub issue',
     )
     .option(
       '--on <issue>',
@@ -140,17 +217,21 @@ export function register(program: Command): void {
       'List the open feedback issues instead, reading nothing from stdin',
     )
     .option('--json', 'With --list, print the result as one JSON record')
-    // Hidden and accepted, since a cached plugin still pipes `--github`.
-    .addOption(new Option('--github').hideHelp())
-    .action(async (opts: { on?: string; list?: boolean; json?: boolean }) => {
+    .option(
+      '--github',
+      'Open a GitHub issue even when a checkout on this machine has a board',
+    )
+    .addHelpText('after', HELP)
+    .action(async (opts: FeedbackOptions) => {
       const flagProblem = listFlagProblem(opts)
       if (flagProblem) {
         frameError(flagProblem)
         process.exitCode = 1
         return
       }
+      const checkout = opts.github ? undefined : readCheckout()
       if (opts.list) {
-        await listOpen(opts.json ?? false)
+        await listOpen(opts.json ?? false, checkout)
         return
       }
       if (opts.on !== undefined && !ISSUE_NUMBER.test(opts.on)) {
@@ -179,11 +260,16 @@ export function register(program: Command): void {
         return
       }
 
-      // Validation runs before any `gh` call, so nothing half-formed is filed.
+      // Validation runs before either route writes, so nothing half-formed is filed.
       const absent = missingField(body)
       if (absent) {
         frameError(missingFieldMessage(absent))
         process.exitCode = 1
+        return
+      }
+
+      if (checkout !== undefined) {
+        await fileTask(checkout, body)
         return
       }
 

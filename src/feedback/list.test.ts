@@ -1,5 +1,7 @@
+import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
-import { listFlagProblem, listRecord } from '@/feedback/list'
+import { feedbackRoute, listFlagProblem, listRecord } from '@/feedback/list'
+import { PROJECT_ROOT } from '@/roots/project'
 
 function issue(number: number) {
   return {
@@ -51,6 +53,49 @@ describe('listRecord', () => {
       'reason',
       'route',
     ])
+  })
+})
+
+describe('feedbackRoute', () => {
+  it('should read board inside the toolkit, whatever the machine records', () => {
+    expect(feedbackRoute(PROJECT_ROOT, '/canon')).toBe('board')
+  })
+
+  it('should read checkout in another project beside a checkout with a board', () => {
+    expect(feedbackRoute(tmpdir(), '/canon')).toBe('checkout')
+  })
+
+  it('should read issues in another project with no such checkout', () => {
+    expect(feedbackRoute(tmpdir(), undefined)).toBe('issues')
+  })
+})
+
+describe('listRecord on the checkout route', () => {
+  it('should carry the checkout folder in board on a read', () => {
+    const record = listRecord({ ok: true, issues: [] }, 'checkout', '/canon')
+
+    expect(record).toEqual({
+      ok: true,
+      route: 'checkout',
+      board: '/canon',
+      issues: [],
+    })
+  })
+
+  it('should carry the checkout folder in board on a refused read', () => {
+    const record = listRecord(
+      { ok: false, reason: 'missing-binary' },
+      'checkout',
+      '/canon',
+    )
+
+    expect(record).toMatchObject({ ok: false, board: '/canon' })
+  })
+
+  it('should leave board out on the board route', () => {
+    const record = listRecord({ ok: true, issues: [] }, 'board', '/canon')
+
+    expect(record).not.toHaveProperty('board')
   })
 })
 
