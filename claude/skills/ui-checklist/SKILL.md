@@ -109,7 +109,7 @@ When a checklist is produced, write it to `.canon/tmp/handoff/ui-checklist/<slug
 
 - It is a handoff file rather than a deliverable. `pr-evidence` renders it into the evidence comment once a pull request opens, then removes it, and nothing here calls `gh`.
 - The path names the artifact rather than this skill, so a rename moves nothing and an older binary's checklist lands where the consumer looks
-- The checklist is a main-root write, so it goes out as a heredoc, routed the way `session-worktree` states
+- The checklist is a main-root write, so it goes out the way `session-worktree` states
 - Skip the write when there is nothing to verify visually and nothing shipping untested
 - `.canon/tmp/` is gitignored, so do not stage or commit the file
 

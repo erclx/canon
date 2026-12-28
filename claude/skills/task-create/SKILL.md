@@ -15,7 +15,7 @@ Read `${CLAUDE_SKILL_DIR}/references/tasks.md` before writing any file. It holds
 
 - Resolve the board at the main worktree root the way `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states, falling back to `pwd` outside a git repo
   - The board is gitignored scratch shared across worktrees, so a linked worktree writing its own `pwd` creates a second board nothing reads
-- A new task file is a main-root write, so it goes out as a heredoc, routed the way `session-worktree` states. Declining runs through `canon tasks decline`, which resolves the root itself.
+- A new task file is a main-root write, so it goes out the way `session-worktree` states. Declining runs through `canon tasks decline`, which resolves the root itself.
 - If `.canon/tasks/` does not exist at that root, stop: `❌ No .canon/tasks/ board. Run canon claude init to set it up.`
 - Never hand-edit `.canon/tasks/index.md`, which a hook regenerates from sibling frontmatter after a write
 
@@ -28,7 +28,7 @@ Route on the request rather than on a flag. Creating names work that does not ex
 
 ### Regenerating the index by hand
 
-Do not run the regen command directly, except after a shell write from a linked worktree. The hook matches `Write|Edit|MultiEdit` and nothing fires on `Bash`, so that one case runs `canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md`.
+Do not run the regen command directly, except after a shell write from a linked worktree or a background session. The hook matches `Write|Edit|MultiEdit` and nothing fires on `Bash`, so those two cases run `canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md`.
 
 ## Create
 

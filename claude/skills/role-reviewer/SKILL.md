@@ -28,7 +28,7 @@ The rules below close off everything else.
 - A tracked file, a branch, a worktree, a board file, and a commit all sit outside what this session may touch
 - Never enter a worktree or check the branch out. The pass reads a change, and a checkout is the first step toward editing it.
 - Read a file a finding rests on at the head `review-pr` resolved, through `git show <head>:<path>`, since the main worktree's copy is the trunk the pull request never changed
-- Resolve `.canon/plans/`, `.canon/tasks/`, and `.canon/tmp/` at the main worktree root, and send the body file as a heredoc, the main-root route `session-worktree` states
+- Resolve `.canon/plans/`, `.canon/tasks/`, and `.canon/tmp/` at the main worktree root, and send the body file by the main-root route `session-worktree` states
 - Report a plan or task that fails to resolve there as unreadable, naming the path, rather than reviewing as though the branch had none
 
 Keep a task list from launch, one item per step of the pass, and tick each as it completes. Skip it on a host that offers no list tool, since the list is for the operator watching and not a gate.

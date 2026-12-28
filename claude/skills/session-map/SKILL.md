@@ -66,7 +66,7 @@ Item 6 runs `canon records validate sessions session-<slug>` once the file is wr
 - A refusal, such as `unknown-kind` from a CLI older than this plugin, takes the count line's place as its `reason`
 - The count it reports closes the output
 
-The file sits at the main worktree root and is written whole every time, so send it out as a heredoc, routed the way `session-worktree` states.
+The file sits at the main worktree root and is written whole every time, so send it out the way `session-worktree` states.
 
 ## Step 3: extend it only where a role is held
 

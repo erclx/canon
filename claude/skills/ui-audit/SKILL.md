@@ -66,7 +66,7 @@ If nothing is wrong, use: `✅ No observations.`
 Derive `<slug>` per `${CLAUDE_SKILL_DIR}/../git-branch/references/slug.md`. Fall back to `latest` on an empty result.
 
 - Write the full report to `.canon/review/ui-audit-<slug>.md` at the main worktree root, resolved the way `session-worktree` does, creating the directory if needed and always overwriting
-- The report is a main-root write, so it goes out as a heredoc, routed the way `session-worktree` states
+- The report is a main-root write, so it goes out the way `session-worktree` states
 - With no observations, write `✅ No observations.` to the file with a timestamp
 - `.canon/review/` is gitignored, so do not stage or commit the file
 

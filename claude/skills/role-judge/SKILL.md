@@ -61,7 +61,7 @@ The judge writes two records, being the verdict file and `findings.md` beside it
 
 Write no script that cuts or resizes a picture, since the capture commands already do. `${CLAUDE_SKILL_DIR}/../review-ui/references/click-through.md` states the form a repeated check's script takes.
 
-Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write both files there as a heredoc, the main-root route `session-worktree` states.
+Resolve `.canon/intake/`, `.canon/groundwork/`, and `.canon/tmp/` at the main worktree root, and write both files there by the main-root route `session-worktree` states.
 
 ## When the operator speaks here
 
