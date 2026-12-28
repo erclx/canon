@@ -539,8 +539,8 @@ interface Selection {
 
 /**
  * The units `paths` select, and the paths selecting none. A path is compared with the listed units
- * and never opened, so one climbing out through `..` or a symlink matches nothing and is refused.
- * The scratch folder itself is refused too, since it would select every old entry.
+ * and never opened, so one leaving scratch matches nothing. The scratch folder itself is refused
+ * too, since it would select every old entry.
  */
 function selectUnits(
   root: string,
@@ -571,9 +571,8 @@ function selectUnits(
 
 /**
  * Reports scratch nobody has touched inside the age window, and deletes it only when asked.
- * Naming `paths` narrows the whole run to those units, or to the units inside a folder, and lets
- * a write take a cited unit named outright.
- * Reads mtime as `sizeRecords` does, so a restored machine reads every file new and offers nothing.
+ * `paths` narrows the run to those units or folders of them, and a write takes a cited unit only
+ * by its own path. Reads mtime as `sizeRecords` does, so a restored machine offers nothing.
  */
 export async function pruneScratch(
   root: string,
