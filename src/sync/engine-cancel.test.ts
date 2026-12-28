@@ -45,9 +45,7 @@ describe('runDomainSync when the apply is cancelled', () => {
       unit: 'changes',
       installedRoot: (target) => join(target, '.claude', 'rules'),
       locateSource: (file) => join(root, 'source', file.relToRoot),
-      coverage: async () => [
-        { rule: 'a.md', paths: [], files: undefined, ui: false },
-      ],
+      coverage: async () => [{ rule: 'a.md', paths: [], files: undefined }],
     }
 
     const code = await runDomainSync(adapter, join(root, 'target'), {

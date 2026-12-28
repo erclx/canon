@@ -229,7 +229,7 @@ export function register(program: Command): void {
         '',
         'After an apply it lists each rule it copied with the globs it loads on',
         'and how many files in the target match them. --json writes the same',
-        'list as { "coverage": [{ rule, paths, files, ui }] } on stdout, empty',
+        'list as { "coverage": [{ rule, paths, files }] } on stdout, empty',
         'when nothing was copied. The report never changes the exit code.',
         '',
         'Exit codes:',

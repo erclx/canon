@@ -636,29 +636,29 @@ describe('auditExit', () => {
   })
 
   it('should exit 0 under the gate flag when the finding is in an exempt file', async () => {
-    const canvas = join('governance', 'rules', 'ui', 'canvas.md')
+    const canvas = join('governance', 'rules', 'lib', 'canvas.md')
     write(canvas, rule(bullets(16)))
     const report = measured(await readRuleAudit(ROOT))
 
     expect(
       auditExit(report, {
         gate: true,
-        gated: [join('governance', 'rules', 'ui') + '/'],
+        gated: [join('governance', 'rules', 'lib') + '/'],
         exempt: [canvas],
       }),
     ).toBe(0)
   })
 
   it('should exit 2 under the gate flag when a sibling of an exempt file has a finding', async () => {
-    const canvas = join('governance', 'rules', 'ui', 'canvas.md')
+    const canvas = join('governance', 'rules', 'lib', 'canvas.md')
     write(canvas, rule(bullets(16)))
-    write(join('governance', 'rules', 'ui', 'forms.md'), rule(bullets(16)))
+    write(join('governance', 'rules', 'lib', 'forms.md'), rule(bullets(16)))
     const report = measured(await readRuleAudit(ROOT))
 
     expect(
       auditExit(report, {
         gate: true,
-        gated: [join('governance', 'rules', 'ui') + '/'],
+        gated: [join('governance', 'rules', 'lib') + '/'],
         exempt: [canvas],
       }),
     ).toBe(2)
