@@ -136,8 +136,10 @@ export interface PromptsRemoved {
 export interface PromptsRefreshed {
   readonly ok: true
   readonly path: string
-  /** Rows whose saved lines changed, empty when the queue already matched. */
+  /** Rows whose saved lines changed, empty when every one already matched. */
   readonly refreshed: readonly PromptRow[]
+  /** Whether a queued row moved to match the board. */
+  readonly reordered: boolean
 }
 
 export type ListOutcome = PromptsListed | PromptRefused
@@ -1121,10 +1123,15 @@ export async function refreshPrompts(root: string): Promise<RefreshOutcome> {
 
   const { prompts, refreshed } = await refreshRows(root, queue.prompts, saved)
   const ordered = await inBoardOrder(root, prompts)
-  const isMoved = ordered.some((prompt, at) => prompt !== prompts[at])
-  if (refreshed.length > 0 || isMoved) {
+  const reordered = ordered.some((prompt, at) => prompt !== prompts[at])
+  if (refreshed.length > 0 || reordered) {
     await writeQueue(root, { mergeOrder: queue.mergeOrder, prompts })
   }
 
-  return { ok: true, path: relative(root, promptsPath(root)), refreshed }
+  return {
+    ok: true,
+    path: relative(root, promptsPath(root)),
+    refreshed,
+    reordered,
+  }
 }

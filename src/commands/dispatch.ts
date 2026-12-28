@@ -225,6 +225,9 @@ async function runRefresh(opts: RootOptions): Promise<number> {
         logInfo('Every queued prompt already carries the saved lines.')
       }
       refreshedLines(outcome.refreshed)
+      if (outcome.reordered) {
+        logInfo('Moved the queued prompts back into the order of priority.md.')
+      }
     },
   )
 }
@@ -509,8 +512,8 @@ export function register(program: Command): void {
         'takes, counted by the "Saved lines:" line above it, whose checksum refuses',
         'malformed on a fence edited by hand. Text a --line typed stays. The rows',
         'whose lines changed are named under refreshed. Run it after a board move',
-        'too, since it also puts the rows back in the order of priority.md. A queue',
-        'already up to date is left unwritten.',
+        'too, since it also puts the rows back in the order of priority.md and says',
+        'so under reordered. A queue already up to date is left unwritten.',
         '',
         'Refusals:',
         '  malformed         a hand edit broke the prompts file',

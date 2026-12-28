@@ -876,6 +876,19 @@ describe('board order', () => {
     expect(outcome).toMatchObject({ ok: true })
     expect((await queuedLabels()).slice(0, 2)).toEqual(['v1.2', 'v1.1'])
   })
+
+  it('should report a refresh that only reorders, then report none on a repeat', async () => {
+    await writeBoard({ 'Up next': ['v1.1-alpha', 'v1.2-beta'] })
+    await add(buildInput({ task: 'v1.1' }))
+    await add(buildInput({ task: 'v1.2' }))
+    await writeBoard({ 'Up next': ['v1.2-beta', 'v1.1-alpha'] })
+
+    const moved = await refreshPrompts(ROOT)
+    const repeated = await refreshPrompts(ROOT)
+
+    expect(moved).toMatchObject({ ok: true, reordered: true, refreshed: [] })
+    expect(repeated).toMatchObject({ ok: true, reordered: false })
+  })
 })
 
 describe('listPrompts', () => {
