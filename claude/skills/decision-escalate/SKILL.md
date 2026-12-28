@@ -46,6 +46,7 @@ Options judged by eye are drawn before they are asked about, since a described o
 
 - Draft and render the options through `canon:design-pick`, whose pick question becomes an entry in this batch. A question escalated here counts as one the operator has to make.
 - Name the page and each option's frame in the question and its options, so nothing depends on the message above it
+- Put one drawn question in a batch, beside any asked in words, and count the other drawn ones as held, since frames on several pages send the operator hunting
 - With neither `frameboard` nor `bunx` on PATH, show one picture holding every option, and say the board was not available
 - Ask in words, and draw nothing, when the options have no visible form, such as a name or a limit
 
