@@ -44,7 +44,7 @@ export interface KeptWait {
 }
 
 export interface SplitNotes {
-  /** The number the split's first wave takes, the lowest the board uses. */
+  /** The number the split's first wave takes. */
   readonly start: number
   readonly changed: readonly NoteChange[]
   readonly left: readonly LeftNote[]
@@ -151,14 +151,16 @@ export function cutSettled(waiting: string, settled: readonly string[]): Cut {
 /**
  * Renders the note each row takes under a split, changing its wave number and
  * the waits that settled and nothing else. A row the split left out keeps its
- * whole note, and so does every row when the search was cut short.
+ * whole note, and so does every row when the search was cut short. The first
+ * wave takes `first`, else the lowest number the board uses.
  */
 export function splitNotes(
   rows: readonly NoteRow[],
   split: EvenSplit,
+  first?: number,
 ): SplitNotes {
   const numbers = rows.flatMap((row) => readWaveNumber(row.waiting) ?? [])
-  const start = numbers.length > 0 ? Math.min(...numbers) : 1
+  const start = first ?? (numbers.length > 0 ? Math.min(...numbers) : 1)
   if (split.stopped) {
     const left = rows.map(({ stem }): LeftNote => ({
       stem,

@@ -1,14 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { launchPath } from '@/dispatch/lines'
 import { recordDir } from '@/roots/record'
 import { orderingPath } from '@/tasks/validate'
 import {
   applyWaves,
   planShares,
   planWaves,
+  type WavesOptions,
   type WavesReport,
 } from '@/tasks/waves'
 
@@ -73,8 +75,13 @@ async function board(
   await writeFile(orderingPath(ROOT), text, 'utf8')
 }
 
-async function read(waves?: number): Promise<WavesReport> {
-  const outcome = await planWaves(ROOT, { waves })
+async function saveLaunch(...lines: readonly string[]) {
+  mkdirSync(dirname(launchPath(ROOT)), { recursive: true })
+  await writeFile(launchPath(ROOT), `${lines.join('\n')}\n`, 'utf8')
+}
+
+async function read(options: WavesOptions = {}): Promise<WavesReport> {
+  const outcome = await planWaves(ROOT, options)
   if (!outcome.ok) throw new Error(outcome.message)
   return outcome
 }
@@ -548,7 +555,62 @@ describe('planWaves', () => {
         { stem: 'b', paths: ['src/b.ts'] },
       ])
 
-      expect(split(await read(2))).toEqual([['a'], ['b']])
+      expect(split(await read({ waves: 2 }))).toEqual([['a'], ['b']])
+    })
+
+    describe('the most-per-wave limit', () => {
+      const three = ['a', 'b', 'c'].map((stem) => ({
+        stem,
+        paths: [`src/${stem}.ts`],
+      }))
+
+      it('applies a saved limit when none is typed, and says it was saved', async () => {
+        await board(three)
+        await saveLaunch('## Waves', '', 'At most 2 rows per wave.')
+
+        const report = await read()
+
+        expect(split(report)).toEqual([['a', 'b'], ['c']])
+        expect(report.limit).toEqual({ most: 2, source: 'saved' })
+      })
+
+      it('takes a typed limit over a saved one', async () => {
+        await board(three)
+        await saveLaunch('## Waves', '', 'At most 2 rows per wave.')
+
+        const report = await read({ most: 1 })
+
+        expect(split(report)).toEqual([['a'], ['b'], ['c']])
+        expect(report.limit).toEqual({ most: 1, source: 'typed' })
+      })
+
+      it('reports no limit when none is typed or saved', async () => {
+        await board(three)
+
+        const report = await read()
+
+        expect(split(report)).toEqual([['a', 'b', 'c']])
+        expect(report.limit).toBeNull()
+      })
+
+      it('refuses a saved limit it cannot read', async () => {
+        await board(three)
+        await saveLaunch('## Waves', '', 'Waves of two.')
+
+        expect(await planWaves(ROOT)).toMatchObject({
+          ok: false,
+          reason: 'malformed-launch',
+        })
+      })
+
+      it.each([0, 2.5, Number.NaN])('refuses a limit of %s', async (most) => {
+        await board(three)
+
+        expect(await planWaves(ROOT, { most })).toMatchObject({
+          ok: false,
+          reason: 'bad-input',
+        })
+      })
     })
   })
 
@@ -791,6 +853,39 @@ describe('applyWaves', () => {
     expect(after.held).toEqual(['v2.1-a', 'v2.2-b', 'v2.3-c'])
     const cells = (await text()).match(/Wave \d+\./g)
     expect(cells).toEqual(['Wave 3.', 'Wave 4.', 'Wave 4.'])
+  })
+
+  it('writes a saved limit from the first number it is given', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/a.ts'], waiting: 'Wave 10. Ready' },
+      { stem: 'v2.2-b', paths: ['src/b.ts'], waiting: 'Wave 10. Ready' },
+    ])
+    await saveLaunch('## Waves', '', 'At most 1 row per wave.')
+
+    const applied = await applyWaves(ROOT, { first: 11, trunk: unread })
+
+    expect(applied).toMatchObject({
+      ok: true,
+      start: 11,
+      limit: { most: 1, source: 'saved' },
+    })
+    expect((await text()).match(/Wave \d+\./g)).toEqual([
+      'Wave 11.',
+      'Wave 12.',
+    ])
+  })
+
+  it('writes nothing when the first number is not a wave number', async () => {
+    await board([
+      { stem: 'v2.1-a', paths: ['src/a.ts'], waiting: 'Wave 10. Ready' },
+    ])
+    const before = await text()
+
+    expect(await applyWaves(ROOT, { first: 0 })).toMatchObject({
+      ok: false,
+      reason: 'bad-input',
+    })
+    expect(await text()).toBe(before)
   })
 
   it('writes nothing on a second run', async () => {
