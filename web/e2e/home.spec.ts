@@ -734,7 +734,12 @@ test.describe('the checks', () => {
       page.locator('#checks .card').evaluateAll((cards) =>
         cards.map((card) => {
           const { left, right, top, bottom } = card.getBoundingClientRect()
-          return { left, right, top, bottom }
+          return {
+            left: Math.round(left),
+            right: Math.round(right),
+            top: Math.round(top),
+            bottom: Math.round(bottom),
+          }
         }),
       )
     await page.setViewportSize(DRAWN[1])
@@ -974,6 +979,8 @@ test.describe('the agent list', () => {
     await pause.click()
     await page.mouse.move(2, 2)
     await expect(pause).toHaveAttribute('aria-label', /^Play/)
+    // A row that has just left fades out before it is removed.
+    await page.clock.runFor(500)
     const paused = await words(page)
     await page.clock.runFor(8_000)
     expect(await words(page)).toBe(paused)

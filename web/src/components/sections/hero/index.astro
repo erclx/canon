@@ -1,6 +1,7 @@
 ---
 import { copyState, hero } from '../../../content/copy'
 import { sample, sampleLines } from '../../../content/sample'
+import { escapeHtml } from '../../../lib/scene'
 import CopyButton from '../../copy-button/index.astro'
 import TypeScriptIcon from './typescript.svg'
 import './style.css'
@@ -56,7 +57,7 @@ const className = { string: 'st', keyword: 'kw' } as const
           .map((line) =>
             line
               .map(({ text, kind }) => {
-                const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                const safe = escapeHtml(text)
                 return kind
                   ? `<span class="${className[kind]}">${safe}</span>`
                   : safe

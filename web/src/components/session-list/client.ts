@@ -1,5 +1,5 @@
 import type { Change, Role, Seat } from '../../content/sessions'
-import { holdOn, reducedMotion } from '../../lib/scene'
+import { escapeHtml, holdOn, reducedMotion } from '../../lib/scene'
 
 interface Live {
   n: string
@@ -66,8 +66,6 @@ if (
     narrow.matches
       ? { row: 48, head: 24, gap: 10, height: 500 }
       : { row: 22, head: 22, gap: 20, height: 380 }
-  const esc = (text: string) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
   let cursor = 0
   let tick = 0
@@ -150,7 +148,7 @@ if (
         : kind === 'rv'
           ? pullRequest(name)
           : age(minutes)
-    const html = `<span>${glyph(kind)}</span><span class="n">${esc(name)}</span><span class="d">${esc(line)}</span><span class="t${kind === 'rv' ? ' pr' : ''}">${when}</span>`
+    const html = `<span>${glyph(kind)}</span><span class="n">${escapeHtml(name)}</span><span class="d">${escapeHtml(line)}</span><span class="t${kind === 'rv' ? ' pr' : ''}">${when}</span>`
     let node = rows.get(id)
     if (!node) {
       node = document.createElement('div') as Row
@@ -410,15 +408,15 @@ if (
 
   /*
    * A pointer focus is one that arrives during a press, as on the input, or
-   * from a click on the label, which focuses the input after the release. A
-   * press released elsewhere clicks no label, so it leaves no flag behind.
+   * after a release on the line, as a tap and a click on the label send it. A
+   * press released elsewhere focuses nothing, so it leaves no flag behind.
    */
   const line = ask.closest('.ask-line')
   let pressed = false
   let clicked = false
   const release = () => (pressed = false)
   line?.addEventListener('pointerdown', () => (pressed = true))
-  line?.addEventListener('click', () => (clicked = true))
+  line?.addEventListener('pointerup', () => (clicked = true))
   window.addEventListener('pointerup', release, true)
   window.addEventListener('pointercancel', release, true)
   ask.addEventListener('focus', () => {
@@ -485,13 +483,13 @@ if (
       hits = match()
       if (selected >= hits.length) selected = Math.max(0, hits.length - 1)
       if (!hits.length) {
-        menu.innerHTML = `<div class="none">${esc(data.noMatch)}</div>`
+        menu.innerHTML = `<div class="none">${escapeHtml(data.noMatch)}</div>`
         ask.removeAttribute('aria-activedescendant')
       } else {
         menu.innerHTML = hits
           .map(
             (s, i) =>
-              `<div class="mi${i === selected ? ' on' : ''}" role="option" id="av-mi-${i}" aria-selected="${i === selected}" data-i="${i}"><span class="mk">❯</span><span class="mn">/canon:${esc(s.name)}</span><span class="md">(canon) ${esc(s.line)}</span></div>`,
+              `<div class="mi${i === selected ? ' on' : ''}" role="option" id="av-mi-${i}" aria-selected="${i === selected}" data-i="${i}"><span class="mk">❯</span><span class="mn">/canon:${escapeHtml(s.name)}</span><span class="md">(canon) ${escapeHtml(s.line)}</span></div>`,
           )
           .join('')
         ask.setAttribute('aria-activedescendant', `av-mi-${selected}`)
