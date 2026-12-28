@@ -83,6 +83,45 @@ describe('pruneScratch at a .canon root', () => {
     expect(paths(report)).toContain('.canon/tmp/empty-slug')
   })
 
+  it('should offer an old clone whose only fresh file a background fetch wrote', async () => {
+    writeAt('.canon/tmp', 'old-clone/src/main.ts', 40)
+    writeAt('.canon/tmp', 'old-clone/.git/config', 40)
+    writeAt('.canon/tmp', 'old-clone/.git/FETCH_HEAD', 0)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({
+        path: '.canon/tmp/old-clone',
+        files: 3,
+        bytes: 3,
+        newest: '2026-08-06',
+      }),
+    ])
+  })
+
+  it('should keep a folder holding only .git/ while a file in it is fresh', async () => {
+    writeAt('.canon/tmp', 'bare-clone/.git/config', 40)
+    writeAt('.canon/tmp', 'bare-clone/.git/FETCH_HEAD', 2)
+
+    const report = await read()
+
+    expect(report.kept).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/bare-clone', files: 2 }),
+    ])
+    expect(paths(report)).toEqual([])
+  })
+
+  it('should offer a folder holding only .git/ once every file in it is old', async () => {
+    writeAt('.canon/tmp', 'bare-clone/.git/config', 40)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ path: '.canon/tmp/bare-clone', files: 1 }),
+    ])
+  })
+
   it('should never offer tmp/handoff/ or tmp/pr/poll/, whatever their age', async () => {
     writeAt('.canon/tmp', 'handoff/some-routing/note.md', 90)
     writeAt('.canon/tmp', 'pr/poll/baseline.json', 90)
