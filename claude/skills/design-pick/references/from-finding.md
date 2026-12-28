@@ -1,11 +1,11 @@
 ---
 title: Pick from a finding
-description: Which of app-drive and design-pick a request needs, and where a pick started from a drive finding or an intake item draws and writes its decision back
+description: Which of app-drive and design-pick a request needs, and where a pick started from a drive finding or an intake item draws and writes its decision back, and what a pick on a groundwork's surface writes into its track
 ---
 
 # Pick from a finding
 
-Read by `design-pick` Step 1 when the ask names a drive finding or an intake item, and by `app-drive` when an ask holds nothing to test.
+Read by `design-pick` Step 1 when the ask names a drive finding or an intake item or the pick joined a groundwork's board, and by `app-drive` when an ask holds nothing to test.
 
 ## Which skill
 
@@ -37,3 +37,14 @@ A drive draws every visible finding inside its own project while its copy runs, 
 - Run the folder's checks again, `canon intake drive-check` only where a drive record sits in it
 
 The check compares a checkout the pick has since changed, so fix only what the pick owns, being `undrawn`, `uncaptured`, `skippedVisible`, `strayEvidence`, and `missingEvidence`. Report every other list, and a `no-baseline` refusal, as it reads. Never run `--baseline` to clear one, since that erases what the drive was compared against.
+
+## A pick on a track's surface
+
+A pick that joined a groundwork's board, per `project-name.md` beside this file, writes its decision into that track's folder under `.canon/groundwork/`. The track's reader then finds it without the board.
+
+- Capture the page and copy the picture under the track's `evidence/`, beside the captures of the same surface
+- Add the page to the board project's row in the README's file list, and say it came after the close on a closed track
+- On a closed track, add an H3 under `## What to do` in `06-decision.md`, opening on `Added after the close, on <YYYY-MM-DD>.`, with the pick, what it beat, and the picture's path
+- On a live track, write the pick under its question in the topic file, and create no `06-decision.md`, since that file alone closes a track
+
+Change nothing else in the folder, so a closed track stays closed.

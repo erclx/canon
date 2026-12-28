@@ -17,7 +17,7 @@ metadata:
 
 Write the plan, and nothing else in the tree being planned against.
 
-- A file made only to look at goes to scratch under a topic slug, per `${CLAUDE_SKILL_DIR}/references/onboarding.md`
+- A file only this session looks at goes to scratch under a topic slug, and a set the operator picks from is drawn on the board, per `${CLAUDE_SKILL_DIR}/references/onboarding.md`
 - A fixture or headless session that must be its own project goes outside the repository, in a temporary directory
 
 ### Predict the next three questions

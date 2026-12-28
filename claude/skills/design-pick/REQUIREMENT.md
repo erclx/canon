@@ -67,7 +67,8 @@ A pick's frames sit beside what they answer, and one page shows what won.
 
 - A pick started from a drive finding or an intake item draws in that drive's or pass's project and writes the decision back where it came from
 - A pick inside a groundwork track draws in the track's project
-- A standalone pick draws in a `pick-<nn>-<topic>` project filed under `Picks`, reused for the same topic, with its winners on `00-next`
+- A pick on a surface a groundwork already drew joins that track's board as a page of its own, the track open or closed, and is written back into its folder with its picture
+- Any other pick draws in a `pick-<nn>-<topic>` project filed under `Picks`, reused for the same topic, with its winners on `00-next`
 
 ### The prototype
 

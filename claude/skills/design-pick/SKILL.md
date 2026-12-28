@@ -146,7 +146,7 @@ Offer one prototype, once, after the first layout pick on a page or an app surfa
 1. Apply the winning arm to the real surface, in one change.
 2. Close out any document stating the decision as open, in the same change, naming the winner and the arms that stayed defensible. Skip this where nothing stated the decision.
 3. Run `frameboard frame lock <ref>` on the winning arm's frame at every width and state, or say the verb is missing. Hand the refs to `canon:design-record`, reporting it if it does not resolve.
-4. Draw a standalone pick's `00-next` as `references/drawing.md` states. A pick from a finding or an item writes back per `references/from-finding.md` instead, and a track's pick does neither.
+4. Draw a standalone pick's `00-next` per `references/drawing.md`. One on a finding, an item, or a track's surface writes back per `references/from-finding.md`. A live track's own question does neither.
 5. Keep every row and page on the board, the losing rounds among them, since they are the revert record and no copy is made. Delete no page that holds a frame.
 6. End the serve command if this run started it, since Frameboard carries no stop verb. Leave a server the operator started running.
 7. Leave renders in a live track's `evidence/<slug>/renders/`, which `plan-groundwork` keeps. Under `role-planner`, offer a record per `references/record.md`.
