@@ -176,6 +176,6 @@ Do not invoke `ExitWorktree` from this skill. Exit is the user's call.
 
 ## Main-root writes
 
-Route a main-root write by what it does to the file. A whole-file create goes out as a heredoc, a change inside an existing file goes through a `canon` verb, and a delete or a move runs as a plain `rm` or `mv`.
+Route a main-root write by what it does to the file. A short whole file goes out as a heredoc, a long one is built in the session's temp folder and copied, a change inside an existing file goes through a `canon` verb, and a delete or a move runs as a plain `rm` or `mv`.
 
-Read `${CLAUDE_SKILL_DIR}/references/main-root-writes.md` for which tools the refusal covers, the mechanics of each route, and the index cost a shell write carries.
+Read `${CLAUDE_SKILL_DIR}/references/main-root-writes.md` for which tools the refusal covers, the mechanics of each route, the stop on a denied permission, and the index cost a shell write carries.

@@ -17,7 +17,7 @@ The fresh tree carries no dependencies and its derived port stays invisible, and
 - The created branch is renamed to `<type>/<name>`, the type taken from the plan's `canon tasks plan-branch` record or `feat`, and the bare flag is read and repaired on both sides of entry
 - The target branch and directory are tested before entry, so a collision stops without building a worktree
 - One line reports whether the tree carries its dependencies, or has no manifest, and another reports the derived port offset
-- The route each kind of main-root write takes is stated once, being a heredoc for a create, a `canon` verb for an edit, and `rm` or `mv` for a delete or move
+- One page routes main-root writes, a heredoc for a short file, a temp folder and `cp` for a long one, a verb for an edit, and `rm` or `mv`, and a denied permission stops for the operator
 
 ## Must not
 

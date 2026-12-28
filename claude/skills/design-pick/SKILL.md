@@ -49,7 +49,7 @@ Every arm of a round sits as one group of frames on one board page, the groups s
 2. Resolve `<project>` per `references/project-name.md`. Run `frameboard list --root <board> --json` with no `--project`, and `frameboard project add <project> --root <board> --json` if absent.
 3. On the first round, run `frameboard page add <page>` and record its `ref` on the run's list of pages. On `name-taken`, add a row if that page asks this question, else take the next free suffix.
 4. Add each arm at each round width as `frameboard frame add <page>/arm-<id>-<px> --device on --scroll`, laid out per `${CLAUDE_SKILL_DIR}/references/drawing.md`. Step 4's selection reads the names.
-5. Write each frame's whole document to the `path` the add verb reported, by `session-worktree`'s heredoc route from a linked worktree, then wrap each arm in its section per `references/sections.md`.
+5. Write each frame's whole document to the `path` the add verb reported, by `session-worktree`'s route from a linked worktree or background session, then wrap each arm per `references/sections.md`.
 
 A pick on a drive finding or an intake item joins that finding's or item's page instead, each round a row on it, with the page and frame names `references/drawing.md` gives in place of items 3 and 4's.
 
@@ -172,5 +172,5 @@ Commits, review, and the board mechanics each have an owner.
 
 - `git-stage`, `git-pr`, and `git-followup` carry commits and the pull request
 - `review-pr` and `review-address` run the review pass
-- `session-worktree` carries the main-root write route for a frame written from a linked worktree
+- `session-worktree` carries the main-root write route for a frame written from a linked worktree or a background session
 - Frameboard carries the board itself, and `frameboard docs --json` prints its verbs, record shapes, content format, and refusals
