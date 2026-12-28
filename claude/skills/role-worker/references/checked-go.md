@@ -35,4 +35,4 @@ These hold whatever the turn says, and whether the line cites a slot or a sessio
 
 ## When the check fails
 
-Ask once, quoting the turn and its time where the check returned one, or the `state` and `reason` where it did not. The question takes the route any block takes, being a message to the controller in a background launch and the operator directly in a talk one.
+Ask once, quoting the turn and its time where the check returned one, or the `state` and `reason` where it did not. The question takes the route any block takes, being a message to the controller in a background launch or a hand launch with a live one. A talk launch, or a hand launch with no live controller, asks the operator directly.

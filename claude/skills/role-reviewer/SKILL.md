@@ -124,7 +124,7 @@ A UI reviewer acts on a worker's re-review request the way a code reviewer does,
 
 The rest of the channel is what this session never sends.
 
-- In a background launch, message the controller on a block and end the turn, since that launch denies the question tool. A hand launch messages, then asks.
+- On a block, message the controller and end the turn, since no message reaches an open question box. Only a hand launch with no live controller opens one.
 - Send nothing on progress, and send no recommendation to merge as an instruction. `review-pr` reports one in chat for whoever reads it, and the merge stays the human's.
 - Carry the sessionId in the message alone, never in the public comment, where it addresses nothing for a reader without the roster
 
