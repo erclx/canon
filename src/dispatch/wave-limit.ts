@@ -18,8 +18,8 @@ const SECTION_TITLE = 'waves'
 const LIMIT = /^At most ([1-9]\d*) rows? per wave\.$/
 
 /**
- * Reads the one line under `## Waves` in `launch.md`. Any other text there is
- * refused by line number, since a limit misread as none would oversize a wave.
+ * Reads the one line under `## Waves` in `launch.md`. Other text there, and the
+ * line anywhere else, is refused, since a limit read as none oversizes a wave.
  * It is never a list item, which an older canon refuses outside its own lists.
  */
 export async function readWaveLimit(
@@ -38,9 +38,18 @@ export async function readWaveLimit(
       depth = heading[2].toLowerCase() === SECTION_TITLE ? heading[1].length : 0
       continue
     }
-    if (line === '' || depth === 0) continue
-
     const limit = LIMIT.exec(line)
+    if (depth === 0) {
+      if (limit === null) continue
+      return refuseLine(
+        path,
+        index,
+        line,
+        'outside the "## Waves" section. Move it under that heading, or fix the heading above it.',
+      )
+    }
+    if (line === '') continue
+
     if (limit === null || most !== null) {
       return refuseLine(
         path,

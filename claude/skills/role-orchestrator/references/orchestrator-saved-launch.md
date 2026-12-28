@@ -45,7 +45,7 @@ Each item opens on `by hand` or `background`, and says after a comma what stays 
 The line sets the most rows `canon tasks waves` puts in one wave, on every split from then on. Write it when the operator names a size for every wave, since no command writes it. A size for one split is `--most <n>`, which wins over the saved line.
 
 - Keep it a plain line in the form above, with only the number changed. An older `canon` refuses the whole file over a list item there.
-- The verb refuses `malformed-launch` on any other text under the heading, and names the line
+- The verb refuses `malformed-launch` on any other text under the heading, or on this line outside it, and names the line
 - With a limit set, a split uses the fewest waves that fit rather than the count the board numbers
 
 ## In every prompt

@@ -80,6 +80,19 @@ describe('readWaveLimit', () => {
     )
   })
 
+  it.each([
+    ['a misspelled heading', '## Wave'],
+    ['another section', '## Where each role runs'],
+    ['no heading', 'Launch'],
+  ])('should refuse a limit under %s and name its line', async (_, above) => {
+    await writeLaunch(above, '', 'At most 2 rows per wave.')
+
+    const outcome = await readWaveLimit(ROOT)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'malformed-launch' })
+    expect(outcome).toHaveProperty('message', expect.stringMatching(/^Line 3 /))
+  })
+
   it('should refuse a second limit rather than pick one', async () => {
     await writeLaunch(
       HEADING,
