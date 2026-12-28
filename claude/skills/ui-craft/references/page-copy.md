@@ -70,7 +70,26 @@ Run this beside the cold read. It asks whether each line is true, which a line t
 
 ## Where it applies
 
-- Apply these rules to the headlines, supporting lines, and section copy of a page a stranger reads to decide, such as a landing or pricing page. Long-form body text stays with `write-human`.
+### The writing patterns
+
+Every section above but the claim check reads as one set, and it covers text that has to win a reader over.
+
+- Apply it to the headlines, supporting lines, and section copy of a page a stranger reads to decide, such as a landing or pricing page
+- Apply it to the intro of a README at a repository root, and to text of more than a line or two inside an app
+- Leave technical docs to `write-human`, being a reference page, a guide's steps, and a README in a subfolder, since their reader came for a fact
+
+### The claim check's reach
+
+A promise can be false in more places than a landing page, so the check reaches further than the patterns do.
+
+- Run it on a root README, a setup guide, and release notes as well, over the lines a change adds or rewords
+- Report a line the change did not touch and you know is false, and never fix it silently
+- Name each reworded claim in the report when nobody is there to ask
+
+### What stays in force
+
+These rules add who a text speaks to and how it opens, and they replace nothing else.
+
 - Keep `copy.md` in force on page copy, since a headline is still a rendered heading.
 - Keep `write-human`'s voice and word choice in force on page copy, since this reference adds who it speaks to and how it opens, never a word list.
-- Let a joined sentence win over `write-human`'s one claim per sentence, on page copy alone.
+- Let a joined sentence win over `write-human`'s one claim per sentence, on text the patterns cover alone.
