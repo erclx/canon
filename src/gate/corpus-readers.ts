@@ -62,23 +62,27 @@ export function readTestSources(root: string): ReadonlyMap<string, string> {
 }
 
 /**
- * The tests that read `file` from disk, found by the folder its first two path
- * segments name. A reader that builds its path in a helper or glob is missed
- * here and caught by CI's full run.
+ * The end-to-end suites that read `file` from disk, found by the folder its
+ * first two path segments name. A reader that builds its path in a helper or
+ * glob is missed here.
  */
-export function readersOf(
-  file: string,
-  sources: ReadonlyMap<string, string>,
-): readonly string[] {
-  return readersWhere(file, sources, (path) => !path.endsWith(E2E_SUFFIX))
-}
-
-/** The end-to-end suites `readersOf` leaves out, for the scope CI gives them. */
 export function e2eReadersOf(
   file: string,
   sources: ReadonlyMap<string, string>,
 ): readonly string[] {
-  return readersWhere(file, sources, (path) => path.endsWith(E2E_SUFFIX))
+  const segments = file.split('/')
+  const needles =
+    segments.length === 1
+      ? [file]
+      : [`${segments[0]}/${segments[1]}`, `'${segments[0]}', '${segments[1]}'`]
+  return [...sources]
+    .filter(
+      ([path, source]) =>
+        path.endsWith(E2E_SUFFIX) &&
+        ROOT_MARKERS.some((marker) => source.includes(marker)) &&
+        needles.some((needle) => source.includes(needle)),
+    )
+    .map(([path]) => path)
 }
 
 /**
@@ -95,23 +99,4 @@ export function e2eCliSpawners(
         path.endsWith(E2E_SUFFIX) && /cli\.ts['"]/.test(source),
     )
     .map(([path]) => path)
-}
-
-function readersWhere(
-  file: string,
-  sources: ReadonlyMap<string, string>,
-  wanted: (path: string) => boolean,
-): readonly string[] {
-  const segments = file.split('/')
-  const needles =
-    segments.length === 1
-      ? [file]
-      : [`${segments[0]}/${segments[1]}`, `'${segments[0]}', '${segments[1]}'`]
-  const readers: string[] = []
-  for (const [path, source] of sources) {
-    if (!wanted(path)) continue
-    if (!ROOT_MARKERS.some((marker) => source.includes(marker))) continue
-    if (needles.some((needle) => source.includes(needle))) readers.push(path)
-  }
-  return readers
 }
