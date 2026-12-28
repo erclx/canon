@@ -1,0 +1,31 @@
+purpose = "canon feedback, run beside a toolkit checkout holding a board, files the report as a task on that backlog."
+
+paths = [
+  { path = "install/board-stdout.log", why = "The stdout a caller reads the task's path from." },
+  { path = "install/board-status.txt", why = "The exit status the run captured." },
+  { path = "canon/.canon/tasks/v01.0-feedback-cli-canon-feedback.md", why = "The task, under the first label an empty board allocates." },
+]
+
+absent = [
+  { path = "install/.canon", why = "No record root opened in the project the report came from. The task belongs on the checkout's board." },
+]
+
+[[content]]
+path = "install/board-stdout.log"
+pattern = 'canon/\.canon/tasks/v01.0-feedback-cli-canon-feedback\.md$'
+why = "Prints the path of the task, which canon-feedback branches on to report it and tell an orchestrator."
+
+[[content]]
+path = "install/board-status.txt"
+pattern = '^0$'
+why = "Filed rather than refused."
+
+[[content]]
+path = "canon/.canon/tasks/v01.0-feedback-cli-canon-feedback.md"
+pattern = '- \[ \] Outcome: File the report as a task'
+why = "The proposed fix became the task's one outcome."
+
+[[content]]
+path = "canon/.canon/tasks/backlog.md"
+pattern = 'v01.0-feedback-cli-canon-feedback\.md'
+why = "The task has its backlog line, since a task file with no line is one nobody finds."

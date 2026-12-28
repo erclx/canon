@@ -16,6 +16,10 @@ export default scenario({
       'refusal: pipes a report missing its Proposed fix section and asserts',
     )
     ctx.log.info('         the command names that field and writes nothing')
+    ctx.log.info(
+      'board:   pipes a whole report beside a checkout with a board and asserts',
+    )
+    ctx.log.info('         it lands on that backlog as a task')
   },
   arms: {
     refusal: (ctx) => {
@@ -59,6 +63,55 @@ export default scenario({
       )
       ctx.log.info(
         '        Check it with: canon sandbox check infra:feedback refusal',
+      )
+    },
+    board: (ctx) => {
+      // A stand-in checkout, recorded in a state folder of the arm's own, so no run reaches the real board.
+      ctx.write('canon/package.json', '{ "name": "@erclx/canon" }\n')
+      ctx.write(
+        'canon/.canon/tasks/index.md',
+        '---\ntitle: Tasks\nsubtitle: One file per task\n---\n\n# Tasks\n',
+      )
+      ctx.write(
+        'state/checkout.json',
+        `${JSON.stringify({ version: 1, path: join(ctx.dir, 'canon') })}\n`,
+      )
+
+      ctx.log.step('Running: canon feedback (beside a checkout with a board)')
+      const report = readFileSync(
+        join(
+          ctx.root,
+          'sandbox',
+          'fixtures',
+          'infra',
+          'feedback',
+          'board',
+          'stdin',
+          'report.md.fixture',
+        ),
+        'utf8',
+      )
+      const result = ctx.capture(
+        'bun',
+        [join(ctx.root, 'src', 'cli.ts'), 'feedback'],
+        {
+          cwd: 'install',
+          input: report,
+          env: { CANON_STATE_DIR: join(ctx.dir, 'state') },
+        },
+      )
+      ctx.write('install/board-stdout.log', result.stdout)
+      ctx.write('install/board-status.txt', `${result.status}\n`)
+      ctx.print(result.stderr, 'stderr')
+      ctx.log.info('install/board-stdout.log   carries the path of the task')
+      ctx.log.info(
+        'canon/.canon/tasks/        carries the task and its backlog',
+      )
+      ctx.log.info(
+        'Expect: declared in fixtures/infra/feedback/board/expect.toml',
+      )
+      ctx.log.info(
+        '        Check it with: canon sandbox check infra:feedback board',
       )
     },
   },
