@@ -1071,6 +1071,127 @@ describe('shared wave reviewer rows', () => {
   })
 })
 
+describe('shared planner rows', () => {
+  const sharedInput = (overrides: Partial<AddInput> = {}): AddInput =>
+    buildInput({
+      task: undefined,
+      shared: true,
+      role: 'planner',
+      ...overrides,
+    })
+
+  it('should queue a planner that names no task and waits for each row', async () => {
+    const outcome = await add(sharedInput())
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      prompt: {
+        label: 'planner',
+        title: 'Shared planner',
+        shared: true,
+        name: `planner-${basename(ROOT)}-talk`,
+        lines: [
+          "Run /canon:role-planner. You are the shared planner for this project. This is a talk session: the operator will talk with you here, so run your role's talk clause. Tell the controller you are ready, then wait for it to message you each row, and run /canon:plan-change on that task. Stay open after each plan, and message the controller when the operator ends the conversation.",
+          `Controller: ${CONTROLLER}`,
+        ],
+      },
+    })
+    expect(await readQueueFile()).toContain('## planner: Shared planner\n')
+  })
+
+  it('should replace the shared row already queued', async () => {
+    await add(sharedInput())
+
+    const outcome = await add(sharedInput({ effort: 'low' }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [{ label: 'planner', shared: true, effort: 'low' }],
+    })
+  })
+
+  it('should leave the planner row of a task unmarked', async () => {
+    await add(buildInput({ task: 'v1.4', role: 'planner' }))
+
+    const listed = await listPrompts(ROOT)
+
+    expect(listed).toMatchObject({
+      prompts: [{ name: `planner-${basename(ROOT)}-unplanned` }],
+    })
+    expect(listed).not.toHaveProperty('prompts.0.shared')
+  })
+
+  it.each([
+    ['a task', { task: 'v1.4' }],
+    ['--wave', { wave: '2' }],
+    ['--pr', { pr: '7' }],
+    ['a worker role', { role: 'worker' }],
+    ['a reviewer role', { role: 'reviewer' }],
+    ['a ui-reviewer role', { role: 'ui-reviewer' }],
+  ])('should refuse %s', async (_, overrides) => {
+    const outcome = await add(sharedInput(overrides))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it('should clear the shared row and leave the planner row of a task', async () => {
+    await add(buildInput({ task: 'v1.4', role: 'planner' }))
+    await add(sharedInput())
+
+    const outcome = await removePrompts(ROOT, { shared: true })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'planner', role: 'planner' }],
+    })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [{ label: 'v1.4', role: 'planner' }],
+    })
+  })
+
+  describe('beside a task named planner', () => {
+    beforeEach(async () => {
+      await writeTask('planner', 'Oddly named row')
+      await add(buildInput({ task: 'planner', role: 'planner' }))
+      await add(sharedInput())
+    })
+
+    it('should queue both rows', async () => {
+      expect(await listPrompts(ROOT)).toMatchObject({
+        prompts: [
+          { name: `planner-${basename(ROOT)}-planner` },
+          { name: `planner-${basename(ROOT)}-talk`, shared: true },
+        ],
+      })
+    })
+
+    it.each([
+      ['the shared row alone by --shared', { shared: true }, 'planner'],
+      ['the row of the task alone by name', { task: 'planner' }, 'talk'],
+    ])('should clear %s', async (_, input, slug) => {
+      await removePrompts(ROOT, input)
+
+      const listed = await listPrompts(ROOT)
+
+      expect(listed.ok && listed.prompts.map(({ name }) => name)).toEqual([
+        `planner-${basename(ROOT)}-${slug}`,
+      ])
+    })
+  })
+
+  it.each([
+    ['a task beside it', { shared: true, task: 'v1.4' }],
+    ['a wave beside it', { shared: true, wave: '2' }],
+    ['a worker role', { shared: true, role: 'worker' }],
+    ['a plan', { shared: true, plan: 'alpha' }],
+  ])('should refuse to remove by %s', async (_, input) => {
+    const outcome = await removePrompts(ROOT, input)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
+
 describe('saved lines', () => {
   const CONTROLLER_LINE = `Controller: ${CONTROLLER}`
   const ALPHA = '/canon:auto-ship .canon/plans/feature-alpha.md'
