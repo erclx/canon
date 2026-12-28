@@ -354,7 +354,8 @@ export function register(program: Command): void {
         '  matched  "turns" holds each turn and "later" every turn after the newest',
         "           one that is or may be the operator's, both newest first",
         '  none     the log was read, and no operator turn holds the words',
-        '  unread   the log settles nothing, so never read it as "none"',
+        '  unread   the log settles nothing, so never read it as "none", and take the',
+        '           next step "message" ends on',
         '  refused  nothing was read, with the reason in the record',
         '',
         'Each turn carries "at", "route" (typed, mid-turn, or picked, and in',
@@ -804,16 +805,17 @@ function writeRecord(json: boolean | undefined, record: object): void {
   if (json) process.stdout.write(`${JSON.stringify(record)}\n`)
 }
 
+/** Each ends on the next step, since a session reads it to know what to do. */
 const UNREAD_MESSAGES: Record<SaidUnread, string> = {
-  'read-failed': 'The log could not be opened.',
+  'read-failed': 'The log could not be opened. Ask the operator once.',
   'no-mark':
-    'No entry in the log says a person sent it, so its format may have changed.',
+    'No entry in the log says a person sent it, so its format may have changed. Ask the operator once.',
   unmarked:
-    'The newest entry holding the words does not say who sent it, so its format may have changed.',
+    'The newest entry holding the words does not say who sent it, so its format may have changed. Ask the operator once.',
   'slash-command':
-    'The newest entry holding the words is a slash command, whose arguments may be a brief another session wrote.',
+    'The newest entry holding the words is a slash command, whose arguments may be a brief another session wrote. Ask the operator once.',
   'broken-entry':
-    'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again.',
+    'An entry in the log did not parse and may hold the words. A live session is often mid-write, so run it again. If it reads the same, ask the operator once.',
 }
 
 type SaidPlace =
@@ -899,7 +901,7 @@ async function runSaid(
   if (reading.state === 'unread') {
     const message = UNREAD_MESSAGES[reading.reason]
     logStep('Unread')
-    logWarn(`${message} This does not say the operator never said it.`)
+    logWarn(`This does not say the operator never said the words. ${message}`)
     outro()
     writeRecord(opts.json, {
       ok: false,

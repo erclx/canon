@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -217,6 +218,31 @@ describe('canon sessions said', () => {
       state: 'unread',
       reason: 'no-mark',
       turns: [],
+    })
+  })
+
+  it('should end an unread message on asking the operator once', async () => {
+    seedLog([{ type: 'user', message: { content: 'hello' } }])
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(JSON.parse(result.stdout).message).toMatch(
+      /Ask the operator once\.$/,
+    )
+  })
+
+  it('should send a log caught mid-write back for a second run', async () => {
+    seedLog([BRIEF])
+    appendFileSync(
+      join(CONFIG, 'projects', '-machine-a-repo', `${ID}.jsonl`),
+      '{"type":"user","mess',
+    )
+
+    const result = await runSessions(['said', ID, 'ship it', '--json'])
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      reason: 'broken-entry',
+      message: expect.stringMatching(/run it again.+ask the operator once\.$/i),
     })
   })
 
