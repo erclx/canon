@@ -8,6 +8,7 @@ import {
   ORDINAL_KINDS,
 } from '@/records/ordinal'
 import {
+  type CitedUnit,
   DEFAULT_OLDER_THAN_DAYS,
   type PruneReport,
   type PruneUnit,
@@ -332,9 +333,14 @@ export function register(program: Command): void {
       [
         '',
         'A candidate is a unit whose newest file is older than --older-than:',
-        '  a tmp/<slug>/ folder, a folder one level inside runs/, render/, or',
-        '  pr/, or a single marker file inside hooks/<hook>/. A unit with no',
-        '  files is offered whatever its age.',
+        '  a tmp/<slug>/ folder, a loose file in tmp/, a folder one level inside',
+        '  runs/, render/, or pr/, or a single marker file inside hooks/<hook>/.',
+        '  pr/review/ and pr/review-ui/ hold one unit per pull request. A unit',
+        '  with no files is offered whatever its age, and files under .git/',
+        '  count toward the size and not the age.',
+        '',
+        'An old unit a markdown record names, or names a path inside, is listed',
+        'apart under `cited` with the records naming it, and --write keeps it.',
         '',
         'tmp/handoff/ and tmp/pr/poll/ are never offered, since a reader deletes',
         'a handoff itself and a poll baseline is live state. The pre-split names',
@@ -633,6 +639,8 @@ function describeCanonical(
   return `${doc.path}: reviewed ${doc.reviewed}, ${since}`
 }
 
+const PRUNE_HEADERS = ['path', 'files', 'size', 'newest'] as const
+
 function pruneRow(entry: PruneUnit): string[] {
   return [
     entry.path,
@@ -640,6 +648,37 @@ function pruneRow(entry: PruneUnit): string[] {
     formatBytes(entry.bytes),
     entry.newest ?? '',
   ]
+}
+
+/** The first record stands for the rest, since one entry can be named by dozens. */
+function citedRow(entry: CitedUnit): string[] {
+  const [first, ...rest] = entry.citedBy
+  const more = rest.length > 0 ? ` and ${rest.length} more` : ''
+  return [...pruneRow(entry), `${first}${more}`]
+}
+
+/** Pads every column but a trailing `named by`, which is free text and reads from its left. */
+function pruneTable(
+  headers: readonly string[],
+  rows: readonly string[][],
+): string {
+  const widths = headers.map((header, column) =>
+    columnWidth(
+      header,
+      rows.map((row) => row[column]),
+    ),
+  )
+  const render = (cells: readonly string[]): string =>
+    cells
+      .map((cell, column) =>
+        column === 0 || column >= PRUNE_HEADERS.length
+          ? cell.padEnd(widths[column])
+          : cell.padStart(widths[column]),
+      )
+      .join('  ')
+      .trimEnd()
+
+  return [render(headers), ...rows.map(render)].join('\n')
 }
 
 function pruneExitCode(outcome: PruneReport): number {
@@ -665,27 +704,17 @@ function reportPrune(outcome: PruneReport, emitJson: boolean): number {
   } else {
     logStep(outcome.deleted.length > 0 ? 'Deleted' : 'Prunable')
 
-    const headers = ['path', 'files', 'size', 'newest']
-    const rows = outcome.candidates.map(pruneRow)
-    const widths = headers.map((header, column) =>
-      columnWidth(
-        header,
-        rows.map((row) => row[column]),
-      ),
-    )
-    const render = (cells: readonly string[]): string =>
-      cells
-        .map((cell, column) =>
-          column === 0
-            ? cell.padEnd(widths[column])
-            : cell.padStart(widths[column]),
-        )
-        .join('  ')
-        .trimEnd()
-
-    pipeOutput([render(headers), ...rows.map(render)].join('\n'))
+    pipeOutput(pruneTable(PRUNE_HEADERS, outcome.candidates.map(pruneRow)))
 
     if (outcome.deleted.length === 0) logInfo('Re-run with --write to delete.')
+  }
+
+  if (outcome.cited.length > 0) {
+    logStep('Named by a record')
+    pipeOutput(
+      pruneTable([...PRUNE_HEADERS, 'named by'], outcome.cited.map(citedRow)),
+    )
+    logInfo('Kept by --write.')
   }
 
   if (outcome.skipped.length > 0) {

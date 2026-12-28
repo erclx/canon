@@ -296,6 +296,87 @@ describe('pruneScratch at a .canon root', () => {
   })
 })
 
+describe('pruneScratch on an entry a record points at', () => {
+  function record(path: string, body: string): void {
+    mkdirSync(join(ROOT, path, '..'), { recursive: true })
+    writeFileSync(join(ROOT, path), body)
+  }
+
+  it('should list an old entry apart when a record names a file inside it', async () => {
+    writeAt('.canon/tmp', 'spike/shots/a.png', 30)
+    writeAt('.canon/tmp', 'other/a.png', 30)
+    record('.canon/tasks/v1.md', 'See `.canon/tmp/spike/shots/a.png`.')
+    record('.canon/groundwork/01-a/README.md', 'From `.canon/tmp/spike/`.')
+
+    const report = await read()
+
+    expect(paths(report)).toEqual(['.canon/tmp/other'])
+    expect(report.cited).toEqual([
+      {
+        path: '.canon/tmp/spike',
+        files: 1,
+        bytes: 1,
+        newest: '2026-08-16',
+        citedBy: ['.canon/groundwork/01-a/README.md', '.canon/tasks/v1.md'],
+      },
+    ])
+  })
+
+  it('should keep a named entry on a bare --write', async () => {
+    writeAt('.canon/tmp', 'spike/a.png', 30)
+    writeAt('.canon/tmp', 'other/a.png', 30)
+    record('.canon/tasks/v1.md', 'See `.canon/tmp/spike/a.png`.')
+
+    const report = await read(true)
+
+    expect(report.deleted).toEqual(['.canon/tmp/other'])
+    expect(existsSync(join(ROOT, '.canon/tmp/spike/a.png'))).toBe(true)
+  })
+
+  it('should hold a pull request entry when a record names one of its files', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'pr/review/evidence/4038/reel.webm', 30)
+    record(
+      '.canon/tasks/v1.md',
+      '`.canon/tmp/pr/review/evidence/4038/reel.webm`',
+    )
+
+    const report = await read()
+
+    expect(paths(report)).toEqual([])
+    expect(report.cited.map((unit) => unit.path)).toEqual([
+      '.canon/tmp/pr/review/4038',
+    ])
+  })
+
+  it('should hold nothing for a record naming only a parent folder', async () => {
+    writeAt('.canon/tmp', 'pr/review/body-4038-28c2fed.md', 30)
+    writeAt('.canon/tmp', 'app-drive/a/log.md', 30)
+    record(
+      '.canon/tasks/v1.md',
+      '`.canon/tmp/pr/`, `.canon/tmp/app-drive/<slug>/`',
+    )
+
+    const report = await read()
+
+    expect(report.cited).toEqual([])
+    expect(paths(report).sort()).toEqual([
+      '.canon/tmp/app-drive',
+      '.canon/tmp/pr/review/4038',
+    ])
+  })
+
+  it('should leave a fresh entry a record names in kept', async () => {
+    writeAt('.canon/tmp', 'spike/a.png', 1)
+    record('.canon/tasks/v1.md', '`.canon/tmp/spike/a.png`')
+
+    const report = await read()
+
+    expect(report.cited).toEqual([])
+    expect(report.kept.map((unit) => unit.path)).toEqual(['.canon/tmp/spike'])
+  })
+})
+
 describe('pruneScratch at a tree holding only the old scratch folder', () => {
   beforeEach(() => {
     mkdirSync(join(ROOT, '.claude'), { recursive: true })

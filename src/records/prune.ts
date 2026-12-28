@@ -1,9 +1,10 @@
 import { existsSync, type Dirent } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { RECORD_LAYOUT_MOVES } from '@/migrate/record-layout'
 import { PROMOTED_FOLDERS } from '@/migrate/scratch-evidence'
 import { RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
+import { citedScratch } from '@/records/cited-scratch'
 import { day, newestMtime } from '@/records/size'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -61,6 +62,12 @@ export interface PruneUnit {
   readonly newest?: string
 }
 
+/** An old unit a record names, which a bare `--write` keeps. */
+export interface CitedUnit extends PruneUnit {
+  /** The records naming the unit or a path inside it, sorted and relative to the project root. */
+  readonly citedBy: readonly string[]
+}
+
 export interface PruneSkip {
   readonly path: string
   readonly reason: string
@@ -76,6 +83,7 @@ export interface PruneReport {
   readonly root: string
   readonly olderThan: number
   readonly candidates: readonly PruneUnit[]
+  readonly cited: readonly CitedUnit[]
   readonly kept: readonly PruneUnit[]
   readonly skipped: readonly PruneSkip[]
   readonly deleted: readonly string[]
@@ -454,6 +462,42 @@ async function collectUnits(
   }
 }
 
+/**
+ * The records naming each unit, keyed by its path. A record holds the unit it names a path
+ * inside, found by climbing from that path, and one naming only a parent of a unit holds nothing.
+ */
+async function readCitations(
+  root: string,
+  scratchDir: string,
+  units: readonly RawUnit[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  if (units.length === 0) return new Map()
+
+  const unitAt = new Map<string, string>()
+  for (const unit of units) {
+    unitAt.set(relative(scratchDir, join(root, unit.path)), unit.path)
+    for (const target of unit.targets) {
+      unitAt.set(relative(scratchDir, target), unit.path)
+    }
+  }
+
+  const citedBy = new Map<string, Set<string>>()
+  for (const [path, records] of await citedScratch(root)) {
+    for (let at = path; at !== '.'; at = dirname(at)) {
+      const unit = unitAt.get(at)
+      if (unit === undefined) continue
+      const naming = citedBy.get(unit) ?? new Set()
+      for (const record of records) naming.add(record)
+      citedBy.set(unit, naming)
+      break
+    }
+  }
+
+  return new Map(
+    Array.from(citedBy, ([unit, records]) => [unit, [...records].sort()]),
+  )
+}
+
 async function deleteUnits(
   units: readonly RawUnit[],
 ): Promise<{ deleted: string[]; failed: PruneFailure[] }> {
@@ -512,15 +556,23 @@ export async function pruneScratch(
   const prunable = units.filter((unit) => isPrunable(unit, thresholdMs, now))
   const fresh = units.filter((unit) => !isPrunable(unit, thresholdMs, now))
 
+  const citations = await readCitations(root, scratchDir, prunable)
+  const candidates = prunable.filter((unit) => !citations.has(unit.path))
+  const cited = prunable.flatMap((unit) => {
+    const citedBy = citations.get(unit.path)
+    return citedBy === undefined ? [] : [{ ...toPublic(unit), citedBy }]
+  })
+
   const { deleted, failed } = write
-    ? await deleteUnits(prunable)
+    ? await deleteUnits(candidates)
     : { deleted: [], failed: [] }
 
   return {
     ok: true,
     root,
     olderThan: olderThanDays,
-    candidates: prunable.map(toPublic),
+    candidates: candidates.map(toPublic),
+    cited,
     kept: fresh.map(toPublic),
     skipped,
     deleted,

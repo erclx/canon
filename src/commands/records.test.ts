@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  truncate,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
@@ -91,6 +98,58 @@ describe('canon records push', () => {
     expect(text.stderr).toContain(
       `refused since ${record.refusedSince.slice(0, 10)}`,
     )
+  })
+})
+
+describe('canon records prune-tmp', () => {
+  let root: string
+  const OLD = new Date('2026-01-01T12:00:00')
+
+  async function writeOld(path: string): Promise<void> {
+    const file = join(root, path)
+    await mkdir(join(file, '..'), { recursive: true })
+    await writeFile(file, 'x')
+    await utimes(file, OLD, OLD)
+  }
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'canon-records-prune-'))
+    await writeOld('.canon/tmp/free/a.md')
+    await writeOld('.canon/tmp/held/a.md')
+    await mkdir(join(root, '.canon', 'tasks'), { recursive: true })
+    await writeFile(
+      join(root, '.canon', 'tasks', 'v1.md'),
+      'See `.canon/tmp/held/a.md`.\n',
+    )
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('should list an entry a record names apart and exit 2 on the rest', async () => {
+    const result = await runCli([
+      'records',
+      'prune-tmp',
+      '--json',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(2)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      candidates: [{ path: '.canon/tmp/free' }],
+      cited: [{ path: '.canon/tmp/held', citedBy: ['.canon/tasks/v1.md'] }],
+    })
+  })
+
+  it('should exit 0 when every old entry is one a record names', async () => {
+    await rm(join(root, '.canon', 'tmp', 'free'), { recursive: true })
+
+    const result = await runCli(['records', 'prune-tmp', '--root', root])
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toMatch(/\.canon\/tmp\/held .*\.canon\/tasks\/v1\.md/)
   })
 })
 
