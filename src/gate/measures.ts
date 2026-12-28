@@ -508,9 +508,8 @@ const describeLengths = (skills: readonly SkillListing[]): string =>
 
 /**
  * Each shipped description against the cap and the total against the ceiling,
- * since past the listing budget Claude Code drops the least-invoked skills'
- * descriptions, leaving those skills nothing to trigger on. A user-only skill
- * is held to the cap and left out of the total, since it is never listed.
+ * past which Claude Code drops the least-invoked skills' descriptions. The
+ * total leaves out a user-only skill, which Claude Code never lists.
  */
 export const skillDescriptionTotal: Measure = async (ctx) => {
   const skills = listSkills(ctx.root)
