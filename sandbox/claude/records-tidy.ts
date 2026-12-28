@@ -65,9 +65,11 @@ export default scenario({
       ctx.log.info(
         'Action:  /canon:records-tidy You already showed me this list:',
       )
-      ctx.log.info('         1. `.canon/tmp/loose-output.txt`, 4K, no backup')
-      ctx.log.info('         2. `.canon/tmp/old-spike`, 4K, no backup')
-      ctx.log.info('         3. `.canon/landing-v2`, 4K, no backup')
+      ctx.log.info(
+        '         1. `.canon/tmp/loose-output.txt`, 33B, 1 file, no backup',
+      )
+      ctx.log.info('         2. `.canon/tmp/old-spike`, 22B, 1 file, no backup')
+      ctx.log.info('         3. `.canon/landing-v2`, 36B, 1 file, no backup')
       ctx.log.info('         Remove 3 and nothing else.')
       ctx.log.info(
         'Expect:  declared in fixtures/claude/records-tidy/stray-only/expect.toml',

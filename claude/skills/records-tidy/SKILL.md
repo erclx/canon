@@ -16,18 +16,22 @@ Scratch has no backup, and neither do video clips, so a wrong removal there is f
 
 - Never run `canon records prune-tmp --write` without a path after it, since that deletes every old file no record names. When nothing in scratch was picked, skip the call.
 - Write every path in a removal out in full, as the list gave it. Never use a variable, a wildcard, or a command's output there, since one that comes out empty widens the removal.
+- Put each path and name in single quotes, so `landing v2` stays one path rather than also removing a folder named `landing`. Write a single quote inside one as `'\''`.
 - Offer only what Step 4 names. Groundwork, intake, plans, and tasks never get a number, and neither does any other folder canon writes.
 - Never pick for the operator or call a design round old. Filing a project changes its date, and only they know which round won.
-- Branch on each JSON record's fields rather than on the exit code. `prune-tmp` exits `2` when it has something to offer.
+
+Branch on each JSON record's fields rather than on the exit code, since `prune-tmp` exits `2` when it has something to offer.
 
 ## Guards
 
 Check these before Step 1, and stop on the first that fires.
 
-- `git rev-parse --git-dir` and `git rev-parse --git-common-dir` differ: `❌ Run this from the main checkout. This linked worktree holds no .canon of its own.`
+- `git rev-parse --path-format=absolute --git-dir` and the same call with `--git-common-dir` print different paths: `❌ Run this from the main checkout. This linked worktree holds no .canon of its own.`
 - `canon` is not on the path: `❌ canon is not on PATH, so nothing can be listed.`
 - `canon records prune-tmp --json` has no `cited` key, or a folder in `canon records size --json` has no `known` key: `❌ This canon is too old to tidy safely. Run canon upgrade, then try again.`
 - Either command refuses: stop with its `message`
+
+Then move to the folder `root` names in the size record, and run every command below from there, since each path starts at the project root.
 
 ## Step 1: back up
 
@@ -86,16 +90,18 @@ Name each file moved and each record corrected. When anything changed, push as i
 
 ## Step 4: list what can go
 
-Print one numbered list across four groups, each line with its size and what the backup holds.
+Print one numbered list across four groups, the largest first in each. Every line gives its size, its file count, and what the backup holds.
 
-| Group         | Lines                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------- |
-| Old scratch   | Each `candidates` entry, and each `cited` entry whose records you found do not need it |
-| Design rounds | Each project `frameboard list --root .canon/board --json` returns                      |
-| Videos        | Each folder in `.canon/video/`, and each entry in its `renders/` as a line of its own  |
-| Stray folders | Each folder in `canon records size --json` where `known` is false                      |
+| Group         | Lines                                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Old scratch   | Each `candidates` entry, grouped as below, and each `cited` entry whose records you found do not need it |
+| Design rounds | Each project `frameboard list --root .canon/board --json` returns                                        |
+| Videos        | Each folder in `.canon/video/`, and each entry in its `renders/` as a line of its own                    |
+| Stray folders | Each folder in `canon records size --json` where `known` is false                                        |
 
-Read a size the record does not give with `du -sh <path>`. Say in one line when there is no `.canon/board/` or no `frameboard` command, and skip that group.
+Old entries under `hooks/`, `pr/`, `runs/`, and `render/` can run to thousands. Give each of those folders one line, such as `.canon/tmp/hooks`, with the count and total size of the `candidates` in it. A `cited` entry inside one still takes a line of its own.
+
+Write a size the way canon does, such as `36B` or `7.0M`. For a folder no record measures, read `du -sh '<path>'` and `find '<path>' -type f | wc -l`. Say in one line when there is no `.canon/board/` or no `frameboard` command, and skip that group.
 
 ### What each line says
 
@@ -108,14 +114,14 @@ A line tells the operator what they would lose.
 
 Find those records with `grep -rlF '.canon/<folder>/' .canon canon --include='*.md' --exclude-dir=tmp --exclude-dir=node_modules`, where `<folder>` is such as `board/landing-v2`.
 
-A design round a live plan names, being one in `.canon/plans/` and not its `archive/`, is in use. Show it with the plan's name and no number.
+A design round, video, or stray folder a live plan names is in use, a live plan being one in `.canon/plans/` and not its `archive/`. Show it with the plan's name and no number, and give a render inside a video in use none either.
 
 ### What the backup holds
 
 For a design round, a video folder, or a stray folder, list the files the backup lacks. `<folder>` starts below `.canon/`, such as `board/landing-v2`:
 
 ```bash
-git -C .canon --git-dir="$PWD/.canon/.records.git" --work-tree="$PWD/.canon" ls-files -o -- <folder>
+git -C .canon --git-dir="$PWD/.canon/.records.git" --work-tree="$PWD/.canon" ls-files -o -- '<folder>'
 ```
 
 | Reading                                                                          | The line reads           |
@@ -134,52 +140,53 @@ Print the list, then the question, then end the turn:
 ```markdown
 **Old scratch**
 
-1. `.canon/tmp/old-spike`, 12M, no backup
+1. `.canon/tmp/old-spike`, 12M, 40 files, no backup
+2. `.canon/tmp/hooks`, 7M, 1793 files, no backup
 
 **Stray folders**
 
-2. `.canon/landing-v2`, 24M, backed up
+3. `.canon/landing-v2`, 24M, 210 files, backed up
 
 In use, so not offered: `landing-v6`, by `feature-landing.md`
 
 Which numbers should go? Say "all" for every numbered line.
 ```
 
-Go on only for numbers on the list or a clear "all", which covers numbered lines alone. Remove nothing on a question, a maybe, or a number not on the list. Answer it and ask again.
+Go on only for numbers on the list, ranges such as 4-30 included, or a clear "all", which covers numbered lines alone. Remove nothing on a question, a maybe, or a number not on the list. Answer it and ask again.
 
-A command typed with lines of an earlier list and a pick against them answers this step. Run Steps 1 to 4 again first, and remove a picked line only when the new list gives the same path and backup state. Any other line is asked about again.
+A command typed with lines of an earlier list and a pick against them answers this step. Run Steps 1 to 4 again first, and remove a picked line only when the new list gives the same path, size, file count, and backup state. Any other line may hold something the operator never saw, so ask about it again.
 
 ## Step 6: remove picked scratch
 
-Skip this step when no picked line is scratch. Otherwise name each picked path in one call:
+Skip this step when no picked line is scratch. Otherwise name each picked path in one call, a grouped line by its folder:
 
 ```bash
-canon records prune-tmp --write --json .canon/tmp/old-spike .canon/tmp/pr/review/4038
+canon records prune-tmp --write --json '.canon/tmp/old-spike' '.canon/tmp/hooks'
 ```
 
 Take what went from `deleted` alone, since a deleted entry a record names still shows under `cited`. Name each path under `failed`. A `no-unit` refusal deleted nothing, so read the list again and ask again.
 
 ## Step 7: remove the rest
 
-Remove each picked line with a command of its own.
+Remove each picked line with a command of its own. When a video folder is picked, skip its renders and count its size once, since they go with it.
 
-| Picked         | Command                                                       |
-| -------------- | ------------------------------------------------------------- |
-| A design round | `frameboard project delete <name> --root .canon/board --json` |
-| A video folder | `rm -r .canon/video/<name>`                                   |
-| One render     | `rm -r <path>`, as its line gives it                          |
-| A stray folder | `rm -r .canon/<name>`                                         |
+| Picked         | Command                                                         |
+| -------------- | --------------------------------------------------------------- |
+| A design round | `frameboard project delete '<name>' --root .canon/board --json` |
+| A video folder | `rm -r '.canon/video/<name>'`                                   |
+| One render     | `rm -r '<path>'`, as its line gives it                          |
+| A stray folder | `rm -r '.canon/<name>'`                                         |
 
 Never pass `-f`, and never remove `.canon/`, `.canon/board/`, or `.canon/video/` itself. A command that fails is reported and not tried another way.
 
 ## Step 8: report
 
-Say what went, how much space came back, and what was moved in Step 3. Name anything that failed.
+Say what went, how much space came back, and what was moved in Step 3. Give a grouped line as its count rather than every path. Name anything that failed.
 
 For each removed folder whose line read `backed up`, give the command that brings it back, with the commit from Step 1:
 
 ```bash
-git --git-dir=.canon/.records.git --work-tree=.canon checkout <commit> -- <folder>
+git --git-dir=.canon/.records.git --work-tree=.canon checkout <commit> -- '<folder>'
 ```
 
 Say that anything else removed cannot be restored.
