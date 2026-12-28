@@ -55,13 +55,10 @@ export async function readCoverageRoot(root: string): Promise<CoverageRoot> {
 const NONE_IDENTIFIED = /^(?:- )?None identified\.$/
 const HEADING = /^#{1,6}\s/
 
-function saysNone(lines: readonly string[]): boolean {
-  return lines.some((line) => NONE_IDENTIFIED.test(line.trim()))
-}
-
 /**
- * Keeps a section's bullets and drops its headings and lead sentences, which
- * `readBullets` would join onto the bullet above them.
+ * Keeps a section's bullets and drops its headings, lead sentences, and
+ * `None identified.` lines, which `readBullets` would join onto the bullet
+ * above them.
  */
 function sectionBullets(lines: readonly string[]): string[] {
   const kept: string[] = []
@@ -73,6 +70,7 @@ function sectionBullets(lines: readonly string[]): string[] {
       afterBlank = true
       continue
     }
+    if (NONE_IDENTIFIED.test(line.trim())) continue
     if (line.trim().startsWith('- ')) inProse = false
     else if (HEADING.test(line) || (afterBlank && !/^\s/.test(line))) {
       inProse = true
@@ -127,7 +125,8 @@ function settledWording(text: string): string {
 }
 
 const HANDLED_BY = 'handled by'
-const NONE_WITH_REASON = /^none,\s*\S/i
+const NONE_WITH_REASON = /:\s*none,\s*\S/i
+const SPAN_OR_QUOTE = /`[^`]*`|"[^"]*"/g
 
 const CASE_FORM =
   'Write it as "- <case>: <what must happen>, handled by `<path under ## Files to touch>`", with "<words from a ## Verbatim block>" in place of the path, or as "- <case>: none, <why nothing changes there>". Settle a case nothing handles with the operator.'
@@ -142,20 +141,24 @@ function handlerGap(
   listed: readonly string[],
   settled: string,
 ): string | undefined {
-  if (NONE_WITH_REASON.test(parseBullet(bullet).verdict ?? '')) return undefined
+  // A colon inside a span or a quote belongs to the case, never to its verdict.
+  if (NONE_WITH_REASON.test(bullet.replace(SPAN_OR_QUOTE, 'x'))) {
+    return undefined
+  }
 
   const at = bullet.toLowerCase().lastIndexOf(HANDLED_BY)
   const handler = at === -1 ? '' : bullet.slice(at + HANDLED_BY.length)
   const words = quoted(handler)
-  const paths = spans(handler.replace(/"[^"]+"/g, '')).filter(namesFile)
+  const isListed = (path: string) => listed.some((one) => covers(one, path))
+  const paths = spans(handler.replace(/"[^"]+"/g, '')).filter(
+    (span) => namesFile(span) || isListed(span),
+  )
 
   if (words.length === 0 && paths.length === 0) {
     return 'names no file and no settled words that handle it.'
   }
 
-  const unlisted = paths.filter(
-    (path) => !listed.some((one) => covers(one, path)),
-  )
+  const unlisted = paths.filter((path) => !isListed(path))
   const unsettled = words.filter((one) => !settled.includes(flatten(one)))
   const gaps = [
     ...unlisted.map((path) => `${path}, which ## Files to touch does not list`),
@@ -171,8 +174,6 @@ function checkCases(
   listed: readonly string[],
   settled: string,
 ): CoverageFinding[] {
-  if (saysNone(focus)) return []
-
   return sectionBullets(focus).flatMap((bullet) => {
     const gap = handlerGap(bullet, listed, settled)
     if (gap === undefined) return []
@@ -251,12 +252,13 @@ function checkDescriptions(
       },
     ]
   }
-  if (saysNone(section)) return []
 
   const bullets = sectionBullets(section)
-  const phrases = bullets
-    .filter((bullet) => SEARCHED.test(bullet))
-    .flatMap(quoted)
+  const considered = section.some((line) => NONE_IDENTIFIED.test(line.trim()))
+  if (bullets.length === 0 && considered) return []
+
+  const searches = bullets.filter((bullet) => SEARCHED.test(bullet))
+  const phrases = searches.flatMap(quoted)
   const pages = bullets
     .filter((bullet) => !SEARCHED.test(bullet))
     .map(parseBullet)
@@ -272,20 +274,29 @@ function checkDescriptions(
       message: `states no backticked path before a colon, or no here or none with a reason after it. ${PAGE_FORM}`,
     }))
 
-  if (phrases.length === 0) {
+  for (const search of searches) {
+    if (quoted(search).length > 0) continue
+    findings.push({
+      kind: 'description-unsearched',
+      subject: shorten(search),
+      message: `holds no phrase in double quotes, so this search never ran. ${SEARCH_FORM}`,
+    })
+  }
+
+  if (searches.length === 0) {
     findings.push({
       kind: 'description-unsearched',
       subject: '## Descriptions',
-      message: `names no phrase that was searched for, so nothing was searched. ${SEARCH_FORM}`,
+      message: `carries no Searched bullet, so nothing was searched. ${SEARCH_FORM}`,
     })
-  } else if (context.pages === undefined) {
+  } else if (phrases.length > 0 && context.pages === undefined) {
     findings.push({
       kind: 'description-unsearched',
       subject: '## Descriptions',
       message:
         'was not checked, since git could not list the files of this project.',
     })
-  } else {
+  } else if (context.pages !== undefined) {
     const covered = [...listed, ...readable.flatMap((one) => one.paths)]
     findings.push(...searchPages(phrases, covered, context.pages, context.read))
   }

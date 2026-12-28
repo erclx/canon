@@ -69,12 +69,12 @@ The phrase decides what the search can find.
 
 `canon records validate plans feature-<slug>` reports both steps under `coverage`, and never in the exit.
 
-| Entry                    | What to do                                                         |
-| ------------------------ | ------------------------------------------------------------------ |
-| `case-unhandled`         | Name what handles the case, or settle it as above                  |
-| `descriptions-missing`   | Run the search and write the section                               |
-| `description-unsearched` | Add a `Searched` bullet, or say the search did not run without git |
-| `description-unlisted`   | Open each page named, then list it or give it a bullet             |
-| `description-malformed`  | Give the bullet a path in backticks and a verdict with its reason  |
+| Entry                    | What to do                                                              |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `case-unhandled`         | Name what handles the case, or settle it as above                       |
+| `descriptions-missing`   | Run the search and write the section                                    |
+| `description-unsearched` | Quote each `Searched` phrase, or say the search did not run without git |
+| `description-unlisted`   | Open each page named, then list it or give it a bullet                  |
+| `description-malformed`  | Give the bullet a path in backticks and a verdict with its reason       |
 
 The search reads the project's markdown pages, and skips changelogs and session records. It cannot tell whether a named file really handles a case, or whether a phrase was well picked, so a clean report still rests on the two steps above.

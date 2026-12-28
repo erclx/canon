@@ -55,6 +55,10 @@ describe('checkCoverage on Review focus', () => {
     ['none with a reason', '- An empty list: none, the reader skips it today'],
     ['nothing identified', 'None identified.'],
     ['nothing identified as a bullet', '- None identified.'],
+    [
+      'none with a reason after a colon of its own',
+      '- "Feature:" in the middle of a heading: none, the reader skips it',
+    ],
   ])('should pass a case naming %s', (_case, focus) => {
     expect(kinds({ focus })).toEqual([])
   })
@@ -62,6 +66,10 @@ describe('checkCoverage on Review focus', () => {
   it.each([
     ['nothing that handles it', '- An empty list: prints nothing'],
     ['none with no reason', '- An empty list: none'],
+    [
+      'none with a reason inside a code span alone',
+      '- A label `state: none, idle`: prints nothing',
+    ],
     [
       'an outcome opening on the word none',
       '- A full list: none of the rows is lost',
@@ -80,6 +88,24 @@ describe('checkCoverage on Review focus', () => {
     ],
   ])('should report a case naming %s', (_case, focus) => {
     expect(kinds({ focus })).toEqual(['case-unhandled'])
+  })
+
+  it('should pass a listed file with no slash and no extension', () => {
+    expect(
+      kinds({
+        files: '- `Dockerfile`: pins the base image',
+        focus: '- An old base image: rebuilds, handled by `Dockerfile`',
+      }),
+    ).toEqual([])
+  })
+
+  it('should read the cases beside a group reading None identified', () => {
+    expect(
+      kinds({
+        focus:
+          '### Input\n\nNone identified.\n\n### Output\n\n- A long list: wraps',
+      }),
+    ).toEqual(['case-unhandled'])
   })
 
   it('should pass a file under a listed folder', () => {
@@ -231,6 +257,29 @@ describe('checkCoverage on Descriptions', () => {
     expect(kinds({ descriptions: '- `docs/a.md`: none, still true' })).toEqual([
       'description-unsearched',
     ])
+  })
+
+  it('should report an unquoted search beside one that ran', () => {
+    const found = report(
+      {
+        descriptions:
+          '- Searched: "zzz qqq"\n- Searched: leaves the rest alone',
+      },
+      project({ 'docs/a.md': TELLING }),
+    )
+
+    expect(found.map((one) => [one.kind, one.subject])).toEqual([
+      ['description-unsearched', '- Searched: leaves the rest alone'],
+    ])
+  })
+
+  it('should still search when None identified sits beside a search', () => {
+    expect(
+      kinds(
+        { descriptions: `${SEARCH}\n\nNone identified.` },
+        project({ 'docs/a.md': TELLING }),
+      ),
+    ).toEqual(['description-unlisted'])
   })
 
   it('should say the search did not run when the pages cannot be listed', () => {
