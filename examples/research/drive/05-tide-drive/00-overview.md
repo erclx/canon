@@ -21,6 +21,9 @@ Two personas drove the station week view on a throwaway copy of `c7d2e18`. The l
 
 ## Verdicts
 
+- Suggested: 2 plan
+- Answered: 0 of 2
+
 Both items are worth it now, and both restate a decision the operator made during the drive.
 
 ## Ready
