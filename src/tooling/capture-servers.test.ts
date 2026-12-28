@@ -113,18 +113,21 @@ describe('copyWrites', () => {
     expect(times).toEqual([EDITED, EDITED, EDITED])
   })
 
-  it('should leave out a running server own state and copy the rest', () => {
-    write('data/one.txt', 'one')
-    write('data/.run/address.json', '{}')
+  it.each([
+    ['plain', 'data', 'data/.run'],
+    ['ending in a slash', 'data/', 'data/.run/'],
+  ])(
+    'should leave out a running server own state under paths %s',
+    (_label, writes, keep) => {
+      write('data/one.txt', 'one')
+      write('data/.run/address.json', '{}')
 
-    copyWrites(root, join(root, 'copy'), {
-      writes: ['data'],
-      keep: ['data/.run'],
-    })
+      copyWrites(root, join(root, 'copy'), { writes: [writes], keep: [keep] })
 
-    expect(readFileSync(join(root, 'copy/data/one.txt'), 'utf8')).toBe('one')
-    expect(existsSync(join(root, 'copy/data/.run'))).toBe(false)
-  })
+      expect(readFileSync(join(root, 'copy/data/one.txt'), 'utf8')).toBe('one')
+      expect(existsSync(join(root, 'copy/data/.run'))).toBe(false)
+    },
+  )
 
   it('should pass over a path the project has not made yet', () => {
     copyWrites(root, join(root, 'copy'), { writes: ['data'], keep: [] })

@@ -152,10 +152,11 @@ export function copyWrites(
   to: string,
   { writes, keep }: Pick<PreviewWrites, 'writes' | 'keep'>,
 ): void {
-  const skip = new Set(keep.map((item) => path.join(from, item)))
+  // Resolved rather than joined, since a join keeps the slash a declared folder may end in.
+  const skip = new Set(keep.map((item) => path.resolve(from, item)))
   mkdirSync(to, { recursive: true })
   for (const item of writes) {
-    const source = path.join(from, item)
+    const source = path.resolve(from, item)
     if (!existsSync(source)) continue
     const target = path.join(to, item)
     mkdirSync(path.dirname(target), { recursive: true })
