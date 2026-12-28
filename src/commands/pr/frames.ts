@@ -23,6 +23,7 @@ import {
   pushFrame,
   readFrame,
   readReel,
+  type ReelScan,
   scanReel,
   referenceSlug,
   type TreeEntry,
@@ -100,7 +101,7 @@ const FRAMES_REFUSALS: Record<FramesCommandRefusal, string> = {
   'reel-unscanned':
     'No strings file sits beside the file named by --reel, or it is not one `canon take --reel` wrote, so nothing read what the reel shows. Film the reel again with this canon, which writes <reel>.strings.json beside it. No flag skips the scan. Nothing is pushed.',
   'reel-local-text':
-    'The reel shows text naming this machine, which a public pull request would publish. For a home or jobs folder, film it again from a neutral root, a copy of the project outside the home folder with the app pointed there. For a user name the page shows outside any path, a new root changes nothing, so film from an account whose name the app does not show. No flag skips the scan. Nothing is pushed.',
+    'The reel shows text naming this machine, which a public pull request would publish. For a home or jobs folder, film it again from a neutral root, a copy of the project outside the home folder with the app pointed there. The public owner/name of the repository passes once GitHub reports it, and the user name anywhere else does not. For a user name the page shows outside any path, a new root changes nothing, so film from an account whose name the app does not show. No flag skips the scan. Nothing is pushed.',
   'read-only': `GitHub refused the write to ${FRAMES_BRANCH}. The token cannot write this repository, which is what a fork pull request's workflow token gets, so describe the frame in words instead.`,
   'gh-missing':
     'gh is not on the path, so the branch could not be read or written.',
@@ -188,10 +189,16 @@ export function registerFrames(pr: Command): void {
         'kind it showed and never the text. A reel with no strings file, or one',
         'no take wrote, refuses as reel-unscanned, with `strings` reading',
         'missing or malformed. No flag skips the scan. Film from a neutral root',
-        'instead, a copy of the project outside the home folder. A user-name hit',
-        'on a word the page shows outside any path, as an account named admin',
-        'meets on a page reading Admin, clears only from an account whose name',
-        'the app does not show.',
+        'instead, a copy of the project outside the home folder.',
+        '',
+        "The repository's own owner/name passes, bare, as @owner/name, or on",
+        'github.com, since the pull request already shows it. GitHub is asked for',
+        'it only after a user-name hit, and a failed read keeps the refusal. The',
+        'owner alone, another repository, and a longer path still refuse, and so',
+        'does the address in a beat showing a folder that ends in a slash. Any',
+        'other user-name hit outside a path, as an account named admin meets on a',
+        'page reading Admin, clears only from an account whose name the app does',
+        'not show.',
         '',
         'The scan reads the text each beat showed at its open and its close,',
         'across open shadow roots and same-origin frames. Text shown only',
@@ -289,6 +296,24 @@ function localMachine(env: NodeJS.ProcessEnv): LocalMachine {
     ? dirname(resolve(env.CLAUDE_JOB_DIR))
     : join(home, '.claude', 'jobs')
   return { home, user, jobs }
+}
+
+/**
+ * Scans a reel, and asks GitHub for the repository's address only when the user
+ * name showed, so a clean reel and a folder refusal still answer offline. An
+ * address nothing could read keeps the refusal.
+ */
+async function scanForPush(path: string, root: string): Promise<ReelScan> {
+  const machine = localMachine(process.env)
+  const scan = scanReel(path, machine)
+  if (
+    scan.kind !== 'local-text' ||
+    !scan.hits.some((hit) => hit.kind === 'user-name')
+  ) {
+    return scan
+  }
+  const repo = await readRepoName(root)
+  return repo === undefined ? scan : scanReel(path, machine, repo)
 }
 
 /** One `gh api` call, keeping the HTTP status of a failure so a refused write can be told from a missing ref. */
@@ -542,7 +567,7 @@ async function runFrames(
   if (reel?.kind === 'unreadable') return refuseFrames('unreadable-reel')
   if (reel?.kind === 'too-large') return refuseFrames('reel-too-large')
   if (opts.reel !== undefined) {
-    const scan = scanReel(resolve(opts.reel), localMachine(process.env))
+    const scan = await scanForPush(resolve(opts.reel), root)
     if (scan.kind === 'unscanned') {
       return refuseWith(
         'reel-unscanned',

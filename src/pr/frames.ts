@@ -283,14 +283,40 @@ function folderOf(path: string): string | undefined {
   return folder.length < MIN_FOLDER_LENGTH ? undefined : folder
 }
 
+function literal(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 /**
- * Each kind of local text each beat showed, in beat order. The user name
- * matches as a whole word outside the home folder, which has its own kind, and
- * the jobs folder matches by its path under the home too, so a `~` still reads.
+ * Matches the public `owner/name` standing alone, as a package, or on github.com.
+ * One inside a longer path or name never matches, since `/mnt/c/Users/<owner>/<name>`
+ * names an account on this machine.
+ */
+function publicAddress(repo: string): RegExp {
+  const before = '(?<![\\w/\\\\~.:@…-]|[/\\\\]\\s+)'
+  const host = '(?:https?://|(?:ssh://)?git@)?github\\.com[/:]'
+  const after = '(?!\\.*[\\w/\\\\-])'
+  return new RegExp(
+    `${before}(?:${host}|@)?${literal(repo)}(?:\\.git)?${after}`,
+    'gi',
+  )
+}
+
+/**
+ * A string holding a folder and its closing slash, which a page can draw apart
+ * from the rest of the path. A slash alone is a typed key or a separator.
+ */
+const PARENT_FOLDER = /[^\s/\\].*[/\\]$/
+
+/**
+ * Each kind of local text each beat showed, in beat order. The user name matches
+ * as a whole word outside the home folder and the public address `repo` names.
+ * The jobs folder matches by its path under the home too, so a `~` still reads.
  */
 export function localText(
   beats: readonly BeatStrings[],
   machine: LocalMachine,
+  repo?: string,
 ): LocalHit[] {
   const home = folderOf(machine.home)
   const jobs = folderOf(machine.jobs)
@@ -301,15 +327,25 @@ export function localText(
   const user =
     machine.user === ''
       ? undefined
-      : new RegExp(
-          `(?<!${WORD})${machine.user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${WORD})`,
-          'i',
-        )
-  const shows: Record<LocalKind, (text: string) => boolean> = {
+      : new RegExp(`(?<!${WORD})${literal(machine.user)}(?!${WORD})`, 'i')
+  const address = repo ? publicAddress(repo) : undefined
+  const outsideAddress = (text: string, beside: readonly string[]) =>
+    address === undefined || beside.some((other) => PARENT_FOLDER.test(other))
+      ? text
+      : text.replace(address, ' ')
+  const shows: Record<
+    LocalKind,
+    (text: string, beside: readonly string[]) => boolean
+  > = {
     'home-folder': (text) => home !== undefined && text.includes(home),
-    'user-name': (text) =>
+    'user-name': (text, beside) =>
       user !== undefined &&
-      user.test(home === undefined ? text : text.replaceAll(home, '')),
+      user.test(
+        outsideAddress(
+          home === undefined ? text : text.replaceAll(home, ''),
+          beside,
+        ),
+      ),
     'jobs-folder': (text) =>
       jobs !== undefined &&
       (text.includes(jobs) ||
@@ -322,19 +358,26 @@ export function localText(
   ]
   return beats.flatMap((beat) =>
     kinds
-      .filter((kind) => beat.strings.some(shows[kind]))
+      .filter((kind) =>
+        beat.strings.some((text) => shows[kind](text, beat.strings)),
+      )
       .map((kind) => ({ beat: beat.name, kind })),
   )
 }
 
 /**
  * Scans the strings filmed beside a reel before it goes public. A reel with no
- * strings, or strings no reader trusts, is unscanned and never clean.
+ * strings, or strings no reader trusts, is unscanned and never clean. `repo` is
+ * the `owner/name` GitHub reports, the one spelling of the user name that passes.
  */
-export function scanReel(path: string, machine: LocalMachine): ReelScan {
+export function scanReel(
+  path: string,
+  machine: LocalMachine,
+  repo?: string,
+): ReelScan {
   const read = readReelStrings(path)
   if (read.kind !== 'read') return { kind: 'unscanned', strings: read.kind }
-  const hits = localText(read.beats, machine)
+  const hits = localText(read.beats, machine, repo)
   return hits.length === 0 ? { kind: 'clean' } : { kind: 'local-text', hits }
 }
 

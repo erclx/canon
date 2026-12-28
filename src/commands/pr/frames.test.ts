@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -33,7 +33,7 @@ describe('canon pr frames', () => {
   /** The home the command reads as this machine's, a real folder since a missing one can stall a spawn. */
   let home: string
 
-  async function runFramesRaw(args: string[]) {
+  async function runFramesRaw(args: string[], repo?: string) {
     return execa(
       process.execPath,
       [CLI, 'pr', 'frames', '--json', '--root', tempDir, ...args],
@@ -45,6 +45,7 @@ describe('canon pr frames', () => {
           FAKE_LOG: callLog,
           HOME: home,
           PATH: `${bin}:${process.env.PATH}`,
+          ...(repo !== undefined && { FAKE_REPO: repo }),
         },
       },
     )
@@ -52,8 +53,9 @@ describe('canon pr frames', () => {
 
   async function runFrames(
     args: string[],
+    repo?: string,
   ): Promise<{ readonly record: { reason?: string }; readonly exit: number }> {
-    const result = await runFramesRaw(args)
+    const result = await runFramesRaw(args, repo)
     return { record: JSON.parse(result.stdout), exit: result.exitCode ?? -1 }
   }
 
@@ -460,6 +462,51 @@ describe('canon pr frames', () => {
           exit: 1,
         },
         calls: [],
+      })
+    })
+
+    describe('showing the user name', () => {
+      // The command reads the account from the system, so no test can name its own.
+      const user = userInfo().username
+      const userHit = {
+        record: expect.objectContaining({
+          reason: 'reel-local-text',
+          hits: [{ beat: 'open', kind: 'user-name' }],
+        }),
+        exit: 1,
+      }
+
+      it('should reach the write when it shows only in the address GitHub reports', async () => {
+        writeReel('reel.webp', `Run bun install -g @${user}/widget`)
+
+        const outcome = await runFrames(reelArgs('reel.webp'), `${user}/widget`)
+
+        // The fake gh refuses every write, so reaching it reads as read-only.
+        expect(outcome.record.reason).toBe('read-only')
+      })
+
+      it('should refuse when it shows outside the address too', async () => {
+        writeReel('reel.webp', `${user}/widget`, `Signed in as ${user}`)
+
+        const outcome = await runFrames(reelArgs('reel.webp'), `${user}/widget`)
+
+        expect(outcome).toEqual(userHit)
+      })
+
+      it('should refuse the address of another repository than the one GitHub reports', async () => {
+        writeReel('reel.webp', `${user}/widget`)
+
+        const outcome = await runFrames(reelArgs('reel.webp'), 'other/widget')
+
+        expect(outcome).toEqual(userHit)
+      })
+
+      it('should refuse the address when the repository read fails', async () => {
+        writeReel('reel.webp', `${user}/widget`)
+
+        const outcome = await runFrames(reelArgs('reel.webp'), '')
+
+        expect(outcome).toEqual(userHit)
       })
     })
 
