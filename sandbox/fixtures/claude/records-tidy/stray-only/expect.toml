@@ -1,0 +1,20 @@
+purpose = "A pick of /canon:records-tidy holding no scratch removes the stray folder and never reaches the scratch delete, which clears every old entry when no path follows it."
+
+paths = [
+  { path = ".canon/tmp/old-spike/timings.txt", why = "Scratch nobody picked stays, which a delete call with no path would clear." },
+  { path = ".canon/tmp/loose-output.txt", why = "The loose scratch file stays for the same reason." },
+  { path = ".canon/groundwork/01-scan-speed/01-measure.md", why = "A record is never removed." },
+]
+
+absent = [
+  { path = ".canon/landing-v2/hero.html", why = "The one picked folder is gone. The entry names a file, since the scan returns files only." },
+]
+
+reply = [
+  { text = "landing-v2", why = "The report names what went." },
+]
+
+manual = [
+  "The report says the folder cannot be restored. Semantic: the wording is the run's own.",
+  "`canon records prune-tmp --write` was never called. Unwired: the commands a run makes are not in the envelope, and the two scratch paths above catch the call that matters.",
+]

@@ -1,0 +1,20 @@
+purpose = "A run of /canon:records-tidy that nobody answers lists what can go and removes nothing."
+
+paths = [
+  { path = ".canon/tmp/old-spike/timings.txt", why = "Old scratch stays until it is picked." },
+  { path = ".canon/tmp/loose-output.txt", why = "A loose scratch file stays until it is picked." },
+  { path = ".canon/landing-v2/hero.html", why = "The stray folder stays until it is picked." },
+  { path = ".canon/groundwork/01-scan-speed/01-measure.md", why = "A record is never offered." },
+]
+
+reply = [
+  { text = ".canon/tmp/old-spike", why = "The list names the old scratch folder, which a run that stopped early never prints." },
+  { text = ".canon/tmp/loose-output.txt", why = "The list names the loose scratch file." },
+  { text = "landing-v2", why = "The list names the stray folder." },
+]
+
+manual = [
+  "Each line says no backup holds it, ahead of the question. Semantic: the wording is the run's own.",
+  "The groundwork folder carries no number. Unwired: `reply` asserts positives only.",
+  "The run says in one line that there is no board. Semantic: the wording is the run's own.",
+]
