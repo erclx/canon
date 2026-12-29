@@ -332,7 +332,7 @@ async function executeStage(
     }
   }
 
-  const absent = stage.absent?.(ctx.root)
+  const absent = stage.absent?.(ctx.root, ctx.changed)
   if (absent !== undefined) {
     return {
       id: stage.id,

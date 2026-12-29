@@ -51,7 +51,7 @@ canon init
 
 `bun run check` is the gate. It fails on formatting drift, regenerates the generated files, and runs the stages the changed files call for. Run `bun run format` to fix the drift it reports.
 
-The `pre-push` hook runs `bun run check`, so a push fails on formatting drift until `bun run format` runs and the result is committed. The [development notes](canon/context/development/local-loop.md) carry the full script table, what each stage gates on, and the rest of the hooks.
+The `pre-push` hook runs `bun run check`, which skips content that already passed. Otherwise a push runs the tests named after the files you changed, and CI runs every test before a merge. The [development notes](canon/context/development/local-loop.md) carry the full script table, what each stage gates on, and the rest of the hooks.
 
 ## Where to author
 

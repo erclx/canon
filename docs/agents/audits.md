@@ -59,7 +59,7 @@ A key may carry a growth tolerance, a fraction of its recorded value. A growth i
 
 **In `bun run check`.**
 
-`bun run check` runs `--corpus tracked --corpus per-machine` as a reporting stage after the gating stages, and never fails on it. `summary` is a flat object of unique scalar keys that a shell stage greps without a JSON parser. `deps` runs weekly instead. Each audit runs as the CLI the caller is running, never a global `canon`.
+In the toolkit, a push runs `canon secrets scan` alone and fails on a finding. The report runs in CI or by hand over `--corpus tracked --corpus per-machine`, and never fails the check. `summary` is a flat object of unique scalar keys, which a shell greps. `deps` runs weekly. Each audit runs as the caller's own CLI, never a global `canon`.
 
 **Catalog.**
 

@@ -21,7 +21,7 @@ The run commands, which stack references and `docs/target/projects.md` send a se
 
 | Command                 | Purpose                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `bun run check`         | Verification scoped to changed files. Fails on format drift, regenerates indexes, asserts clean.             |
+| `bun run check`         | Checks changed files, or skips content that already passed. Fails on format drift and regenerates indexes.   |
 | `bun run check:ci`      | Every stage via `--all`, the run CI does. Still regenerates.                                                 |
 | `bun run check:static`  | Every stage but Tests via `--all --skip tests`, the static job CI runs. Still regenerates.                   |
 | `bun run check:format`  | Read-only oxfmt, Prettier for `.astro`, and shfmt format check.                                              |
@@ -38,17 +38,18 @@ The run commands, which stack references and `docs/target/projects.md` send a se
 
 Owns the stage table in `stages.ts`, the scoping and run loop in `sequencer.ts`, and thresholds in `measures.ts`. Consumer replay runs frozen snapshots on a synced-surface change, so before a release run `bun src/cli.ts sandbox replay <checkout>...` against real consumers. Comment run caps fail changed runs, history and share touched files.
 
-- Stages run in table order, all in canon's checkout and the `shared` ones elsewhere. A failure skips `tests` and the run goes on. Unreferenced rules, Audit set, and Comment share per file only report
+- Stages run in table order, all in canon's checkout and only `shared` ones elsewhere. A failure skips `tests`. Unreferenced rules, Comment share per file, and Audit set, an `--all` stage, never fail
 - The changed set unions the diff against `origin/main`, the working tree, and untracked files. Fallbacks widen, and `--all` forces every stage. On `main` the local ref is HEAD, so the base is remote.
 - Indexes and Consumed copies regenerate then assert, so the first run after an edit reports drift and `check:ci` writes the tree. Stage the rewrite and run again, since a rerun alone repeats the diff.
+- A clean `bun run check` leaves its key in the worktree's git directory, and the same content then skips until `--force`. `src/gate/pass.ts` states the key, and an unmeasured stage keeps none.
 - A stage that cannot read its input is `unmeasured`, which warns locally and refuses under CI. Plugin manifests skips locally without the CLI and fails when `CI` is set
 
-| Tests stage | Behavior                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| Scoped run  | `vitest related` takes changed `.ts` files plus the tests `corpus-readers.ts` finds reading a changed file |
-| Pr suites   | They spawn the CLI, so a change under either pr folder or to `gh-proxy.sh` runs every test in both         |
-| Full run    | A test config or `package.json` runs every suite. Both modes skip the e2e suites                           |
-| No gh auth  | `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty folder, as on CI's runner     |
+| Tests stage     | Behavior                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| Scoped run      | Runs each test in a changed file's folder that shares its name up to the first dot                     |
+| None or over 40 | Skips and leaves the tests to CI, so a `package.json` or test config change alone runs none            |
+| Full run        | `--all` or no merge base runs every suite but the e2e ones                                             |
+| No gh auth      | `GH_TOKEN` and `GITHUB_TOKEN` are removed and `GH_CONFIG_DIR` names an empty folder, as on CI's runner |
 
 ### `src/init/`
 
@@ -128,6 +129,6 @@ Smaller folders the loop touches.
 
 - `check:lint` passes `--disable-nested-config` to skip the golden configs under `tooling/*/configs/`, and `check:types` needs `typescript` in `devDependencies`, not hoisted from an astro peer
 - `canon gov regen` defaults `--root` to wherever the binary is installed, so from a worktree pass `--root <literal-path>`
-- The reader selector reads a test and its sibling `fixture*.ts` for a path spelling, so a path built in any other helper or a root glob is missed on a push and fails in CI's `--all` run
+- A push ties a test by folder and name and follows no import, so a break in a test named otherwise, such as one reading a skill from disk, first shows in CI
 - A file whose name ends in `index.md`, staged or untracked, trips the Indexes stage even under `auto: false`
 - A line number cited into a file the entry does not own goes stale with nothing comparing it, so cite a named identifier

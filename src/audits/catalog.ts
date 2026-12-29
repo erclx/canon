@@ -445,9 +445,8 @@ const RECORD_KINDS: readonly (readonly [string, Corpus])[] = [
 ]
 
 /**
- * Every audit the aggregate runs. `context`, `markdown`, and `skills` gate
- * because the merge gate already fails a push on each, and `secrets` gates with
- * no stage behind it, since a credential in the published tree is a fact.
+ * Every audit the aggregate runs. `context`, `markdown`, `skills`, and
+ * `secrets` gate, since the merge gate already fails a push on each.
  */
 export const AUDITS: readonly AuditSpec[] = [
   {

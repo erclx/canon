@@ -7,89 +7,52 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   e2eCliSpawners,
   e2eReadersOf,
-  readersOf,
   readTestSources,
 } from '@/gate/corpus-readers'
 import { gitEnv } from '@/git/env'
 
-describe('readersOf', () => {
-  it('should select a test that resolves the folder from the root', () => {
-    const sources = new Map([
-      [
-        'src/intake/drive-check.test.ts',
-        "readFileSync(resolve(import.meta.dirname, '../../claude/skills/app-drive/references/drive-record.md'))",
-      ],
-    ])
-
-    expect(
-      readersOf('claude/skills/app-drive/references/drive-record.md', sources),
-    ).toEqual(['src/intake/drive-check.test.ts'])
-  })
-
-  it('should select a test that joins the segments as arguments', () => {
-    const sources = new Map([
-      [
-        'src/rules/rules.test.ts',
-        "join(PROJECT_ROOT, 'governance', 'rules', name)",
-      ],
-    ])
-
-    expect(readersOf('governance/rules/core/005-behavior.md', sources)).toEqual(
-      ['src/rules/rules.test.ts'],
-    )
-  })
-
-  it('should match a root-level file by its whole path', () => {
-    const sources = new Map([
-      ['src/readme.test.ts', "readFileSync(join(REPO_ROOT, 'README.md'))"],
-    ])
-
-    expect(readersOf('README.md', sources)).toEqual(['src/readme.test.ts'])
-  })
-
-  it('should skip a test naming the folder without resolving from the root', () => {
-    const sources = new Map([
-      ['src/slug.test.ts', "expect(slug('claude/skills/git-pr')).toBe('x')"],
-    ])
-
-    expect(readersOf('claude/skills/git-pr/SKILL.md', sources)).toEqual([])
-  })
-
-  it('should skip a test naming a different folder', () => {
-    const sources = new Map([
-      ['src/docs.test.ts', "join(process.cwd(), 'docs/agents')"],
-    ])
-
-    expect(readersOf('claude/skills/git-pr/SKILL.md', sources)).toEqual([])
-  })
-
-  it('should never select an end-to-end suite', () => {
-    const sources = new Map([
-      ['src/take/film.e2e.test.ts', "join(PROJECT_ROOT, 'claude/skills')"],
-    ])
-
-    expect(readersOf('claude/skills/ui-film/SKILL.md', sources)).toEqual([])
-  })
-})
-
 describe('e2eReadersOf', () => {
+  const skill = 'claude/skills/ui-film/SKILL.md'
+
   it('should select only the end-to-end suites reading the folder', () => {
     const sources = new Map([
       ['src/take/film.e2e.test.ts', "join(PROJECT_ROOT, 'claude/skills')"],
       ['src/skills.test.ts', "join(PROJECT_ROOT, 'claude/skills')"],
     ])
 
-    expect(e2eReadersOf('claude/skills/ui-film/SKILL.md', sources)).toEqual([
-      'src/take/film.e2e.test.ts',
-    ])
+    expect(e2eReadersOf(skill, sources)).toEqual(['src/take/film.e2e.test.ts'])
   })
 
-  it('should skip an end-to-end suite resolving no root', () => {
+  it('should select a suite that joins the segments as arguments', () => {
     const sources = new Map([
-      ['src/take/film.e2e.test.ts', "expect(name).toBe('claude/skills/x')"],
+      ['src/a.e2e.test.ts', "join(PROJECT_ROOT, 'claude', 'skills', name)"],
     ])
 
-    expect(e2eReadersOf('claude/skills/ui-film/SKILL.md', sources)).toEqual([])
+    expect(e2eReadersOf(skill, sources)).toEqual(['src/a.e2e.test.ts'])
+  })
+
+  it('should match a root-level file by its whole path', () => {
+    const sources = new Map([
+      ['src/a.e2e.test.ts', "readFileSync(join(REPO_ROOT, 'README.md'))"],
+    ])
+
+    expect(e2eReadersOf('README.md', sources)).toEqual(['src/a.e2e.test.ts'])
+  })
+
+  it('should skip a suite naming the folder without resolving from the root', () => {
+    const sources = new Map([
+      ['src/a.e2e.test.ts', "expect(name).toBe('claude/skills/x')"],
+    ])
+
+    expect(e2eReadersOf(skill, sources)).toEqual([])
+  })
+
+  it('should skip a suite naming a different folder', () => {
+    const sources = new Map([
+      ['src/a.e2e.test.ts', "join(process.cwd(), 'docs/agents')"],
+    ])
+
+    expect(e2eReadersOf(skill, sources)).toEqual([])
   })
 })
 
@@ -160,28 +123,25 @@ describe('readTestSources', () => {
 
   it('should append a fixture module beside a test to its source', () => {
     write('src/hooks/guard/small-hooks.test.ts', 'runs ROOT hooks')
-    write(
-      'src/hooks/guard/fixture.ts',
-      "export const ROOT = join(import.meta.dirname, '.claude/hooks')",
-    )
+    write('src/hooks/guard/fixture.ts', 'export const ROOT')
     git('add', '--all')
 
-    expect(
-      readersOf('.claude/hooks/plan-guard.sh', readTestSources(root)),
-    ).toEqual(['src/hooks/guard/small-hooks.test.ts'])
+    expect([...readTestSources(root)]).toEqual([
+      [
+        'src/hooks/guard/small-hooks.test.ts',
+        'runs ROOT hooks\nexport const ROOT',
+      ],
+    ])
   })
 
   it('should not append a production module beside a test', () => {
     write('src/claude/skills.test.ts', 'asserts the parser')
-    write(
-      'src/claude/skills.ts',
-      "export const SKILLS = join(PROJECT_ROOT, 'claude/skills')",
-    )
+    write('src/claude/skills.ts', 'export const SKILLS')
     git('add', '--all')
 
-    expect(
-      readersOf('claude/skills/git-pr/SKILL.md', readTestSources(root)),
-    ).toEqual([])
+    expect([...readTestSources(root)]).toEqual([
+      ['src/claude/skills.test.ts', 'asserts the parser'],
+    ])
   })
 
   it('should leave out a tracked test the working tree deleted', () => {
