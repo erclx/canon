@@ -2,6 +2,7 @@ import {
   copyFileSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -181,52 +182,64 @@ interface Versions {
   readonly missing?: string
 }
 
-function collectVersions(
-  entries: readonly (readonly [string, string | undefined])[],
-): Versions {
+/** An absent tool is a version of its own, so installing it checks again. */
+async function readTools(run: RunCommand): Promise<Versions> {
+  const entries = await Promise.all(
+    VERSION_PROBES.map(async (probe) => {
+      const [tool] = probe
+      const answer = await run(probe)
+      if (answer.spawnError !== undefined) return [tool, 'absent'] as const
+      return [
+        tool,
+        answer.exitCode === 0 ? answer.stdout.trim() : undefined,
+      ] as const
+    }),
+  )
   return {
     versions: Object.fromEntries(
-      entries.flatMap(([name, version]) =>
-        version === undefined ? [] : [[name, version]],
+      entries.flatMap(([tool, version]) =>
+        version === undefined ? [] : [[tool, version]],
       ),
     ),
     missing: entries.find(([, version]) => version === undefined)?.[0],
   }
 }
 
-/** An absent tool is a version of its own, so installing it checks again. */
-async function readTools(run: RunCommand): Promise<Versions> {
-  return collectVersions(
-    await Promise.all(
-      VERSION_PROBES.map(async (probe) => {
-        const [tool] = probe
-        const answer = await run(probe)
-        if (answer.spawnError !== undefined) return [tool, 'absent'] as const
-        return [
-          tool,
-          answer.exitCode === 0 ? answer.stdout.trim() : undefined,
-        ] as const
-      }),
-    ),
-  )
-}
-
 /**
- * What is installed, since the formatter, linter, and type checker run from
- * `node_modules`, which the tree leaves out and the lockfile can run ahead of.
+ * Every installed package, since a stage reads ones no manifest here names, as
+ * the type checker does `@types/node`. The tree leaves `node_modules` out, and
+ * the lockfile in it can run ahead of the install.
  */
 function readPackages(root: string): Versions {
-  const manifest = readManifest(join(root, 'package.json'))
-  const names = Object.keys({
-    ...manifest?.dependencies,
-    ...manifest?.devDependencies,
-  }).sort()
-  return collectVersions(
-    names.map((name) => [
-      name,
-      readManifest(join(root, 'node_modules', name, 'package.json'))?.version,
+  const modules = join(root, 'node_modules')
+  const versions = Object.fromEntries(
+    listPackages(modules).map((path) => [
+      path,
+      readManifest(join(modules, path, 'package.json'))?.version ?? 'none',
     ]),
   )
+  const manifest = readManifest(join(root, 'package.json'))
+  const declared = Object.keys({
+    ...manifest?.dependencies,
+    ...manifest?.devDependencies,
+  })
+  return { versions, missing: declared.find((name) => !(name in versions)) }
+}
+
+/** Package folders under `modules`, nested installs included. Dot folders hold caches a run rewrites. */
+function listPackages(modules: string): string[] {
+  if (!existsSync(modules)) return []
+  return readdirSync(modules)
+    .filter((name) => !name.startsWith('.'))
+    .sort()
+    .flatMap((name) => {
+      const folder = join(modules, name)
+      if (name.startsWith('@')) {
+        return listPackages(folder).map((path) => `${name}/${path}`)
+      }
+      const nested = listPackages(join(folder, 'node_modules'))
+      return [name, ...nested.map((path) => `${name}/node_modules/${path}`)]
+    })
 }
 
 interface Manifest {

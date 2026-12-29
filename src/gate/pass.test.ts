@@ -199,6 +199,28 @@ describe('a remembered pass', () => {
     expect((await open()).holds(BASE)).toBe(false)
   })
 
+  it.each([
+    ['scoped', 'node_modules/@types/node/package.json'],
+    ['nested', 'node_modules/vite/node_modules/esbuild/package.json'],
+  ])(
+    'should not hold once a %s package no manifest here names changes version',
+    async (_, manifest) => {
+      write(manifest, JSON.stringify({ version: '1.0.0' }))
+      await keep()
+      write(manifest, JSON.stringify({ version: '1.1.0' }))
+
+      expect((await open()).holds(BASE)).toBe(false)
+    },
+  )
+
+  it('should hold after a tool rewrites its cache under node_modules', async () => {
+    write('node_modules/.vite/vitest/results.json', '{"version":"1"}')
+    await keep()
+    write('node_modules/.vite/vitest/results.json', '{"version":"2"}')
+
+    expect((await open()).holds(BASE)).toBe(true)
+  })
+
   it('should keep no pass when a declared package is not installed', async () => {
     write('package.json', JSON.stringify({ devDependencies: { oxlint: '1' } }))
 
