@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.178.0](https://github.com/erclx/canon/compare/v5.177.0...v5.178.0) (2026-12-29)
+
+
+### Features
+
+* **claude:** add a skill that tidies the canon folder with the operator ([#4046](https://github.com/erclx/canon/issues/4046)) ([3c2fdb1](https://github.com/erclx/canon/commit/3c2fdb1502d92d3ee908862e6f5d2c1dc7b81a64))
+* **code-health:** show code statistics and files close to the limit ([#4050](https://github.com/erclx/canon/issues/4050)) ([89f84f4](https://github.com/erclx/canon/commit/89f84f49dec0b50cdd14b8ee9062aa432b090cd8))
+* **gate:** skip a check that passed and run only same-name tests ([#4053](https://github.com/erclx/canon/issues/4053)) ([29a49ab](https://github.com/erclx/canon/commit/29a49abf6ccc6ef9cbe3f2db637b329ddfb9b2e4))
+
+
+### Bug Fixes
+
+* **pr:** wait only on the standards a touched example stamps ([#4048](https://github.com/erclx/canon/issues/4048)) ([747c8b9](https://github.com/erclx/canon/commit/747c8b9eeba03bee8ca66ea9b3128f9fb945164f))
+* **upgrade:** make npm check for a new release on every try ([#4047](https://github.com/erclx/canon/issues/4047)) ([68fe107](https://github.com/erclx/canon/commit/68fe107eec2930b0cd0c321ff84acfbe24992c84))
+
 ## [5.177.0](https://github.com/erclx/canon/compare/v5.176.0...v5.177.0) (2026-12-28)
 
 
