@@ -76,12 +76,22 @@ export interface SizeRefused {
 
 export type SizeOutcome = SizeReport | SizeRefused
 
+/** A file other paths may hold too, which goes only when every one of its `links` does. */
+export interface LinkedFile {
+  /** Paired with `ino`, since two disks can give one inode number to different files. */
+  readonly dev: number
+  readonly ino: number
+  readonly bytes: number
+  readonly links: number
+}
+
 interface Walked {
   files: number
   bytes: number
   oldest?: number
   newest?: number
   touched: number[]
+  linked: LinkedFile[]
 }
 
 /**
@@ -96,14 +106,22 @@ export function day(ms: number): string {
   return `${at.getFullYear()}-${month}-${date}`
 }
 
+/** The file as a linked one, or nothing when this path is its only link. */
+export function linkedFiles(info: Stats): LinkedFile[] {
+  if (info.nlink <= 1) return []
+  return [{ dev: info.dev, ino: info.ino, bytes: info.size, links: info.nlink }]
+}
+
 /**
  * Adds one file to the running totals. The window counts read `mtime`, which overstates growth
  * and never understates it, and a machine restored by `canon records pull` re-dates every
  * file, so the caveat is published.
  */
-function absorb(into: Walked, bytes: number, mtime: number, now: number): void {
+function absorb(into: Walked, info: Stats, now: number): void {
+  const mtime = info.mtimeMs
   into.files += 1
-  into.bytes += bytes
+  into.bytes += info.size
+  into.linked.push(...linkedFiles(info))
   into.oldest = into.oldest === undefined ? mtime : Math.min(into.oldest, mtime)
   into.newest = into.newest === undefined ? mtime : Math.max(into.newest, mtime)
 
@@ -154,7 +172,7 @@ async function walk(
     if (!entry.isFile()) continue
 
     const info = await readSize(path)
-    if (info) absorb(into, info.size, info.mtimeMs, now)
+    if (info) absorb(into, info, now)
   }
 }
 
@@ -229,17 +247,28 @@ export async function sizeRecords(
 }
 
 function emptyWalk(): Walked {
-  return { files: 0, bytes: 0, touched: GROWTH_WINDOWS.map(() => 0) }
+  return {
+    files: 0,
+    bytes: 0,
+    touched: GROWTH_WINDOWS.map(() => 0),
+    linked: [],
+  }
 }
 
 /**
- * The file count, byte total, and newest `mtime` under one path. A background fetch rewrites
- * files under `.git/` in a clone nobody opened, so those count toward the size and date the
- * path only when it holds nothing else.
+ * The file count, byte total, linked files, and newest `mtime` under one path. A background
+ * fetch rewrites files under `.git/` in a clone nobody opened, so those count toward the size
+ * and date the path only when it holds nothing else.
  */
-export async function newestMtime(
-  path: string,
-): Promise<{ files: number; bytes: number; newest?: number } | undefined> {
+export async function newestMtime(path: string): Promise<
+  | {
+      files: number
+      bytes: number
+      newest?: number
+      linked: readonly LinkedFile[]
+    }
+  | undefined
+> {
   if (!existsSync(path)) return undefined
 
   const own = emptyWalk()
@@ -250,6 +279,7 @@ export async function newestMtime(
     files: own.files + git.files,
     bytes: own.bytes + git.bytes,
     newest: own.newest ?? git.newest,
+    linked: [...own.linked, ...git.linked],
   }
 }
 

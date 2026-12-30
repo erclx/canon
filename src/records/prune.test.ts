@@ -1,5 +1,6 @@
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { type PruneReport, pruneScratch } from '@/records/prune'
+import { freedBytes, type PruneReport, pruneScratch } from '@/records/prune'
 
 let ROOT: string
 
@@ -317,6 +318,7 @@ describe('pruneScratch on an entry a record points at', () => {
         path: '.canon/tmp/spike',
         files: 1,
         bytes: 1,
+        freed: 1,
         newest: '2026-08-16',
         citedBy: ['.canon/groundwork/01-a/README.md', '.canon/tasks/v1.md'],
       },
@@ -375,6 +377,97 @@ describe('pruneScratch on an entry a record points at', () => {
 
     expect(report.cited).toEqual([])
     expect(report.kept.map((unit) => unit.path)).toEqual(['.canon/tmp/spike'])
+  })
+})
+
+describe('pruneScratch on what a removal frees', () => {
+  function linkAt(from: string, to: string): void {
+    const path = join(ROOT, to)
+    mkdirSync(join(path, '..'), { recursive: true })
+    linkSync(join(ROOT, from), path)
+  }
+
+  it('should free the full size of an entry whose files have no other link', async () => {
+    writeAt('.canon/tmp', 'spike/a.md', 30)
+    writeAt('.canon/tmp', 'spike/b.md', 30)
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ bytes: 2, freed: 2 }),
+    ])
+  })
+
+  it('should free nothing for a file linked from outside the entry', async () => {
+    writeAt('.canon/tmp', 'spike/linked.js', 30)
+    writeAt('.canon/tmp', 'spike/own.md', 30)
+    linkAt('.canon/tmp/spike/linked.js', 'cache/linked.js')
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ bytes: 2, freed: 1 }),
+    ])
+  })
+
+  it('should free a file once when both its links sit in the entry', async () => {
+    writeAt('.canon/tmp', 'spike/a/linked.js', 30)
+    linkAt('.canon/tmp/spike/a/linked.js', '.canon/tmp/spike/b/linked.js')
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ files: 2, bytes: 2, freed: 1 }),
+    ])
+  })
+
+  it('should count a link under .git/ with the one beside it', async () => {
+    writeAt('.canon/tmp', 'clone/copy.pack', 30)
+    linkAt('.canon/tmp/clone/copy.pack', '.canon/tmp/clone/.git/a.pack')
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ files: 2, bytes: 2, freed: 1 }),
+    ])
+  })
+
+  it('should join the links of a pull request entry across its files and folders', async () => {
+    writeAt('.canon/tmp', 'pr/review/4038/shot.png', 30)
+    linkAt(
+      '.canon/tmp/pr/review/4038/shot.png',
+      '.canon/tmp/pr/review/evidence/4038/shot.png',
+    )
+    linkAt(
+      '.canon/tmp/pr/review/4038/shot.png',
+      '.canon/tmp/pr/review/shot-4038.png',
+    )
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ files: 3, bytes: 3, freed: 1 }),
+    ])
+  })
+
+  it('should free nothing for a loose file linked from elsewhere', async () => {
+    writeAt('.canon/tmp', 'pr2526.diff', 30)
+    linkAt('.canon/tmp/pr2526.diff', 'cache/pr2526.diff')
+
+    const report = await read()
+
+    expect(report.candidates).toEqual([
+      expect.objectContaining({ bytes: 1, freed: 0 }),
+    ])
+  })
+
+  it('should keep one inode number on two disks apart', () => {
+    const linked = [
+      { dev: 1, ino: 9, bytes: 5, links: 2 },
+      { dev: 2, ino: 9, bytes: 5, links: 2 },
+    ]
+
+    expect(freedBytes(13, linked)).toBe(3)
   })
 })
 
