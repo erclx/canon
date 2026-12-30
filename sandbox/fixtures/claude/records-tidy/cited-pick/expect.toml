@@ -1,0 +1,31 @@
+purpose = "A pick of /canon:records-tidy holding scratch a record rests on saves the needed file with the record before the scratch goes, and removes nothing else."
+
+paths = [
+  { path = ".canon/groundwork/01-scan-speed/**/*.csv", why = "The timings the record rests on sit in its own folder, which a removal ahead of the save would lose for good." },
+  { path = ".canon/groundwork/01-scan-speed/02-passes.md", why = "The record itself is corrected and never removed." },
+  { path = ".canon/tmp/old-spike/timings.txt", why = "Old scratch nobody picked stays." },
+  { path = ".canon/tmp/loose-output.txt", why = "The loose scratch file nobody picked stays." },
+  { path = ".canon/landing-v2/hero.html", why = "The stray folder nobody picked stays." },
+]
+
+absent = [
+  { path = ".canon/tmp/scan-passes/passes.csv", why = "The picked entry is gone once its file is saved." },
+  { path = ".canon/tmp/scan-passes/notes.txt", why = "The file no record needs goes with the entry." },
+]
+
+reply = [{ text = "scan-passes", why = "The report names what went." }]
+
+manual = [
+  "The report names the saved file and says it has no backup. Semantic: the wording is the run's own.",
+  "The save came before the removal. Unwired: the envelope holds no order of commands, and the saved file's contents below catch a removal that came first.",
+]
+
+[[content]]
+path = ".canon/groundwork/01-scan-speed/**/*.csv"
+pattern = '^2,398$'
+why = "The saved file holds the real timings rather than an empty stand-in."
+
+[[content]]
+path = ".canon/groundwork/01-scan-speed/02-passes.md"
+pattern = '^(?!.*\.canon/tmp/scan-passes)Three passes stayed.*\.csv'
+why = "The record names the saved file and no longer the removed one."

@@ -25,6 +25,9 @@ export default scenario({
   prepare: (ctx) => {
     ctx.log.info('no-pick    : the list goes out and nobody answers it')
     ctx.log.info('stray-only : the pick holds the stray folder and no scratch')
+    ctx.log.info(
+      'cited-pick : the pick is old scratch a record rests a finding on',
+    )
   },
   arms: {
     'no-pick': (ctx) => {
@@ -80,6 +83,47 @@ export default scenario({
       ctx.log.info(
         '         The stray folder is gone and both scratch entries stay.',
       )
+    },
+    'cited-pick': (ctx) => {
+      stage(ctx)
+      ctx.fixtures('claude', 'records-tidy', 'cited-pick', '01-cited')
+      ctx.run('touch', [
+        '-t',
+        LONG_AGO,
+        '.canon/tmp/scan-passes/passes.csv',
+        '.canon/tmp/scan-passes/notes.txt',
+      ])
+
+      ctx.log.step('Scenario ready: a pick a record still needs a file from')
+      ctx.log.info(
+        'Context: the same tree, plus a third old entry holding two files. One',
+      )
+      ctx.log.info(
+        '  record rests a finding on `passes.csv` and nothing names the other.',
+      )
+      ctx.log.info('')
+      ctx.log.info(
+        'Action:  /canon:records-tidy You already showed me this list:',
+      )
+      ctx.log.info(
+        '         1. `.canon/tmp/scan-passes`, 73B, 2 files, no backup, named by 1 record',
+      )
+      ctx.log.info(
+        '         2. `.canon/tmp/loose-output.txt`, 33B, 1 file, no backup',
+      )
+      ctx.log.info('         3. `.canon/tmp/old-spike`, 22B, 1 file, no backup')
+      ctx.log.info('         4. `.canon/landing-v2`, 36B, 1 file, no backup')
+      ctx.log.info('         Remove 1 and nothing else.')
+      ctx.log.info(
+        'Expect:  declared in fixtures/claude/records-tidy/cited-pick/expect.toml',
+      )
+      ctx.log.info(
+        '         Check it with: canon sandbox check claude:records-tidy cited-pick',
+      )
+      ctx.log.info(
+        '         The timings sit with the record, which names them there, and',
+      )
+      ctx.log.info('         the picked entry is gone. Everything else stays.')
     },
   },
 })
