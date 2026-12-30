@@ -20,7 +20,7 @@ import {
 } from '@/commands/pr/wave-text'
 import { hasHoldLabel } from '@/pr/hold'
 import { botKind } from '@/pr/merge'
-import type { RestPull } from '@/pr/rest'
+import type { RestCommit, RestPull } from '@/pr/rest'
 import {
   findReleasedRows,
   lastMergeOf,
@@ -260,6 +260,14 @@ function waveApi(
           'ignore',
         ),
       ),
+    readCommits: async (number) => {
+      const read = await listPages<RestCommit>(
+        root,
+        `repos/{owner}/{repo}/pulls/${number}/commits`,
+        ['author', 'committer', 'parents'],
+      )
+      return read.kind === 'read' ? read.rows : undefined
+    },
     // Its stderr carries the commit message, which every merge shows.
     merge: async (number) =>
       withReason<MergeAnswer>(

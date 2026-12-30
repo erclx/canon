@@ -71,6 +71,7 @@ Its `reason` says who.
 
 - `standing-stale` or `standing-conflict`: send the branch's session to update it, per `### A stale refusal` in `orchestrator-output.md`
 - `ci-failing`: read `failed`. A check reading `cancelled` never finished, so rerun it, and send any other to the branch's session.
+  - On a Dependabot branch, which has no session, follow `## A bot pull request that goes wrong` in `orchestrator-release.md`. A stale or conflicting one goes there too.
   - `ci-not-started`: GitHub never ran the checks, so follow `## While CI cannot start`
 - `not-marked-ready`: run `canon pr lift <number>`, since every gate reads clear
 - `page-markup`: have the branch's session take the text under `markup` out of the body, or put it in a code span

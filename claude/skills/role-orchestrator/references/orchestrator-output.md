@@ -170,7 +170,7 @@ Write the line only off `already-ready` or `clear` from `canon pr lift <number> 
 
 ### A bot pull request
 
-A release or Dependabot pull request takes no review. Gate its line and handle its merge per `orchestrator-release.md`, and never run the non-check lift on one.
+A release or Dependabot pull request takes no review, unless a session changed the Dependabot branch. Gate its line and handle its merge per `orchestrator-release.md`, and never run the non-check lift on one.
 
 ### An unproven painted pull request
 

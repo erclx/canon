@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GateResult } from '@/pr/lift'
+import type { RestCommit } from '@/pr/rest'
 import {
   type LiftAnswer,
   type MergeAnswer,
@@ -16,11 +17,23 @@ const START = Date.parse('2026-12-28T10:00:00Z')
 
 const READY: LiftAnswer = { reason: 'already-ready', head: 'h1' }
 
+const BOT_COMMIT: RestCommit = {
+  author: { login: 'dependabot[bot]' },
+  committer: { login: 'web-flow' },
+  parents: [{}],
+}
+const SESSION_COMMIT: RestCommit = {
+  author: { login: 'erclx' },
+  parents: [{}],
+}
+
 interface World {
   /** What each name reads as, given the clock in minutes since the start. */
   pulls: Record<string, (minute: number) => WavePullRead>
   /** What each number's lift reads, given the same clock. */
   lifts?: Record<number, (minute: number) => LiftAnswer | undefined>
+  /** What a Dependabot branch's commits read as, the bot's own one when absent. */
+  commits?: (minute: number) => readonly RestCommit[] | undefined
   /** What each merge call answers, by the count of calls before it. */
   merge?: (number: number, calls: number) => MergeAnswer | undefined
 }
@@ -64,6 +77,8 @@ function start(world: World): Run {
       world.lifts?.[number] === undefined
         ? READY
         : world.lifts[number](minutes()),
+    readCommits: async () =>
+      world.commits === undefined ? [BOT_COMMIT] : world.commits(minutes()),
     merge: async (number) => {
       const answer = world.merge
         ? world.merge(number, merges.length)
@@ -531,6 +546,71 @@ describe('mergeWhenReady over a bot pull request', () => {
     expect(await wave(run, ['1'])).toMatchObject({
       reason: 'timeout',
       rows: [{ reason: 'gh-failed' }],
+    })
+    expect(run.merges).toEqual([])
+  })
+
+  it('should hold one a session committed to until its review closes', async () => {
+    const run = start({
+      pulls: { '1': () => open(1, { bot: 'dependabot' }) },
+      commits: () => [BOT_COMMIT, SESSION_COMMIT],
+      lifts: {
+        1: (minute) =>
+          minute < 30
+            ? {
+                reason: 'review-missing',
+                gates: [
+                  gate('review', 'review-missing'),
+                  gate('standing'),
+                  gate('ci'),
+                ],
+              }
+            : READY,
+      },
+    })
+
+    expect((await wave(run, ['1'])).reason).toBe('merged')
+    expect(run.minutes()).toBeGreaterThanOrEqual(30)
+    expect(run.reports[0]).toMatchObject({ reason: 'review-missing' })
+  })
+
+  it('should see a commit pushed while the lift was reading', async () => {
+    let hasPushed = false
+    const run = start({
+      pulls: { '1': () => open(1, { bot: 'dependabot' }) },
+      commits: () => (hasPushed ? [BOT_COMMIT, SESSION_COMMIT] : [BOT_COMMIT]),
+      lifts: {
+        1: () => {
+          hasPushed = true
+          return {
+            reason: 'review-missing',
+            gates: [gate('standing'), gate('ci')],
+          }
+        },
+      },
+    })
+
+    expect((await wave(run, ['1'])).rows).toMatchObject([
+      { state: 'left', reason: 'review-missing' },
+    ])
+    expect(run.merges).toEqual([])
+  })
+
+  it('should hold one whose commits cannot be read, though its checks pass', async () => {
+    const run = start({
+      pulls: { '1': () => open(1, { bot: 'dependabot' }) },
+      commits: () => undefined,
+      lifts: {
+        1: () => ({
+          reason: 'review-missing',
+          gates: [gate('standing'), gate('ci')],
+        }),
+      },
+    })
+
+    expect(await wave(run, ['1'])).toMatchObject({
+      reason: 'timeout',
+      rows: [{ number: 1, reason: 'unread' }],
     })
     expect(run.merges).toEqual([])
   })

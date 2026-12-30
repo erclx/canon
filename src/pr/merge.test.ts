@@ -12,9 +12,11 @@ import {
   type MergeApi,
   type MergeOutcome,
   type MergePull,
+  hasOutsideCommit,
   mergeTitle,
   pageMarkup,
 } from '@/pr/merge'
+import type { RestCommit } from '@/pr/rest'
 import type { TaskSettlement } from '@/tasks/settle'
 
 const HEAD = '9b1f2c3d4e5f60718293a4b5c6d7e8f901234567'
@@ -535,6 +537,60 @@ describe('botKind', () => {
     expect(
       botKind({ branch: 'feat/x', body: RELEASE_BODY, isBotAuthor: true }),
     ).toBeUndefined()
+  })
+})
+
+describe('hasOutsideCommit', () => {
+  const by = (
+    login: string | undefined,
+    parents = 1,
+    committer: string | undefined = 'web-flow',
+  ): RestCommit => ({
+    author: login === undefined ? null : { login },
+    committer: committer === undefined ? null : { login: committer },
+    parents: Array.from({ length: parents }, () => ({})),
+  })
+
+  it.each<[string, RestCommit[], boolean]>([
+    ['only the bot committed', [by('dependabot[bot]')], false],
+    [
+      'a person merged the base in',
+      [by('dependabot[bot]'), by('erclx', 2)],
+      false,
+    ],
+    [
+      'a person committed after a merge of the base',
+      [by('dependabot[bot]'), by('erclx', 2), by('erclx')],
+      true,
+    ],
+    [
+      'another bot committed',
+      [by('dependabot[bot]'), by('github-actions[bot]')],
+      true,
+    ],
+    [
+      'GitHub links a commit to no account',
+      [by('dependabot[bot]'), by(undefined)],
+      true,
+    ],
+    [
+      'a person amended the commit the bot wrote',
+      [by('dependabot[bot]', 1, 'erclx')],
+      true,
+    ],
+    [
+      'the bot is its own committer',
+      [by('dependabot[bot]', 1, 'dependabot[bot]')],
+      false,
+    ],
+    [
+      'GitHub links the committer to no account',
+      [{ ...by('dependabot[bot]'), committer: null }],
+      true,
+    ],
+    ['a commit lists no parents', [{ author: { login: 'erclx' } }], true],
+  ])('should read a branch where %s', (_name, commits, expected) => {
+    expect(hasOutsideCommit(commits)).toBe(expected)
   })
 })
 

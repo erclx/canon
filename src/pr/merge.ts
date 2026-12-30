@@ -16,6 +16,7 @@ import {
 } from '@/pr/lift'
 import { unlinkPaths } from '@/pr/links'
 import { KEY_CHANGES, readSection } from '@/pr/paths'
+import type { RestCommit } from '@/pr/rest'
 import { UI_PASS_MARKER } from '@/pr/tick'
 import type { TaskSettlement } from '@/tasks/settle'
 
@@ -309,6 +310,9 @@ const RELEASE_BRANCH = 'release-please--branches--'
 const RELEASE_OPENING = ':robot: I have created a release'
 const RELEASE_FOOTER = 'This PR was generated with'
 const DEPENDABOT_BRANCH = 'dependabot/'
+const DEPENDABOT_LOGIN = 'dependabot[bot]'
+/** The account GitHub commits as when it writes a commit for someone, Dependabot included. */
+const GITHUB_COMMITTER = 'web-flow'
 
 /**
  * The bot a pull request comes from. The release pull request's author is the
@@ -328,6 +332,21 @@ export function botKind(
     return 'dependabot'
   }
   return undefined
+}
+
+/**
+ * Whether anyone but Dependabot wrote a commit on its branch or amended one,
+ * which only the committer shows. A merge is left out, since updating a branch
+ * from its base adds one.
+ */
+export function hasOutsideCommit(commits: readonly RestCommit[]): boolean {
+  return commits.some(
+    (commit) =>
+      (commit.parents?.length ?? 0) < 2 &&
+      (commit.author?.login !== DEPENDABOT_LOGIN ||
+        (commit.committer?.login !== GITHUB_COMMITTER &&
+          commit.committer?.login !== DEPENDABOT_LOGIN)),
+  )
 }
 
 /**
