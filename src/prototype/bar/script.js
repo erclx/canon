@@ -18,23 +18,10 @@
   let release = () => {}
 
   makeRoom()
-  const setVersions = menu(find('.now'), find('.versions'))
+  const versionRows = rows.map(versionItem)
+  const days = listVersions()
+  const setVersions = menu(find('.now'), find('.versions'), unfoldCurrent)
   const setScenarios = menu(find('.try'), find('.scenarios'))
-  rows.forEach((row, index) => {
-    const date = index === 0 ? `${row.date}, newest` : row.date
-    const lines = [
-      ['b', `Version ${row.n}`],
-      ['span', row.what],
-      ['small', date],
-    ]
-    find('.versions').append(
-      item(lines, () => {
-        show(index)
-        setVersions(false)
-        find('.now').focus()
-      }),
-    )
-  })
   find('.prev').addEventListener('click', () => show(open + 1))
   find('.next').addEventListener('click', () => show(open - 1))
   find('.over').addEventListener('click', () =>
@@ -67,6 +54,67 @@
     if (scrollPaddingTop === 'auto') root.style.scrollPaddingTop = height
   }
 
+  function versionItem(row, index) {
+    const lines = [
+      ['b', `Version ${row.n}`],
+      ['span', row.what],
+    ]
+    return item(lines, () => {
+      show(index)
+      setVersions(false)
+      find('.now').focus()
+    })
+  }
+
+  /** Splits by neighbors, so a line with a wrong date never leaves its place by number. */
+  function listVersions() {
+    const runs = []
+    rows.forEach(({ date }, index) => {
+      if (date !== rows[index - 1]?.date) runs.push({ date, items: [] })
+      runs.at(-1).items.push(versionRows[index])
+    })
+    if (runs.length > 1) {
+      const folds = runs.map((run, index) => day(run, `day-${index}`))
+      find('.versions').append(...folds.map(({ group }) => group))
+      return folds
+    }
+    versionRows.forEach((row, index) => {
+      const date = document.createElement('small')
+      date.textContent = rows[index].date + (index === 0 ? ', newest' : '')
+      row.querySelector('span').after(date)
+    })
+    find('.versions').append(...versionRows)
+    return []
+  }
+
+  function day({ date, items }, id) {
+    const group = document.createElement('li')
+    group.className = 'day'
+    group.innerHTML = `<button type="button" class="fold" aria-controls="${id}"><b></b><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button><ul id="${id}"></ul>`
+    const [button, list] = group.children
+    button.querySelector('b').textContent = date
+    button.querySelector('span').textContent =
+      `${items.length} version${items.length === 1 ? '' : 's'}`
+    list.append(...items)
+    const unfold = (on) => {
+      button.setAttribute('aria-expanded', String(on))
+      list.hidden = !on
+    }
+    button.addEventListener('click', () => {
+      unfold(list.hidden)
+      // Opened at the foot or folded from its middle, a day would sit out of view.
+      group.scrollIntoView({ block: 'nearest' })
+    })
+    lightUnderPointer(button)
+    return { group, unfold }
+  }
+
+  function unfoldCurrent() {
+    days.forEach(({ group, unfold }, index) =>
+      unfold(index === 0 || group.contains(versionRows[open])),
+    )
+  }
+
   function item(lines, run) {
     const button = document.createElement('button')
     button.type = 'button'
@@ -80,28 +128,37 @@
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>',
     )
     button.addEventListener('click', run)
-    // The pointer moves the focus, so one row is lit and never two.
-    button.addEventListener('pointermove', () => {
-      if (shadow.activeElement !== button) button.focus({ preventScroll: true })
-    })
+    lightUnderPointer(button)
     const row = document.createElement('li')
     row.append(button)
     return row
   }
 
+  /** Moves the focus with the pointer, so one row is lit and never two. */
+  function lightUnderPointer(button) {
+    button.addEventListener('pointermove', () => {
+      if (shadow.activeElement !== button) button.focus({ preventScroll: true })
+    })
+  }
+
   /** An open list keeps the keys it handles from the page, and a closed one takes none. */
-  function menu(button, list) {
+  function menu(button, list, beforeOpen = () => {}) {
     const set = (on) => {
+      if (on) beforeOpen()
       button.setAttribute('aria-expanded', String(on))
       list.hidden = !on
       if (!on) return
       const current =
         list.querySelector('[aria-current]') ?? list.querySelector('button')
       current?.focus({ preventScroll: true })
-      if (current) list.scrollTop = current.offsetTop - 4
+      if (!current) return
+      const heading = current.closest('.part, .day')?.firstElementChild
+      list.scrollTop = current.offsetTop - (heading?.offsetHeight ?? 0) - 4
     }
     const move = (event) => {
-      const items = [...list.querySelectorAll('button')]
+      const items = [...list.querySelectorAll('button')].filter(
+        (row) => !row.closest('[hidden]'),
+      )
       const at = items.indexOf(shadow.activeElement)
       const to = {
         ArrowDown: at + 1,
@@ -115,7 +172,11 @@
     }
     bar.addEventListener('keydown', (event) => {
       if (list.hidden) return
-      if (event.key === 'Tab') return set(false)
+      if (event.key === 'Tab') {
+        // From a hidden row, the browser would start again at the first control.
+        button.focus({ preventScroll: true })
+        return set(false)
+      }
       if (event.key === 'Escape') {
         set(false)
         button.focus({ preventScroll: true })
@@ -124,6 +185,10 @@
       event.stopPropagation()
     })
     button.addEventListener('click', () => set(list.hidden))
+    // A press between the rows would move the focus to the page, and the keys with it.
+    list.addEventListener('mousedown', (event) => {
+      if (!event.target.closest('button')) event.preventDefault()
+    })
     document.addEventListener('pointerdown', (event) => {
       const path = event.composedPath()
       if (!path.includes(list) && !path.includes(button)) set(false)
@@ -212,12 +277,10 @@
     find('.prev').disabled = open === rows.length - 1
     find('.next').disabled = !old
     find('.try').hidden = old || scenarios.length === 0
-    find('.versions')
-      .querySelectorAll('button')
-      .forEach((button, index) => {
-        if (index === open) button.setAttribute('aria-current', 'true')
-        else button.removeAttribute('aria-current')
-      })
+    versionRows.forEach(({ firstElementChild: button }, index) => {
+      if (index === open) button.setAttribute('aria-current', 'true')
+      else button.removeAttribute('aria-current')
+    })
     paint()
     // A button that turned off drops its focus to the page.
     if (focused?.disabled) find('.now').focus()
@@ -236,18 +299,35 @@
     scenarios = (window.SCENARIOS ?? []).filter(
       (scenario) => !scenario.when || scenario.when(),
     )
-    for (const { name, where } of scenarios) {
-      const lines = [['b', name]]
-      if (where) lines.push(['small', where])
-      find('.scenarios').append(
-        item(lines, () => {
-          setScenarios(false)
-          sessionStorage.setItem(chosenKey(), name)
-          restart()
-        }),
-      )
-    }
+    const row = ({ name }) =>
+      item([['b', name]], () => {
+        setScenarios(false)
+        sessionStorage.setItem(chosenKey(), name)
+        restart()
+      })
+    const parts = Map.groupBy(scenarios, ({ where }) => where || '')
+    const loose = parts.get('') ?? []
+    parts.delete('')
+    find('.scenarios').append(
+      ...loose.map(row),
+      ...[...parts].map(([name, list], index) =>
+        part(name, `part-${index}`, list.map(row)),
+      ),
+    )
     render()
+  }
+
+  function part(name, id, items) {
+    const heading = document.createElement('h3')
+    heading.id = id
+    heading.textContent = name
+    const list = document.createElement('ul')
+    list.setAttribute('aria-labelledby', id)
+    list.append(...items)
+    const group = document.createElement('li')
+    group.className = 'part'
+    group.append(heading, list)
+    return group
   }
 
   function chosenKey() {

@@ -201,6 +201,69 @@ li button:focus-visible {
   background: var(--press);
   outline: 0;
 }
+
+/* A name stays in view over its own rows, and the padding is its height, so a
+   row the arrow keys reach is never under it. */
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+h3 {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 8px 4px;
+  background: var(--panel);
+  color: var(--panel-quiet);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.scenarios {
+  scroll-padding-top: 32px;
+}
+.scenarios li button {
+  align-content: center;
+  padding-block: 6px;
+}
+li + .part {
+  margin-top: 10px;
+}
+
+/* A day of versions, whose own row stays in view over them and folds them. */
+.versions {
+  scroll-padding-top: 40px;
+}
+.versions .fold {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--panel);
+}
+.versions .fold:focus {
+  background: linear-gradient(var(--press) 0 0) var(--panel);
+}
+.fold b {
+  font-weight: 600;
+}
+.fold span {
+  flex: 1;
+}
+.versions .fold svg {
+  color: var(--panel-quiet);
+  visibility: visible;
+}
+.fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.day ul {
+  padding-bottom: 6px;
+}
 @media (hover: hover) {
   button:not(:disabled, li *):hover {
     background: var(--press);
@@ -221,6 +284,15 @@ li button:focus-visible {
   background: #0d0d0c;
 }
 
+@media (pointer: coarse) {
+  li button {
+    align-content: center;
+    min-height: 44px;
+  }
+  .versions {
+    scroll-padding-top: 48px;
+  }
+}
 @media (max-width: 640px) {
   .bar {
     justify-content: space-between;

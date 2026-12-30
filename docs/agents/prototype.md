@@ -42,11 +42,15 @@ One more file sits beside the folders. `assets/prototype-shared.css` holds style
 
 The bar shows the version, a step to the one before and after, the list of all of them, the scenarios, and Start over. It turns yellow on an older version, and when a newer one was published while the page was open.
 
+Versions from more than one day are listed under their day. The newest day is open, along with the day of the version on screen, and each other day is one line that opens on a click. Versions from a single day stay a plain list.
+
 - It sets `--prototype-bar` on the page to its own height, so a fixed header starts at `top: var(--prototype-bar, 0px)`
 - Its styles stay in a shadow root, so `canon inventory` counts the page's own values and none of the bar's
 - A page opened from a file works, and never says that a newer version is out
 
-`scenarios.js` sets `window.SCENARIOS` to a list of objects. Each has a `name` and a `run` function, and may have a `where` label and a `when` test that hides it. The bar loads the page again before it calls `run`.
+`scenarios.js` sets `window.SCENARIOS` to a list of objects. Each has a `name` and a `run` function, and may have a `where` that names its part and a `when` test that hides it. The bar loads the page again before it calls `run`.
+
+Scenarios with the same `where` sit together under that name, in the order the parts first appear. Those with none come first, and a list that names no parts stays plain.
 
 **Sections.**
 

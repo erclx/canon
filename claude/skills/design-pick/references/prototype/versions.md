@@ -97,9 +97,18 @@ window.SCENARIOS = [
 ]
 ```
 
-- Give each a `name` of its own that says what the operator will see. `where` names the part, and `when` hides it where it cannot happen, and both are optional.
+- Give each a `name` of its own that says what the operator will see, and a `where` that names its part. The bar lists scenarios under their part, and one with no `where` sits above them all.
+- Spell a part the same way each time, since two spellings make two headings
+- Add a `when` to hide a scenario where it cannot happen
 - Write `run` for a page that was just opened, since the bar loads the page again first
 - Drive each scenario once in the whole check, and assert the case it promises
+
+### Many scenarios, one prototype
+
+Many scenarios never split a prototype. Keep one main prototype however many it holds, since the list groups them by part and stays readable.
+
+- List only a part's own scenarios on that part's page, and all of them on the main one
+- Split for the number of pages alone, as `## Offer a split` in `home.md` states
 
 ## Once the app ships
 
