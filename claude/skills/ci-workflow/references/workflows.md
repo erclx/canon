@@ -131,7 +131,7 @@ jobs:
 
 ## Targeting another platform
 
-Add this job beside the Linux ones only when the project states macOS as a supported platform, per the runner platform rules in the skill body. It runs the unit layer, since that layer differs by platform, and the rest stay on `ubuntu-latest`.
+Add this job beside the Linux ones only when the project states macOS as a supported platform, per the runner platform rules in the skill body. It runs the unit layer, since that layer differs by platform. A slow test that differs by platform too takes its own job on the timing in `slow-jobs.md`, and the rest stay on `ubuntu-latest`.
 
 ```yaml
 jobs:
