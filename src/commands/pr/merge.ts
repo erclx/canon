@@ -63,7 +63,10 @@ export function registerMerge(pr: Command): void {
     .helpOption('-h, --help', 'Show this help message')
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
-    .option('--dry-run', 'Print the title and description and merge nothing')
+    .option(
+      '--dry-run',
+      'Print the title and description, on a refusal too, and merge nothing',
+    )
     .option(
       '--no-pull',
       'Leave the main worktree where it is after the merge, rather than fast-forwarding it',
@@ -129,6 +132,11 @@ export function registerMerge(pr: Command): void {
         'A pull request held by `canon pr hold` refuses `held`. The hold is read',
         'first and again just before the write, so one placed while the checks are',
         'read still stands.',
+        '',
+        '--dry-run prints the message, credit included, over a refusal too, such',
+        'as a draft or failing checks, and still exits 1 with that reason. The',
+        'record carries it as `title` and `description`. A body that composes to',
+        'no message prints none.',
         '',
         'Refusals are read before the one write, which sends the head it read',
         'as `sha`, so a push after the read refuses rather than merging. The',
@@ -307,6 +315,15 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
   'gh-failed':
     'A read or the merge was refused, so nothing is reported as merged.',
   'no-pull': PULL_REFUSALS['no-pull'],
+}
+
+/** The message a dry run prints, refused or not, undefined when the body composed to none. */
+export function messageText(
+  record: Pick<MergeRecord, 'title' | 'description'>,
+): string | undefined {
+  return record.description === undefined
+    ? undefined
+    : `${record.title}\n\n${record.description}\n`
 }
 
 const RELEASE_STALE_HINT =
@@ -639,8 +656,8 @@ async function runMerge(
 
   if (emitJson) {
     process.stdout.write(`${JSON.stringify({ root, ...record })}\n`)
-  } else if (record.reason === 'dry-run') {
-    process.stdout.write(`${record.title}\n\n${record.description}\n`)
+  } else if (opts.dryRun) {
+    process.stdout.write(messageText(record) ?? '')
   }
 
   return record.isOk ? 0 : 1

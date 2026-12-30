@@ -1306,6 +1306,38 @@ describe('canon pr reads through REST alone', () => {
       expect(mergeCall()).toBeUndefined()
     })
 
+    it('should print the message on stdout and still exit 1 on a dry run over a draft', async () => {
+      stageReadyPull()
+      writeFixture(
+        'pull.json',
+        pullRow({
+          draft: true,
+          state: 'open',
+          title: 'feat(pr): add a merge verb',
+          body: '## Summary\n\n- One\n\n## Key changes\n\n- Two\n',
+        }),
+      )
+
+      const result = await execa(
+        process.execPath,
+        [CLI, 'pr', 'merge', '7', '--dry-run', '--root', repoRoot],
+        {
+          cwd: repoRoot,
+          reject: false,
+          timeout: RUN_TIMEOUT_MS,
+          env: {
+            PATH: `${join(tempDir, 'bin')}:${process.env.PATH}`,
+            FAKE_DIR: tempDir,
+          },
+        },
+      )
+
+      expect(result.stdout).toBe(
+        'feat(pr): add a merge verb (#7)\n\n## Summary\n\n- One\n\n## Key changes\n\n- Two',
+      )
+      expect(result.exitCode).toBe(1)
+    })
+
     it('should refuse head-moved when the merge answers 409', async () => {
       stageReadyPull()
       writeFixture('merge-409', '')

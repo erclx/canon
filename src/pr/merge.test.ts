@@ -1214,12 +1214,43 @@ describe('merge', () => {
     expect(puts).toEqual([])
   })
 
-  it('should refuse a dry run the same way it refuses a merge', async () => {
-    const { api } = harness({ pull: { isDraft: true } })
+  it.each<[string, Fixture, string]>([
+    ['a draft', { pull: { isDraft: true } }, 'pull-draft'],
+    [
+      'failing checks',
+      { checks: { state: 'failing', isConflicted: false } },
+      'ci-failing',
+    ],
+  ])(
+    'should refuse a dry run over %s with the whole message it would send',
+    async (_name, fixture, reason) => {
+      const credit = 'Co-Authored-By: A <a@b.c>'
+      const { api, puts } = harness({
+        ...fixture,
+        commits: [`feat: x\n\n${credit}`],
+      })
+
+      const record = await merge(api, { number: 2544, isDryRun: true })
+
+      expect(record).toMatchObject({
+        reason,
+        isOk: false,
+        title: 'feat(pr): add a merge verb (#2544)',
+        description: `${SUMMARY_BLOCK}\n\n${KEY_CHANGES_BLOCK}\n\n${CONTEXT_BLOCK}\n\n${credit}`,
+      })
+      expect(puts).toEqual([])
+    },
+  )
+
+  it('should refuse a draft as a draft when its body composes to no message', async () => {
+    const { api } = harness({
+      pull: { isDraft: true, body: KEY_CHANGES_BLOCK },
+    })
 
     const record = await merge(api, { number: 2544, isDryRun: true })
 
-    expect(record).toMatchObject({ reason: 'pull-draft', isOk: false })
+    expect(record.reason).toBe('pull-draft')
+    expect(record.description).toBeUndefined()
   })
 
   it('should refuse head-moved on a 409 rather than read it as a merge', async () => {

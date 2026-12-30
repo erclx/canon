@@ -12,7 +12,12 @@ import {
   waveInputProblem,
 } from '@/commands/pr/merge-wave'
 import { rowMessage } from '@/commands/pr/wave-text'
-import { failureLines, ghAnswer, refusalText } from '@/commands/pr/merge'
+import {
+  failureLines,
+  ghAnswer,
+  messageText,
+  refusalText,
+} from '@/commands/pr/merge'
 
 describe('refusalText for standing-stale', () => {
   it('should name gh pr update-branch for a release-please pull request', () => {
@@ -45,6 +50,22 @@ describe('refusalText for standing-stale', () => {
 
     expect(text).toContain('Update the branch and wait for CI')
     expect(text).not.toContain('gh pr update-branch')
+  })
+})
+
+describe('messageText', () => {
+  it('should print the title over the description on a refused draft', () => {
+    const record = {
+      reason: 'pull-draft',
+      title: 'feat: x (#7)',
+      description: 'body',
+    }
+
+    expect(messageText(record)).toBe('feat: x (#7)\n\nbody\n')
+  })
+
+  it('should print nothing when the body composed to no message', () => {
+    expect(messageText({ title: 'feat: x (#7)' })).toBeUndefined()
   })
 })
 

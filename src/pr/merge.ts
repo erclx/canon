@@ -421,8 +421,6 @@ export async function merge(
     return refused('gh-failed', number, { failure: { step: 'pull' } })
   }
   if (!pull.isOpen) return refused('pull-closed', number)
-  if (pull.isDraft) return refused('pull-draft', number)
-  if (pull.isHeld) return refused('held', number)
 
   const title = mergeTitle(pull.title, pull.number)
   const bot = botKind(pull)
@@ -430,10 +428,29 @@ export async function merge(
     bot === undefined
       ? composeDescription(pull.body)
       : composeBotDescription(bot, pull.body)
+  const credit = async (description: string): Promise<MergeMessage> => ({
+    title,
+    description: [
+      description,
+      coAuthorLines((await api.readCommitMessages()) ?? []).join('\n'),
+    ]
+      .filter((part) => part !== '')
+      .join('\n\n'),
+  })
+  // A dry run credits before any refusal, since what it shows is the whole message.
+  const message =
+    composed.kind === 'refused'
+      ? { title }
+      : opts.isDryRun
+        ? await credit(composed.description)
+        : { title, description: composed.description }
+
+  const shown = opts.isDryRun ? message : {}
+  if (pull.isDraft) return refused('pull-draft', number, shown)
+  if (pull.isHeld) return refused('held', number, shown)
   if (composed.kind === 'refused') {
-    return refused(composed.reason, number, { title })
+    return refused(composed.reason, number, message)
   }
-  const message = { title, description: composed.description }
 
   const markup = pageMarkup(composed.description)
   if (markup.length > 0) {
@@ -473,25 +490,18 @@ export async function merge(
     })
   }
 
-  const credit = coAuthorLines((await api.readCommitMessages()) ?? [])
-  const credited = {
-    title,
-    description: [composed.description, credit.join('\n')]
-      .filter((part) => part !== '')
-      .join('\n\n'),
-  }
-
   if (opts.isDryRun) {
     return {
       reason: 'dry-run',
       isOk: true,
       number,
-      ...credited,
+      ...message,
       ...advisoryOf(checks),
       ...notStartedOf(checks),
     }
   }
 
+  const credited = await credit(composed.description)
   const isHeldNow = await api.readHold()
   if (isHeldNow === true) return refused('held', number, credited)
   if (isHeldNow !== false) {
