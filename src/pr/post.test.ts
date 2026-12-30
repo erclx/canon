@@ -343,6 +343,10 @@ describe('post', () => {
       ['a reopened review', [row(CODE, 21), row('## Review', 22)]],
       ['a close of the other kind', [row(UI, 21)]],
       ['a close the operator dismissed', [row(CODE, 21, 'DISMISSED')]],
+      [
+        'a dismissed reopen of a standing close',
+        [row(CODE, 21), row('## Review', 22, 'DISMISSED')],
+      ],
       ['a review under no pass heading', [row('## Notes', 21)]],
     ])('should post over %s', async (_name, rows) => {
       const { api } = fakeApi({ reviews: { kind: 'read', value: rows } })

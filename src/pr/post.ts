@@ -658,9 +658,9 @@ interface StandingRefusal {
 }
 
 /**
- * Refuses a close whose own kind already ends on one, since that verdict is
- * rewritten in place, and an edit that swaps a pass heading, since it erases
- * that the review was ever open or closed. A dismissed close stands for nothing.
+ * Refuses a close already standing, and an edit erasing that a review was open
+ * or closed. A dismissed newest review lets a close post, since the lift reads
+ * that row whatever its state and a rewrite below it would leave it held.
  */
 async function refuseStanding(
   api: PostApi,
