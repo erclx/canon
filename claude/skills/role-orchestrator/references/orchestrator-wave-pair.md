@@ -108,7 +108,7 @@ Run the checks in `orchestrator-dispatch.md` on the next row before sending, sin
 
 An advisory failure does not hold a merge, with one exception. When a job outside the required set failed on an earlier head and the branch exists to fix it, merge only once that job passes at the current head. Merging sooner ships a fix nobody saw work.
 
-Read the job's name in the same `--check` record. Under `running` it has not settled, and under `advisory` it failed again, so the fix goes back to the worker. `orchestrator-merge-order.md` names the same exception beside its rule on informational suites.
+Read the job's name in the same `--check` record. Under `running` it has not settled, and under `advisory` it failed again, so the fix goes back to the worker. `orchestrator-merge-order.md` names the same exception beside its rule on advisory checks.
 
 ## The board
 

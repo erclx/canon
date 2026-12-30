@@ -1,5 +1,6 @@
 import { bodyLines } from '@/markdown/scan'
 import {
+  type FindingSpan,
   headingOf,
   NAMED_LINES,
   namedAmong,
@@ -377,35 +378,90 @@ export function answersLines(body: string): boolean {
   return answersIn(body).some(({ name }) => name.line !== undefined)
 }
 
+/** Where a finding stands, with no thread for one the review still lists in its comment. */
+interface Place extends FindingSpan {
+  readonly thread?: ReviewThread
+}
+
 /**
- * The one thread an answer names by any of its lines, or none when several match.
- * A UI box, another severity's finding, and one the review still lists in its
- * comment each name a line too, and an older thread there is not theirs.
+ * Every place an answer's severity allows. A UI box and another severity's
+ * finding each name a line too, and a thread there is not theirs.
  */
-function threadFor(
-  { name }: Answer,
+function placesFor(
+  { severity }: FindingName,
   threads: readonly ReviewThread[],
   listed: readonly Finding[],
-): ReviewThread | undefined {
-  const { severity, file, line } = name
+): Place[] {
   const isBox =
     severity !== undefined && severityOf(`**${severity}**`) === undefined
-  if (line === undefined || isBox) return undefined
+  if (isBox) return []
   const isSame = (other: string | undefined): boolean =>
     severity === undefined || other === undefined || other === severity
-  // A finding still in the comment stands beside the threads, so an answer to it reaches none.
-  const candidates = [
+  return [
     ...threads
       .filter(({ body }) => isSame(severityOf(body)))
       .map((thread) => ({ ...thread, thread })),
-    ...listed.flatMap(({ name: finding, span }) =>
-      span !== undefined && isSame(finding.severity)
-        ? [{ ...span, thread: undefined }]
-        : [],
+    // A finding still in the comment stands beside the threads, so an answer to it reaches none.
+    ...listed.flatMap(({ name, span }) =>
+      span !== undefined && isSame(name.severity) ? [span] : [],
     ),
   ]
-  const matches = namedAmong({ file, first: line }, candidates)
-  return matches.length === 1 ? matches[0].thread : undefined
+}
+
+/**
+ * The threads `count` answers sharing one address name, in order, or none when
+ * the places there are not that many. A thread ending on the line counts only
+ * once those starting on it are too few, since an answer may give either end.
+ */
+function threadsAt(
+  { file, line }: FindingName,
+  count: number,
+  places: readonly Place[],
+): readonly ReviewThread[] {
+  if (line === undefined) return []
+  const name = { file, first: line }
+  const nearest = namedAmong(name, places)
+  const around = namedAmong(
+    name,
+    places.filter(({ first }) => first !== line),
+  )
+  const every = places.filter(
+    (place) => nearest.includes(place) || around.includes(place),
+  )
+  const matches = [nearest, every].find(({ length }) => length === count) ?? []
+  if (new Set(matches.map(({ path }) => path)).size > 1) return []
+  const threads = matches.flatMap(({ thread }) => thread ?? [])
+  return threads.length === count ? threads : []
+}
+
+/**
+ * The thread each answer goes to. Answers sharing an address take the threads
+ * there in the order both are listed. When two addresses reach one thread,
+ * every answer at either goes to none, since one of them means another finding.
+ */
+function pairThreads(
+  answers: readonly Answer[],
+  threads: readonly ReviewThread[],
+  listed: readonly Finding[],
+): ReadonlyMap<Answer, ReviewThread> {
+  const groups = Map.groupBy(answers, ({ name }) =>
+    JSON.stringify([name.severity, name.file, name.line]),
+  )
+  const claims = [...groups.values()].map((group) => {
+    const [{ name }] = group
+    const places = placesFor(name, threads, listed)
+    return { group, claimed: threadsAt(name, group.length, places) }
+  })
+  const isContested = ({ id }: ReviewThread): boolean =>
+    claims.filter(({ claimed }) => claimed.some((other) => other.id === id))
+      .length > 1
+  return new Map(
+    claims
+      .filter(({ claimed }) => !claimed.some(isContested))
+      .flatMap(({ group, claimed }) =>
+        claimed.map((thread, at) => [group[at], thread] as const),
+      ),
+  )
 }
 
 export interface SplitResponse {
@@ -421,8 +477,8 @@ export interface SplitResponse {
 }
 
 /**
- * Moves each answer into the thread it names, keeping one that names none or
- * several. `listed` is what the answered review still holds in its comment.
+ * Moves each answer into the thread it is paired with, keeping one that has
+ * none. `listed` is what the answered review still holds in its comment.
  */
 export function splitResponse(
   body: string,
@@ -432,8 +488,10 @@ export function splitResponse(
   const moved: Item[] = []
   const replies: SplitResponse['replies'][number][] = []
   const kept: FindingName[] = []
-  for (const answer of answersIn(body)) {
-    const thread = threadFor(answer, threads, listed)
+  const answers = answersIn(body)
+  const paired = pairThreads(answers, threads, listed)
+  for (const answer of answers) {
+    const thread = paired.get(answer)
     if (thread === undefined || answer.text === undefined) {
       kept.push(answer.name)
       continue
@@ -469,13 +527,17 @@ export function splitStandingResponse(
   const moved: Item[] = []
   const edits: ThreadEdit[] = []
   const kept: FindingName[] = []
-  for (const answer of answersIn(body)) {
-    const reply = threadFor(answer, standing, listed)?.replies.findLast(
-      (candidate) =>
-        candidate.isResponse &&
-        isBefore(candidate) &&
-        (reviewedAt === undefined || candidate.createdAt >= reviewedAt),
-    )
+  const answers = answersIn(body)
+  const paired = pairThreads(answers, standing, listed)
+  for (const answer of answers) {
+    const reply = paired
+      .get(answer)
+      ?.replies.findLast(
+        (candidate) =>
+          candidate.isResponse &&
+          isBefore(candidate) &&
+          (reviewedAt === undefined || candidate.createdAt >= reviewedAt),
+      )
     if (reply === undefined || answer.text === undefined) {
       kept.push(answer.name)
       continue

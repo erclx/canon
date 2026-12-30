@@ -31,7 +31,7 @@ Recaptures the home baseline on `main` only, and opens a pull request that queue
 
 Runs `🛡️ Static Checks` and `🐧 Linux Unit Tests` on Linux and `🍎 macOS Unit Tests` beside them, none on the weekly cron. Static Checks runs `bun run check:static`, the gate minus the tests stage. The unit jobs run `bun run test` alone, and Linux copies the static install steps for the tools tests read.
 
-- The ruleset requires both Linux checks, which `canon pr lift` and `canon pr merge` gate by. The advisory macOS job is one 6 to 7 minute leg, since a Free account caps 5 macOS jobs at once.
+- The ruleset requires both Linux checks, `🏷️ Phase Label Gate`, and `🎬 E2E Suites`, and lift and merge gate by them. The macOS job is one advisory leg, since a Free account caps macOS at 5 jobs.
 - A new push to a pull request cancels its older run. Every other event keys its group on the commit, so `main`, `merge_group`, and the cron never cancel.
 - The Pin Stock Bash step links `/bin/bash` 3.2 first on `PATH`, and the next step fails on any other major version, so every test spawning `bash` runs on what a Mac ships
 - A test assuming `shellcheck`, `shfmt`, `claude`, or `/proc` skips on macOS without it, and the job never gains an install step
@@ -64,7 +64,7 @@ Holds the groups, balanced by each suite's mean time on a runner. Vitest's `--sh
 - `src/gate/e2e-groups.test.ts` fails on a suite in no group or in two, and on a timed suite sharing its group. A new suite takes a line in the script.
 - `src/gate/e2e-workflow.test.ts` fails on a group the matrix drops or a step that would skip on a missing output, and runs the summary step over each result pair
 - The summary job fails on a failed or cancelled leg and on a failed `🔍 Changes` job, and passes on a skipped matrix only where the scope reached no suite
-- The ruleset requires the check once the operator adds it by hand, after 10 consecutive green runs on `main`
+- The ruleset requires the check. Most pull requests reach no suite and pass it with nothing run, and one that reaches a suite must pass it.
 
 ### `scripts/ci/docs-only.sh`
 
@@ -151,6 +151,6 @@ The CI programs, the install check, and a version pin sit beside the workflows.
 
 - `no checks reported on the '<branch>' branch` usually means a merge conflict, since such a branch has no merge ref to run on. Read `gh pr view --json mergeable,mergeStateStatus` and rebase.
 - A green `🛡️ Static Checks` tested `refs/pull/<n>/merge` as of the last push. With no merge queue, a sibling merge leaves it stale until a worker's standing wait or the poll reads it.
-- The ruleset requires `🛡️ Static Checks` and `🐧 Linux Unit Tests` by name, so renaming either strands branch protection and leaves lift and merge waiting on a check no run reports
+- The ruleset requires `🛡️ Static Checks`, `🐧 Linux Unit Tests`, `🏷️ Phase Label Gate`, and `🎬 E2E Suites` by name, so renaming one leaves lift and merge waiting on a check no run reports
 - `vitest.config.ts` keeps every `*.e2e.test.ts` out of `🐧 Linux Unit Tests`. Only the `🎬 E2E Suites` groups run them, minus the probe tests under `src/driver/probes/` and `src/take/target.test.ts`.
 - The `merge_group` trigger is inert, since a `merge_queue` rule returns `422` on a user-owned repository until a move to an organization
