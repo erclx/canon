@@ -258,6 +258,102 @@ describe('parseBoard', () => {
   })
 })
 
+describe('parseBoard under wave headings', () => {
+  const TABLE = [
+    '',
+    '| Task | Touches | Launch | Waiting on |',
+    '| ---- | ------- | ------ | ---------- |',
+  ]
+
+  function upNext(text: string): (readonly [string, string | undefined])[] {
+    return parsed(text).groups['Up next'].map(
+      (row) => [row.stem, row.waiting] as const,
+    )
+  }
+
+  it('should open each note with the wave its heading names', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Ready |',
+      '',
+      '### Wave 2',
+      ...TABLE,
+      '| [Two](two.md) |  |  | After one |',
+      '',
+      '### Not in a wave',
+      ...TABLE,
+      '| [Three](three.md) |  |  | Held |',
+    )
+
+    expect(upNext(text)).toEqual([
+      ['one', 'Wave 1. Ready'],
+      ['two', 'Wave 2. After one'],
+      ['three', 'Held'],
+    ])
+    expect(parsed(text).notes['Up next']).toEqual([])
+  })
+
+  it('should take the heading over a wave the cell opens with', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Wave 4. Ready |',
+    )
+
+    expect(upNext(text)).toEqual([['one', 'Wave 1. Ready']])
+  })
+
+  it('should keep another H3 as a note and end the wave above it', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Ready |',
+      '',
+      '### Waiting for the design',
+      ...TABLE,
+      '| [Two](two.md) |  |  | The mark |',
+      '| [Three](three.md) |  |  | Wave 2. The mark |',
+    )
+
+    expect(upNext(text)).toEqual([
+      ['one', 'Wave 1. Ready'],
+      ['two', 'The mark'],
+      ['three', 'Wave 2. The mark'],
+    ])
+    expect(parsed(text).notes['Up next']).toEqual([
+      '### Waiting for the design',
+    ])
+  })
+
+  it('should keep a wave heading outside Up next as a note', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      '',
+      '## Needs a plan',
+      '',
+      '### Wave 2',
+      '',
+      '| Task | Waiting on |',
+      '| ---- | ---------- |',
+      '| [One](one.md) | Not planned yet |',
+    )
+
+    expect(parsed(text).groups['Needs a plan'][0]?.waiting).toBe(
+      'Not planned yet',
+    )
+    expect(parsed(text).notes['Needs a plan']).toEqual(['### Wave 2'])
+  })
+})
+
 describe('touchesCell', () => {
   it('should count one file under its folder', () => {
     expect(touchesCell(['src/tasks/board.ts'])).toBe(

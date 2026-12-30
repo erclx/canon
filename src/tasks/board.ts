@@ -28,6 +28,11 @@ import {
   readBoard,
   statesRank,
 } from '@/tasks/validate'
+import {
+  readWaveSection,
+  restoreMarker,
+  type SectionWave,
+} from '@/tasks/wave-headings'
 
 /**
  * The columns each group owns. `Waiting on` and `Launch` are typed through a
@@ -267,6 +272,7 @@ export function parseBoard(text: string): BoardParse {
 
   let section: BoardGroup | 'head' | 'other' = 'head'
   let header: string[] | undefined
+  let wave: SectionWave
   const seen = new Set<BoardGroup>()
 
   for (const line of lines) {
@@ -280,6 +286,7 @@ export function parseBoard(text: string): BoardParse {
       if (group) seen.add(group)
       section = group ?? 'other'
       header = undefined
+      wave = undefined
       if (section === 'other') trailing.push(line)
       continue
     }
@@ -292,6 +299,12 @@ export function parseBoard(text: string): BoardParse {
     if (section === 'other') {
       trailing.push(line)
       continue
+    }
+
+    const opened = section === 'Up next' ? readWaveSection(line) : undefined
+    if (opened) {
+      wave = opened.wave
+      if (wave !== undefined) continue
     }
 
     if (!line.trimStart().startsWith('|')) {
@@ -329,7 +342,7 @@ export function parseBoard(text: string): BoardParse {
     groups[section].push({
       stem: link.stem,
       label: link.label,
-      waiting,
+      waiting: waiting === undefined ? undefined : restoreMarker(wave, waiting),
       ...(launch && section === 'Up next' ? { launch } : {}),
       ...(pick && section === 'In flight' ? { pick } : {}),
     })
