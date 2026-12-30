@@ -3,6 +3,12 @@ import { chmod, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
+import {
+  auditClaudeMd,
+  CLAUDE_MD_WORDS,
+  type ClaudeMdRefusal,
+  type ClaudeMdReport,
+} from '@/claude/claude-md'
 import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
 import {
   applySeeds,
@@ -149,6 +155,10 @@ interface RoutingOptions {
   readonly json?: boolean
 }
 
+interface ClaudeMdAuditOptions {
+  readonly json?: boolean
+}
+
 const SEEDED_FILES: readonly string[] = ['REQUIREMENTS.md', 'DESIGN.md']
 const SEEDED_DIRS: readonly string[] = ['tasks']
 
@@ -221,7 +231,7 @@ export function register(program: Command): void {
   const claude = program
     .command('claude')
     .description(
-      'Claude workflow (init, seeds, sync, customize, decline, setup, routing, plugin-update)',
+      'Claude workflow (init, seeds, sync, customize, decline, setup, audit, routing, plugin-update)',
     )
     .helpOption('-h, --help', 'Show this help message')
     .addHelpText(
@@ -341,6 +351,46 @@ export function register(program: Command): void {
     )
     .action(async (opts: SeedsListOptions) => {
       process.exitCode = await runSeedsList(opts)
+    })
+
+  claude
+    .command('audit')
+    .description(
+      'Warn when CLAUDE.md is long or names a script or a path that is gone',
+    )
+    .argument('[path]', 'Project root, defaulting to the current directory')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Findings, each a warning:',
+        `  length   more than ${CLAUDE_MD_WORDS} words in the file`,
+        '  scripts  a bun, npm, pnpm, or yarn `run <script>` in a code span or a',
+        '           fenced block that no package.json in the project defines',
+        '  paths    an entry under ## Key paths that no file or folder matches at',
+        '           any depth, a gitignored path passing',
+        '',
+        'A name holding a placeholder or a wildcard is skipped. With no',
+        'package.json, or one that does not parse, scripts read as unread.',
+        '',
+        'Exit codes:',
+        '  0  the file was read, with or without a finding',
+        '  1  refused, with the reason on stderr',
+        '',
+        'Reasons:',
+        '  no-claude-md  the project has no CLAUDE.md at its root',
+        '  no-git        git could not list the project',
+        '',
+        'Examples:',
+        '  canon claude audit',
+        '  canon claude audit ../my-app --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (path: string | undefined, opts: ClaudeMdAuditOptions) => {
+      process.exitCode = await runClaudeMdAudit(path, opts)
     })
 
   claude
@@ -986,6 +1036,76 @@ function reportSkew(skew: SkewReport): void {
   logStep('Toolkit version')
   if (skew.state === 'behind') logWarn(describeSkew(skew))
   else logInfo(describeSkew(skew))
+}
+
+const CLAUDE_MD_REFUSALS: Record<ClaudeMdRefusal, string> = {
+  'no-claude-md': 'No CLAUDE.md at the project root, so there is none to read.',
+  'no-git':
+    'Git could not list this project, so no script or path can be looked up.',
+}
+
+async function runClaudeMdAudit(
+  path: string | undefined,
+  opts: ClaudeMdAuditOptions,
+): Promise<number> {
+  const root = resolve(path ?? process.cwd())
+  const report = await auditClaudeMd(root)
+
+  if (report.kind === 'refused') {
+    const message = CLAUDE_MD_REFUSALS[report.reason]
+    frameError(message)
+    if (opts.json) {
+      process.stdout.write(
+        `${JSON.stringify({ root, reason: report.reason, message })}\n`,
+      )
+    }
+    return 1
+  }
+
+  intro('canon claude audit')
+  reportClaudeMd(report)
+  outro()
+
+  if (opts.json) {
+    const { kind: _kind, ...record } = report
+    process.stdout.write(`${JSON.stringify({ root, ...record })}\n`)
+  }
+
+  return 0
+}
+
+function reportClaudeMd(
+  report: Extract<ClaudeMdReport, { kind: 'measured' }>,
+): void {
+  logStep('Length')
+  if (report.overLimit) {
+    logWarn(`CLAUDE.md: ${report.words} words past ${report.wordLimit}`)
+  } else {
+    logInfo(`${report.words} of ${report.wordLimit} words`)
+  }
+
+  logStep('Scripts')
+  if (report.scripts.status === 'unread') {
+    logInfo(
+      report.scripts.reason === 'no-package-json'
+        ? 'unread, since the project has no package.json'
+        : `unread, since ${report.scripts.file} does not parse`,
+    )
+  } else if (report.scripts.missing.length === 0) {
+    logInfo('every script it names exists')
+  } else {
+    for (const { name, line } of report.scripts.missing) {
+      logWarn(`CLAUDE.md:${line}: no package.json defines ${name}`)
+    }
+  }
+
+  logStep('Key paths')
+  if (report.missingPaths.length === 0) {
+    logInfo('every entry exists')
+  }
+  for (const { name, line } of report.missingPaths) {
+    logWarn(`CLAUDE.md:${line}: nothing at ${name}`)
+  }
 }
 
 /** What a reader does about each way the reading cannot be taken. */
