@@ -38,6 +38,7 @@ On `unknown command 'post'`, run `canon labels scan --body-file` and `PUT` the f
 
 The guard fires on `## Review closed` alone.
 
+- `canon pr post` holds the same rule on a new close. On `already-closed`, which sends nothing, run the rewrite above with the id in `standing`.
 - Two open passes carry different findings and both are worth reading, so a repeated `## Review` posts normally
 - A pass carrying anything owed posts normally under `## Review`, so a finding raised after a close-out is never swallowed by the guard
 

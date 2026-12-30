@@ -12,6 +12,7 @@ Part of Step 7 of `review-ui`, reached from `post.md`. Every close runs the last
 When the newest UI verdict from Step 1 reads `## UI review closed` at an older head and this pass closes too, the thread already holds this verdict. Replace the standing close rather than posting a second one beside it.
 
 - Only a closed prior is replaced, so after a prior `## UI review` this pass's close posts normally
+- `canon pr post` holds the same rule on a new close. On `already-closed`, which sends nothing, run the replacement below with the id in `standing`.
 - A pass that owes anything posts under `## UI review` whatever the prior read, since a rewrite would hide a failed box behind a closed heading
 
 Resolve the standing close's numeric id off the REST listing, keeping the newest match across every page:
