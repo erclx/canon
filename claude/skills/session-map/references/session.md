@@ -5,7 +5,7 @@ description: Filename and location, the sections a handoff carries, the write an
 
 # Session map reference
 
-Applies to `.canon/tasks/session-<slug>.md`. A session writes one before a compaction, because a compaction keeps conclusions and drops the reasoning that produced them.
+Applies to `.canon/dispatch/session-<slug>.md`. A session writes one before a compaction, because a compaction keeps conclusions and drops the reasoning that produced them.
 
 - Write it only when the operator asks for a handoff or a compaction is near, never as a running log
 - Keep a grant or a preference given mid-session in the conversation until then
@@ -27,11 +27,12 @@ Applies to `.canon/tasks/session-<slug>.md`. A session writes one before a compa
 
 ## Scope
 
-Governs the pre-compaction handoff at `.canon/tasks/session-<slug>.md`: its filename, its sections, what a writer puts in each, and how a reader picks one up.
+Governs the pre-compaction handoff at `.canon/dispatch/session-<slug>.md`: its filename, its sections, what a writer puts in each, and how a reader picks one up.
 
 Does not govern:
 
-- The task board the file sits beside, its filenames, and its archiving: `tasks.md`
+- The task board, its filenames, and its archiving: `tasks.md`
+- The preferences, launch choice, and prompt queue the file sits beside, which belong to the orchestrator
 - The transform from a branch name to the slug in the filename: `slug.md`
 - The role-specific sections a caller adds over the core, which belong to that caller
 - The note a plain session writes at `.canon/compact/<slug>.md`, whose shape lives in the `session-compact` skill's own reference
@@ -51,8 +52,8 @@ A session map failing these is non-conforming even when it satisfies every shape
 
 - Write one file per session, named `session-<slug>.md`, where `<slug>` is the branch-derived slug
 - Fall back to `session-latest.md` when the branch resolves empty, since a handoff is scratch rather than a commit and a stop would lose the reasoning it exists to save
-- Resolve the containing folder at the main worktree root, never inside a linked worktree
-- Overwrite the file the writing session already owns. A stale entry read as current is worse than no handoff.
+- Write it to `.canon/dispatch/` at the main worktree root, never inside a linked worktree or in `.canon/tasks/`, where it reads as a task
+- Overwrite the file the writing session already owns, and remove its older copy from `.canon/tasks/` once the new one is written. A stale entry read as current is worse than no handoff.
 - Never write into a file another session owns. One file per session is what keeps two sessions closing near each other from each writing the whole file, where the loser leaves no trace.
 
 ## Frontmatter
@@ -114,7 +115,8 @@ A writer that opens the prior map edits it rather than rewriting it, and every e
 
 ## Reading one back
 
-- Read the newest map in the folder, by modification time, and treat it as the previous session's scratch rather than as a source
+- Read the newest map in `.canon/dispatch/`, by modification time, and treat it as the previous session's scratch rather than as a source
+- Read the newest `session-` file in `.canon/tasks/` only when `.canon/dispatch/` holds none, since earlier versions wrote the map there
 - Say nothing when no map exists. Absence is the common case, and a line reporting it every run is the noise that makes the present case unnoticeable.
 - Re-measure every count, size, and cost the map states, since each was true when written
 

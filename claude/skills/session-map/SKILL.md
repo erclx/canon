@@ -1,6 +1,6 @@
 ---
 name: session-map
-description: Writes the session map, the board-side handoff at `.canon/tasks/session-<slug>.md`, for an orchestrating session. Use when asked to "write the session map" or "write the board handoff", or before an orchestrator compacts. Do NOT use for a plain session about to compact, which is `session-compact`.
+description: Writes the session map, the handoff at `.canon/dispatch/session-<slug>.md`, for an orchestrating session. Use when asked to "write the session map" or "write the board handoff", or before an orchestrator compacts. Do NOT use for a plain session about to compact, which is `session-compact`.
 metadata:
   family: parallel
 ---
@@ -66,7 +66,15 @@ Item 6 runs `canon records validate sessions session-<slug>` once the file is wr
 - A refusal, such as `unknown-kind` from a CLI older than this plugin, takes the count line's place as its `reason`
 - The count it reports closes the output
 
-The file sits at the main worktree root and is written whole every time, so send it out the way `session-worktree` states.
+The file sits at the main worktree root and is written whole every time, so send it out the way `session-worktree` states. Create `.canon/dispatch/` first when it is missing.
+
+### Remove the older note
+
+Earlier versions wrote the map into the task folder, where it reads as a task. Once the new file is on disk, remove this session's older note at `.canon/tasks/session-<slug>.md` under the same root, matching the exact filename just written.
+
+- Run it as one plain `rm`, then `canon indexes regen <main-root>/.canon/tasks/index.md`, since the board's index listed the note
+- Leave any other `session-` file there alone, since another session may still resume from it
+- Do nothing when no such file exists
 
 ## Step 3: extend it only where a role is held
 
@@ -77,7 +85,7 @@ A session holding no role writes the core three and stops.
 ## Output
 
 ```plaintext
-✅ Session map written: .canon/tasks/session-<slug>.md
+✅ Session map written: .canon/dispatch/session-<slug>.md
 <what the drift verb named, or the boundary it refused at>
 <words> of <cap> words, as canon records validate sessions reported, or the reason it refused
 ```

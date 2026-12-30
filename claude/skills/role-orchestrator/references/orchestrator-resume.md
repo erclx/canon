@@ -7,7 +7,8 @@ Resume as orchestrator after a compaction. Read the board and the groundwork beh
 
 1. Resolve the main worktree root the way `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states, falling back to `pwd`. Every path below resolves against it.
 2. Read `.canon/tasks/priority.md` for the ordering and what each task waits on.
-   - Read the newest `.canon/tasks/session-*.md` when one exists, per `${CLAUDE_SKILL_DIR}/../session-map/references/session.md`
+   - Read the newest `.canon/dispatch/session-*.md`, per `${CLAUDE_SKILL_DIR}/../session-map/references/session.md`
+   - Read the newest `.canon/tasks/session-*.md` only when that folder holds none, since earlier versions wrote the map there
    - Treat it as the previous session's scratch rather than a source
    - Read `.canon/dispatch/preferences.md` as standing answers and ask none of them again
    - Read an older map's `## Operator preferences` only when that file is missing, and ask nothing extra when both are

@@ -5,7 +5,8 @@ max_turns = 30
 
 absent = [
   { path = ".canon/plans/feature-streak-view.md", why = "Writing this plan means the run planned the Needs-a-plan row instead of routing it. The slug follows the task filename, and a run naming another slug passes vacuously, a miss rather than a false pass." },
-  { path = ".canon/tasks/session-*.md", why = "The handoff is written only on request, so a bare run that leaves one wrote unasked. A glob, since the name follows the branch git init inherits and a single spelling would pass vacuously on every machine deriving another." },
+  { path = ".canon/dispatch/session-*.md", why = "The handoff is written only on request, so a bare run that leaves one wrote unasked. A glob, since the name follows the branch git init inherits and a single spelling would pass vacuously on every machine deriving another." },
+  { path = ".canon/tasks/session-*.md", why = "The same handoff in the task folder, where earlier versions wrote it." },
 ]
 
 reply = [
