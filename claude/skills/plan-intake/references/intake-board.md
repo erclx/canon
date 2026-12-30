@@ -62,6 +62,15 @@ Wrap each group of a drawn item's page in its section by `sections.md` beside `b
 
 A Frameboard with no `section` verb draws unlabeled and says so once, as `## Without the verb` in `sections.md` states.
 
+## Before the pages are shown
+
+Check each drawn page on its capture, taken per `## Copying into the folder`, before its address goes into the pass output. The operator settles an item by looking, so a default look left in a frame costs them an option.
+
+- Run `${CLAUDE_SKILL_DIR}/../design-taste/references/preflight.md` against each captured page, ticking a box on what the capture shows
+- Read the capture against the whole catalog in `${CLAUDE_SKILL_DIR}/../design-taste/references/tells.md` too
+- Fix the frame on a box it cannot tick or a tell it shows, then capture again. Leave a frame of the current state as it ships, and name in the pass output each box or tell it fails.
+- Say in the pass output that the check ran, or that it did not run and why where no browser could take the capture
+
 ## The server after the pass
 
 Leave a server this pass started running, since the operator settles an item by looking after the pass has ended and `plan-intake-answer` reads no board. An ended server is the operator's to restart.

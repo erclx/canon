@@ -29,6 +29,8 @@ The five restate the calibration list in Anthropic's [frontend-design](https://g
 - **One section shape repeated down the page.** Every section a centered heading over a centered body reads flat whatever its palette. Vary alignment, container width and the ratio between sections.
 - **The centered hero over a dark wash.** Centered headline, centered subhead, two buttons, gradient behind. Reach for an asymmetric split, a full-bleed artifact, or content that starts immediately.
 - **Decoration standing in for structure.** Hairline grids, crosshairs, floating rules and corner marks added so a page feels designed. Keep them only where they organize real content.
+- **A line where space would do.** A rule between groups that a heading or a gap already parts. Keep one only where space cannot, as in a dense table or under a fixed header.
+- **A line closing a list that scrolls.** A rule along the bottom edge of a scrolling list, where it reads as the end of the list. Drop it, and let a row cut by the edge show there is more.
 - **The corner floater.** A large left-aligned heading with a small paragraph floating top right, aligned to nothing. Put the sub-text under the heading or build a real two-column header.
 - **One motif down the page.** The same terminal, chat thread, or card pictures every section. Give each section the form of its own outcome, such as a record, a board, a diff, or a rendered page.
 - **Boxes everywhere in one tone.** Every block sits in a one-color bordered panel, so nothing leads. Box only a separate object, in its own tone. App record cards keep one tone, per `kinds.md`.

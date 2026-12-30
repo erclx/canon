@@ -48,6 +48,7 @@ Check each line, box, fade, and extra color once per theme, since one that separ
 
 - [ ] Each one has its job named in light, and again in dark, such as a box showing that its text is code
 - [ ] Each one with no job in a theme is gone from it, and one with a job stays
+- [ ] Each line between two groups names what space there cannot do. None parts groups a heading or a gap already parts, or sits on the bottom edge of a scrolling list, where it reads as the end
 
 ### Pictures of a real tool
 
