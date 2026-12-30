@@ -1682,3 +1682,142 @@ describe('judge rows', () => {
     expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
   })
 })
+
+describe('fixer rows', () => {
+  const fixerInput = (overrides: Partial<AddInput> = {}): AddInput =>
+    buildInput({
+      task: undefined,
+      role: 'fixer',
+      prs: ['4086', '4087'],
+      ...overrides,
+    })
+
+  const queuedLabels = async () => {
+    const listed = await listPrompts(ROOT)
+
+    return listed.ok && listed.prompts.map(({ label }) => label)
+  }
+
+  it('should queue one session for several pull requests under its own heading', async () => {
+    const outcome = await add(fixerInput({ lines: ['#4086 merges first.'] }))
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      action: 'added',
+      prompt: {
+        label: 'fix-4086-4087',
+        role: 'fixer',
+        prs: [4086, 4087],
+        name: `worker-${basename(ROOT)}-fix-4086-4087`,
+        lines: [
+          expect.stringMatching(
+            /^Run \/canon:role-worker\..*#4086, #4087\..*\/canon:review-address/,
+          ),
+          `Controller: ${CONTROLLER}`,
+          '#4086 merges first.',
+        ],
+      },
+    })
+    expect(await readQueueFile()).toContain(
+      '## fix-4086-4087: Review fixes for #4086, #4087\n\n### Review fixer\n',
+    )
+  })
+
+  it('should read back the row it wrote', async () => {
+    await add(fixerInput())
+
+    expect(await listPrompts(ROOT)).toMatchObject({
+      ok: true,
+      prompts: [{ role: 'fixer', prs: [4086, 4087] }],
+    })
+  })
+
+  it('should replace the row of the same pull requests in another order', async () => {
+    await add(fixerInput())
+
+    const outcome = await add(fixerInput({ prs: ['4087', '4086'] }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+    expect(await queuedLabels()).toEqual(['fix-4087-4086'])
+  })
+
+  it('should keep a row naming other pull requests', async () => {
+    await add(fixerInput())
+
+    await add(fixerInput({ prs: ['4090'] }))
+
+    expect(await queuedLabels()).toEqual(['fix-4086-4087', 'fix-4090'])
+  })
+
+  it('should refuse a pull request another row holds and write nothing', async () => {
+    await add(fixerInput())
+    const before = await readQueueFile()
+
+    const outcome = await add(fixerInput({ prs: ['4087', '4090'] }))
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: 'overlap',
+      message: expect.stringContaining('fix-4086-4087'),
+    })
+    expect(await readQueueFile()).toBe(before)
+  })
+
+  it.each([
+    ['a task', { task: 'v1.1' }],
+    ['--wave', { wave: '2' }],
+    ['--shared', { shared: true }],
+    ['--topic', { topic: 'logo' }],
+    ['--plan-first', { planFirst: true }],
+    ['--plan', { plan: 'alpha' }],
+    ['no pull request', { prs: undefined }],
+    ['a pull request that is no number', { prs: ['next'] }],
+    ['a reviewer naming several', { role: 'reviewer', task: 'v1.1' }],
+  ])('should refuse %s and write nothing', async (_, overrides) => {
+    const outcome = await add(fixerInput(overrides))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it('should remove the row naming a pull request and leave the others', async () => {
+    await add(fixerInput())
+    await add(fixerInput({ prs: ['4090'] }))
+    await add(buildInput({ role: 'reviewer', pr: '4087' }))
+
+    const outcome = await removePrompts(ROOT, { prs: ['4087'] })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      removed: [{ label: 'fix-4086-4087', role: 'fixer' }],
+    })
+    expect(await queuedLabels()).toEqual(['fix-4090', 'v1.1'])
+  })
+
+  it('should leave the fixer when a task of the same label is cleared', async () => {
+    await writeFile(
+      join(ROOT, '.canon', 'tasks', 'fix-4090.md'),
+      '# Oddly named row\n',
+      'utf8',
+    )
+    await add(buildInput({ task: 'fix-4090', role: 'planner' }))
+    await add(fixerInput({ prs: ['4090'] }))
+
+    await removePrompts(ROOT, { task: 'fix-4090' })
+
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [{ role: 'fixer', prs: [4090] }],
+    })
+  })
+
+  it.each([
+    ['a pull request beside a task', { prs: ['4086'], task: 'v1.1' }],
+    ['a pull request with another role', { prs: ['4086'], role: 'reviewer' }],
+    ['a fixer named by a task', { task: 'v1.1', role: 'fixer' }],
+    ['a plan', { prs: ['4086'], plan: 'alpha' }],
+  ])('should refuse to remove by %s', async (_, input) => {
+    const outcome = await removePrompts(ROOT, input)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
