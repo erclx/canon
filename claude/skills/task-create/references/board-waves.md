@@ -12,28 +12,28 @@ Read this beside `### Wave headings` in `board.md`, for what the section looks l
 
 ### Wave 1
 
-| Task                                  | Touches                 | Launch                         | Waiting on                    |
-| ------------------------------------- | ----------------------- | ------------------------------ | ----------------------------- |
-| [v3.1: Export](v3.1-export.md)        | 4 files under `src/io/` | worker, opus, high, background | Launch on the operator's word |
-| [v3.2: Dark theme](v3.2-dark-mode.md) | 2 files under `web/`    | worker, opus, medium, hand     | Planned, not dispatched yet   |
+| Task                                   | Touches                 | Launch                         | Waiting on                    |
+| -------------------------------------- | ----------------------- | ------------------------------ | ----------------------------- |
+| [vXX.1: Export](vXX.1-export.md)       | 4 files under `src/io/` | worker, opus, high, background | Launch on the operator's word |
+| [vXX.2: Dark mode](vXX.2-dark-mode.md) | 2 files under `web/`    | worker, opus, medium, hand     | Planned, not dispatched yet   |
 
 ### Wave 2
 
-| Task                           | Touches                 | Launch                         | Waiting on                     |
-| ------------------------------ | ----------------------- | ------------------------------ | ------------------------------ |
-| [v3.4: Import](v3.4-import.md) | 3 files under `src/io/` | worker, opus, high, background | After v3.1, on the file format |
+| Task                             | Touches                 | Launch                         | Waiting on                      |
+| -------------------------------- | ----------------------- | ------------------------------ | ------------------------------- |
+| [vXX.4: Import](vXX.4-import.md) | 3 files under `src/io/` | worker, opus, high, background | After vXX.1, on the file format |
 
 ### Not in a wave
 
-| Task                             | Touches              | Launch                         | Waiting on                         |
-| -------------------------------- | -------------------- | ------------------------------ | ---------------------------------- |
-| [v3.3: Billing](v3.3-billing.md) | 5 files under `src/` | worker, opus, high, background | The payment account, once it opens |
+| Task                               | Touches              | Launch                         | Waiting on                         |
+| ---------------------------------- | -------------------- | ------------------------------ | ---------------------------------- |
+| [vXX.3: Billing](vXX.3-billing.md) | 5 files under `src/` | worker, opus, high, background | The payment account, once it opens |
 ```
 
 Billing was placed after the split, so it has no wave until the next `--apply`. The number sits in the heading alone, while a command takes and reports the note with the number in front:
 
 ```bash
-canon tasks block v3.4-import "Wave 1. The file format is settled"
+canon tasks block vXX.4-import "Wave 1. The file format is settled"
 ```
 
 That moves the import row under `### Wave 1`. With no row left in it, the `### Wave 2` heading goes on the same write.
