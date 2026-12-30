@@ -64,7 +64,7 @@ function refuse(
 }
 
 /** Every top-level bullet of the plan's `## Outcomes`, joined whole and prefixed as a task writes it. */
-function planOutcomes(text: string): string[] {
+export function planOutcomes(text: string): string[] {
   const bullets: string[] = []
   let open = false
 
@@ -88,7 +88,7 @@ function planOutcomes(text: string): string[] {
 }
 
 /** The plan's H1 without its `Feature:` label, and the paragraph under it. */
-function planOpening(text: string): { title: string; intro: string } {
+export function planOpening(text: string): { title: string; intro: string } {
   const lines = linesOutsideFences(text)
   const heading = lines.findIndex((line) => line.startsWith('# '))
   const rest = lines.slice(heading + 1)
@@ -155,7 +155,7 @@ function originLines(
 }
 
 /** A title or an outcome as its words alone, without its label, prefix, or closing period. */
-const wording = (text: string): string =>
+export const wording = (text: string): string =>
   text
     .replace(/^# /, '')
     .replace(/^v\d+\.\d+:\s*/, '')
@@ -215,6 +215,65 @@ async function fillTask(
   return { ok: true, action: 'filled', stem, path, plan, outcomes }
 }
 
+/** A task about to be written, each part already checked by the caller. */
+export interface TaskDraft {
+  /** The plan file the task links. */
+  readonly plan: string
+  readonly title: string
+  readonly intro: string
+  readonly outcomes: readonly string[]
+  /** The lines under the plan's, each naming where the work came from. */
+  readonly origins?: readonly string[]
+  /** Bullets for a `## Findings` section, which the task goes without when there are none. */
+  readonly findings?: readonly string[]
+}
+
+export type TaskFiled =
+  | { readonly ok: true; readonly stem: string; readonly path: string }
+  | (LabelRefused & { readonly detail: readonly string[] })
+
+/**
+ * Claims a label and writes one new task file under it. It looks for no task
+ * already linking the plan, so a caller that must not file a second one checks.
+ */
+export async function fileTask(
+  root: string,
+  draft: TaskDraft,
+): Promise<TaskFiled> {
+  const claimed = await claimLabel(root)
+  if (!claimed.ok) return { ...claimed, detail: [] }
+
+  const { plan, title, intro, outcomes, origins = [], findings = [] } = draft
+  const dir = tasksDir(root)
+  const stem = `${claimed.label}-${slugOf(plan)}`
+  const path = join(dir, `${stem}.md`)
+  const heading = `${claimed.label}: ${title}`
+  const body = [
+    '---',
+    `title: ${quoted(heading)}`,
+    `description: ${quoted(firstSentence(intro) || title)}`,
+    '---',
+    '',
+    `# ${heading}`,
+    '',
+    planLine(linkTo(dir, plan)),
+    ...origins,
+    '',
+    ...(intro === '' ? [] : [intro, '']),
+    '## Outcomes',
+    '',
+    ...outcomes.map((outcome) => `- [ ] ${outcome}`),
+    '',
+    ...(findings.length === 0 ? [] : ['## Findings', '', ...findings, '']),
+  ].join('\n')
+
+  // The claim is the lock, so a file already there is another session's and must not be replaced.
+  await writeFile(path, body, { flag: 'wx' })
+  await regenOne(dir, { dryRun: false })
+
+  return { ok: true, stem, path }
+}
+
 /**
  * Writes the task a plan describes, its outcomes taken from the plan's
  * `## Outcomes`, so neither the planner nor the controller types them again.
@@ -252,35 +311,16 @@ export async function taskFromPlan(
     return refuse('bad-input', 'The task title has to be one line of text.')
   }
 
-  const claimed = await claimLabel(root)
-  if (!claimed.ok) return refuse(claimed.reason, claimed.message)
+  const written = await fileTask(root, {
+    plan: resolved.path,
+    title,
+    intro: opening.intro,
+    outcomes,
+    origins,
+  })
+  if (!written.ok) return written
 
-  const dir = tasksDir(root)
-  const stem = `${claimed.label}-${slugOf(resolved.path)}`
-  const path = join(dir, `${stem}.md`)
-  const heading = `${claimed.label}: ${title}`
-  const body = [
-    '---',
-    `title: ${quoted(heading)}`,
-    `description: ${quoted(firstSentence(opening.intro) || title)}`,
-    '---',
-    '',
-    `# ${heading}`,
-    '',
-    planLine(linkTo(dir, resolved.path)),
-    ...origins,
-    '',
-    ...(opening.intro === '' ? [] : [opening.intro, '']),
-    '## Outcomes',
-    '',
-    ...outcomes.map((outcome) => `- [ ] ${outcome}`),
-    '',
-  ].join('\n')
-
-  // The claim is the lock, so a file already there is another session's and must not be replaced.
-  await writeFile(path, body, { flag: 'wx' })
-  await regenOne(dir, { dryRun: false })
-
+  const { stem, path } = written
   return {
     ok: true,
     action: 'filed',
