@@ -381,6 +381,25 @@ describe('rowMessage', () => {
     expect(message).toMatch(/Failed: lint\..*Canceled.*rerun: tests\./)
   })
 
+  it('should say what GitHub gave as the reason on checks it never started', () => {
+    const message = rowMessage(
+      {
+        name: '7',
+        state: 'left',
+        reason: 'ci-not-started',
+        failed: [
+          { name: 'tests', conclusion: 'failure', message: 'Payments failed.' },
+          { name: 'lint', conclusion: 'failure', message: 'Payments failed.' },
+        ],
+      },
+      () => undefined,
+    )
+
+    expect(message).toBe(
+      'GitHub never started: tests, lint. It said: Payments failed.',
+    )
+  })
+
   it('should name the command that takes the hold off a held row', () => {
     const held = {
       name: 'feat/x',

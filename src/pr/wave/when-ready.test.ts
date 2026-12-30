@@ -319,6 +319,7 @@ describe('mergeWhenReady waiting', () => {
 describe('mergeWhenReady ending on a row that needs someone', () => {
   it.each([
     ['ci-failing', 'ci-failing'],
+    ['ci-not-started', 'ci-not-started'],
     ['standing-stale', 'standing-stale'],
     ['standing-conflict', 'standing-conflict'],
     ['clear', 'not-marked-ready'],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ChecksGate, lift } from '@/pr/lift'
-import { makeApi } from '@/pr/fixtures/lift-api'
+import { CODE_OPEN, makeApi } from '@/pr/fixtures/lift-api'
 
 // The checks the base does not require never gate, so each case reads only how the record names them.
 describe('lift over non-required checks', () => {
@@ -196,5 +196,96 @@ describe('lift naming the failing checks', () => {
     expect(record.gates.find((gate) => gate.gate === 'ci')).not.toHaveProperty(
       'failed',
     )
+  })
+})
+
+describe('lift over checks GitHub never started', () => {
+  const failed = [
+    {
+      name: 'tests',
+      conclusion: 'failure',
+      message: 'The job was not started because payments have failed.',
+    },
+  ]
+  const notStarted: ChecksGate = {
+    state: 'failing',
+    isConflicted: false,
+    failed,
+    isNotStarted: true,
+  }
+
+  it.each([true, false])(
+    'should refuse ci-not-started and name why with isCheck %s',
+    async (isCheck) => {
+      const { api, calls } = makeApi({ checks: [notStarted] })
+
+      const record = await lift(api, { isCheck, waitSeconds: 60 })
+
+      expect(record).toMatchObject({ reason: 'ci-not-started', isOk: false })
+      expect(record.gates.find((gate) => gate.gate === 'ci')).toEqual({
+        gate: 'ci',
+        isOk: false,
+        reason: 'ci-not-started',
+        failed,
+      })
+      expect(calls.marks).toEqual([])
+    },
+  )
+
+  describe('with the flag', () => {
+    const flagged = { isCheck: false, waitSeconds: 60, allowsNotStarted: true }
+
+    it('should lift and name the checks it went past', async () => {
+      const { api, calls } = makeApi({ checks: [notStarted] })
+
+      const record = await lift(api, flagged)
+
+      expect(record).toMatchObject({
+        reason: 'lifted',
+        isOk: true,
+        notStarted: failed,
+      })
+      expect(calls.marks).toEqual(['PR_node'])
+    })
+
+    it('should read clear under --check and name the checks it went past', async () => {
+      const { api } = makeApi({ checks: [notStarted] })
+
+      const record = await lift(api, { ...flagged, isCheck: true })
+
+      expect(record).toMatchObject({ reason: 'clear', notStarted: failed })
+    })
+
+    it('should still refuse a check that ran and failed', async () => {
+      const { api, calls } = makeApi({
+        checks: [{ state: 'failing', isConflicted: false, failed }],
+      })
+
+      const record = await lift(api, flagged)
+
+      expect(record.reason).toBe('ci-failing')
+      expect(calls.marks).toEqual([])
+    })
+
+    it('should still refuse an open review', async () => {
+      const { api, calls } = makeApi({
+        checks: [notStarted],
+        reviews: [CODE_OPEN],
+      })
+
+      const record = await lift(api, flagged)
+
+      expect(record.reason).toBe('review-open')
+      expect(calls.marks).toEqual([])
+    })
+
+    it('should name nothing when the checks pass', async () => {
+      const { api } = makeApi()
+
+      const record = await lift(api, flagged)
+
+      expect(record.reason).toBe('lifted')
+      expect(record).not.toHaveProperty('notStarted')
+    })
   })
 })

@@ -183,6 +183,7 @@ describe('stageOfLift', () => {
     ['evidence-owed', 'reviewing'],
     ['painted-uncaptured', 'reviewing'],
     ['ci-failing', 'checks'],
+    ['ci-not-started', 'checks'],
     ['measurement-pending', 'checks'],
     ['standing-stale', 'rebase'],
     ['standing-unknown', 'unread'],
