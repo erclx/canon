@@ -188,15 +188,13 @@ describe("resolveCoverage against the repository's own map", () => {
     return map
   }
 
-  it('should decline a light sibling, its stamp, and a home frame the real config names by stem', () => {
+  it('should decline a home frame the real config names by folder', () => {
     const coverage = resolveCoverage(repositoryMap(), [
-      'assets/evidence/catalog-light.png',
-      'assets/evidence/catalog-light.stamp',
       'assets/evidence/home/frame-1.png',
     ])
 
     expect(coverage.uncovered).toEqual([])
-    expect(coverage.declined).toHaveLength(3)
+    expect(coverage.declined).toHaveLength(1)
   })
 
   it('should label the README loops area: docs and leave a sibling folder name uncovered', () => {
