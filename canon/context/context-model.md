@@ -9,7 +9,7 @@ description: How project context splits across loading tiers and roots, the test
 
 Governs how a project lays out agent context and every entry in `canon/context/`. Three tiers load differently. `CLAUDE.md` and `canon/REQUIREMENTS.md` load always, `.claude/rules/<scope>.md` loads on a `paths:` glob match, and `canon/context/` entries load on demand through their catalog.
 
-Each rule or fact lives in one surface, and others point at it. The test under the first Layout folder sorts a fact between surfaces.
+Each rule or fact lives in one surface, and others point at it. The test under the first Layout folder sorts a fact between surfaces, and `claude/skills/write-rule/references/claude-md.md` holds the test for a line in `CLAUDE.md`, which ships to every project.
 
 | Kind of content                                                                 | Owner                                                                     |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |

@@ -40,7 +40,7 @@ An audit that finds no corpus reports `absent`, which moves neither the verdict 
 - A per-machine folder missing from this disk is `absent`
 - `upstream` is `absent` offline, and stays out of the baseline
 - The secret scan reports `no-manifest`, `no-publish`, and `no-shipped-files` as `absent`, and `no-files-field` and `no-git` as `unmeasured`
-- The skill audits, the citation reach check, and the routing measure report `absent` for a project with no skills tree
+- The skill audits, the citation reach check, and the routing measure report `absent` for a project with no skills tree, and the `CLAUDE.md` audit for one with no such file
 - The context audit reports `absent` for a project that adopted none of its folders, and a tree git cannot list is `unmeasured`
 
 **Baseline.**
@@ -63,7 +63,7 @@ In the toolkit, a push runs `canon secrets scan` alone and fails on a finding. T
 
 **Catalog.**
 
-`canon audits list` reports the first 19 rows. The rows marked `outside` run by hand or from a skill and sit beside the aggregate.
+`canon audits list` reports the first 20 rows. The rows marked `outside` run by hand or from a skill and sit beside the aggregate.
 
 | Id                   | Verb                                | Measures                                                                                                       | Finding        |
 | -------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------- |
@@ -81,7 +81,8 @@ In the toolkit, a push runs `canon secrets scan` alone and fails on a finding. T
 | `secrets`            | `canon secrets scan`                | Credential-shaped values in the shipped tree                                                                   | Gates          |
 | `labels`             | `canon labels audit`                | Changed paths no row of the label map reaches                                                                  | Reports        |
 | `restated`           | `canon gov restated`                | Instructions `CLAUDE.md` states that a second surface states too, skill references included                    | Reports        |
-| `rules`              | `canon gov audit`                   | Rules past a shape limit or out of step with a ledger, and here rules short of one                             | Reports        |
+| `rules`              | `canon gov audit`                   | Rules past a shape limit, out of step with a ledger, or here short of one, and project rules that always load  | Reports        |
+| `claude-md`          | `canon claude audit`                | `CLAUDE.md` past 400 words, or naming a script or a Key paths entry that is gone                               | Reports        |
 | `counts`             | `canon gov counts`                  | Sentences stating a closed catalog's size that disagree with the tree                                          | Reports        |
 | `census`             | `canon census`                      | File and line counts, tests apart from code, extension breakdown, files per folder, and sibling prefix groups  | Reports        |
 | `code`               | `canon code audit`                  | Functions past 100 lines, files close to 2,000. Files past it and embedded blocks gate in check.               | Reports        |
