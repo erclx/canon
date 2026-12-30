@@ -34,6 +34,20 @@ Pass the branch for a row that has no pull request yet, read from `canon tasks p
 
 While it waits, keep the reviews and rebases moving as usual. A row that needs someone gets 10 minutes to be fixed before the run ends, and rows that clear in that time still merge.
 
+### Holding one row
+
+Never stop a run to keep one pull request out of it, since a stop comes too late for a merge already going and cuts off the board cleanup behind another. Hold that one instead, and the run merges the rest.
+
+```bash
+canon pr hold <number> --json
+canon pr hold <number> --off --json
+```
+
+- Place a hold as soon as anyone doubts a row, since holding costs nothing and a merge cannot be undone
+- Take one off only on the word of whoever asked for it, or the operator's. The run then merges the row by itself.
+- `already-merged` means the merge won, so report that rather than a hold
+- Putting the pull request back to draft is no hold, since a reviewer's lift marks it ready again
+
 ## When it ends
 
 Read `reason`, then the rows in state `left`, each with its own `reason` and `message`. Report each merge with its merge line and proof slot, per `orchestrator-output.md`.
@@ -42,14 +56,14 @@ Read `reason`, then the rows in state `left`, each with its own `reason` and `me
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `merged`                     | Report the merges and what `release` says, then run the after-merge checklist                                    |
 | `needs-someone`              | Route each row reading `needsSomeone` per the next section, then run the same command again                      |
-| `timeout`                    | Report each row left and why, and ask before running it again                                                    |
+| `timeout`                    | Report each row left and why, a `held` one included, and ask before running it again                             |
 | `no-pull` or `release-named` | Nothing merged, so correct the number that names nothing, or drop the release from the list for `--release`      |
 | `already-released`           | Nothing merged, since a branch matched a merge a release already shipped, so name its new pull request by number |
 | `several-releases`           | Put the numbers under `release.open` to the operator, since none was merged                                      |
 | `release-behind`             | Read the runs under `release.failedRuns`, since the release may be missing the last merge                        |
 | Any other                    | Report it with the record's `message`, and what `upgrade.notUpgraded` names where it is there                    |
 
-Running the same command again is safe. Merged rows are skipped, and a merge whose answer was unclear is read again before another is sent.
+Running the same command again is safe. Merged rows are skipped, a row a stopped run left on the board is cleared first, and a merge whose answer was unclear is read again before another is sent.
 
 ### A row that needs someone
 

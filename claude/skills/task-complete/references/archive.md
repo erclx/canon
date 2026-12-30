@@ -76,7 +76,7 @@ The remaining three name a pending branch, a missing match, or a malformed call.
 
 - `pending-branch`: a branch named in `detail` ticked an outcome before its pull request number was recorded. Leave the task live, since that merge archives it once `git-pr` records the number.
 - An operator who decides the named branch was abandoned archives by stem, the one case for it
-- `no-match`: the stem or number names nothing on the board. Check the name against the listed stems.
+- `no-match`: the stem or number names nothing on the board. Check the name against the listed stems. An archived task whose row was left behind is no refusal, since the command clears that row and succeeds.
 - `bad-input`: the command line was wrong rather than the board, so nothing needs repair. Read the message, fix the arguments, and rerun.
 
 ### What to leave alone

@@ -60,6 +60,8 @@ Every round leaves its trace on the pull request itself, so a session picking up
 
 On a close, the reviewer runs `canon pr lift`, which takes the pull request out of draft once every gate it reads passes. Nothing merges until you run `canon pr merge <number>`, name the pull request for the orchestrator, or tell it "merge wave 2 when ready, and the release".
 
+To keep one pull request out while a run is going, run `canon pr hold <number>`. The run merges the others, and `canon pr hold <number> --off` lets that one merge.
+
 The `post-merge` hook then archives the task and its plan. When the hook could not run, as in a checkout on another branch, the merge names the task and prints the command that archives it. Run `/git-worktree cleanup` to remove the worker's worktree.
 
 ## What you do by hand
