@@ -19,14 +19,14 @@ A line belongs when it passes all three tests. Write no file when no choice pass
 
 A choice failing a test has a place of its own, or none.
 
-| What the operator says                             | Where it goes                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------ |
-| "Only ask me for what I alone can do"              | `preferences.md`                                                   |
-| "UI reviewers on Sonnet", or background or by hand | The role's line in `launch.md`, per `orchestrator-saved-launch.md` |
-| "Merge these three", "no new reviewers this wave"  | The session map, with its `(until <event>)`                        |
-| "This row waits for that one"                      | The task board                                                     |
-| A rule builders must follow too                    | `.claude/rules/project/`, through a worker, since it is tracked    |
-| Something canon already does                       | Nowhere                                                            |
+| What the operator says                            | Where it goes                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| "Only ask me for what I alone can do"             | `preferences.md`                                                   |
+| "UI reviewers on Sonnet at medium", or by hand    | The role's line in `launch.md`, per `orchestrator-saved-launch.md` |
+| "Merge these three", "no new reviewers this wave" | The session map, with its `(until <event>)`                        |
+| "This row waits for that one"                     | The task board                                                     |
+| A rule builders must follow too                   | `.claude/rules/project/`, through a worker, since it is tracked    |
+| Something canon already does                      | Nowhere                                                            |
 
 A choice for one wave waits in this conversation until the handoff writes the map, per step 1 of `## Write the map` in `orchestrator-handoff.md`.
 

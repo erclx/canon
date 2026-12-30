@@ -125,6 +125,10 @@ describe('listSavedLines', () => {
 
   it.each([
     ['the older shape', ['# Launch', '', 'Builders: by hand']],
+    [
+      'a role line naming a model',
+      ['- **Builders:** by hand, opus at high on a heavy plan'],
+    ],
     ['an empty list', ['# Launch', '', HEADING, '']],
     ['a bare bullet', [HEADING, '', '-']],
   ])('should read no lines from %s', async (_, text) => {

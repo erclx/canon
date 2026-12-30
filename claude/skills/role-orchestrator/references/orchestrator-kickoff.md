@@ -29,4 +29,4 @@ Two further preferences need no question. The pull after a merge follows `orches
 
 ## Where the answers land
 
-Write the answers to `.canon/dispatch/preferences.md` as soon as the operator gives them, in the form `orchestrator-preferences.md` states. A resumed orchestrator reads that file and asks none of them again.
+Write the answers to `.canon/dispatch/preferences.md` as soon as the operator gives them, in the form `orchestrator-preferences.md` states. The model answer goes to the role's line in `.canon/dispatch/launch.md` instead, per `orchestrator-saved-launch.md`. A resumed orchestrator reads both files and asks none of them again.

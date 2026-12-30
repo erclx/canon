@@ -117,9 +117,9 @@ A `claude --bg` session inherits the launching session's model, so an orchestrat
 - Code reviewer: `opus` on a heavy plan or where a miss would ship unseen, a change to behavior no test or gate exercises that other surfaces read. `sonnet` otherwise, a one-line hook edit included.
 - UI reviewer: `sonnet` by default, `opus` only on the operator's word. `sonnet` is the measured floor, since a cheaper tier passed real defects on that checklist, and no tier above it is measured.
 
-A model or effort the operator names binds for the session until the operator says otherwise, as a spoken worker cap does.
+A model or effort the operator names binds for the session until they say otherwise. One saved on the role's line in `.canon/dispatch/launch.md` binds every launch of that role, and a spoken one wins over it.
 
-A plan stating no `## Weight`, or stating medium, dispatches on the role's test alone. Record each pick on the row through `canon tasks launch` right after `plan-link`, with `--override` for the operator's.
+A plan stating no `## Weight`, or stating medium, dispatches on the role's test alone. Record each pick on the row through `canon tasks launch` right after `plan-link`, with `--override` for the operator's, saved or spoken.
 
 ### Effort
 
