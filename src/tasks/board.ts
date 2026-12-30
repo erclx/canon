@@ -28,6 +28,13 @@ import {
   readBoard,
   statesRank,
 } from '@/tasks/validate'
+import {
+  drawWaves,
+  type DrawnWave,
+  readWaveSection,
+  restoreMarker,
+  type SectionWave,
+} from '@/tasks/wave-headings'
 
 /**
  * The columns each group owns. `Waiting on` and `Launch` are typed through a
@@ -267,6 +274,7 @@ export function parseBoard(text: string): BoardParse {
 
   let section: BoardGroup | 'head' | 'other' = 'head'
   let header: string[] | undefined
+  let wave: SectionWave
   const seen = new Set<BoardGroup>()
 
   for (const line of lines) {
@@ -280,6 +288,7 @@ export function parseBoard(text: string): BoardParse {
       if (group) seen.add(group)
       section = group ?? 'other'
       header = undefined
+      wave = undefined
       if (section === 'other') trailing.push(line)
       continue
     }
@@ -292,6 +301,12 @@ export function parseBoard(text: string): BoardParse {
     if (section === 'other') {
       trailing.push(line)
       continue
+    }
+
+    const opened = section === 'Up next' ? readWaveSection(line) : undefined
+    if (opened) {
+      wave = opened.wave
+      if (wave !== undefined) continue
     }
 
     if (!line.trimStart().startsWith('|')) {
@@ -329,7 +344,7 @@ export function parseBoard(text: string): BoardParse {
     groups[section].push({
       stem: link.stem,
       label: link.label,
-      waiting,
+      waiting: waiting === undefined ? undefined : restoreMarker(wave, waiting),
       ...(launch && section === 'Up next' ? { launch } : {}),
       ...(pick && section === 'In flight' ? { pick } : {}),
     })
@@ -475,10 +490,25 @@ function cellFor(
   return row.waiting ?? ''
 }
 
+/** The tables a group is drawn as, one for every group but an Up next numbering its waves. */
+function tablesOf(
+  board: Board,
+  group: BoardGroup,
+): readonly DrawnWave<PlacedRow>[] {
+  const rows = board.groups[group]
+  return group === 'Up next' ? drawWaves(rows) : [{ heading: undefined, rows }]
+}
+
+/** A row's 1-based place in its group as drawn, which waves sort apart from the model's order. */
+function drawnPosition(board: Board, group: BoardGroup, stem: string): number {
+  const rows = tablesOf(board, group).flatMap((table) => table.rows)
+  return rows.findIndex((row) => row.stem === stem) + 1
+}
+
 /**
- * Renders the whole board from the model, one clean table per group under its
- * owned header, in the order `BOARD_GROUPS` fixes. A group with no rows keeps
- * its heading and header so the next placement has a table to land in.
+ * Renders the whole board from the model, one clean table per group or wave
+ * under its owned header, in the order `BOARD_GROUPS` fixes. A group with no
+ * rows keeps its heading and header so the next placement has a table to land in.
  */
 export async function renderBoard(root: string, board: Board): Promise<string> {
   const head = [...board.head]
@@ -488,20 +518,27 @@ export async function renderBoard(root: string, board: Board): Promise<string> {
 
   for (const group of BOARD_GROUPS) {
     const columns = GROUP_COLUMNS[group]
-    const rows = await Promise.all(
-      board.groups[group].map(async (row) => {
-        const derived = await deriveCells(root, row)
-        return tableLine(columns.map((column) => cellFor(column, derived, row)))
-      }),
-    )
+    out.push('', `## ${group}`)
+    if (board.notes[group].length > 0) out.push('', ...board.notes[group])
 
-    out.push('', `## ${group}`, '')
-    if (board.notes[group].length > 0) out.push(...board.notes[group], '')
-    out.push(
-      tableLine(columns),
-      tableLine(columns.map((column) => '-'.repeat(column.length))),
-      ...rows,
-    )
+    for (const { heading, rows } of tablesOf(board, group)) {
+      const lines = await Promise.all(
+        rows.map(async (row) => {
+          const derived = await deriveCells(root, row)
+          return tableLine(
+            columns.map((column) => cellFor(column, derived, row)),
+          )
+        }),
+      )
+
+      if (heading) out.push('', heading)
+      out.push(
+        '',
+        tableLine(columns),
+        tableLine(columns.map((column) => '-'.repeat(column.length))),
+        ...lines,
+      )
+    }
   }
 
   const trailing = [...board.trailing]
@@ -970,17 +1007,19 @@ async function writeLocked(
 
   await writeFile(path, text)
 
+  const position = drawnPosition(edited.board, edited.group, stem)
+  const kept =
+    edited.kept && position === drawnPosition(read.board, edited.group, stem)
+
   return {
     ok: true,
     stem,
     group: edited.group,
     from: edited.from,
-    position:
-      edited.board.groups[edited.group].findIndex((row) => row.stem === stem) +
-      1,
+    position,
     path,
     backlog: false,
-    ...(edited.kept ? { kept: true } : {}),
+    ...(kept ? { kept: true } : {}),
     ...(edited.launch ? { launch: edited.launch } : {}),
   }
 }

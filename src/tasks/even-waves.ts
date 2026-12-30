@@ -530,7 +530,7 @@ export function compareBoard(
   if (bare.length > 0) {
     return {
       reason: 'partly-numbered',
-      message: `The wave check did not run, since ${bare.length} of ${planned.length} planned rows open with no \`Wave <n>.\`: ${bare.map(({ row }) => row.stem).join(', ')}.`,
+      message: `The wave check did not run, since ${bare.length} of ${planned.length} planned rows sit in no wave: ${bare.map(({ row }) => row.stem).join(', ')}.`,
       sizes: [],
       fairer: [],
     }

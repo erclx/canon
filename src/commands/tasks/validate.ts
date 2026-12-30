@@ -228,7 +228,7 @@ export function registerValidate(tasks: Command): void {
         `  no Waiting on cell renders past ${WAITING_LIMIT} characters`,
         '  a blocker citing a bare vNNN.N label settles like a linked one',
         '  a file two In flight rows share is listed, never failed',
-        '  waves numbered `Wave <n>.` that differ by more than one row are listed',
+        '  numbered waves that differ by more than one row are listed',
         '  when a fairer split exists, never failed, leaving out the lowest wave',
         '  while a row is in flight unless it is the largest',
         '  with --live, no Up next or Needs a plan row is held by a live session',

@@ -4,10 +4,13 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { tasksDir } from '@/tasks/archive'
+import { parseBoard } from '@/tasks/board'
 import {
+  BOARD_GROUPS,
   type Finding,
   type FindingKind,
   groupTokens,
+  readBoard,
   validateBoard,
 } from '@/tasks/validate'
 import {
@@ -1728,6 +1731,103 @@ describe('validateBoard', () => {
           'cites no task and no file, so neither half of its blocker is mechanical.',
       },
     ])
+  })
+})
+
+describe('readBoard under wave headings', () => {
+  const TABLE = [
+    '',
+    '| Task | Touches | Launch | Waiting on |',
+    '| ---- | ------- | ------ | ---------- |',
+  ]
+  const WAVED = [
+    '## Up next',
+    '',
+    '### Wave 1',
+    ...TABLE,
+    '| [one](one.md) |  |  | Ready |',
+    '',
+    '### Wave 2',
+    ...TABLE,
+    '| [two](two.md) |  |  | After one |',
+    '| [three](three.md) |  |  |  |',
+    '',
+  ]
+
+  function waits(text: string) {
+    return readBoard(text).rows.map((row) => [row.stem, row.waiting])
+  }
+
+  it('should open each note with the wave its heading names', () => {
+    const text = boardBody(WAVED)
+
+    expect(waits(text)).toEqual([
+      ['one', 'Wave 1. Ready'],
+      ['two', 'Wave 2. After one'],
+      ['three', 'Wave 2.'],
+    ])
+    expect(readBoard(text).findings).toEqual([])
+  })
+
+  it.each([
+    ['waves alone', WAVED],
+    [
+      'waves and rows in none',
+      [
+        ...WAVED,
+        '### Not in a wave',
+        ...TABLE,
+        '| [four](four.md) |  |  | Held |',
+      ],
+    ],
+    ['no wave', ['## Up next', ...TABLE, '| [one](one.md) |  |  | Ready |']],
+    [
+      'the old form, a number in each cell',
+      [
+        '## Up next',
+        ...TABLE,
+        '| [one](one.md) |  |  | Wave 2. Ready |',
+        '| [two](two.md) |  |  | Wave 1. Ready |',
+        '| [three](three.md) |  |  | Ready |',
+      ],
+    ],
+    [
+      'a cell naming another wave than its heading',
+      [
+        '## Up next',
+        '',
+        '### Wave 1',
+        ...TABLE,
+        '| [one](one.md) |  |  | Wave 3. Ready |',
+      ],
+    ],
+    [
+      'a heading of a person between the waves',
+      [...WAVED, '### Later', ...TABLE, '| [four](four.md) |  |  | Held |'],
+    ],
+    [
+      'a wave heading outside Up next',
+      [
+        ...WAVED,
+        '## Needs a plan',
+        '',
+        '### Wave 3',
+        '',
+        '| Task | Waiting on |',
+        '| ---- | ---------- |',
+        '| [four](four.md) | Not planned yet |',
+      ],
+    ],
+  ])('should agree with parseBoard on %s', (_case, lines) => {
+    const text = boardBody(lines)
+    const parse = parseBoard(text)
+
+    expect(
+      parse.ok &&
+        BOARD_GROUPS.flatMap((group) =>
+          parse.board.groups[group].map((row) => [row.stem, row.waiting]),
+        ),
+    ).toEqual(waits(text))
   })
 })
 

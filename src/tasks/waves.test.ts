@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { launchPath } from '@/dispatch/lines'
 import { recordDir } from '@/roots/record'
-import { orderingPath } from '@/tasks/validate'
+import { orderingPath, readBoard } from '@/tasks/validate'
 import {
   applyWaves,
   planShares,
@@ -812,6 +812,8 @@ describe('planShares', () => {
 
 describe('applyWaves', () => {
   const text = () => readFile(orderingPath(ROOT), 'utf8')
+  const notes = async () =>
+    readBoard(await text()).rows.map((row) => row.waiting)
 
   /** Reads the trunk as an offline or unborn clone does, which confirms nothing. */
   const unread = async () => undefined
@@ -851,8 +853,11 @@ describe('applyWaves', () => {
     expect(applied).toMatchObject({ written: true, start: 3 })
     const after = await read()
     expect(after.held).toEqual(['v2.1-a', 'v2.2-b', 'v2.3-c'])
-    const cells = (await text()).match(/Wave \d+\./g)
-    expect(cells).toEqual(['Wave 3.', 'Wave 4.', 'Wave 4.'])
+    expect(await notes()).toEqual([
+      `Wave 3. ${HELD}`,
+      `Wave 4. ${HELD}`,
+      `Wave 4. ${HELD}`,
+    ])
   })
 
   it('writes a saved limit from the first number it is given', async () => {
@@ -869,10 +874,7 @@ describe('applyWaves', () => {
       start: 11,
       limit: { most: 1, source: 'saved' },
     })
-    expect((await text()).match(/Wave \d+\./g)).toEqual([
-      'Wave 11.',
-      'Wave 12.',
-    ])
+    expect(await notes()).toEqual(['Wave 11. Ready', 'Wave 12. Ready'])
   })
 
   it('writes nothing when the first number is not a wave number', async () => {

@@ -75,8 +75,8 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - Take its route from `.canon/dispatch/launch.md`, where that file names the role
    - Run it after the links, since a promoted row gets its plan only at this step
    - The finding refuses nothing, so a row left unfilled still waits on its pick before it dispatches
-   - Run `canon tasks waves --apply --json` once the plans are linked, since a row with no plan is left out, and after every merge. Add `--first <n>` to start past a lowest wave still building.
-     - It writes each row's wave number under any limit `launch.md` saves, and cuts each wait whose task merged. It launches nothing, so a held row still waits for the operator's word.
+   - Run `canon tasks waves --apply --json` once the plans are linked and after every merge. It starts at 1 when no planned row has a number. Add `--first <n>` to start past a lowest wave still building.
+     - It writes each planned row's wave number under any limit `launch.md` saves, and cuts each wait whose task merged. It launches nothing, so a held row still waits for the operator's word.
      - Report every row under `changed`, since the split knows nothing of a row the operator placed on purpose, and the next run renumbers one put back by hand
      - Name each of the `stops` under `suggested` when its `even` is false
      - Reword a `kept` wait marked `wording` through `canon tasks block`, and leave an `unconfirmed` one for the next run

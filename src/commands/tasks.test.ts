@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { readBoard } from '@/tasks/validate'
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const CLI = join(REPO_ROOT, 'src', 'cli.ts')
@@ -829,8 +830,10 @@ describe('canon tasks waves', () => {
       start: 11,
       limit: { most: 1, source: 'typed' },
     })
-    expect(boardText()).toContain('Wave 11. Ready')
-    expect(boardText()).toContain('Wave 12. Ready')
+    expect(readBoard(boardText()).rows.map((row) => row.waiting)).toEqual([
+      'Wave 11. Ready',
+      'Wave 12. Ready',
+    ])
   })
 
   it.each([
@@ -871,7 +874,10 @@ describe('canon tasks waves', () => {
         },
       ],
     })
-    expect(boardText()).toContain("Wave 2. Launch on the operator's word")
+    expect(readBoard(boardText()).rows.map((row) => row.waiting)).toEqual([
+      "Wave 1. Launch on the operator's word",
+      "Wave 2. Launch on the operator's word",
+    ])
   })
 
   it('should write no row when one new note runs past the cap', async () => {

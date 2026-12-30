@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
-import { tasksDir } from '@/tasks/archive'
+import { removePriorityRow, tasksDir } from '@/tasks/archive'
 import {
   type Board,
   blockTask,
@@ -15,6 +15,7 @@ import {
   placeTask,
   promoteTask,
   renderBoard,
+  rerenderRow,
   rewriteNotes,
   touchesCell,
 } from '@/tasks/board'
@@ -255,6 +256,102 @@ describe('parseBoard', () => {
     expect(parsed(text).groups['Needs a plan'][0]?.waiting).toBe(
       'Waits on `a \\| b` merging',
     )
+  })
+})
+
+describe('parseBoard under wave headings', () => {
+  const TABLE = [
+    '',
+    '| Task | Touches | Launch | Waiting on |',
+    '| ---- | ------- | ------ | ---------- |',
+  ]
+
+  function upNext(text: string): (readonly [string, string | undefined])[] {
+    return parsed(text).groups['Up next'].map(
+      (row) => [row.stem, row.waiting] as const,
+    )
+  }
+
+  it('should open each note with the wave its heading names', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Ready |',
+      '',
+      '### Wave 2',
+      ...TABLE,
+      '| [Two](two.md) |  |  | After one |',
+      '',
+      '### Not in a wave',
+      ...TABLE,
+      '| [Three](three.md) |  |  | Held |',
+    )
+
+    expect(upNext(text)).toEqual([
+      ['one', 'Wave 1. Ready'],
+      ['two', 'Wave 2. After one'],
+      ['three', 'Held'],
+    ])
+    expect(parsed(text).notes['Up next']).toEqual([])
+  })
+
+  it('should take the heading over a wave the cell opens with', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Wave 4. Ready |',
+    )
+
+    expect(upNext(text)).toEqual([['one', 'Wave 1. Ready']])
+  })
+
+  it('should keep another H3 as a note and end the wave above it', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      ...TABLE,
+      '| [One](one.md) |  |  | Ready |',
+      '',
+      '### Waiting for the design',
+      ...TABLE,
+      '| [Two](two.md) |  |  | The mark |',
+      '| [Three](three.md) |  |  | Wave 2. The mark |',
+    )
+
+    expect(upNext(text)).toEqual([
+      ['one', 'Wave 1. Ready'],
+      ['two', 'The mark'],
+      ['three', 'Wave 2. The mark'],
+    ])
+    expect(parsed(text).notes['Up next']).toEqual([
+      '### Waiting for the design',
+    ])
+  })
+
+  it('should keep a wave heading outside Up next as a note', () => {
+    const text = board(
+      '## Up next',
+      '',
+      '### Wave 1',
+      '',
+      '## Needs a plan',
+      '',
+      '### Wave 2',
+      '',
+      '| Task | Waiting on |',
+      '| ---- | ---------- |',
+      '| [One](one.md) | Not planned yet |',
+    )
+
+    expect(parsed(text).groups['Needs a plan'][0]?.waiting).toBe(
+      'Not planned yet',
+    )
+    expect(parsed(text).notes['Needs a plan']).toEqual(['### Wave 2'])
   })
 })
 
@@ -1531,6 +1628,173 @@ describe('rewriteNotes', () => {
     expect([rewritten.ok, blocked.ok]).toEqual([true, true])
     expect(
       parsed(await text()).groups['Up next'].map((row) => row.waiting),
-    ).toEqual(['Wave 2. Ready', 'Wave 1. Held'])
+    ).toEqual(['Wave 1. Held', 'Wave 2. Ready'])
+  })
+})
+
+describe('a board numbering its waves', () => {
+  const HEADER = [
+    '| Task | Touches | Launch | Waiting on |',
+    '| ---- | ------- | ------ | ---------- |',
+  ]
+  const STEMS = ['one', 'two', 'three', 'four'] as const
+  /** Four rows as a board written before the headings held them, out of wave order. */
+  const OLD_FORM = [
+    '## Up next',
+    '',
+    ...HEADER,
+    '| [one](one.md) |  |  | Held |',
+    '| [two](two.md) |  | worker, opus, high, background | Wave 10. Later |',
+    '| [three](three.md) |  |  | Wave 2. First |',
+    '| [four](four.md) |  |  | Wave 10. Also later |',
+  ]
+
+  beforeEach(async () => {
+    for (const stem of STEMS) await seedTask(stem, { title: stem })
+  })
+
+  /** The Up next section as the file holds it, from its heading to the next group. */
+  async function drawn(): Promise<string[]> {
+    const text = await readFile(orderingPath(ROOT), 'utf8')
+    const lines = text.split('\n')
+    return lines.slice(
+      lines.indexOf('## Up next') + 2,
+      lines.indexOf('## Needs a plan') - 1,
+    )
+  }
+
+  it('should draw an old board with a table per wave and lose no row', async () => {
+    await seedBoard(...OLD_FORM)
+
+    await rerenderRow(ROOT, 'one')
+
+    expect(await drawn()).toEqual([
+      '### Wave 2',
+      '',
+      ...HEADER,
+      '| [three](three.md) |  |  | First |',
+      '',
+      '### Wave 10',
+      '',
+      ...HEADER,
+      '| [two](two.md) |  | worker, opus, high, background | Later |',
+      '| [four](four.md) |  |  | Also later |',
+      '',
+      '### Not in a wave',
+      '',
+      ...HEADER,
+      '| [one](one.md) |  |  | Held |',
+    ])
+  })
+
+  it('should write the same file on a second write', async () => {
+    await seedBoard(...OLD_FORM)
+    await rerenderRow(ROOT, 'one')
+    const once = await readFile(orderingPath(ROOT), 'utf8')
+
+    await rerenderRow(ROOT, 'one')
+
+    expect(await readFile(orderingPath(ROOT), 'utf8')).toBe(once)
+  })
+
+  it('should draw one plain table when no row has a wave', async () => {
+    const rows = [
+      '| [one](one.md) |  |  | Held |',
+      '| [two](two.md) |  |  | After Wave 2. lands |',
+    ]
+    await seedBoard('## Up next', '', ...HEADER, ...rows)
+
+    await rerenderRow(ROOT, 'one')
+
+    expect(await drawn()).toEqual([...HEADER, ...rows])
+  })
+
+  it('should go back to one plain table once the last wave empties', async () => {
+    await seedBoard(...OLD_FORM)
+
+    for (const stem of ['two', 'three', 'four']) {
+      await blockTask(ROOT, stem, 'Held')
+    }
+
+    expect(await drawn()).toEqual([
+      ...HEADER,
+      '| [four](four.md) |  |  | Held |',
+      '| [three](three.md) |  |  | Held |',
+      '| [one](one.md) |  |  | Held |',
+      '| [two](two.md) |  | worker, opus, high, background | Held |',
+    ])
+  })
+
+  it('should drop the heading of a wave an archive emptied', async () => {
+    await seedBoard(...OLD_FORM)
+    await rerenderRow(ROOT, 'one')
+    const { text } = removePriorityRow(
+      await readFile(orderingPath(ROOT), 'utf8'),
+      'three',
+    )
+    await writeFile(orderingPath(ROOT), text)
+
+    await rerenderRow(ROOT, 'one')
+
+    expect((await drawn()).filter((line) => line.startsWith('### '))).toEqual([
+      '### Wave 10',
+      '### Not in a wave',
+    ])
+  })
+
+  it('should move a row under the heading its typed note names', async () => {
+    await seedBoard(...OLD_FORM)
+
+    const outcome = await blockTask(ROOT, 'one', 'Wave 2. Ready')
+
+    expect(outcome).toMatchObject({ ok: true, position: 1 })
+    expect((await drawn()).slice(0, 6)).toEqual([
+      '### Wave 2',
+      '',
+      ...HEADER,
+      '| [one](one.md) |  |  | Ready |',
+      '| [three](three.md) |  |  | First |',
+    ])
+  })
+
+  it('should keep the wave of a row moved above one in another', async () => {
+    await seedBoard(...OLD_FORM)
+
+    const outcome = await moveTask(ROOT, 'four', { before: 'three' })
+
+    expect(outcome).toMatchObject({ ok: true, position: 3 })
+    expect(await stemsUnder('Up next')).toEqual(['three', 'two', 'four', 'one'])
+  })
+
+  it('should report where a row given no position lands when its wave changes', async () => {
+    await seedPlan('one', ['src/a.ts'])
+    await seedTask('one', { title: 'one', plans: ['one'] })
+    await seedBoard(...OLD_FORM)
+
+    const outcome = await placeTask(ROOT, 'one', 'Up next', {
+      waiting: 'Wave 2. Ready',
+    })
+
+    expect(outcome).toMatchObject({ ok: true, position: 1 })
+    expect(outcome).not.toHaveProperty('kept')
+  })
+
+  it('should keep a note and another H3 above the waves as written', async () => {
+    await seedBoard(
+      ...OLD_FORM,
+      '',
+      '### Waiting for the design',
+      '',
+      'Ask before these.',
+    )
+
+    await rerenderRow(ROOT, 'one')
+
+    expect((await drawn()).slice(0, 4)).toEqual([
+      '### Waiting for the design',
+      'Ask before these.',
+      '',
+      '### Wave 2',
+    ])
   })
 })

@@ -12,6 +12,11 @@ import {
   ORDINAL_WORDS,
   type OrdinalWord,
 } from '@/tasks/validate/types'
+import {
+  readWaveSection,
+  restoreMarker,
+  type SectionWave,
+} from '@/tasks/wave-headings'
 
 export const ORDERING_FILE = 'priority.md'
 const BACKLOG_FILE = 'backlog.md'
@@ -286,6 +291,7 @@ export function readBoard(text: string): {
 
   let group: BoardGroup | undefined
   let header: string[] | undefined
+  let wave: SectionWave
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? ''
@@ -293,6 +299,7 @@ export function readBoard(text: string): {
     if (heading) {
       group = groupOfHeading(heading[1])
       header = undefined
+      wave = undefined
       if (group && groups.includes(group)) {
         findings.push({
           kind: 'group-doubled',
@@ -308,6 +315,8 @@ export function readBoard(text: string): {
     if (!group) continue
 
     if (!isRowLine(line)) {
+      const opened = group === 'Up next' ? readWaveSection(line) : undefined
+      if (opened) wave = opened.wave
       header = undefined
       continue
     }
@@ -358,7 +367,8 @@ export function readBoard(text: string): {
     const task = taskAt >= 0 ? (cells[taskAt] ?? '') : ''
     const target = linkTarget(task)
     const plan = planAt >= 0 ? linkTarget(cells[planAt] ?? '') : undefined
-    const waiting = waitingAt >= 0 ? (cells[waitingAt] ?? '') : undefined
+    const waiting =
+      waitingAt >= 0 ? restoreMarker(wave, cells[waitingAt] ?? '') : undefined
     const launch = launchAt >= 0 ? (cells[launchAt] ?? '') : undefined
 
     if (launch && readLaunch(launch) === undefined) {
