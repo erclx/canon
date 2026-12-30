@@ -12,7 +12,12 @@ import {
   waveInputProblem,
 } from '@/commands/pr/merge-wave'
 import { rowMessage } from '@/commands/pr/wave-text'
-import { failureLines, ghAnswer, refusalText } from '@/commands/pr/merge'
+import {
+  failureLines,
+  ghAnswer,
+  messageText,
+  refusalText,
+} from '@/commands/pr/merge'
 
 describe('refusalText for standing-stale', () => {
   it('should name gh pr update-branch for a release-please pull request', () => {
@@ -45,6 +50,22 @@ describe('refusalText for standing-stale', () => {
 
     expect(text).toContain('Update the branch and wait for CI')
     expect(text).not.toContain('gh pr update-branch')
+  })
+})
+
+describe('messageText', () => {
+  it('should print the title over the description on a refused draft', () => {
+    const record = {
+      reason: 'pull-draft',
+      title: 'feat: x (#7)',
+      description: 'body',
+    }
+
+    expect(messageText(record)).toBe('feat: x (#7)\n\nbody\n')
+  })
+
+  it('should print nothing when the body composed to no message', () => {
+    expect(messageText({ title: 'feat: x (#7)' })).toBeUndefined()
   })
 })
 
@@ -239,6 +260,7 @@ describe('waveInputProblem', () => {
     [[], {}],
     [['7'], {}],
     [['7'], { dryRun: true }],
+    [['7'], { allowCiNotStarted: true }],
     [['7', 'feat/next-row'], { whenReady: true }],
     [['7'], { whenReady: true, release: true, wait: '0' }],
   ])('should accept %j with %j', (pulls, opts) => {
@@ -251,6 +273,12 @@ describe('waveInputProblem', () => {
     ['a limit without the wait', ['7'], { wait: '5' }, '--when-ready'],
     ['no pull named', [], { whenReady: true }, 'by number or branch'],
     ['a dry run', ['7'], { whenReady: true, dryRun: true }, '--dry-run'],
+    [
+      'a way past CI',
+      ['7'],
+      { whenReady: true, allowCiNotStarted: true },
+      '--allow-ci-not-started',
+    ],
     ['a limit in words', ['7'], { whenReady: true, wait: '2h' }, '--wait'],
     ['a # form', ['#7'], { whenReady: true }, '#7'],
     ['zero', ['0'], { whenReady: true }, '"0"'],
@@ -379,6 +407,25 @@ describe('rowMessage', () => {
     )
 
     expect(message).toMatch(/Failed: lint\..*Canceled.*rerun: tests\./)
+  })
+
+  it('should say what GitHub gave as the reason on checks it never started', () => {
+    const message = rowMessage(
+      {
+        name: '7',
+        state: 'left',
+        reason: 'ci-not-started',
+        failed: [
+          { name: 'tests', conclusion: 'failure', message: 'Payments failed.' },
+          { name: 'lint', conclusion: 'failure', message: 'Payments failed.' },
+        ],
+      },
+      () => undefined,
+    )
+
+    expect(message).toBe(
+      'GitHub never started: tests, lint. It said: Payments failed.',
+    )
   })
 
   it('should name the command that takes the hold off a held row', () => {

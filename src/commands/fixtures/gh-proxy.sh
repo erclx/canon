@@ -64,6 +64,9 @@ case "$*" in
   }
   [ -f "$fx/files.json" ] && jq -r "$f" "$fx/files.json" || echo '[{"filename":"src/a.ts","status":"added"}]' | jq -r "$f"
   ;;
+*"/check-runs/"*"/annotations"*) cat "$fx/annotations.json" 2>/dev/null || exit 1 ;;
+# checks-all.json holds every attempt of a rerun, which the default listing leaves out.
+*"/check-runs"*"filter=all"*) cat "$fx/checks-all.json" 2>/dev/null || cat "$fx/checks.json" ;;
 *"/check-runs"*)
   # pull-later.json replaces the pull request once the checks are read, as a change arriving mid-merge does.
   [ -f "$fx/pull-later.json" ] && mv "$fx/pull-later.json" "$fx/pull.json"
@@ -78,6 +81,10 @@ case "$*" in
   call="$*"
   id=${call##*/actions/jobs/}
   cat "$fx/log-${id%/logs}.txt" 2>/dev/null || exit 1
+  ;;
+*"/actions/jobs/"*)
+  call="$*"
+  cat "$fx/job-${call##*/actions/jobs/}.json" 2>/dev/null || exit 1
   ;;
 *"/actions/runs/"*"/jobs"*) [ -f "$fx/jobs.json" ] && cat "$fx/jobs.json" || exit 1 ;;
 *"/actions/runs/"[0-9]*) [ -f "$fx/run.json" ] && cat "$fx/run.json" || exit 1 ;;

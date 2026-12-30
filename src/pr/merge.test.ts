@@ -1214,12 +1214,43 @@ describe('merge', () => {
     expect(puts).toEqual([])
   })
 
-  it('should refuse a dry run the same way it refuses a merge', async () => {
-    const { api } = harness({ pull: { isDraft: true } })
+  it.each<[string, Fixture, string]>([
+    ['a draft', { pull: { isDraft: true } }, 'pull-draft'],
+    [
+      'failing checks',
+      { checks: { state: 'failing', isConflicted: false } },
+      'ci-failing',
+    ],
+  ])(
+    'should refuse a dry run over %s with the whole message it would send',
+    async (_name, fixture, reason) => {
+      const credit = 'Co-Authored-By: A <a@b.c>'
+      const { api, puts } = harness({
+        ...fixture,
+        commits: [`feat: x\n\n${credit}`],
+      })
+
+      const record = await merge(api, { number: 2544, isDryRun: true })
+
+      expect(record).toMatchObject({
+        reason,
+        isOk: false,
+        title: 'feat(pr): add a merge verb (#2544)',
+        description: `${SUMMARY_BLOCK}\n\n${KEY_CHANGES_BLOCK}\n\n${CONTEXT_BLOCK}\n\n${credit}`,
+      })
+      expect(puts).toEqual([])
+    },
+  )
+
+  it('should refuse a draft as a draft when its body composes to no message', async () => {
+    const { api } = harness({
+      pull: { isDraft: true, body: KEY_CHANGES_BLOCK },
+    })
 
     const record = await merge(api, { number: 2544, isDryRun: true })
 
-    expect(record).toMatchObject({ reason: 'pull-draft', isOk: false })
+    expect(record.reason).toBe('pull-draft')
+    expect(record.description).toBeUndefined()
   })
 
   it('should refuse head-moved on a 409 rather than read it as a merge', async () => {
@@ -1486,6 +1517,103 @@ describe('merge over page markup', () => {
     expect(await merge(api, { number: 2544, isDryRun: false })).toMatchObject({
       reason: 'merged',
     })
+  })
+})
+
+describe('merge over checks GitHub never started', () => {
+  const failed = [
+    {
+      name: 'tests',
+      conclusion: 'failure',
+      message: 'The job was not started because payments have failed.',
+    },
+  ]
+  const notStarted: ChecksGate = {
+    state: 'failing',
+    isConflicted: false,
+    failed,
+    isNotStarted: true,
+  }
+  const flagged = { number: 2544, isDryRun: false, allowsNotStarted: true }
+
+  it('should refuse ci-not-started, name why, and send no write', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'ci-not-started',
+      isOk: false,
+      failed,
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should merge under the flag, pinned to the head it read, and name what it went past', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, flagged)
+
+    expect(record).toMatchObject({ reason: 'merged', notStarted: failed })
+    expect(puts).toMatchObject([{ sha: HEAD }])
+  })
+
+  it('should name what the flag goes past on a dry run', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, { ...flagged, isDryRun: true })
+
+    expect(record).toMatchObject({ reason: 'dry-run', notStarted: failed })
+    expect(puts).toEqual([])
+  })
+
+  it.each<[string, Fixture, string]>([
+    [
+      'a check that ran and failed',
+      { checks: { state: 'failing', isConflicted: false, failed } },
+      'ci-failing',
+    ],
+    [
+      'a check still running',
+      { checks: { state: 'pending', isConflicted: false } },
+      'ci-pending',
+    ],
+    ['a draft', { checks: notStarted, pull: { isDraft: true } }, 'pull-draft'],
+    [
+      'a stale base',
+      { checks: notStarted, standing: { standing: 'stale' } },
+      'standing-stale',
+    ],
+    ['a hold', { checks: notStarted, pull: { isHeld: true } }, 'held'],
+  ])(
+    'should still refuse %s under the flag and send no write',
+    async (_name, fixture, reason) => {
+      const { api, puts } = harness(fixture)
+
+      const record = await merge(api, flagged)
+
+      expect(record.reason).toBe(reason)
+      expect(puts).toEqual([])
+    },
+  )
+
+  it("should refuse not-mergeable with GitHub's words after one write when the base requires the check", async () => {
+    const answer = {
+      status: 405,
+      message: 'Required status check "tests" is failing.',
+    }
+    const { api, puts } = harness({
+      checks: notStarted,
+      outcome: { kind: 'not-mergeable', answer },
+    })
+
+    const record = await merge(api, flagged)
+
+    expect(record).toMatchObject({
+      reason: 'not-mergeable',
+      failure: { step: 'merge', ...answer },
+    })
+    expect(puts).toHaveLength(1)
   })
 })
 

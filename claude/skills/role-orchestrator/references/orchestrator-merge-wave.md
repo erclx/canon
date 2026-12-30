@@ -1,6 +1,6 @@
 ---
 title: Orchestrator merge wave
-description: The one command that merges a granted wave as its rows clear, the grant it runs under, and the act each way of ending asks for
+description: The one command that merges a granted wave as its rows clear, the grant it runs under, the act each way of ending asks for, and how to work while CI cannot start
 ---
 
 # Merging a wave
@@ -71,6 +71,7 @@ Its `reason` says who.
 
 - `standing-stale` or `standing-conflict`: send the branch's session to update it, per `### A stale refusal` in `orchestrator-output.md`
 - `ci-failing`: read `failed`. A check reading `cancelled` never finished, so rerun it, and send any other to the branch's session.
+  - `ci-not-started`: GitHub never ran the checks, so follow `## While CI cannot start`
 - `not-marked-ready`: run `canon pr lift <number>`, since every gate reads clear
 - `page-markup`: have the branch's session take the text under `markup` out of the body, or put it in a code span
 - `merge-unclear`: read the pull request on GitHub before running anything again
@@ -83,3 +84,24 @@ Its `reason` says who.
 - `no-release` means none was open once the last merge's runs had ended. Only release-please is recognized, so report another tool's release as one to merge by hand.
 - A stale release has no session behind it, so refresh its branch per `orchestrator-release.md`
 - After a merged one, run that file's `## After the merge`
+
+## While CI cannot start
+
+`ci-not-started` means GitHub failed the checks without running them, as when a private repository runs out of included minutes. Nothing on the branch is broken, so send it to no session as a fix. Each entry under `failed` carries GitHub's reason as `message`.
+
+- Put that reason to the operator once for every pull request it holds, since only they can clear the account
+- Keep the builds and reviews moving, since neither needs CI
+- Have each branch's session run the project's full check on its own machine at the head, and report the command and its result. Nothing else vouches for the change.
+
+### Merging with no CI result
+
+The operator decides this for one pull request at a time, after its reviews close and its local check passes. A grant naming a wave does not cover it, and `--when-ready` refuses the flag.
+
+```bash
+canon pr lift <number> --allow-ci-not-started --json
+canon pr merge <number> --allow-ci-not-started --json
+```
+
+- `ci-failing` under the flag means a check ran and failed, now or on an earlier attempt, or one has not passed yet. Read `failed` and treat it as any other failure.
+- `not-mergeable` means the base requires a check that never started, so GitHub holds the merge itself. Tell the operator to wait for new minutes or raise the spending limit, then rerun the jobs.
+- Only the operator may change the base's rules, and no session does it for them

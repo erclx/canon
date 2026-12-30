@@ -5,7 +5,9 @@ import {
   type CheckRunListing,
   collapseChecks,
   type FailedCheck,
+  isNeverStarted,
   missesGatingCheck,
+  type RawJob,
   type RawStatus,
   type RawWorkflowRun,
   requiredChecks,
@@ -13,6 +15,8 @@ import {
   type StalledRun,
   stallCandidates,
   stalledRuns,
+  unprovenFailures,
+  unstartedCandidates,
   withMergeState,
 } from '@/pr/checks'
 import {
@@ -78,6 +82,8 @@ export const LIFT_REFUSALS: Record<
     'The head or the base did not resolve, which a fork or a deleted head leaves, so its standing is unread and waits on a person.',
   'ci-pending': 'A check run on the tip has yet to conclude.',
   'ci-failing': 'A check run on the tip failed.',
+  'ci-not-started':
+    'GitHub never started the failing checks on the tip, so CI says nothing about the change. Clear the cause it names and rerun them. The operator alone may go past it, with `--allow-ci-not-started`.',
   'ci-conflicted':
     'The branch conflicts with its base, so no run will start for the tip.',
   'ci-stalled':
@@ -342,14 +348,92 @@ export async function readChecksGate(
       reading.running === undefined || read.kind !== 'unreachable'
         ? reading.running
         : [...reading.running, UNREAD_STATUSES]
+    // Only a failing reading pays for the job reads.
+    const messages =
+      reading.state === 'failing'
+        ? await readNotStarted(
+            root,
+            tip,
+            unstartedCandidates(tip, listing, required, statuses),
+            required,
+          )
+        : undefined
+    const failed = reading.failed?.map((check) => {
+      const message = messages?.get(check.name)
+      return message === undefined ? check : { ...check, message }
+    })
     return {
       state: reading.state,
       isConflicted: reading.conflicted,
       ...(reading.advisory !== undefined && { advisory: reading.advisory }),
       ...(running !== undefined && { running }),
       ...(stalled.length > 0 && { stalled }),
-      ...(reading.failed !== undefined && { failed: reading.failed }),
+      ...(failed !== undefined && { failed }),
+      ...(messages !== undefined && { isNotStarted: true }),
     }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * GitHub's message for each candidate by check name, once every one is proven
+ * never started. Undefined when a job ran, an earlier attempt really failed, or
+ * any read came back without its answer, so doubt always reads as a failure.
+ */
+async function readNotStarted(
+  root: string,
+  tip: string,
+  candidates: ReturnType<typeof unstartedCandidates>,
+  required: ReadonlySet<string> | undefined,
+): Promise<ReadonlyMap<string, string> | undefined> {
+  if (candidates.length === 0) return undefined
+  if (!(await areNeverStarted(root, candidates))) return undefined
+
+  const everyAttempt = await readJson<CheckRunListing>(
+    root,
+    `commits/${tip}/check-runs?per_page=100&filter=all`,
+  )
+  const earlier =
+    everyAttempt && unprovenFailures(tip, candidates, everyAttempt, required)
+  if (!earlier || !(await areNeverStarted(root, earlier))) return undefined
+
+  const messages = await Promise.all(
+    candidates.map(async ({ id, name }) => {
+      const notes = await readJson<readonly { message?: unknown }[]>(
+        root,
+        `check-runs/${id}/annotations`,
+      )
+      const message = Array.isArray(notes) ? notes[0]?.message : undefined
+      return [name ?? '', message] as const
+    }),
+  )
+  const named = messages.flatMap(([name, message]) =>
+    typeof message === 'string' && message !== ''
+      ? [[name, message] as const]
+      : [],
+  )
+  return named.length === candidates.length ? new Map(named) : undefined
+}
+
+/** Whether the job behind every run was never started, false for one that cannot be read. */
+async function areNeverStarted(
+  root: string,
+  runs: readonly { readonly id?: number }[],
+): Promise<boolean> {
+  const jobs = await Promise.all(
+    // An Actions check run and its job share one id.
+    runs.map(({ id }) => readJson<RawJob>(root, `actions/jobs/${id}`)),
+  )
+  return jobs.every((job) => job !== undefined && isNeverStarted(job))
+}
+
+/** One repository read, undefined when it failed or did not parse. */
+async function readJson<T>(root: string, path: string): Promise<T | undefined> {
+  const text = await gh(root, ['api', `repos/{owner}/{repo}/${path}`])
+  if (text === null) return undefined
+  try {
+    return JSON.parse(text) as T
   } catch {
     return undefined
   }
@@ -448,11 +532,22 @@ export function warnAdvisory(advisory: readonly string[] | undefined): void {
   }
 }
 
-/** Names each gating check a `ci-failing` refusal carries, with its conclusion and link. */
+/** Names each check GitHub never started that the flag went past, with GitHub's reason. */
+export function warnNotStarted(
+  checks: readonly FailedCheck[] | undefined,
+): void {
+  for (const check of checks ?? []) {
+    logWarn(
+      `not started: ${check.name || 'an unnamed check'} never ran, and --allow-ci-not-started went past it. GitHub said: ${check.message}`,
+    )
+  }
+}
+
+/** Names each gating check a CI refusal carries, with its conclusion, link, and GitHub's reason. */
 export function warnFailed(failed: readonly FailedCheck[] | undefined): void {
   for (const check of failed ?? []) {
     logWarn(
-      `failed: ${check.name || 'an unnamed check'} concluded ${check.conclusion}${check.url === undefined ? '' : `, ${check.url}`}`,
+      `failed: ${check.name || 'an unnamed check'} concluded ${check.conclusion}${check.url === undefined ? '' : `, ${check.url}`}${check.message === undefined ? '' : `. GitHub said: ${check.message}`}`,
     )
   }
 }

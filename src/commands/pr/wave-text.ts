@@ -52,6 +52,11 @@ export function rowMessage(
       .filter((part) => part !== '')
       .join(' ')
   }
+  if (reason === 'ci-not-started' && failed.length > 0) {
+    const names = failed.map((check) => check.name).join(', ')
+    const said = [...new Set(failed.flatMap((check) => check.message ?? []))]
+    return `GitHub never started: ${names}. It said: ${said.join(' ')}`
+  }
   const liftText = Object.entries(LIFT_REFUSALS).find(
     ([code]) => code === reason,
   )?.[1]

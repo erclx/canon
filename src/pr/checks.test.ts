@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   collapseChecks,
+  isNeverStarted,
   missesGatingCheck,
+  type RawCheckRun,
+  type RawJob,
   type RawWorkflowRun,
   requiredChecks,
   STALL_SECONDS,
   stallCandidates,
   stalledRuns,
+  unprovenFailures,
+  unstartedCandidates,
   withMergeState,
 } from '@/pr/checks'
 
@@ -913,5 +918,181 @@ describe('collapseChecks naming the failing checks', () => {
     expect(reading.failed).toEqual([
       { name: 'vercel', conclusion: 'error', url: 'https://vercel.com/o/r/1' },
     ])
+  })
+})
+
+describe('isNeverStarted', () => {
+  // The record GitHub gives a job it refused to start over billing.
+  const UNSTARTED: RawJob = {
+    conclusion: 'failure',
+    steps: [],
+    runner_id: 0,
+    runner_name: '',
+  }
+
+  it('should read a failure with no step and no runner as never started', () => {
+    expect(isNeverStarted(UNSTARTED)).toBe(true)
+  })
+
+  it.each<[string, RawJob]>([
+    [
+      'a job that failed at its first step',
+      { ...UNSTARTED, steps: [{}], runner_id: 9, runner_name: 'Actions 9' },
+    ],
+    [
+      'a job a runner took before any step',
+      { ...UNSTARTED, runner_id: 9, runner_name: 'Actions 9' },
+    ],
+    // A job canceled in the queue has no step and no runner either.
+    ['a job canceled in the queue', { ...UNSTARTED, conclusion: 'cancelled' }],
+    ['a record naming no steps', { conclusion: 'failure', runner_id: 0 }],
+    ['a record naming no runner', { conclusion: 'failure', steps: [] }],
+  ])('should not read %s as never started', (_name, job) => {
+    expect(isNeverStarted(job)).toBe(false)
+  })
+})
+
+describe('unstartedCandidates', () => {
+  const run = (name: string, over: Partial<RawCheckRun> = {}): RawCheckRun => ({
+    name,
+    id: name.length,
+    head_sha: TIP,
+    status: 'completed',
+    conclusion: 'failure',
+    app: { slug: 'github-actions' },
+    ...over,
+  })
+  const passed = run('lint', { conclusion: 'success' })
+  const names = (
+    runs: readonly RawCheckRun[],
+    required?: ReadonlySet<string>,
+    statuses: Parameters<typeof unstartedCandidates>[3] = [],
+  ): (string | undefined)[] =>
+    unstartedCandidates(
+      TIP,
+      { total_count: runs.length, check_runs: runs },
+      required,
+      statuses,
+    ).map((candidate) => candidate.name)
+
+  it('should name each failed Actions run when every other check passed', () => {
+    expect(names([run('tests'), run('e2e'), passed])).toEqual(['tests', 'e2e'])
+  })
+
+  it.each<[string, readonly RawCheckRun[]]>([
+    [
+      'another check is still running',
+      [run('tests'), run('e2e', { status: 'in_progress', conclusion: null })],
+    ],
+    [
+      'another app reported a failure',
+      [run('tests'), run('scan', { app: { slug: 'some-app' } })],
+    ],
+    [
+      'another run was canceled',
+      [run('a'), run('b2', { conclusion: 'cancelled' })],
+    ],
+    ['the failed run carries no id', [run('tests', { id: undefined })]],
+    ['nothing failed', [passed]],
+  ])('should name none when %s', (_name, runs) => {
+    expect(names(runs)).toEqual([])
+  })
+
+  it('should name none when a commit status failed beside the run', () => {
+    expect(
+      names([run('tests')], undefined, [{ context: 'ci', state: 'failure' }]),
+    ).toEqual([])
+  })
+
+  it('should name none when the status list is unread and every check gates', () => {
+    expect(names([run('tests')], undefined, null)).toEqual([])
+  })
+
+  it('should name none when a required check has not reported', () => {
+    expect(names([run('tests')], new Set(['tests', 'build']))).toEqual([])
+  })
+
+  it('should leave out a failed run the base does not require', () => {
+    expect(names([run('tests'), run('extra')], new Set(['tests']))).toEqual([
+      'tests',
+    ])
+  })
+})
+
+describe('unprovenFailures', () => {
+  const row = (
+    id: number,
+    name: string,
+    conclusion = 'failure',
+  ): RawCheckRun => ({
+    id,
+    name,
+    head_sha: TIP,
+    status: 'completed',
+    conclusion,
+  })
+  const candidate = row(9, 'build')
+  const ids = (
+    earlier: readonly RawCheckRun[],
+    required?: ReadonlySet<string>,
+  ): (number | undefined)[] | undefined => {
+    const runs = [candidate, ...earlier]
+    return unprovenFailures(
+      TIP,
+      [candidate],
+      { total_count: runs.length, check_runs: runs },
+      required,
+    )?.map((run) => run.id)
+  }
+
+  it('should name an earlier failure of the check that never started', () => {
+    expect(ids([row(4, 'build')])).toEqual([4])
+  })
+
+  it('should name an earlier failure of a check the rerun skipped', () => {
+    expect(ids([row(4, 'tests'), row(8, 'tests', 'skipped')])).toEqual([4])
+  })
+
+  // GitHub lists a skipped matrix job once, under its name before expansion.
+  it('should name an earlier matrix failure whose skipped rerun has another name', () => {
+    expect(
+      ids([
+        row(4, '20 - Unit Test'),
+        row(8, '$' + '{{ matrix.version }} - Unit Test', 'skipped'),
+      ]),
+    ).toEqual([4])
+  })
+
+  it('should pass over a failure a newer run of the same check cleared', () => {
+    expect(ids([row(4, 'tests'), row(6, 'tests', 'success')])).toEqual([])
+  })
+
+  it('should name a failure newer than the run that passed', () => {
+    expect(ids([row(4, 'tests', 'success'), row(6, 'tests')])).toEqual([6])
+  })
+
+  it('should pass over an earlier run that was canceled', () => {
+    expect(ids([row(4, 'tests', 'cancelled')])).toEqual([])
+  })
+
+  it('should pass over a failure on another commit', () => {
+    expect(ids([{ ...row(4, 'tests'), head_sha: PRIOR }])).toEqual([])
+  })
+
+  it('should name only the failures of required checks when the base lists any', () => {
+    expect(
+      ids([row(3, 'macOS'), row(4, 'tests')], new Set(['build', 'tests'])),
+    ).toEqual([4])
+  })
+
+  it('should answer undefined when the listing holds more than it returned', () => {
+    expect(
+      unprovenFailures(
+        TIP,
+        [candidate],
+        { total_count: 101, check_runs: [candidate] },
+        undefined,
+      ),
+    ).toBeUndefined()
   })
 })

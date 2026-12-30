@@ -65,6 +65,7 @@ const STAGE_OF_REASON: Readonly<Record<string, FlightStage>> = {
   'standing-conflict': 'rebase',
   'ci-pending': 'checks',
   'ci-failing': 'checks',
+  'ci-not-started': 'checks',
   'ci-conflicted': 'rebase',
   'ci-stalled': 'checks',
   'ci-timeout': 'checks',

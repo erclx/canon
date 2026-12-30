@@ -62,6 +62,7 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   unread: 'waits',
   'no-pull': 'waits',
   'ci-failing': 'needs-someone',
+  'ci-not-started': 'needs-someone',
   'ci-conflicted': 'needs-someone',
   'ci-stalled': 'needs-someone',
   'standing-stale': 'needs-someone',

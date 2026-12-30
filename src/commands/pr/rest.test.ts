@@ -861,6 +861,112 @@ describe('canon pr reads through REST alone', () => {
       expect(record).toMatchObject({ reason: 'ci-failing' })
     })
 
+    describe('over a job GitHub never started', () => {
+      const MESSAGE = 'The job was not started because payments have failed.'
+      const failedRun = (id: number) => ({
+        head_sha: tip,
+        status: 'completed',
+        conclusion: 'failure',
+        name: 'check',
+        id,
+        app: { slug: 'github-actions' },
+      })
+      const job = (steps: unknown[], runner: number) => ({
+        conclusion: 'failure',
+        steps,
+        runner_id: runner,
+        runner_name: runner === 0 ? '' : `Actions ${runner}`,
+      })
+
+      function stageUnstarted(): void {
+        stageClearPull()
+        writeFixture('checks.json', {
+          total_count: 1,
+          check_runs: [failedRun(9)],
+        })
+        writeFixture('job-9.json', job([], 0))
+        writeFixture('annotations.json', [{ message: MESSAGE }])
+      }
+
+      it('should refuse ci-not-started with the message GitHub gave', async () => {
+        stageUnstarted()
+
+        const { record, exit } = await runLift(['7', '--check'])
+
+        expect(record).toMatchObject({ reason: 'ci-not-started' })
+        const gates = record.gates as readonly Record<string, unknown>[]
+        expect(gates.find((gate) => gate.gate === 'ci')).toMatchObject({
+          failed: [{ name: 'check', conclusion: 'failure', message: MESSAGE }],
+        })
+        expect(exit).toBe(1)
+      })
+
+      it('should lift past it under --allow-ci-not-started', async () => {
+        stageUnstarted()
+
+        const { record, exit } = await runLift(['7', '--allow-ci-not-started'])
+
+        expect(record).toMatchObject({
+          reason: 'lifted',
+          notStarted: [{ name: 'check', message: MESSAGE }],
+        })
+        expect(exit).toBe(0)
+      })
+
+      it.each<[string, () => void]>([
+        ['the job ran', () => writeFixture('job-9.json', job([{}], 4))],
+        ['the job cannot be read', () => rmSync(join(tempDir, 'job-9.json'))],
+        [
+          'the message cannot be read',
+          () => rmSync(join(tempDir, 'annotations.json')),
+        ],
+        [
+          'an earlier attempt ran and failed',
+          () => {
+            writeFixture('checks-all.json', {
+              total_count: 2,
+              check_runs: [failedRun(9), failedRun(4)],
+            })
+            writeFixture('job-4.json', job([{}], 4))
+          },
+        ],
+        [
+          'the rerun skipped a check that failed before',
+          () => {
+            const skipped = {
+              ...failedRun(8),
+              name: 'tests',
+              conclusion: 'skipped',
+            }
+            writeFixture('checks.json', {
+              total_count: 2,
+              check_runs: [failedRun(9), skipped],
+            })
+            writeFixture('checks-all.json', {
+              total_count: 3,
+              check_runs: [
+                failedRun(9),
+                skipped,
+                { ...failedRun(4), name: 'tests' },
+              ],
+            })
+            writeFixture('job-4.json', job([{}], 4))
+          },
+        ],
+      ])(
+        'should stay ci-failing under the flag when %s',
+        async (_name, stage) => {
+          stageUnstarted()
+          stage()
+
+          const { record } = await runLift(['7', '--allow-ci-not-started'])
+
+          expect(record.reason).toBe('ci-failing')
+          expect(mutationCalls()).toBe(0)
+        },
+      )
+    })
+
     it('should refuse ci-pending on a partial status list when the rules require nothing', async () => {
       stageClearPull()
       writeFixture('status.json', {
@@ -1221,6 +1327,38 @@ describe('canon pr reads through REST alone', () => {
       })
       expect(exit).toBe(0)
       expect(mergeCall()).toBeUndefined()
+    })
+
+    it('should print the message on stdout and still exit 1 on a dry run over a draft', async () => {
+      stageReadyPull()
+      writeFixture(
+        'pull.json',
+        pullRow({
+          draft: true,
+          state: 'open',
+          title: 'feat(pr): add a merge verb',
+          body: '## Summary\n\n- One\n\n## Key changes\n\n- Two\n',
+        }),
+      )
+
+      const result = await execa(
+        process.execPath,
+        [CLI, 'pr', 'merge', '7', '--dry-run', '--root', repoRoot],
+        {
+          cwd: repoRoot,
+          reject: false,
+          timeout: RUN_TIMEOUT_MS,
+          env: {
+            PATH: `${join(tempDir, 'bin')}:${process.env.PATH}`,
+            FAKE_DIR: tempDir,
+          },
+        },
+      )
+
+      expect(result.stdout).toBe(
+        'feat(pr): add a merge verb (#7)\n\n## Summary\n\n- One\n\n## Key changes\n\n- Two',
+      )
+      expect(result.exitCode).toBe(1)
     })
 
     it('should refuse head-moved when the merge answers 409', async () => {

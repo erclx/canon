@@ -34,6 +34,8 @@ export interface FailedCheck {
   readonly conclusion: string
   /** The run or status page, absent when the API gave none. */
   readonly url?: string
+  /** Why GitHub says it never started the job, present only on one it did not start. */
+  readonly message?: string
 }
 
 /** What that endpoint returns, count and rows apart. */
@@ -251,6 +253,105 @@ function failedRows(
         : []
     })
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The fields of `repos/{owner}/{repo}/actions/jobs/<id>` that say whether it ran. */
+export interface RawJob {
+  readonly conclusion?: string | null
+  readonly steps?: readonly unknown[]
+  readonly runner_id?: number | null
+  readonly runner_name?: string | null
+}
+
+/**
+ * Whether GitHub failed a job without running it, read off the job's record and
+ * never the message beside it, whose wording can change. A field left out proves
+ * nothing, and a job canceled in the queue has no step or runner either.
+ */
+export function isNeverStarted(job: RawJob): boolean {
+  return (
+    job.conclusion === 'failure' &&
+    job.steps?.length === 0 &&
+    (job.runner_id === 0 || job.runner_id === null) &&
+    !job.runner_name
+  )
+}
+
+/**
+ * The failed Actions runs worth a job read, being every failure that gates the
+ * tip. Empty unless the tip would pass with those runs passing, so a check still
+ * running, canceled, unread, or failed from another app leaves nothing to ask.
+ */
+export function unstartedCandidates(
+  tip: string,
+  listing: CheckRunListing,
+  required: ReadonlySet<string> | undefined,
+  statuses: readonly RawStatus[] | null = [],
+): readonly (RawCheckRun & { readonly id: number })[] {
+  const reading = collapseChecks(tip, listing, required, statuses)
+  const failed = new Set(reading.failed?.map((check) => check.name))
+  const { kept } = newestPerCheck(
+    (listing.check_runs ?? []).filter((run) => run.head_sha === tip),
+  )
+  const candidates = kept.flatMap((run) =>
+    run.id !== undefined &&
+    run.conclusion === 'failure' &&
+    run.app?.slug === 'github-actions' &&
+    failed.has(run.name ?? '')
+      ? [{ ...run, id: run.id }]
+      : [],
+  )
+  const ids = new Set(candidates.map((run) => run.id))
+  const others = collapseChecks(
+    tip,
+    {
+      ...listing,
+      check_runs: listing.check_runs?.map((run) =>
+        run.id !== undefined && ids.has(run.id)
+          ? { ...run, conclusion: 'success' }
+          : run,
+      ),
+    },
+    required,
+    statuses,
+  )
+  return others.state === 'passing' ? candidates : []
+}
+
+/**
+ * Every other failure that could gate the tip and no newer pass cleared, off a
+ * `filter=all` listing. A rerun can skip a check that failed, under another name
+ * for a matrix job, so each name counts. Undefined on a partial listing.
+ */
+export function unprovenFailures(
+  tip: string,
+  candidates: readonly RawCheckRun[],
+  everyAttempt: CheckRunListing,
+  required: ReadonlySet<string> | undefined,
+): readonly RawCheckRun[] | undefined {
+  const listed = everyAttempt.check_runs ?? []
+  if ((everyAttempt.total_count ?? listed.length) > listed.length) {
+    return undefined
+  }
+
+  const runs = listed.filter((run) => run.head_sha === tip)
+  const gatesByName = required !== undefined && required.size > 0
+  const ids = new Set(candidates.map((run) => run.id))
+  const isCleared = (failure: RawCheckRun): boolean =>
+    runs.some(
+      (run) =>
+        run.name === failure.name &&
+        run.conclusion === 'success' &&
+        (run.id ?? 0) > (failure.id ?? 0),
+    )
+  return runs.filter(
+    (run) =>
+      !ids.has(run.id) &&
+      (!gatesByName || required.has(run.name ?? '')) &&
+      run.conclusion !== 'cancelled' &&
+      rollup([adapt(run)]) === 'failing' &&
+      !isCleared(run),
+  )
 }
 
 /** One row of `repos/{owner}/{repo}/actions/runs?head_sha=<sha>`. */

@@ -81,6 +81,8 @@ export type LiftRefusal =
   | 'standing-unknown'
   | 'ci-pending'
   | 'ci-failing'
+  /** GitHub started none of the failing checks, and every other gating check passed. */
+  | 'ci-not-started'
   | 'ci-conflicted'
   | 'ci-stalled'
   | 'ci-timeout'
@@ -115,7 +117,7 @@ export interface GateResult {
   readonly undrivenWaived?: number
   /** The tip runs queued with no job past the bound, named on a `ci-stalled` refusal. */
   readonly stalled?: readonly StalledRun[]
-  /** The gating checks that failed, with conclusion and link, named on a `ci-failing` refusal. */
+  /** The gating checks that failed, with conclusion and link, named on a `ci-failing` or `ci-not-started` refusal. */
   readonly failed?: readonly FailedCheck[]
   /** The results rows still pending, named on a `measurement-pending` refusal. */
   readonly pending?: readonly PendingRow[]
@@ -268,6 +270,35 @@ export interface ChecksGate {
   readonly stalled?: readonly StalledRun[]
   /** The gating checks that failed, present only on a `failing` state that named any. */
   readonly failed?: readonly FailedCheck[]
+  /** Set only when GitHub started none of `failed` and every other gating check passed. */
+  readonly isNotStarted?: boolean
+}
+
+/** Whether a reading clears the ci gate, a caller's word standing in only for checks GitHub never started. */
+export function clearsChecks(
+  reading: ChecksGate,
+  allowsNotStarted = false,
+): boolean {
+  return (
+    reading.state === 'passing' ||
+    (allowsNotStarted && reading.isNotStarted === true)
+  )
+}
+
+/** Why a `failing` reading refuses. */
+export function failingReason(
+  reading: ChecksGate,
+): 'ci-failing' | 'ci-not-started' {
+  return reading.isNotStarted === true ? 'ci-not-started' : 'ci-failing'
+}
+
+/** The checks GitHub never started that a cleared gate went past, absent when there were none. */
+export function notStartedOf(reading: ChecksGate): {
+  notStarted?: readonly FailedCheck[]
+} {
+  return reading.isNotStarted === true
+    ? { notStarted: reading.failed ?? [] }
+    : {}
 }
 
 /** The advisory field a record carries, absent when no advisory check failed. */
@@ -320,6 +351,8 @@ export interface LiftOptions {
   readonly waitSeconds: number
   readonly pollMs?: number
   readonly painted?: PaintedPatterns
+  /** Clears the ci gate over checks GitHub never started, and over nothing else. */
+  readonly allowsNotStarted?: boolean
 }
 
 export interface LiftRecord {
@@ -346,6 +379,8 @@ export interface LiftRecord {
    * named so a reader waiting on every check knows the head has not settled.
    */
   readonly running?: readonly string[]
+  /** The checks GitHub never started that the caller's flag went past. */
+  readonly notStarted?: readonly FailedCheck[]
   readonly isLifted: boolean
   /** Whether the caller can treat the pull request as ready afterwards. */
   readonly isOk: boolean
@@ -760,11 +795,11 @@ function failedOf(reading: { readonly failed?: readonly FailedCheck[] }): {
 async function waitForChecks(
   api: LiftApi,
   tip: string,
-  waitSeconds: number,
+  opts: LiftOptions,
   pollMs: number,
 ): Promise<CiOutcome> {
   const started = api.now()
-  const deadline = started + waitSeconds * 1000
+  const deadline = started + opts.waitSeconds * 1000
   let gap = pollMs
 
   for (;;) {
@@ -773,13 +808,13 @@ async function waitForChecks(
     if (reading === undefined) {
       return { kind: 'refused', reason: 'gh-failed', waited }
     }
-    if (reading.state === 'passing') {
+    if (clearsChecks(reading, opts.allowsNotStarted)) {
       return { kind: 'passing', waited, reading }
     }
     if (reading.state === 'failing') {
       return {
         kind: 'refused',
-        reason: 'ci-failing',
+        reason: failingReason(reading),
         waited,
         ...failedOf(reading),
       }
@@ -824,10 +859,10 @@ function refused(
 const REDRAFT_GATES: readonly GateName[] = ['review', 'ui', 'evidence']
 
 /** The ci gate one reading of the check runs gives, read once and never waited on. */
-function ciGate(reading: ChecksGate): GateResult {
-  if (reading.state === 'passing') return pass('ci')
+function ciGate(reading: ChecksGate, opts: LiftOptions): GateResult {
+  if (clearsChecks(reading, opts.allowsNotStarted)) return pass('ci')
   if (reading.state === 'failing') {
-    return { ...fail('ci', 'ci-failing'), ...failedOf(reading) }
+    return { ...fail('ci', failingReason(reading)), ...failedOf(reading) }
   }
   if (reading.isConflicted) return fail('ci', 'ci-conflicted')
   if (reading.stalled !== undefined && reading.stalled.length > 0) {
@@ -857,6 +892,7 @@ function alreadyReady(
     ...carried(gates),
     ...advisoryOf(reading),
     ...runningOf(reading),
+    ...notStartedOf(reading),
   })
 }
 
@@ -906,7 +942,7 @@ async function settleReady(
     if (reading === undefined) {
       return stillReady(refused('gh-failed', gates, tip))
     }
-    const all = [...gates, ciGate(reading)]
+    const all = [...gates, ciGate(reading, opts)]
     const first = all.find((gate) => !gate.isOk)
     if (first?.reason !== undefined) {
       return stillReady(refused(first.reason, all, tip))
@@ -922,7 +958,7 @@ async function settleReady(
       : stillReady(refused(blocked.reason, gates, tip))
   }
 
-  const ci = await waitForChecks(api, tip, opts.waitSeconds, pollMs)
+  const ci = await waitForChecks(api, tip, opts, pollMs)
   if (ci.kind === 'refused') {
     const failed = [...gates, ciRefused(ci)]
     return stillReady(refused(ci.reason, failed, tip, ci.waited))
@@ -995,6 +1031,7 @@ async function settleAfterWait(
     ...carried(cleared),
     ...advisoryOf(ci.reading),
     ...runningOf(ci.reading),
+    ...notStartedOf(ci.reading),
   }
 }
 
@@ -1057,7 +1094,7 @@ export async function lift(
     if (reading === undefined) {
       return refused('gh-failed', gates, tip)
     }
-    const all = [...gates, ciGate(reading)]
+    const all = [...gates, ciGate(reading, opts)]
     const first = all.find((gate) => !gate.isOk)
     if (first?.reason !== undefined) return refused(first.reason, all, tip)
     return {
@@ -1070,12 +1107,13 @@ export async function lift(
       ...carried(all),
       ...advisoryOf(reading),
       ...runningOf(reading),
+      ...notStartedOf(reading),
     }
   }
 
   if (blocked?.reason !== undefined) return refused(blocked.reason, gates, tip)
 
-  const ci = await waitForChecks(api, tip, opts.waitSeconds, pollMs)
+  const ci = await waitForChecks(api, tip, opts, pollMs)
   if (ci.kind === 'refused') {
     return refused(ci.reason, [...gates, ciRefused(ci)], tip, ci.waited)
   }

@@ -41,6 +41,7 @@ import {
   LIFT_REFUSALS,
   readChecksGate,
   warnFailed,
+  warnNotStarted,
   readEvidenceGate,
   warnAdvisory,
   warnRunning,
@@ -49,6 +50,7 @@ import {
 interface LiftCommandOptions extends ReadOptions {
   readonly check?: boolean
   readonly wait?: string
+  readonly allowCiNotStarted?: boolean
 }
 
 export function registerLift(pr: Command): void {
@@ -64,6 +66,10 @@ export function registerLift(pr: Command): void {
     .option(
       '--wait <seconds>',
       `Hold for a pending CI run up to this long, default ${DEFAULT_WAIT_SECONDS}`,
+    )
+    .option(
+      '--allow-ci-not-started',
+      "Go past checks GitHub never started, on the operator's word alone",
     )
     .addHelpText(
       'after',
@@ -164,6 +170,16 @@ export function registerLift(pr: Command): void {
         'gate as `failed`, each `{ name, conclusion, url }` and sorted by name,',
         'so a `cancelled` conclusion tells a cancelled run from a real failure.',
         '',
+        'GitHub fails a job without running it when it cannot start one, as when',
+        'a private repository runs out of included minutes. The gate reads that',
+        'as `ci-not-started` when it started none of the failing checks, on this',
+        'attempt or an earlier one, and every other gating check passed. Each',
+        'entry of `failed` then carries what GitHub said as `message`. Anything',
+        'else, a read that failed included, stays `ci-failing`.',
+        '--allow-ci-not-started goes past that one reason and keeps every other',
+        'gate. The operator decides it, since nothing in CI vouches for the head,',
+        'and the record names the checks it went past as `notStarted`.',
+        '',
         'Review state, UI state, evidence, and standing are read before the CI',
         'wait, so a reviewer whose partner is still driving refuses at once. The',
         'head and the reviews are read again before the mutation.',
@@ -198,8 +214,9 @@ export function registerLift(pr: Command): void {
         '  ui-undriven, evidence-owed, painted-uncaptured, reel-unsettled,',
         '  measurement-pending,',
         '  standing-stale, standing-conflict, standing-unknown,',
-        '  ci-pending (--check), ci-failing, ci-conflicted, ci-stalled,',
-        '  ci-timeout, head-moved, ready-withdrawn, gh-failed, rate-limited',
+        '  ci-pending (--check), ci-failing, ci-not-started, ci-conflicted,',
+        '  ci-stalled, ci-timeout, head-moved, ready-withdrawn, gh-failed,',
+        '  rate-limited',
         '',
         'A read GitHub refused for a spent quota reports `rate-limited` with',
         '`bucket` and `resetAt` rather than `gh-failed`. Wait for the reset.',
@@ -215,6 +232,7 @@ export function registerLift(pr: Command): void {
         '  canon pr lift 1341 --json',
         '  canon pr lift 1341 --check --json',
         '  canon pr lift --wait 600',
+        '  canon pr lift 1341 --allow-ci-not-started --json',
         '',
       ].join('\n'),
     )
@@ -440,6 +458,7 @@ async function runLift(
     isCheck: opts.check ?? false,
     waitSeconds,
     painted: loadPaintedPatterns(root),
+    allowsNotStarted: opts.allowCiNotStarted ?? false,
   })
   const record = withRateLimit(await withRunStates(root, lifted))
 
@@ -448,7 +467,7 @@ async function runLift(
     record.reason === 'lifted'
       ? `#${resolved.number} is ready for review at ${record.head?.slice(0, 8)}`
       : record.reason === 'already-ready'
-        ? `#${resolved.number} is ready and every gate reads clear, CI included`
+        ? `#${resolved.number} is ready and every gate reads clear, ${record.notStarted === undefined ? 'CI included' : 'with CI never started'}`
         : record.reason === 'redrafted'
           ? `#${resolved.number} is back to draft, since ${record.failed === undefined ? 'a gate' : LIFT_REFUSALS[record.failed]}`
           : record.reason === 'clear'
@@ -468,6 +487,7 @@ async function runLift(
   }
   warnAdvisory(record.advisory)
   warnRunning(record.running)
+  warnNotStarted(record.notStarted)
   outro()
 
   if (emitJson) {
