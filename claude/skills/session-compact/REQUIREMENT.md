@@ -7,7 +7,7 @@ description: Why a plain session needs a handoff surface that is not the task bo
 
 ## Gap
 
-Without this skill, a session facing a compaction reaches for `session-map`, which writes onto the task board in the orchestrator's shape. That shape runs a drift check against a start commit nothing records and fills a `## State` section, so a session that shipped nothing pays for both and leaves a file every board reader filters out.
+Without this skill, a session facing a compaction reaches for `session-map`, which writes the orchestrator's shape into its folder. That shape runs a drift check against a start commit nothing records and fills a `## State` section, so a session that shipped nothing pays for both and leaves a file only an orchestrator's resume reads.
 
 Sessions also write the wrong thing into a handoff. They restate the tree, which survives a compaction, and omit what each decision beat, which does not. A session about to move machines finds no surface naming the push and export it needs first.
 

@@ -76,7 +76,7 @@ A yield, an exemption, or a handoff stated in one reference alone is never check
 
 ### Naming the file
 
-Name the file for the artifact the scope statement governs, taking the word from the deepest path segment that names the artifact rather than the folder holding it. `plan.md` over `.canon/plans/feature-<slug>.md` and `session.md` over `.canon/tasks/session-<slug>.md` both follow it.
+Name the file for the artifact the scope statement governs, taking the word from the deepest path segment that names the artifact rather than the folder holding it. `plan.md` over `.canon/plans/feature-<slug>.md` and `session.md` over `.canon/dispatch/session-<slug>.md` both follow it.
 
 ### Staying inside it
 

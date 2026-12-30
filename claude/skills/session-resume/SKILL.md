@@ -48,4 +48,4 @@ Do not offer to remove, archive, or reorder a note or an entry. The git log is t
 This skill reads a handoff and never writes one, since the write happens at the close of a session rather than at its start.
 
 - Route a session asking how to leave a handoff to `session-compact`, which writes a note under `.canon/compact/` carrying the session's id
-- A session holding the orchestrator role takes `session-map`, which writes the board-side map the standard governs
+- A session holding the orchestrator role takes `session-map`, which writes the map the standard governs
