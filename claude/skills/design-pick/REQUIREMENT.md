@@ -67,7 +67,8 @@ A pick's frames sit beside what they answer, and one page shows what won.
 
 - A pick started from a drive finding or an intake item draws in that drive's or pass's project and writes the decision back where it came from
 - A pick inside a groundwork track draws in the track's project
-- A pick on a surface a groundwork already drew joins that track's board as a page of its own, the track open or closed, and is written back into its folder with its picture
+- A pick on a surface with a prototype draws below it, in the prototype's project
+- A pick on any other surface a groundwork already drew joins that track's board as a page of its own, the track open or closed, and is written back into its folder with its picture
 - Any other pick draws in a `pick-<nn>-<topic>` project filed under `Picks`, reused for the same topic, with its winners on `00-next`
 
 ### A page note
@@ -91,9 +92,16 @@ A long prototype run loses versions the operator liked and slips in looks nobody
 - Every publish through `canon prototype` keeps the page, names what changed and who asked, and shows it all in a bar across the top
 - A new or restyled part is drawn as options below the prototype and enters it only once picked, a judge's suggestion included
 - New behavior keeps a picked part's look, and the handover names every change to one
-- A session picks up from the last version, and the prototype stops once the real surface carries the design
 
 A page of several sections gets one main prototype and one for each section worked on, whose styles cannot reach another. Finished sections go into the main one only when the operator says so.
+
+### Where a prototype lives
+
+A prototype left where it was first drawn is missed by the next session, which draws a second one.
+
+- Each product surface has one prototype, in a project of its own under `Prototypes`, which every session finds first and picks up from its last version
+- An older prototype is copied there with its versions at its first change, and its old project is never deleted
+- The prototype outlives the first release, and only the parts a new feature touches are brought up to date
 
 ### After use
 

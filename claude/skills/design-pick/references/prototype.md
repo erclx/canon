@@ -42,6 +42,7 @@ Ask which size in the offer itself, before any question about flows, since the a
 
 Each page sits in `prototype/` beside this file, and each is read at its own moment.
 
+- `prototype/home.md`: before drawing a new prototype, before the first change to one that exists, and when a feature is tried after the app ships
 - `prototype/versions.md`: before the first publish, and before any later change to a prototype, a new look above all
 - `prototype/sections.md`: when the surface is a page with more than one section
 - `prototype/whole.md`: when the operator takes the whole product, or the page is already live
@@ -49,7 +50,9 @@ Each page sits in `prototype/` beside this file, and each is read at its own mom
 
 ## Place
 
-The main prototype is one board page named `prototype` in the run's project, recorded on the run's list. A `name-taken` refusal takes the next free suffix, as Step 2 of `SKILL.md` states for a round page.
+The main prototype is one board page named `prototype` in the product's own project, filed under `Prototypes`, never in the project of the run that drew it. Read `prototype/home.md` for the project's name and how to find one that exists.
+
+Record the page on the run's list. A `name-taken` refusal on the page means the surface has a prototype already, so pick it up per `prototype/versions.md` rather than adding a suffix.
 
 - Write one responsive HTML document at `<project>/assets/<page>/page.html`, the folder taking the board page's name, never one per width
 - Add one frame per device class as `frameboard frame add <page>/prototype-<px> --width <px> --device on --scroll`, at the widths `widths.md` resolves, laid out as `drawing.md` lays a group

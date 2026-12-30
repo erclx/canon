@@ -39,11 +39,16 @@ A deleted track frees its ordinal while its kept project stays on the board, so 
 
 ### The write scope on the board
 
-The track writes into the project its README names alone. It never writes a frame into a standalone pick's project, the `project` key's project, or a page holding an accepted design, and a decision reaches those through `design-pick` or `design-record` once it ships.
+The track writes into the project its README names, and into one other. A prototype the track draws or changes goes in its product's own project under `Prototypes`, per `prototype/home.md` in `design-pick`'s references, and the README names that project too.
+
+- Keep the options for a prototype on the track's question pages, and publish only the picked one to it
+- When the track moves an older prototype, add the line naming its new home to the old project's `versions.md`, and nothing else there
+
+The track never writes a frame into a standalone pick's project, the `project` key's project, or a page holding an accepted design, and a decision reaches those through `design-pick` or `design-record` once it ships.
 
 ## Pages
 
-A project holds a `concept` page for the track's current lean, then one page per question it draws, named `q<n>-<topic>` after the question's number and its topic file's slug. A track settled on building something new may also hold that product's pages, as `new-product.md` names them. This is a default rather than a rule.
+A project holds a `concept` page for the track's current lean, then one page per question it draws, named `q<n>-<topic>` after the question's number and its topic file's slug. A track settled on building something new may also hold that product's pages, as `new-product.md` names them, all but its prototype. This is a default rather than a rule.
 
 - A track drawing one question may draw on one page, named for that question
 - Continue a question on `q<n>-<topic>-2` only past the height limit `drawing.md` states, never for a new round

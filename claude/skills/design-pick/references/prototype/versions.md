@@ -1,6 +1,6 @@
 ---
 title: Prototype versions
-description: Changing and publishing a prototype, covering picking up from its last version, the look test each publish answers, the publish command and what the page owes the version bar, the checks to run while working, scenarios, and when a prototype stops
+description: Changing and publishing a prototype, covering picking up from its last version, the look test each publish answers, the publish command and what the page owes the version bar, the checks to run while working, scenarios, and where the rule for a shipped app sits
 ---
 
 # Prototype versions
@@ -14,18 +14,18 @@ Read before the first publish of a prototype, and again before any later change 
 - [Publish](#publish)
 - [Checks while working](#checks-while-working)
 - [Scenarios](#scenarios)
-- [When a prototype stops](#when-a-prototype-stops)
+- [Once the app ships](#once-the-app-ships)
 
 ## Pick up from the last version
 
-A session that did not build the prototype starts from what the last one left, never from a new page.
+A session that did not build the prototype starts from what the last one left, never from a new page. Find it first, per `home.md` beside this file.
 
 1. Read `versions.md` in the prototype's folder for what changed, who asked, and where each look came from.
 2. Compare `page.html` with the newest file in `source/`. A difference is work nobody published, so name it to the operator before building on it.
 3. Run the whole check on the newest version, and report any failure before changing anything.
 4. Edit `page.html` in place, and add no second board page for the same prototype.
 
-A prototype built before `canon prototype` keeps its own files and scripts. Move it over only when the operator asks.
+A prototype outside its product's own project, or one built before `canon prototype`, is moved as `home.md` states before its first change. Reading one moves nothing.
 
 ## The look test
 
@@ -40,6 +40,7 @@ Ask before each change whether it gives a part a new look. The answer is the pub
 A new look never goes straight onto the prototype, whoever suggested it.
 
 - Draw it as options below the prototype on the same board page, take the pick as Step 4 of `SKILL.md` does, and publish the picked one alone with its frame as `--look`
+- Give the frame as `<project>/<page>/<frame>` when the options sit in another project, such as a drive's or a live track's
 - Keep the picked look when adding behavior to it. Where the behavior cannot fit the look, draw options for the part.
 - Never answer `asked` for a judge's suggestion or this session's own idea, since the operator has not seen it
 - Name in the handover every change to a look since the last one, however small and whatever `--look` said
@@ -100,9 +101,6 @@ window.SCENARIOS = [
 - Write `run` for a page that was just opened, since the bar loads the page again first
 - Drive each scenario once in the whole check, and assert the case it promises
 
-## When a prototype stops
+## Once the app ships
 
-The prototype stops once the real app or page carries the design. Say so to the operator, publish nothing more to it, and start new design work from the real one.
-
-- Leave its page and versions on the board, since a plan may cite them
-- Tell a session that asks to change it which real surface replaced it
+The prototype outlives the first release, and new features are tried on it before they are built. `## After the app ships` in `home.md` says which parts to bring up to date first, and what the handover says about the rest.

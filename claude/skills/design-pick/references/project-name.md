@@ -1,6 +1,6 @@
 ---
 title: Project name
-description: How a design-pick or design-gather run names the Frameboard project its pages go in, from the four homes a pick has, the match on a groundwork that drew its surface, and the rule for reusing a project
+description: How a design-pick or design-gather run names the Frameboard project its pages go in, from the five homes a pick has, the check for a prototype of its surface, the match on a groundwork that drew it, and the rule for reusing a project
 ---
 
 # Project name
@@ -11,16 +11,25 @@ Read before the first `frameboard` verb a `design-pick` run sends. A round draws
 | --------------------------------------------- | -------------------------------------------------------- |
 | A drive finding or an intake item             | The drive's or the pass's project, per `from-finding.md` |
 | A question in a live groundwork track         | The project the track's README names, `groundwork-<nn>`  |
+| An ask on a surface that has a prototype      | That prototype's project, filed under `Prototypes`       |
 | An ask on a surface a groundwork already drew | That track's project, the track open or closed           |
 | Any other ask                                 | `pick-<nn>-<topic>`, filed under `Picks`                 |
 
-Take the first row that fits. A project the ask names comes ahead of the last two rows, since a round asked to sit beside another is the operator's to place.
+Take the first row that fits. A project the ask names comes ahead of the last three rows, since a round asked to sit beside another is the operator's to place.
 
-A pick in the first three rows never takes a `pick-<nn>` project, so its frames sit beside the finding, the question, or the drawing they answer.
+A pick in any row but the last never takes a `pick-<nn>` project, so its frames sit beside the finding, the question, the prototype, or the drawing they answer.
+
+## A surface that has a prototype
+
+Look for a prototype before a groundwork or a new pick, as `## Find it first` in `prototype/home.md` states. A new look then starts from the last version rather than from a second drawing.
+
+- Draw the options below the prototype, per `prototype/sections.md`, moving an older prototype home first
+- Draw no `00-next`, since the prototype shows what won
+- Keep the options of a drive finding, an intake item, or a live track's question in that run's own project, and publish only the picked one to the prototype
 
 ## A surface a groundwork already drew
 
-Look for a match before naming a `pick-<nn>` project, since a second project on one surface scatters its drawings.
+With no prototype found, look for a match before naming a `pick-<nn>` project, since a second project on one surface scatters its drawings.
 
 1. List the projects whose `group` is `Groundwork` in `frameboard list --root <board> --json`.
 2. For each likely one, read the README under `.canon/groundwork/` at the main root that names it. A project no README names is no match, since it has no track to write back to.
