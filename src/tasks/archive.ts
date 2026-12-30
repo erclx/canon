@@ -18,10 +18,9 @@ const DECLINED = 'declined'
 const BACKLOG = 'backlog.md'
 
 /**
- * Siblings that sit on the board without being tasks: the generated index, the
- * ordering, the backlog, and a session handoff left from before those moved to
- * the dispatch folder. `validate` reads the same list, so neither verb can count
- * a sibling as a task the other does not.
+ * Siblings on the board that are no task: the index, the ordering, the backlog,
+ * and an older session handoff, which now goes to the dispatch folder. `validate`
+ * reads this list too, so neither verb counts a sibling the other does not.
  */
 export const RESERVED_STEMS = [
   'index',
