@@ -105,7 +105,7 @@ After a step 5 rebase, the summary says so and names the files resolved by hand 
 - **<severity>**, `<file>` line <n>: declined. <The fact that settled it.>
 ```
 
-The commit carries the fix and its test, so the line names neither. The post sends each line to the thread on that file and original line and keeps the rest. Never resolve a thread, which is the reviewer's word that the fix holds.
+The commit carries the fix and its test, so the line names neither. The post sends each line to the thread on that file and original line and keeps the rest, so answer findings sharing a line in the review's order. Never resolve a thread, which is the reviewer's word that the fix holds.
 
 A run the guard sent straight to step 5 has no findings to map, so it takes the `## Rebase` body in `${CLAUDE_SKILL_DIR}/references/rebase-only.md` instead. A run with findings skips that file.
 
