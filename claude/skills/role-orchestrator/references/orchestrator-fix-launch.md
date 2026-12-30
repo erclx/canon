@@ -63,8 +63,9 @@ The session works in the folder of the original build, `.claude/worktrees/<slug>
 
 A session registers one branch at a time, so a fixer on its second pull request reads as gone from the first. `canon sessions list --branch` then returns nothing for a pull request it still answers for, and a second launch there puts two sessions in one folder.
 
-- Keep the id its launch gave, and hand it to the reviewer of each number it holds, since a pull request with no task records it nowhere
-- Send an open re-review on any of its numbers to that id while `canon sessions list --session <id> --json` returns a row
+- Read its full `sessionId` off its row in `canon sessions list --json` once it registers, since the 8 characters a launch prints match nothing below
+- Hand that full id to the reviewer of each number it holds, since a pull request with no task records it nowhere
+- Send an open re-review on any of its numbers to that id while `canon sessions list --session <sessionId> --json` returns a row
 - With the id lost, match the number among the trailing ones of a live `worker-<project>-fix-` name, which lists every number it took
 - Start another fixer on a number only once neither read finds a live one
 
