@@ -68,6 +68,15 @@ describe('auditLabels', () => {
     })
   })
 
+  it('should refuse a whole-project read where git cannot list the tree', async () => {
+    write(root, MAP_REL, MAP)
+
+    await expect(auditLabels(root, { all: true })).resolves.toEqual({
+      kind: 'refused',
+      reason: 'unreadable-tree',
+    })
+  })
+
   describe('against a repository', () => {
     beforeEach(() => {
       git(root, ['init', '--initial-branch=main'])
@@ -104,6 +113,31 @@ describe('auditLabels', () => {
       expect(report.kind === 'measured' && report.coverage.uncovered).toEqual([
         'infra/main.tf',
       ])
+    })
+
+    it('should read every file, counting an untracked one and skipping an ignored one', async () => {
+      write(root, '.gitignore', 'dist/\n')
+      write(root, 'dist/out.js', 'built\n')
+      write(root, 'infra/main.tf', 'resource {}\n')
+
+      const report = await auditLabels(root, { all: true })
+
+      expect(report).toEqual({
+        kind: 'measured',
+        changed: ['.gitignore', MAP_REL, 'infra/main.tf', 'src/cli.ts'],
+        coverage: {
+          labels: ['cli'],
+          declined: [],
+          uncovered: ['.gitignore', MAP_REL, 'infra/main.tf'],
+        },
+        unused: [
+          {
+            prefix: 'CHANGELOG.md',
+            table: 'declined',
+            row: 'release-managed',
+          },
+        ],
+      })
     })
 
     it('should separate a named ref that resolves to nothing from a missing trunk', async () => {

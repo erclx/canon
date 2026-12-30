@@ -47,6 +47,10 @@ interface AuditOptions {
   readonly json?: boolean
 }
 
+interface AuditRunOptions extends AuditOptions {
+  readonly all?: boolean
+}
+
 interface ApplyOptions extends AuditOptions {
   readonly check?: boolean
   readonly risk?: string
@@ -122,7 +126,9 @@ const RELEASE_TYPE_SKIPS: Record<ReleaseTypeSkip, string> = {
 }
 
 /** What a reader does about each way the audit produced no reading. */
-const REFUSALS: Record<LabelAuditRefusal, string> = {
+const REFUSALS: Record<LabelAuditRefusal | 'all-with-range', string> = {
+  'all-with-range':
+    '--all reads every file, so it takes neither --base nor a path. Drop one or the other.',
   // An answer rather than a fault. A project declaring no map is labelled
   // silently by design, so a refusal reading as a break would make the map
   // mandatory for every target.
@@ -134,6 +140,8 @@ const REFUSALS: Record<LabelAuditRefusal, string> = {
     'The ref passed to --base resolves to no commit here. Pass one this tree carries.',
   'unreadable-changes':
     'git could not list what this branch changed, so the set is unknown.',
+  'unreadable-tree':
+    'git could not list the files here, so which rows reach them is unknown.',
 }
 
 const APPLY_REFUSALS: Record<ApplyRefusal, string> = {
@@ -177,6 +185,10 @@ export function register(program: Command): void {
     )
     .helpOption('-h, --help', 'Show this help message')
     .option('--base <ref>', 'Far side of the range, defaulting to the trunk')
+    .option(
+      '--all',
+      'Read every file rather than a changed set, and name each unused prefix',
+    )
     .option('--root <path>', 'Repository to read, defaulting to the cwd')
     .option('--json', 'Add a machine-readable record on stdout')
     .addHelpText(
@@ -190,29 +202,33 @@ export function register(program: Command): void {
         'What it separates:',
         '  uncovered  a surface no row reaches, which is a gap wanting a row',
         '  declined   a path a [declined] row names, which is a decision already taken',
+        '  unused     a prefix of any table that reaches no file, [risk] included,',
+        '             which only --all reads',
         '',
-        'What it does not measure:',
-        '  a prefix reaching no path, which is the map going stale from the other',
-        '  side and a second measure rather than this one',
+        '--all reads tracked files and untracked ones git does not ignore. Its',
+        'record carries files, a count, in place of changed, and adds unused.',
         '',
         'Exit codes:',
-        '  0  every changed path is labelled or declined',
+        '  0  every path read is labelled or declined, and no prefix is unused',
         '  1  refused, with the reason on stderr or in the JSON record',
-        '  2  at least one changed path is reached by no row',
+        '  2  at least one path is reached by no row, or one prefix is unused',
         '',
         'Reasons:',
         '  no-map  the project declares no label map, so it labels nothing. An',
         '          expected absence for `canon audits run`, not a fault',
+        '  all-with-range  --all was passed beside --base or a path',
+        '  unreadable-tree  git could not list the files --all reads',
         '',
         'Examples:',
         '  canon labels audit',
         '  canon labels audit --json',
         '  canon labels audit --base origin/main',
         '  canon labels audit src/cli.ts docs/index.md --json',
+        '  canon labels audit --all --json',
         '',
       ].join('\n'),
     )
-    .action(async (paths: string[], opts: AuditOptions) => {
+    .action(async (paths: string[], opts: AuditRunOptions) => {
       process.exitCode = await runAudit(paths, opts)
     })
 
@@ -532,14 +548,21 @@ export function register(program: Command): void {
     })
 }
 
-async function runAudit(paths: string[], opts: AuditOptions): Promise<number> {
+async function runAudit(
+  paths: string[],
+  opts: AuditRunOptions,
+): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
-  const report = await auditLabels(root, {
-    base: opts.base,
-    ...(paths.length > 0 && { paths }),
-  })
+  const mixed = opts.all && (opts.base !== undefined || paths.length > 0)
+  const report = mixed
+    ? ({ kind: 'refused', reason: 'all-with-range' } as const)
+    : await auditLabels(root, {
+        base: opts.base,
+        all: opts.all,
+        ...(paths.length > 0 && { paths }),
+      })
 
   intro('canon labels audit')
 
@@ -561,14 +584,19 @@ async function runAudit(paths: string[], opts: AuditOptions): Promise<number> {
     return 1
   }
 
-  const { coverage } = report
+  const { coverage, unused } = report
+  const noun = unused === undefined ? 'changed path' : 'file'
 
   logStep('Scope')
-  logInfo(
-    report.base === undefined
-      ? `${plural(report.changed.length, 'path')} supplied by the caller`
-      : `${plural(report.changed.length, 'path')} changed since ${report.base.slice(0, 8)}`,
-  )
+  if (unused !== undefined) {
+    logInfo(`${plural(report.changed.length, 'file')} in the project`)
+  } else if (report.base === undefined) {
+    logInfo(`${plural(report.changed.length, 'path')} supplied by the caller`)
+  } else {
+    logInfo(
+      `${plural(report.changed.length, 'path')} changed since ${report.base.slice(0, 8)}`,
+    )
+  }
 
   logStep('Labels')
   logInfo(
@@ -580,7 +608,7 @@ async function runAudit(paths: string[], opts: AuditOptions): Promise<number> {
   // Named rather than counted into the uncovered line, since a declined path wants nothing.
   logStep('Declined')
   if (coverage.declined.length === 0) {
-    logInfo('no changed path is deliberately unlabelled')
+    logInfo(`no ${noun} is deliberately unlabelled`)
   } else {
     for (const entry of coverage.declined) {
       logInfo(`${entry.path}: ${entry.reason}`)
@@ -589,12 +617,21 @@ async function runAudit(paths: string[], opts: AuditOptions): Promise<number> {
 
   logStep(coverage.uncovered.length === 0 ? 'Covered' : 'Uncovered')
   if (coverage.uncovered.length === 0) {
-    logInfo('every changed path is reached by a row')
+    logInfo(`every ${noun} is reached by a row`)
   } else {
     logWarn(
       `${plural(coverage.uncovered.length, 'path')} reached by no row. Give each a prefix on the row that owns its subject, or a [declined] row with the reason it earns none.`,
     )
     for (const path of coverage.uncovered) logWarn(path)
+  }
+
+  if (unused !== undefined && unused.length > 0) {
+    logStep('Unused')
+    logWarn(
+      `No file starts with ${plural(unused.length, 'declared path')}. Drop each, or point it at where the files went.`,
+    )
+    for (const entry of unused)
+      logWarn(`${entry.prefix}: ${entry.row} under [${entry.table}]`)
   }
 
   outro()
@@ -604,15 +641,19 @@ async function runAudit(paths: string[], opts: AuditOptions): Promise<number> {
       `${JSON.stringify({
         root,
         ...(report.base !== undefined && { base: report.base }),
-        changed: report.changed,
+        ...(unused === undefined
+          ? { changed: report.changed }
+          : { files: report.changed.length }),
         labels: coverage.labels,
         declined: coverage.declined,
         uncovered: coverage.uncovered,
+        ...(unused !== undefined && { unused }),
       })}\n`,
     )
   }
 
-  return coverage.uncovered.length === 0 ? 0 : 2
+  const clean = coverage.uncovered.length === 0 && (unused ?? []).length === 0
+  return clean ? 0 : 2
 }
 
 /** Runs one `gh` call under the stripped environment, null when it failed. */

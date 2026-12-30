@@ -3,8 +3,15 @@
 # first or a sync adds a second. A color covers issues and pull requests.
 
 [domains."area: skills"]
-# Shipped skills, internal skills, and the marketplace entry.
-paths = ["claude/skills/", ".claude/skills/", ".claude-plugin/"]
+# Shipped skills, internal skills, the shipped plugins and their hooks, and
+# the marketplace entry.
+paths = [
+  "claude/skills/",
+  "claude/hooks/",
+  ".claude/skills/",
+  "plugins/",
+  ".claude-plugin/",
+]
 color = "1f6feb"
 
 [domains."area: governance"]
@@ -12,6 +19,7 @@ paths = [
   "governance/",
   ".claude/rules/",
   "internal/rules/",
+  "internal/vocabulary.md",
   "internal/governance.toml",
 ]
 color = "1b7c83"
@@ -42,8 +50,14 @@ paths = [
 color = "0598bc"
 
 [domains."area: web"]
-# The landing page, built and deployed apart from every row above.
-paths = ["web/"]
+# The landing page, built and deployed apart from every row above, and the
+# rendered images: the film source, the social card, the lesson captures.
+paths = [
+  "web/",
+  "assets/film/",
+  "assets/frames/",
+  "assets/evidence/teach-lesson/",
+]
 color = "e16f24"
 
 [domains."area: ci"]
@@ -76,8 +90,16 @@ color = "f778ba"
 # A folder prefix, so a new file in canon/config/ is labelled too.
 paths = [
   ".gitignore",
+  ".editorconfig",
+  ".oxlintrc.json",
+  ".shellcheckrc",
+  "bun.lock",
   "canon/config/",
+  "release-please-config.json",
+  "tsconfig.json",
   "vitest.config.ts",
+  "vitest.e2e.config.ts",
+  "vitest.global-setup.ts",
   "vitest.setup.ts",
   "commitlint.config.js",
   "commitlint.config.test.ts",
@@ -95,19 +117,11 @@ release-managed = [
   "claude/.claude-plugin/",
 ]
 # Written by a command, riding in the commit that changed its source.
-# An assets/ entry is a stem, covering the light sibling and the stamp.
-generated = [
-  "assets/evidence/catalog",
-  "assets/evidence/home/",
-  "canon/config/baseline.json",
-]
+generated = ["assets/evidence/home/", "canon/config/baseline.json"]
 # Formatting configuration nobody reviews for behavior.
-formatting = [
-  ".oxfmtrc.jsonc",
-  ".prettierrc",
-  ".prettierignore",
-  ".lintstagedrc",
-]
+formatting = [".oxfmtrc.jsonc", ".prettierrc", ".lintstagedrc"]
+# Notices GitHub reads by name, which belong to no domain.
+policy = ["LICENSE", "SECURITY.md"]
 
 # One size label from the changed lines, at the default limits of 100 and 500.
 [size]

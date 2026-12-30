@@ -114,14 +114,7 @@ No sync replaces a present seed. A `stale` one routes to the operator, who delet
 
 ### Labels
 
-Read `canon labels sync --check --json` where the target holds `canon/config/pr-labels.toml`. The record's `missing` names each label the map uses and the remote lacks, and `drift` each one whose declared color differs.
-
-- Current: `missing` and `drift` both empty.
-- Behind: either one carrying an entry. Name each label. An exit 2 is this answer and not a refusal.
-- Unread: a `reason` of `gh-failed`, which a project with no GitHub remote and a machine with no login both print. Report the labels unread with that `message`, never as current.
-- Not applicable: no label map, or a `reason` of `no-map`. Leave labels out of the row.
-
-A missing label routes to `canon labels sync`, which creates it on GitHub, so the operator runs it. A `drift` entry routes to an edit on GitHub or in the map, since no verb recolors a label.
+Where the target holds `canon/config/pr-labels.toml`, read `${CLAUDE_SKILL_DIR}/references/labels.md` for the two label reads, their states, and their routes. Without a map, leave labels out of the row.
 
 ### Routes
 

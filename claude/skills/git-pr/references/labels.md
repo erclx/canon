@@ -74,7 +74,7 @@ The record carries `labels`, `declined`, and `uncovered`. It exits 2 when `uncov
 - It reports and never gates, since whether a surface deserves a label is a call only its owner makes
 - It is a verb rather than a step of this skill, since a check this skill ran would give the ship chain a new failure mode, and a verb makes the match testable
 - A push failing on one teaches a contributor to route around the check while the surface stays unchanged
-- A prefix reaching no path stays unmeasured, so a row left by a deleted folder stays in the map. That staleness needs a second measure.
+- A branch range cannot name a prefix reaching no path, such as a row left by a deleted folder. `canon labels audit --all` reads every file and lists those prefixes under `unused`.
 
 ## Matching
 

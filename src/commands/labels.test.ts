@@ -598,6 +598,100 @@ describe('canon labels scan release type', { timeout: RUN_TIMEOUT_MS }, () => {
   })
 })
 
+describe('canon labels audit --all', { timeout: RUN_TIMEOUT_MS }, () => {
+  let root: string
+
+  async function writeTree(domains: string): Promise<void> {
+    await mkdir(join(root, 'canon', 'config'), { recursive: true })
+    await mkdir(join(root, 'src'), { recursive: true })
+    await writeFile(join(root, 'src', 'cli.ts'), '')
+    await writeFile(
+      join(root, 'canon', 'config', 'pr-labels.toml'),
+      `[domains]\n${domains}\n`,
+    )
+  }
+
+  async function runAudit(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'labels', 'audit', '--json', '--root', root, ...args],
+      { reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    return { record: JSON.parse(result.stdout), exitCode: result.exitCode }
+  }
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'canon-labels-audit-'))
+    execaSync('git', ['-C', root, 'init', '--initial-branch=main'], {
+      extendEnv: false,
+      env: {},
+    })
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('should exit 2 with the unused prefix when every file earns a label', async () => {
+    await writeTree('cli = ["src/", "gone/"]\nrepo = ["canon/"]')
+
+    const { record, exitCode } = await runAudit(['--all'])
+
+    expect(record).toEqual({
+      root,
+      files: 2,
+      labels: ['cli', 'repo'],
+      declined: [],
+      uncovered: [],
+      unused: [{ prefix: 'gone/', table: 'domains', row: 'cli' }],
+    })
+    expect(exitCode).toBe(2)
+  })
+
+  it('should exit 2 with the uncovered file when every prefix is used', async () => {
+    await writeTree('cli = ["src/"]')
+
+    const { record, exitCode } = await runAudit(['--all'])
+
+    expect(record.uncovered).toEqual(['canon/config/pr-labels.toml'])
+    expect(record.unused).toEqual([])
+    expect(exitCode).toBe(2)
+  })
+
+  it('should exit 0 when nothing is uncovered or unused', async () => {
+    await writeTree('cli = ["src/"]\nrepo = ["canon/"]')
+
+    const { exitCode } = await runAudit(['--all'])
+
+    expect(exitCode).toBe(0)
+  })
+
+  it('should leave unused out of a read over supplied paths', async () => {
+    await writeTree('cli = ["src/", "gone/"]')
+
+    const { record, exitCode } = await runAudit(['src/cli.ts'])
+
+    expect(record).toEqual({
+      root,
+      changed: ['src/cli.ts'],
+      labels: ['cli'],
+      declined: [],
+      uncovered: [],
+    })
+    expect(exitCode).toBe(0)
+  })
+
+  it.each([
+    ['--base', ['--base', 'HEAD']],
+    ['a path', ['src/cli.ts']],
+  ])('should refuse --all beside %s before any read', async (_name, extra) => {
+    const { record, exitCode } = await runAudit(['--all', ...extra])
+
+    expect(record.reason).toBe('all-with-range')
+    expect(exitCode).toBe(1)
+  })
+})
+
 describe('canon labels apply', { timeout: RUN_TIMEOUT_MS }, () => {
   interface ApplyRecord {
     readonly reason?: string

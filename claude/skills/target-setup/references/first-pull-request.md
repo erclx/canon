@@ -36,6 +36,6 @@ On a public run only, set the `RELEASE_PLEASE_TOKEN` secret so CI runs on the re
 
 The label map at `canon/config/pr-labels.toml` covers what the toolkit installs, so a project's own surfaces reach no row yet.
 
-- Add a row for each service folder and each surface of the project's own, then run `canon labels audit` to list the paths still reached by no row
+- Add a row for each service folder and each surface of the project's own, then run `canon labels audit --all` to list the files still reached by no row and the prefixes no file starts with
 - Run `canon labels sync` once the rows are in, which creates each label the map names that the remote lacks
-- Both need the GitHub remote, so name them as follow-ups when setup ran before it existed
+- The sync needs the GitHub remote, so name it as a follow-up when setup ran before it existed

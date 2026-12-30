@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveCoverage } from '@/labels/coverage'
+import { findUnusedPrefixes, resolveCoverage } from '@/labels/coverage'
 import { join } from 'node:path'
 import { parseLabelMap, readLabelMap } from '@/labels/map'
 
@@ -112,6 +112,53 @@ release-managed = ["package.json"]
   })
 })
 
+describe('findUnusedPrefixes', () => {
+  const ALL_REACHED = [
+    'CHANGELOG.md',
+    'README.md',
+    'assets/evidence/hero.png',
+    'docs/index.md',
+    'package.json',
+    'scripts/lib/ui.sh',
+    'src/cli.ts',
+  ]
+
+  it('should name a label prefix no path starts with', () => {
+    const paths = ALL_REACHED.filter((path) => path !== 'scripts/lib/ui.sh')
+
+    expect(findUnusedPrefixes(fixtureMap(), paths)).toEqual([
+      { prefix: 'scripts/lib/', table: 'domains', row: 'cli' },
+    ])
+  })
+
+  it('should name a declined prefix whose one file was deleted', () => {
+    const paths = ALL_REACHED.filter((path) => path !== 'package.json')
+
+    expect(findUnusedPrefixes(fixtureMap(), paths)).toEqual([
+      { prefix: 'package.json', table: 'declined', row: 'release-managed' },
+    ])
+  })
+
+  it('should name a high risk prefix no path starts with', () => {
+    const map = parseLabelMap(`
+[domains]
+cli = ["src/"]
+
+[risk]
+high = ["src/", "src/pr/merge.ts"]
+`)
+    if (map.kind !== 'map') throw new Error('risk map did not parse')
+
+    expect(findUnusedPrefixes(map, ['src/cli.ts'])).toEqual([
+      { prefix: 'src/pr/merge.ts', table: 'risk', row: 'high' },
+    ])
+  })
+
+  it('should name nothing when every prefix starts a path', () => {
+    expect(findUnusedPrefixes(fixtureMap(), ALL_REACHED)).toEqual([])
+  })
+})
+
 describe("resolveCoverage against the map's newest rows", () => {
   function newestRowsMap() {
     const map = parseLabelMap(`
@@ -156,15 +203,13 @@ describe("resolveCoverage against the repository's own map", () => {
     return map
   }
 
-  it('should decline a light sibling, its stamp, and a home frame the real config names by stem', () => {
+  it('should decline a home frame the real config names by folder', () => {
     const coverage = resolveCoverage(repositoryMap(), [
-      'assets/evidence/catalog-light.png',
-      'assets/evidence/catalog-light.stamp',
       'assets/evidence/home/frame-1.png',
     ])
 
     expect(coverage.uncovered).toEqual([])
-    expect(coverage.declined).toHaveLength(3)
+    expect(coverage.declined).toHaveLength(1)
   })
 
   it('should label the README loops area: docs and leave a sibling folder name uncovered', () => {

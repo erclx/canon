@@ -29,6 +29,7 @@ canon sync --check . --json
 canon context audit --json
 canon markdown audit --json
 canon labels sync --check --json
+canon labels audit --all --json
 ```
 
 Each read answers its own part of the report:
@@ -37,7 +38,9 @@ Each read answers its own part of the report:
 - Its `hooks` and `permissions` fields each answer one question of the harness domain, and `userSettings` names what an older canon left in the user's own settings
 - The second deepens a domain the first read only counts
 - The third lists the pages past a length cap
-- The fourth names each label the remote lacks. Skip it where the target holds no `canon/config/pr-labels.toml`, and pass it no path, since it takes none.
+- The last two read the label map, the fourth against the remote's labels and the fifth against every file
+
+Skip the last two where the target holds no `canon/config/pr-labels.toml`, and pass neither a path. Where it holds one, read `${CLAUDE_SKILL_DIR}/references/labels.md` for what each answer means.
 
 Then run `canon records validate <kind> --json` once per record folder the target carries, taking `<kind>` from what is present under the record root rather than from a list held here.
 
@@ -86,7 +89,7 @@ Repair nothing, write no file in the target, and open no pull request. A wave de
 
 ## Output
 
-Lead with the table, then one detail block per domain that is not current or holds a leftover permission, a leftover user setting, or an outdated starter file:
+Lead with the table, then one detail block per domain that is not current or holds a leftover permission, a leftover user setting, an outdated starter file, or an unused label prefix:
 
 ```markdown
 Target check: `<path>`, against canon `<version>`.
@@ -96,7 +99,7 @@ Target check: `<path>`, against canon `<version>`.
 | Toolkit version  | current / behind / unread | `skew.installed` against `latest`, pages past a cap               |
 | `canon/` folder  | current / behind / unread | the layout fields, including `unmovedSurfaces`                    |
 | Governance rules | current / behind / unread | the per-state counts                                              |
-| Tooling          | current / behind / unread | what a sync would change, missing labels, each starter file cause |
+| Tooling          | current / behind / unread | what a sync would change, label findings, each starter file cause |
 | Seeds            | current / behind / unread | the per-state counts                                              |
 | Claude harness   | behind / unchecked        | `hooks`, then `permissions.leftovers`, the rest unread            |
 
@@ -107,6 +110,7 @@ Mark the harness row `behind` when `hooks` names an unwired entry, carries a `re
 
 - A leftover permission never moves that row, and neither does a `userSettings` one. The detail block lists the first with its `removal` and the second with its `command`.
 - A starter file's cause never moves the tooling row either, since the project owns the file. Its detail block names each `stale` and `unattributed` one.
+- An unused label prefix never moves that row either. Its detail block lists each one.
 - A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent
 
 Close on one line naming `/canon:target-update` as the skill that applies the catch-up, when a domain reads behind and `target-update` did not invoke this check.
