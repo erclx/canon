@@ -172,7 +172,11 @@
     }
     bar.addEventListener('keydown', (event) => {
       if (list.hidden) return
-      if (event.key === 'Tab') return set(false)
+      if (event.key === 'Tab') {
+        // From a hidden row, the browser would start again at the first control.
+        button.focus({ preventScroll: true })
+        return set(false)
+      }
       if (event.key === 'Escape') {
         set(false)
         button.focus({ preventScroll: true })

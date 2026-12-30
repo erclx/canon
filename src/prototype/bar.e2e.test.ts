@@ -485,6 +485,25 @@ describe.skipIf(!browser)('the version bar', () => {
     })
   })
 
+  describe('leaving a list by Tab', () => {
+    it.each([
+      { from: 'Version 2 of 2', key: 'Tab', to: 'Scenarios' },
+      { from: 'Version 2 of 2', key: 'Shift+Tab', to: 'Older version' },
+      { from: 'Scenarios', key: 'Tab', to: 'Start over' },
+    ])('should go from $from to $to on $key', async ({ from, key, to }) => {
+      await open()
+      await button(from).click()
+      await page.keyboard.press('ArrowDown')
+
+      await page.keyboard.press(key)
+
+      expect(await page.locator('prototype-bar ol:visible').count()).toBe(0)
+      expect(
+        await button(to).evaluate((element) => element.matches(':focus')),
+      ).toBe(true)
+    })
+  })
+
   describe('starting over', () => {
     it('should load the page again from the top by pointer', async () => {
       await open()
