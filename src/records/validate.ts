@@ -32,6 +32,7 @@ import {
   readCoverageRoot,
 } from '@/records/coverage'
 import { checkOperatorChecks } from '@/records/operator-checks'
+import { checkOutsideTools } from '@/records/outside'
 import {
   checkDeferrals,
   type DeferralRoot,
@@ -120,6 +121,7 @@ export const FINDING_KINDS = [
   'description-malformed',
   'description-unsearched',
   'description-unlisted',
+  'source-unstated',
 ] as const
 
 export type FindingKind = (typeof FINDING_KINDS)[number]
@@ -156,9 +158,9 @@ export interface ValidateReport {
    */
   readonly evidence?: readonly Finding[]
   /**
-   * Each review case nothing in the plan handles and each page still telling
-   * the old behavior, carried by the plans kind alone. It never sets the exit,
-   * since every plan written before the two sections' form misses it.
+   * Each review case nothing in the plan handles, each page still telling the
+   * old behavior, and each outside tool with no source, carried by the plans
+   * kind alone. It never sets the exit, since every older plan misses them.
    */
   readonly coverage?: readonly Finding[]
   /**
@@ -548,9 +550,10 @@ function checkPlanCoverage(
   text: string,
   context: CoverageRoot,
 ): Finding[] {
-  return checkCoverage(text, splitPlanSections(text), context).map((found) =>
-    finding(found.kind, name, found.subject, found.message),
-  )
+  return [
+    ...checkCoverage(text, splitPlanSections(text), context),
+    ...checkOutsideTools(text, context.read),
+  ].map((found) => finding(found.kind, name, found.subject, found.message))
 }
 
 const QUOTED_OR_WORD = /"[^"]*"|'[^']*'|\S+/g
@@ -839,6 +842,8 @@ function checkQuestionContract(name: string, lines: string[]): Finding[] {
 const SOURCE_LINK = /\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/\S+/
 const SOURCE_QUOTE = /["“][^"“”]+["”]/
 const SOURCE_UNVERIFIED = /\bunverified\b/i
+const SOURCE_HELP = /`[^`]+ --help`/
+const SOURCE_NONE = /^- [^:]+: none, \S/
 
 /**
  * A bullet opens an entry only at the section's shallowest indent, so a nested
@@ -871,10 +876,12 @@ function readSourceEntries(lines: readonly string[]): string[] {
 
 function checkSources(name: string, lines: readonly string[]): Finding[] {
   return readSourceEntries(lines)
-    .filter((entry) => entry !== `- ${NONE_IDENTIFIED}`)
+    .filter(
+      (entry) => entry !== `- ${NONE_IDENTIFIED}` && !SOURCE_NONE.test(entry),
+    )
     .filter(
       (entry) =>
-        !SOURCE_LINK.test(entry) ||
+        !(SOURCE_LINK.test(entry) || SOURCE_HELP.test(entry)) ||
         !(SOURCE_QUOTE.test(entry) || SOURCE_UNVERIFIED.test(entry)),
     )
     .map((entry) =>
@@ -882,7 +889,7 @@ function checkSources(name: string, lines: readonly string[]): Finding[] {
         'source-unquoted',
         name,
         shorten(entry),
-        'carries no link, or a link with neither a double-quoted passage nor the word unverified.',
+        'carries no link or `--help` page, or one with neither a double-quoted passage nor the word unverified.',
       ),
     )
 }
