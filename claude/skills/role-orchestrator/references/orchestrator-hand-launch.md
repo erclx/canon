@@ -62,8 +62,8 @@ The word reaches only what the operator can settle, and a match rests on a live 
 
 Only a row not yet started moves. One already building stays where it runs, whatever the ask covers.
 
-- To the background, first run `canon dispatch prompts rm <task> --role worker --json`, so the row cannot start twice
-- Then run `canon tasks launch` with `--route background --override`, and dispatch the row
+- To the background, first run `canon tasks launch` with `--route background --override`
+- Then run `canon dispatch builders <task> --json`, which starts the queued prompt and clears it, per `orchestrator-start-builders.md`
 - To a hand launch, run `canon tasks launch` with `--route hand --override`, then queue the prompt as below
 
 ## The prompts queue

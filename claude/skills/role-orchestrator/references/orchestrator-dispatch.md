@@ -151,7 +151,7 @@ A launch naming no effort takes the saved setting or the model's default, never 
 
 Read `${CLAUDE_SKILL_DIR}/references/orchestrator-launch.md` once every check above clears, and launch from its build template, which sits beside the review-address and planning shapes that skip these checks. A wave the operator gives to one worker and one reviewer launches from `${CLAUDE_SKILL_DIR}/references/orchestrator-wave-pair.md` instead.
 
-Once the launch succeeds, run `canon tasks promote <stem>`, moving the row to `## In flight`.
+Once the launch succeeds, run `canon tasks promote <stem>`, unless `canon dispatch builders` started it, which moves the row itself.
 
 ## Fall back to the human
 

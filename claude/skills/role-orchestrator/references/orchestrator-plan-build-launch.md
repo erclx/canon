@@ -14,6 +14,8 @@ Your controller is the session whose sessionId is <dispatcher-id>. Resolve its c
 
 `<task>` and `<slug>` resolve off the row the way the planning shape in `orchestrator-launch.md` resolves them, and the rest as its build shape does. Record the worker on its task as the build shape does. End the prompt with what `canon dispatch lines --role worker` prints.
 
+A row queued with `--plan-first` starts through `canon dispatch builders` instead, per `orchestrator-start-builders.md`.
+
 ## The arguments after the task
 
 Each argument goes after `<task>`, and the session reads them in the order below.
