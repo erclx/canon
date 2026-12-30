@@ -9,13 +9,7 @@ description: The canon prototype verb that numbers a board prototype's versions 
 
 `canon prototype` saves each version of a clickable prototype and writes the newest to its frames on the board under a version bar. Frameboard owns the frames, so the command writes only into ones that exist. `design-pick` decides when a version goes out, and nothing here reaches the design record. Start from `canon prototype --help`.
 
-## Home
-
-Each product surface has one project in the board's `Prototypes` folder, and `claude/skills/design-pick/references/prototype/home.md` states how a session finds it. No verb moves an older prototype there, since copying the folder and running `build` keeps every version in under a minute.
-
-- A move is a copy, because plans and records cite frames in the old project and deleting it would break them
-- A `Look:` line copied with `versions.md` still names a frame in the old project. The command checks that name only while publishing, so an old line never refuses.
-- `build` refuses a folder whose versions were numbered by hand, since it lists only versions saved in `source/`. One unchanged publish starts the list.
+Each product surface has one project in the board's `Prototypes` folder, and `claude/skills/design-pick/references/prototype/home.md` says how a session finds it. No verb moves an older prototype there. A move is a copy of its folder followed by `build`, and the old project stays for the links that cite it.
 
 ## Layout
 
@@ -44,3 +38,4 @@ Holds the bar's markup, styles, and script, which a build inlines into the page 
 - Frames answer from another port than the board, so a script in a frame cannot reach the board's own page
 - A `keydown` handled in the bar still reaches the page's listeners unless it is stopped, since the event crosses the shadow root
 - Focusing nothing after a button turns itself off drops the focus to the page, so `render` moves it to the version button
+- `build` refuses a copied folder whose versions were numbered by hand, since it lists only versions saved in `source/`. One unchanged publish starts the list.
