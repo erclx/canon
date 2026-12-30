@@ -22,7 +22,7 @@ End every `claude --bg` prompt on this page with what `canon dispatch lines --ro
 No branch and no worktree are entered here. The reviewer reads the pull request at the head `review-pr` resolves and writes the comment and its body file alone. A reviewer the operator launches by hand takes the `### Reviewer` H3 that `orchestrator-hand-launch.md` states.
 
 ```bash
-claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-<number>" "Run /canon:role-reviewer, then /canon:review-pr <number>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When the pass posts under ## Review, message the worker holding the branch to run review-address, carrying your own sessionId, and send it to the controller instead when no worker resolves. When it posts ## Review closed, run canon pr lift <number> --json with run_in_background and, on its wake, message the controller with the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open or missing. Message the controller again if you stop on a question."
+claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-<number>" "Run /canon:role-reviewer, then /canon:review-pr <number>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When the pass posts under ## Review, message the worker holding the branch to run review-address, carrying your own sessionId, and send it to the controller instead when no worker resolves. When it posts ## Review closed, run canon pr lift <number> --json with run_in_background and, on its wake, message the controller with the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open. Always send it when the UI review has not started, since the controller starts one on your message. Message the controller again if you stop on a question."
 ```
 
 - `<number>` is the pull request's number, and the brief pins no head, since `review-pr` resolves it and stamps the covered range in its marker
@@ -57,7 +57,7 @@ The channel clauses restate what `role-reviewer` holds, so a reviewer whose plug
 
 ## Dispatch to drive a pull request's checklist
 
-`review-ui` is the second pass `role-reviewer` may run, so this shape reaches the role first the way the code reviewer's does. `orchestrator-review-dispatch.md` decides whether a pull request takes it, and it runs beside the code reviewer rather than after it.
+`review-ui` is the second pass `role-reviewer` may run, so this shape reaches the role first the way the code reviewer's does. `orchestrator-review-dispatch.md` decides whether a pull request takes it, and it runs after the code review closes rather than beside it, unless this session chose to start both at open.
 
 ```bash
 claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-ui-<project>-<number>" "Run /canon:role-reviewer, then /canon:review-ui <number>. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When the pass posts under ## UI review, message the worker holding the branch to run review-address, carrying your own sessionId, and send it to the controller instead when no worker resolves. When it posts ## UI review closed, run canon pr lift <number> --json with run_in_background and, on its wake, message the controller with the heading, the count line, and the reason the verb returned, unless that reason names the code review as still open or missing. Message the controller again if you stop on a question."
@@ -79,7 +79,7 @@ Name a CLI config path the same way when the operator keeps a GPU recipe for thi
 `orchestrator-review-dispatch.md` decides when small pull requests share a reviewer pair. The batch shapes run the single shapes above once per number, in the order the name lists them.
 
 ```bash
-claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-<n1>-<n2>" "Run /canon:role-reviewer, then run /canon:review-pr once for each of <n1> <n2>, in that order, posting each verdict on its own pull request and never one comment across the set. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When a pass posts under ## Review, message the worker holding that pull request's branch to run review-address, carrying your own sessionId and the number, and send it to the controller instead when no worker resolves. When a pass posts ## Review closed, run canon pr lift <that number> --json with run_in_background and, on its wake, message the controller with the number, the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open or missing. A re-review request names one number, so re-run that pass alone. Message the controller again if you stop on a question."
+claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "reviewer-<project>-<n1>-<n2>" "Run /canon:role-reviewer, then run /canon:review-pr once for each of <n1> <n2>, in that order, posting each verdict on its own pull request and never one comment across the set. Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. When a pass posts under ## Review, message the worker holding that pull request's branch to run review-address, carrying your own sessionId and the number, and send it to the controller instead when no worker resolves. When a pass posts ## Review closed, run canon pr lift <that number> --json with run_in_background and, on its wake, message the controller with the number, the heading, the count line, and the reason the verb returned, unless that reason names the UI review as still open. Always send it when the UI review has not started, since the controller starts one on your message. A re-review request names one number, so re-run that pass alone. Message the controller again if you stop on a question."
 ```
 
 - The name lists every number, so the live check and the handback match a number among the trailing ones
@@ -90,6 +90,8 @@ claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion 
 
 The UI reviewer takes `reviewer-ui-<project>-<n1>-<n2>` and `review-ui` once per number, with the code shape's clauses for that family. Name only the pull requests whose evidence record carries a `drivable` count above zero, since a pass on one without a checklist stops on arrival and one holding only taste boxes binds no UI gate.
 
+- Launch it once every first code pass in the batch has posted, naming only the numbers whose code review is closed
+- A number whose code review closes later takes a UI reviewer of its own on that close, so an open finding never holds the rest
 - The model and the effort follow `## Pick the model` and `### Effort`, as for the single UI shape
 - `canon pr lift` runs once per number on that number's `## UI review closed`, unless the reason names the code review as still open or missing
 
@@ -136,11 +138,11 @@ Crossing that limit adds a reviewer and stops none.
 
 Take this shape when the `UI reviewer` line reads `shared by the wave`. It follows the shared code reviewer, the limit and the record on every row included, and is always a session of its own, since neither pass may hear the other's result.
 
-In the background, start it with `canon dispatch start` as above and `--role ui-reviewer`, when the wave's first pull request with a drivable box is ready. By hand its prompt is queued with the wave.
+In the background, start it with `canon dispatch start` as above and `--role ui-reviewer`, when the code review closes on the wave's first pull request with a drivable box. By hand its prompt is queued with the wave.
 
 ### What the shared UI reviewer takes
 
-It drives one pull request at a time, so hand over the one next in merge order first, with `canon dispatch handover <number> --role ui-reviewer --json`. That refuses `nothing-to-drive` when no box needs a driver.
+It drives one pull request at a time. Hand each over once its code review closes, the one next in merge order first, with `canon dispatch handover <number> --role ui-reviewer --json`. That refuses `nothing-to-drive` when no box needs a driver.
 
 - A heavy or `risk: high` row takes no UI reviewer of its own, since this pass reads no code
 - A re-review asked for while it drives another waits its turn, and the reviewer tells the worker so

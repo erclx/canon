@@ -1,6 +1,6 @@
 ---
 name: review-ui
-description: What the UI review pass is for, why it runs as its own session beside the code review, and which shapes for it were measured and dropped
+description: What the UI review pass is for, why it runs as a session of its own after the code review, and which shapes for it were measured and dropped
 ---
 
 # Review UI requirement

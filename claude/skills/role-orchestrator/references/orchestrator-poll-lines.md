@@ -43,15 +43,17 @@ A held line routes by its own rule in the block, a wake later than the pass that
 
 - A held line waits at most the wait's cap by choice, since the worker's message reaches the reviewer and the controller reaches the rest, and `held.txt` keeps it until printed
 - An `OPENED` with no live reviewer waits for the next exit, at most the wait cap, since the poll reads no roster.
-  - The worker's announcement already starts the code reviewer, and the UI reviewer once the checklist posts
+  - The worker's announcement already starts the code reviewer, and the UI reviewer waits for the code close
 - A `MOVED` waits the same way, since the re-review request comes from the worker's message
 
 ## CODE-CLOSED
 
 `CODE-CLOSED #<number> at <head>` prints when a pull request's code review moves to closed, once for each close. A first sighting prints `SEEN` rather than this line.
 
-- A UI review still held, or a reel owed, is the case it exists for, since no other line prints on a code close behind it
-- On a pull request whose evidence record now counts a drivable box with no UI reviewer launched, launch one under `## The UI reviewer` in `orchestrator-review-dispatch.md`
-- On a deferred pull request, check the deferral per `### Deferred behind an OVERLAP` in `orchestrator-review-dispatch.md`, and tell its worker to film when it is next
-- On a pull request with a drivable box and a worker waiting on this close, message that worker to film
+The UI review and the film both start here. The code reviewer's close message brings the same news sooner, so act on whichever arrives first and read the other as a repeat.
+
+- On a pull request deferred behind an `OVERLAP`, start neither until it is next, per `### Deferred behind an OVERLAP` in `orchestrator-review-dispatch.md`
+- When the evidence record counts a drivable box, message the worker to film, unless a reel already names the head
+- Then launch its UI reviewer under `## The UI reviewer` in `orchestrator-review-dispatch.md`, unless one was already launched
+- When a checklist first counts a drivable box after the close, take both steps on the `EVIDENCE` or `MOVED` line that brought it, unless its push reopened the code review
 - Otherwise report it and stop, since a close with nothing owed needs no act

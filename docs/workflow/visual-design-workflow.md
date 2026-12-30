@@ -53,7 +53,7 @@ A reel is a short animated clip of the change working, played under the summary 
 
 ### When a reel is owed
 
-`canon:pr-evidence` films the reel in the same step that posts the captures. A reel holds one width, so the checklist decides how many a pull request gets.
+`canon:pr-evidence` films the reel with the captures, or once a controller asks. A reel holds one width, so the checklist decides how many are owed.
 
 - A checklist holding a drivable box owes one reel per width its drivable boxes name.
 - A box naming no width films once at 1280.
@@ -86,7 +86,7 @@ An evidence reel is a record for the reviewers. The worker films it, and a 30 se
 
 ## Review
 
-Two reviews run beside each other and finish on their own clocks.
+Two reviews run in turn, the UI review once the code review closes.
 
 - `canon:review-pr` reads the code and the stills in the evidence comment, and posts under `## Review`.
 - `canon:review-ui` never reads the diff. It drives each checklist box in the running app through `canon browser`, or judges it from what a `[prove]` command leaves, and posts under `## UI review`.

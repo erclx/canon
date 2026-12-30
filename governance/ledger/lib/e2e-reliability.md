@@ -23,6 +23,13 @@ The field is browser test automation. The authorities are the Playwright documen
 | See the guard fail first | House choice: a guard never run against its defect may pass on the defect too, and nothing tells the two apart                           | 2026-10-18 |
 | Never weaken to pass     | House choice: a loosened assertion passes on the defect it was written to catch, where a narrowed wait keeps the check                   | 2026-10-18 |
 
+## Before a review
+
+| Bullet                | Source                                                                                                                                                                                                                                                                                                                                             | Read       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Ten runs, retries off | [Command line](https://playwright.dev/docs/test-cli): `--repeat-each` will "Run each test N times (default: 1)". [Retries](https://playwright.dev/docs/test-retries): a flaky test is one of the "tests that failed on the first run, but passed when retried", so a retry hides it. The count of ten is a house choice, trading reach for minutes | 2026-12-30 |
+| Write down the count  | House choice: a repeat nobody records reads the same as one nobody ran, so the reviewer has nothing to look for                                                                                                                                                                                                                                    | 2026-12-30 |
+
 ## Reproducing a failure that only appears in CI
 
 | Bullet                      | Source                                                                                                                                                                                          | Read       |
