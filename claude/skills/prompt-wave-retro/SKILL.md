@@ -28,7 +28,7 @@ Match each id against `canon sessions list --json` by its full `sessionId`:
 - **Ask** each live session that planned, built, reviewed, or judged in the wave, once however many tasks name it
 - **Leave out** this session, a session of another repository, and one that did no work in the wave, since waking it costs a full read of its history
 - **List as not answering** a row whose `stopped` reads `usage-limit`, and send it nothing
-- **Set aside for Step 2** each builder no longer on the list
+- **Set aside as closed** each session no longer on the list, whatever its role, since a merge usually ends a builder and its reviewers alike. Step 5 names every one.
 
 When the list cannot be read, say so and stop, since every session would then look closed.
 
@@ -46,7 +46,7 @@ While they answer, run Steps 1 and 2 of `${CLAUDE_SKILL_DIR}/../session-retro/SK
 
 ### A builder that already ended
 
-Read its log only when its pull request went badly, by the four signs in Step 1 of `session-retro`. Otherwise list it as closed and not read.
+Read its log only when its pull request went badly, by the four signs in Step 1 of `session-retro`. Read no other closed session's log, since the builder's holds the rounds and the rework.
 
 ```bash
 canon sessions read <sessionId> --json --out .canon/tmp/wave-retro/<sessionId>.md
@@ -92,7 +92,7 @@ Close the list with one line for each of these that names a session:
 
 - Those with nothing to file
 - Those that did not answer
-- Those already closed, saying which logs were read
+- Those already closed, whatever their role, saying which logs were read
 
 Then ask one question, shaped per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`, and stop for the answer. Offer filing all of them, filing the ones you recommend, and filing none, with your recommendation first, and say that they can name numbers instead. Drop an option that repeats another.
 
@@ -112,6 +112,7 @@ Each session hears once, through `canon:session-relay`, what became of its own f
 - **Joined:** the open issue or row it went to as a follow-up, or the other session's finding it was merged with, and the link
 - **Dropped:** the operator did not pick it, or it was seen once and no other session reported it
 - **Refused:** the pick that did not file, with the reason
+- **Late:** the answer came after the question, so nothing in it was filed. Send this one when the answer arrives.
 
 Send nothing to a session that reported no finding, since it has nothing to hear and the message would wake it. End each message with `No reply needed.`
 

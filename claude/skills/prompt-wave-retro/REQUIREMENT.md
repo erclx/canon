@@ -14,18 +14,18 @@ Two sessions that hit the same problem then file it twice, since neither sees th
 ## Must
 
 - The operator asks once, in the session that ran the wave, and answers one question
-- Every live session that worked in the wave is asked at once, and one that never answers is named rather than waited on for good
+- Every live session that worked in the wave is asked at once, and one that never answers or has already closed is named rather than waited on or dropped
 - A finding several sessions share appears once, with each of them named
   - A problem two sessions each saw once reaches the operator, and one a single session saw once does not
 - A finding an open issue or row covers goes out as a follow-up on it
-- Each filed link is listed once with one plain line, and each session with a finding hears whether it was filed, joined, or dropped
+- Each filed link is listed once with one plain line, and each session with a finding hears whether it was filed, joined, dropped, or late
 
 ## Must not
 
 - Start on anything but the operator typing its name
 - File a finding the operator did not pick, or name a project or a session in a public report
 - Wake a session that did no work in the wave
-- Read the log of a closed session whose pull request went well
+- Read the log of a closed session, other than a builder whose pull request went badly
 - Restate the tests a finding passes, or let a problem seen once take the place of one that passed them all
 
 ## Out of scope
