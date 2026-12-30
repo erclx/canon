@@ -1,5 +1,14 @@
-import { listChangedFiles, resolveBaseRef } from '@/git/files'
-import { type Coverage, resolveCoverage } from '@/labels/coverage'
+import {
+  listChangedFiles,
+  listRepositoryFiles,
+  resolveBaseRef,
+} from '@/git/files'
+import {
+  type Coverage,
+  type UnusedPrefix,
+  findUnusedPrefixes,
+  resolveCoverage,
+} from '@/labels/coverage'
 import { type MapRefusal, readLabelMap } from '@/labels/map'
 
 /**
@@ -12,14 +21,18 @@ export type LabelAuditRefusal =
   | 'no-base'
   | 'bad-base'
   | 'unreadable-changes'
+  | 'unreadable-tree'
 
 export type LabelAudit =
   | {
       readonly kind: 'measured'
       /** Absent when the caller supplied the changed set rather than a range. */
       readonly base?: string
+      /** The set read, which is every file in the project under `all`. */
       readonly changed: readonly string[]
       readonly coverage: Coverage
+      /** Present only under `all`, since a changed set cannot answer it. */
+      readonly unused?: readonly UnusedPrefix[]
     }
   | { readonly kind: 'refused'; readonly reason: LabelAuditRefusal }
 
@@ -32,6 +45,8 @@ export interface LabelAuditOptions {
   readonly base?: string
   /** A changed set the caller already holds, which skips git entirely. */
   readonly paths?: readonly string[]
+  /** Reads every file git lists, untracked ones included, over any range. */
+  readonly all?: boolean
 }
 
 /**
@@ -45,6 +60,19 @@ export async function auditLabels(
 ): Promise<LabelAudit> {
   const map = readLabelMap(root)
   if (map.kind === 'refused') return { kind: 'refused', reason: map.reason }
+
+  if (options.all) {
+    const files = await listRepositoryFiles(root)
+    if (files === undefined) {
+      return { kind: 'refused', reason: 'unreadable-tree' }
+    }
+    return {
+      kind: 'measured',
+      changed: files,
+      coverage: resolveCoverage(map, files),
+      unused: findUnusedPrefixes(map, files),
+    }
+  }
 
   if (options.paths !== undefined) {
     return {

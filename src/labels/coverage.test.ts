@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveCoverage } from '@/labels/coverage'
+import { findUnusedPrefixes, resolveCoverage } from '@/labels/coverage'
 import { join } from 'node:path'
 import { parseLabelMap, readLabelMap } from '@/labels/map'
 
@@ -109,6 +109,38 @@ release-managed = ["package.json"]
     expect(coverage.labels).toEqual([])
     expect(coverage.declined).toEqual([])
     expect(coverage.uncovered).toEqual([])
+  })
+})
+
+describe('findUnusedPrefixes', () => {
+  const ALL_REACHED = [
+    'CHANGELOG.md',
+    'README.md',
+    'assets/evidence/hero.png',
+    'docs/index.md',
+    'package.json',
+    'scripts/lib/ui.sh',
+    'src/cli.ts',
+  ]
+
+  it('should name a label prefix no path starts with', () => {
+    const paths = ALL_REACHED.filter((path) => path !== 'scripts/lib/ui.sh')
+
+    expect(findUnusedPrefixes(fixtureMap(), paths)).toEqual([
+      { prefix: 'scripts/lib/', table: 'domains', row: 'cli' },
+    ])
+  })
+
+  it('should name a declined prefix whose one file was deleted', () => {
+    const paths = ALL_REACHED.filter((path) => path !== 'package.json')
+
+    expect(findUnusedPrefixes(fixtureMap(), paths)).toEqual([
+      { prefix: 'package.json', table: 'declined', row: 'release-managed' },
+    ])
+  })
+
+  it('should name nothing when every prefix starts a path', () => {
+    expect(findUnusedPrefixes(fixtureMap(), ALL_REACHED)).toEqual([])
   })
 })
 

@@ -19,6 +19,14 @@ export interface Coverage {
   readonly uncovered: readonly string[]
 }
 
+/** A prefix the map declares that no file starts with, and the row holding it. */
+export interface UnusedPrefix {
+  readonly prefix: string
+  readonly table: 'domains' | 'declined'
+  /** The label under `domains`, or the reason under `declined`. */
+  readonly row: string
+}
+
 /**
  * Prefix-anchored, matching what the map's own comment describes and what its
  * prefix census was measured against. A glob would invalidate that measurement,
@@ -74,4 +82,33 @@ export function resolveCoverage(
     declined,
     uncovered,
   }
+}
+
+/**
+ * Names each prefix no path starts with, in map order. Only a whole project
+ * answers this, since a changed set leaves most live prefixes unreached.
+ */
+export function findUnusedPrefixes(
+  map: Extract<LabelMap, { kind: 'map' }>,
+  paths: readonly string[],
+): UnusedPrefix[] {
+  const declared: UnusedPrefix[] = [
+    ...map.domains.flatMap(({ label, prefixes }) =>
+      prefixes.map((prefix) => ({
+        prefix,
+        table: 'domains' as const,
+        row: label,
+      })),
+    ),
+    ...map.declined.flatMap(({ reason, prefixes }) =>
+      prefixes.map((prefix) => ({
+        prefix,
+        table: 'declined' as const,
+        row: reason,
+      })),
+    ),
+  ]
+  return declared.filter(
+    ({ prefix }) => !paths.some((path) => path.startsWith(prefix)),
+  )
 }
