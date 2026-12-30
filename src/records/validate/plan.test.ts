@@ -677,6 +677,26 @@ describe('checkPlan', () => {
       ])
     })
 
+    it.each([
+      [
+        'a quoted help page in place of a link',
+        '- `gh pr view --help`, backing the pick: "the exact words"',
+      ],
+      ['none with a reason', '- `gh`: none, the plan only names it'],
+    ])('should accept %s', (_case, entry) => {
+      expect(checkPlan('feature-a-b.md', withSources(entry))).toEqual([])
+    })
+
+    it.each([
+      ['none with no reason', '- `gh`: none'],
+      ['a help page with no quote', '- `gh pr view --help`, backing the pick'],
+      ['a command that is no help page', '- `gh pr view`: "the exact words"'],
+    ])('should report %s', (_case, entry) => {
+      expect(kinds(checkPlan('feature-a-b.md', withSources(entry)))).toEqual([
+        'source-unquoted',
+      ])
+    })
+
     it('should pass a plan with no Sources section', () => {
       expect(checkPlan('feature-a-b.md', conformingPlan())).toEqual([])
     })

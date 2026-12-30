@@ -101,7 +101,7 @@ function quoted(text: string): string[] {
     .filter((words) => flatten(words) !== '')
 }
 
-const SECTION = /^(?:##[ \t]+(.+?)|\*\*(.+?):\*\*)[ \t]*$/
+export const SECTION = /^(?:##[ \t]+(.+?)|\*\*(.+?):\*\*)[ \t]*$/
 
 /**
  * The fenced blocks of `## Verbatim`, read off the raw text since the section

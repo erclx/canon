@@ -67,7 +67,7 @@ The phrase decides what the search can find.
 
 ## Read the report
 
-`canon records validate plans feature-<slug>` reports both steps under `coverage`, and never in the exit.
+`canon records validate plans feature-<slug>` reports both steps under `coverage`, beside each outside tool the plan gives no source for, and never in the exit.
 
 | Entry                    | What to do                                                              |
 | ------------------------ | ----------------------------------------------------------------------- |
@@ -76,5 +76,8 @@ The phrase decides what the search can find.
 | `description-unsearched` | Quote each `Searched` phrase, or say the search did not run without git |
 | `description-unlisted`   | Open each page named, then list it or give it a bullet                  |
 | `description-malformed`  | Give the bullet a path in backticks and a verdict with its reason       |
+| `source-unstated`        | Open the tool's own docs and cite them, or write `none, <reason>`       |
 
 The search reads the project's markdown pages, and skips changelogs and session records. It cannot tell whether a named file really handles a case, or whether a phrase was well picked, so a clean report still rests on the two steps above.
+
+The source report reads which tools a plan names, never what it claims about them. Check each claim yourself, per `### Outside sources` in `${CLAUDE_SKILL_DIR}/references/procedure.md`.

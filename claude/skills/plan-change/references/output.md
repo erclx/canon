@@ -36,9 +36,13 @@ When a caller asks for a file, write it as Full mode does and name the mode, sin
    - Suggested: <pick>, <reason or tradeoff>
    - Evidence: `<command or path>` <what it shows>, or none, <reason>
    - Answer:
+
+## Sources
+
+- [<title>](url), backing <decision>: "<passage relied on>"
 ```
 
-Keep `## Questions` only for a real question, each with its `- Suggested:` line, its `- Evidence:` line, and its `- Answer:` slot. Small mode carries no `## Review focus`, since its Risks came out empty. Omit empty sections, and print no `None identified.` in chat.
+Keep `## Sources` only when an instruction rests on how an outside tool behaves. Keep `## Questions` only for a real question, each with its `- Suggested:` line, its `- Evidence:` line, and its `- Answer:` slot. Small mode carries no `## Review focus`, since its Risks came out empty. Omit empty sections, and print no `None identified.` in chat.
 
 ### Full mode
 

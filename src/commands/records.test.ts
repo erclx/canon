@@ -442,6 +442,42 @@ describe('canon records validate plans', () => {
     })
   })
 
+  it('should exit 0 on a plan whose outside tool has no source', async () => {
+    await writeFile(
+      join(root, '.canon', 'plans', 'feature-old.md'),
+      [
+        '# Feature: Unsourced tool',
+        '## Summary',
+        '- The goal',
+        '## Files to touch',
+        '- `src/a.ts`: the change',
+        '## Verification',
+        '- It works: `bun run check`',
+        '## Risks',
+        'Claim it with `frameboard editing` first.',
+        '## Review focus',
+        'None identified.',
+        '## Questions',
+        'None identified.',
+      ].join('\n\n'),
+    )
+
+    const result = await runCli([
+      'records',
+      'validate',
+      'plans',
+      '--json',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      findings: [],
+      coverage: [{ kind: 'source-unstated', subject: 'frameboard' }],
+    })
+  })
+
   describe('unread pages', () => {
     const SESSION = 'planner-1'
     const listing = (page: string): string =>
