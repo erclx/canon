@@ -1,0 +1,8 @@
+---
+title: Three passes
+description: Whether a repeated scan settles on one time
+---
+
+# Three passes
+
+Three passes stayed within 14 ms of each other, so one pass is enough to compare two builds. The finding rests on the raw timings in `.canon/tmp/scan-passes/passes.csv`.
