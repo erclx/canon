@@ -81,14 +81,25 @@ describe.skipIf(!browser)('the version bar', () => {
     return new Response(html, { headers: { 'content-type': 'text/html' } })
   }
 
-  function publish(what: string): void {
+  function publish(what: string, date = '2026-01-02'): void {
     publishPrototype({
       folder,
       what,
       who: 'the operator',
       look: 'same',
-      date: '2026-01-02',
+      date,
     })
+  }
+
+  /** Publishes one more version per day given, and none has the page before it. */
+  function publishOn(...days: readonly string[]): void {
+    for (const [index, day] of days.entries()) {
+      board.write(
+        'assets/prototype/page.html',
+        PAGE.replace('<p id="version">one', `<p id="version">day ${index}`),
+      )
+      publish(`Change ${index + 1}.`, day)
+    }
   }
 
   function publishScenarios(
@@ -140,10 +151,10 @@ describe.skipIf(!browser)('the version bar', () => {
       }
     })
 
-  async function arrowUp(presses: number) {
+  async function step(key: 'ArrowUp' | 'ArrowDown', presses: number) {
     const passed = []
     for (let press = 0; press < presses; press += 1) {
-      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press(key)
       passed.push(await focusedRow())
     }
     return passed
@@ -246,6 +257,139 @@ describe.skipIf(!browser)('the version bar', () => {
     })
   })
 
+  describe('the version list', () => {
+    const fold = (name: RegExp) =>
+      page.locator('prototype-bar .fold').filter({ hasText: name })
+
+    it('should stay plain while every version is from one day', async () => {
+      await open()
+
+      await now().click()
+
+      expect(await listed('.versions')).toEqual(['Version 2', 'Version 1'])
+      expect(await page.getByText('2026-01-02, newest').isVisible()).toBe(true)
+    })
+
+    it('should show the newest day open and each older one as a line', async () => {
+      publishOn('2026-01-03', '2026-01-04', '2026-01-04')
+      await open()
+
+      await now().click()
+
+      expect(await listed('.versions')).toEqual([
+        '# 2026-01-04',
+        'Version 5',
+        'Version 4',
+        '# 2026-01-03',
+        '# 2026-01-02',
+      ])
+      expect(await fold(/01-03/).textContent()).toContain('1 version')
+      expect(await fold(/01-02/).textContent()).toContain('2 versions')
+    })
+
+    it('should open an older version from a folded day by pointer', async () => {
+      publishOn('2026-01-03')
+      await open()
+
+      await now().click()
+      await fold(/01-02/).click()
+      await button(/^Version 1 First page/).click()
+
+      await expect.poll(() => now().textContent()).toContain('Version 1 of 3')
+      expect(await older().locator('#version').textContent()).toBe('one')
+    })
+
+    it('should open an older version from a folded day by keyboard', async () => {
+      publishOn('2026-01-03')
+      await open()
+      await tabTo('Version 3 of 3')
+
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await step('ArrowDown', 2)
+      await page.keyboard.press('Enter')
+
+      expect(await now().textContent()).toContain('Version 1 of 3')
+    })
+
+    it('should pass over the rows of a folded day with the arrow keys', async () => {
+      publishOn('2026-01-03', '2026-01-04')
+      await open()
+      await now().click()
+
+      await page.keyboard.press('End')
+      const passed = [await focusedRow(), ...(await step('ArrowUp', 4))]
+
+      expect(passed.map(({ name }) => name)).toEqual([
+        '2026-01-02',
+        '2026-01-03',
+        'Version 4',
+        '2026-01-04',
+        '2026-01-02',
+      ])
+    })
+
+    it('should show an open older version in its unfolded day', async () => {
+      const sameDay = Array.from({ length: 12 }, () => '2026-01-03')
+      publishOn(...sameDay, '2026-01-04')
+      await open()
+      await now().click()
+      await fold(/01-03/).click()
+      await button(/^Version 13 /).click()
+
+      await now().click()
+
+      expect(await fold(/01-03/).getAttribute('aria-expanded')).toBe('true')
+      expect(await focusedRow()).toEqual({ name: 'Version 13', clear: true })
+    })
+
+    it('should show the first row of a day opened at the foot of the list', async () => {
+      publishOn(...Array.from({ length: 12 }, () => '2026-01-03'))
+      await open()
+      await now().click()
+
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+
+      const list = await page.locator('prototype-bar .versions').boundingBox()
+      const row = await button(/^Version 2 /).boundingBox()
+      expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(
+        (list?.y ?? 0) + (list?.height ?? 0),
+      )
+    })
+
+    it('should keep a day in view when it is folded from the middle of its rows', async () => {
+      const older = Array.from({ length: 12 }, () => '2026-01-03')
+      const newer = Array.from({ length: 12 }, () => '2026-01-04')
+      publishOn(...older, ...newer)
+      await open()
+      await now().click()
+      await fold(/01-03/).click()
+      await page.keyboard.press('Home')
+      await step('ArrowDown', 10)
+
+      await fold(/01-04/).click()
+
+      expect(await focusedRow()).toEqual({ name: '2026-01-04', clear: true })
+    })
+
+    it('should leave a version with a wrong date in its place, on its own day', async () => {
+      publishOn('2026-01-04', '2020-01-01', '2026-01-04')
+      await open()
+
+      await now().click()
+
+      expect(await listed('.versions')).toEqual([
+        '# 2026-01-04',
+        'Version 5',
+        '# 2020-01-01',
+        '# 2026-01-04',
+        '# 2026-01-02',
+      ])
+    })
+  })
+
   describe('a scenario', () => {
     it('should run from a clean start by pointer', async () => {
       await open()
@@ -306,7 +450,7 @@ describe.skipIf(!browser)('the version bar', () => {
       await button('Scenarios').click()
 
       await page.keyboard.press('End')
-      const passed = await arrowUp(19)
+      const passed = await step('ArrowUp', 19)
 
       expect(passed.at(-1)?.name).toBe('Case 1')
       expect(passed.filter((row) => !row.clear)).toEqual([])

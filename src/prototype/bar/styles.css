@@ -231,6 +231,39 @@ h3 {
 li + .part {
   margin-top: 10px;
 }
+
+/* A day of versions, whose own row stays in view over them and folds them. */
+.versions {
+  scroll-padding-top: 40px;
+}
+.versions .fold {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--panel);
+}
+.versions .fold:focus {
+  background: linear-gradient(var(--press) 0 0) var(--panel);
+}
+.fold b {
+  font-weight: 600;
+}
+.fold span {
+  flex: 1;
+}
+.versions .fold svg {
+  color: var(--panel-quiet);
+  visibility: visible;
+}
+.fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.day ul {
+  padding-bottom: 6px;
+}
 @media (hover: hover) {
   button:not(:disabled, li *):hover {
     background: var(--press);
@@ -251,6 +284,15 @@ li + .part {
   background: #0d0d0c;
 }
 
+@media (pointer: coarse) {
+  li button {
+    align-content: center;
+    min-height: 44px;
+  }
+  .versions {
+    scroll-padding-top: 48px;
+  }
+}
 @media (max-width: 640px) {
   .bar {
     justify-content: space-between;
