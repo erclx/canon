@@ -42,7 +42,7 @@ Does not govern:
 
 - Authoring conventions for a document type, which are standards rather than rules. A rule points at the standard that owns one and never restates it.
 - Skill folders and skill frontmatter: `skill.md`
-- What `CLAUDE.md` at the project root holds, though a new project convention becomes a rule here unless `CLAUDE.md` names another owner for it
+- What `CLAUDE.md` at the project root holds: `claude-md.md`. A new project convention becomes a rule unless `CLAUDE.md` names another owner.
 - Judging each bullet after writing, which is `checklist.md`
 
 ## Shape
