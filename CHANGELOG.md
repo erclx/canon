@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.184.0](https://github.com/erclx/canon/compare/v5.183.0...v5.184.0) (2026-12-30)
+
+
+### Features
+
+* **design:** add a check for a board page before its link goes out ([#4105](https://github.com/erclx/canon/issues/4105)) ([b601596](https://github.com/erclx/canon/commit/b601596597dae9f06fe7eec842df51d3993a1df3))
+* **prototype:** group scenarios by part and fold versions by day ([#4108](https://github.com/erclx/canon/issues/4108)) ([416b09f](https://github.com/erclx/canon/commit/416b09f58b9b4ca582ee00278b35c41259632c20))
+* **pr:** review a Dependabot branch once a session changes it ([#4104](https://github.com/erclx/canon/issues/4104)) ([c4e0c2e](https://github.com/erclx/canon/commit/c4e0c2e10b70dcbd7b62135739a2738ce5664270))
+* **records:** show what removing old scratch frees ([#4102](https://github.com/erclx/canon/issues/4102)) ([b0ef20a](https://github.com/erclx/canon/commit/b0ef20a828475a5e8c26c367ef9a588c041a2437))
+* **session-map:** write the handoff to the dispatch folder ([#4103](https://github.com/erclx/canon/issues/4103)) ([313a286](https://github.com/erclx/canon/commit/313a286454e5695274472babdb1483b610e74a93))
+* **tasks:** link a board row's file count to its plan ([#4106](https://github.com/erclx/canon/issues/4106)) ([c128fcc](https://github.com/erclx/canon/commit/c128fccfb2210ce69319e38e55806f09245cb2be))
+
 ## [5.183.0](https://github.com/erclx/canon/compare/v5.182.0...v5.183.0) (2026-12-30)
 
 
