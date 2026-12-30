@@ -95,7 +95,7 @@ A collision with running work blocks a task only where no merge settles it, bein
 
 ### The `Touches` cell
 
-A `Touches` cell counts its plans' declared files and names the two fullest folders, as in ``12 files under `src/tasks/`, `claude/skills/` ``. The linked plan holds the file list, which the overlap checks read.
+A `Touches` cell counts its plans' declared files under the two fullest folders, as in ``[9 files](../plans/feature-<slug>.md) under `src/`, `docs/` ``. The count links the plan the overlap checks read. Several are linked after it.
 
 - `canon tasks plan-reach <plan>` reads the reach a running branch grew to
 - Change the plan's list to change the cell. A worker never edits this board.
@@ -175,9 +175,9 @@ description: One line on what the board covers
 
 ## In flight
 
-| Task                            | Touches                 | Session                            |
-| ------------------------------- | ----------------------- | ---------------------------------- |
-| [vXX.Y <slug>](vXX.Y-<slug>.md) | <what the task touches> | <session name> (<model>, <effort>) |
+| Task                            | Touches                                                 | Session                            |
+| ------------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| [vXX.Y <slug>](vXX.Y-<slug>.md) | [<n> files](../plans/feature-<slug>.md) under <folders> | <session name> (<model>, <effort>) |
 
 ## Up next
 
