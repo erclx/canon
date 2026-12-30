@@ -125,12 +125,18 @@ export async function listRepositoryFiles(
       .quiet()
       .nothrow()
     if (result.exitCode !== 0) return undefined
-    return result.text().split('\n').filter(Boolean)
+    return result.text().split('\0').filter(Boolean)
   }
 
-  const tracked = await run(['ls-files'])
-  const untracked = await run(['ls-files', '--others', '--exclude-standard'])
-  const deleted = await run(['ls-files', '--deleted'])
+  // NUL-separated for the reason `listChangedFiles` gives.
+  const tracked = await run(['ls-files', '-z'])
+  const untracked = await run([
+    'ls-files',
+    '-z',
+    '--others',
+    '--exclude-standard',
+  ])
+  const deleted = await run(['ls-files', '-z', '--deleted'])
   if (!tracked || !untracked || !deleted) return undefined
 
   const gone = new Set(deleted)

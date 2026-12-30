@@ -209,6 +209,18 @@ describe('listRepositoryFiles', () => {
     expect(await listRepositoryFiles(ROOT)).toEqual(['README.md', 'draft.md'])
   })
 
+  it('should give a non-ASCII name as written, tracked or not, and drop a deleted one', async () => {
+    commit('feat: add notes', { 'café.md': 'text', 'naïve.md': 'text' })
+    rmSync(join(ROOT, 'naïve.md'))
+    write('über.md', 'text')
+
+    expect(await listRepositoryFiles(ROOT)).toEqual([
+      'README.md',
+      'café.md',
+      'über.md',
+    ])
+  })
+
   it('should keep a deleted path recreated untracked under the same name', async () => {
     commit('feat: add notes', { 'notes.md': 'text' })
     git('rm', '-q', '--cached', 'notes.md')
