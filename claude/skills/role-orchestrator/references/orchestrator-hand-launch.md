@@ -53,7 +53,7 @@ Each short ask reads one way, so the operator names the wave and nothing else.
 The word reaches only what the operator can settle, and a match rests on a live session.
 
 - "Launch wave 2" clears the wait for the operator, never a dependency, so a row behind an unmerged one stays held
-- On "Launched", run `canon dispatch launched --json` as `orchestrator-launch-record.md` states, then match a planner or reviewer row to a live session by its `Name:` line
+- On "Launched", run `canon dispatch launched --json` as `orchestrator-launch-record.md` states, then match a planner, reviewer, or review fixer row to a live session by its `Name:` line
 - For a row nothing matches, list the unmatched live sessions beside it and ask which is which
 - Keep a row queued and name it in the reply once the operator says its session never started
 - An unattended run leaves a `by hand` row waiting and reports it, unless the operator said background for that run
@@ -77,7 +77,7 @@ Queue every prompt the operator will paste through `canon dispatch prompts`, whi
 
 ## Queue a prompt
 
-Run one `add` per session, with the model and effort the launch rules pick:
+Run one `add` per session, with the model and effort the launch rules pick. A judge's call is in `orchestrator-design-launch.md`, and a review fixer's, which names pull requests in place of a task, in `orchestrator-fix-launch.md`.
 
 ```bash
 canon dispatch prompts add <task> --role worker --model <model> --effort <effort> --controller <sessionId> --json
@@ -85,7 +85,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
 - `--role planner` writes the `role-planner` then `plan-change` command for the task. For a planner kept open, pass `--shared` in place of the task, per `orchestrator-planner-reuse.md`.
-- `--role reviewer` or `ui-reviewer` takes `--pr <number>` and runs `review-pr` or `review-ui`, with sibling facts as lines for a code reviewer. `--role judge` is in `orchestrator-design-launch.md`.
+- `--role reviewer` or `ui-reviewer` takes `--pr <number>` and runs `review-pr` or `review-ui`, with sibling facts as lines for a code reviewer
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `add` fills in itself.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
@@ -173,7 +173,8 @@ The `Name:` line is the name the background form passes to `-n` for the same row
 
 - The operator starts the session with `claude -n "<name>"`, or runs `/rename <name>` in a session already open
 - Never add the rename to the fence, since a pasted prompt runs as one message and a `/rename` line after the command never runs
-- A worker takes its plan's slug, a planner or plan-first worker the task stem past its label, a shared planner `talk`, and a reviewer its pull request number or `wave<n>`
+- A worker takes its plan's slug, and a planner or plan-first worker the task stem past its label
+- A shared planner takes `talk`, a reviewer its pull request number or `wave<n>`, and a review fixer `fix-` and its numbers
 - A row an older binary queued carries no `Name:` line and still reads as valid
 
 ## Record a launch

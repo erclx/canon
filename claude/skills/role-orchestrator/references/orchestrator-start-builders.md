@@ -3,7 +3,7 @@ title: Orchestrator start builders
 description: How to start queued builders in the background with canon dispatch builders, being the queue call that comes first, what each refusal asks for, how a plan-first row differs, and how to finish a launch that stopped partway
 ---
 
-Run this once `orchestrator-dispatch.md` has cleared each row, to start one builder or a whole wave in the background. A talk launch and a fix pass keep their own templates in `orchestrator-launch.md`.
+Run this once `orchestrator-dispatch.md` has cleared each row, to start one builder or a whole wave in the background. A talk launch keeps its own template in `orchestrator-talk-launch.md`, and a fix pass in `orchestrator-fix-launch.md`.
 
 # Start builders
 
