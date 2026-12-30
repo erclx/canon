@@ -27,6 +27,8 @@ Splitting one task over several plans is the operator's call, since each plan co
 - A split the operator already asked for by its number of pull requests needs no second word
 - A fan-in set the operator already agreed to is exempt too, since its members open no pull request and the set ships as one
 
+A planner links every plan to the task and stops there. Once the plans land, the controller runs `canon tasks split <task>` to give each one its own row. A planner never runs it, since placing a row is the controller's call.
+
 ## Dependent batches
 
 State a dependent batch's dependency on the ones before it in its own `## Constraints`, naming the earlier batch's slug and stacking rather than merging into it.
