@@ -1,0 +1,3 @@
+# Modules
+
+`src/format.ts` is the only module in this project. It pads text for display.

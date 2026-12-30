@@ -14,7 +14,7 @@ The channel fails on the worker's side. Blocks open prompts nobody is attached t
 ## Must
 
 - Session scratch resolves at the main worktree root, and a plan that fails to resolve is reported unreadable there rather than absent. A task list, where the host has one, tracks each slice.
-- The announcement carries the number, branch, task, reach, uncleared spend, new rows, and unmet lines of the operator's note, and a painted diff has its server up before the pull request opens
+- The announcement carries the number, branch, task, reach, uncleared spend, new rows, corrected pages, and unmet operator note lines, and a painted diff has its server up before the pull request opens
 - A block reaches a live controller and ends the turn outside a talk launch, as does a review wait that times out, and a fan-in member's done message carries its branch and head commit
 - The plan's scope freezes at dispatch, a late ask is sorted into a defect, a follow-up row, or an addition on the operator's word, and a go passed on is checked before the operator is asked again
 - A refusal of an instruction the tree contradicts carries its evidence, a talk launch puts judgment calls to the operator, and the worker rebases its own stale branch after review

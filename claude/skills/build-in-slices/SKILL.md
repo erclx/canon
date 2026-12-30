@@ -36,9 +36,19 @@ Leave the build passing at every commit. A slice that cannot pass on its own is 
 - Never delete something and add its replacement in one commit. Add the replacement, move callers to it, then delete the original, so reverting any one step leaves a working tree.
 - Keep edits to existing code narrow, so a revert removes the slice and nothing a later slice leaned on.
 
+## Correct the page your change made wrong
+
+A page that was right before your change and is wrong or incomplete after it is part of the change. Leaving it for the review costs a second round to fix what the build already saw.
+
+- Correct it on this branch whether or not the plan lists it, and commit it with the slice that made it wrong.
+- Search the project's pages for the words your change made false before you hand over, and open each page your change now points a reader to.
+- Edit only what your change made wrong. A fault the page already had is a finding, per the next section.
+- Report a page the plan or the controller names as held instead of editing it, and leave a changelog or a dated record as written.
+- Name each page corrected outside the plan in the handover.
+
 ## Note what you notice, and leave it
 
-A defect outside the plan that turns up mid-build is a finding, not a slice. Fixing it on this branch widens a diff the plan scoped and hides the fix inside an unrelated review.
+A defect your change did not cause is a finding, not a slice. Fixing it on this branch widens a diff the plan scoped and hides the fix inside an unrelated review.
 
 - Write it as one line under the task's `## Findings`, naming the file and the fault when the build closes a task, opening with the label `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md` fixes
 - Carry it in the handover message instead when no task exists, and never create a file to hold it.
@@ -76,7 +86,8 @@ Read `${CLAUDE_SKILL_DIR}/references/adopted.md` only when extending this guidan
 
 Scope and order carry their own signs.
 
-- You opened a file the plan does not name and are about to edit it.
+- You opened a file the plan does not name and your change did not make wrong, and are about to edit it.
+- Your handover reports a page your own change made wrong and nobody holds.
 - A commit deletes code and adds its replacement in the same change.
 - You are about to stage a test in a commit after the one that added its code.
 - You are running the same check twice with no edit between the runs.
@@ -94,8 +105,9 @@ Check each line against the branch the build produced. A line answering no is fi
 Check the tree and the scope the same way.
 
 - The working tree holds no uncommitted implementation work.
-- Every file changed is in the plan's scope, or its commit says why the plan needed it.
-- Every defect noticed outside the plan is written in the task's findings or the handover, and its file is unchanged.
+- Every file changed is in the plan's scope, or its commit says why the change needed it.
+- Every page the change made wrong is corrected, or reported as held.
+- Every defect the change did not cause is written in the task's findings or the handover, and its file is unchanged.
 
 ## What this delegates
 

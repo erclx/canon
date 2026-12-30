@@ -76,7 +76,7 @@ Open the task's `## Findings` line for an override with the bold source-and-date
 
 ## Step 2: implement
 
-Load `canon:build-in-slices`, reporting it when it does not resolve, and implement only what the plan describes. Do not expand scope, refactor neighbors, or touch files outside the plan's "Files to touch" list without reason.
+Load `canon:build-in-slices`, reporting it when it does not resolve, and implement only the plan and any page it makes wrong. Do not expand scope, refactor neighbors, or touch files outside its "Files to touch" list without reason.
 
 When the plan's `**Constraints:**` carry a `Fans in` bullet, this run is a fan-in integrator, so open this step by merging the member branches, per `${CLAUDE_SKILL_DIR}/references/fan-in.md`.
 
