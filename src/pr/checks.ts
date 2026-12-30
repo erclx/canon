@@ -319,10 +319,9 @@ export function unstartedCandidates(
 }
 
 /**
- * The earlier failures of the candidates' own checks, from a listing read with
- * `filter=all`. The default listing drops a rerun's earlier attempts, so a test
- * that really failed would hide behind a rerun that never started. Undefined on
- * a partial listing, which could still hide one.
+ * The candidates' earlier failures, off a listing read with `filter=all`, since
+ * the default one drops the attempt a rerun replaced and a real failure with it.
+ * Undefined on a partial listing, which could still hide one.
  */
 export function unprovenFailures(
   tip: string,
