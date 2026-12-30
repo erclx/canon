@@ -139,6 +139,21 @@ describe('findUnusedPrefixes', () => {
     ])
   })
 
+  it('should name a high risk prefix no path starts with', () => {
+    const map = parseLabelMap(`
+[domains]
+cli = ["src/"]
+
+[risk]
+high = ["src/", "src/pr/merge.ts"]
+`)
+    if (map.kind !== 'map') throw new Error('risk map did not parse')
+
+    expect(findUnusedPrefixes(map, ['src/cli.ts'])).toEqual([
+      { prefix: 'src/pr/merge.ts', table: 'risk', row: 'high' },
+    ])
+  })
+
   it('should name nothing when every prefix starts a path', () => {
     expect(findUnusedPrefixes(fixtureMap(), ALL_REACHED)).toEqual([])
   })

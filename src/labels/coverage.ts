@@ -22,8 +22,8 @@ export interface Coverage {
 /** A prefix the map declares that no file starts with, and the row holding it. */
 export interface UnusedPrefix {
   readonly prefix: string
-  readonly table: 'domains' | 'declined'
-  /** The label under `domains`, or the reason under `declined`. */
+  readonly table: 'domains' | 'declined' | 'risk'
+  /** The label under `domains`, the reason under `declined`, or `high` under `risk`. */
   readonly row: string
 }
 
@@ -107,6 +107,11 @@ export function findUnusedPrefixes(
         row: reason,
       })),
     ),
+    ...(map.risk?.high ?? []).map((prefix) => ({
+      prefix,
+      table: 'risk' as const,
+      row: 'high',
+    })),
   ]
   return declared.filter(
     ({ prefix }) => !paths.some((path) => path.startsWith(prefix)),

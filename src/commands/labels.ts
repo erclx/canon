@@ -202,7 +202,8 @@ export function register(program: Command): void {
         'What it separates:',
         '  uncovered  a surface no row reaches, which is a gap wanting a row',
         '  declined   a path a [declined] row names, which is a decision already taken',
-        '  unused     a prefix no file starts with, which only --all reads',
+        '  unused     a prefix of any table that reaches no file, [risk] included,',
+        '             which only --all reads',
         '',
         '--all reads tracked files and untracked ones git does not ignore. Its',
         'record carries files, a count, in place of changed, and adds unused.',
@@ -629,7 +630,8 @@ async function runAudit(
     logWarn(
       `No file starts with ${plural(unused.length, 'declared path')}. Drop each, or point it at where the files went.`,
     )
-    for (const entry of unused) logWarn(`${entry.prefix}: ${entry.row}`)
+    for (const entry of unused)
+      logWarn(`${entry.prefix}: ${entry.row} under [${entry.table}]`)
   }
 
   outro()
