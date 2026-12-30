@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.179.0](https://github.com/erclx/canon/compare/v5.178.0...v5.179.0) (2026-12-30)
+
+
+### Features
+
+* **claude:** shorten the records-tidy list and save after the pick ([#4070](https://github.com/erclx/canon/issues/4070)) ([031ee09](https://github.com/erclx/canon/commit/031ee096d4217a08ff7fb6bb011ef02c4ecc185c))
+* **labels:** let a body or a review name a real release ([#4068](https://github.com/erclx/canon/issues/4068)) ([4f7d594](https://github.com/erclx/canon/commit/4f7d59405d66c85f2c6421d6e5b2b7a0e5115532))
+* **records:** report an operator check that gives no reason ([#4067](https://github.com/erclx/canon/issues/4067)) ([f08a6d9](https://github.com/erclx/canon/commit/f08a6d98dcc58e3076b1e2e7a3e7235511e6ec67))
+* **review:** start the ui review after the code review and repeat tests ([#4069](https://github.com/erclx/canon/issues/4069)) ([ccc0647](https://github.com/erclx/canon/commit/ccc06479f665e2fad2938fd5035a46e2b1765027))
+* **tasks:** split a task linking several plans into one row each ([#4071](https://github.com/erclx/canon/issues/4071)) ([693374f](https://github.com/erclx/canon/commit/693374f43bfd672e678f3836277bfb1be457166c))
+
 ## [5.178.0](https://github.com/erclx/canon/compare/v5.177.0...v5.178.0) (2026-12-29)
 
 
