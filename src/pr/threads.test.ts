@@ -519,6 +519,21 @@ describe('threads', () => {
       })
     })
 
+    it('should keep every answer on a line once another line reaches a thread of theirs', () => {
+      const body = response(
+        '- **minor**, `src/a.ts` line 10: fixed the name.',
+        '- **minor**, `src/a.ts` line 12: fixed the count.',
+        '- **minor**, `src/a.ts` line 12: fixed the wait.',
+      )
+
+      expect(
+        splitResponse(body, [
+          thread({ first: 10, last: 14 }),
+          thread({ id: 2 }),
+        ]),
+      ).toMatchObject({ body, replies: [] })
+    })
+
     it('should keep two answers whose lines sit in one thread', () => {
       const body = response(
         '- **minor**, `src/a.ts` line 12: fixed the count.',

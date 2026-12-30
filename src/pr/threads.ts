@@ -436,8 +436,8 @@ function threadsAt(
 
 /**
  * The thread each answer goes to. Answers sharing an address take the threads
- * there in the order both are listed, and a thread two addresses reach goes to
- * neither, since one of them means another finding.
+ * there in the order both are listed. When two addresses reach one thread,
+ * every answer at either goes to none, since one of them means another finding.
  */
 function pairThreads(
   answers: readonly Answer[],
@@ -447,17 +447,20 @@ function pairThreads(
   const groups = Map.groupBy(answers, ({ name }) =>
     JSON.stringify([name.severity, name.file, name.line]),
   )
-  const pairs = [...groups.values()].flatMap((group) => {
+  const claims = [...groups.values()].map((group) => {
     const [{ name }] = group
     const places = placesFor(name, threads, listed)
-    return threadsAt(name, group.length, places).map(
-      (thread, at) => [group[at], thread] as const,
-    )
+    return { group, claimed: threadsAt(name, group.length, places) }
   })
+  const isContested = ({ id }: ReviewThread): boolean =>
+    claims.filter(({ claimed }) => claimed.some((other) => other.id === id))
+      .length > 1
   return new Map(
-    pairs.filter(
-      ([, { id }]) => pairs.filter(([, other]) => other.id === id).length === 1,
-    ),
+    claims
+      .filter(({ claimed }) => !claimed.some(isContested))
+      .flatMap(({ group, claimed }) =>
+        claimed.map((thread, at) => [group[at], thread] as const),
+      ),
   )
 }
 
