@@ -21,6 +21,8 @@ canon dispatch builders <task> <task> --json
 - It records each session on its task, moves the row to `## In flight`, and clears the prompt, so run no `canon tasks session` or `canon tasks promote` after it
 - A split task starts every plan it has queued, so queue only the ones to start now
 
+A plan under `driftUnread` started without being compared with `main`, so check its files yourself.
+
 The command reads each plan's answers and the claim on its branch. It cannot see a conflict between tracks or a wait on another row, so those checks in `orchestrator-dispatch.md` stay yours.
 
 ## A plan-first row
@@ -40,6 +42,8 @@ Branch on `reason` rather than the exit code. On `held` nothing started, and `he
 | `live`         | A session of that name already runs, so run `canon dispatch launched`        |
 | `claimed`      | Read what holds the branch, as `orchestrator-dispatch.md` states             |
 | `claim-unread` | Treat the branch as unverified, and hand the row over as that runbook states |
+
+On `live` for a plan-first row, run `canon tasks session` and then `canon dispatch prompts rm` instead, as its `message` spells out.
 
 Leave a held row out to start the others now. No row starts beside a held one on its own.
 

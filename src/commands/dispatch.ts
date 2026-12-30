@@ -417,12 +417,14 @@ async function runBuilders(
     if (!outcome.ok) return
     logStep('Started')
     outcome.started.forEach(startedRow)
+    unreadDrift(outcome.driftUnread)
   })
   if (!outcome.ok && 'started' in outcome && !emitJson) {
     outcome.started.forEach(startedRow)
     for (const { task } of outcome.unstarted) {
       logInfo(`${task} was not started, and stays queued.`)
     }
+    unreadDrift(outcome.driftUnread)
   }
 
   return code
@@ -675,7 +677,8 @@ export function register(program: Command): void {
         'moves later, once its plan is announced, since its session can still stop.',
         '',
         'The record carries started, each with task, plan, session, and inFlight,',
-        'which is false on a plan-first row.',
+        'which is false on a plan-first row. A plan it could not compare with main',
+        'is named under driftUnread, and its builder still starts.',
         '',
         'Refusals before anything starts:',
         '  held           rows that cannot start, each under held with a reason:',
@@ -697,7 +700,8 @@ export function register(program: Command): void {
         '                 it are under unstarted, still queued. Look for its name in',
         '                 canon sessions list before trying again',
         '  unrecorded     the sessions under left run and were not written down in',
-        '                 full. Run canon dispatch launched, and never start them',
+        '                 full. Run canon dispatch launched, or the two commands the',
+        '                 message names on a plan-first row, and never start them',
         '                 again',
         '',
         'Exit codes:',

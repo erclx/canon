@@ -23,6 +23,7 @@ import {
   refreshPrompts,
   sessionName,
   type TaskFile,
+  type UnreadDrift,
 } from '@/dispatch/prompts'
 import type { RosterSession } from '@/dispatch/roster'
 import { planAnswers } from '@/tasks/answers'
@@ -56,15 +57,9 @@ export interface HeldRow extends BuilderRow {
   readonly message: string
 }
 
-export type BuildersOutcome =
+/** What came of the launches, once every row had passed its checks. */
+type LaunchesOutcome =
   | { readonly ok: true; readonly started: readonly StartedBuilder[] }
-  | {
-      /** Nothing started, and every row that stopped the call is under `held`. */
-      readonly ok: false
-      readonly reason: 'held'
-      readonly message: string
-      readonly held: readonly HeldRow[]
-    }
   | {
       readonly ok: false
       readonly reason: 'launch-failed' | 'unrecorded'
@@ -74,6 +69,19 @@ export type BuildersOutcome =
       readonly left: readonly LeftRow[]
       /** Rows no session was started for, still queued. */
       readonly unstarted: readonly BuilderRow[]
+    }
+
+export type BuildersOutcome =
+  | (LaunchesOutcome & {
+      /** Plans of the rows named whose files could not be compared with main. */
+      readonly driftUnread: readonly UnreadDrift[]
+    })
+  | {
+      /** Nothing started, and every row that stopped the call is under `held`. */
+      readonly ok: false
+      readonly reason: 'held'
+      readonly message: string
+      readonly held: readonly HeldRow[]
     }
   | {
       readonly ok: false
@@ -157,7 +165,12 @@ export async function startBuilders(
     }
   }
 
-  return launchAll(root, builds, board, deps)
+  const plans = new Set(builds.map((build) => build.plan))
+  const driftUnread = refreshed.driftUnread.filter(({ plan }) =>
+    plans.has(plan),
+  )
+
+  return { ...(await launchAll(root, builds, board, deps)), driftUnread }
 }
 
 function buildsOf(
@@ -202,7 +215,7 @@ async function holdOn(
   if (running !== undefined) {
     return {
       reason: 'live',
-      message: `${running.name} (${running.sessionId}) already builds it. Record it with canon dispatch launched.`,
+      message: `${running.name} (${running.sessionId}) already builds it. ${howToRecord(build, running.sessionId)}.`,
     }
   }
 
@@ -265,10 +278,11 @@ async function launchAll(
   builds: readonly Build[],
   board: Board,
   deps: BuildersDeps,
-): Promise<BuildersOutcome> {
+): Promise<LaunchesOutcome> {
   const waitingToMove = new Set(board.groups['Up next'].map((row) => row.stem))
   const started: StartedBuilder[] = []
   const left: LeftRow[] = []
+  const problems: string[] = []
 
   for (const [index, build] of builds.entries()) {
     const { task, plan, prompt, name } = build
@@ -281,9 +295,7 @@ async function launchAll(
       return {
         ok: false,
         reason: 'launch-failed',
-        message: [`${task}: ${launched.message}`, ...left.map(leftLine)].join(
-          '\n',
-        ),
+        message: [`${task}: ${launched.message}`, ...problems].join('\n'),
         started,
         left,
         unstarted: builds
@@ -297,6 +309,7 @@ async function launchAll(
     const settled = await recordBuild(root, build, launched.id, isMoving, deps)
     if ('message' in settled) {
       left.push(settled)
+      problems.push(leftLine(build, settled))
       continue
     }
     waitingToMove.delete(task)
@@ -307,15 +320,26 @@ async function launchAll(
   return {
     ok: false,
     reason: 'unrecorded',
-    message: left.map(leftLine).join('\n'),
+    message: problems.join('\n'),
     started,
     left,
     unstarted: [],
   }
 }
 
-function leftLine({ task, session, message }: LeftRow): string {
-  return `${session.name} (${session.sessionId}) builds ${task}, which was not settled. ${message} Run canon dispatch launched rather than starting it again.`
+/**
+ * `dispatch launched` matches a plan-first row by its branch alone, which a
+ * session holds only once its plan is written, so that row is finished by hand.
+ */
+function howToRecord({ task, plan, prompt }: Build, sessionId: string): string {
+  if (!isPlanFirst(prompt)) return 'Record it with canon dispatch launched'
+  const which = plan === null ? '' : ` --plan ${plan}`
+
+  return `Record it with canon tasks session ${sessionId} ${task}, then clear its prompt with canon dispatch prompts rm ${task} --role worker${which}`
+}
+
+function leftLine(build: Build, { session, message }: LeftRow): string {
+  return `${session.name} (${session.sessionId}) builds ${build.task}, which was not settled. ${message} ${howToRecord(build, session.sessionId)}, rather than starting it again.`
 }
 
 /** Writes one running builder down, naming it in what comes back either way. */

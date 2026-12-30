@@ -51,6 +51,13 @@ const stemsUnder = async (group: string): Promise<string[]> => {
   return [...rows.matchAll(/\]\((\S+)\.md\)/g)].map((match) => match[1])
 }
 
+/** What a plan naming no commit answers, as every plan written here does. */
+const unmeasured = (label: string, slug: string) => ({
+  label,
+  plan: `.canon/plans/feature-${slug}.md`,
+  reason: 'no-commit',
+})
+
 const queue = async (
   task: string,
   more: { planFirst?: boolean; plan?: string; model?: string } = {},
@@ -165,6 +172,7 @@ describe('startBuilders', () => {
           inFlight: true,
         },
       ],
+      driftUnread: [unmeasured('v1.1', 'alpha'), unmeasured('v1.2', 'beta')],
     })
     expect(LAUNCHES[1]).toEqual([
       '--bg',
@@ -224,6 +232,15 @@ describe('startBuilders', () => {
     expect(LAUNCHES[0].at(-1)?.split('\n').at(-1)).toBe('Skip it.')
   })
 
+  it('should name no unread plan of a row left out of the call', async () => {
+    await queue('v1.1')
+    await queue('v1.2')
+
+    expect(await start('v1.1')).toMatchObject({
+      driftUnread: [unmeasured('v1.1', 'alpha')],
+    })
+  })
+
   it('should start every queued plan of a split task', async () => {
     await queue('v1.4', { plan: 'delta-one' })
     await queue('v1.4', { plan: 'delta-two' })
@@ -255,6 +272,7 @@ describe('a row that writes its own plan first', () => {
           inFlight: false,
         },
       ],
+      driftUnread: [],
     })
     expect(LAUNCHES[0].at(-1)).toMatch(
       /^\/canon:auto-ship --plan-first \.canon\/tasks\/v1\.3-gamma\.md\n/,
@@ -275,6 +293,59 @@ describe('a row that writes its own plan first', () => {
       held: [{ task: 'v1.3-gamma', reason: 'claimed' }],
     })
     expect(LAUNCHES).toEqual([])
+  })
+})
+
+describe('finishing a plan-first row that already runs', () => {
+  const finish = (id: string, more = '') =>
+    `canon tasks session ${id} v1.3-gamma, then clear its prompt with canon dispatch prompts rm v1.3-gamma --role worker${more}`
+
+  it('should name the two commands that record it when it is held', async () => {
+    await queue('v1.3', { planFirst: true })
+    ROSTER?.push({ sessionId: EARLIER, name: nameOf('gamma'), branch: 'main' })
+
+    expect(await start('v1.3')).toMatchObject({
+      held: [
+        { reason: 'live', message: expect.stringContaining(finish(EARLIER)) },
+      ],
+    })
+  })
+
+  it('should name its plan once the task links one', async () => {
+    await queue('v1.3', { planFirst: true })
+    await writeTask('v1.3-gamma', ['gamma'])
+    await writePlan('gamma')
+    ROSTER?.push({ sessionId: EARLIER, name: nameOf('gamma'), branch: 'main' })
+
+    expect(await start('v1.3')).toMatchObject({
+      held: [
+        {
+          reason: 'live',
+          message: expect.stringContaining(
+            finish(EARLIER, ' --plan .canon/plans/feature-gamma.md'),
+          ),
+        },
+      ],
+    })
+  })
+
+  it('should name the two commands when its record failed', async () => {
+    await queue('v1.3', { planFirst: true })
+    UNSEEN = [nameOf('gamma')]
+
+    expect(await start('v1.3')).toMatchObject({
+      reason: 'unrecorded',
+      message: expect.stringContaining(finish('11111111')),
+    })
+  })
+
+  it('should send a planned row to canon dispatch launched', async () => {
+    await queue('v1.1')
+    ROSTER?.push({ sessionId: EARLIER, name: nameOf('alpha'), branch: 'main' })
+
+    expect(await start('v1.1')).toMatchObject({
+      held: [{ message: expect.stringContaining('canon dispatch launched') }],
+    })
   })
 })
 
@@ -386,6 +457,11 @@ describe('a wave that stops partway', () => {
       started: [{ task: 'v1.1-alpha' }],
       left: [],
       unstarted: [{ task: 'v1.2-beta' }, { task: 'v1.4-delta' }],
+      driftUnread: [
+        unmeasured('v1.1', 'alpha'),
+        unmeasured('v1.2', 'beta'),
+        unmeasured('v1.4', 'delta-one'),
+      ],
     })
     expect(LAUNCHES).toHaveLength(2)
     expect(await queued()).toEqual([
