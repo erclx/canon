@@ -17,6 +17,12 @@ Gather the records from the entry's `citedBy` in the last run, not from the list
 grep -rnF 'tmp/<entry>' .canon canon --include='*.md' --exclude-dir=tmp --exclude-dir=node_modules
 ```
 
+For an entry under `pr/review/` or `pr/review-ui/`, search for its number instead, since the files it covers never sit under its path:
+
+```bash
+grep -rnE 'pr/review(-ui)?/[^ ]*<number>' .canon canon --include='*.md' --exclude-dir=tmp --exclude-dir=node_modules
+```
+
 Read each one whole. It needs a file when it rests a finding on it, or tells a reader to open or run it. A record that only says where a session worked does not, and that mention stays as written.
 
 A record can name a folder or a pattern such as `shots/failed-*.png`. It then needs every file that matches.

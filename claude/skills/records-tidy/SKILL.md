@@ -63,7 +63,10 @@ Open no record here. Step 6 reads the ones behind a pick. The command reads none
 grep -rnF '.canon/tmp/' canon --include='*.md'
 ```
 
-An entry is record-named when it sits in `cited`, or when a line of that search names its path or one inside it.
+An entry is record-named when it sits in `cited`, or when a line of that search names its path, one inside it, or a file it covers.
+
+- An entry under `pr/review/` or `pr/review-ui/` is listed by pull request number, and that path is no real folder
+- `.canon/tmp/pr/review/4038` covers each file and folder there with 4038 in its name, such as `clone-4038/`, `body-4038-<sha>.md`, or `evidence/4038/`
 
 When the run lists any old entry, read `${CLAUDE_SKILL_DIR}/references/old-scratch.md`. Find unsaved git work the way it says now, and fold the entries into lines with it in Step 3.
 
@@ -133,7 +136,7 @@ Hold back each of these, and ask about it again with what changed:
 - An entry or folder whose size or file count changed, or that is gone
 - An entry picked as one no record names that is record-named now, since passing its path would delete it
 - An entry with unsaved git work its line did not mention
-- A design round, video, or stray folder a live plan names now
+- A design round, video, or stray folder a live plan names now, or one picked as a line no record names that a record names now
 
 Hold back only the entry on a line of smaller entries, and the whole line on a folder such as `.canon/tmp/hooks`, since its path takes every old entry inside. Go on with the rest.
 

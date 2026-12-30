@@ -15,7 +15,7 @@ A repository in scratch can hold the only copy of an edit or a commit. Find them
 find .canon/tmp -name .git -not -path '*/node_modules/*' -prune
 ```
 
-Then run these on each repository inside an old entry:
+Then run these on every repository it prints, and match each to the old entry holding it. Under `pr/review/` and `pr/review-ui/`, match by the pull request number in the name, as Step 2 says, since the entry's path is no real folder.
 
 ```bash
 git --no-optional-locks -C '<repo>' rev-parse --show-toplevel
