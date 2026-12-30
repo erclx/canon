@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join, normalize, relative, resolve, sep } from 'node:path'
 import { listRuleFiles } from '@/gov/payload'
+import { parseFrontmatter } from '@/indexes/frontmatter'
 
 /**
  * The six shape limits a rule body is held to. `write-rule`'s `references/rule.md`
@@ -163,6 +164,8 @@ export type LedgerReading =
 export interface RuleReading extends Omit<RuleShape, 'groups'> {
   /** Relative to the root that was read. */
   readonly file: string
+  /** Set when the rule names no path, so it loads in every session. */
+  readonly alwaysOn: boolean
   readonly ledger: LedgerReading
 }
 
@@ -214,6 +217,21 @@ function stripCodeSpans(text: string): string {
 export function countSentences(bullet: string): number {
   const text = stripCodeSpans(bullet).replace(/\b(?:e\.g|i\.e|etc|vs)\./g, 'X')
   return text.match(/[.!?](?:\s|$)/g)?.length ?? 1
+}
+
+/**
+ * Claude Code loads a rule with no `paths` in every session, and one whose
+ * frontmatter does not parse the same way, so both read as always loaded.
+ */
+function isAlwaysOn(text: string): boolean {
+  const paths = parseFrontmatter(text)?.fields.paths
+  if (typeof paths !== 'string' && !Array.isArray(paths)) return true
+  return paths.length === 0
+}
+
+/** Whether the project wrote this rule, over one the toolkit ships or installed. */
+export function isProjectRule(file: string): boolean {
+  return file.startsWith(`${TARGET_RULES}${sep}`)
 }
 
 interface Bullet {
@@ -385,10 +403,9 @@ function ledgerFor(
 ): { path: string; owed: boolean } | undefined {
   // A project has no practice-folder list to owe a ledger against, so its ledger is never owed.
   if (scope === 'target') {
-    const prefix = `${TARGET_RULES}${sep}`
-    if (!file.startsWith(prefix)) return undefined
+    if (!isProjectRule(file)) return undefined
     return {
-      path: join(TARGET_RULE_LEDGERS, file.slice(prefix.length)),
+      path: join(TARGET_RULE_LEDGERS, relative(TARGET_RULES, file)),
       owed: false,
     }
   }
@@ -514,12 +531,11 @@ export async function readRuleAudit(
   const rules: RuleReading[] = []
   for (const abs of files) {
     const file = relative(root, abs)
-    const { groups, ...shape } = measureRule(
-      await readFile(abs, 'utf8'),
-      directiveCapFor(file),
-    )
+    const text = await readFile(abs, 'utf8')
+    const { groups, ...shape } = measureRule(text, directiveCapFor(file))
     rules.push({
       file,
+      alwaysOn: isAlwaysOn(text),
       ...shape,
       ledger: await readLedger(root, file, groups, touched, scope),
     })

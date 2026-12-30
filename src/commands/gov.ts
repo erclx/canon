@@ -38,6 +38,7 @@ import {
   DIRECTIVE_CAP_EXEMPT,
   hasFinding,
   isCapGated,
+  isProjectRule,
   PRACTICE_FOLDERS,
   readRuleAudit,
   RULE_GATE_EXEMPT,
@@ -86,6 +87,7 @@ import {
   outro,
   outroSuccess,
   select,
+  plural,
 } from '@/cli/ui'
 
 /**
@@ -640,6 +642,10 @@ export function register(program: Command): void {
         '  emphasis   any CRITICAL, IMPORTANT, MUST, ALWAYS, NEVER, or "you must"',
         '             outside a code span',
         '',
+        'Loaded in every session:',
+        '  A project rule with no paths, or an empty list, is named with its',
+        '  words and is never a finding. Each rule carries it as alwaysOn.',
+        '',
         'Corpus:',
         '  A tree holding governance/rules/ reads it and internal/rules/, and',
         `  asks a ledger of each rule under ${PRACTICE_FOLDERS.join(', ')}`,
@@ -809,6 +815,17 @@ function reportAudit(
     logWarn(
       `${reading.file}: directives-over-cap ${over.count} past ${over.max}, ${note}`,
     )
+  }
+
+  if (report.scope === 'target') {
+    const alwaysOn = report.rules.filter(
+      (reading) => reading.alwaysOn && isProjectRule(reading.file),
+    )
+    logStep('Loaded in every session')
+    if (alwaysOn.length === 0) logInfo('no project rule loads without a path')
+    for (const reading of alwaysOn) {
+      logInfo(`${reading.file}: ${plural(reading.words, 'word')}`)
+    }
   }
 
   logStep('Ledgers')
