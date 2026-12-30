@@ -253,7 +253,7 @@ export async function recordLaunched(
 }
 
 /** The board, or what stopped it being read. */
-async function readBoardFile(root: string): Promise<Board | string> {
+export async function readBoardFile(root: string): Promise<Board | string> {
   const path = orderingPath(root)
   if (!existsSync(path)) return `No board at ${path}.`
   const parse = parseBoard(await readFile(path, 'utf8'))
@@ -405,10 +405,10 @@ function matchRows(
  * Writes one builder down, clearing the prompt last so a failed write leaves
  * the row for the next run. Answers what stopped it, or undefined.
  */
-async function settleRow(
+export async function settleRow(
   root: string,
-  row: HandRow,
-  session: RosterSession,
+  row: Pick<HandRow, 'task' | 'plan' | 'isQueued'>,
+  session: LaunchedSession,
   board: {
     readonly isMoving: boolean
     readonly liveIds: ReadonlySet<string>

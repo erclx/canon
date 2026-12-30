@@ -573,7 +573,7 @@ function rowOf(prompt: Prompt, plan: string | undefined): PromptRow {
   }
 }
 
-function isPlanFirst(prompt: Prompt): boolean {
+export function isPlanFirst(prompt: Prompt): boolean {
   return (
     prompt.role === 'worker' && PLAN_FIRST_COMMAND.test(prompt.lines[0] ?? '')
   )
@@ -1196,7 +1196,7 @@ export async function addPrompt(
   }
 }
 
-function claimReaderAt(root: string): ClaimReader {
+export function claimReaderAt(root: string): ClaimReader {
   return async (branch) => {
     const report = await checkClaim(branch, { cwd: root })
 
