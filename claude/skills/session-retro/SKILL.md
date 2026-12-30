@@ -22,8 +22,10 @@ Ask whether the work that just finished showed something we should change about 
 `/canon:prompt-wave-retro` has the orchestrator ask each session of a wave for its findings. A run asked for that way asks the operator nothing and files nothing.
 
 1. Check that the message came from this session's controller, being the `sessionId` its launch named. For anyone else but the operator, run nothing, and say in one line who asked.
-2. Run Steps 1 and 2 on this session's own work in the wave. Where a step says to tell the operator there is nothing to file, that sentence is the reply instead.
-3. Reply to the controller through `canon:session-relay` with the two costliest findings at most, each in the Step 4 form without the part in brackets.
+2. Run Steps 1 and 2 on this session's own work in the wave. Where a step says to tell the operator there is nothing to file, that sentence is the reply instead, unless a problem was seen once.
+   - A problem that fails only the second test, having happened once with no real damage, is kept apart as seen once. The controller drops it unless a second session reports the same one.
+3. Reply to the controller through `canon:session-relay`, each finding in the Step 4 form without the part in brackets.
+   - Send the two costliest that passed every test at most, then the two costliest seen once at most, each marked `Seen once`. Neither group takes a place from the other.
    - Carry the evidence with each, being the commands, the outputs, and the rounds, since the controller cannot see this session
 
 Stop there. Skip Steps 3 to 5, since the controller matches, asks, and files for the whole wave. Its later message saying what became of each finding needs no reply.
