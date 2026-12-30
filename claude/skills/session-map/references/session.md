@@ -53,7 +53,7 @@ A session map failing these is non-conforming even when it satisfies every shape
 - Write one file per session, named `session-<slug>.md`, where `<slug>` is the branch-derived slug
 - Fall back to `session-latest.md` when the branch resolves empty, since a handoff is scratch rather than a commit and a stop would lose the reasoning it exists to save
 - Write it to `.canon/dispatch/` at the main worktree root, never inside a linked worktree or in `.canon/tasks/`, where it reads as a task
-- Overwrite the file the writing session already owns, and remove its older copy from `.canon/tasks/` once the new one is written. A stale entry read as current is worse than no handoff.
+- Overwrite the file the writing session owns, then remove only the `.canon/tasks/` one it wrote or resumed from. A stale entry read as current is worse than no handoff.
 - Never write into a file another session owns. One file per session is what keeps two sessions closing near each other from each writing the whole file, where the loser leaves no trace.
 
 ## Frontmatter

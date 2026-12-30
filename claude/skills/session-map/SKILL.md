@@ -70,11 +70,16 @@ The file sits at the main worktree root and is written whole every time, so send
 
 ### Remove the older note
 
-Earlier versions wrote the map into the task folder, where it reads as a task. Once the new file is on disk, remove this session's older note at `.canon/tasks/session-<slug>.md` under the same root, matching the exact filename just written.
+Earlier versions wrote the map into the task folder, where it reads as a task. Once the new file is on disk, remove this session's older note from `.canon/tasks/` under the same root, being the `session-` file this session wrote or resumed from, whatever its name.
 
-- Run it as one plain `rm`, then `canon indexes regen <main-root>/.canon/tasks/index.md`, since the board's index listed the note
-- Leave any other `session-` file there alone, since another session may still resume from it
-- Do nothing when no such file exists
+- Never pick it by matching the filename just written, since two sessions on one branch share a slug and the match can delete a map nobody has read
+- Leave every other `session-` file there in place and name it in the output, since another session may still resume from it
+- Run the removal as one plain `rm`, then rebuild the board's index, which listed the note
+- Do nothing when this session wrote and resumed from no file there
+
+```bash
+canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md
+```
 
 ## Step 3: extend it only where a role is held
 
@@ -88,7 +93,10 @@ A session holding no role writes the core three and stops.
 ✅ Session map written: .canon/dispatch/session-<slug>.md
 <what the drift verb named, or the boundary it refused at>
 <words> of <cap> words, as canon records validate sessions reported, or the reason it refused
+Left in .canon/tasks/: <each session- file there this session neither wrote nor resumed from>
 ```
+
+Drop the last line when no such file is there.
 
 A decline reports itself rather than falling silent, so a caller can tell it from a run that failed:
 
