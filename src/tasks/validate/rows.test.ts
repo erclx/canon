@@ -117,6 +117,58 @@ describe('validateBoard verb-written shape', () => {
     })
   })
 
+  it('should pass a right count linked to its plan', async () => {
+    await seedTask('v1.0-first')
+    await seedDeclaringPlan('v1.0-first', ['src/a.ts'])
+    await seedBoard(
+      boardBody([
+        readyTable([
+          {
+            stem: 'v1.0-first',
+            touches: '[1 file](../plans/feature-v1.0-first.md) under `src/`',
+          },
+        ]),
+      ]),
+    )
+
+    expect(await validateBoard(ROOT, UNREACHABLE_TRUNK)).toMatchObject({
+      findings: [],
+    })
+  })
+
+  it('should pass a right count naming the several plans after it', async () => {
+    await seedTask('v1.0-first')
+    await seedDeclaringPlan('v1.0-first', ['src/a.ts'])
+    await seedBoard(
+      boardBody([
+        readyTable([
+          {
+            stem: 'v1.0-first',
+            touches:
+              '1 file under `src/` in [one](../plans/feature-one.md), [two](../plans/feature-two.md)',
+          },
+        ]),
+      ]),
+    )
+
+    expect(await validateBoard(ROOT, UNREACHABLE_TRUNK)).toMatchObject({
+      findings: [],
+    })
+  })
+
+  it.each([
+    ['plain', '2 files under `src/`'],
+    ['linked', '[2 files](../plans/feature-v1.0-first.md) under `src/`'],
+  ])('should report a wrong %s count', async (_form, touches) => {
+    await seedTask('v1.0-first')
+    await seedDeclaringPlan('v1.0-first', ['src/a.ts'])
+    await seedBoard(boardBody([readyTable([{ stem: 'v1.0-first', touches }])]))
+
+    const outcome = await validateBoard(ROOT, UNREACHABLE_TRUNK)
+
+    expect(outcome.ok && kinds(outcome.findings)).toEqual(['touches-stale'])
+  })
+
   it('should list a path two plans declare under cells naming only folders', async () => {
     await seedTask('v1.0-first')
     await seedTask('v2.0-second')
