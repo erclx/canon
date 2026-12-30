@@ -44,7 +44,7 @@ A dispatched reviewer sends the `review-address` dispatch to the worker itself, 
 
 A reviewer reports that `canon sessions list --branch` returned no session or an unconfirmed match. Route it the way the poll's dispatch rule routes the count.
 
-- On zero, launch the review-address shape in `orchestrator-launch.md`, carrying the reviewer's sessionId so the new worker answers the reviewer directly
+- On zero, message the live fixer holding the number, per `## While it holds several` in `orchestrator-fix-launch.md`. With none, launch that page's shape, carrying the reviewer's sessionId.
 - On an unconfirmed match, pick from a session listing and ask to be corrected, since a session may well hold the branch
 
 ### No reviewer resolved
@@ -61,7 +61,7 @@ A re-review this session sends goes to the reviewer that took the first pass. Me
 
 A session is reachable when it appears in a live listing, which reads what each session registered on disk rather than probing it. A message carries plain text and no authority.
 
-- When no live session holds the branch, launch the review-address shape in `orchestrator-launch.md`, which enters the branch's own worktree
+- When no live session holds the branch and no live fixer holds the number, launch the shape in `orchestrator-fix-launch.md`, which enters the branch's own worktree
 - Only where that launch cannot run, report the invocation for the human, naming the branch, the pull request, and the skill, then stop
 - Retrying or waiting leaves the loop believing it is open while nothing acts on it
 

@@ -12,6 +12,7 @@ Run this when a posted review needs answering and no live session holds the bran
 One fix session can take several pull requests, one after another. Give it those whose builders have ended and whose fixes are small, in merge order.
 
 - Run `canon sessions list --branch <branch> --json` for each pull request. A live session on the branch, idle or not, takes the review itself.
+- Then look in `canon sessions list --json` for a live fixer already holding the number, per `## While it holds several`, which that branch read misses
 - Queue or launch a number once, since two sessions would edit one folder
 - Pick the model and effort against the findings in hand, per `## Pick the model` in `orchestrator-dispatch.md`
 - Read the `Review fixer` line of `.canon/dispatch/launch.md` for where it runs. With no such line it runs in the background.
@@ -57,6 +58,15 @@ The session works in the folder of the original build, `.claude/worktrees/<slug>
 - `EnterWorktree` with a `path` enters a folder whose builder has ended. When it refuses over a lock that session left, the brief has the fixer work in the folder directly.
 - A session working that way never moves its registered branch off `main`, so `canon sessions list --branch` reports nothing holding the branch. Check the task's `Sessions:` line before a second launch.
 - A builder that came back to life holds its branch again. The fixer leaves that pull request alone and says so, so message the builder.
+
+## While it holds several
+
+A session registers one branch at a time, so a fixer on its second pull request reads as gone from the first. `canon sessions list --branch` then returns nothing for a pull request it still answers for, and a second launch there puts two sessions in one folder.
+
+- Keep the id its launch gave, and hand it to the reviewer of each number it holds, since a pull request with no task records it nowhere
+- Send an open re-review on any of its numbers to that id while `canon sessions list --session <id> --json` returns a row
+- With the id lost, match the number among the trailing ones of a live `worker-<project>-fix-` name, which lists every number it took
+- Start another fixer on a number only once neither read finds a live one
 
 ## Record it on each task
 
