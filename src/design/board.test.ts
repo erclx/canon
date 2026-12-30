@@ -130,7 +130,6 @@ describe('readBoardPage loose frames', () => {
     ['craft-caption'],
     ['page-note-640'],
     ['notes-640'],
-    ['states-1-1280'],
     ['menus-live-1280'],
   ])('leaves out %s, which belongs to no group', (name) => {
     const reading = readBoardPage(
@@ -150,6 +149,18 @@ describe('readBoardPage loose frames', () => {
       expect(reading.loose).toEqual([name])
     },
   )
+
+  it('lists a states strip, which takes a section of its own', () => {
+    const reading = readBoardPage(
+      page(
+        'craft',
+        [frame('states-1-1280'), frame('craft-a-1280')],
+        ['craft-a-1280'],
+      ),
+    )
+
+    expect(reading).toMatchObject({ loose: ['states-1-1280'], clean: false })
+  })
 
   it('leaves out a hidden frame', () => {
     const reading = readBoardPage(

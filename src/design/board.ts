@@ -77,7 +77,7 @@ function looseFrames(page: BoardPage): string[] {
 
 /** True for a frame the drawing rules leave outside every section. */
 function isUngrouped(name: string): boolean {
-  return [CAPTION, STATES_STRIP, WORKING_COPY].some((rule) => rule.test(name))
+  return [CAPTION, WORKING_COPY].some((rule) => rule.test(name))
 }
 
 function pageHeight(frames: readonly BoardFrame[]): number {
