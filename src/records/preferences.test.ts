@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { measurePreferences } from '@/records/preferences'
+import { measurePreferences, PREFERENCES_WORD_CAP } from '@/records/preferences'
 
 function preferencesOf(count: number): string {
   const body = Array.from({ length: count }, () => 'word').join(' ')
@@ -27,5 +29,20 @@ describe('measuring the preferences file against the cap', () => {
     )
 
     expect(length.words).toBe(0)
+  })
+})
+
+describe('the cap the page states', () => {
+  it('should agree with the preferences reference', () => {
+    const page = readFileSync(
+      join(
+        import.meta.dirname,
+        '../../claude/skills/role-orchestrator/references/orchestrator-preferences.md',
+      ),
+      'utf8',
+    )
+    const stated = page.match(/\bat most (\d+) words\b/)?.[1]
+
+    expect(Number(stated)).toBe(PREFERENCES_WORD_CAP)
   })
 })

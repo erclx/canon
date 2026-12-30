@@ -83,11 +83,11 @@ Holds the runbooks for moments the model cannot detect, shipped inside the skill
 
 ### `claude/skills/session-map/`
 
-Owns the handoff the orchestrator adds sections to, written only when the operator asks or a compaction is near. The operator's preferences go to `.canon/dispatch/preferences.md`, which the kickoff answers start.
+Owns the handoff the orchestrator adds sections to, written only when the operator asks or a compaction is near.
 
 - `orchestrator-handoff.md` writes the map and `orchestrator-resume.md` reads it, adding delegated decisions, `## Talk sessions held open`, the preferences file's path, and the poll restart
 - One file per session keeps two writers off one path, and `isReservedStem` in `src/tasks/archive.ts` stops the task verbs counting it, reading the `session-` prefix from `src/records/session-map.ts`
-- `canon records validate sessions` counts a map against the cap in `src/records/session-map.ts`, which a test pins to `session.md`
+- `canon records validate sessions` counts a map against the cap in `src/records/session-map.ts`, and `preferences` counts that file by `src/records/preferences.ts`. A test pins each cap to its page.
 - The count drops the closing block by its exact `## Resume` heading, so renaming it in `orchestrator-handoff.md` puts the block back in the count
 - `session-resume` reads the compact note matching its own session id and never the board, so a sibling in the tasks folder reaches the orchestrator's resume alone
 
@@ -96,6 +96,7 @@ Owns the handoff the orchestrator adds sections to, written only when the operat
 Owns the orchestrator body and requirement, which state the dispatch policy.
 
 - Controller names the session that dispatched this one, usually the orchestrator, so it is a relation and renaming the orchestrator role would leave it alone
+- `orchestrator-preferences.md` holds the rules for `.canon/dispatch/preferences.md`, read before each write, since a handoff runbook loads too late for a line written mid-wave
 - `.canon/dispatch/launch.md` holds where each role runs and a wave's size, on the operator's word. The session map is written at a handoff alone, so a fresh orchestrator would miss a choice kept there.
 - After any change to the shared-file policy, search every spelling in the body, its requirement, each runbook, and two workflow docs, including `wiring seam`, `serialize`, and `shared file`
 - Check a peer's claim about what a merge did against its commits, since an add followed by a remove reads as an untouched file in the net diff

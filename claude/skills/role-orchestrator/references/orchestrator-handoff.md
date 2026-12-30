@@ -1,6 +1,6 @@
 ---
 title: Orchestrator handoff runbook
-description: Retirement act the wind-down owes the fleet it dispatched, the talk sessions it exempts, the sections an orchestrating session adds over the shared session map, the file the operator's preferences go to, where a lesson goes from a session that never commits, and the resume invocation the file carries out
+description: Retirement act the wind-down owes the fleet it dispatched, the talk sessions it exempts, the sections an orchestrating session adds over the shared session map, where the operator's preferences go, where a lesson goes from a session that never commits, and the resume invocation the file carries out
 ---
 
 ## Retire what the wave delivered
@@ -67,13 +67,9 @@ Settle all four steps below before the door writes, so one write carries the cor
    - It sits there because a decision is read against the state it was taken in
 2. Add `## Talk sessions held open` directly after that, one line per open talk session giving its name, its `sessionId`, and its row, or `None.`.
    - The next session reads it to know which sessions it must not retire on a delivery
-3. Write each preference the operator stated since the last handoff to `.canon/dispatch/preferences.md`, one bullet per answer with no reasoning.
+3. Write each preference the operator stated since the last handoff to `.canon/dispatch/preferences.md`, per `orchestrator-preferences.md`.
    - Copy none of them into the map, since the closing block names the file
-   - Record only what the operator chose that differs from a runbook, quoted in their own words, and never a runbook's default
-   - Read the file right before the write and keep every line it holds, dropping one only on the operator's word
-   - Start a missing file under `# Operator preferences` with the lines of the prior map's `## Operator preferences` section, since a resume stops reading that section once the file exists
-   - Leave out where each role runs, which `.canon/dispatch/launch.md` holds, and a choice covering only a live wave, which goes under step 1 with its `(until <event>)`
-   - Write no file when no answer differs from a runbook
+   - Start a missing file with the lines of the prior map's `## Operator preferences` section, each put in the form that page states, since a resume stops reading that section once the file exists
 4. Close the file with the block below under a `## Resume` heading, resolving each runbook path to an absolute one as you write it.
    - The heading is what keeps the block out of the map's word count
    - Paste `${CLAUDE_SKILL_DIR}/references/orchestrator-resume.md` resolved in place of `<RESUME_RUNBOOK>`

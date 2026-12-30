@@ -29,4 +29,4 @@ Two further preferences need no question. The pull after a merge follows `orches
 
 ## Where the answers land
 
-Write the answers to `.canon/dispatch/preferences.md` as soon as the operator gives them, in the form step 3 of `## Write the map` in `orchestrator-handoff.md` states. A resumed orchestrator reads that file and asks none of them again.
+Write the answers to `.canon/dispatch/preferences.md` as soon as the operator gives them, in the form `orchestrator-preferences.md` states. A resumed orchestrator reads that file and asks none of them again.
