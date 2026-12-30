@@ -17,7 +17,7 @@ Run this to settle where a role's sessions start, and when the operator launches
 
 ## Where each role runs
 
-`.canon/dispatch/launch.md` at the main worktree root saves which roles the operator starts by hand, which sessions stay open, and the lines every prompt carries. Read it on invocation and before each launch. It is personal, since it rests on one person's accounts and desktop, so a teammate's checkout holds its own.
+`.canon/dispatch/launch.md` at the main worktree root saves which roles the operator starts by hand, which sessions stay open, a role's model, and the lines every prompt carries. Read it on invocation and before each launch. It is personal, since it rests on one person's accounts and desktop, so a teammate's checkout holds its own.
 
 The first of these that names a route decides where a row runs. When none does, it runs in the background, and nobody is asked.
 

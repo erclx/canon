@@ -21,6 +21,7 @@ describe('isRecordKind', () => {
     expect(isRecordKind('groundwork')).toBe(true)
     expect(isRecordKind('intake')).toBe(true)
     expect(isRecordKind('sessions')).toBe(true)
+    expect(isRecordKind('preferences')).toBe(true)
     expect(isRecordKind('teach')).toBe(false)
     expect(isRecordKind('standards')).toBe(false)
     expect(isRecordKind('review')).toBe(false)

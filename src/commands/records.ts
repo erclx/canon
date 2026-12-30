@@ -36,7 +36,7 @@ import {
   type StructureFinding,
   validateRecords,
 } from '@/records/validate'
-import type { SessionMapLength } from '@/records/session-map'
+import type { RecordLength } from '@/records/session-map'
 import { callerIdentity } from '@/sessions/resolve'
 import { locateTranscript } from '@/sessions/transcript'
 import {
@@ -133,6 +133,8 @@ export function register(program: Command): void {
         '              and a bundle row whose items share no file (bundle-unshared), unless',
         '              it reads `agreed by the operator on <YYYY-MM-DD>`',
         "  sessions    each session map's words against its cap, under `length` and never in the exit",
+        "  preferences the operator's preferences.md under dispatch/, its words against its cap,",
+        '              under `length` and never in the exit',
         '',
         'Structure, under `structure` and never in the exit:',
         "  S1 to S5 from the plan standard, read on plans, a track's README and",
@@ -166,7 +168,8 @@ export function register(program: Command): void {
         '',
         'Refusals, read off `reason`:',
         "  no-folder       none of the kind's directories exist at either record root",
-        '  no-record       the folder holds no record by the name given',
+        '  no-record       the folder holds no record by the name given, or the project',
+        '                  keeps no preferences file',
         '  ambiguous-slug  a bare slug matches more than one ordinal-prefixed folder',
         '  unknown-kind    the argument names no published kind',
         '',
@@ -188,6 +191,7 @@ export function register(program: Command): void {
         '  canon records validate intake --json',
         '  canon records validate intake draft-and-pick-gaps --json',
         '  canon records validate sessions session-orchestrator',
+        '  canon records validate preferences',
         '',
       ].join('\n'),
     )
@@ -1062,7 +1066,7 @@ function describeUnread(unread: readonly Finding[]): string[] {
   ]
 }
 
-function describeLength(entry: SessionMapLength): string {
+function describeLength(entry: RecordLength): string {
   const verdict = entry.over ? 'over the cap' : 'within the cap'
   return `${entry.record}: ${entry.words} of ${entry.cap} words, ${verdict}`
 }

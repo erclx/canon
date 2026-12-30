@@ -37,10 +37,11 @@ import {
   type DeferralRoot,
   readDeferralRoot,
 } from '@/records/deferred'
+import { measurePreferences, PREFERENCES_FILE } from '@/records/preferences'
 import {
   isSessionMap,
   measureSessionMap,
-  type SessionMapLength,
+  type RecordLength,
 } from '@/records/session-map'
 import {
   driveLogStructure,
@@ -60,6 +61,7 @@ export const RECORD_KINDS = [
   'groundwork',
   'intake',
   'sessions',
+  'preferences',
 ] as const
 
 export type RecordKind = (typeof RECORD_KINDS)[number]
@@ -166,11 +168,11 @@ export interface ValidateReport {
    */
   readonly unread?: readonly Finding[]
   /**
-   * Each session map's words against its cap, carried by the sessions kind
-   * alone. It never sets the exit, since a map refused near a compaction loses
-   * the reasoning it was written to save.
+   * Each record's words against its cap, carried by the sessions and
+   * preferences kinds. It never sets the exit, since a map refused near a
+   * compaction loses the reasoning it was written to save.
    */
-  readonly length?: readonly SessionMapLength[]
+  readonly length?: readonly RecordLength[]
 }
 
 export interface ValidateRefused {
@@ -183,13 +185,14 @@ export type ValidateOutcome = ValidateReport | ValidateRefused
 
 /**
  * The record folder each kind reads. Session maps sit on the task board beside
- * the tasks rather than in a folder of their own.
+ * the tasks, and the preferences beside the saved launch choice.
  */
 const KIND_FOLDER: Readonly<Record<RecordKind, string>> = {
   plans: 'plans',
   groundwork: 'groundwork',
   intake: 'intake',
   sessions: 'tasks',
+  preferences: 'dispatch',
 }
 
 /** Every folder a kind would accept, whether or not it is on disk. */
@@ -1391,6 +1394,20 @@ export async function checkDump(dir: string, slug: string): Promise<Finding[]> {
   return [...findings, ...perCluster.flat(), ...unshared]
 }
 
+/** The kinds counted against a word cap and checked for nothing else. */
+const LENGTH_MEASURE = {
+  sessions: measureSessionMap,
+  preferences: measurePreferences,
+} as const satisfies Partial<
+  Record<RecordKind, (record: string, source: string) => RecordLength>
+>
+
+type LengthKind = keyof typeof LENGTH_MEASURE
+
+function isLengthKind(kind: RecordKind): kind is LengthKind {
+  return kind in LENGTH_MEASURE
+}
+
 /**
  * The two kinds whose records are folders rather than files. Keyed by kind so
  * a third arrives as an entry here and the compiler names the walk it owes,
@@ -1398,7 +1415,7 @@ export async function checkDump(dir: string, slug: string): Promise<Finding[]> {
  */
 const FOLDER_CHECK: Readonly<
   Record<
-    Exclude<RecordKind, 'plans' | 'sessions'>,
+    Exclude<RecordKind, 'plans' | LengthKind>,
     (dir: string, slug: string) => Promise<Finding[]>
   >
 > = {
@@ -1515,23 +1532,23 @@ async function validateFiles(
 }
 
 /**
- * The walk for session maps, which measures length alone. Their shape is not
- * checked, so `findings` stays empty and the exit stays clean whatever the
- * count reads.
+ * The walk for a kind that measures length alone. The shape is not checked, so
+ * `findings` stays empty and the exit stays clean whatever the count reads.
  */
-async function validateSessionMaps(
+async function validateLengths(
   dir: string,
+  kind: LengthKind,
   files: readonly string[],
 ): Promise<ValidateReport> {
   const length = await Promise.all(
     files.map(async (file) =>
-      measureSessionMap(file, await readFile(join(dir, file), 'utf8')),
+      LENGTH_MEASURE[kind](file, await readFile(join(dir, file), 'utf8')),
     ),
   )
 
   return {
     ok: true,
-    kind: 'sessions',
+    kind,
     records: files.length,
     findings: [],
     structure: [],
@@ -1542,12 +1559,15 @@ async function validateSessionMaps(
 async function listRecords(dir: string, kind: RecordKind): Promise<string[]> {
   if (kind === 'plans') return listMarkdown(dir)
   if (kind === 'sessions') return (await listMarkdown(dir)).filter(isSessionMap)
+  if (kind === 'preferences') {
+    return (await listMarkdown(dir)).filter((name) => name === PREFERENCES_FILE)
+  }
   return listFolders(dir)
 }
 
 /**
- * Narrows a listing to the one record a caller named. A plan or session map
- * matches by stem, and a folder by its name or the slug after its ordinal.
+ * Narrows a listing to the one record a caller named. A record kept as a file
+ * matches by stem, and one kept as a folder by its name or the slug after its ordinal.
  */
 function narrow(
   names: readonly string[],
@@ -1555,7 +1575,7 @@ function narrow(
   record: string | undefined,
 ): readonly string[] | ValidateRefused {
   if (record === undefined) return names
-  if (kind === 'plans' || kind === 'sessions') {
+  if (kind === 'plans' || isLengthKind(kind)) {
     return names.filter((name) => name === record || name === `${record}.md`)
   }
 
@@ -1583,6 +1603,10 @@ export async function validateRecords(
 ): Promise<ValidateOutcome> {
   const dir = recordsDir(root, kind)
 
+  // One file nobody has to keep, so a missing folder is a missing record.
+  if (kind === 'preferences' && !existsSync(join(dir, PREFERENCES_FILE))) {
+    return refuse('no-record', `No ${PREFERENCES_FILE} in ${dir}.`)
+  }
   if (!existsSync(dir)) {
     return refuse(
       'no-folder',
@@ -1631,7 +1655,7 @@ export async function validateRecords(
       (name, text) => checkContextSeen(root, name, text, caller),
     )
   }
-  if (kind === 'sessions') return validateSessionMaps(dir, names)
+  if (isLengthKind(kind)) return validateLengths(dir, kind, names)
 
   const check = FOLDER_CHECK[kind]
   const perFolder = await Promise.all(

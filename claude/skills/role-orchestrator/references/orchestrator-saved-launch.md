@@ -19,7 +19,7 @@ The file holds two short lists, one for where each role runs and one for the lin
 - **Builders:** by hand
 - **Planner:** background, kept open
 - **Code reviewer:** background, shared by the wave
-- **UI reviewer:** background, shared by the wave
+- **UI reviewer:** background, shared by the wave, sonnet at medium
 
 ## Waves
 
@@ -35,10 +35,12 @@ A file holding four plain lines and no heading, such as `Builders: by hand`, is 
 
 ## Where each role runs
 
-Each item opens on `by hand` or `background`, and says after a comma what stays open.
+Each item opens on `by hand` or `background`. After a comma it can say what stays open, and after another which model the role runs on.
 
 - `shared by the wave` gives either reviewer one session per wave, per `orchestrator-reviewer-launch.md`. Without it each pull request takes its own.
 - `kept open` sends every later row to one planner the operator can talk to, per `orchestrator-planner-reuse.md`. Asking for "one planner I can talk to, from now on" saves it.
+- `sonnet at medium` sets the model and effort for every launch of the role, which `## Pick the model` in `orchestrator-dispatch.md` honors. Add `on a heavy plan` to bind one plan weight alone.
+- Without a model, the role takes that section's own test. A role with a saved model and no stated route takes `background`, the default.
 
 ## Waves
 
