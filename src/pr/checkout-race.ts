@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
  * last two as well, which delays its report and never hides it.
  */
 const RACE_MESSAGES = [
-  /failed to read \S*worktrees\/[^/\s]+\/commondir: (?:Success|Undefined error: 0)/,
+  /failed to read .*worktrees\/[^/\s]+\/commondir: (?:Success|Undefined error: 0)/,
   /worktrees\/[^/\s']+\/[^\s']+(?:'(?: for writing)?)?: No such file or directory/,
   /not a git repository: .*\/worktrees\/[^/\n]+$/m,
   /update_ref failed for ref 'HEAD'/,

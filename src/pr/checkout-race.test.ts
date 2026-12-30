@@ -17,6 +17,7 @@ const lost = (stderr: string) => ({ ok: false, stderr })
 describe('pastCheckoutRace', () => {
   it.each([
     'fatal: failed to read .git/worktrees/canon-pass-a/commondir: Success',
+    'fatal: failed to read /r/my repo/.git/worktrees/canon-pass-a/commondir: Success',
     'fatal: failed to read .git/worktrees/canon-pass-a/commondir: No such file or directory',
     'fatal: failed to read /r/.git/worktrees/canon-pass-a/commondir: Undefined error: 0',
     "fatal: could not open '.git/worktrees/canon-pass-a/locked' for writing: No such file or directory",
