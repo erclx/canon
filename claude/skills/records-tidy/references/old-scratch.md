@@ -38,7 +38,7 @@ Each entry takes the first row that fits it. Leave out `.canon/tmp/records-tidy`
 | -------------------------------------------------------------- | ------------------------------------- |
 | Holds unsaved git work                                         | Its own, saying so                    |
 | Not record-named, under `hooks/`, `pr/`, `runs/`, or `render/` | One per folder, as `.canon/tmp/hooks` |
-| 10M or more, being 10485760 `bytes`                            | Its own                               |
+| 10M or more, as 10 times 1024 times 1024 `bytes`               | Its own                               |
 | Smaller, not record-named                                      | One for all, or its own at 5 or fewer |
 | Smaller, record-named                                          | One for all, or its own at 5 or fewer |
 
