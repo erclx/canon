@@ -1,6 +1,6 @@
 ---
 title: Orchestrator review dispatch runbook
-description: The painted-proof check every pull request clears before a reviewer launches, which pull requests take a reviewer dispatched under role-reviewer, the model it runs on, when a UI reviewer goes beside it, when small pull requests share one reviewer pair, and how the cross-branch pass per wave reaches each brief
+description: The painted-proof check every pull request clears before a reviewer launches, which pull requests take a reviewer dispatched under role-reviewer, the model it runs on, when a UI reviewer follows it, when small pull requests share one reviewer pair, and how the cross-branch pass per wave reaches each brief
 ---
 
 Run this on every first pass, from `### The review dispatch` in the skill body. Review splits by what each side can see rather than by pass number. A dispatched reviewer holds one pull request and reads it deeper than this session can while holding a wave, and this session holds the wave and reads what no single pull request shows.
@@ -21,7 +21,7 @@ Branch on the record's fields rather than on the exit code, and never derive the
 | `uncaptured` lists paths       | Launch the code reviewer with each path in its brief, and the UI reviewer only as `## The UI reviewer` reads it |
 | `settled`, `uncaptured` empty  | Proof stands, so launch the code reviewer, and the UI reviewer only as `## The UI reviewer` reads it            |
 | `uncaptured` absent            | The base keeps no captures, so route on `owed` alone and never send it back for a capture                       |
-| A refusal, such as `gh-failed` | Report the `reason`, launch the reviewers, and name the check unread in each brief                              |
+| A refusal, such as `gh-failed` | Report the `reason`, launch the code reviewer, and name the check unread in its brief                           |
 
 `owed` holding only `preview` is the ship chain's deploy wait rather than missing proof, so it holds no reviewer.
 
@@ -57,17 +57,17 @@ Dispatch every pull request's review to a reviewer under `role-reviewer`, first 
 
 ## The UI reviewer
 
-A pull request whose evidence record counts a drivable box takes a second reviewer, a UI reviewer under `review-ui`, dispatched beside the code reviewer so the two passes run at once, bar the `OVERLAP` deferral below. Read the record with `canon pr evidence <number> --json` and branch on `drivable` above zero rather than on the exit code.
+A pull request whose evidence record counts a drivable box takes a UI reviewer under `review-ui` once the code review closes, since a code fix can move the page it drove. Both start at open only on this session's word, sent to the worker so it films. Branch on `drivable` above zero in `canon pr evidence <number> --json`, never on the exit code.
 
 The record decides this dispatch rather than the worker's announcement, since it reads the checklist `pr-evidence` posted and a message carries only what its sender read. Hand the pull request to the wave's live UI reviewer first, where its task's `Sessions:` line names one.
 
 - A record carrying no checklist dispatches no UI reviewer yet, since the pass would stop on arrival, whatever the proof table read
-  - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE`, `MOVED`, or `CODE-CLOSED` line, and launch the UI reviewer once it counts a drivable box
+  - Re-read the record on the worker's announcement, which follows `pr-evidence`, or on the next `EVIDENCE`, `MOVED`, or `CODE-CLOSED` line, and launch once a closed code review has a drivable box
 - A record whose `drivable` reads zero, every box being `(taste)`, dispatches none either, while a `checklist` with no readable `drivable` dispatches one, as the lift binds on it
-- A pull request that gains a drivable box in review takes its UI reviewer then, on the `MOVED` that brought it, since a first pass that read none launched nobody
+- A pull request that gains a drivable box in review takes its UI reviewer on the code close like any other, or at once when that close already stands
 - The UI reviewer reads no diff and never hears the code verdict, so neither brief carries the other's result
 - Each posts its own family and runs `canon pr lift` on its close, and the verb lifts the draft mark only once both read closed at the head
-  - Send the worker each reviewer's sessionId as that reviewer launches, one launched later on `MOVED` included, since a clean UI close dispatches nothing
+  - Send the worker each reviewer's sessionId as that reviewer launches, the UI reviewer's on the code close included, since a clean UI close dispatches nothing
   - The UI reviewer re-drives on the worker's re-review request at a new head, so message it only to state a hold, as when the merge order owes a rebase first
 
 ### Deferred behind an OVERLAP
@@ -120,7 +120,7 @@ A pull request failing any condition takes its own reviewer pair, as above. A ro
 
 ### One pair per batch
 
-Launch one code reviewer for the whole batch, and one UI reviewer beside it when any batched evidence record carries a `drivable` count above zero. `orchestrator-reviewer-launch.md` carries both batch shapes.
+Launch one code reviewer for the whole batch, and one UI reviewer after it when any batched evidence record carries a `drivable` count above zero. `orchestrator-reviewer-launch.md` carries both batch shapes and when the second starts.
 
 - Each pull request still takes its own pass, its own verdict comment, and its own `canon pr lift`, since the poll routes on each comment's heading
 - Never ask for one summary comment across the set, since a second comment is a second verdict the poll cannot route
@@ -146,7 +146,7 @@ A pull request whose Testing section names a billed run waits on the operator's 
 
 ## Launching the reviewer
 
-Take the reviewer shape in `orchestrator-reviewer-launch.md`, or its UI reviewer shape for a pull request whose `drivable` count is above zero.
+Take the reviewer shape in `orchestrator-reviewer-launch.md`, or its UI reviewer shape for a pull request whose `drivable` count is above zero and whose code review is closed.
 
 - Check `canon sessions list --json` first for a live `reviewer-<project>-` or `reviewer-ui-<project>-` session whose trailing numbers include `<number>`, and message it instead of launching
 - Hand a wave row over with `canon dispatch handover <number> --json`, which refuses `evidence-owed` and otherwise writes the message to the wave's live reviewer

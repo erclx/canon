@@ -12,6 +12,7 @@ This file films a short reel of what the checklist asks a reviewer to try, hosts
 ## Contents
 
 - [How the reel runs](#how-the-reel-runs)
+- [A reel waiting on the code review](#a-reel-waiting-on-the-code-review)
 - [A reel the merge order deferred](#a-reel-the-merge-order-deferred)
 - [With a proof command](#with-a-proof-command)
 - [With no server to film](#with-no-server-to-film)
@@ -29,6 +30,18 @@ No operator is present, so the run is unattended end to end.
 - Compose nothing, since the reel is the product
 - Write inside `.canon/tmp/pr/reel/<number>/` at the current worktree's root, since a reel is thrown away once posted
 - Ask nothing at any step. Every stop below is a skip with a reason, since the ship chain runs this with nobody to answer.
+
+## A reel waiting on the code review
+
+A fix the code review asks for can change what a reel shows. When the session's launch named a controller and the checklist holds a box without `(taste)`, read the code review before filming anything:
+
+```bash
+canon pr review-state <number> --json
+```
+
+- On a `review.reason` of `review-missing` or `review-open`, skip as `deferred: until the code review closes` and film nothing
+- The controller asks for the film on the close, so film at the head then, as this file states
+- Film now when the controller said to start both at open, when the launch named no controller, or on any other reading, a refusal included
 
 ## A reel the merge order deferred
 

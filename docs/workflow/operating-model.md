@@ -31,7 +31,8 @@ Each role keeps to its own writes, and five rules cover how the roles meet.
 2. Check the plan waits on nobody, the branch is unclaimed, and no track in flight conflicts. Dispatch a background worker with `claude --bg`, naming the branch, the model, and the effort.
 3. The worker enters its own worktree, builds, self-checks, opens a PR, and stops there.
 4. The orchestrator reads `canon pr evidence --check` and sends a painted PR with no evidence comment back to its worker. The code reviewer waives an uncaptured path or files a finding on it.
-5. Dispatch a reviewer under `role-reviewer` for every PR but a release one, or one pair per batch of small contract-free PRs. It posts `review-pr` findings, and `review-ui` drives any non-taste box.
+5. Dispatch a reviewer under `role-reviewer` for every PR but a release one, or one pair per batch of small contract-free PRs. It posts `review-pr` findings.
+   - Once the code review closes, `review-ui` drives any non-taste box and the worker films the reel, unless the controller starts both at once
    - A PR an `OVERLAP` line names takes its UI pass and reel once it is next to merge
    - On the operator's word, one worker builds a wave's small rows in turn and one reviewer takes each PR as it opens
 6. The reviewer tells the session holding the branch to run `review-address`, found with `canon sessions list --branch`, once a pass posts a finding at any severity.

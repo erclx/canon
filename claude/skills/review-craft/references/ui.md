@@ -57,6 +57,7 @@ A worker may state why a listed path needs no capture, such as a change to keybo
 A checklist holding a box a driver can run owes a reel filmed at the head. Read `reel` and `reelSkip` on the same check record when the reel is missing or names an earlier head.
 
 - A `reelSkip` whose code, the text before its first colon, is one `canon pr lift --help` lists as settling holds nothing. Leave it.
+- A `deferred` skip takes no finding and no waiver, since the controller asks for that reel once this review closes or the merge order reaches it. A finding would hold open the review the reel waits on.
 - Any other skip, or no skip at all, makes `canon pr lift` refuse `reel-unsettled`. File a should-fix asking for the reel and quote the skip, since the builder or its machine can clear every such code.
 
 ### Waiving a reel
