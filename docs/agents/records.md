@@ -79,4 +79,5 @@ Branch on `reason` in the `--json` record, not the exit code.
 - `canon records ordinal <kind> <slug> --claim`: reserve the next intake or groundwork ordinal
 - `canon records validate <kind> [record] --help`: where a record disagrees with its standard, plus a `structure` report and a plan's `evidence`, `coverage`, and `unread` reports, none setting the exit
 - `canon records validate sessions [stem]`: each session map's words against its cap, under a `length` report that never sets the exit
+- `canon records validate preferences`: the words in `.canon/dispatch/preferences.md` against its cap, in the same `length` report, or `no-record` when the project keeps no such file
 - `canon records stale --help`: when the requirements and design records were last reviewed

@@ -790,3 +790,53 @@ describe('validating session maps', () => {
     expect(outcome).not.toHaveProperty('length')
   })
 })
+
+describe('validating the preferences file', () => {
+  async function seedDispatch(files: Readonly<Record<string, string>>) {
+    const dir = join(ROOT, '.canon', 'dispatch')
+    mkdirSync(dir, { recursive: true })
+    await Promise.all(
+      Object.entries(files).map(([name, body]) =>
+        writeFile(join(dir, name), body),
+      ),
+    )
+  }
+
+  it('should report a file past the cap without a finding', async () => {
+    const body = Array.from({ length: 151 }, () => 'word').join(' ')
+    await seedDispatch({
+      'preferences.md': `# Operator preferences\n\n${body}\n`,
+      'launch.md': body,
+    })
+    const outcome = await validateRecords(ROOT, 'preferences')
+
+    expect(outcome).toEqual({
+      ok: true,
+      kind: 'preferences',
+      records: 1,
+      findings: [],
+      structure: [],
+      length: [{ record: 'preferences.md', words: 151, cap: 150, over: true }],
+    })
+  })
+
+  it('should answer no-record where the folder holds no preferences file', async () => {
+    await seedDispatch({ 'launch.md': 'word' })
+    const outcome = await validateRecords(ROOT, 'preferences')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-record' })
+  })
+
+  it('should answer no-record where the project has no dispatch folder', async () => {
+    const outcome = await validateRecords(ROOT, 'preferences')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-record' })
+  })
+
+  it('should refuse a name that is not the preferences file', async () => {
+    await seedDispatch({ 'preferences.md': 'word', 'launch.md': 'word' })
+    const outcome = await validateRecords(ROOT, 'preferences', 'launch')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'no-record' })
+  })
+})

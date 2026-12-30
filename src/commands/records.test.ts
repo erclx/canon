@@ -723,3 +723,33 @@ describe('canon records validate sessions', () => {
     expect(result.stderr).toContain('session-orchestrator.md: 400 of 350 words')
   })
 })
+
+describe('canon records validate preferences', () => {
+  let root: string
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'canon-records-validate-preferences-'))
+    await mkdir(join(root, '.canon', 'dispatch'), { recursive: true })
+    await writeFile(
+      join(root, '.canon', 'dispatch', 'preferences.md'),
+      `# Operator preferences\n\n${Array.from({ length: 200 }, () => 'word').join(' ')}\n`,
+    )
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('should exit 0 on a file past the cap and name its count', async () => {
+    const result = await runCli([
+      'records',
+      'validate',
+      'preferences',
+      '--root',
+      root,
+    ])
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toContain('preferences.md: 200 of 150 words')
+  })
+})
