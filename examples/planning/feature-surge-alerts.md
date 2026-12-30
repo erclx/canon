@@ -21,7 +21,7 @@ Approved: operator, 2026-03-11, in planner-a (3c5d8b12-90ae-4f27-b6d1-e74a02c8f9
 - Saving a first station asks for notification permission, and declining it still saves the station
 - A surge advisory on a saved station arrives as a notification with the app closed
 - An advisory lifted before delivery never shows
-- Operator check: a push reaches a real phone on the Cascais station during a live advisory
+- Operator check: (access) a push reaches a real phone on the Cascais station during a live advisory
 
 ## Context read
 

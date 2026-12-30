@@ -31,6 +31,7 @@ import {
   type CoverageRoot,
   readCoverageRoot,
 } from '@/records/coverage'
+import { checkOperatorChecks } from '@/records/operator-checks'
 import {
   checkDeferrals,
   type DeferralRoot,
@@ -103,6 +104,7 @@ export const FINDING_KINDS = [
   'callers-malformed',
   'deferral-unfiled',
   'behavior-unstated',
+  'operator-check-unreasoned',
   'ceiling-unstated',
   'bundle-unshared',
   'evidence-missing',
@@ -1090,6 +1092,11 @@ export function checkPlan(
     )
   }
 
+  findings.push(
+    ...checkOperatorChecks(sections).map((found) =>
+      finding(found.kind, name, found.subject, found.message),
+    ),
+  )
   findings.push(...checkQuestionContract(name, sections.get('Questions') ?? []))
   findings.push(...checkSources(name, sections.get('Sources') ?? []))
   findings.push(...checkVerification(name, sections.get('Verification') ?? []))
