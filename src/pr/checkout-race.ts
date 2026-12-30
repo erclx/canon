@@ -2,13 +2,15 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 /**
  * What git prints when another process is part way through adding or removing a worktree, read in the C locale.
- * Its exit code is the same for every failure, so the text is the only way to tell this one apart.
+ * Its exit code is the same for every failure, so the text is the only way to tell this one apart. A full disk prints the
+ * last two as well, which delays its report and never hides it.
  */
 const RACE_MESSAGES = [
-  /failed to read \S*worktrees\/[^/\s]+\/commondir: (?:Success|Undefined error: 0|No such file or directory)/,
-  /could not open '[^'\n]*worktrees\/[^/'\n]+\/[^/'\n]+' for writing: No such file or directory/,
+  /failed to read \S*worktrees\/[^/\s]+\/commondir: (?:Success|Undefined error: 0)/,
+  /worktrees\/[^/\s']+\/[^\s']+(?:'(?: for writing)?)?: No such file or directory/,
   /not a git repository: .*\/worktrees\/[^/\n]+$/m,
   /update_ref failed for ref 'HEAD'/,
+  /Could not write new index file/,
 ]
 
 /** Waits before each further attempt, growing so that several racing sessions fall out of step. */

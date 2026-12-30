@@ -22,6 +22,8 @@ describe('pastCheckoutRace', () => {
     "fatal: could not open '.git/worktrees/canon-pass-a/locked' for writing: No such file or directory",
     "fatal: could not open '.git/worktrees/canon-pass-a/HEAD' for writing: No such file or directory",
     'fatal: not a git repository: /r/.git/worktrees/canon-pass-a',
+    "fatal: Unable to create '/r/.git/worktrees/canon-pass-a/index.lock': No such file or directory",
+    'fatal: Could not write new index file.',
     "fatal: update_ref failed for ref 'HEAD': couldn't set 'HEAD'",
     "error: update_ref failed for ref 'HEAD': cannot lock ref 'HEAD': unable to resolve reference 'HEAD'",
   ])('should run again after %s', async (stderr) => {
