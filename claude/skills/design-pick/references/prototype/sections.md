@@ -24,7 +24,7 @@ Count what the operator will work on separately.
 | A page with one section, or one small component | One                                         |
 | Anything bigger                                 | The main one, and one per section worked on |
 
-The main prototype is on the page `prototype`. A section's is on `<section>-section`, with its folder at `<project>/assets/<section>-section/` and versions of its own. Make a section's page when work on it starts, never all of them ahead.
+Every page here sits in the product's own project, per `home.md` beside this file. The main prototype is on the page `prototype`. A section's is on `<section>-section`, with its folder at `<project>/assets/<section>-section/` and versions of its own. Make a section's page when work on it starts, never all of them ahead.
 
 ## Make a section page
 
@@ -82,6 +82,7 @@ A change to a part every section shows, such as the site header, has no section 
 - Run `canon prototype build` on every section folder after an edit, which adds the file to each section page
 - Expect the main prototype to go without it until the sections are put together
 - Take a new look for a shared part through options first, as for any part
+- Keep one file per project once a prototype is split by area, and make a change to a shared part in each
 
 ## Put sections together
 

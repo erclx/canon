@@ -51,18 +51,22 @@ On a refusal, hand over the page address, name the refusal's `error.code`, and t
 
 ## Home folders
 
-The board's home lists every project, and a home folder gathers the projects of one kind of run so the operator finds a past drive without scrolling past every round. Each kind of run takes one folder, never one per project.
+The board's home lists every project, and a home folder gathers the projects of one kind so the operator finds a past drive without scrolling past every round. Each kind takes one folder, never one per project.
 
-| Run                | Home folder                                                          |
-| ------------------ | -------------------------------------------------------------------- |
-| `app-drive`        | The `board-folder` key of the `[drive]` table, `Drives` when absent  |
-| A groundwork track | `Groundwork`, holding each drawing track's `groundwork-<nn>` project |
-| A standalone pick  | `Picks`, holding each `pick-<nn>-<topic>` project                    |
+| Kind               | Home folder                                                                    |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `app-drive`        | The `board-folder` key of the `[drive]` table, `Drives` when absent            |
+| A groundwork track | `Groundwork`, holding each drawing track's `groundwork-<nn>` project           |
+| A standalone pick  | `Picks`, holding each `pick-<nn>-<topic>` project                              |
+| A prototype        | `Prototypes`, holding one project per product surface, per `prototype/home.md` |
+| An explanation     | `Teach`, holding each lesson, concept, or workflow diagram                     |
 
-A pick that found a drive's, a pass's, or a track's project files nothing, since it already sits in that run's folder. A pick that adds one files it where that run would. Any other run files its project once the project exists, made or found.
+Why a thing was drawn decides between the last two. One drawn to try a product goes under `Prototypes`, and one drawn to be understood goes under `Teach`, even where both show the same screen.
+
+A pick that found a drive's, a pass's, a track's, or a prototype's project files nothing, since it already sits in that run's folder. A pick that adds one files it where that run would. Any other run files its project once the project exists, made or found.
 
 - File it with `frameboard project group <project> <folder> --root <board> --json`, which takes the project as its name rather than through `--project`, and makes the folder when no project holds it yet
-- Run the call on a found project too, since a project made before the folder existed sits loose on home
+- Run the call on a found project too, since a project made before the folder existed sits loose on home. Leave one already in another folder there, such as a `Landing` the operator named.
 - Skip the call when the folder resolves empty, which a config sets to keep a project on home, and on a project an earlier round named for its surface
 - Report a refused group's `error.code` and draw on, since a loose project costs the operator a scroll and never a frame
 
