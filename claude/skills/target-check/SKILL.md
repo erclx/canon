@@ -89,7 +89,7 @@ Repair nothing, write no file in the target, and open no pull request. A wave de
 
 ## Output
 
-Lead with the table, then one detail block per domain that is not current or holds a leftover permission, a leftover user setting, or an outdated starter file:
+Lead with the table, then one detail block per domain that is not current or holds a leftover permission, a leftover user setting, an outdated starter file, or an unused label prefix:
 
 ```markdown
 Target check: `<path>`, against canon `<version>`.
@@ -110,6 +110,7 @@ Mark the harness row `behind` when `hooks` names an unwired entry, carries a `re
 
 - A leftover permission never moves that row, and neither does a `userSettings` one. The detail block lists the first with its `removal` and the second with its `command`.
 - A starter file's cause never moves the tooling row either, since the project owns the file. Its detail block names each `stale` and `unattributed` one.
+- An unused label prefix never moves that row either. Its detail block lists each one.
 - A domain left out of the table reads as a domain that passed, which is the one shape the row exists to prevent
 
 Close on one line naming `/canon:target-update` as the skill that applies the catch-up, when a domain reads behind and `target-update` did not invoke this check.

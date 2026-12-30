@@ -96,7 +96,7 @@ Leave the last three calls to the operator. Read domains 4 and 6 of `${CLAUDE_SK
 When the changelog range is empty, `migrate status` lists nothing pending or refused and no `retiredCallers`, and the drift lines hold nothing a step here would take, write nothing. Invoke `canon:target-check` and report its table.
 
 - List whichever of the last three calls hold anything under the table, in the preview's wording, since no preview ran to show them
-- Report the target current only when the check reads no domain behind, which any label finding does
+- Report the target current only when the check reads no domain behind, which a missing or recolored label or a file no label row reaches does
 
 ### Take a branch after the go-ahead
 
