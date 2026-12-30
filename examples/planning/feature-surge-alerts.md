@@ -98,3 +98,4 @@ A prompt dismissed without an answer leaves the permission at `default`, so the 
 ## Sources
 
 - [RFC 8030](https://www.rfc-editor.org/rfc/rfc8030), backing the expiry on each push, "Once the TTL period elapses, the push service MUST NOT attempt to deliver the push message to the user agent."
+- [Notification.permission](https://developer.mozilla.org/en-US/docs/Web/API/Notification/permission_static), backing a prompt nobody answers staying at `default`: "The user decision is unknown"
