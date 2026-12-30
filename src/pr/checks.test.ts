@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   collapseChecks,
+  isNeverStarted,
   missesGatingCheck,
+  type RawCheckRun,
+  type RawJob,
   type RawWorkflowRun,
   requiredChecks,
   STALL_SECONDS,
   stallCandidates,
   stalledRuns,
+  unprovenFailures,
+  unstartedCandidates,
   withMergeState,
 } from '@/pr/checks'
 
@@ -913,5 +918,149 @@ describe('collapseChecks naming the failing checks', () => {
     expect(reading.failed).toEqual([
       { name: 'vercel', conclusion: 'error', url: 'https://vercel.com/o/r/1' },
     ])
+  })
+})
+
+describe('isNeverStarted', () => {
+  // The record GitHub gives a job it refused to start over billing.
+  const UNSTARTED: RawJob = {
+    conclusion: 'failure',
+    steps: [],
+    runner_id: 0,
+    runner_name: '',
+  }
+
+  it('should read a failure with no step and no runner as never started', () => {
+    expect(isNeverStarted(UNSTARTED)).toBe(true)
+  })
+
+  it.each<[string, RawJob]>([
+    [
+      'a job that failed at its first step',
+      { ...UNSTARTED, steps: [{}], runner_id: 9, runner_name: 'Actions 9' },
+    ],
+    [
+      'a job a runner took before any step',
+      { ...UNSTARTED, runner_id: 9, runner_name: 'Actions 9' },
+    ],
+    // A job canceled in the queue has no step and no runner either.
+    ['a job canceled in the queue', { ...UNSTARTED, conclusion: 'cancelled' }],
+    ['a record naming no steps', { conclusion: 'failure', runner_id: 0 }],
+    ['a record naming no runner', { conclusion: 'failure', steps: [] }],
+  ])('should not read %s as never started', (_name, job) => {
+    expect(isNeverStarted(job)).toBe(false)
+  })
+})
+
+describe('unstartedCandidates', () => {
+  const run = (name: string, over: Partial<RawCheckRun> = {}): RawCheckRun => ({
+    name,
+    id: name.length,
+    head_sha: TIP,
+    status: 'completed',
+    conclusion: 'failure',
+    app: { slug: 'github-actions' },
+    ...over,
+  })
+  const passed = run('lint', { conclusion: 'success' })
+  const names = (
+    runs: readonly RawCheckRun[],
+    required?: ReadonlySet<string>,
+    statuses: Parameters<typeof unstartedCandidates>[3] = [],
+  ): (string | undefined)[] =>
+    unstartedCandidates(
+      TIP,
+      { total_count: runs.length, check_runs: runs },
+      required,
+      statuses,
+    ).map((candidate) => candidate.name)
+
+  it('should name each failed Actions run when every other check passed', () => {
+    expect(names([run('tests'), run('e2e'), passed])).toEqual(['tests', 'e2e'])
+  })
+
+  it.each<[string, readonly RawCheckRun[]]>([
+    [
+      'another check is still running',
+      [run('tests'), run('e2e', { status: 'in_progress', conclusion: null })],
+    ],
+    [
+      'another app reported a failure',
+      [run('tests'), run('scan', { app: { slug: 'some-app' } })],
+    ],
+    [
+      'another run was canceled',
+      [run('a'), run('b2', { conclusion: 'cancelled' })],
+    ],
+    ['the failed run carries no id', [run('tests', { id: undefined })]],
+    ['nothing failed', [passed]],
+  ])('should name none when %s', (_name, runs) => {
+    expect(names(runs)).toEqual([])
+  })
+
+  it('should name none when a commit status failed beside the run', () => {
+    expect(
+      names([run('tests')], undefined, [{ context: 'ci', state: 'failure' }]),
+    ).toEqual([])
+  })
+
+  it('should name none when the status list is unread and every check gates', () => {
+    expect(names([run('tests')], undefined, null)).toEqual([])
+  })
+
+  it('should name none when a required check has not reported', () => {
+    expect(names([run('tests')], new Set(['tests', 'build']))).toEqual([])
+  })
+
+  it('should leave out a failed run the base does not require', () => {
+    expect(names([run('tests'), run('extra')], new Set(['tests']))).toEqual([
+      'tests',
+    ])
+  })
+})
+
+describe('unprovenFailures', () => {
+  const row = (id: number, over: Partial<RawCheckRun> = {}): RawCheckRun => ({
+    id,
+    name: 'tests',
+    head_sha: TIP,
+    status: 'completed',
+    conclusion: 'failure',
+    ...over,
+  })
+  const candidate = row(9)
+  const read = (...runs: RawCheckRun[]) =>
+    unprovenFailures(TIP, [candidate], {
+      total_count: runs.length,
+      check_runs: runs,
+    })
+
+  it('should name an earlier failure a rerun of the same check hides', () => {
+    expect(read(candidate, row(4))).toEqual([row(4)])
+  })
+
+  it('should pass over an earlier run that was canceled or passed', () => {
+    expect(
+      read(
+        candidate,
+        row(4, { conclusion: 'cancelled' }),
+        row(3, { conclusion: 'success' }),
+      ),
+    ).toEqual([])
+  })
+
+  it('should pass over a failure under another name or on another commit', () => {
+    expect(
+      read(candidate, row(4, { name: 'other' }), row(3, { head_sha: PRIOR })),
+    ).toEqual([])
+  })
+
+  it('should answer undefined when the listing holds more than it returned', () => {
+    expect(
+      unprovenFailures(TIP, [candidate], {
+        total_count: 101,
+        check_runs: [candidate],
+      }),
+    ).toBeUndefined()
   })
 })
