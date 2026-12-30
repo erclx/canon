@@ -735,9 +735,9 @@ describe('canon records validate sessions', () => {
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'canon-records-validate-sessions-'))
-    await mkdir(join(root, '.canon', 'tasks'), { recursive: true })
+    await mkdir(join(root, '.canon', 'dispatch'), { recursive: true })
     await writeFile(
-      join(root, '.canon', 'tasks', 'session-orchestrator.md'),
+      join(root, '.canon', 'dispatch', 'session-orchestrator.md'),
       `# Session map\n\n${Array.from({ length: 400 }, () => 'word').join(' ')}\n`,
     )
   })

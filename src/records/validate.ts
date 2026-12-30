@@ -186,14 +186,15 @@ export interface ValidateRefused {
 export type ValidateOutcome = ValidateReport | ValidateRefused
 
 /**
- * The record folder each kind reads. Session maps sit on the task board beside
- * the tasks, and the preferences beside the saved launch choice.
+ * The record folder each kind reads. Session maps and the preferences share the
+ * dispatch folder with the saved launch choice and the prompt queue, so each kind
+ * picks its own files there by name.
  */
 const KIND_FOLDER: Readonly<Record<RecordKind, string>> = {
   plans: 'plans',
   groundwork: 'groundwork',
   intake: 'intake',
-  sessions: 'tasks',
+  sessions: 'dispatch',
   preferences: 'dispatch',
 }
 
