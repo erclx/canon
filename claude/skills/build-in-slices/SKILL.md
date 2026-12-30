@@ -40,8 +40,8 @@ Leave the build passing at every commit. A slice that cannot pass on its own is 
 
 A page that was right before your change and is wrong or incomplete after it is part of the change. Leaving it for the review costs a second round to fix what the build already saw.
 
-- Correct it on this branch whether or not the plan lists it, and commit it with the slice that made it wrong.
-- Search the project's pages for the words your change made false before you hand over, and open each page your change now points a reader to.
+- Correct it on this branch whether or not the plan lists it. Commit it with the slice that made it wrong, or on its own when you find it later.
+- Search the project's pages for the words your change made false before each slice's commit, and open each page your change now points a reader to.
 - Edit only what your change made wrong. A fault the page already had is a finding, per the next section.
 - Report a page the plan or the controller names as held instead of editing it, and leave a changelog or a dated record as written.
 - Name each page corrected outside the plan in the handover.
