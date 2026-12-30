@@ -121,12 +121,24 @@ const GROUP_FLAGS: Readonly<Record<string, BoardGroup | 'backlog'>> = {
   backlog: 'backlog',
 }
 
+const WAVE_POSITION_HELP = [
+  'Under Up next a row keeps its wave, so a position orders it inside that',
+  'wave alone, or among the rows in no wave. The record gives the place it',
+  'was drawn at, counted from the top of the group.',
+]
+
+const WAVE_NOTE_HELP = [
+  'Under Up next, open the text with `Wave <n>.` to put the row in that wave.',
+  'Text without it takes the row out of its wave, and the cell on the board',
+  'does not show the number, so read it off the heading.',
+]
+
 function withPosition(command: Command): Command {
   return command
-    .option('--top', 'Put the row first in its group')
+    .option('--top', 'Put the row first in its group or wave')
     .option(
       '--bottom',
-      'Put the row last in its group, the default for a move between groups',
+      'Put the row last in its group or wave, the default for a move between groups',
     )
     .option('--before <task>', 'Put the row right above this sibling')
     .option('--after <task>', 'Put the row right below this sibling')
@@ -161,6 +173,10 @@ export function registerBoard(tasks: Command): void {
         'A backlog line for the task is removed in the same call. The row keeps',
         'its Waiting on cell when --waiting is omitted, and a row new to Up next',
         'or Needs a plan has none to keep, so it needs one.',
+        '',
+        ...WAVE_NOTE_HELP,
+        '',
+        ...WAVE_POSITION_HELP,
         '',
         '--group backlog goes the other way, removing the row and adding the',
         'backlog line. The backlog is unordered, so it refuses --waiting and',
@@ -233,6 +249,8 @@ export function registerBoard(tasks: Command): void {
         '',
         ...BOARD_WRITE_REFUSALS,
         '',
+        ...WAVE_POSITION_HELP,
+        '',
         'Examples:',
         '  canon tasks move v28.1-trigger-escalation --top',
         '  canon tasks move v28.1-trigger-escalation --after v28.2-other --json',
@@ -263,9 +281,11 @@ export function registerBoard(tasks: Command): void {
         'A link counts as its label alone toward the cap, since only the label',
         'renders.',
         '',
+        ...WAVE_NOTE_HELP,
+        '',
         'Examples:',
         '  canon tasks block v28.1-trigger-escalation "[v28.2](v28.2-other.md) merging"',
-        '  canon tasks block v28.1-trigger-escalation "The operator\'s call on the scope" --json',
+        '  canon tasks block v28.1-trigger-escalation "Wave 2. The operator\'s call on the scope" --json',
         '',
       ].join('\n'),
     )
