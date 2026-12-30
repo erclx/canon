@@ -38,6 +38,12 @@ Each source settles one half of why the job runs always and reads the result its
 
 House choice: unit tests alone hold the pull request on the second platform, and slow ones stay on it where they finish within the Linux time.
 
+## Adopted for skipping a slow job
+
+[GitHub, Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks) says a job skipped by a conditional "reports "Success"", so the required job always runs and reads the deciding job's answer rather than trusting the skip.
+
+House choice: a list of safe files rather than of tested ones, and a manifest differing in its version alone counted as safe, since a release pull request is the case that keeps coming back.
+
 ## Adopted for a hand-started workflow
 
 Two GitHub pages give the limit and the way around it.
@@ -52,6 +58,7 @@ House choice: the comparison shape, from a web app whose first design took 18.5 
 Each item below stays out for the reason given.
 
 - **A merged report job.** Playwright merges blob reports from every shard into one. Each shard's own report answers which spec failed, and a merge job adds a second aggregate beside the summary.
+- **A path filter on the workflow.** It is the shortest way to skip a run, and GitHub says the "Associated checks stay in a "Pending" state and block merging", so a required check never reports.
 - **Requiring each shard.** GitHub can require every shard by name, and a shard's name carries the count, so raising it leaves the ruleset waiting on a name that never reports again.
 - **Vitest's `--shard` by default.** It splits an even file count with no regard to duration, so a suite with a few long files gains less than the count suggests.
 - **How a comparison measures.** Rounds, noise runs, and medians run inside the job, which this skill's requirement keeps out.

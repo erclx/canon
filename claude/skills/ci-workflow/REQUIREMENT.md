@@ -20,11 +20,12 @@ The rest surface as flakes or stalls:
 Slow jobs cost the most when nothing says when they run:
 
 - A second platform's slow tests run on every push, so each follow-up waits for them, and a matrix added to a required job renames its check and blocks every pull request
+- A change no slow test can see still runs all of them, and a hand-made skip leaves a required check pending forever or passes untested code
 
 ## Must
 
 - A job is gated only on a data dependency or a cost that justifies the wait, and checks sharing setup stay in one job until a run log puts the gate past roughly two minutes
-- A sharded required check reports through one summary job that fails on a skipped shard
+- A sharded required check reports through one summary job that fails on a skipped shard, unless the deciding job ordered the skip
 - Every action is pinned to a tag that cannot cross a major version, every cache is keyed on the version of what it caches, and every Playwright install is bounded and retried
 - Every workflow carries a manual trigger unless it commits back, its token defaults to read-only with write scope on the job that needs it, and artifact upload is bounded to failures and expires
 - A job runs on Linux unless the project states a platform for a layer that differs by platform, and a browser job pins its image only with a comment naming the version that lifts the pin
@@ -32,6 +33,7 @@ Slow jobs cost the most when nothing says when they run:
 A slow job runs where it can find something:
 
 - A second platform's unit tests hold a pull request, and its slow tests run after the merge and before a publish unless they finish within the Linux time
+- A slow job is skipped only when every file a pull request changes is on a safe list, and its required check always runs and passes only on success or an ordered skip
 
 ## Must not
 

@@ -57,11 +57,11 @@ The platform rules above pick the platform. This section picks the image version
 
 ## Job dependencies
 
-- Run independent jobs in parallel.
+- Run independent jobs in parallel, static, unit, and build included once the gate is split.
 - Use `needs` only when there is a data dependency (a job requires an artifact) or the job is prohibitively expensive relative to its gate.
-- Run static, unit, and build jobs in parallel once the gate is split.
 - Gate E2E on whichever job uploads the build artifact, since it consumes that artifact. That job is the folded check job in a new pipeline and the separate build job once the gate is split.
 - Gate release and deploy on the E2E summary job, since a shard answers for its slice alone.
+- Skip a slow job only on a pull request whose every changed file is on a safe list, per the deciding job in `${CLAUDE_SKILL_DIR}/references/slow-jobs.md`.
 
 ## Sharding
 
@@ -77,7 +77,8 @@ One E2E machine holds every merge for the whole suite's time. A shard matrix spe
 
 A required check waits on one name, and a shard's name changes with the count.
 
-- Add one job that `needs` the shards, runs on `if: always()`, and fails unless `needs.<shards>.result` is `success`. GitHub lets a job a failed dependency skipped satisfy a required check.
+- Add one job that `needs` the shards, runs on `if: always()`, and fails unless `needs.<shards>.result` is `success` or a skip the deciding job ordered
+- Never leave that job to be skipped itself, since GitHub lets a job a failed dependency skipped satisfy a required check
 - Give it the name the ruleset already requires, and require no shard
 
 ## Artifacts
@@ -151,8 +152,9 @@ Before responding, also verify:
 
 Before responding, also verify:
 
-- The summary job runs on `if: always()`, passes on `success` alone, and is the one E2E name a ruleset requires.
+- The summary job runs on `if: always()`, passes on `success` or on a skip the deciding job ordered, and is the one E2E name a ruleset requires.
 - The shard list runs from one to the total, with no gap.
+- A slow job that can be skipped lists what is safe rather than what must run, and the required job fails when the deciding job did not succeed.
 
 ### Commit-back
 
