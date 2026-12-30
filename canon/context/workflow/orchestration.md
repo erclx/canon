@@ -13,7 +13,7 @@ description: The task, plan, and ready artifacts coordinating multi-session work
 
 ### `.canon/tasks/`
 
-Holds one task file per task, the board surfaces `priority.md` and `backlog.md`, and one `session-<slug>.md` handoff per session. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
+Holds a file per task, the board surfaces `priority.md` and `backlog.md`, and one `session-<slug>.md` handoff per session. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
 
 - `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog.md` holds decided work nobody has scheduled, which is no fourth group
 - `canon tasks validate` reads and never writes, since a validator repairing a row asserts the claim it tests, and lists `## In flight` overlaps in `shared` without moving an exit code
@@ -27,7 +27,7 @@ Holds one plan per task, archived beside the task on ship.
 
 - `canon tasks archive` moves the task, its plan, and the folder its `Ready:` line names, and the `post-merge` hook calls it with the number the merge subject carries
 - A plan several live tasks hold stays live, decided by `otherTasksCitingPlan` in `src/tasks/archive.ts` and reported by `plan-citations`
-- `planLineIndex` finds the first `Plan:` line outside a fenced sample, and a line linking several plans is a sliced task
+- `planLineIndex` finds the first unfenced `Plan:` line. One linking several plans is a sliced task, and `canon tasks split` files the others first, trims last, and leaves the issue on the kept row
 - `next-label --claim` reserves a label under `.canon/ordinal-locks/`, since a bare read lets two callers land on one answer
 - The next `--claim` releases a lock above the highest task label once the roster shows its `claim.json` session gone, so a planner whose session ends before writing the task loses its label
 

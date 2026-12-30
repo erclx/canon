@@ -473,6 +473,85 @@ describe('canon tasks fold --json', () => {
   })
 })
 
+describe('canon tasks split --json', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-split-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    mkdirSync(join(root, '.canon', 'plans'), { recursive: true })
+    for (const slug of ['a', 'b']) {
+      writeFileSync(
+        join(root, '.canon', 'plans', `feature-${slug}.md`),
+        `# Feature: ${slug}\n\nWhy.\n\n## Outcomes\n\n- ${slug} works\n`,
+      )
+    }
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'v1.0-one.md'),
+      [
+        '# v1.0: One',
+        '',
+        'Plan: [feature-a](../plans/feature-a.md), [feature-b](../plans/feature-b.md)',
+        'Issue: #4',
+        '',
+        '## Outcomes',
+        '',
+        '- [ ] Outcome: a works',
+        '- [ ] Outcome: stray',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  const runSplit = (args: readonly string[]) =>
+    execa(
+      process.execPath,
+      [CLI, 'tasks', 'split', 'v1.0-one', '--json', '--root', root, ...args],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+
+  it('should warn of what is left to settle on stderr beside a clean record', async () => {
+    const result = await runSplit([])
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      task: 'v1.0-one',
+      path: '.canon/tasks/v1.0-one.md',
+      kept: '.canon/plans/feature-a.md',
+      rows: [
+        {
+          task: 'v01.1-b',
+          path: '.canon/tasks/v01.1-b.md',
+          plan: '.canon/plans/feature-b.md',
+          action: 'filed',
+          outcomes: ['Outcome: b works'],
+          board: { placed: false },
+        },
+      ],
+      unplaced: ['Outcome: stray'],
+      issues: [4],
+      board: { moved: false, from: null },
+    })
+    expect(result.stderr).toContain('Outcome: stray')
+    expect(result.stderr).toContain('#4')
+    expect(result.stderr).toContain('canon tasks place v01.1-b')
+    expect(result.stderr).toContain('canon tasks place v1.0-one')
+  })
+
+  it('should exit 1 with the reason on a plan that is not there', async () => {
+    const result = await runSplit(['--keep', 'c'])
+
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      reason: 'no-plan',
+    })
+  })
+})
+
 describe('canon tasks promote with no recorded session', () => {
   let root: string
 

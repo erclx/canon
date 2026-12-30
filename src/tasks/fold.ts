@@ -109,7 +109,7 @@ function liveLines(text: string): string[] {
 }
 
 /** The span of a `## <name>` section's body, blank edges trimmed. */
-function sectionSpan(
+export function sectionSpan(
   text: string,
   name: string,
 ): { readonly start: number; readonly end: number } | undefined {
@@ -129,7 +129,7 @@ function sectionSpan(
   return { start, end }
 }
 
-function hasStarted(text: string): boolean {
+export function hasStarted(text: string): boolean {
   return (
     liveLines(text).some((line) =>
       /^(?:Pull request|Pending branch):\s*\S/.test(line),
@@ -141,7 +141,7 @@ function hasStarted(text: string): boolean {
  * Lines a reader takes as naming nothing or takes in part, so a copy would drop
  * what they hold without a word.
  */
-function unreadableLines(text: string): string[] {
+export function unreadableLines(text: string): string[] {
   const live = liveLines(text)
 
   return live.filter((line, index) => {
@@ -352,7 +352,7 @@ function merge(
   }
 }
 
-async function readOrdering(root: string): Promise<Board | FoldRefused> {
+export async function readOrdering(root: string): Promise<Board | FoldRefused> {
   const path = orderingPath(root)
   const parse = parseBoard(existsSync(path) ? await readFile(path, 'utf8') : '')
 
@@ -365,7 +365,7 @@ async function readOrdering(root: string): Promise<Board | FoldRefused> {
       )
 }
 
-async function rowsWaitingOn(
+export async function rowsWaitingOn(
   root: string,
   board: Board,
   stem: string,
