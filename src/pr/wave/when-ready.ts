@@ -52,6 +52,7 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   'reel-unsettled': 'waits',
   'measurement-pending': 'waits',
   'pull-draft': 'waits',
+  held: 'waits',
   'ci-pending': 'waits',
   'ci-timeout': 'waits',
   'head-moved': 'waits',

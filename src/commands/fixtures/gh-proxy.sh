@@ -64,7 +64,11 @@ case "$*" in
   }
   [ -f "$fx/files.json" ] && jq -r "$f" "$fx/files.json" || echo '[{"filename":"src/a.ts","status":"added"}]' | jq -r "$f"
   ;;
-*"/check-runs"*) [ -f "$fx/checks.json" ] && cat "$fx/checks.json" || echo '{"total_count":0,"check_runs":[]}' ;;
+*"/check-runs"*)
+  # pull-later.json replaces the pull request once the checks are read, as a change arriving mid-merge does.
+  [ -f "$fx/pull-later.json" ] && mv "$fx/pull-later.json" "$fx/pull.json"
+  [ -f "$fx/checks.json" ] && cat "$fx/checks.json" || echo '{"total_count":0,"check_runs":[]}'
+  ;;
 *"/rules/branches/"*) [ -f "$fx/rules.json" ] && cat "$fx/rules.json" || exit 1 ;;
 *"/status?"*)
   [ -f "$fx/status-fail" ] && exit 1
