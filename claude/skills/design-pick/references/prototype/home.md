@@ -78,6 +78,7 @@ Leave the rounds and the picked still frames in the old project. The comparison 
 A shared home means two sessions can edit one `page.html`, and the later save drops the other's work.
 
 - Run `frameboard editing --project <project>` before the first edit, which lists live claims, then claim the page's `prototype-<px>` frames with `frameboard editing <refs>`
+- Claim again right before each save of `page.html`, and every few minutes while working, since a claim lapses at its `expiresAt`, five minutes on
 - Where another session holds a claim, wait or work on a part page, and never edit under it
 - Release the claim with `--release` after the publish
 

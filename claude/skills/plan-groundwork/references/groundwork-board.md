@@ -41,7 +41,10 @@ A deleted track frees its ordinal while its kept project stays on the board, so 
 
 The track writes into the project its README names, and into one other. A prototype the track draws or changes goes in its product's own project under `Prototypes`, per `prototype/home.md` in `design-pick`'s references, and the README names that project too.
 
-The options for a prototype stay on the track's question pages, and only the picked one is published to it. The track never writes a frame into a standalone pick's project, the `project` key's project, or a page holding an accepted design, and a decision reaches those through `design-pick` or `design-record` once it ships.
+- Keep the options for a prototype on the track's question pages, and publish only the picked one to it
+- When the track moves an older prototype, add the line naming its new home to the old project's `versions.md`, and nothing else there
+
+The track never writes a frame into a standalone pick's project, the `project` key's project, or a page holding an accepted design, and a decision reaches those through `design-pick` or `design-record` once it ships.
 
 ## Pages
 
