@@ -68,7 +68,7 @@ Check each drawn page on its capture, taken per `## Copying into the folder`, be
 
 - Run `${CLAUDE_SKILL_DIR}/../design-taste/references/preflight.md` against each captured page, ticking a box on what the capture shows
 - Read the capture against the whole catalog in `${CLAUDE_SKILL_DIR}/../design-taste/references/tells.md` too
-- Fix the frame on a box it cannot tick or a tell it shows, then capture again. Leave a frame of the current state as it ships, since it is evidence.
+- Fix the frame on a box it cannot tick or a tell it shows, then capture again. Leave a frame of the current state as it ships, and name in the pass output each box or tell it fails.
 - Say in the pass output that the check ran, or that it did not run and why where no browser could take the capture
 
 ## The server after the pass
