@@ -28,6 +28,7 @@ const LAUNCH_NAMES: Record<PromptRole, string> = {
   planner: 'Planner',
   reviewer: 'Code reviewer',
   'ui-reviewer': 'UI reviewer',
+  judge: 'Judge',
 }
 const ROLES = Object.keys(LAUNCH_NAMES) as PromptRole[]
 
@@ -83,6 +84,7 @@ function parseLaunch(text: string, path: string): SavedLines | LinesRefused {
     planner: [],
     reviewer: [],
     'ui-reviewer': [],
+    judge: [],
   }
   let listDepth = 0
 

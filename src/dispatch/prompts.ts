@@ -8,6 +8,13 @@ import {
   SESSION_ID_PATTERN,
   tasksDir,
 } from '@/tasks/archive'
+import {
+  checkJudgeFlags,
+  checkJudgeTopic,
+  judgeBrief,
+  judgeLabel,
+  judgeTopic,
+} from '@/dispatch/judge'
 import { readSavedLines, type SavedLines } from '@/dispatch/lines'
 import {
   type DriftReader,
@@ -27,6 +34,7 @@ export const PROMPT_ROLES = [
   'planner',
   'reviewer',
   'ui-reviewer',
+  'judge',
 ] as const
 export type PromptRole = (typeof PROMPT_ROLES)[number]
 
@@ -82,6 +90,8 @@ export interface ListedPrompt extends Prompt {
   readonly wave?: number
   /** Marks the planner row that serves every task, absent on any other. */
   readonly shared?: true
+  /** The design session's topic a judge row serves, in place of a task. */
+  readonly topic?: string
 }
 
 export interface PromptsListed {
@@ -169,12 +179,20 @@ export type RemoveOutcome = PromptsRemoved | PromptRefused
 export type RefreshOutcome = PromptsRefreshed | PromptRefused
 
 export interface AddInput {
-  /** The task a row belongs to, absent only on a `wave` or `shared` row. */
+  /** The task a row belongs to, absent on a `wave`, `shared`, or `topic` row. */
   readonly task?: string
   /** The wave one shared reviewer serves, in place of `task` and `pr`. */
   readonly wave?: string
   /** The one planner kept open for every row, in place of `task`. */
   readonly shared?: boolean
+  /** The design session's topic a judge serves, in place of `task`. */
+  readonly topic?: string
+  /** Where a judge writes its verdicts, required on its row. */
+  readonly table?: string
+  /** The drive log a judge reads first, absent for none. */
+  readonly log?: string
+  /** The design session a judge joins once that session already runs. */
+  readonly designSession?: string
   readonly role: string
   readonly model: string
   readonly effort: string
@@ -191,10 +209,11 @@ export interface AddInput {
 }
 
 export interface RemoveInput {
-  /** Whose rows go, exactly one of a task, a wave, and the shared planner. */
+  /** Whose rows go, exactly one of these four. */
   readonly task?: string
   readonly wave?: string
   readonly shared?: boolean
+  readonly topic?: string
   /** Narrows the removal to one role, every role under the heading otherwise. */
   readonly role?: string
   /** Narrows it to the worker row on one linked plan. */
@@ -218,6 +237,7 @@ const ROLE_HEADINGS: Record<PromptRole, string> = {
   planner: 'Planner',
   reviewer: 'Reviewer',
   'ui-reviewer': 'UI reviewer',
+  judge: 'Judge',
 }
 
 export type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
@@ -596,6 +616,9 @@ async function describe(root: string, prompt: Prompt): Promise<ListedPrompt> {
   }
 
   if (isSharedPlanner(prompt)) return { ...prompt, shared: true }
+  if (prompt.role === 'judge') {
+    return { ...prompt, topic: judgeTopic(prompt.label) }
+  }
 
   if (isReviewer(prompt.role)) {
     const wave = WAVE_COMMAND.exec(command)
@@ -772,21 +795,29 @@ interface Target {
   readonly task?: string
   readonly wave?: string
   readonly shared?: boolean
+  readonly topic?: string
   readonly role?: string
 }
 
 /**
- * A row belongs to one task, to one wave when a reviewer is shared by it, or to
- * no task when it is the shared planner's.
+ * A row belongs to one task, to one wave when a reviewer is shared by it, to a
+ * design session's topic when it is a judge's, or to the shared planner.
  */
 function checkTarget(target: Target): PromptRefused | null {
-  const { task, wave, role } = target
+  const { task, wave, topic, role } = target
+  const badTopic = checkJudgeTopic(target)
+  if (badTopic) return badTopic
   const isShared = target.shared === true
-  const named = [task !== undefined, wave !== undefined, isShared]
+  const named = [
+    task !== undefined,
+    wave !== undefined,
+    topic !== undefined,
+    isShared,
+  ]
   if (named.filter(Boolean).length !== 1) {
     return refuse(
       'bad-input',
-      'Name exactly one of a task, --wave <n>, and --shared.',
+      'Name exactly one of a task, --wave <n>, --topic <topic>, and --shared.',
     )
   }
   if (isShared && role !== undefined && role !== 'planner') {
@@ -823,7 +854,7 @@ export function checkInput(input: AddInput): PromptRefused | null {
       `--controller takes a full sessionId, not ${input.controller}.`,
     )
   }
-  const badTarget = checkTarget(input)
+  const badTarget = checkTarget(input) ?? checkJudgeFlags(input)
   if (badTarget) return badTarget
   if (input.wave !== undefined && input.pr !== undefined) {
     return refuse(
@@ -930,6 +961,17 @@ function sharedPlannerSubject(): Subject {
   }
 }
 
+function judgeSubject(topic: string, table: string, input: AddInput): Subject {
+  return {
+    label: judgeLabel(topic),
+    title: `Judge for ${topic}`,
+    slug: topic,
+    command: judgeBrief({ ...input, table }),
+    plan: null,
+    linked: [],
+  }
+}
+
 /** Reads the target `checkTarget` already held to exactly one. */
 async function subjectOf(
   root: string,
@@ -937,6 +979,9 @@ async function subjectOf(
   input: AddInput,
 ): Promise<Subject | PromptRefused> {
   if (input.shared === true) return sharedPlannerSubject()
+  if (input.topic !== undefined && input.table !== undefined) {
+    return judgeSubject(input.topic, input.table, input)
+  }
   if (input.wave !== undefined) {
     const command = sharedReviewerCommand(role, input.wave)
     if (command !== null) return waveSubject(input.wave, command.text)
@@ -1061,9 +1106,9 @@ async function isSuperseded(
 }
 
 /**
- * Queues one prompt. A row already queued for the task or wave, the role, and
- * a worker's plan is replaced in place, so a retried call lands once. The
- * shared planner's row is replaced the same way.
+ * Queues one prompt. A row already queued for the task, wave, or topic, the
+ * role, and a worker's plan is replaced in place, so a retried call lands once.
+ * The shared planner's row is replaced the same way.
  */
 export async function addPrompt(
   root: string,
@@ -1201,16 +1246,28 @@ async function pruneClaimed(
   return { kept, dropped, unread }
 }
 
+/** Whether a row belongs to the one target a removal names. */
+function isTargeted(row: ListedPrompt, input: RemoveInput): boolean {
+  const { task, wave, shared, topic } = input
+  if (shared === true) return row.shared === true
+  if (wave !== undefined) return row.wave === Number(wave)
+  if (topic !== undefined) return row.topic === topic
+  const isOffTask =
+    row.wave !== undefined || row.shared === true || row.topic !== undefined
+
+  return task !== undefined && row.label === labelOf(task) && !isOffTask
+}
+
 /**
- * Drops a task's or a wave's prompts, one role's, one plan's worker row, or the
- * shared planner's. A row that is not queued answers with nothing removed,
- * since the launch it records may already have been cleared.
+ * Drops a task's or a wave's prompts, one role's, one plan's worker row, a
+ * topic's judge, or the shared planner's. A row that is not queued answers with
+ * nothing removed, since its launch may already have cleared it.
  */
 export async function removePrompts(
   root: string,
   input: RemoveInput,
 ): Promise<RemoveOutcome> {
-  const { task, wave, shared, role, plan } = input
+  const { role, plan, task } = input
   if (role !== undefined && !isRole(role)) {
     return refuse(
       'bad-input',
@@ -1229,22 +1286,13 @@ export async function removePrompts(
   const queue = await readQueue(root)
   if ('ok' in queue) return queue
 
-  const label = task === undefined ? null : labelOf(task)
   const spellings = plan === undefined ? null : planSpellings(root, plan)
   const rows = await Promise.all(
     queue.prompts.map(async (prompt) => {
       const listed = await describe(root, prompt)
-      const { plan: held, wave: served } = listed
-      const isTarget =
-        shared === true
-          ? listed.shared === true
-          : wave === undefined
-            ? prompt.label === label &&
-              served === undefined &&
-              listed.shared === undefined
-            : served === Number(wave)
+      const { plan: held } = listed
       const isMatch =
-        isTarget &&
+        isTargeted(listed, input) &&
         (role === undefined || prompt.role === role) &&
         (spellings === null || (held !== undefined && spellings.includes(held)))
 

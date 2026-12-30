@@ -1541,3 +1541,144 @@ describe('the changed-files line', () => {
     expect((await queued()).join('\n')).not.toContain(OPENING)
   })
 })
+
+describe('judge rows', () => {
+  const DESIGN = 'b6b7dad1-05e9-4358-8757-87251411bdf3'
+  const TABLE = '.canon/tmp/logo/judge.md'
+
+  const judgeInput = (overrides: Partial<AddInput> = {}): AddInput =>
+    buildInput({
+      task: undefined,
+      role: 'judge',
+      topic: 'logo',
+      table: TABLE,
+      ...overrides,
+    })
+
+  const queuedNames = async () => {
+    const listed = await listPrompts(ROOT)
+
+    return listed.ok && listed.prompts.map(({ name }) => name)
+  }
+
+  it('should queue a judge under its own heading, named as a background launch names it', async () => {
+    const outcome = await add(judgeInput({ designSession: DESIGN }))
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      action: 'added',
+      prompt: {
+        label: 'judge-logo',
+        role: 'judge',
+        topic: 'logo',
+        name: `judge-${basename(ROOT)}-logo`,
+        lines: [
+          expect.stringMatching(
+            new RegExp(`^Run /canon:role-judge\\..*${DESIGN}`),
+          ),
+          `Controller: ${CONTROLLER}`,
+        ],
+      },
+    })
+    expect(await readQueueFile()).toContain(
+      '## judge-logo: Judge for logo\n\n### Judge\n',
+    )
+  })
+
+  it('should replace the judge of the same topic and keep one of another', async () => {
+    await add(judgeInput())
+    await add(judgeInput({ topic: 'card' }))
+
+    const outcome = await add(judgeInput({ effort: 'low' }))
+
+    expect(outcome).toMatchObject({ ok: true, action: 'replaced' })
+    expect(await listPrompts(ROOT)).toMatchObject({
+      prompts: [
+        { topic: 'logo', effort: 'low' },
+        { topic: 'card', effort: 'high' },
+      ],
+    })
+  })
+
+  it('should sort a judge after a worker on the board', async () => {
+    await writeFile(
+      join(ROOT, '.canon', 'tasks', 'priority.md'),
+      [
+        '# Priority',
+        '',
+        '## Up next',
+        '',
+        '| Task |',
+        '| --- |',
+        '| [v1.1: Alpha row](v1.1-alpha.md) |',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+    await add(judgeInput())
+
+    await add(buildInput())
+
+    expect(await queuedNames()).toEqual([
+      `worker-${basename(ROOT)}-alpha`,
+      `judge-${basename(ROOT)}-logo`,
+    ])
+  })
+
+  it.each([
+    ['a task', { task: 'v1.1' }],
+    ['--wave', { wave: '2' }],
+    ['--shared', { shared: true }],
+    ['--pr', { pr: '7' }],
+    ['--plan-first', { planFirst: true }],
+    ['a topic holding a slash', { topic: 'web/logo' }],
+    ['no topic', { topic: undefined }],
+    ['no table', { table: undefined }],
+    ['another role', { role: 'worker' }],
+  ])('should refuse %s and write nothing', async (_, overrides) => {
+    const outcome = await add(judgeInput(overrides))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  it('should refuse a table on a worker row and write nothing', async () => {
+    const outcome = await add(buildInput({ table: TABLE }))
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+    expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  describe('beside a task whose label is the one a judge takes', () => {
+    beforeEach(async () => {
+      await writeFile(
+        join(ROOT, '.canon', 'tasks', 'judge-logo.md'),
+        '# Oddly named row\n',
+        'utf8',
+      )
+      await add(buildInput({ task: 'judge-logo', role: 'planner' }))
+      await add(judgeInput())
+    })
+
+    it.each([
+      ['the judge alone by --topic', { topic: 'logo' }, 'planner-%-judge-logo'],
+      ['the task alone by name', { task: 'judge-logo' }, 'judge-%-logo'],
+    ])('should clear %s', async (_, input, left) => {
+      await removePrompts(ROOT, input)
+
+      expect(await queuedNames()).toEqual([left.replace('%', basename(ROOT))])
+    })
+  })
+
+  it.each([
+    ['a topic beside a task', { topic: 'logo', task: 'v1.1' }],
+    ['a topic with another role', { topic: 'logo', role: 'worker' }],
+    ['a judge named by a task', { task: 'v1.1', role: 'judge' }],
+    ['a topic holding a space', { topic: 'the logo' }],
+    ['a plan', { topic: 'logo', plan: 'alpha' }],
+  ])('should refuse to remove by %s', async (_, input) => {
+    const outcome = await removePrompts(ROOT, input)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})

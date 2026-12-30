@@ -44,6 +44,7 @@ describe('listSavedLines', () => {
     '- **Planner:** Ask before a groundwork track.',
     '- **Code reviewer:** Name the file and line.',
     '- **UI reviewer:** Check the narrow width first.',
+    '- **Judge:** Open every frame at both widths.',
   ]
 
   it.each([
@@ -51,6 +52,7 @@ describe('listSavedLines', () => {
     ['planner', 'Ask before a groundwork track.'],
     ['reviewer', 'Name the file and line.'],
     ['ui-reviewer', 'Check the narrow width first.'],
+    ['judge', 'Open every frame at both widths.'],
   ])(
     'should give a %s the shared line and its own without the role name',
     async (role, own) => {
