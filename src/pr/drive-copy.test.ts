@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { execaSync } from 'execa'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addPinnedCheckout,
   branchSlug,
@@ -1330,6 +1330,72 @@ describe('the pinned checkout', () => {
         second.kind === 'ready' &&
         first.path !== second.path,
     ).toBe(true)
+  })
+
+  describe('beside another session', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    /** Lays down the entry `git worktree add` leaves part way through, locked so no prune clears it. */
+    function halfMadeEntry(): string {
+      const entry = join(worktree, '.git/worktrees/canon-pass-other')
+      mkdirSync(entry, { recursive: true })
+      writeFileSync(join(entry, 'locked'), 'initializing')
+      writeFileSync(join(entry, 'gitdir'), join(tempDir, 'other/.git'))
+      writeFileSync(join(entry, 'commondir'), '')
+      return entry
+    }
+
+    it('should get a checkout once a half-made one is finished', async () => {
+      const commit = head()
+      const entry = halfMadeEntry()
+      const finished = setTimeout(
+        () => rmSync(entry, { recursive: true, force: true }),
+        40,
+      )
+
+      const outcome = await add(commit)
+      clearTimeout(finished)
+
+      expect(outcome).toMatchObject({ kind: 'ready' })
+    })
+
+    it("should refuse with git's message when the half-made one never finishes", async () => {
+      halfMadeEntry()
+      const temp = join(tempDir, 'temp')
+      mkdirSync(temp)
+      vi.stubEnv('TMPDIR', temp)
+
+      const outcome = await add(head())
+
+      expect(outcome).toMatchObject({
+        kind: 'failed',
+        cause: 'checkout',
+        output: [expect.stringContaining('canon-pass-other/commondir')],
+      })
+      expect(readdirSync(temp)).toEqual([])
+    })
+
+    it('should try once when the add fails for another reason', async () => {
+      const log = join(tempDir, 'attempts')
+      const hook = join(worktree, '.git/hooks/post-checkout')
+      mkdirSync(dirname(hook), { recursive: true })
+      writeFileSync(
+        hook,
+        `#!/bin/sh\necho run >> '${log}'\necho 'hook says no' >&2\nexit 1\n`,
+        { mode: 0o755 },
+      )
+
+      const outcome = await add(head())
+
+      expect(outcome).toMatchObject({
+        kind: 'failed',
+        cause: 'checkout',
+        output: ['hook says no'],
+      })
+      expect(readFileSync(log, 'utf8')).toBe('run\n')
+    })
   })
 
   it('should refuse an install that exits non-zero, with its stderr tail, and leave no checkout registered', async () => {
