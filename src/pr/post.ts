@@ -35,6 +35,7 @@ export type PostRefusal =
   | 'no-pull'
   | 'pin-refused'
   | 'already-closed'
+  | 'heading-changed'
   | 'post-failed'
 
 /** What one write creates or replaces. */
@@ -648,14 +649,18 @@ async function clearCallouts(
 
 /** Why a review may not be written over the reviews already up. */
 interface StandingRefusal {
-  readonly reason: Extract<PostRefusal, 'already-closed' | 'post-failed'>
+  readonly reason: Extract<
+    PostRefusal,
+    'already-closed' | 'heading-changed' | 'post-failed'
+  >
   readonly detail: string
   readonly standing?: number
 }
 
 /**
  * Refuses a close whose own kind already ends on one, since that verdict is
- * rewritten in place. A close the operator dismissed stands for nothing.
+ * rewritten in place, and an edit that swaps a pass heading, since it erases
+ * that the review was ever open or closed. A dismissed close stands for nothing.
  */
 async function refuseStanding(
   api: PostApi,
@@ -663,19 +668,27 @@ async function refuseStanding(
 ): Promise<StandingRefusal | undefined> {
   const pass = passKindOf(body)
   const isClose = target.kind === 'review' && pass?.isOpen === false
-  if (!isClose) return undefined
+  if (!isClose && target.kind !== 'edit-review') return undefined
 
   const reviews = await api.readReviews()
   if (reviews.kind !== 'read') {
     const detail = reviews.kind === 'failed' ? ` ${reviews.detail}` : ''
     return {
       reason: 'post-failed',
-      detail: `The reviews already up could not be read, so the text might repeat a close.${detail}`,
+      detail: `The reviews already up could not be read, so the text might conflict with one.${detail}`,
     }
   }
 
+  if (target.kind === 'edit-review') {
+    // An id missing here goes on to the write, where GitHub answers for it.
+    const edited = reviews.value.find(({ id }) => id === target.id)
+    return edited === undefined
+      ? undefined
+      : refuseHeadingSwap(target.id, edited.body ?? '', body)
+  }
+
   const newest = reviews.value.findLast(
-    (row) => passKindOf(row.body ?? '')?.family === pass.family,
+    (row) => passKindOf(row.body ?? '')?.family === pass?.family,
   )
   if (newest === undefined || newest.state === 'DISMISSED') return undefined
   if (passKindOf(newest.body ?? '')?.isOpen !== false) return undefined
@@ -683,6 +696,20 @@ async function refuseStanding(
     reason: 'already-closed',
     detail: `Review ${newest.id} already closes this pull request, with no reopened review after it.`,
     standing: newest.id,
+  }
+}
+
+function refuseHeadingSwap(
+  id: number,
+  before: string,
+  after: string,
+): StandingRefusal | undefined {
+  const isPass =
+    passKindOf(before) !== undefined || passKindOf(after) !== undefined
+  if (!isPass || headingOf(before) === headingOf(after)) return undefined
+  return {
+    reason: 'heading-changed',
+    detail: `Review ${id} opens on \`${headingOf(before)}\` and the text opens on \`${headingOf(after)}\`.`,
   }
 }
 

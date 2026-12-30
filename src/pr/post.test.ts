@@ -376,6 +376,67 @@ describe('post', () => {
     })
   })
 
+  describe('an edit of a review', () => {
+    const listed = (heading: string) => ({
+      kind: 'read' as const,
+      value: [{ id: 21, body: `${heading}\n\nCounts.\n` }],
+    })
+    const EDIT: PostTarget = { kind: 'edit-review', id: 21 }
+    const text = (heading: string) => `${heading}\n\nReworded.\n`
+
+    it.each([
+      ['an open review into a close', '## Review', '## Review closed'],
+      ['a close into an open review', '## Review closed', '## Review'],
+      ['a UI review into a close', '## UI review', '## UI review closed'],
+      ['one kind into the other', '## Review closed', '## UI review closed'],
+      ['a review into plain text', '## Review', '## Notes'],
+      ['plain text into a close', '## Notes', '## Review closed'],
+    ])(
+      'should be refused as heading-changed when it turns %s',
+      async (_name, before, after) => {
+        const { api, sent } = fakeApi({ reviews: listed(before) })
+
+        const record = await run(api, EDIT, text(after))
+
+        expect(record).toMatchObject({
+          isOk: false,
+          reason: 'heading-changed',
+          detail: expect.stringContaining(`\`${before}\``),
+          mayHaveLanded: false,
+        })
+        expect(sent).toEqual([])
+      },
+    )
+
+    it.each([
+      ['an open review', '## Review', '## Review'],
+      ['the standing close', '## Review closed', '## Review closed'],
+      ['a review saved on Windows', '## Review\r', '## Review'],
+      ['a review under no pass heading', '## Notes', '## Remarks'],
+    ])('should land on %s', async (_name, before, after) => {
+      const { api } = fakeApi({ reviews: listed(before) })
+
+      const record = await run(api, EDIT, text(after))
+
+      expect(record.reason).toBe('edited')
+    })
+
+    it('should be refused with nothing sent when the reviews cannot be read', async () => {
+      const { api, sent } = fakeApi({
+        reviews: { kind: 'failed', detail: 'HTTP 502' },
+      })
+
+      const record = await run(api, EDIT, text('## Review'))
+
+      expect(record).toMatchObject({
+        reason: 'post-failed',
+        detail: expect.stringContaining('HTTP 502'),
+        mayHaveLanded: false,
+      })
+      expect(sent).toEqual([])
+    })
+  })
+
   describe('the box on an earlier open review', () => {
     const CODE_MARK = `<!-- review-pr: commit=${OLD} read-at=2026-12-28T10:00:00Z -->`
     const UI_MARK = `<!-- review-ui: head=${OLD} -->`

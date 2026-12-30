@@ -65,6 +65,8 @@ const POST_REFUSALS: Record<
     'GitHub refused a review pinned behind the head, most likely because a rewrite dropped the commit. Nothing was sent. When the reason above names another cause, fix that. Otherwise say so in the file and run the verb again without --commit.',
   'already-closed':
     'Nothing was sent. Replace the text of that review instead, keeping any waiver line it holds that still applies:',
+  'heading-changed':
+    'An edit keeps the heading its review went up under, so nothing was sent. Restore that heading to fix the text in place. To change the verdict, leave that review as it is and post this text as a new one, adding --commit with the commit it read:',
   'post-failed': 'GitHub did not take the text, so nothing was sent.',
 }
 
@@ -138,7 +140,8 @@ export function registerPost(pr: Command): void {
         '',
         'A second `## Review closed` or `## UI review closed` is refused while the newest',
         'review of that kind by the posting account is already one. A reopened review',
-        'after it, or a close the operator dismissed, lets the next close post.',
+        'after it, or a close the operator dismissed, lets the next close post. An edit',
+        'of a review keeps the heading that review went up under.',
         '',
         'A write runs once. When no answer comes back, `post-failed` carries',
         '`mayHaveLanded: true`, so read the thread before running it again.',
@@ -165,6 +168,8 @@ export function registerPost(pr: Command): void {
         '                   likely after a rewrite dropped it, with its reason in `detail`',
         '  already-closed   the newest review of the same kind is already a close, named',
         '                   in `standing`, so replace it with --edit-review',
+        '  heading-changed  the edit would swap the heading of a review, such as open to',
+        '                   closed, so post the text as a new review instead',
         '  post-failed      GitHub refused the write or never answered, or a read the',
         '                   write depends on failed, with nothing sent',
         '  no-pull          no pull request carries the number',
@@ -601,14 +606,14 @@ function logCallouts({ cleared, left, failure }: CalloutReport): void {
   }
 }
 
-/** The whole command that sends the same file over a standing review. */
-function editCommand(
+/** The whole command that sends the same file to another target. */
+function commandFor(
   number: string,
   { bodyFile, root }: PostCommandOptions,
-  review: number,
+  target: string,
 ): string {
   const at = root === undefined ? '' : ` --root ${shellQuote(root)}`
-  return `canon pr post ${number} --body-file ${shellQuote(bodyFile)} --edit-review ${review}${at} --json`
+  return `canon pr post ${number} --body-file ${shellQuote(bodyFile)} ${target}${at} --json`
 }
 
 async function runPost(
@@ -676,9 +681,11 @@ async function runPost(
     const advice =
       reason === 'scan-failed'
         ? rewordAdvice(record.scan.labels, releases.isUnread)
-        : standing !== undefined
-          ? editCommand(number, opts, standing)
-          : undefined
+        : reason === 'already-closed'
+          ? commandFor(number, opts, `--edit-review ${standing}`)
+          : reason === 'heading-changed'
+            ? commandFor(number, opts, '--review')
+            : undefined
     return refuse(
       reason,
       [detail, message, advice].filter((part) => part !== undefined).join(' '),
