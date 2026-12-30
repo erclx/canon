@@ -14,7 +14,7 @@ A session asked to clear the folder by hand guesses which round is old from a da
 ## Must
 
 - Only what the operator picked is removed, and an unclear answer removes nothing
-- A scratch file a saved record needs is in that record, with every path to it corrected, before any scratch is offered
+- A scratch file a saved record needs is saved with that record, with every path to it corrected, before its scratch is removed
 - Each line offered says what the backup holds, before the operator picks
 - A design round or folder a record points at names that record, and one a live plan uses is never offered
 - The close names what went, the space it freed, and how to restore what the backup holds
