@@ -73,6 +73,16 @@ A shard is one slice of the suite on its own machine, and how evenly the slices 
 - Turn on `fullyParallel` only where every test owns its state, such as its own server or data folder for a spec that writes ([sharding](https://playwright.dev/docs/test-sharding)).
 - Keep spec files small and evenly sized while `fullyParallel` is off, since a shard then takes whole files and one long file sets its time.
 
+### Several sessions on one machine
+
+Each session starts its own run and sees no other, so a cap on one run's workers still lets three runs fill the machine. Tests then time out and pass once it has room.
+
+- Put the limit in the test setup, where every run meets it. An instruction to take turns is forgotten, or makes sessions wait for nothing.
+- Count the heavy thing a test starts, such as a browser or an app window, and never the runs, since one run can start several
+- Allow about half the cores in total, so the number of places is half the cores divided by what one of them loads, and never below one
+- Have a run that finds no place wait and say so, and keep that wait out of the test's own timeout, such as in a worker fixture with `timeout: 0` ([timeouts](https://playwright.dev/docs/test-timeouts))
+- Hold each place with a lock kept outside any checkout that ends with its process, so a crash frees it
+
 ## Two worked failures
 
 Both failures were fixed by moving the assertion down a layer rather than by tuning the browser run.
