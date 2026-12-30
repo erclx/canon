@@ -832,7 +832,9 @@ function warnAfterSplit(outcome: SplitSuccess): void {
   }
   for (const { stem: row, action, board } of outcome.rows) {
     if (board.next)
-      logWarn(`${row} has no row on the board, so place it with: ${board.next}`)
+      logWarn(
+        `${row} has no row on the board. ${board.note} Place it with: ${board.next}`,
+      )
     else if (action === 'filed') {
       logWarn(
         `${row} has no Launch cell. Write one with: canon tasks launch ${row} --role <role> --model <model> --effort <effort> --route <route>`,
@@ -1209,8 +1211,9 @@ export function registerRecord(tasks: Command): void {
         '',
         'An outcome moves only when its words match a bullet under `## Outcomes`',
         'in one plan. One no plan states, or several do, stays on the task and',
-        'is listed under `unplaced`. The task also gains what its own plan',
-        'states and it lacks, listed under `added`.',
+        'is listed under `unplaced`. One the task has cut is left off every new',
+        'row. The task also gains what its own plan states and it lacks, listed',
+        'under `added`.',
         '',
         'The findings, the Issue: and other origin lines, and the sessions stay',
         'on the task. `issues` names each number left there, since the merge of',
@@ -1231,13 +1234,15 @@ export function registerRecord(tasks: Command): void {
         '  not-several      the task links one plan or none',
         '  started          the row is in flight, or holds a branch, a pull',
         '                   request, or a ticked outcome',
+        '  fan-in           a plan belongs to a fan-in set, which keeps one task',
         '  no-plan          a plan named does not exist',
         '  archived         a plan named sits in the plans archive',
         '  bad-input        `--keep` names a plan the task does not link, or a',
         '                   plan has no title',
         '  plan-held        another live task already links the plan to keep',
-        '  no-outcomes      a plan states no outcome of its own, or the task has',
-        '                   no `## Outcomes` section to add to',
+        '  no-outcomes      a plan leaves its row no outcome, being cut or stated',
+        '                   by another plan, or the task has no `## Outcomes`',
+        '                   section to add to',
         '  unreadable-line  a Plan:, Issue:, Sessions:, or outcome line would not',
         '                   carry whole',
         '  unreadable-row   priority.md holds a line no command can place',

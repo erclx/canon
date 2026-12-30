@@ -310,7 +310,8 @@ describe('splitTask outcomes', () => {
     })
   })
 
-  it('should keep a struck outcome where it is without naming it', async () => {
+  it('should keep a struck outcome cut on both rows without naming it', async () => {
+    await seedPlan('b', ['- B works', '- B stays'])
     await seedTask(TASK, {
       outcomes: [
         '- [ ] Outcome: A works',
@@ -322,6 +323,9 @@ describe('splitTask outcomes', () => {
 
     expect(result.unplaced).toEqual([])
     expect(await readTask(TASK)).toContain('~~Outcome: B works~~ no need')
+    expect(readOutcomes(await readTask(ROW_B)).open).toEqual([
+      'Outcome: B stays',
+    ])
   })
 
   it.each([
@@ -523,6 +527,20 @@ describe('splitTask on the board', () => {
     },
   )
 
+  it('should leave a new row unplaced when the cell it would copy is too long', async () => {
+    await seedTask(TASK)
+    await seedBoard({ next: { [TASK]: `After v00.1. ${'x'.repeat(200)}` } })
+
+    const result = await splitOk()
+
+    expect(await boardOrder()).toEqual([TASK])
+    expect(result.rows[0].board).toEqual({
+      placed: false,
+      note: expect.stringContaining('past the 120'),
+      next: `canon tasks place ${ROW_B} --group up-next --after ${TASK} --waiting "<what it waits on>"`,
+    })
+  })
+
   it('should name each row that waits on the task', async () => {
     await seedTask(TASK)
     await seedTask('v00.1-later', { plans: ['c'] })
@@ -597,11 +615,33 @@ describe('splitTask refusals', () => {
     ['no outcome', []],
     ['operator checks alone', ['- Operator check: look']],
     ['only what another plan states', ['- A works']],
+    ['only what the task has cut', ['- Dropped']],
   ])('should refuse a plan to file stating %s', async (_, outcomes) => {
     await seedPlan('b', outcomes)
-    await seedTask(TASK)
+    await seedTask(TASK, {
+      outcomes: [
+        '- [ ] Outcome: A works',
+        '- [ ] ~~Outcome: Dropped~~ no need',
+      ],
+    })
 
     await refused('no-outcomes')
+  })
+
+  it.each([
+    ['fans the others in', 'Fans in `feature-b`'],
+    ['is a member of a set', 'Fan-in member of `feature-b`'],
+  ])('should refuse a task whose plan %s', async (_, constraint) => {
+    await seedPlan('a', [
+      '- A works',
+      '',
+      '## Constraints',
+      '',
+      `- ${constraint}`,
+    ])
+    await seedTask(TASK)
+
+    await refused('fan-in')
   })
 
   it('should refuse a plan to file with no title', async () => {

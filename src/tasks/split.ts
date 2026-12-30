@@ -29,6 +29,7 @@ import {
   withBoardLock,
 } from '@/tasks/board'
 import { readIssues } from '@/tasks/closes'
+import { readFanInIntegrators, readFanInMembers } from '@/tasks/fan-in'
 import {
   hasStarted,
   readOrdering,
@@ -54,6 +55,7 @@ export const SPLIT_REFUSALS = [
   'bad-input',
   'not-several',
   'started',
+  'fan-in',
   'no-plan',
   'archived',
   'plan-held',
@@ -218,6 +220,13 @@ async function readLinked(
     if (linked.some((plan) => plan.id === id)) continue
 
     const text = await readFile(resolved.path, 'utf8')
+    if ([...readFanInIntegrators(text), ...readFanInMembers(text)].length > 0) {
+      return refuse(
+        'fan-in',
+        `${resolved.plan} belongs to a fan-in set, which ships as one pull request and is archived through this one Plan: line. Leave the task whole.`,
+        [target],
+      )
+    }
     linked.push({
       ...resolved,
       id,
@@ -251,18 +260,18 @@ function pickKept(
   )
 }
 
-/** Each plan's row to be, holding the outcomes that plan alone states, or the refusal for one that cannot be filed. */
+/** Each plan's row to be, holding its own outcomes, or the refusal for one that cannot be filed. */
 async function planRows(
   root: string,
   stem: string,
   others: readonly LinkedPlan[],
-  isShared: (body: string) => boolean,
+  isOwn: (body: string) => boolean,
 ): Promise<PlannedRow[] | SplitRefused> {
   const dir = tasksDir(root)
   const rows: PlannedRow[] = []
 
   for (const plan of others) {
-    const own = plan.outcomes.filter((body) => !isShared(body))
+    const own = plan.outcomes.filter(isOwn)
     const [holder] = await otherTasksCitingPlan(dir, root, plan.id, stem)
     if (holder !== undefined) {
       const held = new Set(
@@ -283,7 +292,7 @@ async function planRows(
     if (own.every((body) => body.startsWith(CHECK_PREFIX))) {
       return refuse(
         'no-outcomes',
-        `${plan.plan} states no outcome of its own, so its row would hold nothing to ship. Give its ## Outcomes section a bullet no other plan here states.`,
+        `${plan.plan} leaves no outcome for its own row. Give its ## Outcomes section a bullet that no other plan here states and the task has not cut.`,
         [plan.plan],
       )
     }
@@ -470,8 +479,16 @@ async function decide(
       outcomes.some((other) => outcomeKey(other) === outcomeKey(body)),
     ).length > 1
 
+  const cut = new Set(
+    taskOutcomes(text)
+      .filter(({ isStruck }) => isStruck)
+      .map(({ body }) => outcomeKey(body)),
+  )
+  const isOwn = (body: string): boolean =>
+    !isShared(body) && !cut.has(outcomeKey(body))
+
   const others = linked.filter((plan) => plan !== kept)
-  const planned = await planRows(root, stem, others, isShared)
+  const planned = await planRows(root, stem, others, isOwn)
   if ('ok' in planned) return planned
 
   const moved = new Set(
@@ -530,10 +547,10 @@ async function fileLocked(
   }
 }
 
-function placeCommand(stem: string, isParked: boolean): string {
-  return isParked
-    ? `canon tasks place ${stem} --group backlog`
-    : `canon tasks place ${stem} --group up-next --waiting ${shellQuote(PLANNED_WAITING)}`
+/** The words after `canon tasks place <row>` that land a row where the split could not. */
+function upNextFlags(waiting: string, after?: string): string {
+  const position = after === undefined ? '' : ` --after ${after}`
+  return `--group up-next${position} --waiting ${waiting}`
 }
 
 async function isOnBacklog(root: string, stem: string): Promise<boolean> {
@@ -559,26 +576,36 @@ async function placeRows(
   const ordering = await readOrdering(root)
   const board = 'ok' in ordering ? undefined : ordering
   const lead = board && findRow(board, stem)
-  const cell = lead?.row.waiting ?? ''
-  const waiting = checkWaiting(cell) ? PLANNED_WAITING : cell
+  const waiting = lead?.row.waiting?.trim() || PLANNED_WAITING
+  const tooLong = checkWaiting(waiting)?.message
 
   let anchor = stem
-  const place = async (row: string): Promise<SplitPlacement> => {
+  const settle = async (row: string): Promise<SplitPlacement> => {
     const found = board && findRow(board, row)
     if (found) {
       if (found.group === 'Up next') anchor = row
       return { placed: true, note: `already under ${found.group}` }
     }
 
-    const next = placeCommand(row, isParked)
+    const place = `canon tasks place ${row}`
     if (lead?.group !== 'Up next') {
-      const note = `${stem} has no row under Up next to sit beside`
-      return { placed: false, note, next }
+      const flags = isParked
+        ? '--group backlog'
+        : upNextFlags(shellQuote(PLANNED_WAITING))
+      const note = `${stem} has no row under Up next to sit beside.`
+      return { placed: false, note, next: `${place} ${flags}` }
+    }
+    if (tooLong !== undefined) {
+      const flags = upNextFlags('"<what it waits on>"', stem)
+      return { placed: false, note: tooLong, next: `${place} ${flags}` }
     }
 
     const position = { after: anchor }
     const written = await placeTask(root, row, 'Up next', { waiting, position })
-    if (!written.ok) return { placed: false, note: written.message, next }
+    if (!written.ok) {
+      const next = `${place} ${upNextFlags(shellQuote(waiting), stem)}`
+      return { placed: false, note: written.message, next }
+    }
 
     const note = `placed under ${anchor}`
     anchor = row
@@ -587,7 +614,7 @@ async function placeRows(
 
   const placed: SplitRow[] = []
   for (const row of rows) {
-    placed.push({ ...row, board: await place(row.stem) })
+    placed.push({ ...row, board: await settle(row.stem) })
   }
   if (lead) return { rows: placed, board: promotion }
 
@@ -599,7 +626,7 @@ async function placeRows(
       : {
           ...unplaced,
           note: 'no row on the board',
-          next: placeCommand(stem, false),
+          next: `canon tasks place ${stem} ${upNextFlags(shellQuote(PLANNED_WAITING))}`,
         },
   }
 }
