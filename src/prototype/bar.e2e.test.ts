@@ -91,6 +91,17 @@ describe.skipIf(!browser)('the version bar', () => {
     })
   }
 
+  function publishScenarios(
+    list: readonly { name: string; where?: string }[],
+  ): void {
+    const rows = list.map((row) => `{...${JSON.stringify(row)}, run() {}}`)
+    board.write(
+      'assets/prototype/scenarios.js',
+      `window.SCENARIOS = [${rows.join(',')}]`,
+    )
+    publish('The same page.')
+  }
+
   const open = (width = 1280) =>
     page
       .setViewportSize({ width, height: 800 })
@@ -100,6 +111,43 @@ describe.skipIf(!browser)('the version bar', () => {
   const now = () => page.locator('prototype-bar .now')
   const older = () => page.frameLocator('prototype-bar iframe')
   const count = () => page.locator('#count').textContent()
+
+  /** The rows a reader sees in a list, with each heading marked. */
+  const listed = (list: string) =>
+    page
+      .locator(`prototype-bar ${list}`)
+      .locator('h3:visible, b:visible')
+      .evaluateAll((lines) =>
+        lines.map((line) =>
+          line.matches('h3, .fold b')
+            ? `# ${line.textContent}`
+            : line.textContent,
+        ),
+      )
+
+  /** Whether the focused row is what a reader sees at its top and bottom edge. */
+  const focusedRow = () =>
+    page.evaluate(() => {
+      const shadow = document.querySelector('prototype-bar')?.shadowRoot
+      const row = shadow?.activeElement
+      if (!shadow || !row) throw new Error('no row has the focus')
+      const { left, top, bottom } = row.getBoundingClientRect()
+      const seen = (y: number) =>
+        row.contains(shadow.elementFromPoint(left + 20, y))
+      return {
+        name: row.querySelector('b')?.textContent,
+        clear: seen(top + 2) && seen(bottom - 2),
+      }
+    })
+
+  async function arrowUp(presses: number) {
+    const passed = []
+    for (let press = 0; press < presses; press += 1) {
+      await page.keyboard.press('ArrowUp')
+      passed.push(await focusedRow())
+    }
+    return passed
+  }
 
   /** Reaches a control the way a keyboard does, from the last thing in the page. */
   async function tabTo(name: string): Promise<void> {
@@ -215,6 +263,7 @@ describe.skipIf(!browser)('the version bar', () => {
       await tabTo('Scenarios')
 
       await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')
       await expect.poll(count).toBe('2')
       await page.reload()
@@ -222,14 +271,45 @@ describe.skipIf(!browser)('the version bar', () => {
       expect(await count()).toBe('0')
     })
 
-    it('should be offered only where it applies', async () => {
+    it('should sit under its part, after those with none', async () => {
       await open()
 
       await button('Scenarios').click()
 
-      expect(
-        await page.locator('prototype-bar .scenarios b').allTextContents(),
-      ).toEqual(['Two are added'])
+      expect(await listed('.scenarios')).toEqual([
+        'Nothing is added',
+        '# Main',
+        'Two are added',
+        'One is added',
+        '# Header',
+        'The header is marked',
+      ])
+    })
+
+    it('should keep a plain list on a page that names no parts', async () => {
+      publishScenarios([{ name: 'First' }, { name: 'Second' }])
+      await open()
+
+      await button('Scenarios').click()
+
+      expect(await listed('.scenarios')).toEqual(['First', 'Second'])
+    })
+
+    it('should stay clear of the heading above it when the arrow keys reach it', async () => {
+      publishScenarios(
+        Array.from({ length: 20 }, (_, index) => ({
+          name: `Case ${index + 1}`,
+          where: index < 10 ? 'Header' : 'Main',
+        })),
+      )
+      await open()
+      await button('Scenarios').click()
+
+      await page.keyboard.press('End')
+      const passed = await arrowUp(19)
+
+      expect(passed.at(-1)?.name).toBe('Case 1')
+      expect(passed.filter((row) => !row.clear)).toEqual([])
     })
 
     it('should have no button on a page with none', async () => {

@@ -98,7 +98,9 @@
       const current =
         list.querySelector('[aria-current]') ?? list.querySelector('button')
       current?.focus({ preventScroll: true })
-      if (current) list.scrollTop = current.offsetTop - 4
+      if (!current) return
+      const heading = current.closest('.part')?.firstElementChild
+      list.scrollTop = current.offsetTop - (heading?.offsetHeight ?? 0) - 4
     }
     const move = (event) => {
       const items = [...list.querySelectorAll('button')]
@@ -236,18 +238,35 @@
     scenarios = (window.SCENARIOS ?? []).filter(
       (scenario) => !scenario.when || scenario.when(),
     )
-    for (const { name, where } of scenarios) {
-      const lines = [['b', name]]
-      if (where) lines.push(['small', where])
-      find('.scenarios').append(
-        item(lines, () => {
-          setScenarios(false)
-          sessionStorage.setItem(chosenKey(), name)
-          restart()
-        }),
-      )
-    }
+    const row = ({ name }) =>
+      item([['b', name]], () => {
+        setScenarios(false)
+        sessionStorage.setItem(chosenKey(), name)
+        restart()
+      })
+    const parts = Map.groupBy(scenarios, ({ where }) => where || '')
+    const loose = parts.get('') ?? []
+    parts.delete('')
+    find('.scenarios').append(
+      ...loose.map(row),
+      ...[...parts].map(([name, list], index) =>
+        part(name, `part-${index}`, list.map(row)),
+      ),
+    )
     render()
+  }
+
+  function part(name, id, items) {
+    const heading = document.createElement('h3')
+    heading.id = id
+    heading.textContent = name
+    const list = document.createElement('ul')
+    list.setAttribute('aria-labelledby', id)
+    list.append(...items)
+    const group = document.createElement('li')
+    group.className = 'part'
+    group.append(heading, list)
+    return group
   }
 
   function chosenKey() {

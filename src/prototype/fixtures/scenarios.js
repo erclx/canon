@@ -7,5 +7,8 @@ window.SCENARIOS = [
       document.getElementById('add').click()
     },
   },
-  { name: 'Never offered', when: () => false, run: () => {} },
+  { name: 'The header is marked', where: 'Header', run: () => {} },
+  { name: 'Nothing is added', run: () => {} },
+  { name: 'One is added', where: 'Main', run: () => {} },
+  { name: 'Never offered', where: 'Footer', when: () => false, run: () => {} },
 ]

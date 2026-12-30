@@ -201,6 +201,36 @@ li button:focus-visible {
   background: var(--press);
   outline: 0;
 }
+
+/* A name stays in view over its own rows, and the padding is its height, so a
+   row the arrow keys reach is never under it. */
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+h3 {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 8px 4px;
+  background: var(--panel);
+  color: var(--panel-quiet);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.scenarios {
+  scroll-padding-top: 32px;
+}
+.scenarios li button {
+  align-content: center;
+  padding-block: 6px;
+}
+li + .part {
+  margin-top: 10px;
+}
 @media (hover: hover) {
   button:not(:disabled, li *):hover {
     background: var(--press);
