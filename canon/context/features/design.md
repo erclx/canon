@@ -15,9 +15,7 @@ The same stage drift-checks the landing page's token preview, and that drift is 
 
 ### `src/design/`
 
-Owns the token module, the component layer, the renderers, the markdown parser, and the contrast reading. `behavior.ts` reads the record's `## Behavior` rows for both `canon intake drive-check` and `canon records validate plans`, so the two match a row one way.
-
-`board.ts` holds the readings behind `canon design board`. It takes the listing `frameboard list --json` prints, never the files under `.canon/board/`, and a listing missing a field it needs is refused rather than read as clean.
+Owns the token module, the component layer, the renderers, the markdown parser, the contrast reading, and `board.ts`, which judges a page for `canon design board` from `frameboard list --json`. `behavior.ts` reads the record's `## Behavior` rows for both `canon intake drive-check` and `canon records validate plans`, so the two match a row one way.
 
 - `tokens.ts` holds the values and `REVIEWED`, which the record's frontmatter renders. Its values come from the board's locked `pick-02-landing` prototype, with the mark's pip pair as the accent.
 - `components.ts` holds the component layer, since the record keeps CSS class names out. `template.ts` reads its rules, the preview, and the favicon from `templates/`.
