@@ -102,7 +102,7 @@ The document opens with `# Feature: <short title>` and one paragraph stating wha
 | `## Risks`             | conflicts, coupling, and the tricky spots                                 | Always                                            |
 | `## Review focus`      | the inputs or states that would break the change, for the reviewer        | Always                                            |
 | `## Questions`         | numbered open decisions, each with a suggestion and an answer slot        | Always                                            |
-| `## Sources`           | the outside sources a decision rests on, each with its quoted passage     | When a decision rests on an outside source        |
+| `## Sources`           | the outside sources the plan rests on, each with its quoted passage       | When the plan rests on an outside behavior        |
 
 ### Writing a section
 
@@ -375,7 +375,16 @@ A source earns an entry only once someone opened it.
 - Give each entry a link, the decision it backs, and the passage relied on in double quotes.
 - Mark a source that could not be fetched `unverified` and never quote it. A quote for a page nobody opened is the failure this section exists to prevent.
 - Cite no source that was found and not opened, following the lead rule in `groundwork.md`.
-- Leave the section out when no decision rests on an outside practice or behavior. `canon records validate plans` checks that an entry is well formed, not that every outside claim got one.
+
+Two entry forms carry no link, and a plan resting on nothing outside carries no section.
+
+- Cite a command's own help as a code span ending in `--help`, in place of the link, when the tool documents the behavior there
+- Write `- <tool>: none, <reason>` for a tool the plan names and rests nothing on
+- Leave the section out when the plan rests on no outside practice or behavior
+
+`canon records validate plans` reports `source-unquoted` for a malformed entry, and `source-unstated` under `coverage` for an outside tool or linked page the instructions name and no entry does.
+
+The check reads tools and never claims, so one entry clears its tool while a second claim about it stays unsourced. Check each claim yourself, per `### Outside sources` in `${CLAUDE_SKILL_DIR}/references/procedure.md`.
 
 ## The suggested-and-answer contract
 

@@ -25,6 +25,13 @@ Measure against the tree rather than recall, since a count carried from an earli
 
 When a decision rests on an outside practice or a third-party behavior, invoke `canon:search-craft` before searching, fetch each source, and record the passage relied on. Skip this for a plan that rests on nothing outside the project.
 
+A plan rests on a third-party behavior wherever its instructions say how an outside tool acts, a tool the project already uses included. A familiar tool is where a wrong claim passes unread, since nobody looks up what they think they know.
+
+- List each outside behavior the instructions state, then open the tool's own page or `--help` for each. A source backs the behavior its passage states and no other.
+- Look for the limit as well, being what ends the behavior, what it counts against, and when it does not run
+
+Fetch and record each source the same way.
+
 - Confirm exact wording through `curl` where a decision turns on it, since `WebFetch` returns a model's answer rather than the page
 - Fetch a Claude Code subject from Anthropic's docs directly, starting at the index `https://code.claude.com/docs/llms.txt` and reading the `.md` form of the page it names
 - Mark a source that could not be fetched as unverified rather than citing recall

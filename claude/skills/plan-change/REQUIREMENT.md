@@ -14,7 +14,7 @@ A constraint naming a surface to leave alone forbids two acts at once, conformin
 ## Must
 
 - Read the Claude setup and the domain's context entry, run the existing thing once read-only, scan source, and name each file touched with its reason, checking each new path against the layout guidance
-- Reframe a vague ask as success criteria the verification carries, ask when none can be predicted, and quote the passage behind each outside source or mark it unverified
+- Reframe a vague ask as success criteria the verification carries, ask when none can be predicted, and quote the tool's own docs behind each outside behavior the plan states, or mark it unverified
 - Slice by user-visible path with the riskiest batch first, and fold a stacked batch sharing most of its files into its parent unless the plan says why they differ
 - Match each review case to a listed file or settled wording, list each page telling the old behavior beside the callers, and hand the operator a check only for a decision, taste, or access
 - Surface each ambiguity as a numbered question with a suggested answer and an empty slot, and stop at the plan, with every guard and the write scope in the body and step detail in references
