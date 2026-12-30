@@ -10,18 +10,18 @@ These skills serve a request rather than a moment. With the [skill map](skill-ma
 
 ## Generate an artifact on demand
 
-| Skill                   | When to use                                       |
-| ----------------------- | ------------------------------------------------- |
-| `canon:write-rule`      | A project rule the toolkit does not ship          |
-| `canon:write-skill`     | A new `SKILL.md`                                  |
-| `canon:write-hook`      | A new or edited Claude Code hook script           |
-| `canon:write-workflow`  | A workflow script kept to run again               |
-| `canon:write-doc`       | A new `docs/` page, context entry, or `README.md` |
-| `canon:draw-figure`     | A figure or architecture view inside a doc        |
-| `canon:ci-workflow`     | A GitHub Actions workflow file                    |
-| `canon:design-identity` | A logo mark and social card                       |
-| `canon:ui-film`         | Real footage of the app for a video               |
-| `canon:prompt-draw`     | To ask for one drawing on the design board        |
+| Skill                   | When to use                                                  |
+| ----------------------- | ------------------------------------------------------------ |
+| `canon:write-rule`      | A project rule canon does not ship, or a trim of `CLAUDE.md` |
+| `canon:write-skill`     | A new `SKILL.md`                                             |
+| `canon:write-hook`      | A new or edited Claude Code hook script                      |
+| `canon:write-workflow`  | A workflow script kept to run again                          |
+| `canon:write-doc`       | A new `docs/` page, context entry, or `README.md`            |
+| `canon:draw-figure`     | A figure or architecture view inside a doc                   |
+| `canon:ci-workflow`     | A GitHub Actions workflow file                               |
+| `canon:design-identity` | A logo mark and social card                                  |
+| `canon:ui-film`         | Real footage of the app for a video                          |
+| `canon:prompt-draw`     | To ask for one drawing on the design board                   |
 
 ## Answer a question at any point
 

@@ -1,6 +1,6 @@
 ---
 name: write-rule
-description: Scaffolds or edits a governance rule going to `.claude/rules/project/<subdir>/<slug>.md`. Use when asked to "add a rule", "write a project rule", "add this convention to CLAUDE.md", or before a hand edit to a rule. Do NOT use for a toolkit source rule's sync, which is `internal-governance`.
+description: Scaffolds or edits a governance rule at `.claude/rules/project/<subdir>/<slug>.md`, or trims `CLAUDE.md`. Use when asked to "add a rule", "add this convention to CLAUDE.md", or "trim CLAUDE.md", or before a hand edit to either. Do NOT use for a toolkit source rule's sync, see `internal-governance`.
 metadata:
   family: generate
 ---
@@ -10,6 +10,13 @@ metadata:
 Author or edit a governance rule. A new rule is project-local, and an edit to an existing rule, including a toolkit source rule, takes the same shape from `${CLAUDE_SKILL_DIR}/references/rule.md` and the Step 5 checklist, with Steps 1 to 3 skipped. The rule lives in the target project, not the toolkit, so `canon gov sync` never overwrites it.
 
 The sync engine orphans anything under `.claude/rules/project/` by location, before checking its name against the toolkit catalog. A rule elsewhere under `.claude/rules/` survives too, and the report offers it the path under the project subfolder.
+
+## Editing CLAUDE.md
+
+An edit or a trim of `CLAUDE.md` runs none of the guards or steps below, since the file has no folder or slug to pick. Read `${CLAUDE_SKILL_DIR}/references/claude-md.md` and follow it, then show the edit as a diff and commit nothing until the operator says OK.
+
+- Run Steps 1 to 5 for each line that moves out into a rule
+- Take a request to add a new convention to `CLAUDE.md` through Steps 1 to 5 as a rule, unless the line passes the test in that reference
 
 ## Guards
 

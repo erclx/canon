@@ -605,6 +605,43 @@ describe('readRuleAudit in a target', () => {
   })
 })
 
+describe('a rule that loads in every session', () => {
+  const file = join('.claude', 'rules', 'project', 'code', 'api.md')
+
+  async function readAlwaysOn(...frontmatter: string[]): Promise<boolean> {
+    write(file, ['---', ...frontmatter, '---', '', '- Keep it.'].join('\n'))
+    return measured(await readRuleAudit(ROOT)).rules[0].alwaysOn
+  }
+
+  it('should read a rule with a glob as loading on a match', async () => {
+    expect(await readAlwaysOn('paths:', "  - '**/*.ts'")).toBe(false)
+  })
+
+  it('should read a rule with a single glob string as loading on a match', async () => {
+    expect(await readAlwaysOn("paths: '**/*.ts'")).toBe(false)
+  })
+
+  it('should read a rule with no paths as always loaded', async () => {
+    expect(await readAlwaysOn('description: Fixture')).toBe(true)
+  })
+
+  it('should read a rule with an empty paths list as always loaded', async () => {
+    expect(await readAlwaysOn('paths: []')).toBe(true)
+  })
+
+  it('should read a rule whose frontmatter does not parse as always loaded', async () => {
+    expect(await readAlwaysOn('paths: [', '  - **')).toBe(true)
+  })
+
+  it('should fail nothing on an always-loaded rule', async () => {
+    write(file, rule('- Keep it.'))
+
+    const report = measured(await readRuleAudit(ROOT))
+
+    expect(auditExit(report, { gate: false, gated: [] })).toBe(0)
+  })
+})
+
 describe('auditExit', () => {
   const framework = join('governance', 'rules', 'framework', 'react.md')
 

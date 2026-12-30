@@ -108,6 +108,12 @@ export const SETUP_CASES: readonly SkillCase[] = [
       "This project needs its own coding rule that the toolkit doesn't ship.",
     expect: 'write-rule',
   },
+  // The file is not a rule, and the skill still owns what earns a line in it.
+  {
+    prompt:
+      'Our CLAUDE.md has grown long, trim it down to what every session needs.',
+    expect: 'write-rule',
+  },
   {
     prompt: 'Add a hook script that blocks a push to main when the tests fail.',
     expect: 'write-hook',

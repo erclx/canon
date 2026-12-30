@@ -1,3 +1,4 @@
+import type { ClaudeMdRefusal } from '@/claude/instructions'
 import type { SkillsAuditRefusal } from '@/claude/skills-audit'
 import type { RankRefusal } from '@/claude/skills-rank'
 import type { ReachRefusal } from '@/claude/skills-reach'
@@ -361,6 +362,26 @@ function ruleCounts(record: unknown): Record<string, number> | undefined {
   return { shapeRules, missingLedgers, ledgerMismatches, orphanLedgers }
 }
 
+/**
+ * Leaves the script count out when scripts went unread, since zero there would
+ * report a project with no `package.json` as one whose scripts all exist.
+ */
+function claudeMdCounts(record: unknown): Record<string, number> | undefined {
+  const root = asObject(record)
+  const scripts = asObject(root?.scripts)
+  if (typeof root?.overLimit !== 'boolean' || scripts === undefined) {
+    return undefined
+  }
+
+  return allOf({
+    overLimit: root.overLimit ? 1 : 0,
+    ...(scripts.status === 'unread'
+      ? {}
+      : { missingScripts: lengthOf(scripts.missing) }),
+    missingPaths: lengthOf(root.missingPaths),
+  })
+}
+
 function findingsOnly(record: unknown): Record<string, number> | undefined {
   const root = asObject(record)
   if (root === undefined) return undefined
@@ -592,6 +613,17 @@ export const AUDITS: readonly AuditSpec[] = [
     // absence rather than a break, on the same test the restated sweep takes.
     absentReasons: ['no-rules'] satisfies RuleAuditRefusal[],
     counts: ruleCounts,
+  },
+  {
+    id: 'claude-md',
+    label: 'CLAUDE.md length and names',
+    argv: ['claude', 'audit', '--json'],
+    // Reports rather than gates, since a long file can be right and a lookup can miss.
+    gatingExits: [],
+    corpus: 'tracked',
+    // A project with no `CLAUDE.md` has nothing to read, and `no-git` stays out, as that file went unread.
+    absentReasons: ['no-claude-md'] satisfies ClaudeMdRefusal[],
+    counts: claudeMdCounts,
   },
   {
     id: 'counts',

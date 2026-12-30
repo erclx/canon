@@ -11,18 +11,13 @@
 
 ## Commands
 
+[Keep the check command below, and add a command only when most sessions run it. One that a single kind of task needs goes in that task's entry under `canon/context/`.]
+
 - Run `bun run check:changed` to verify before a push, the gate the pre-push hook runs, and `bun run check` for the full run by hand. Neither writes, so run `bun run format` to fix before committing.
 
 ## Key paths
 
-### Code
+[List a folder only when its name misleads or hides something, and leave out one whose name explains it.]
 
-[One sentence on what the code paths below hold]
-
-- `src/`: [description]
-
-### Content
-
-[One sentence on what the content paths below hold]
-
+- `[folder]/`: [what its name does not say]
 - `canon/DESIGN.md`: visual intent, pointing at the stylesheet that holds the values

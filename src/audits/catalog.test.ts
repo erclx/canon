@@ -676,3 +676,50 @@ describe('the rules audit', () => {
     expect(countsFor(rules(), { ok: true })).toBeUndefined()
   })
 })
+
+describe('the CLAUDE.md audit', () => {
+  const claudeMd = () => specFor('claude-md')
+
+  it('should report rather than gate, absent in a project with no CLAUDE.md', () => {
+    expect(claudeMd().argv).toEqual(['claude', 'audit', '--json'])
+    expect(claudeMd().gatingExits).toEqual([])
+    expect(
+      classify(claudeMd(), 1, '{"reason":"no-claude-md","message":"none"}')
+        .status,
+    ).toBe('absent')
+  })
+
+  it('should count the length, script, and path findings apart', () => {
+    const record = {
+      overLimit: true,
+      scripts: { status: 'read', missing: [{ name: 'gone', line: 3 }] },
+      missingPaths: [
+        { name: 'a/', line: 4 },
+        { name: 'b/', line: 5 },
+      ],
+    }
+
+    expect(countsFor(claudeMd(), record)).toEqual({
+      overLimit: 1,
+      missingScripts: 1,
+      missingPaths: 2,
+    })
+  })
+
+  it('should leave the script count out when scripts went unread', () => {
+    const record = {
+      overLimit: false,
+      scripts: { status: 'unread', reason: 'no-package-json' },
+      missingPaths: [],
+    }
+
+    expect(countsFor(claudeMd(), record)).toEqual({
+      overLimit: 0,
+      missingPaths: 0,
+    })
+  })
+
+  it('should read a record of another shape as unmeasured', () => {
+    expect(countsFor(claudeMd(), { ok: true })).toBeUndefined()
+  })
+})

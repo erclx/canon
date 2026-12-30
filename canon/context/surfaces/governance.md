@@ -63,7 +63,7 @@ Owns the gov half of every verb, being the stack reader, the rule lookup, the ca
 
 ### `claude/skills/write-rule/`
 
-Holds the standard for what a rule states, being its shape limits, content test, and one-copy test, and the bullet checklist `write-rule` runs over a rule after writing it.
+Holds the standard for what a rule states, being its shape limits, content test, and one-copy test, and the bullet checklist `write-rule` runs over a rule after writing it. `references/claude-md.md` beside it holds the test for a line in `CLAUDE.md`, which `canon claude audit` backs with a warning.
 
 - A rule passes when its invariant fires on a path edit and violating it ships silently, and a rejected candidate is recorded by which half failed
 - A project rule carries at most five directives beside its pointer and a shipped rule three, which `gov audit --gate` fails, bar test-scope's named floor
