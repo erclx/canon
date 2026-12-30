@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.181.0](https://github.com/erclx/canon/compare/v5.180.0...v5.181.0) (2026-12-30)
+
+
+### Features
+
+* **claude:** have builders correct a page their change made wrong ([#4081](https://github.com/erclx/canon/issues/4081)) ([464efee](https://github.com/erclx/canon/commit/464efee65231110ae06496c64a01d3b9f817f028))
+* **claude:** say when a slow CI job runs and how to skip it safely ([#4079](https://github.com/erclx/canon/issues/4079)) ([e331d8b](https://github.com/erclx/canon/commit/e331d8bae26a4386a73c1a56b4eb9acde536f6e6))
+* **design-pick:** give each product's prototype one home ([#4080](https://github.com/erclx/canon/issues/4080)) ([9a1a2a1](https://github.com/erclx/canon/commit/9a1a2a111c31360fdde124dd65dc827814c3dc38))
+* **skills:** teach test-craft to limit heavy tests per machine ([#4078](https://github.com/erclx/canon/issues/4078)) ([c3db3bb](https://github.com/erclx/canon/commit/c3db3bb8550fae2101b665c3f42f2e0577391524))
+* **tasks:** give each wave its own heading on the board ([#4083](https://github.com/erclx/canon/issues/4083)) ([c2ee3df](https://github.com/erclx/canon/commit/c2ee3df13a47a6da2553cba605590f78474a9427))
+
+
+### Bug Fixes
+
+* **pr:** give each finding on one line its own reply ([#4085](https://github.com/erclx/canon/issues/4085)) ([e61cc70](https://github.com/erclx/canon/commit/e61cc7006345f7b682041b3a8e26ee6e6927f648))
+* **pr:** retry a checkout that loses git's worktree race ([#4082](https://github.com/erclx/canon/issues/4082)) ([3d348d7](https://github.com/erclx/canon/commit/3d348d7ac2bacbdae871e91353c053d5ea8c5bf7))
+
 ## [5.180.0](https://github.com/erclx/canon/compare/v5.179.0...v5.180.0) (2026-12-30)
 
 
