@@ -355,6 +355,7 @@ export async function readChecksGate(
             root,
             tip,
             unstartedCandidates(tip, listing, required, statuses),
+            required,
           )
         : undefined
     const failed = reading.failed?.map((check) => {
@@ -384,6 +385,7 @@ async function readNotStarted(
   root: string,
   tip: string,
   candidates: ReturnType<typeof unstartedCandidates>,
+  required: ReadonlySet<string> | undefined,
 ): Promise<ReadonlyMap<string, string> | undefined> {
   if (candidates.length === 0) return undefined
   if (!(await areNeverStarted(root, candidates))) return undefined
@@ -393,7 +395,7 @@ async function readNotStarted(
     `commits/${tip}/check-runs?per_page=100&filter=all`,
   )
   const earlier =
-    everyAttempt && unprovenFailures(tip, candidates, everyAttempt)
+    everyAttempt && unprovenFailures(tip, candidates, everyAttempt, required)
   if (!earlier || !(await areNeverStarted(root, earlier))) return undefined
 
   const messages = await Promise.all(

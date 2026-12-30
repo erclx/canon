@@ -319,27 +319,38 @@ export function unstartedCandidates(
 }
 
 /**
- * The candidates' earlier failures, off a listing read with `filter=all`, since
- * the default one drops the attempt a rerun replaced and a real failure with it.
- * Undefined on a partial listing, which could still hide one.
+ * Every other failure that could gate the tip and no newer pass cleared, off a
+ * `filter=all` listing. A rerun can skip a check that failed, under another name
+ * for a matrix job, so each name counts. Undefined on a partial listing.
  */
 export function unprovenFailures(
   tip: string,
   candidates: readonly RawCheckRun[],
   everyAttempt: CheckRunListing,
+  required: ReadonlySet<string> | undefined,
 ): readonly RawCheckRun[] | undefined {
-  const runs = everyAttempt.check_runs ?? []
-  if ((everyAttempt.total_count ?? runs.length) > runs.length) return undefined
+  const listed = everyAttempt.check_runs ?? []
+  if ((everyAttempt.total_count ?? listed.length) > listed.length) {
+    return undefined
+  }
 
+  const runs = listed.filter((run) => run.head_sha === tip)
+  const gatesByName = required !== undefined && required.size > 0
   const ids = new Set(candidates.map((run) => run.id))
-  const names = new Set(candidates.map((run) => run.name))
+  const isCleared = (failure: RawCheckRun): boolean =>
+    runs.some(
+      (run) =>
+        run.name === failure.name &&
+        run.conclusion === 'success' &&
+        (run.id ?? 0) > (failure.id ?? 0),
+    )
   return runs.filter(
     (run) =>
-      run.head_sha === tip &&
-      names.has(run.name) &&
       !ids.has(run.id) &&
+      (!gatesByName || required.has(run.name ?? '')) &&
       run.conclusion !== 'cancelled' &&
-      rollup([adapt(run)]) === 'failing',
+      rollup([adapt(run)]) === 'failing' &&
+      !isCleared(run),
   )
 }
 

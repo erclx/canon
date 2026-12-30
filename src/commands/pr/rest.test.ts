@@ -930,6 +930,29 @@ describe('canon pr reads through REST alone', () => {
             writeFixture('job-4.json', job([{}], 4))
           },
         ],
+        [
+          'the rerun skipped a check that failed before',
+          () => {
+            const skipped = {
+              ...failedRun(8),
+              name: 'tests',
+              conclusion: 'skipped',
+            }
+            writeFixture('checks.json', {
+              total_count: 2,
+              check_runs: [failedRun(9), skipped],
+            })
+            writeFixture('checks-all.json', {
+              total_count: 3,
+              check_runs: [
+                failedRun(9),
+                skipped,
+                { ...failedRun(4), name: 'tests' },
+              ],
+            })
+            writeFixture('job-4.json', job([{}], 4))
+          },
+        ],
       ])(
         'should stay ci-failing under the flag when %s',
         async (_name, stage) => {

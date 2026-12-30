@@ -1020,47 +1020,79 @@ describe('unstartedCandidates', () => {
 })
 
 describe('unprovenFailures', () => {
-  const row = (id: number, over: Partial<RawCheckRun> = {}): RawCheckRun => ({
+  const row = (
+    id: number,
+    name: string,
+    conclusion = 'failure',
+  ): RawCheckRun => ({
     id,
-    name: 'tests',
+    name,
     head_sha: TIP,
     status: 'completed',
-    conclusion: 'failure',
-    ...over,
+    conclusion,
   })
-  const candidate = row(9)
-  const read = (...runs: RawCheckRun[]) =>
-    unprovenFailures(TIP, [candidate], {
-      total_count: runs.length,
-      check_runs: runs,
-    })
+  const candidate = row(9, 'build')
+  const ids = (
+    earlier: readonly RawCheckRun[],
+    required?: ReadonlySet<string>,
+  ): (number | undefined)[] | undefined => {
+    const runs = [candidate, ...earlier]
+    return unprovenFailures(
+      TIP,
+      [candidate],
+      { total_count: runs.length, check_runs: runs },
+      required,
+    )?.map((run) => run.id)
+  }
 
-  it('should name an earlier failure a rerun of the same check hides', () => {
-    expect(read(candidate, row(4))).toEqual([row(4)])
+  it('should name an earlier failure of the check that never started', () => {
+    expect(ids([row(4, 'build')])).toEqual([4])
   })
 
-  it('should pass over an earlier run that was canceled or passed', () => {
+  it('should name an earlier failure of a check the rerun skipped', () => {
+    expect(ids([row(4, 'tests'), row(8, 'tests', 'skipped')])).toEqual([4])
+  })
+
+  // GitHub lists a skipped matrix job once, under its name before expansion.
+  it('should name an earlier matrix failure whose skipped rerun has another name', () => {
     expect(
-      read(
-        candidate,
-        row(4, { conclusion: 'cancelled' }),
-        row(3, { conclusion: 'success' }),
-      ),
-    ).toEqual([])
+      ids([
+        row(4, '20 - Unit Test'),
+        row(8, '$' + '{{ matrix.version }} - Unit Test', 'skipped'),
+      ]),
+    ).toEqual([4])
   })
 
-  it('should pass over a failure under another name or on another commit', () => {
+  it('should pass over a failure a newer run of the same check cleared', () => {
+    expect(ids([row(4, 'tests'), row(6, 'tests', 'success')])).toEqual([])
+  })
+
+  it('should name a failure newer than the run that passed', () => {
+    expect(ids([row(4, 'tests', 'success'), row(6, 'tests')])).toEqual([6])
+  })
+
+  it('should pass over an earlier run that was canceled', () => {
+    expect(ids([row(4, 'tests', 'cancelled')])).toEqual([])
+  })
+
+  it('should pass over a failure on another commit', () => {
+    expect(ids([{ ...row(4, 'tests'), head_sha: PRIOR }])).toEqual([])
+  })
+
+  it('should name only the failures of required checks when the base lists any', () => {
     expect(
-      read(candidate, row(4, { name: 'other' }), row(3, { head_sha: PRIOR })),
-    ).toEqual([])
+      ids([row(3, 'macOS'), row(4, 'tests')], new Set(['build', 'tests'])),
+    ).toEqual([4])
   })
 
   it('should answer undefined when the listing holds more than it returned', () => {
     expect(
-      unprovenFailures(TIP, [candidate], {
-        total_count: 101,
-        check_runs: [candidate],
-      }),
+      unprovenFailures(
+        TIP,
+        [candidate],
+        { total_count: 101, check_runs: [candidate] },
+        undefined,
+      ),
     ).toBeUndefined()
   })
 })
