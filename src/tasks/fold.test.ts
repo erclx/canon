@@ -363,7 +363,9 @@ describe('foldTask board', () => {
     const result = await fold()
 
     expect(result).toMatchObject({ board: { moved: false, from: 'Up next' } })
-    expect(await readOrdering()).toContain('1 file under `src/both/`')
+    expect(await readOrdering()).toContain(
+      '[1 file](../plans/feature-both.md) under `src/both/`',
+    )
     expect((await validateBoard(ROOT)) as object).toMatchObject({
       ok: true,
       findings: [],

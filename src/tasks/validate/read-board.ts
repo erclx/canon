@@ -24,6 +24,12 @@ const BACKLOG_FILE = 'backlog.md'
 /** The opening `touchesCell` writes, as in `12 files under` or a bare `2 files`. */
 const DERIVED_COUNT = /^\d+ files?(?: under |$)/
 
+/** The count `touchesCell` links when a row has one live plan. */
+const LINKED_COUNT = /^\[(\d+ files?)\]\([^)]*\)/
+
+/** The plans `touchesCell` names after the count when a row has several. */
+const NAMED_PLANS = / in \[[^\]]*\]\([^)]*\)(?:, \[[^\]]*\]\([^)]*\))*$/
+
 /**
  * Headings a board written before a rename still carries, read as the group
  * they became. No verb writes one, so the first board write migrates the file.
@@ -95,12 +101,20 @@ export function stemOf(target: string): string | undefined {
 }
 
 /**
+ * A derived `Touches` cell without its plan links, as every board spelled it
+ * before the count became one, so either form compares on count and folders.
+ */
+export function unlinkedTouches(cell: string): string {
+  return cell.trim().replace(LINKED_COUNT, '$1').replace(NAMED_PLANS, '')
+}
+
+/**
  * Reads the file set out of a `Touches` cell written as prose: the backticked
  * spans minus skills and commands, an extension opening with a letter to tell
  * `commands.md` from a version. A cell a verb derived yields nothing.
  */
 export function readPaths(cell: string): string[] {
-  if (DERIVED_COUNT.test(cell.trim())) return []
+  if (DERIVED_COUNT.test(unlinkedTouches(cell))) return []
 
   const spans = cell.match(/`[^`]+`/g) ?? []
   const paths = spans

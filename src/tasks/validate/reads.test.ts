@@ -47,6 +47,34 @@ describe('readPaths', () => {
     )
     expect(readPaths('1 file under `docs/`, and 2 more')).toEqual([])
   })
+
+  it('should read no path out of a count linked to its plan', () => {
+    expect(
+      readPaths(
+        '[12 files](../plans/feature-one.md) under `src/tasks/`, `claude/skills/`',
+      ),
+    ).toEqual([])
+    expect(readPaths('[2 files](../plans/feature-one.md)')).toEqual([])
+  })
+
+  it('should read no path out of a count naming several plans after it', () => {
+    expect(
+      readPaths(
+        '4 files under `src/`, `docs/` in [one](../plans/feature-one.md), [two](../plans/feature-two.md)',
+      ),
+    ).toEqual([])
+    expect(
+      readPaths(
+        '2 files in [one](../plans/feature-one.md), [two](../plans/feature-two.md)',
+      ),
+    ).toEqual([])
+  })
+
+  it('should read the paths of a hand-written cell that links something', () => {
+    expect(
+      readPaths('`src/a.ts` in [the plan](../plans/feature-one.md)'),
+    ).toEqual(['src/a.ts'])
+  })
 })
 
 describe('readBoard', () => {

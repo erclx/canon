@@ -21,7 +21,12 @@ import {
   type BoardRow,
   ORDINAL_WORDS,
 } from '@/tasks/validate/types'
-import { sharesPath, isFolder, RANK_WORDING } from '@/tasks/validate/read-board'
+import {
+  sharesPath,
+  isFolder,
+  RANK_WORDING,
+  unlinkedTouches,
+} from '@/tasks/validate/read-board'
 
 /**
  * Reports the two ways a `## Needs a plan` row's stated position fails, in one
@@ -658,8 +663,8 @@ export function checkCellWidth(rows: readonly BoardRow[]): Finding[] {
 
 /**
  * Reports a `Touches` cell that differs from what the task's plans derive, a
- * hand edit or a changed plan. An empty derivation is left alone, since a row
- * with no live plan or declared file is `plan-absent` or the like, not stale.
+ * hand edit or a changed plan. A missing link is not stale, since the next write
+ * adds it, and an empty derivation is `plan-absent` or the like.
  */
 export async function checkStaleTouches(
   rows: readonly BoardRow[],
@@ -673,7 +678,10 @@ export async function checkStaleTouches(
         stem: row.stem,
         label: row.label,
       })
-      if (touches === '' || touches === row.touchesText) return undefined
+      if (touches === '') return undefined
+      if (unlinkedTouches(touches) === unlinkedTouches(row.touchesText)) {
+        return undefined
+      }
 
       return {
         kind: 'touches-stale',
