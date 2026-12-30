@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync } from 'node:fs'
-import { chmod, readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   archiveDir,
   archiveTask,
   declinedDir,
+  finishStoppedArchives,
   readPlanTargets,
   tasksDir,
 } from '@/tasks/archive'
@@ -1124,5 +1125,100 @@ describe('archiveTask ready folder', () => {
     expect(result).toMatchObject({ ok: true })
     expect(result.ok && result.ready).toBeUndefined()
     expect(existsSync(join(folder, 'overview.md'))).toBe(true)
+  })
+})
+
+describe('an archive that stopped after the task moved', () => {
+  const LEFT = 'v28.1-trigger-escalation'
+  const OTHER = 'v29.1-still-going'
+
+  const row = (stem: string, waiting = '') =>
+    `| [${stem}](${stem}.md) | ${waiting} |`
+  const board = () => readFile(join(tasksDir(ROOT), 'priority.md'), 'utf8')
+  const archive = (number: number) =>
+    archiveTask(ROOT, { kind: 'pull-request', number })
+
+  /** A task in the archive with its row still on the board, beside a live task waiting on it. */
+  async function seedStopped(): Promise<void> {
+    await seedTask({ stem: LEFT, pullRequest: 7 })
+    await seedTask({ stem: OTHER, pullRequest: 8 })
+    mkdirSync(archiveDir(ROOT), { recursive: true })
+    await rename(
+      join(tasksDir(ROOT), `${LEFT}.md`),
+      join(archiveDir(ROOT), `${LEFT}.md`),
+    )
+    await writeFile(
+      join(tasksDir(ROOT), 'priority.md'),
+      `${[row(LEFT), row(OTHER, `[${LEFT}](${LEFT}.md)`)].join('\n')}\n`,
+    )
+  }
+
+  it.each([
+    ['its number', { kind: 'pull-request', number: 7 }],
+    ['its stem', { kind: 'stem', stem: LEFT }],
+  ] as const)(
+    'should clear the row it left when named by %s',
+    async (_, selector) => {
+      await seedStopped()
+
+      const result = await archiveTask(ROOT, selector)
+
+      expect(result).toMatchObject({
+        ok: true,
+        stem: LEFT,
+        to: join(archiveDir(ROOT), `${LEFT}.md`),
+        priorityRowRemoved: true,
+        plans: [],
+      })
+      expect(await board()).toBe(`${row(OTHER, `[${LEFT}](${LEFT}.md)`)}\n`)
+    },
+  )
+
+  it('should point a sibling at the archive and drop a backlog bullet it left', async () => {
+    await seedStopped()
+    await writeFile(
+      join(tasksDir(ROOT), 'backlog.md'),
+      `- [${LEFT}](${LEFT}.md)\n`,
+    )
+    const sibling = await seedSibling(
+      tasksDir(ROOT),
+      'v30.1-cites',
+      `After [it](${LEFT}.md).`,
+    )
+
+    const result = await archive(7)
+
+    expect(result).toMatchObject({ backlogRowRemoved: true })
+    expect(await readFile(sibling, 'utf8')).toContain(`(archive/${LEFT}.md)`)
+  })
+
+  it('should answer no-match once no row is left', async () => {
+    await seedStopped()
+    await archive(7)
+
+    expect(await archive(7)).toMatchObject({ ok: false, reason: 'no-match' })
+  })
+
+  it('should leave the row of a live task sharing the archived stem', async () => {
+    await seedStopped()
+    await seedTask({ stem: LEFT, pullRequest: 9 })
+    const before = await board()
+
+    expect(await archive(7)).toMatchObject({ ok: false, reason: 'no-match' })
+    expect(await finishStoppedArchives(ROOT)).toEqual([])
+    expect(await board()).toBe(before)
+  })
+
+  it('should finish every stopped archive and touch no live row when none is named', async () => {
+    await seedStopped()
+
+    const finished = await finishStoppedArchives(ROOT)
+
+    expect(finished.map((entry) => entry.stem)).toEqual([LEFT])
+    expect(await board()).toBe(`${row(OTHER, `[${LEFT}](${LEFT}.md)`)}\n`)
+  })
+
+  it('should finish nothing in a project with no board', async () => {
+    expect(await finishStoppedArchives(ROOT)).toEqual([])
   })
 })

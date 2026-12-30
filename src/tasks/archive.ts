@@ -1080,6 +1080,9 @@ export async function archiveTask(
 
   if (!check.ok) {
     const { refusal, task } = check
+    if (refusal.reason === 'no-match') {
+      return (await finishNamed(root, selector)) ?? refusal
+    }
     return task &&
       selector.kind === 'pull-request' &&
       SLICE_REFUSALS.includes(refusal.reason)
@@ -1125,26 +1128,121 @@ export async function archiveTask(
       : retargeted,
   )
 
+  return {
+    ok: true,
+    stem,
+    from,
+    to,
+    ...(await clearFromBoard(root, stem, from, to)),
+    plans: plans.moves,
+    ready: ready || undefined,
+    closed: closed.length,
+    cut: cut.length,
+    operatorChecks: operator,
+  }
+}
+
+type BoardCleared = Pick<
+  ArchiveSuccess,
+  | 'priorityRowRemoved'
+  | 'backlogRowRemoved'
+  | 'indexRegenerated'
+  | 'relinked'
+  | 'relinkFailed'
+>
+
+/** Every step after the task file moves, each safe to repeat, since a stopped run is finished by running them again. */
+async function clearFromBoard(
+  root: string,
+  stem: string,
+  from: string,
+  to: string,
+): Promise<BoardCleared> {
+  const dir = tasksDir(root)
   const { relinked, failed } = await repointInboundLinks(root, from, to)
   const priorityRowRemoved = await clearPriorityRow(dir, stem)
   const backlogRowRemoved = await clearBacklogRow(dir, stem)
   const regen = await regenOne(dir, { dryRun: false })
 
   return {
+    priorityRowRemoved,
+    backlogRowRemoved,
+    indexRegenerated: regen.action === 'written',
+    relinked,
+    relinkFailed: failed,
+  }
+}
+
+/**
+ * The archived tasks a row or a backlog bullet is still about, each left by an
+ * archive that stopped after its file moved. A stem that is live again is not one.
+ */
+export async function stoppedArchives(root: string): Promise<string[]> {
+  const dir = tasksDir(root)
+  const archived = archiveDir(root)
+  if (!existsSync(archived)) return []
+
+  const [live, stems, priority, backlog] = await Promise.all([
+    listTaskStems(dir),
+    listTaskStems(archived),
+    readIfPresent(join(dir, 'priority.md')),
+    readIfPresent(join(dir, BACKLOG)),
+  ])
+  return stems.filter(
+    (stem) =>
+      !live.includes(stem) &&
+      (removePriorityRow(priority, stem).removed ||
+        removeBacklogRow(backlog, stem).removed),
+  )
+}
+
+async function readIfPresent(path: string): Promise<string> {
+  return existsSync(path) ? readFile(path, 'utf8') : ''
+}
+
+/** Finishes every archive that stopped partway, whichever pull request closed the task. */
+export async function finishStoppedArchives(
+  root: string,
+): Promise<ArchiveSuccess[]> {
+  const finished: ArchiveSuccess[] = []
+  for (const stem of await stoppedArchives(root)) {
+    finished.push(await finishArchive(root, stem))
+  }
+  return finished
+}
+
+/** Finishes the one stopped archive the selector names, undefined when it names none or several. */
+async function finishNamed(
+  root: string,
+  selector: TaskSelector,
+): Promise<ArchiveSuccess | undefined> {
+  const stopped = await stoppedArchives(root)
+  const named =
+    selector.kind === 'stem'
+      ? stopped.filter((stem) => stem === selector.stem)
+      : await matchByPullRequest(archiveDir(root), stopped, selector.number)
+  return named.length === 1 ? finishArchive(root, named[0]) : undefined
+}
+
+async function finishArchive(
+  root: string,
+  stem: string,
+): Promise<ArchiveSuccess> {
+  const from = join(tasksDir(root), `${stem}.md`)
+  const to = join(archiveDir(root), `${stem}.md`)
+  const { closed, cut, operator } = readOutcomes(await readFile(to, 'utf8'))
+
+  return {
     ok: true,
     stem,
     from,
     to,
-    priorityRowRemoved,
-    backlogRowRemoved,
-    indexRegenerated: regen.action === 'written',
-    plans: plans.moves,
-    ready: ready || undefined,
+    ...(await clearFromBoard(root, stem, from, to)),
+    plans: [],
+    ready: undefined,
     closed: closed.length,
     cut: cut.length,
     operatorChecks: operator,
-    relinked,
-    relinkFailed: failed,
   }
 }
 

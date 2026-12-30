@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { archiveTask, tasksDir } from '@/tasks/archive'
@@ -80,6 +81,21 @@ describe('settleTask', () => {
     expect(await settleTask(ROOT, 7)).toEqual({
       state: 'archived',
       tasks: [STEM],
+    })
+  })
+
+  it('should report ready while an archived task still has a row on the board', async () => {
+    await seedTask({ pullRequest: 7 })
+    await archiveTask(ROOT, { kind: 'pull-request', number: 7 })
+    await writeFile(
+      join(tasksDir(ROOT), 'priority.md'),
+      `| [${STEM}](${STEM}.md) | |\n`,
+    )
+
+    expect(await settleTask(ROOT, 7)).toEqual({
+      state: 'ready',
+      tasks: [STEM],
+      next: archiveCommand(7),
     })
   })
 
