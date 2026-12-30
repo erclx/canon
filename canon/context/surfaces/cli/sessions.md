@@ -26,6 +26,8 @@ Holds the readers and writers behind `canon pr`, over REST wherever GitHub offer
 Holds the loop behind `pr merge --when-ready` and the release after it, both over injected reads. `src/commands/pr/merge-wave.ts` wires them, and `src/version/installs.ts` upgrades each `canon` on `PATH`.
 
 - Each lift read and merge is a fresh `canon` process, since a wave can change the merge code the loop started with
+- `src/pr/hold.ts` owns the label behind `canon pr hold`. `merge.ts` reads it first and again just before the write, since the check and base reads between take seconds
+- A run opens by clearing rows a stopped run left, through `finishStoppedArchives` in `src/tasks/archive.ts`, since a stop can fall between a task's move and its row's removal
 - `src/commands/pr/main-code.ts` hands every merge in this checkout to the main worktree's `src/cli.ts`, so a branch's merge code runs only once it lands
 - It refuses `checkout-behind` when that worktree is off main or its code differs from `origin/main`
 

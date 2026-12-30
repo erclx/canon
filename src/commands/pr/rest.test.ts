@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1104,6 +1105,31 @@ describe('canon pr reads through REST alone', () => {
       expect(call).toContain('commit_title=feat(pr): add a merge verb (#7)')
     })
 
+    it('should refuse a held pull request and name the command that takes the hold off', async () => {
+      stageReadyPull()
+      const ready = JSON.parse(readFileSync(join(tempDir, 'pull.json'), 'utf8'))
+      writeFixture('pull.json', { ...ready, labels: [{ name: 'hold' }] })
+
+      const { record, exit } = await runMerge(['7'])
+      const human = await runMergeHuman(['7'])
+
+      expect(record).toMatchObject({ reason: 'held', number: 7 })
+      expect(exit).toBe(1)
+      expect(human).toContain('canon pr hold 7 --off')
+      expect(mergeCall()).toBeUndefined()
+    })
+
+    it('should ask GitHub again and refuse a hold placed while the checks were read', async () => {
+      stageReadyPull()
+      const ready = JSON.parse(readFileSync(join(tempDir, 'pull.json'), 'utf8'))
+      writeFixture('pull-later.json', { ...ready, labels: [{ name: 'hold' }] })
+
+      const { record } = await runMerge(['7'])
+
+      expect(record).toMatchObject({ reason: 'held', number: 7 })
+      expect(mergeCall()).toBeUndefined()
+    })
+
     it('should print the commit message on stderr under --json', async () => {
       stageReadyPull()
 
@@ -1415,6 +1441,54 @@ describe('canon pr reads through REST alone', () => {
         })
         expect(exit).toBe(1)
         expect(mergeCall()).toBeUndefined()
+      })
+
+      describe('over a board a stopped run left', () => {
+        const ROW = '| [v1.0-left](v1.0-left.md) | |\n'
+        const board = (...parts: string[]) =>
+          join(repoRoot, '.canon', 'tasks', ...parts)
+
+        /** Pull request 7 merged already, with its task live or archived and its row still there. */
+        function stageLeftover(folder: string): void {
+          stageLiftedPull()
+          const merged = JSON.parse(
+            readFileSync(join(tempDir, 'pull.json'), 'utf8'),
+          )
+          writeFixture('pull.json', {
+            ...merged,
+            state: 'closed',
+            merged_at: '2026-10-01T00:00:00Z',
+          })
+          mkdirSync(board(folder), { recursive: true })
+          writeFileSync(
+            board(folder, 'v1.0-left.md'),
+            '# v1.0: Left\n\nPull request: #7\n\n## Outcomes\n\n- [x] Outcome: it merges\n',
+          )
+          writeFileSync(board('priority.md'), ROW)
+        }
+
+        it.each(['', 'archive'])(
+          'should clear the row of a merged pull request whose task sits in tasks/%s',
+          async (folder) => {
+            stageLeftover(folder)
+
+            const { stderr } = await runMerge(['7', '--when-ready'])
+
+            expect(stderr).toContain('Cleared v1.0-left off the board')
+            expect(readFileSync(board('priority.md'), 'utf8')).not.toContain(
+              'v1.0-left',
+            )
+            expect(existsSync(board('archive', 'v1.0-left.md'))).toBe(true)
+          },
+        )
+
+        it('should leave the board alone under --no-pull', async () => {
+          stageLeftover('archive')
+
+          await runMerge(['7', '--when-ready', '--no-pull'])
+
+          expect(readFileSync(board('priority.md'), 'utf8')).toBe(ROW)
+        })
       })
 
       it('should merge no release while several are open', async () => {

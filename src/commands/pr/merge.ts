@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import { fastForwardMain, mainWorktreeRoot } from '@/git/worktree'
+import { hasHoldLabel } from '@/pr/hold'
 import { readBaseReading } from '@/pr/lift'
 import {
   type GhAnswer,
@@ -20,6 +21,7 @@ import {
   GH_TIMEOUT_MS,
   PULL_REFUSALS,
   ReadOptions,
+  forgetGhReads,
   gitRunner,
   listPages,
   noteRateLimit,
@@ -114,6 +116,10 @@ export function registerMerge(pr: Command): void {
         'table, cut at the first `Updates ` line or `<details>` block. A bot body with nothing left',
         'refuses missing-summary.',
         '',
+        'A pull request held by `canon pr hold` refuses `held`. The hold is read',
+        'first and again just before the write, so one placed while the checks are',
+        'read still stands.',
+        '',
         'Refusals are read before the one write, which sends the head it read',
         'as `sha`, so a push after the read refuses rather than merging. The',
         'verb reads the draft flag and not the reviews. It reads the standing',
@@ -148,7 +154,8 @@ export function registerMerge(pr: Command): void {
         'main worktree with nothing moved, as `{ state, tasks, next }`. No board',
         "outcome changes the merge's reason or exit code. The states:",
         '  archived: the task sits in the archive, so nothing is owed',
-        '  ready:    nothing blocks the task, and `next` archives it',
+        '  ready:    nothing blocks the task, and `next` archives it, or finishes',
+        '            an archive that stopped with its row still on the board',
         "  blocked:  with the archive's own `reason` and `message`, such as",
         '            open-outcomes, or ambiguous when `tasks` holds several. Clear',
         '            the reason, then run `next`',
@@ -165,7 +172,7 @@ export function registerMerge(pr: Command): void {
         '',
         'Reasons:',
         '  merged, dry-run (--dry-run)',
-        '  pull-closed, pull-draft, missing-summary, missing-key-changes,',
+        '  pull-closed, pull-draft, held, missing-summary, missing-key-changes,',
         '  page-markup, measurement-pending, ci-failing, ci-conflicted,',
         '  ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
@@ -192,12 +199,16 @@ export function registerMerge(pr: Command): void {
         'waited on, and one that merged already is listed first with its number and',
         'date, then skipped. Each lift read and each merge runs as its own canon',
         'call, so every gate above still holds each merge.',
-        '  waits:   an open review, a draft, checks still going, an unread row,',
-        '           up to --wait',
+        '  waits:   an open review, a draft, a hold, checks still going, an unread',
+        '           row, up to --wait',
         '  10 minutes to be fixed, then the run ends: failing or canceled checks, a',
         '           conflict, a stale base, a cleared pull request nobody marked',
         '           ready, and any refusal a person has to clear',
         '  checks the base does not require never hold a merge, and are named',
+        '',
+        'A run starts by clearing the board of what a stopped run left: a row whose',
+        'task is archived already, and the task of each named row that merged',
+        'before. --no-pull skips this.',
         '',
         '--release waits for the release that accounts for the last merge, then',
         'merges it on its own checks. Several open releases stop the run and none',
@@ -244,6 +255,7 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
   'pull-closed': 'The pull request is closed, so there is nothing to merge.',
   'pull-draft':
     'The pull request is a draft, so its reviews have not lifted the mark.',
+  held: 'The pull request is held, so nothing merges it. Take the hold off with `canon pr hold <number> --off` once it may merge.',
   'missing-summary':
     'The body carries no `## Summary` with text under it, so the description has no change to state.',
   'missing-key-changes':
@@ -282,7 +294,10 @@ export function refusalText(
   if (record.reason === 'standing-stale' && record.bot === 'release-please') {
     return RELEASE_STALE_HINT.replace('<number>', String(record.number))
   }
-  return MERGE_REFUSALS[record.reason as MergeRefusal]
+  return MERGE_REFUSALS[record.reason as MergeRefusal].replace(
+    '<number>',
+    String(record.number),
+  )
 }
 
 /** The line for a merge refusal's code, undefined for a code no merge refusal has. */
@@ -449,6 +464,7 @@ function mergeApi(root: string, number: string): MergeApi {
       return {
         isOpen: row.state === 'open',
         isDraft: row.draft === true,
+        isHeld: hasHoldLabel(row.labels),
         title: row.title,
         body: row.body ?? '',
         head: row.head.sha,
@@ -470,6 +486,16 @@ function mergeApi(root: string, number: string): MergeApi {
             `origin/${base}`,
           ),
     readCommitMessages: () => readCommitMessages(root, number),
+    readHold: async () => {
+      forgetGhReads()
+      const read = await readPull(root, number)
+      if (read.kind === 'read') return hasHoldLabel(read.row.labels)
+      const stderr = 'stderr' in read ? read.stderr : undefined
+      return {
+        kind: 'failed',
+        ...(stderr !== undefined && { answer: ghAnswer(stderr) }),
+      }
+    },
     // Written past the frame, which --json quiets, since every merge shows its message.
     showMessage: ({ title, description }) => {
       process.stderr.write(

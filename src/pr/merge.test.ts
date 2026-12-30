@@ -8,6 +8,7 @@ import {
   composeDescription,
   merge,
   type GhAnswer,
+  type GhFailed,
   type MergeApi,
   type MergeOutcome,
   type MergePull,
@@ -625,6 +626,8 @@ interface Fixture {
   mainPull?: MainPull
   board?: TaskSettlement
   standing?: BaseReading
+  /** What the read just before the write answers, defaulting to no hold. */
+  heldLater?: boolean | GhFailed
   /** The branch's commit messages, or null for a read GitHub refused. */
   commits?: readonly string[] | null
 }
@@ -651,6 +654,7 @@ function harness(fixture: Fixture = {}): Harness {
   const pull: MergePull = {
     isOpen: true,
     isDraft: false,
+    isHeld: false,
     title: 'feat(pr): add a merge verb',
     body: BODY,
     head: HEAD,
@@ -673,6 +677,7 @@ function harness(fixture: Fixture = {}): Harness {
     },
     readCommitMessages: async () =>
       fixture.commits === null ? undefined : (fixture.commits ?? []),
+    readHold: async () => fixture.heldLater ?? false,
     showMessage: (message) => {
       shown.push({ ...message, putsBefore: puts.length })
     },
@@ -737,6 +742,64 @@ describe('merge over a pending measurement', () => {
 
     expect(record).toMatchObject({ reason: 'merged', isOk: true })
     expect(puts).toHaveLength(1)
+  })
+})
+
+describe('merge over a hold', () => {
+  it('should refuse a held pull request and send no write', async () => {
+    const { api, puts } = harness({ pull: { isHeld: true } })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toEqual({ reason: 'held', isOk: false, number: 2544 })
+    expect(puts).toEqual([])
+  })
+
+  it('should refuse a dry run over a held pull request the same way', async () => {
+    const { api } = harness({ pull: { isHeld: true } })
+
+    const record = await merge(api, { number: 2544, isDryRun: true })
+
+    expect(record.reason).toBe('held')
+  })
+
+  it('should refuse a hold that arrived while the checks were read', async () => {
+    const { api, puts, shown } = harness({ heldLater: true })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ reason: 'held', isOk: false })
+    expect(puts).toEqual([])
+    expect(shown).toEqual([])
+  })
+
+  it('should send no write when the last hold read fails', async () => {
+    const { api, puts } = harness({
+      heldLater: { kind: 'failed', answer: { status: 502 } },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'gh-failed',
+      failure: { step: 'pull', status: 502 },
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should hold a bot pull request too', async () => {
+    const { api, puts } = harness({
+      pull: {
+        body: RELEASE_BODY,
+        branch: 'release-please--branches--main--components--canon',
+        isHeld: true,
+      },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.reason).toBe('held')
+    expect(puts).toEqual([])
   })
 })
 

@@ -299,6 +299,12 @@ describe('pickBranchPull', () => {
     })
   })
 
+  it('should read the hold off an open pull request', () => {
+    const open = { number: 9, state: 'open', labels: [{ name: 'hold' }] }
+
+    expect(pickBranchPull([open])).toMatchObject({ pull: { isHeld: true } })
+  })
+
   it('should read a branch closed without a merge as closed', () => {
     expect(
       pickBranchPull([{ number: 4, state: 'closed', merged_at: null }]),
@@ -373,6 +379,19 @@ describe('rowMessage', () => {
     )
 
     expect(message).toMatch(/Failed: lint\..*Canceled.*rerun: tests\./)
+  })
+
+  it('should name the command that takes the hold off a held row', () => {
+    const held = {
+      name: 'feat/x',
+      number: 7,
+      state: 'left',
+      reason: 'held',
+    } as const
+
+    expect(rowMessage(held, () => 'Run `canon pr hold <number> --off`')).toBe(
+      'Run `canon pr hold 7 --off`',
+    )
   })
 
   it('should name a reason it does not know rather than hiding it', () => {

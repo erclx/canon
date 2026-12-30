@@ -70,6 +70,7 @@ function start(world: World) {
       return { reason: 'merged', sha: 'released' }
     },
     report: () => {},
+    settleBoard: async () => {},
     readQuotaShare: async () => 1,
     sleep: async (ms) => {
       now += ms

@@ -16,6 +16,8 @@ import type { TaskSettlement } from '@/tasks/settle'
 export type MergeRefusal =
   | 'pull-closed'
   | 'pull-draft'
+  /** The pull request carries the hold label, which stands until someone takes it off. */
+  | 'held'
   | 'missing-summary'
   | 'missing-key-changes'
   | 'page-markup'
@@ -35,6 +37,7 @@ export type MergeRefusal =
 export interface MergePull {
   readonly isOpen: boolean
   readonly isDraft: boolean
+  readonly isHeld: boolean
   readonly title: string
   readonly body: string
   /** The head the merge is pinned to, so a push after the read refuses. */
@@ -100,6 +103,8 @@ export interface MergeApi {
   readStanding(head: string, base: string): Promise<BaseReading>
   /** The branch's commit messages, undefined when unread, which costs the credit and never the merge. */
   readCommitMessages(): Promise<readonly string[] | undefined>
+  /** Read again just before the write, never from memory, since the reads between take seconds. */
+  readHold(): Promise<boolean | GhFailed>
   /** Hands the message over just before the write, so it is on screen before it is history. */
   showMessage(message: MergeMessage): void
   putMerge(request: MergeRequest): Promise<MergeOutcome>
@@ -404,6 +409,7 @@ export async function merge(
   }
   if (!pull.isOpen) return refused('pull-closed', number)
   if (pull.isDraft) return refused('pull-draft', number)
+  if (pull.isHeld) return refused('held', number)
 
   const title = mergeTitle(pull.title, pull.number)
   const bot = botKind(pull)
@@ -470,6 +476,15 @@ export async function merge(
       ...credited,
       ...advisoryOf(checks),
     }
+  }
+
+  const isHeldNow = await api.readHold()
+  if (isHeldNow === true) return refused('held', number, credited)
+  if (isHeldNow !== false) {
+    return refused('gh-failed', number, {
+      ...credited,
+      failure: { step: 'pull', ...isHeldNow.answer },
+    })
   }
 
   api.showMessage(credited)

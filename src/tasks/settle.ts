@@ -6,6 +6,7 @@ import {
   checkArchive,
   listTaskStems,
   matchByPullRequest,
+  stoppedArchives,
 } from '@/tasks/archive'
 
 /** Where the board stands on one merged pull request. `next` is the archive command to run. */
@@ -58,7 +59,7 @@ async function readSettlement(
 
   const { reason, message, detail } = check.refusal
   if (reason === 'no-board') return { state: 'no-board' }
-  if (reason === 'no-match') return readArchived(root, number)
+  if (reason === 'no-match') return readArchived(root, number, next)
 
   return {
     state: 'blocked',
@@ -72,10 +73,17 @@ async function readSettlement(
 async function readArchived(
   root: string,
   number: number,
+  next: string,
 ): Promise<TaskSettlement> {
   const dir = archiveDir(root)
   if (!existsSync(dir)) return { state: 'no-task' }
 
   const tasks = await matchByPullRequest(dir, await listTaskStems(dir), number)
-  return tasks.length > 0 ? { state: 'archived', tasks } : { state: 'no-task' }
+  if (tasks.length === 0) return { state: 'no-task' }
+
+  const stopped = await stoppedArchives(root)
+  const left = tasks.filter((stem) => stopped.includes(stem))
+  return left.length > 0
+    ? { state: 'ready', tasks: left, next }
+    : { state: 'archived', tasks }
 }
