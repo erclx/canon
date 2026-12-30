@@ -1,6 +1,6 @@
 ---
 title: Read the retried tests
-description: Part of Step 3 of review-pr, which lists the tests that passed only on a retry, waits for running jobs before a close, and grades or relays what it finds
+description: Part of Step 3 of review-pr, which lists the tests that passed only on a retry, waits for running jobs before a close, grades or relays what it finds, and looks for the repeated runs a new end to end test owes
 ---
 
 # Read the retried tests
@@ -48,3 +48,11 @@ On `unknown option`, the installed command is older than this page. Run `canon p
 - A test in any other file stays out of the comment and takes a `Retried outside the change: <file>, <title>, <job>` line in the Step 5 output, which `role-reviewer` relays
 - Raise one outside the changed files as a finding when the diff plainly reaches the behavior it tests, naming the line that does
 - Never blame the runner or ask for a rerun, since a pass on a rerun says the failure is intermittent and not gone
+
+## Look for the repeated runs
+
+One green run says little about a new test, so the `e2e-reliability` rule asks the builder to run each new or changed end to end test ten times before review.
+
+- File a `should-fix` on the test file when the diff adds or changes an end to end test and the `## Testing` section gives no count of repeated runs for it
+- Treat a count where any run failed the same way, since a pass on nine of ten is a flaky test
+- Keep reading the retried list whatever the count says, since ten runs miss a test failing 1 time in 20 about 60 times in 100
