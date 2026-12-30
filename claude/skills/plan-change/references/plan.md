@@ -219,7 +219,7 @@ The rules below keep a grade checkable.
 The outcomes state what a person can check once the work ships. `canon tasks from-plan` copies them into the task file word for word, so nobody types them a second time.
 
 - Write one bullet per outcome, as an observable behavior and never a file or a function
-- Open a bullet on `Operator check:` when only the operator can confirm it, outside this repository or after the merge
+- Open a bullet on `Operator check: (decision|taste|access)` only when no session can settle it, per `${CLAUDE_SKILL_DIR}/references/operator-checks.md`
 - Size them so one pull request closes all of them, and give each a `## Verification` bullet
 
 ### Current behavior
@@ -483,7 +483,7 @@ Each H3 below shows where a section groups when it is written past 5 bullets. A 
 ## Outcomes
 
 - <what a person can check once the work ships>
-- Operator check: <what only the operator can confirm>
+- Operator check: (<decision, taste, or access>) <what only the operator can confirm>
 
 ## Context read
 

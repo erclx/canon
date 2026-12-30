@@ -43,7 +43,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - A task whose outcomes are standing policy never closes, so hand it to a worker to encode the policy where it is enforced, then cut the outcomes with the reason and archive once that branch merges
    - Encoding it from this session would write a tracked file, which `## Boundaries` in the skill body forbids
    - An outcome marked `- [ ] Operator check: <outcome>` never blocks the archive, so leave it unticked
-   - The hook prints no record, so read the archived file's `Operator check:` lines into the report's `Operator checks:` line
+   - Read the archived `Operator check:` lines into the report's `Operator checks:` line. Put a `(decision)` one a command can do as one yes or no, run it on a yes, and change nothing on a no.
    - A merged task whose only open outcomes another repository owes, or that an operator owns and nobody marked, never archives, since `canon tasks archive` refuses `open-outcomes`
    - Strike each one through `canon tasks outcome <stem> --cut <n> --reason <reason>`, then archive. The verb keeps the checkbox, so every later position still names the outcome it did.
    - Strike only an outcome the operator or another repository owes. An open outcome this repository owes stays on the board, and the task stays with it.
