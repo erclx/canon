@@ -9,7 +9,8 @@ export interface OperatorCheckFinding {
 /** The two sections a plan writes an operator check in. */
 const CHECKED_SECTIONS = ['Outcomes', 'Verification'] as const
 
-const OPERATOR_CHECK = /^-[ \t]+(?:\[[ xX]\][ \t]+)?Operator check:/
+const OPERATOR_CHECK =
+  /^-[ \t]+(?:\[[ xX]\][ \t]+)?Operator check(?:[ \t]*\([^)]*\))?[ \t]*:/
 
 /**
  * The reason follows the colon, since the task board's readers match

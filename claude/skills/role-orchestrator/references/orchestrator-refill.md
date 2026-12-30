@@ -44,6 +44,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
    - Encoding it from this session would write a tracked file, which `## Boundaries` in the skill body forbids
    - An outcome marked `- [ ] Operator check: <outcome>` never blocks the archive, so leave it unticked
    - Read the archived `Operator check:` lines into the report's `Operator checks:` line. Put a `(decision)` one a command can do as one yes or no, run it on a yes, and change nothing on a no.
+   - Run each `Controller check:` bullet under `## Verification` in a merged task's plan, archived or not, and report what it returned
    - A merged task whose only open outcomes another repository owes, or that an operator owns and nobody marked, never archives, since `canon tasks archive` refuses `open-outcomes`
    - Strike each one through `canon tasks outcome <stem> --cut <n> --reason <reason>`, then archive. The verb keeps the checkbox, so every later position still names the outcome it did.
    - Strike only an outcome the operator or another repository owes. An open outcome this repository owes stays on the board, and the task stays with it.
@@ -98,6 +99,7 @@ Reaped: <session names stopped, with any shell-dwell reason>, failed <session: d
 Close by hand: <session names, once the wave has no row left>, or not yet
 Struck: <outcome>, owed by <operator or repository>, <reason>
 Operator checks: <outcome>, left unticked on <task>
+Controller checks: <check>, <passed or failed> on <task>
 Launch filled: <task>, <role, model, effort, route> or none
 Waves: <rows per wave>, moved <task: old wave to new> or none, cut <task: settled wait> or none
 Launched: <task> into the freed slot, or none (attended run only)

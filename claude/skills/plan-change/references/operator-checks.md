@@ -23,10 +23,10 @@ Write the reason in parentheses right after the colon.
 
 ## Test the reason
 
-Ask whether any session on this machine could run the check. When one could, it is not an operator check, however late or awkward the run is.
+Ask whether any session on this machine could settle the check without the operator's choice, eye, or device. When one could, it is not an operator check, however late or awkward the run is.
 
 ## Where every other check goes
 
 - The builder can run it: write an ordinary outcome, with a `## Verification` bullet saying how to run it
-- It can run only after the merge or from the main worktree: write an ordinary bullet under `## Verification` saying the controller runs it, and how
+- It can run only after the merge or from the main worktree: write a `## Verification` bullet opening on `Controller check:` that says how, and the controller runs it once the pull request merges
 - It is a settings change the operator has to approve: mark it `(decision)` and name the change, so the controller can ask one yes or no and then make it

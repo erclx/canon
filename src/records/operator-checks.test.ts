@@ -28,6 +28,10 @@ describe('checkOperatorChecks', () => {
       'a reason at the end of the line',
       '- Operator check: the icons read apart (taste)',
     ],
+    [
+      'a reason ahead of the colon',
+      '- Operator check (taste): the icons read apart',
+    ],
     ['a reason and no check', '- Operator check: (taste)'],
     ['a checkbox and no reason', '- [ ] Operator check: the icons read apart'],
   ])('should report a check with %s', (_, line) => {
@@ -54,6 +58,15 @@ describe('checkOperatorChecks', () => {
       '```markdown',
       '- Operator check: a sample',
       '```',
+    )
+
+    expect(findings).toEqual([])
+  })
+
+  it('should ignore a bullet naming operator checks in prose', () => {
+    const findings = check(
+      'Verification',
+      '- Operator check lines still parse: `bun run test`',
     )
 
     expect(findings).toEqual([])
