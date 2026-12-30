@@ -40,7 +40,7 @@ import {
 import {
   isSessionMap,
   measureSessionMap,
-  type SessionMapLength,
+  type RecordLength,
 } from '@/records/session-map'
 import {
   driveLogStructure,
@@ -170,7 +170,7 @@ export interface ValidateReport {
    * alone. It never sets the exit, since a map refused near a compaction loses
    * the reasoning it was written to save.
    */
-  readonly length?: readonly SessionMapLength[]
+  readonly length?: readonly RecordLength[]
 }
 
 export interface ValidateRefused {

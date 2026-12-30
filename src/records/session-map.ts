@@ -1,4 +1,4 @@
-import { bodyLines, wordCount } from '@/markdown/scan'
+import { type BodyLine, bodyLines, wordCount } from '@/markdown/scan'
 
 /** The pre-compaction handoff takes one file per session, so its stems vary. */
 export const SESSION_MAP_PREFIX = 'session-'
@@ -18,8 +18,9 @@ const RESUME_HEADING = '## Resume'
 const TITLE = /^#[ \t]+\S/
 const H2 = /^##[ \t]+\S/
 
-export interface SessionMapLength {
-  /** The map's filename inside the tasks folder. */
+/** A record's words against its cap, the one shape every counted kind reports. */
+export interface RecordLength {
+  /** The record's filename inside its folder. */
   readonly record: string
   readonly words: number
   readonly cap: number
@@ -30,36 +31,40 @@ export function isSessionMap(name: string): boolean {
   return name.startsWith(SESSION_MAP_PREFIX) && name.endsWith('.md')
 }
 
+/** Counts every word but the title line's, a fenced block included. */
+export function wordsBelowTitle(lines: readonly BodyLine[]): number {
+  const title = lines.findIndex(
+    (line) => !line.fenced && TITLE.test(line.text.trim()),
+  )
+
+  return wordCount(
+    lines
+      .filter((_, index) => index !== title)
+      .map((line) => line.text)
+      .join('\n'),
+  )
+}
+
 /**
  * Counts what a resuming reader has to read: the body below the title, with frontmatter and
  * a `## Resume` section left out. A fenced block counts, and a heading inside one opens no section.
  */
 export function sessionMapWords(source: string): number {
-  const kept: string[] = []
-  let titled = false
   let resuming = false
 
-  for (const line of bodyLines(source)) {
-    const text = line.text.trim()
-
-    if (!line.fenced && H2.test(text)) resuming = text === RESUME_HEADING
-    if (resuming) continue
-
-    if (!titled && !line.fenced && TITLE.test(text)) {
-      titled = true
-      continue
-    }
-
-    kept.push(line.text)
-  }
-
-  return wordCount(kept.join('\n'))
+  return wordsBelowTitle(
+    bodyLines(source).filter((line) => {
+      const text = line.text.trim()
+      if (!line.fenced && H2.test(text)) resuming = text === RESUME_HEADING
+      return !resuming
+    }),
+  )
 }
 
 export function measureSessionMap(
   record: string,
   source: string,
-): SessionMapLength {
+): RecordLength {
   const words = sessionMapWords(source)
 
   return {

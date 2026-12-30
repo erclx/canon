@@ -36,7 +36,7 @@ import {
   type StructureFinding,
   validateRecords,
 } from '@/records/validate'
-import type { SessionMapLength } from '@/records/session-map'
+import type { RecordLength } from '@/records/session-map'
 import { callerIdentity } from '@/sessions/resolve'
 import { locateTranscript } from '@/sessions/transcript'
 import {
@@ -1062,7 +1062,7 @@ function describeUnread(unread: readonly Finding[]): string[] {
   ]
 }
 
-function describeLength(entry: SessionMapLength): string {
+function describeLength(entry: RecordLength): string {
   const verdict = entry.over ? 'over the cap' : 'within the cap'
   return `${entry.record}: ${entry.words} of ${entry.cap} words, ${verdict}`
 }
