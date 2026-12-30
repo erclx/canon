@@ -18,6 +18,7 @@ import {
   rowMessage,
   type WaveRecord,
 } from '@/commands/pr/wave-text'
+import { hasHoldLabel } from '@/pr/hold'
 import { botKind } from '@/pr/merge'
 import type { RestPull } from '@/pr/rest'
 import {
@@ -43,6 +44,7 @@ import {
   type WaveRow,
 } from '@/pr/wave/when-ready'
 import { isOwnCheckout, PROJECT_ROOT } from '@/roots/project'
+import { archiveTask, finishStoppedArchives } from '@/tasks/archive'
 import { readInstalled } from '@/version/installed'
 import { holds, listInstalls, upgradeInstalls } from '@/version/installs'
 import { latestOf, readSkew } from '@/version/skew'
@@ -169,6 +171,7 @@ function readOf(row: RestPull): WavePullRead {
         sha: row.merge_commit_sha,
       }),
     ...(bot !== undefined && { bot }),
+    ...(hasHoldLabel(row.labels) && { isHeld: true }),
   }
   return { kind: 'read', pull }
 }
@@ -311,6 +314,10 @@ function waveApi(
       }))
     },
     report,
+    // The merge's own pull is what archives, so --no-pull leaves the board alone too.
+    settleBoard: async (number) => {
+      if (isPull) await settleMerged(root, number)
+    },
     readQuotaShare: () => readQuotaShare(root),
     sleep: waitSleep,
     now: () => Date.now(),
@@ -331,6 +338,27 @@ const say = (line: string): void => {
   process.stderr.write(`${line}\n`)
 }
 
+/** Archives the task a merged row left on the board. A refusal is ordinary, since most merges close no task. */
+async function settleMerged(root: string, number: number): Promise<void> {
+  await tidyBoard(async () => {
+    const done = await archiveTask(root, { kind: 'pull-request', number })
+    return done.ok ? [done.stem] : []
+  })
+}
+
+/** Runs one board write and names what it cleared, a failure costing only its line since the merges stand alone. */
+async function tidyBoard(
+  write: () => Promise<readonly string[]>,
+): Promise<void> {
+  try {
+    for (const stem of await write()) say(`Cleared ${stem} off the board`)
+  } catch (error) {
+    say(
+      `The board could not be cleared: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+}
+
 /** Merges the named pull requests as each clears, then the release and the upgrade where asked. */
 export async function runWave(
   cwdRoot: string,
@@ -348,6 +376,11 @@ export async function runWave(
   const seconds = Number(opts.wait ?? DEFAULT_WAVE_WAIT_SECONDS)
   const deadline = Date.now() + seconds * 1000
 
+  if (opts.pull ?? true) {
+    await tidyBoard(async () =>
+      (await finishStoppedArchives(root)).map((entry) => entry.stem),
+    )
+  }
   const record = await runStages(api, root, names, deadline, opts, explained)
   say(endLine(record))
   if (opts.json) process.stdout.write(`${JSON.stringify(record)}\n`)

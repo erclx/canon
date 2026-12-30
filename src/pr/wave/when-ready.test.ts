@@ -29,6 +29,8 @@ interface Run {
   api: WaveApi
   merges: number[]
   reports: WaveRow[]
+  /** Each merged number the board was settled for, with the merges sent before it. */
+  settled: { number: number; mergesBefore: number }[]
   minutes: () => number
 }
 
@@ -50,6 +52,7 @@ function start(world: World): Run {
   const merges: number[] = []
   const landed = new Set<number>()
   const reports: WaveRow[] = []
+  const settled: Run['settled'] = []
   const api: WaveApi = {
     readPull: async (name) => {
       const read = world.pulls[name]?.(minutes()) ?? { kind: 'absent' }
@@ -72,13 +75,16 @@ function start(world: World): Run {
     report: (row) => {
       reports.push(row)
     },
+    settleBoard: async (number) => {
+      settled.push({ number, mergesBefore: merges.length })
+    },
     readQuotaShare: async () => 1,
     sleep: async (ms) => {
       now += ms
     },
     now: () => now,
   }
-  return { api, merges, reports, minutes }
+  return { api, merges, reports, settled, minutes }
 }
 
 const wave = (run: Run, names: string[], wait = 4 * HOUR) =>
@@ -173,6 +179,99 @@ describe('mergeWhenReady over merged rows', () => {
     const result = await wave(run, ['1', '404'])
 
     expect(result.reason).toBe('no-pull')
+    expect(run.merges).toEqual([])
+  })
+})
+
+describe('mergeWhenReady over the board', () => {
+  it('should settle the board for a row that merged already, before it merges another', async () => {
+    const run = start({ pulls: { '1': () => open(1), '9': () => merged(9) } })
+
+    await wave(run, ['1', '9'])
+
+    expect(run.settled).toEqual([{ number: 9, mergesBefore: 0 }])
+  })
+
+  it('should leave the board alone when it refuses the list it was given', async () => {
+    const run = start({ pulls: { '9': () => merged(9) } })
+
+    await wave(run, ['9', '404'])
+
+    expect(run.settled).toEqual([])
+  })
+})
+
+describe('mergeWhenReady over a held row', () => {
+  it('should merge the others and leave the held one, reading no lift for it', async () => {
+    const lifted: number[] = []
+    const run = start({
+      pulls: { '1': () => open(1, { isHeld: true }), '2': () => open(2) },
+      lifts: {
+        1: () => {
+          lifted.push(1)
+          return READY
+        },
+      },
+    })
+
+    const result = await wave(run, ['1', '2'])
+
+    expect(run.merges).toEqual([2])
+    expect(result).toMatchObject({
+      reason: 'timeout',
+      rows: [
+        { number: 1, state: 'left', reason: 'held', needsSomeone: false },
+        { number: 2, state: 'merged' },
+      ],
+    })
+    expect(lifted).toEqual([])
+  })
+
+  it('should hold a row placed on hold once the run is going', async () => {
+    const run = start({
+      pulls: {
+        '1': (minute) => open(1, minute < 5 ? {} : { isHeld: true }),
+      },
+      lifts: {
+        1: (minute) => (minute < 10 ? { reason: 'review-open' } : READY),
+      },
+    })
+
+    expect((await wave(run, ['1'])).rows).toMatchObject([
+      { state: 'left', reason: 'held' },
+    ])
+    expect(run.merges).toEqual([])
+  })
+
+  it('should merge the row once the hold comes off', async () => {
+    const run = start({
+      pulls: { '1': (minute) => open(1, { isHeld: minute < 30 }) },
+    })
+
+    expect((await wave(run, ['1'])).reason).toBe('merged')
+    expect(run.merges).toEqual([1])
+  })
+
+  it('should keep waiting when the merge itself finds the hold', async () => {
+    const run = start({
+      pulls: { '1': () => open(1) },
+      merge: () => ({ reason: 'held' }),
+    })
+
+    expect(await wave(run, ['1'], HOUR)).toMatchObject({
+      reason: 'timeout',
+      rows: [{ state: 'left', reason: 'held', needsSomeone: false }],
+    })
+  })
+
+  it('should wait on a held release the same way', async () => {
+    const run = start({
+      pulls: { '5': () => open(5, { bot: 'release-please', isHeld: true }) },
+    })
+
+    expect((await wave(run, ['5'], HOUR)).rows).toMatchObject([
+      { reason: 'held' },
+    ])
     expect(run.merges).toEqual([])
   })
 })

@@ -95,6 +95,7 @@ export interface WavePull {
   readonly sha?: string
   /** The bot it comes from, which no session reviews. */
   readonly bot?: BotKind
+  readonly isHeld?: boolean
 }
 
 /** The fields of a `canon pr lift --check --json` record this reads. */
@@ -131,6 +132,8 @@ export interface WaveApi {
   merge(number: number): Promise<MergeAnswer | undefined>
   /** Called when a row's state or reason changes, never on a repeat. */
   report(row: WaveRow): void
+  /** Archives what a merge an earlier run made left on the board, and never throws. */
+  settleBoard(number: number): Promise<void>
   readQuotaShare(): Promise<number | undefined>
   sleep(ms: number): Promise<void>
   now(): number
@@ -265,6 +268,8 @@ async function stepRow(
     return { row: leftRow(name, pull, 'release-named') }
   }
 
+  if (pull.isHeld) return { row: leftRow(name, pull, 'held') }
+
   const lift = await api.readLift(pull.number)
   if (lift === undefined) return { row: leftRow(name, pull, 'unread') }
   const { head } = lift
@@ -373,6 +378,12 @@ export async function mergeWhenReady(
   if (isMissing) return end('no-pull')
   if (opening.some((row) => row.reason === 'release-named')) {
     return end('release-named')
+  }
+
+  for (const { state, number } of opening) {
+    if (state === 'already-merged' && number !== undefined) {
+      await api.settleBoard(number)
+    }
   }
 
   let gap = CHECKS_POLL_MS

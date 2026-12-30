@@ -55,12 +55,12 @@ export function rowMessage(
   const liftText = Object.entries(LIFT_REFUSALS).find(
     ([code]) => code === reason,
   )?.[1]
-  return (
+  const text =
     WAVE_REASONS[reason] ??
     liftText ??
     mergeText(reason) ??
     `It answered \`${reason}\`, which this version does not know.`
-  )
+  return text.replace('<number>', String(row.number ?? '<number>'))
 }
 
 /** One line on where a row stands. */
