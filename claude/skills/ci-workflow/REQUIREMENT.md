@@ -32,7 +32,7 @@ Slow jobs cost the most when nothing says when they run:
 
 A slow job runs where it can find something:
 
-- A second platform's unit tests hold a pull request, and its slow tests run after the merge and before a publish unless they finish within the Linux time
+- A second platform's unit tests hold a pull request, and the slow tests that differ by platform run after the merge and before a publish unless they finish within the Linux time
 - A slow job is skipped only when every file a pull request changes is on a safe list, and its required check always runs and passes only on success or an ordered skip
 
 ## Must not

@@ -11,10 +11,12 @@ Two decisions keep a slow job from holding every merge, being which push it runs
 
 A second platform finds faults the first cannot, and a follow-up push pays for it again each time. Its unit tests run while the author waits, and its slow tests run once nobody does.
 
-| Layer on the second platform   | When it runs                                          | Holds a pull request |
-| ------------------------------ | ----------------------------------------------------- | -------------------- |
-| Unit tests                     | Every push, pull requests included                    | Yes                  |
-| Slow tests, such as end to end | A push to the trunk, a manual run, and before publish | No                   |
+Only a test whose result differs by platform goes there at all, such as one driving a native window or a file watcher. A suite driving a browser stays on Linux alone, whatever its length.
+
+| Layer on the second platform       | When it runs                                          | Holds a pull request |
+| ---------------------------------- | ----------------------------------------------------- | -------------------- |
+| Unit tests                         | Every push, pull requests included                    | Yes                  |
+| Slow tests that differ by platform | A push to the trunk, a manual run, and before publish | No                   |
 
 Two limits apply to the slow layer.
 
@@ -28,6 +30,7 @@ A condition on the job places it, so the Linux jobs in the same file keep their 
 - Give the job `if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'`, in a workflow whose `push` trigger names the trunk alone
 - Name the job in the `needs` of every publish or release job, so a red or skipped run stops the publish
 - Put the job in a reusable workflow both files call when publishing lives in its own file, since `needs` reaches no job in another workflow
+- Keep the condition on the calling job in the CI file, never inside the reusable workflow. The called file reads its caller's event, so a publish started by `release` would skip the tests it waits on.
 - Never require the job in the ruleset, since a skipped job reports success and the check would prove nothing on a pull request
 
 ### Never add a matrix to a required job
@@ -36,7 +39,7 @@ Add the second platform as a job of its own, the way `workflows.md` shows. Turni
 
 ## Leaving a slow job out
 
-A changelog cannot break an end to end test, so a pull request holding nothing else may skip the suite. Three jobs make that safe, being one that decides, the slow job that obeys, and the required job that reads both.
+A changelog cannot break an end to end test, so a pull request holding nothing else may skip the suite. Three jobs make that safe, being one that decides, the slow job that obeys, and the required job that reads both and every other job the slow one needs.
 
 - List what is safe to skip, never what has to run, so a file nobody listed is always tested
 - List only a file that cannot reach the tested app, such as a changelog or a license, and never a source folder, since a listed folder can hold code later
@@ -68,30 +71,33 @@ jobs:
 
   e2e:
     name: '🎭 E2E Tests'
-    needs: [changes, e2e-shards]
+    needs: [changes, checks, e2e-shards]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every shard, or an ordered skip
         env:
-          VERDICT: ${{ needs.changes.result }}/${{ needs.changes.outputs.run }}/${{ needs.e2e-shards.result }}
-        run: '[[ "$VERDICT" =~ ^success/(true/success|false/skipped)$ ]]'
+          VERDICT: ${{ needs.changes.result }}/${{ needs.checks.result }}/${{ needs.changes.outputs.run }}/${{ needs.e2e-shards.result }}
+        run: '[[ "$VERDICT" =~ ^success/success/(true/success|false/skipped)$ ]]'
 ```
 
 ### What the required job accepts
 
-It passes on two verdicts and fails on every other, so a fault in the deciding job never reads as a skip.
+It passes on two verdicts and fails on every other, so a fault in the deciding job never reads as a skip. It reads `checks` itself, since an ordered skip hides whether the job the shards wait on passed.
 
-| Deciding job        | Its answer | Slow job            | Required job |
-| ------------------- | ---------- | ------------------- | ------------ |
-| Success             | `true`     | Success             | Passes       |
-| Success             | `false`    | Skipped             | Passes       |
-| Success             | `true`     | Skipped or failed   | Fails        |
-| Failed or cancelled | None       | Skipped by its need | Fails        |
+| Deciding job        | `checks` | Answer  | Slow job          | Required job |
+| ------------------- | -------- | ------- | ----------------- | ------------ |
+| Success             | Success  | `true`  | Success           | Passes       |
+| Success             | Success  | `false` | Skipped           | Passes       |
+| Success             | Success  | `true`  | Skipped or failed | Fails        |
+| Success             | Failed   | Either  | Skipped           | Fails        |
+| Failed or cancelled | Any      | None    | Skipped           | Fails        |
 
 ### The deciding script
 
-Save it as `scripts/slow-scope.sh` and fill the list from the project. It answers `false` only after proving every changed file safe, and a failed read answers `true`. The checkout keeps its default ref, the pull request's merge commit, whose first parent is the base. A depth of 2 fetches both parents, and any other shape runs the tests.
+Save it as `scripts/slow-scope.sh` and fill the list from the project. It answers `false` only after proving every changed file safe, and a failed read answers `true`. A manifest whose keys moved counts as changed, since order carries meaning in a field such as `exports`.
+
+The checkout keeps its default ref, the pull request's merge commit, whose first parent is the base. A depth of 2 fetches both parents, and any other shape runs the tests.
 
 ```bash
 #!/usr/bin/env bash
@@ -100,7 +106,7 @@ Save it as `scripts/slow-scope.sh` and fill the list from the project. It answer
 set -euo pipefail
 
 without_version() {
-  git show "$1:package.json" | jq -eS 'del(.version)'
+  git show "$1:package.json" | jq -e 'del(.version)'
 }
 
 version_alone() {

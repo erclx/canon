@@ -30,7 +30,7 @@ House choice: two shards to start and about three minutes for the slowest shard 
 Each source settles one half of why the job runs always and reads the result itself.
 
 - [GitHub, Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks): the dependent job "is skipped and may not block merging", so "Use always() with needs for required checks that depend on other jobs."
-- [GitHub, Contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts): `needs.<job_id>.result` takes "success, failure, cancelled, or skipped", so the job accepts the one passing value rather than listing the failing ones
+- [GitHub, Contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts): `needs.<job_id>.result` takes "success, failure, cancelled, or skipped", so the job accepts `success`, or a `skipped` the deciding job ordered, rather than listing the failing values
 
 ## Adopted for second platform timing
 
