@@ -19,6 +19,7 @@ const READY: LiftAnswer = { reason: 'already-ready', head: 'h1' }
 
 const BOT_COMMIT: RestCommit = {
   author: { login: 'dependabot[bot]' },
+  committer: { login: 'web-flow' },
   parents: [{}],
 }
 const SESSION_COMMIT: RestCommit = {

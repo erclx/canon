@@ -57,6 +57,8 @@ export interface RestCommit {
   readonly commit?: { readonly message?: string } | null
   /** Null when the commit's email belongs to no GitHub account. */
   readonly author?: { readonly login?: string } | null
+  /** Who last wrote the commit, which an amend changes and `author` does not. */
+  readonly committer?: { readonly login?: string } | null
   /** Two or more on a merge commit. */
   readonly parents?: readonly unknown[] | null
 }

@@ -42,7 +42,7 @@ Ask the operator before starting it, unless a standing grant covers it. Use the 
 - Drop the reviewer clauses and have it message you when the fix is pushed, since no reviewer runs until then
 - Say the bot's title and body stay as they are, since the merge message is composed from them
 
-Tell it to add new commits and never amend the bot's own, since a merge run reads each commit's author to tell a changed branch. A fix too large for one small worker goes on the board as its own row with a plan.
+Tell it to add new commits and never amend the bot's own, so the review reads the fix apart from the update. A fix too large for one small worker goes on the board as its own row with a plan.
 
 ### Once a session changed the branch
 

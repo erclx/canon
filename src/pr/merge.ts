@@ -311,6 +311,8 @@ const RELEASE_OPENING = ':robot: I have created a release'
 const RELEASE_FOOTER = 'This PR was generated with'
 const DEPENDABOT_BRANCH = 'dependabot/'
 const DEPENDABOT_LOGIN = 'dependabot[bot]'
+/** The account GitHub commits as when it writes a commit for someone, Dependabot included. */
+const GITHUB_COMMITTER = 'web-flow'
 
 /**
  * The bot a pull request comes from. The release pull request's author is the
@@ -333,14 +335,17 @@ export function botKind(
 }
 
 /**
- * Whether anyone but Dependabot committed to its branch, which nobody has
- * reviewed. A merge is left out, since updating a branch from its base adds one.
+ * Whether anyone but Dependabot wrote a commit on its branch or amended one,
+ * which only the committer shows. A merge is left out, since updating a branch
+ * from its base adds one.
  */
 export function hasOutsideCommit(commits: readonly RestCommit[]): boolean {
   return commits.some(
     (commit) =>
       (commit.parents?.length ?? 0) < 2 &&
-      commit.author?.login !== DEPENDABOT_LOGIN,
+      (commit.author?.login !== DEPENDABOT_LOGIN ||
+        (commit.committer?.login !== GITHUB_COMMITTER &&
+          commit.committer?.login !== DEPENDABOT_LOGIN)),
   )
 }
 

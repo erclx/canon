@@ -264,7 +264,7 @@ function waveApi(
       const read = await listPages<RestCommit>(
         root,
         `repos/{owner}/{repo}/pulls/${number}/commits`,
-        ['author', 'parents'],
+        ['author', 'committer', 'parents'],
       )
       return read.kind === 'read' ? read.rows : undefined
     },

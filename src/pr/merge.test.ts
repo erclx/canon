@@ -541,8 +541,13 @@ describe('botKind', () => {
 })
 
 describe('hasOutsideCommit', () => {
-  const by = (login: string | undefined, parents = 1): RestCommit => ({
+  const by = (
+    login: string | undefined,
+    parents = 1,
+    committer: string | undefined = 'web-flow',
+  ): RestCommit => ({
     author: login === undefined ? null : { login },
+    committer: committer === undefined ? null : { login: committer },
     parents: Array.from({ length: parents }, () => ({})),
   })
 
@@ -566,6 +571,21 @@ describe('hasOutsideCommit', () => {
     [
       'GitHub links a commit to no account',
       [by('dependabot[bot]'), by(undefined)],
+      true,
+    ],
+    [
+      'a person amended the commit the bot wrote',
+      [by('dependabot[bot]', 1, 'erclx')],
+      true,
+    ],
+    [
+      'the bot is its own committer',
+      [by('dependabot[bot]', 1, 'dependabot[bot]')],
+      false,
+    ],
+    [
+      'GitHub links the committer to no account',
+      [{ ...by('dependabot[bot]'), committer: null }],
       true,
     ],
     ['a commit lists no parents', [{ author: { login: 'erclx' } }], true],
