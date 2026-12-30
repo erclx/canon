@@ -439,6 +439,24 @@ describe.skipIf(!browser)('the version bar', () => {
       expect(await listed('.scenarios')).toEqual(['First', 'Second'])
     })
 
+    it.each([
+      { place: 'the name of a part', y: 10 },
+      { place: 'the gap above a part', y: -5 },
+    ])('should keep its keys after a click on $place', async ({ y }) => {
+      await open()
+      await button('Scenarios').click()
+      const name = await page
+        .locator('prototype-bar h3', { hasText: 'Header' })
+        .boundingBox()
+
+      await page.mouse.click((name?.x ?? 0) + 20, (name?.y ?? 0) + y)
+      await page.keyboard.press('Escape')
+
+      expect(await page.locator('prototype-bar .scenarios').isVisible()).toBe(
+        false,
+      )
+    })
+
     it('should stay clear of the heading above it when the arrow keys reach it', async () => {
       publishScenarios(
         Array.from({ length: 20 }, (_, index) => ({

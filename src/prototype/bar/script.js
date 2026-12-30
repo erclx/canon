@@ -181,6 +181,10 @@
       event.stopPropagation()
     })
     button.addEventListener('click', () => set(list.hidden))
+    // A press between the rows would move the focus to the page, and the keys with it.
+    list.addEventListener('mousedown', (event) => {
+      if (!event.target.closest('button')) event.preventDefault()
+    })
     document.addEventListener('pointerdown', (event) => {
       const path = event.composedPath()
       if (!path.includes(list) && !path.includes(button)) set(false)
