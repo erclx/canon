@@ -7,7 +7,7 @@ description: Which external sources on pipeline structure this skill adopted, wh
 
 External sources were read and filtered rather than imported. This file is the record, and a later session extending the skill adds to it rather than re-arguing an item settled here.
 
-It covers the sharding, summary job, and hand-started workflow rules. The rest of the body predates it and cites nothing yet.
+It covers the sharding, summary job, slow job, and hand-started workflow rules. The rest of the body predates it and cites nothing yet.
 
 ## Adopted for where a suite runs
 
@@ -31,6 +31,12 @@ Each source settles one half of why the job runs always and reads the result its
 
 - [GitHub, Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks): the dependent job "is skipped and may not block merging", so "Use always() with needs for required checks that depend on other jobs."
 - [GitHub, Contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts): `needs.<job_id>.result` takes "success, failure, cancelled, or skipped", so the job accepts the one passing value rather than listing the failing ones
+
+## Adopted for second platform timing
+
+[Fowler, Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html) backs slow tests after the merge, with "Since the secondary build may be much slower, it may not run after every commit". The same page asks that a later failure lead to "new tests in the commit build that would have caught the bug", which is why a trunk fault earns a unit test.
+
+House choice: unit tests alone hold the pull request on the second platform, and slow ones stay on it where they finish within the Linux time.
 
 ## Adopted for a hand-started workflow
 

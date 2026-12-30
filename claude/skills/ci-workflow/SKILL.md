@@ -26,6 +26,8 @@ Generate GitHub Actions workflow files for CI pipelines. Enforce parallel job ex
 
 Linux stays the default. A job leaves it only for a layer whose result differs by platform, and only on a platform the project states.
 
+Hold a pull request on that platform's unit tests alone, and run its slow tests on a push to the trunk and before a publish. Read `${CLAUDE_SKILL_DIR}/references/slow-jobs.md` before adding a job there.
+
 - Read the stated platforms from the project's requirements record or README. A platform stated in neither keeps every job on Linux.
 - Keep lint, build, and browser jobs on Linux, since their result does not differ by platform. Name the layers that may leave it and never the steps they run.
 - Name another runner by its `-latest` label, such as `macos-latest`, matching the `ubuntu-latest` convention above. A pinned Linux image under the runner image pin rules is the one other label.

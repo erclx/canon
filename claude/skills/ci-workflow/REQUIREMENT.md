@@ -17,6 +17,10 @@ The rest surface as flakes or stalls:
 - A Playwright install calling apt directly hangs on a stalled mirror and, unbounded, holds the runner for six hours
 - A sharded suite has no one check to require, and one a failed shard skipped satisfies the ruleset
 
+Slow jobs cost the most when nothing says when they run:
+
+- A second platform's slow tests run on every push, so each follow-up waits for them, and a matrix added to a required job renames its check and blocks every pull request
+
 ## Must
 
 - A job is gated only on a data dependency or a cost that justifies the wait, and checks sharing setup stay in one job until a run log puts the gate past roughly two minutes
@@ -24,6 +28,10 @@ The rest surface as flakes or stalls:
 - Every action is pinned to a tag that cannot cross a major version, every cache is keyed on the version of what it caches, and every Playwright install is bounded and retried
 - Every workflow carries a manual trigger unless it commits back, its token defaults to read-only with write scope on the job that needs it, and artifact upload is bounded to failures and expires
 - A job runs on Linux unless the project states a platform for a layer that differs by platform, and a browser job pins its image only with a comment naming the version that lifts the pin
+
+A slow job runs where it can find something:
+
+- A second platform's unit tests hold a pull request, and its slow tests run after the merge and before a publish unless they finish within the Linux time
 
 ## Must not
 
