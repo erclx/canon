@@ -73,6 +73,13 @@ A plan citing a picked design under `## Design references` names each row of its
 
 Cite on each question's `- Evidence:` line the Step 2 command or file its claim came from, never one carried in from the task file, which records what someone once read rather than what the tree holds.
 
+### Rule and skill wording
+
+The always-on rule that names the writing guides asks for them before a hand edit, and a planner drafting text makes none, so load the guide before drafting. A plan that names one of these files and drafts none of its text loads neither.
+
+- Load `canon:write-rule` for the text of a rule or `CLAUDE.md`, and `canon:write-skill` for the text of a skill. Report either if missing.
+- Show the operator every rule and `CLAUDE.md` diff the plan drafts together, in one round, rather than one file at a time
+
 ### Sources and size
 
 A small feature produces a short plan, not a padded one.
