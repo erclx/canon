@@ -21,6 +21,8 @@ frameboard section add <page> --name <name> --around <frames...>
 - Leave a round's caption frame and a page note out, since each belongs to its row and not to a group
 - Pass a reference site's notes and films with its shots, and start the next site 400px past the last film, so no box reaches the site beside it
 
+`canon design board <project>/<page>` lists the frames on a page that sit in no section, and a session runs it on each page it drew before the link goes out.
+
 ### Frames outside a pick or a drive
 
 Any two or more related frames are a group too, such as concept notes on one topic or a before and after. Wrap them without waiting for the operator to ask. On a canon board this wins over Frameboard's own `draw` skill, which says never to write a section.

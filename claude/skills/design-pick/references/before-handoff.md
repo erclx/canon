@@ -1,6 +1,6 @@
 ---
 title: Before the handoff
-description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the comparison with the shipped page, the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, stray-value, and text-style measures, and a test of a behavior round's arms against the requirements record's non-goals
+description: The checks a design-pick round takes once its capture is back and before the operator sees it, being the comparison with the shipped page, the design-taste preflight, a read of every arm against that skill's catalog of tells, the spacing, overlap, section, stray-value, and text-style measures, and a test of a behavior round's arms against the requirements record's non-goals
 ---
 
 # Before the handoff
@@ -47,6 +47,19 @@ canon drive <frame-address> <run.json> --json
 - Answer every finding with a fix or a reason. Uneven space is sometimes meant, so the reason can be one clause.
 - Capture again after a fix, since the operator reads the composite
 - Skip a finding on the arm's own label, which never ships
+
+### Sections and height
+
+Run this on each page the round drew on, `00-next` included, once every earlier round is showing again:
+
+```bash
+canon design board <project>/<page> --json
+```
+
+- Wrap each frame under `loose` in its group's section per `sections.md` beside this file, or name why it stands alone
+- On `tooTall`, start the next round on `<page>-2` per `drawing.md` beside this file, and leave the rounds already drawn where they are
+- On `mixed`, move the second question to a page of its own
+- Read the page yourself for a second question where `topics` is `null`, since the command reads topics on an intake page alone
 
 ### Values off the record
 

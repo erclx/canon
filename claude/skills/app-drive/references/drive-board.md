@@ -83,6 +83,14 @@ A finding about behavior across sections, such as scroll, a sticky or pinned ele
 - Copy its source into `evidence/mocks/<section>/` like any mock, since the copy is gone once the drive closes
 - Keep composition on the board, where the options sit side by side
 
+### Before a page is shown
+
+Run `canon design board <project>/<page> --json` on each page the drive drew on, `00-current`, `00-picks`, and `00-next` included, before its address goes out for a pick or a review.
+
+- Wrap a frame under `loose` in its section, and continue a page reading `tooTall` on its `-2`
+- Read a topic page yourself for a second question, since `topics` reads `null` on a drive's page
+- Name a finding you leave, or a refusal, beside the address with its reason
+
 ### Addresses and refusals
 
 Give the operator each page's address in the turn the page is added, read off `frameboard show` as `drawing.md` states. The operator then opens a page while it holds only what was just drawn, rather than asking for the link.

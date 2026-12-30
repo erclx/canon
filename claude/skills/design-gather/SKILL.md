@@ -124,6 +124,8 @@ Lay each site out as one group per `## Layout` in `${CLAUDE_SKILL_DIR}/../design
 
 ## Step 8: hand over
 
+Run `canon design board <project>/references --json` before the address goes out. Wrap each frame under `loose` in its site's section per `${CLAUDE_SKILL_DIR}/../design-pick/references/sections.md`. Report `tooTall` or a refusal beside the address and move nothing.
+
 1. Emit the board address with the page, so the operator opens `references` directly.
 2. Report each site on one line, naming its shot count per width, its films, its DESIGN.md state, and every refusal.
 3. Report `<asset-dir>` as the folder holding every shot and film, and `<page-dir>` as the one holding the frames.
