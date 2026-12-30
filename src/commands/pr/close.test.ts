@@ -81,6 +81,45 @@ describe('canon pr close', () => {
     await rm(root, { recursive: true, force: true })
   })
 
+  it('should close with a reason naming a release the repository tagged', async () => {
+    execaSync('git', [
+      '-C',
+      root,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x',
+    ])
+    execaSync('git', ['-C', root, 'tag', 'v5.178.0'])
+    writeFileSync(
+      join(root, 'reason.md'),
+      'Closing unmerged. v5.178.0 replaces it.\n',
+    )
+
+    const { record } = await runClose(['--reason-file', 'reason.md'])
+
+    expect(record.reason).toBe('closed')
+  })
+
+  it('should say how to reword a reason refused for a version', async () => {
+    writeFileSync(
+      join(root, 'reason.md'),
+      'Closing unmerged. v167.2 replaces it.\n',
+    )
+
+    const { record } = await runClose(['--reason-file', 'reason.md'])
+
+    expect(record.reason).toBe('reason-unpublishable')
+    expect(record.message).toContain('without its `v`')
+  })
+
   it('should post the reason, close, and delete the branch', async () => {
     const run = await runClose(['--reason-file', 'reason.md'])
 

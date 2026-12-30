@@ -7,7 +7,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execa } from 'execa'
+import { execa, execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, RUN_TIMEOUT_MS, writeFakeGh } from '@/commands/pr/fixture'
 import { UI_PASS_MARKER } from '@/pr/tick'
@@ -123,6 +123,39 @@ describe('canon pr body', () => {
         expect(existsSync(written())).toBe(false)
       },
     )
+
+    it('should say how to reword a refused version', async () => {
+      writeFileSync(bodyFile, '## Summary\n\n- Ships the v228.6 track.\n')
+
+      const { record } = await runBody(['7', '--file', bodyFile])
+
+      expect(record.message).toContain('without its `v`')
+    })
+
+    it('should send a body naming a release the repository tagged', async () => {
+      execaSync('git', ['-C', tempDir, 'init', '-q'])
+      execaSync('git', [
+        '-C',
+        tempDir,
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'x',
+      ])
+      execaSync('git', ['-C', tempDir, 'tag', 'v5.178.0'])
+      writeFileSync(bodyFile, '## Summary\n\n- Broken since v5.178.0.\n')
+
+      const { record } = await runBody(['7', '--file', bodyFile])
+
+      expect(record.reason).toBe('patched')
+    })
   })
 
   it('should refuse a missing file as file-missing before reading the pull request', async () => {

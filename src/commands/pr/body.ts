@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { intro, logInfo, logStep, outro } from '@/cli/ui'
 import { scanPhaseLabels } from '@/labels/phase'
+import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import {
   carryMarkerLines,
   type MarkerLine,
@@ -85,7 +86,8 @@ export function registerBody(pr: Command): void {
         '',
         'A body from --file is scanned for phase labels, board identifiers, and',
         'session links before it is sent, since no hook scans a body edit.',
-        'Every refusal sends nothing.',
+        'A version such as v1.2.3 passes when the repository has a tag of that',
+        'exact name. Every refusal sends nothing.',
         '',
         'Read `reason` on the JSON record:',
         '  patched        the body was sent, with `carried` naming the parts',
@@ -130,32 +132,38 @@ type Composed =
       readonly kind: 'refused'
       readonly reason: BodyReason
       readonly extra?: Record<string, unknown>
+      /** How to fix the text, said after the reason. */
+      readonly advice?: string
     }
 
 /** The file with the live owned parts carried in, refused when it changes one or fails the scan. */
-function composeFromFile(
+async function composeFromFile(
+  root: string,
   live: string,
   file: string,
   path: string,
   branch: string,
-): Composed {
+): Promise<Composed> {
   const carry = carryMarkerLines(live, file)
   if (carry.kind === 'refused') {
     const { reason, markers } = carry
     return { kind: 'refused', reason, extra: { markers } }
   }
-  const scan = scanPhaseLabels({
-    title: '',
-    body: carry.body,
-    headRefName: branch,
-  })
+  const text = { title: '', body: carry.body, headRefName: branch }
+  const releases = await readReleaseTags(root, text)
+  const scan = scanPhaseLabels(text, releases.tags)
   const hits = [
     ...scan.phaseLabels,
     ...scan.boardReferences,
     ...scan.sessionLinks,
   ]
   return hits.length > 0
-    ? { kind: 'refused', reason: 'scan-failed', extra: { hits } }
+    ? {
+        kind: 'refused',
+        reason: 'scan-failed',
+        extra: { hits },
+        advice: rewordAdvice(scan, releases.isUnread),
+      }
     : { ...carry, source: path }
 }
 
@@ -196,7 +204,17 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
   const refuseBody = (
     reason: BodyReason,
     extra: Record<string, unknown> = {},
-  ): number => refuseWith(reason, BODY_REFUSALS[reason], emitJson, root, extra)
+    advice?: string,
+  ): number =>
+    refuseWith(
+      reason,
+      advice === undefined
+        ? BODY_REFUSALS[reason]
+        : `${BODY_REFUSALS[reason]} ${advice}`,
+      emitJson,
+      root,
+      extra,
+    )
 
   if (isReel === (opts.file !== undefined)) return refuseBody('bad-mode')
 
@@ -219,9 +237,9 @@ async function runBody(number: string, opts: BodyOptions): Promise<number> {
   const composed =
     opts.file === undefined
       ? await composeReel(root, pullNumber, live)
-      : composeFromFile(live, file, opts.file, identity.branch)
+      : await composeFromFile(root, live, file, opts.file, identity.branch)
   if (composed.kind === 'refused') {
-    return refuseBody(composed.reason, composed.extra)
+    return refuseBody(composed.reason, composed.extra, composed.advice)
   }
 
   const report = (

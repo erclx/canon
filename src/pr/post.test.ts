@@ -119,6 +119,21 @@ describe('post', () => {
       },
     )
 
+    it('should send a review naming a tagged release', async () => {
+      const { api, sent } = fakeApi()
+      const body = '## Review\n\nBroken since v5.178.0.\n'
+
+      const record = await post(api, {
+        number: 7,
+        body,
+        target: { kind: 'review' },
+        releaseTags: new Set(['v5.178.0']),
+      })
+
+      expect(record.reason).toBe('posted')
+      expect(sent.map((write) => write.body)).toEqual([body])
+    })
+
     it('should refuse an empty body as bad-input and call nothing', async () => {
       const { api, reads, sent } = fakeApi()
 

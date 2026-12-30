@@ -17,6 +17,7 @@ import {
 } from '@/commands/pr/pull'
 import { gitEnv } from '@/git/env'
 import type { BodyScan } from '@/labels/body-scan'
+import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import {
   type CalloutReport,
   post,
@@ -123,6 +124,8 @@ export function registerPost(pr: Command): void {
         '',
         'The scan is the one `canon labels scan --body-file` runs. A phase label, a',
         'board identifier, a session link, or a banned character refuses the post.',
+        'A version such as v1.2.3 passes when the repository has a tag of that exact',
+        'name, read from the checkout and then from origin.',
         'Density on a post heading is reported in `density` and never blocks.',
         '',
         'An edit takes the id a post answered with. There is no edit of the last',
@@ -622,10 +625,16 @@ async function runPost(
     return refuse('file-missing', POST_REFUSALS['file-missing'], { file: path })
   }
 
+  const releases = await readReleaseTags(root, {
+    title: '',
+    body,
+    headRefName: '',
+  })
   const record = await post(postApi(root, number), {
     number: Number(number),
     body,
     target,
+    releaseTags: releases.tags,
   })
   warnScan(record.scan)
   const density = record.scan.postDensity
@@ -642,9 +651,13 @@ async function runPost(
         : mayHaveLanded
           ? MAY_HAVE_LANDED
           : POST_REFUSALS[reason]
+    const advice =
+      reason === 'scan-failed'
+        ? rewordAdvice(record.scan.labels, releases.isUnread)
+        : undefined
     return refuse(
       reason,
-      detail === undefined ? message : `${detail} ${message}`,
+      [detail, message, advice].filter((part) => part !== undefined).join(' '),
       {
         density,
         ...(detail !== undefined && { detail }),

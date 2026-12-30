@@ -101,6 +101,15 @@ describe('checkReason', () => {
     expect(findings.phaseLabels).not.toEqual([])
   })
 
+  it('should pass a tagged release', () => {
+    const findings = checkReason(
+      'Closing unmerged. v5.178.0 replaces it.',
+      new Set(['v5.178.0']),
+    )
+
+    expect(findings.isClean).toBe(true)
+  })
+
   it('should flag a session link', () => {
     const findings = checkReason(
       `${REASON} https://claude.ai/code/session_01ABCdefGHIjklMNOpqrSTU`,

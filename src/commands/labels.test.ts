@@ -436,6 +436,75 @@ describe('canon labels scan text checks', { timeout: RUN_TIMEOUT_MS }, () => {
   })
 })
 
+describe('canon labels scan release tags', { timeout: RUN_TIMEOUT_MS }, () => {
+  let dir: string
+
+  /** Scans the payload GitHub hands the gate for a posted review. */
+  async function scanReview(body: string) {
+    const event = join(dir, 'event.json')
+    await writeFile(event, JSON.stringify({ review: { body } }))
+    const result = await execa(
+      process.execPath,
+      [CLI, 'labels', 'scan', '--json', '--event', event],
+      { cwd: join(dir, 'clone'), reject: false, timeout: RUN_TIMEOUT_MS },
+    )
+    return {
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+      exitCode: result.exitCode,
+      stderr: result.stderr,
+    }
+  }
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'canon-labels-scan-'))
+    const origin = join(dir, 'origin')
+    execaSync('git', ['init', '-q', origin])
+    execaSync('git', [
+      '-C',
+      origin,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x',
+    ])
+    execaSync('git', ['-C', origin, 'tag', 'v5.178.0'])
+    execaSync('git', [
+      'clone',
+      '-q',
+      '--depth=1',
+      '--no-tags',
+      `file://${origin}`,
+      join(dir, 'clone'),
+    ])
+  })
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('should pass a posted review naming a release only the remote has tagged', async () => {
+    const { record, exitCode } = await scanReview('Broken since v5.178.0.')
+
+    expect(record).toMatchObject({ phaseLabels: [], semverTags: ['v5.178.0'] })
+    expect(exitCode).toBe(0)
+  })
+
+  it('should refuse an untagged version and say how to reword it', async () => {
+    const { record, exitCode, stderr } = await scanReview('Since `v9.9.9`.')
+
+    expect(record.boardReferences).toEqual(['v9.9.9'])
+    expect(exitCode).toBe(2)
+    expect(stderr).toContain('without its `v`')
+  })
+})
+
 describe('canon labels scan release type', { timeout: RUN_TIMEOUT_MS }, () => {
   let repo: string
 

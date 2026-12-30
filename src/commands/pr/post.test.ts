@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execa } from 'execa'
+import { execa, execaSync } from 'execa'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLI, RUN_TIMEOUT_MS } from '@/commands/pr/fixture'
 
@@ -419,6 +419,40 @@ describe('canon pr post', () => {
       exit: 1,
     })
     expect(writes()).toEqual([])
+  })
+
+  it('should say how to reword a refused version and that the tags went unread', async () => {
+    writeFileSync(bodyFile, 'Broken since v9.9.9.\n')
+
+    const { record } = await runPost(['7', '--body-file', bodyFile])
+
+    expect(record.message).toContain('without its `v`')
+    expect(record.message).toContain('could not be read')
+  })
+
+  it('should post a review naming a release the repository tagged', async () => {
+    execaSync('git', ['-C', dir, 'init', '-q'])
+    execaSync('git', [
+      '-C',
+      dir,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x',
+    ])
+    execaSync('git', ['-C', dir, 'tag', 'v5.178.0'])
+    writeFileSync(bodyFile, 'Broken since v5.178.0.\n')
+
+    const { record } = await runPost(['7', '--body-file', bodyFile, '--review'])
+
+    expect(record.reason).toBe('posted')
   })
 
   it('should post past a density finding and carry it in the record', async () => {
