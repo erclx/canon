@@ -7,6 +7,7 @@ import { registerEvidence } from '@/commands/pr/evidence'
 import { registerLift } from '@/commands/pr/lift'
 import { registerMerge } from '@/commands/pr/merge'
 import { registerClose } from '@/commands/pr/close'
+import { registerHold } from '@/commands/pr/hold'
 import { registerPreview } from '@/commands/pr/preview'
 import { registerLocal } from '@/commands/pr/local'
 import { registerTick } from '@/commands/pr/tick'
@@ -40,6 +41,8 @@ export function register(program: Command): void {
   registerLift(pr)
 
   registerMerge(pr)
+
+  registerHold(pr)
 
   registerClose(pr)
 

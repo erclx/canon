@@ -29,6 +29,7 @@ export interface RestPull {
   /** The squash commit once merged, and a test merge of the open branch before that. */
   readonly merge_commit_sha?: string | null
   readonly draft?: boolean
+  readonly labels?: readonly { readonly name?: string }[]
   readonly user?: { readonly type?: string }
   /** How the author stands to the repository, such as `OWNER` or `NONE`. */
   readonly author_association?: string
