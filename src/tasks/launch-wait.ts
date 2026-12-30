@@ -107,7 +107,7 @@ export async function readLaunchable(
   if (targets.length > 1) {
     return refuse(
       'several-plans',
-      `${task} links ${targets.length} plans, so no single plan is the one to dispatch.`,
+      `${task} links ${targets.length} plans, so no single plan is the one to dispatch. Give each plan its own row with: canon tasks split ${task}`,
       targets,
     )
   }

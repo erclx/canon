@@ -177,7 +177,11 @@ describe('readLaunchable', () => {
 
     const outcome = await readLaunchable(ROOT, 'v1.1-row')
 
-    expect(outcome).toMatchObject({ ok: false, reason: 'several-plans' })
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: 'several-plans',
+      message: expect.stringContaining('canon tasks split v1.1-row'),
+    })
   })
 
   it('should refuse a name that only prefixes a task', async () => {
