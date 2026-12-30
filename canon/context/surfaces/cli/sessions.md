@@ -15,7 +15,6 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 
 Holds the readers and writers behind `canon pr`, over REST wherever GitHub offers it. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
 
-- `hold.ts` owns the `hold` label behind `canon pr hold`. `merge.ts` reads it first and again just before the write, since the check and base reads between take seconds
 - `rest.ts` is the one boundary where REST payloads take the folder's field names
 - `head.ts` and `checks.ts` key on the remote tip, not the local branch. `checks-wait.ts` ends only when two reads agree, since GitHub lists a job once those it needs finish
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
@@ -27,6 +26,7 @@ Holds the readers and writers behind `canon pr`, over REST wherever GitHub offer
 Holds the loop behind `pr merge --when-ready` and the release after it, both over injected reads. `src/commands/pr/merge-wave.ts` wires them, and `src/version/installs.ts` upgrades each `canon` on `PATH`.
 
 - Each lift read and merge is a fresh `canon` process, since a wave can change the merge code the loop started with
+- `src/pr/hold.ts` owns the label behind `canon pr hold`. `merge.ts` reads it first and again just before the write, since the check and base reads between take seconds
 - A run opens by clearing rows a stopped run left, through `finishStoppedArchives` in `src/tasks/archive.ts`, since a stop can fall between a task's move and its row's removal
 - `src/commands/pr/main-code.ts` hands every merge in this checkout to the main worktree's `src/cli.ts`, so a branch's merge code runs only once it lands
 - It refuses `checkout-behind` when that worktree is off main or its code differs from `origin/main`
