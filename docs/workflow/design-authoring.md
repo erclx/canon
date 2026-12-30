@@ -58,18 +58,26 @@ After the first layout pick, an app surface or a page is offered a clickable pro
 - It saves for real only where saving is what you are judging, in a throwaway place it names on screen.
 - You are asked for the pick again once you have used it, since using a layout can change your mind.
 
+The prototype lives in the product's own project, in the `Prototypes` home folder, so every session finds the same one. An app and its landing page have one each.
+
+It outlives the first release. A session trying a new feature first brings the parts it touches up to date with the app, and tells you which parts it did not check.
+
+- An older prototype is copied to its product's project, versions included, the first time it needs a change. The old one stays, so links to it still open.
+- Past about 20 pages, a session offers to split the project by area.
+
 ## Where a round drafts
 
 A pick drafts on `.canon/board/` at the main root, in a project its origin decides.
 
-| The pick started from               | Project                                              |
-| ----------------------------------- | ---------------------------------------------------- |
-| A drive finding or an intake item   | That drive's project, with the decision written back |
-| A question in a groundwork track    | The track's `groundwork-<nn>` project                |
-| A surface a groundwork already drew | That track's project, with the decision written back |
-| Any other ask of yours              | `pick-<nn>-<topic>`, in the `Picks` home folder      |
+| The pick started from               | Project                                                   |
+| ----------------------------------- | --------------------------------------------------------- |
+| A drive finding or an intake item   | That drive's project, with the decision written back      |
+| A question in a groundwork track    | The track's `groundwork-<nn>` project                     |
+| A surface that has a prototype      | That prototype's project, in the `Prototypes` home folder |
+| A surface a groundwork already drew | That track's project, with the decision written back      |
+| Any other ask of yours              | `pick-<nn>-<topic>`, in the `Picks` home folder           |
 
-A standalone pick draws what won on `00-next`, and a second question on the same topic adds a page to the same project. A drive keeps `00-picks`, one page holding only what you picked, updated as each pick lands.
+A standalone pick draws what won on `00-next`, and a second question on the same topic adds a page to the same project. A lesson or a diagram drawn to explain something is filed under `Teach`. A drive keeps `00-picks`, one page holding only what you picked, updated as each pick lands.
 
 - Name a project in the ask to place a round elsewhere, or correct the groundwork a round says it joined, and name sites in a `canon:design-gather` ask to replace the default list it captures
 - Use `canon:app-drive` when there is a built app to try and `canon:design-pick` when there is something to sketch
