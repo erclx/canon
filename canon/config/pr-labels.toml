@@ -117,16 +117,9 @@ release-managed = [
   "claude/.claude-plugin/",
 ]
 # Written by a command, riding in the commit that changed its source.
-generated = [
-  "assets/evidence/home/",
-  "canon/config/baseline.json",
-]
+generated = ["assets/evidence/home/", "canon/config/baseline.json"]
 # Formatting configuration nobody reviews for behavior.
-formatting = [
-  ".oxfmtrc.jsonc",
-  ".prettierrc",
-  ".lintstagedrc",
-]
+formatting = [".oxfmtrc.jsonc", ".prettierrc", ".lintstagedrc"]
 # Notices GitHub reads by name, which belong to no domain.
 policy = ["LICENSE", "SECURITY.md"]
 
