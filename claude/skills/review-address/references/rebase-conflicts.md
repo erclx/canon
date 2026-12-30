@@ -34,6 +34,7 @@ These rules apply to a hunk from the rebase and a hunk from the stash pop alike:
 
 - Never take one side wholesale with `--ours` or `--theirs`. Both sides are valid content, so the drop is silent and passes every check.
 - Never resolve a generated file by hand, such as an `index.md` carrying no `auto: false`. Take either side and let the regen below rebuild it.
+- Never resolve a screenshot by hand. Take either side so the rebase can go on, then retake it on the rebased branch and push it with the fixes.
 - Where two branches wrote prose into one file, keep both sides and rewrite what the merge broke, such as a count opening a section
 - Both sides of every hunk sit in the conflict and `git log origin/main` names what landed, so never wait on the orchestrator for context
 
