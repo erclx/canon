@@ -85,13 +85,13 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 
 - `--role worker` writes `/canon:auto-ship <plan>` from the plan the task links, and refuses `no-plan` for a task linking none
 - `--role planner` writes the `role-planner` then `plan-change` command for the task. For a planner kept open, pass `--shared` in place of the task, per `orchestrator-planner-reuse.md`.
-- `--role reviewer` and `--role ui-reviewer` take `--pr <number>` and write the `role-reviewer` command, then `review-pr` or `review-ui`. A code reviewer takes sibling facts as lines.
+- `--role reviewer` or `ui-reviewer` takes `--pr <number>` and runs `review-pr` or `review-ui`, with sibling facts as lines for a code reviewer. `--role judge` is in `orchestrator-design-launch.md`.
 - `--line <text>` adds one context line, and repeats. Carry only what `### What the brief may carry` in `orchestrator-launch.md` allows, never a plan fact or a line `add` fills in itself.
 - `--merge-order <text>` writes the one lead line the file carries. The verb drops it while no two queued worker plans share a file, and says so in the record.
 
 Branch on the record's `ok` and `reason` rather than the exit. A `dropped` row has launched, so run `canon dispatch launched --json`, which records its builder and moves the row, never a promote by hand. Report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
 
-The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
+The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. A judge's fence keeps those clauses, since its brief matches the background one word for word. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
 
 ### What the verb fills in
 

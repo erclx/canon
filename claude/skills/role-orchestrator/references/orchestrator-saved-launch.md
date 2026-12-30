@@ -29,6 +29,7 @@ At most 5 rows per wave.
 
 - If a permission check refuses a command, send the controller the exact command rather than working around it.
 - **Builders:** Do not wait on the macOS tests.
+- **Judge:** Open every frame at both widths.
 ```
 
 A file holding four plain lines and no heading, such as `Builders: by hand`, is the older shape. It means the same and adds no line to a prompt. Move it to the two lists the next time the operator asks for a change to it.
@@ -52,11 +53,11 @@ The line sets the most rows `canon tasks waves` puts in one wave, on every split
 
 ## In every prompt
 
-Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the four role names above and a colon. Then it reaches that role alone, and the prompt leaves the name out.
+Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the five role names, being the four above and `Judge`, and a colon. Then it reaches that role alone, and the prompt leaves the name out.
 
 - Write each wish as one list item on one line. The verbs refuse `malformed-launch` on a paragraph, a nested item, or a code fence under the heading, and name the line.
 - They refuse a list item anywhere else in the file unless it says where a role runs, since a misspelled heading would otherwise drop the whole list
-- A name that is none of the four, such as `**Note:**`, goes to every role as written
+- A name that is none of the five, such as `**Note:**`, goes to every role as written
 - Keep out what one task needs, which is a `--line` on its row, and anything a role's own skill already states
 
 ## After a change

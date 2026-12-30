@@ -53,6 +53,10 @@ interface AddOptions extends RootOptions {
   readonly pr?: string
   readonly wave?: string
   readonly shared?: boolean
+  readonly topic?: string
+  readonly table?: string
+  readonly log?: string
+  readonly for?: string
   readonly plan?: string
   readonly planFirst?: boolean
   readonly anySize?: boolean
@@ -80,6 +84,7 @@ interface LinesOptions extends RootOptions {
 interface RemoveOptions extends RootOptions {
   readonly wave?: string
   readonly shared?: boolean
+  readonly topic?: string
   readonly role?: string
   readonly plan?: string
 }
@@ -91,7 +96,10 @@ const REFUSALS_HELP = [
   '             --plan-first on a task that already links a plan, or --plan',
   '             off a plain worker row, a reviewer row with neither --pr nor',
   '             --wave, --wave beside a task, --pr, or another role, or',
-  '             --shared beside a task, --wave, --pr, or a role but planner',
+  '             --shared beside a task, --wave, --pr, or a role but planner,',
+  '             --role judge with no --topic or no --table, --topic holding a',
+  '             space or a slash, or --topic, --table, --log, or --for on',
+  '             another role',
   '  no-task    no live task under .canon/tasks/ matches the argument',
   '  no-plan    a plain worker row whose task links no plan file, links several',
   '             with no --plan naming one, or does not link the one named',
@@ -194,6 +202,10 @@ async function runAdd(
     task,
     wave: opts.wave,
     shared: opts.shared,
+    topic: opts.topic,
+    table: opts.table,
+    log: opts.log,
+    designSession: opts.for,
     role: opts.role,
     model: opts.model,
     effort: opts.effort,
@@ -239,6 +251,13 @@ async function runAdd(
   )
 }
 
+function removalTarget(task: string | undefined, opts: RemoveOptions): string {
+  if (opts.shared) return 'the shared planner'
+  if (opts.topic !== undefined) return `the judge for ${opts.topic}`
+
+  return task ?? `wave-${opts.wave}`
+}
+
 async function runRemove(
   task: string | undefined,
   opts: RemoveOptions,
@@ -248,6 +267,7 @@ async function runRemove(
     task,
     wave: opts.wave,
     shared: opts.shared,
+    topic: opts.topic,
     role: opts.role,
     plan: opts.plan,
   })
@@ -261,9 +281,7 @@ async function runRemove(
       logStep(outcome.path)
       if (outcome.removed.length === 0) {
         const plan = opts.plan === undefined ? '' : ` on ${opts.plan}`
-        const target = opts.shared
-          ? 'the shared planner'
-          : (task ?? `wave-${opts.wave}`)
+        const target = removalTarget(task, opts)
         logInfo(`Nothing queued for ${target}${plan}, so nothing was removed.`)
       }
       for (const entry of outcome.removed) {
@@ -511,9 +529,9 @@ export function register(program: Command): void {
         'It reads the list under "## In every prompt" in .canon/dispatch/launch.md',
         'and never writes. Append what it prints to a prompt started in the',
         'background, since a queued one already carries it. An item opening on',
-        'Builders, Planner, Code reviewer, or UI reviewer and a colon reaches that',
-        'role alone, without the name, and any other item reaches every role. A',
-        'missing file or an empty list prints nothing and exits 0.',
+        'Builders, Planner, Code reviewer, UI reviewer, or Judge and a colon',
+        'reaches that role alone, without the name, and any other item reaches',
+        'every role. A missing file or an empty list prints nothing and exits 0.',
         '',
         'Refusals:',
         '  bad-input         --role names no role',
@@ -715,7 +733,7 @@ export function register(program: Command): void {
     .description('Queue one session prompt for a task, replacing a queued one')
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave or --shared',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, or --shared',
     )
     .helpOption('-h, --help', 'Show this help message')
     .requiredOption('--role <role>', `One of ${PROMPT_ROLES.join(', ')}`)
@@ -742,6 +760,22 @@ export function register(program: Command): void {
     .option(
       '--shared',
       'Queue the one planner kept open for every row, in place of the task, with --role planner',
+    )
+    .option(
+      '--topic <topic>',
+      'Topic of the design session a judge row serves, in place of the task, with --role judge',
+    )
+    .option(
+      '--table <path>',
+      'Verdict file a judge row writes, required with --role judge',
+    )
+    .option(
+      '--log <path>',
+      'Drive log a judge row reads first, left out when there is none',
+    )
+    .option(
+      '--for <sessionId>',
+      'Full sessionId of a design session already running, which a judge row joins',
     )
     .option(
       '--plan <path>',
@@ -782,6 +816,11 @@ export function register(program: Command): void {
         'plans each task the controller messages it and stays open. A second',
         '--shared replaces the first.',
         '',
+        'A judge row names no task and sits under its own judge-<topic> heading.',
+        'It runs role-judge on the rounds a design session sends it and writes its',
+        'verdicts to --table. Pass --for when that session already runs, so the',
+        'prompt names it.',
+        '',
         'A worker row with --plan-first runs /canon:auto-ship --plan-first on the',
         'task instead, and takes its branch from the plan the task links once that',
         'session writes one, naming the row by label under claimUnread until then.',
@@ -797,9 +836,9 @@ export function register(program: Command): void {
         'already queued, named under refreshed.',
         '',
         'A task and role already queued is replaced, so a retried call lands once,',
-        'and a wave and role the same way. A task split into several plans takes',
-        'one worker row per plan, each queued with --plan, and a repeat replaces',
-        'that plan alone.',
+        'and so is a wave and role or a judge on one topic. A task split into',
+        'several plans takes one worker row per plan, each queued with --plan, and',
+        'a repeat replaces that plan alone.',
         '',
         'Rows follow the order of priority.md, and a row off the board goes last.',
         '',
@@ -808,7 +847,7 @@ export function register(program: Command): void {
         'basename, the slug the plan slug for a worker, the task stem past its',
         'label for a planner or a plan-first worker, and the --pr number for a',
         'reviewer or wave<n> with --wave. A ui-reviewer row opens on reviewer-ui,',
-        'and a --shared planner takes the slug talk.',
+        'a --shared planner takes the slug talk, and a judge takes its --topic.',
         'The operator passes it to claude -n or /rename.',
         '',
         'Every add reads the claim on each worker branch, refusing a new row whose',
@@ -832,6 +871,9 @@ export function register(program: Command): void {
         '    --model sonnet --effort high --controller <sessionId> --json',
         '  canon dispatch prompts add --shared --role planner \\',
         '    --model opus --effort high --controller <sessionId> --json',
+        '  canon dispatch prompts add --role judge --topic logo \\',
+        '    --table .canon/tmp/logo/judge.md --model opus --effort high \\',
+        '    --controller <sessionId> --json',
         '',
       ].join('\n'),
     )
@@ -844,7 +886,7 @@ export function register(program: Command): void {
     .description("Drop a task's queued prompts once their sessions launched")
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave or --shared',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, or --shared',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option(
@@ -856,6 +898,10 @@ export function register(program: Command): void {
       "Drop a wave's shared reviewer rows, in place of the task",
     )
     .option('--shared', "Drop the shared planner's row, in place of the task")
+    .option(
+      '--topic <topic>',
+      "Drop the judge's row for one topic, in place of the task",
+    )
     .option(
       '--plan <path>',
       'Drop the worker row on one plan alone, by path or slug, for a split task',
@@ -874,8 +920,10 @@ export function register(program: Command): void {
         '',
         'Refusals:',
         '  bad-input  --role names no role, --plan off a worker row, none or more',
-        '             than one of a task, --wave, and --shared, --wave with a worker',
-        '             or planner role, or --shared with any role but planner',
+        '             than one of a task, --wave, --topic, and --shared, --wave',
+        '             with a role but the two reviewers, --shared with a role but',
+        '             planner, --topic with a role but judge, --topic holding a',
+        '             space or a slash, or --role judge with no --topic',
         '  malformed  a hand edit broke the prompts file, which is left as it is',
         '',
         ...EXIT_HELP,
@@ -885,6 +933,7 @@ export function register(program: Command): void {
         '  canon dispatch prompts rm v199.8 --role worker --plan second-slice',
         '  canon dispatch prompts rm --wave 2 --role reviewer',
         '  canon dispatch prompts rm --shared',
+        '  canon dispatch prompts rm --topic logo',
         '  canon dispatch prompts rm v199.6 --json',
         '',
       ].join('\n'),
@@ -950,8 +999,8 @@ export function register(program: Command): void {
         'the orchestrator watch matches against the session roster. A row carries',
         'its session name under name, absent on a row an older binary queued, and',
         'how many of its last lines were saved ones under savedLines. The shared',
-        'planner row carries shared: true. Rows read in the order of priority.md',
-        'as of the last add, rm, or refresh.',
+        'planner row carries shared: true, and a judge row its topic. Rows read in',
+        'the order of priority.md as of the last add, rm, or refresh.',
         '',
         'Refusals:',
         '  malformed  a hand edit broke the prompts file',
