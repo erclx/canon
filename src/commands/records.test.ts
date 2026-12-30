@@ -1,4 +1,5 @@
 import {
+  link,
   mkdir,
   mkdtemp,
   readdir,
@@ -141,6 +142,26 @@ describe('canon records prune-tmp', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       candidates: [{ path: '.canon/tmp/free' }],
       cited: [{ path: '.canon/tmp/held', citedBy: ['.canon/tasks/v1.md'] }],
+    })
+  })
+
+  it('should show what a removal frees beside the size', async () => {
+    await writeOld('.canon/tmp/free/linked.js')
+    await link(
+      join(root, '.canon/tmp/free/linked.js'),
+      join(root, 'elsewhere.js'),
+    )
+    const args = ['records', 'prune-tmp', '--root', root]
+
+    const [table, json] = await Promise.all([
+      runCli(args),
+      runCli([...args, '--json']),
+    ])
+
+    expect(table.stderr).toMatch(/path +files +size +frees +newest/)
+    expect(table.stderr).toMatch(/tmp\/free +2 +2B +1B +2026-01-01/)
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      candidates: [{ path: '.canon/tmp/free', bytes: 2, freed: 1 }],
     })
   })
 

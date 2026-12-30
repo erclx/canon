@@ -5,7 +5,7 @@ import { RECORD_LAYOUT_MOVES } from '@/migrate/record-layout'
 import { PROMOTED_FOLDERS } from '@/migrate/scratch-evidence'
 import { RECORD_ROOTS, recordDir, SCRATCH } from '@/roots/record'
 import { citedScratch } from '@/records/cited-scratch'
-import { day, newestMtime } from '@/records/size'
+import { day, type LinkedFile, linkedFiles, newestMtime } from '@/records/size'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -58,6 +58,8 @@ export interface PruneUnit {
   readonly path: string
   readonly files: number
   readonly bytes: number
+  /** The bytes a removal gives back, leaving out a file still linked from outside the unit. */
+  readonly freed: number
   /** `YYYY-MM-DD` of the most recently modified file, absent when the unit holds none. */
   readonly newest?: string
 }
@@ -107,6 +109,7 @@ interface RawUnit {
   readonly path: string
   readonly files: number
   readonly bytes: number
+  readonly freed: number
   readonly newestMs?: number
   readonly targets: readonly string[]
 }
@@ -115,11 +118,34 @@ function describeFailure(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason)
 }
 
+/**
+ * The part of `bytes` that comes back when every path behind it goes. `bytes` counts a linked
+ * file once per path, so each is taken out, then added back once when all its links are here.
+ */
+export function freedBytes(
+  bytes: number,
+  linked: readonly LinkedFile[],
+): number {
+  const found = new Map<string, number>()
+  let freed = bytes
+
+  for (const file of linked) {
+    const key = `${file.dev}:${file.ino}`
+    const seen = (found.get(key) ?? 0) + 1
+    found.set(key, seen)
+    freed -= file.bytes
+    if (seen === file.links) freed += file.bytes
+  }
+
+  return freed
+}
+
 function toPublic(unit: RawUnit): PruneUnit {
   return {
     path: unit.path,
     files: unit.files,
     bytes: unit.bytes,
+    freed: unit.freed,
     newest: unit.newestMs === undefined ? undefined : day(unit.newestMs),
   }
 }
@@ -139,12 +165,23 @@ async function listDir(dir: string): Promise<Dirent[]> {
   )
 }
 
-async function statFile(
-  path: string,
-): Promise<{ files: number; bytes: number; newest: number } | undefined> {
+async function statFile(path: string): Promise<
+  | {
+      files: number
+      bytes: number
+      newest: number
+      linked: readonly LinkedFile[]
+    }
+  | undefined
+> {
   try {
     const info = await stat(path)
-    return { files: 1, bytes: info.size, newest: info.mtimeMs }
+    return {
+      files: 1,
+      bytes: info.size,
+      newest: info.mtimeMs,
+      linked: linkedFiles(info),
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
@@ -160,6 +197,7 @@ async function unitFromFolder(
     path: displayPath,
     files: info?.files ?? 0,
     bytes: info?.bytes ?? 0,
+    freed: info ? freedBytes(info.bytes, info.linked) : 0,
     newestMs: info?.newest,
     targets: [absPath],
   }
@@ -176,6 +214,7 @@ async function unitFromFile(
     path: displayPath,
     files: info.files,
     bytes: info.bytes,
+    freed: freedBytes(info.bytes, info.linked),
     newestMs: info.newest,
     targets: [absPath],
   }
@@ -216,6 +255,10 @@ async function groupedUnit(
     path: displayPath,
     files: count,
     bytes,
+    freed: freedBytes(
+      bytes,
+      infos.flatMap((info) => info?.linked ?? []),
+    ),
     newestMs,
     targets: members.map((member) => member.path),
   }

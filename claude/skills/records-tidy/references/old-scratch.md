@@ -38,11 +38,13 @@ Each entry takes the first row that fits it. Leave out `.canon/tmp/records-tidy`
 | -------------------------------------------------------------- | ------------------------------------- |
 | Holds unsaved git work                                         | Its own, saying so                    |
 | Not record-named, under `hooks/`, `pr/`, `runs/`, or `render/` | One per folder, as `.canon/tmp/hooks` |
-| 10M or more, as 10 times 1024 times 1024 `bytes`               | Its own                               |
+| 10M or more, as 10 times 1024 times 1024 `freed`               | Its own                               |
 | Smaller, not record-named                                      | One for all, or its own at 5 or fewer |
 | Smaller, record-named                                          | One for all, or its own at 5 or fewer |
 
-A line holding several entries gives their count, total size, and total files. A record-named line says how many records name what it holds, each record counted once.
+A line holding several entries gives their count, their `freed` added up as `at least 38M`, and total files. A record-named line says how many records name what it holds, each record counted once.
+
+The sum is a minimum because of shared files. Two entries linking one file each leave it out of `freed`, and removing both gives its space back. The same holds across lines, so call any total over several picks `at least` too.
 
 ### The list file
 

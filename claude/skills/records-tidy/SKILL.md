@@ -28,8 +28,10 @@ Check these before Step 1, and stop on the first that fires.
 
 - `git rev-parse --path-format=absolute --git-dir` and the same call with `--git-common-dir` print different paths: `❌ Run this from the main checkout. This linked worktree holds no .canon of its own.`
 - `canon` is not on the path: `❌ canon is not on PATH, so nothing can be listed.`
-- `canon records prune-tmp --json` has no `cited` key, or a folder in `canon records size --json` has no `known` key: `❌ This canon is too old to tidy safely. Run canon upgrade, then try again.`
-- Either command refuses: stop with its `message`
+- A record lacks a key named below: `❌ This canon is too old to tidy safely. Run canon upgrade, then try again.`
+- Either command below refuses: stop with its `message`
+
+The keys are `cited` in `canon records prune-tmp --json`, `freed` on each entry it lists, and `known` on each folder in `canon records size --json`.
 
 Then move to the folder `root` names in the size record, and run every command below from there, since each path starts at the project root.
 
@@ -87,7 +89,7 @@ Write a size the way canon does, such as `36B` or `7.0M`. For a folder no record
 
 Each tells the operator what they would lose.
 
-- Scratch reads `no backup` always, and an entry on its own line goes by its own path, such as `.canon/tmp/pr/review/4038`
+- Scratch gives `freed` as its size and always reads `no backup`. An entry on its own line goes by its own path, such as `.canon/tmp/pr/review/4038`.
 - A design round gives its name and its newest frame's `modifiedAt`, never the project's own, which filing it moves
 - A video folder or render reads `clips not in the backup`, and names a tracked copy in the project when `cmp` finds the same bytes
 - A design round, video, or stray folder names each record that points at it
@@ -105,8 +107,8 @@ Print the list, then the question, then end the turn:
 **Old scratch**
 
 1. `.canon/tmp/old-spike`, 424M, 30229 files, no backup, named by 2 records
-2. 36 smaller entries, 38M, 3412 files, no backup, named by 117 records
-3. `.canon/tmp/hooks`, 1793 entries, 7.0M, 1793 files, no backup
+2. 36 smaller entries, at least 38M, 3412 files, no backup, named by 117 records
+3. `.canon/tmp/hooks`, 1793 entries, at least 7.0M, 1793 files, no backup
 
 **Stray folders**
 
@@ -178,7 +180,7 @@ Never pass `-f`, and never remove `.canon/`, `.canon/board/`, or `.canon/video/`
 
 ## Step 9: report
 
-Say what went, how much space came back, and what was saved in Step 6. Give a line of several entries as its count rather than every path. Name anything that failed or was held back, and why. Say so when a saved file has no backup.
+Say what went, what was saved in Step 6, and how much space came back, with scratch as `at least` the sum of its `freed`. Give a line of several entries as its count rather than every path. Name anything that failed or was held back, and why. Say so when a saved file has no backup.
 
 For each removed folder whose line read `backed up`, give the command that brings it back, with the commit from Step 1:
 
