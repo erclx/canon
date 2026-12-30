@@ -34,6 +34,7 @@ export type PostRefusal =
   | 'scan-failed'
   | 'no-pull'
   | 'pin-refused'
+  | 'already-closed'
   | 'post-failed'
 
 /** What one write creates or replaces. */
@@ -153,6 +154,8 @@ interface RefusedPost {
   readonly isOk: false
   readonly reason: PostRefusal
   readonly scan: BodyScan
+  /** The review that already closes the pull request, on `already-closed` alone. */
+  readonly standing?: number
   /** What landed in threads ahead of a comment that did not, so a rerun is safe. */
   readonly halted?: ThreadReport
   readonly detail?: string
@@ -643,6 +646,46 @@ async function clearCallouts(
   return { cleared, left }
 }
 
+/** Why a review may not be written over the reviews already up. */
+interface StandingRefusal {
+  readonly reason: Extract<PostRefusal, 'already-closed' | 'post-failed'>
+  readonly detail: string
+  readonly standing?: number
+}
+
+/**
+ * Refuses a close whose own kind already ends on one, since that verdict is
+ * rewritten in place. A close the operator dismissed stands for nothing.
+ */
+async function refuseStanding(
+  api: PostApi,
+  { body, target }: Pick<PostOptions, 'body' | 'target'>,
+): Promise<StandingRefusal | undefined> {
+  const pass = passKindOf(body)
+  const isClose = target.kind === 'review' && pass?.isOpen === false
+  if (!isClose) return undefined
+
+  const reviews = await api.readReviews()
+  if (reviews.kind !== 'read') {
+    const detail = reviews.kind === 'failed' ? ` ${reviews.detail}` : ''
+    return {
+      reason: 'post-failed',
+      detail: `The reviews already up could not be read, so the text might repeat a close.${detail}`,
+    }
+  }
+
+  const newest = reviews.value.findLast(
+    (row) => passKindOf(row.body ?? '')?.family === pass.family,
+  )
+  if (newest === undefined || newest.state === 'DISMISSED') return undefined
+  if (passKindOf(newest.body ?? '')?.isOpen !== false) return undefined
+  return {
+    reason: 'already-closed',
+    detail: `Review ${newest.id} already closes this pull request, with no reopened review after it.`,
+    standing: newest.id,
+  }
+}
+
 /**
  * Scans one body and sends that string, split into threads and linked. A write
  * runs once, since a second one after a timeout would publish the text twice,
@@ -658,7 +701,9 @@ export async function post(
   const refuse = (
     reason: PostRefusal,
     detail?: string,
-    extra: Partial<Pick<RefusedPost, 'mayHaveLanded' | 'halted'>> = {},
+    extra: Partial<
+      Pick<RefusedPost, 'mayHaveLanded' | 'halted' | 'standing'>
+    > = {},
   ): RefusedPost => ({
     isOk: false,
     reason,
@@ -694,6 +739,12 @@ export async function post(
       return refuse('bad-input', notHere('review thread', target.to, number))
     }
     target = { kind: 'reply', to: comment.value.root }
+  }
+
+  const conflict = await refuseStanding(api, { body, target })
+  if (conflict !== undefined) {
+    const { reason, detail, standing } = conflict
+    return refuse(reason, detail, standing === undefined ? {} : { standing })
   }
 
   const arranged = await arrange(api, { body, target }, pull.value, answeredBy)
