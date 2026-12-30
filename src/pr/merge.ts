@@ -6,7 +6,14 @@ import {
 } from '@/labels/measurement'
 import { findBacktickSpans } from '@/markdown/backticks'
 import { bodyLines } from '@/markdown/scan'
-import { advisoryOf, type BaseReading, type ChecksGate } from '@/pr/lift'
+import {
+  advisoryOf,
+  type BaseReading,
+  type ChecksGate,
+  clearsChecks,
+  failingReason,
+  notStartedOf,
+} from '@/pr/lift'
 import { unlinkPaths } from '@/pr/links'
 import { KEY_CHANGES, readSection } from '@/pr/paths'
 import { UI_PASS_MARKER } from '@/pr/tick'
@@ -23,6 +30,8 @@ export type MergeRefusal =
   | 'page-markup'
   | 'measurement-pending'
   | 'ci-failing'
+  /** GitHub started none of the failing checks, and every other gating check passed. */
+  | 'ci-not-started'
   | 'ci-conflicted'
   | 'ci-stalled'
   | 'ci-pending'
@@ -119,6 +128,8 @@ export interface MergeOptions {
   readonly isDryRun: boolean
   /** Defaults to true, so a merge leaves the main worktree current. */
   readonly isPull?: boolean
+  /** Merges past checks GitHub never started, and past nothing else. */
+  readonly allowsNotStarted?: boolean
 }
 
 /** What happened to the local main worktree after a merge. */
@@ -138,7 +149,9 @@ export interface MergeRecord {
   readonly sha?: string
   /** Failing checks the base does not require, which the merge went past. */
   readonly advisory?: readonly string[]
-  /** The gating checks that failed, with conclusion and link, present only on `ci-failing`. */
+  /** The checks GitHub never started that the caller's flag went past. */
+  readonly notStarted?: readonly FailedCheck[]
+  /** The gating checks that failed, with conclusion and link, present only on `ci-failing` or `ci-not-started`. */
   readonly failed?: readonly FailedCheck[]
   /** The written or stamped paths the base changed since the fork point, present only on `standing-stale`. */
   readonly moved?: readonly string[]
@@ -440,15 +453,15 @@ export async function merge(
       failure: { step: 'checks' },
     })
   }
-  if (checks.state === 'failing') {
+  if (!clearsChecks(checks, opts.allowsNotStarted)) {
+    if (checks.state !== 'failing') {
+      return refused(pendingReason(checks), number, message)
+    }
     const failed = checks.failed ?? []
-    return refused('ci-failing', number, {
+    return refused(failingReason(checks), number, {
       ...message,
       ...(failed.length > 0 && { failed }),
     })
-  }
-  if (checks.state !== 'passing') {
-    return refused(pendingReason(checks), number, message)
   }
 
   const base = await api.readStanding(pull.head, pull.base)
@@ -475,6 +488,7 @@ export async function merge(
       number,
       ...credited,
       ...advisoryOf(checks),
+      ...notStartedOf(checks),
     }
   }
 
@@ -501,6 +515,7 @@ export async function merge(
       ...credited,
       sha: outcome.sha,
       ...advisoryOf(checks),
+      ...notStartedOf(checks),
       pull,
       board: await api.readBoard(),
     }

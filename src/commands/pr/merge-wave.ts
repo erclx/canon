@@ -56,6 +56,7 @@ export interface WaveOptions {
   readonly whenReady?: boolean
   readonly release?: boolean
   readonly wait?: string
+  readonly allowCiNotStarted?: boolean
 }
 
 /** The lift reads a dozen endpoints, and a merge runs the main worktree's hooks after it. */
@@ -85,6 +86,9 @@ export function waveInputProblem(
   }
   if (opts.dryRun) {
     return '--dry-run reads one pull request, so run it without --when-ready.'
+  }
+  if (opts.allowCiNotStarted) {
+    return '--allow-ci-not-started merges with no CI result, so name one pull request at a time and leave out --when-ready.'
   }
   if (opts.wait !== undefined && !/^\d+$/.test(opts.wait)) {
     return '--wait takes a whole number of seconds, zero or more.'

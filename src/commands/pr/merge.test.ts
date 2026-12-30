@@ -239,6 +239,7 @@ describe('waveInputProblem', () => {
     [[], {}],
     [['7'], {}],
     [['7'], { dryRun: true }],
+    [['7'], { allowCiNotStarted: true }],
     [['7', 'feat/next-row'], { whenReady: true }],
     [['7'], { whenReady: true, release: true, wait: '0' }],
   ])('should accept %j with %j', (pulls, opts) => {
@@ -251,6 +252,12 @@ describe('waveInputProblem', () => {
     ['a limit without the wait', ['7'], { wait: '5' }, '--when-ready'],
     ['no pull named', [], { whenReady: true }, 'by number or branch'],
     ['a dry run', ['7'], { whenReady: true, dryRun: true }, '--dry-run'],
+    [
+      'a way past CI',
+      ['7'],
+      { whenReady: true, allowCiNotStarted: true },
+      '--allow-ci-not-started',
+    ],
     ['a limit in words', ['7'], { whenReady: true, wait: '2h' }, '--wait'],
     ['a # form', ['#7'], { whenReady: true }, '#7'],
     ['zero', ['0'], { whenReady: true }, '"0"'],

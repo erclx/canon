@@ -34,7 +34,12 @@ import {
 } from '@/commands/pr/pull'
 import { handOver, readMainCode } from '@/commands/pr/main-code'
 import { runWave, waveInputProblem } from '@/commands/pr/merge-wave'
-import { readChecksGate, warnAdvisory, warnFailed } from '@/commands/pr/gates'
+import {
+  readChecksGate,
+  warnAdvisory,
+  warnFailed,
+  warnNotStarted,
+} from '@/commands/pr/gates'
 
 interface MergeCommandOptions extends ReadOptions {
   readonly dryRun?: boolean
@@ -43,6 +48,7 @@ interface MergeCommandOptions extends ReadOptions {
   readonly whenReady?: boolean
   readonly release?: boolean
   readonly wait?: string
+  readonly allowCiNotStarted?: boolean
 }
 
 export function registerMerge(pr: Command): void {
@@ -61,6 +67,10 @@ export function registerMerge(pr: Command): void {
     .option(
       '--no-pull',
       'Leave the main worktree where it is after the merge, rather than fast-forwarding it',
+    )
+    .option(
+      '--allow-ci-not-started',
+      "Merge past checks GitHub never started, on the operator's word alone",
     )
     .option(
       '--when-ready',
@@ -170,11 +180,23 @@ export function registerMerge(pr: Command): void {
         'each `{ name, conclusion, url }` and sorted by name, so a `cancelled`',
         'conclusion tells a cancelled run from a real failure.',
         '',
+        'When GitHub started none of the failing checks and every other gating',
+        'check passed, the refusal is `ci-not-started`, and each entry of',
+        '`failed` carries what GitHub said as `message`. `canon pr lift --help`',
+        'says how that is read. --allow-ci-not-started merges past that one',
+        'reason with every other refusal standing, and the record names the',
+        'checks it went past as `notStarted`. The operator decides it for one',
+        'pull request at a time, so it is refused beside --when-ready.',
+        "The flag passes canon's gate and never GitHub's. Where the base's rules",
+        'require a check that never started, GitHub still refuses the merge and',
+        'the verb answers `not-mergeable`. Clear the cause GitHub names, such as',
+        'the spending limit, then rerun the jobs.',
+        '',
         'Reasons:',
         '  merged, dry-run (--dry-run)',
         '  pull-closed, pull-draft, held, missing-summary, missing-key-changes,',
-        '  page-markup, measurement-pending, ci-failing, ci-conflicted,',
-        '  ci-stalled, ci-pending, standing-stale',
+        '  page-markup, measurement-pending, ci-failing, ci-not-started,',
+        '  ci-conflicted, ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
         '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
@@ -240,6 +262,7 @@ export function registerMerge(pr: Command): void {
         '  canon pr merge 1341 --dry-run',
         '  canon pr merge 1341 --json',
         '  canon pr merge 1341 --no-pull --json',
+        '  canon pr merge 1341 --allow-ci-not-started --json',
         '  canon pr merge 1341 feat/next-row --when-ready --json',
         '  canon pr merge 1341 1342 --when-ready --release --wait 7200 --json',
         '',
@@ -265,6 +288,8 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
   'measurement-pending':
     'A results row in the Outcome table still reads pending, so the numbers are not in the body and the squash message would keep the old ones. Fill the row once the run ends, or write not measured with the reason.',
   'ci-failing': 'A check run on the head failed.',
+  'ci-not-started':
+    'GitHub never started the failing checks on the head, so CI says nothing about the change. Clear the cause it names and rerun them. The operator alone may merge past it, with `--allow-ci-not-started`.',
   'ci-conflicted': 'The branch conflicts with its base.',
   'ci-stalled':
     'A workflow run on the head has sat queued with no job past 10 minutes. Close and reopen the pull request to start a fresh run.',
@@ -570,6 +595,7 @@ async function runMerge(
     number: Number(resolved.number),
     isDryRun: opts.dryRun ?? false,
     isPull: opts.pull ?? true,
+    allowsNotStarted: opts.allowCiNotStarted ?? false,
   })
   const record = withRateLimit(merged)
   if (record.reason === 'no-pull') {
@@ -593,6 +619,7 @@ async function runMerge(
   for (const line of failureLines(record)) logInfo(line)
   warnAdvisory(record.advisory)
   warnFailed(record.failed)
+  warnNotStarted(record.notStarted)
   for (const found of record.markup ?? []) {
     logInfo(`markup: ${found}`)
   }

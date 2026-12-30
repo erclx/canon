@@ -1489,6 +1489,103 @@ describe('merge over page markup', () => {
   })
 })
 
+describe('merge over checks GitHub never started', () => {
+  const failed = [
+    {
+      name: 'tests',
+      conclusion: 'failure',
+      message: 'The job was not started because payments have failed.',
+    },
+  ]
+  const notStarted: ChecksGate = {
+    state: 'failing',
+    isConflicted: false,
+    failed,
+    isNotStarted: true,
+  }
+  const flagged = { number: 2544, isDryRun: false, allowsNotStarted: true }
+
+  it('should refuse ci-not-started, name why, and send no write', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'ci-not-started',
+      isOk: false,
+      failed,
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should merge under the flag, pinned to the head it read, and name what it went past', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, flagged)
+
+    expect(record).toMatchObject({ reason: 'merged', notStarted: failed })
+    expect(puts).toMatchObject([{ sha: HEAD }])
+  })
+
+  it('should name what the flag goes past on a dry run', async () => {
+    const { api, puts } = harness({ checks: notStarted })
+
+    const record = await merge(api, { ...flagged, isDryRun: true })
+
+    expect(record).toMatchObject({ reason: 'dry-run', notStarted: failed })
+    expect(puts).toEqual([])
+  })
+
+  it.each<[string, Fixture, string]>([
+    [
+      'a check that ran and failed',
+      { checks: { state: 'failing', isConflicted: false, failed } },
+      'ci-failing',
+    ],
+    [
+      'a check still running',
+      { checks: { state: 'pending', isConflicted: false } },
+      'ci-pending',
+    ],
+    ['a draft', { checks: notStarted, pull: { isDraft: true } }, 'pull-draft'],
+    [
+      'a stale base',
+      { checks: notStarted, standing: { standing: 'stale' } },
+      'standing-stale',
+    ],
+    ['a hold', { checks: notStarted, pull: { isHeld: true } }, 'held'],
+  ])(
+    'should still refuse %s under the flag and send no write',
+    async (_name, fixture, reason) => {
+      const { api, puts } = harness(fixture)
+
+      const record = await merge(api, flagged)
+
+      expect(record.reason).toBe(reason)
+      expect(puts).toEqual([])
+    },
+  )
+
+  it("should refuse not-mergeable with GitHub's words after one write when the base requires the check", async () => {
+    const answer = {
+      status: 405,
+      message: 'Required status check "tests" is failing.',
+    }
+    const { api, puts } = harness({
+      checks: notStarted,
+      outcome: { kind: 'not-mergeable', answer },
+    })
+
+    const record = await merge(api, flagged)
+
+    expect(record).toMatchObject({
+      reason: 'not-mergeable',
+      failure: { step: 'merge', ...answer },
+    })
+    expect(puts).toHaveLength(1)
+  })
+})
+
 describe('merge handing out its message', () => {
   it('should hand out the message it sends, credit included, before the write', async () => {
     const { api, puts, shown } = harness({
