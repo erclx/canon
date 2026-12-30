@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Command } from 'commander'
 import { execa } from 'execa'
+import { shellQuote } from '@/cli/shell-quote'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
   everyChangedPath,
@@ -62,6 +63,10 @@ const POST_REFUSALS: Record<
     'The text carries a phase label, a board identifier, a session link, or a banned character. Nothing was sent. Fix each hit in the file and run the verb again.',
   'pin-refused':
     'GitHub refused a review pinned behind the head, most likely because a rewrite dropped the commit. Nothing was sent. When the reason above names another cause, fix that. Otherwise say so in the file and run the verb again without --commit.',
+  'already-closed':
+    'Nothing was sent. Replace the text of that review instead, keeping any waiver line it holds that still applies:',
+  'heading-changed':
+    'An edit keeps the heading its review went up under, so nothing was sent. Restore that heading to fix the text in place. To change the verdict, leave that review as it is and post this text as a new one, adding --commit with the commit it read:',
   'post-failed': 'GitHub did not take the text, so nothing was sent.',
 }
 
@@ -133,6 +138,11 @@ export function registerPost(pr: Command): void {
         'An edit takes the id a post answered with. There is no edit of the last',
         'comment, since a person can post from the same account.',
         '',
+        'A second `## Review closed` or `## UI review closed` is refused while the newest',
+        'review of that kind by the posting account is already one. A reopened review',
+        'after it, or a close the operator dismissed, lets the next close post. An edit',
+        'of a review keeps the heading that review went up under.',
+        '',
         'A write runs once. When no answer comes back, `post-failed` carries',
         '`mayHaveLanded: true`, so read the thread before running it again.',
         '',
@@ -149,17 +159,22 @@ export function registerPost(pr: Command): void {
         'an `id` and a `detail`, and `failure` when the reviews could not be listed.',
         '',
         'Read `reason` on the JSON record:',
-        '  posted        the comment or review is up',
-        '  edited        the comment or review was replaced',
-        '  scan-failed   the scan found a hit, with phaseLabels, boardReferences,',
-        '                sessionLinks, and bannedCharacters',
-        '  file-missing  --body-file names no readable file',
-        '  pin-refused   GitHub refused a review whose --commit is not the head, most',
-        '                likely after a rewrite dropped it, with its reason in `detail`',
-        '  post-failed   GitHub refused the write or never answered',
-        '  no-pull       no pull request carries the number',
-        '  bad-input     a malformed number, id, or commit, flags that do not',
-        '                combine, an empty file, or an id on another thread',
+        '  posted           the comment or review is up',
+        '  edited           the comment or review was replaced',
+        '  scan-failed      the scan found a hit, with phaseLabels, boardReferences,',
+        '                   sessionLinks, and bannedCharacters',
+        '  file-missing     --body-file names no readable file',
+        '  pin-refused      GitHub refused a review whose --commit is not the head, most',
+        '                   likely after a rewrite dropped it, with its reason in `detail`',
+        '  already-closed   the newest review of the same kind is already a close, named',
+        '                   in `standing`, so replace it with --edit-review',
+        '  heading-changed  the edit would swap the heading of a review, such as open to',
+        '                   closed, so post the text as a new review instead',
+        '  post-failed      GitHub refused the write or never answered, or a read the',
+        '                   write depends on failed, with nothing sent',
+        '  no-pull          no pull request carries the number',
+        '  bad-input        a malformed number, id, or commit, flags that do not',
+        '                   combine, an empty file, or an id on another thread',
         '',
         'Exit codes:',
         '  0  posted or edited',
@@ -346,7 +361,7 @@ function linkReads(
       const own = await ownRows<RestReview & { readonly id: number }>(
         root,
         `repos/{owner}/{repo}/pulls/${number}/reviews`,
-        ['id', 'body', 'submitted_at'],
+        ['id', 'body', 'submitted_at', 'state'],
       )
       return own.kind === 'read'
         ? {
@@ -591,6 +606,16 @@ function logCallouts({ cleared, left, failure }: CalloutReport): void {
   }
 }
 
+/** The whole command that sends the same file to another target. */
+function commandFor(
+  number: string,
+  { bodyFile, root }: PostCommandOptions,
+  target: string,
+): string {
+  const at = root === undefined ? '' : ` --root ${shellQuote(root)}`
+  return `canon pr post ${number} --body-file ${shellQuote(bodyFile)} ${target}${at} --json`
+}
+
 async function runPost(
   number: string,
   opts: PostCommandOptions,
@@ -642,7 +667,7 @@ async function runPost(
   const density = record.scan.postDensity
 
   if (!record.isOk) {
-    const { reason, detail, mayHaveLanded, halted } = record
+    const { reason, detail, mayHaveLanded, halted, standing } = record
     if (reason === 'no-pull') {
       return refusePull({ reason, number }, emitJson, root)
     }
@@ -656,7 +681,11 @@ async function runPost(
     const advice =
       reason === 'scan-failed'
         ? rewordAdvice(record.scan.labels, releases.isUnread)
-        : undefined
+        : reason === 'already-closed'
+          ? commandFor(number, opts, `--edit-review ${standing}`)
+          : reason === 'heading-changed'
+            ? commandFor(number, opts, '--review')
+            : undefined
     return refuse(
       reason,
       [detail, message, advice].filter((part) => part !== undefined).join(' '),
@@ -665,6 +694,7 @@ async function runPost(
         ...(detail !== undefined && { detail }),
         ...(reason === 'scan-failed' && hitsOf(record.scan)),
         ...(reason === 'post-failed' && { mayHaveLanded }),
+        ...(standing !== undefined && { standing }),
         ...(halted !== undefined && { threads: halted }),
       },
     )

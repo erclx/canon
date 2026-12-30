@@ -189,7 +189,7 @@ A `PreToolUse` hook on `Bash` runs the same scan on a bare `gh api` post and den
 
 ### The post
 
-Do not run the command below when `<prior-heading>` from Step 2 reads `## Review closed` and this pass carries nothing owed. Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead, since posting first leaves two close-outs both naming the new head.
+Do not run the command below when `<prior-heading>` from Step 2 reads `## Review closed` and this pass carries nothing owed. Read `${CLAUDE_SKILL_DIR}/references/close-out.md` instead, since a second close is refused. Never edit a reopened review's heading to close it.
 
 ```bash
 canon pr post <number> --body-file <body-file> --review --commit <headRefOid> --json

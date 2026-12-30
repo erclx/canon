@@ -121,6 +121,11 @@ describe('canon pr post', () => {
       'api -X PUT repos/{owner}/{repo}/pulls/7/reviews/11 --input -',
     ],
   ])('should replace the named text on %s', async (flag, call) => {
+    writeFileSync(
+      join(dir, 'reviews.json'),
+      JSON.stringify([{ id: 11, user: { login: 'me' }, body: '## Review\n' }]),
+    )
+
     const { record } = await runPost(['7', '--body-file', bodyFile, flag, '11'])
 
     expect(record.reason).toBe('edited')
@@ -157,6 +162,84 @@ describe('canon pr post', () => {
     expect(payload()).toEqual({
       body: `## Review\n\nCounts.\n\n<!-- review-pr: commit=${PINNED} read-at=2026-12-28T10:00:00Z -->`,
     })
+  })
+
+  it('should refuse a second close with the review to rewrite and the command that does it', async () => {
+    const row = (id: number, login: string) => ({
+      id,
+      user: { login },
+      body: '## Review closed\n\nAll fixed.\n',
+    })
+    writeFileSync(
+      join(dir, 'reviews.json'),
+      JSON.stringify([row(5, 'me'), row(6, 'stranger')]),
+    )
+    writeFileSync(join(dir, 'a close.md'), '## Review closed\n\nHolds.\n')
+
+    const { record, exit } = await runPost([
+      '7',
+      '--body-file',
+      'a close.md',
+      '--review',
+      '--root',
+      dir,
+    ])
+
+    expect(exit).toBe(1)
+    expect(record).toMatchObject({
+      number: 7,
+      reason: 'already-closed',
+      standing: 5,
+      message: expect.stringContaining(
+        `canon pr post 7 --body-file 'a close.md' --edit-review 5 --root '${dir}' --json`,
+      ),
+    })
+    expect(writes()).toEqual([])
+  })
+
+  it('should refuse an edit that closes an open review with the command that posts a new one', async () => {
+    writeFileSync(
+      join(dir, 'reviews.json'),
+      JSON.stringify([{ id: 5, user: { login: 'me' }, body: '## Review\n' }]),
+    )
+    writeFileSync(bodyFile, '## Review closed\n\nHolds.\n')
+
+    const { record, exit } = await runPost([
+      '7',
+      '--body-file',
+      bodyFile,
+      '--edit-review',
+      '5',
+    ])
+
+    expect(exit).toBe(1)
+    expect(record).toMatchObject({
+      number: 7,
+      reason: 'heading-changed',
+      message: expect.stringContaining(
+        `canon pr post 7 --body-file '${bodyFile}' --review --json`,
+      ),
+    })
+    expect(writes()).toEqual([])
+  })
+
+  it('should post a close over one the operator dismissed', async () => {
+    writeFileSync(
+      join(dir, 'reviews.json'),
+      JSON.stringify([
+        {
+          id: 5,
+          user: { login: 'me' },
+          body: '## Review closed\n',
+          state: 'DISMISSED',
+        },
+      ]),
+    )
+    writeFileSync(bodyFile, '## Review closed\n\nHolds.\n')
+
+    const { record } = await runPost(['7', '--body-file', bodyFile, '--review'])
+
+    expect(record.reason).toBe('posted')
   })
 
   describe('links', () => {

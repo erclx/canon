@@ -46,7 +46,7 @@ Holds the split behind `canon pr post`, `thread --threads`, and `resolve`. Only 
 - `post.ts` scans a comment or review, splits it, adds the links `post-links.ts` finds, and sends each write once. The one resend follows a 422 on a line, and a refused reply goes back into the comment.
 - The module decides what leaves a `## Review` for a thread, and which reply a `## Review response` line becomes
 - A reply matches on severity and any original line, since GitHub nulls the current one after a push. Two matches, or a finding the review still lists, keep it in the comment.
-- A close clears the warning box from earlier open reviews of its kind once it is up, so a failure there never costs the close
+- `post.ts` refuses a close over a standing one and an edit that swaps a heading. A close clears its kind's earlier warning boxes only once it is up, so a failure there never costs it.
 - A reply a response sent ends on a hidden marker, since the reviewer and the worker post from one account and a later edit has to find its own
 
 ### `src/listeners/`
