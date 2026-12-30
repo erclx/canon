@@ -119,9 +119,17 @@ Row position inside `## Needs a plan` is the order those tasks get planned in, t
 - No rank column exists. A number beside each row duplicates the order, and one session edits the file at a time, so the written order is unambiguous.
 - A position with no stated reason gets re-derived from memory by the next session, the failure the ordering replaces
 
+### Wave headings
+
+A board numbering its waves gives each a `### Wave <n>` heading and table under `## Up next`, lowest first, then `### Not in a wave`. With no numbered row it keeps one plain table. `board-waves.md` shows an example.
+
+- Start at 1 when no planned row carries a number, since a number only orders the rows waiting now. A wave still waiting keeps its number.
+- Open a note with `Wave <n>.` to put its row in that wave, and repeat it when rewording, since a note without one leaves the wave
+- A row pasted by hand takes the wave of the heading above it
+
 ### The waiting-on cell
 
-A `Waiting on` cell under `## Up next` opens with `Wave <n>.` when the board numbers its waves, each within any saved limit. `canon tasks waves` and `validate` read that form alone, and the reason follows in one of three forms. `## Needs a plan` states no file set, since a task with no plan has none. An empty group keeps its heading and header row.
+A `Waiting on` cell under `## Up next` states its reason in one of three forms. `## Needs a plan` states no file set, since a task with no plan has none. An empty group keeps its heading and header row.
 
 | Form               | The cell names                                                                |
 | ------------------ | ----------------------------------------------------------------------------- |

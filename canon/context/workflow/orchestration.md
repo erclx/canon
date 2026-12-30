@@ -49,7 +49,7 @@ Owns the `canon tasks` verbs that validate, archive, derive from, and write the 
 - `plan-answers` holds an empty `needs your call` slot no `Approved:` line defers, and an unpushed fan-in set. `approval.ts` reads `Reach:` and the `Approved:` line `approve.ts` writes by exact form.
 - `resolvePlanReference` tries the project root and then the board directory, and an archived plan refuses as `archived`
 - The overlap checks read a row's paths from its plans, since a `Touches` cell only counts them. `sharesPath` collides a folder a plan declares with every file under it on purpose.
-- `plan-reach` lists what a branch wrote past its plan. `waves` groups rows by declared path and suggests an even split with held rows, and only its `--apply` writes. `validate` warns on a fairer one.
+- `plan-reach` lists what a branch wrote past its plan. Only `waves --apply` writes a split. A wave is a heading on disk and a `Wave <n>.` note in memory, restored in both readers by `wave-headings.ts`.
 
 ### `src/intake/`
 
