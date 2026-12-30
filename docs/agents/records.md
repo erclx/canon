@@ -50,7 +50,7 @@ A `push` refusal taken once the records history exists carries `refusedSince`, t
 - Paths narrow the run, and a write deletes a named entry even when a record names it. A folder such as `.canon/tmp/hooks` takes every old entry in it that no record names.
 - `canon hooks post-merge` prints one line when old entries reach 1 GB, `cited` ones included, and deletes nothing
 
-Type `/canon:records-tidy` in Claude Code to clear old scratch, design rounds, videos, and stray folders together. It moves the files a record needs first, then removes only the numbers you pick.
+Type `/canon:records-tidy` in Claude Code to clear old scratch, design rounds, videos, and stray folders together. It lists what can go and waits for your numbers. A file a record needs from a pick is saved with that record first, then only what you picked is removed.
 
 Every verb exits `0` when done and `1` when refused. `prune-tmp` exits `2` when `candidates` holds an entry and `--write` was not passed, so a run finding only `cited` entries exits `0`.
 
