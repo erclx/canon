@@ -1,5 +1,9 @@
-import { stripVTControlCharacters } from 'node:util'
-import { execa } from 'execa'
+import {
+  type BackgroundDeps,
+  backgroundDeps,
+  launchBackground,
+  liveSession,
+} from '@/dispatch/background'
 import { readSavedLines } from '@/dispatch/lines'
 import {
   checkInput,
@@ -8,12 +12,6 @@ import {
   sessionName,
   sharedReviewerCommand,
 } from '@/dispatch/prompts'
-import {
-  projectRoster,
-  type RosterReader,
-  type RosterSession,
-} from '@/dispatch/roster'
-import { readSessions } from '@/tasks/archive'
 import { recordSession, resolveSessionId } from '@/tasks/record'
 
 export interface StartInput {
@@ -65,45 +63,6 @@ export type StartRefused =
 
 export type StartOutcome = ReviewerStarted | StartRefused
 
-export interface LaunchOutput {
-  readonly stdout: string
-  readonly stderr: string
-}
-
-export interface StartDeps {
-  /** Runs `claude` with these arguments and never throws. */
-  readonly launch: (args: readonly string[]) => Promise<LaunchOutput>
-  readonly roster: RosterReader
-  readonly sleep: (ms: number) => Promise<void>
-}
-
-/** A background launch returns once the session is handed over. */
-const LAUNCH_TIMEOUT_MS = 60_000
-
-function liveDeps(root: string): StartDeps {
-  return {
-    launch: async (args) => {
-      const run = await execa('claude', args, {
-        cwd: root,
-        reject: false,
-        stdin: 'ignore',
-        timeout: LAUNCH_TIMEOUT_MS,
-      })
-      return {
-        stdout: run.stdout ?? '',
-        stderr: run.stderr || (run.failed ? (run.shortMessage ?? '') : ''),
-      }
-    },
-    roster: projectRoster(root),
-    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
-  }
-}
-
-/** The id leads the first line, ahead of a name that could hold hex of its own. */
-function printedId(stdout: string): string | undefined {
-  return /\b[0-9a-f]{8}\b/.exec(stripVTControlCharacters(stdout))?.[0]
-}
-
 /**
  * Starts the one reviewer a wave shares and records it on every row named.
  * Every check runs before the launch, since nothing takes a started session
@@ -112,7 +71,7 @@ function printedId(stdout: string): string | undefined {
 export async function startReviewer(
   root: string,
   input: StartInput,
-  deps: StartDeps = liveDeps(root),
+  deps: BackgroundDeps = backgroundDeps(root),
 ): Promise<StartOutcome> {
   const command = sharedReviewerCommand(input.role, input.wave)
   if (input.tasks.length === 0 || command === null) {
@@ -146,7 +105,7 @@ export async function startReviewer(
     }
   }
   const name = sessionName(root, command.role, `wave${wave}`)
-  const running = liveReviewer(name, live, [...rows.values()])
+  const running = liveSession(name, live, [...rows.values()])
   if (running !== undefined && input.another !== true) {
     return {
       ok: false,
@@ -161,45 +120,18 @@ export async function startReviewer(
     `Controller: ${controller}`,
     ...saved[command.role],
   ].join('\n')
-  const printed = await deps.launch([
-    '--bg',
-    '--model',
-    model,
-    '--effort',
-    effort,
-    '--disallowedTools',
-    'AskUserQuestion',
-    '-n',
-    name,
-    prompt,
-  ])
-  const id = printedId(printed.stdout)
-  if (id === undefined) {
-    return {
-      ok: false,
-      reason: 'launch-failed',
-      message: `claude printed no session id${printed.stderr ? ` (${printed.stderr.trim()})` : ''}. Check canon sessions list for ${name} before starting it again.`,
-    }
+  const launched = await launchBackground(
+    { name, model, effort, prompt },
+    deps.launch,
+  )
+  if (!launched.ok) {
+    return { ok: false, reason: 'launch-failed', message: launched.message }
   }
 
-  return recordOnRows(root, { name, id, stems: [...rows.keys()] }, deps)
-}
-
-/** One the roster names, or one a row recorded under that name before a rename. */
-function liveReviewer(
-  name: string,
-  live: readonly RosterSession[],
-  taskTexts: readonly string[],
-): RosterSession | undefined {
-  const recorded = new Set(
-    taskTexts
-      .flatMap(readSessions)
-      .filter((entry) => entry.name === name)
-      .map((entry) => entry.sessionId),
-  )
-
-  return live.find(
-    (session) => session.name === name || recorded.has(session.sessionId),
+  return recordOnRows(
+    root,
+    { name, id: launched.id, stems: [...rows.keys()] },
+    deps,
   )
 }
 
@@ -210,7 +142,7 @@ async function recordOnRows(
     readonly id: string
     readonly stems: readonly string[]
   },
-  deps: StartDeps,
+  deps: BackgroundDeps,
 ): Promise<StartOutcome> {
   const { name, id, stems } = started
   const resolved = await resolveSessionId(

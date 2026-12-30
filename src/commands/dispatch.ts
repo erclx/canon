@@ -12,6 +12,11 @@ import {
   removePrompts,
   type UnreadDrift,
 } from '@/dispatch/prompts'
+import {
+  type BuildersOutcome,
+  startBuilders,
+  type StartedBuilder,
+} from '@/dispatch/builders'
 import type { DriftUnread } from '@/dispatch/plan-drift'
 import { type LinesOutcome, listSavedLines } from '@/dispatch/lines'
 import {
@@ -128,6 +133,7 @@ function report(
     | RemoveOutcome
     | RefreshOutcome
     | StartOutcome
+    | BuildersOutcome
     | HandoverOutcome
     | LaunchedOutcome,
   emitJson: boolean,
@@ -393,6 +399,37 @@ async function runStart(
   })
 }
 
+function startedRow({ task, session, inFlight }: StartedBuilder): void {
+  logInfo(`${task} is built by ${session.name} (${session.sessionId}).`)
+  if (!inFlight) {
+    logInfo(`${task} writes its plan first, so its row has not moved yet.`)
+  }
+}
+
+async function runBuilders(
+  tasks: readonly string[],
+  opts: RootOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const emitJson = opts.json ?? false
+  const outcome = await startBuilders(root, tasks)
+  const code = report('canon dispatch builders', outcome, emitJson, () => {
+    if (!outcome.ok) return
+    logStep('Started')
+    outcome.started.forEach(startedRow)
+    unreadDrift(outcome.driftUnread)
+  })
+  if (!outcome.ok && 'started' in outcome && !emitJson) {
+    outcome.started.forEach(startedRow)
+    for (const { task } of outcome.unstarted) {
+      logInfo(`${task} was not started, and stays queued.`)
+    }
+    unreadDrift(outcome.driftUnread)
+  }
+
+  return code
+}
+
 async function handoverPull(
   root: string,
   number: number,
@@ -511,7 +548,7 @@ export function register(program: Command): void {
   const dispatch = program
     .command('dispatch')
     .description(
-      "Start a wave's reviewer, hand it pull requests, record builders started by hand, and manage the hand-launch queue and saved lines in .canon/dispatch/",
+      "Start a wave's builders and reviewer, hand it pull requests, record builders started by hand, and manage the prompt queue and saved lines in .canon/dispatch/",
     )
     .helpOption('-h, --help', 'Show this help message')
 
@@ -612,6 +649,72 @@ export function register(program: Command): void {
     )
     .action(async (tasks: string[], opts: StartOptions) => {
       process.exitCode = await runStart(tasks, opts)
+    })
+
+  dispatch
+    .command('builders')
+    .description(
+      'Start the queued builders of the rows named in the background and record each',
+    )
+    .argument('<task...>', 'Each row to start, by task stem or label')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Repository root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Queue each row first with canon dispatch prompts add --role worker. This',
+        'runs claude --bg with the question tool off on the model, effort, name, and',
+        'prompt queued, with the lines launch.md saves brought up to date. A split',
+        'task starts every plan it has queued.',
+        '',
+        'Every row is checked before anything starts, and one held row stops them',
+        'all. It does not read whether two rows conflict or wait on each other.',
+        '',
+        "Each session goes on its task's Sessions: line, its row moves to In flight,",
+        'and its prompt leaves the queue. A --plan-first row starts the same way and',
+        'moves later, once its plan is announced, since its session can still stop.',
+        '',
+        'The record carries started, each with task, plan, session, and inFlight,',
+        'which is false on a plan-first row. A plan it could not compare with main',
+        'is named under driftUnread, and its builder still starts.',
+        '',
+        'Refusals before anything starts:',
+        '  held           rows that cannot start, each under held with a reason:',
+        '                   no-prompt     no builder is queued for it',
+        '                   no-plan       its plan is missing, archived, or changed',
+        '                   open-plan     its plan still waits on the operator',
+        '                   no-row        it is not under Up next or In flight',
+        '                   live          a session of its name already runs',
+        '                   claimed       its branch is already held',
+        '                   claim-unread  whether it is held could not be read',
+        '  no-task        no live task under .canon/tasks/ matches a row',
+        '  no-board       priority.md is missing or could not be read',
+        '  no-roster      the live sessions could not be read',
+        '  malformed, malformed-launch',
+        '                 a hand edit broke the prompts file or launch.md',
+        '',
+        'Refusals after a launch, with what did start under started:',
+        '  launch-failed  claude printed no session id. That row and the ones after',
+        '                 it are under unstarted, still queued. Look for its name in',
+        '                 canon sessions list before trying again',
+        '  unrecorded     the sessions under left run and were not written down in',
+        '                 full. Run canon dispatch launched, or the two commands the',
+        '                 message names on a plan-first row, and never start them',
+        '                 again',
+        '',
+        'Exit codes:',
+        '  0  every builder started and was recorded',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon dispatch builders v251.3 v251.4 --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (tasks: string[], opts: RootOptions) => {
+      process.exitCode = await runBuilders(tasks, opts)
     })
 
   dispatch

@@ -22,9 +22,9 @@ claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion 
 Your controller is the session whose sessionId is <dispatcher-id>. Resolve its current name from that id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message it when the pull request opens, carrying the number, the branch, the head sha, the CI state, and every point you departed from the plan on, and message it again if you stop on a question."
 ```
 
-`--bg, --background` starts the session as a background agent and returns immediately, and `--model` overrides the inheritance `## Pick the model` states. `--effort` sets the level picked beside it. `-n, --name` sets the display name that tells a self-dispatched worker from an operator's own launch in `canon sessions list`.
+`--bg, --background` starts a background agent, and `--model` overrides the inheritance `## Pick the model` states. `--effort` sets the level picked beside it. `-n, --name` sets the display name that tells a self-dispatched worker from an operator's own launch in `canon sessions list`.
 
-- Pass `-n` on every dispatch, since a launch omitting it names the session for a fragment of its identifier, its send address and all the operator sees
+- Start a queued row with `canon dispatch builders`, per `orchestrator-start-builders.md`. Here pass `-n` every time, since a launch without it is named for a fragment of its id.
 - The prefix reads `worker-` because that is the role it marks, since a prefix naming another role sends a worker filtering the roster to a sibling or itself
 - Nothing matches the prefix programmatically, which keeps a rename down to three strings
 - Deny the question tool on every background launch but a talk one, since its dialog is a prompt no message reaches
