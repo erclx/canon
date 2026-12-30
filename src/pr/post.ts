@@ -30,7 +30,11 @@ import {
 
 /** Why the verb published nothing it can vouch for. */
 export type PostRefusal =
-  'bad-input' | 'scan-failed' | 'no-pull' | 'pin-refused' | 'post-failed'
+  | 'bad-input'
+  | 'scan-failed'
+  | 'no-pull'
+  | 'pin-refused'
+  | 'post-failed'
 
 /** What one write creates or replaces. */
 export type PostTarget =

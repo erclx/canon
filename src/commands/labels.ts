@@ -53,7 +53,11 @@ interface ApplyOptions extends AuditOptions {
 }
 
 type ApplyRefusal =
-  'bad-number' | 'bad-risk' | 'no-branch' | 'gh-failed' | 'head-mismatch'
+  | 'bad-number'
+  | 'bad-risk'
+  | 'no-branch'
+  | 'gh-failed'
+  | 'head-mismatch'
 
 interface RaiseOptions {
   readonly root?: string
