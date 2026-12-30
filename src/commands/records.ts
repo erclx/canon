@@ -356,6 +356,12 @@ export function register(program: Command): void {
         '  with no files is offered whatever its age, and files under .git/',
         '  count toward the size and not the age.',
         '',
+        '`frees` is the space a removal gives back, `freed` in the JSON record',
+        'beside `bytes`. A file linked from outside the unit counts for nothing',
+        'there, so removing two units that share one frees more than their sum.',
+        'A copy that shares space without a link, as a clone on macOS does,',
+        'still counts in full.',
+        '',
         'An old unit a markdown record names, or names a path inside, is listed',
         'apart under `cited` with the records naming it. --write keeps it unless',
         'its path is passed. A passed path matching no old entry refuses the',
@@ -667,13 +673,14 @@ function describeCanonical(
   return `${doc.path}: reviewed ${doc.reviewed}, ${since}`
 }
 
-const PRUNE_HEADERS = ['path', 'files', 'size', 'newest'] as const
+const PRUNE_HEADERS = ['path', 'files', 'size', 'frees', 'newest'] as const
 
 function pruneRow(entry: PruneUnit): string[] {
   return [
     entry.path,
     String(entry.files),
     formatBytes(entry.bytes),
+    formatBytes(entry.freed),
     entry.newest ?? '',
   ]
 }
