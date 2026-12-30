@@ -454,6 +454,83 @@ describe('threads', () => {
       })
     })
 
+    describe('two answers naming one line', () => {
+      const first = '- **minor**, `src/a.ts` line 12: fixed the count.'
+      const second = '- **minor**, `src/a.ts` line 12: fixed the wait.'
+
+      it.each([
+        ['start on it', [thread({ id: 1 }), thread({ id: 2 })]],
+        [
+          'end on it, one starting a line earlier',
+          [thread({ id: 1, first: 11 }), thread({ id: 2 })],
+        ],
+        [
+          'start on it inside a wider third',
+          [
+            thread({ id: 3, first: 10, last: 14 }),
+            thread({ id: 1 }),
+            thread({ id: 2 }),
+          ],
+        ],
+      ])('should go in order to the two threads that %s', (_name, threads) => {
+        const { replies, kept } = splitResponse(
+          response(first, second),
+          threads,
+        )
+
+        expect(replies.map((reply) => [reply.thread.id, reply.text])).toEqual([
+          [1, 'Fixed the count.'],
+          [2, 'Fixed the wait.'],
+        ])
+        expect(kept).toEqual([])
+      })
+
+      it.each([
+        ['one thread', [thread()]],
+        ['three threads', [thread(), thread({ id: 2 }), thread({ id: 3 })]],
+        [
+          'two files ending alike',
+          [thread(), thread({ id: 2, path: 'lib/src/a.ts' })],
+        ],
+      ])('should both stay in the comment beside %s', (_name, threads) => {
+        const body = response(first, second)
+
+        expect(splitResponse(body, threads)).toMatchObject({
+          body,
+          replies: [],
+        })
+      })
+
+      it('should both stay when the review still lists one of the findings', () => {
+        const body = response(first, second)
+        const listed = findingsIn(
+          review(
+            '**`src/a.ts`**',
+            '',
+            `- **minor** (${address('src/a.ts', 'L12')}): kept.`,
+          ),
+          REPO,
+        )
+
+        expect(splitResponse(body, [thread()], listed)).toMatchObject({
+          body,
+          replies: [],
+        })
+      })
+    })
+
+    it('should keep two answers whose lines sit in one thread', () => {
+      const body = response(
+        '- **minor**, `src/a.ts` line 12: fixed the count.',
+        '- **minor**, `src/a.ts` line 13: fixed the wait.',
+      )
+
+      expect(splitResponse(body, [thread({ last: 14 })])).toMatchObject({
+        body,
+        replies: [],
+      })
+    })
+
     it('should keep an answer to a UI box on a line a thread sits on', () => {
       const body = response(
         '- **UI box 3**, `a.ts` line 12: fixed in `abc1234`.',
@@ -558,6 +635,25 @@ describe('threads', () => {
         [6, 'Fixed in `abc1234`. It holds.'],
       ])
       expect(result.body).toBe(response().trimEnd().concat('\n'))
+    })
+
+    it('should send two lines naming one line back to a reply each', () => {
+      const { edits } = splitStandingResponse(
+        response(
+          '- **minor**, `src/a.ts` line 12: fixed the count.',
+          '- **minor**, `src/a.ts` line 12: fixed the wait.',
+        ),
+        [
+          thread({ first: 11, replies: [reply(5, '2026-12-27T10:59:58Z')] }),
+          thread({ id: 2, replies: [reply(6, '2026-12-27T10:59:59Z')] }),
+        ],
+        { postedAt: POSTED },
+      )
+
+      expect(edits.map(({ id, body }) => [id, body])).toEqual([
+        [5, 'Fixed the count.'],
+        [6, 'Fixed the wait.'],
+      ])
     })
 
     it('should ignore a thread opened after the response', () => {
