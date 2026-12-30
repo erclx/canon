@@ -20,6 +20,7 @@ The file holds two short lists, one for where each role runs and one for the lin
 - **Planner:** background, kept open
 - **Code reviewer:** background, shared by the wave
 - **UI reviewer:** background, shared by the wave, sonnet at medium
+- **Review fixer:** by hand
 
 ## Waves
 
@@ -53,11 +54,11 @@ The line sets the most rows `canon tasks waves` puts in one wave, on every split
 
 ## In every prompt
 
-Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the five role names, being the four above and `Judge`, and a colon. Then it reaches that role alone, and the prompt leaves the name out.
+Save a wish here when the operator wants it in every prompt from now on, rather than passing it as `--line` on each row. An item reaches every role unless it opens on one of the six role names, being the five above and `Judge`, and a colon. Then it reaches that role alone, and the prompt leaves the name out.
 
 - Write each wish as one list item on one line. The verbs refuse `malformed-launch` on a paragraph, a nested item, or a code fence under the heading, and name the line.
 - They refuse a list item anywhere else in the file unless it says where a role runs, since a misspelled heading would otherwise drop the whole list
-- A name that is none of the five, such as `**Note:**`, goes to every role as written
+- A name that is none of the six, such as `**Note:**`, goes to every role as written
 - Keep out what one task needs, which is a `--line` on its row, and anything a role's own skill already states
 
 ## After a change

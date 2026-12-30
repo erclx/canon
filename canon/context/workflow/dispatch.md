@@ -17,13 +17,22 @@ Owns the queue behind `canon dispatch prompts`, one markdown file at `.canon/dis
 
 - A hand edit to either file that breaks its shape is refused, `malformed` or `malformed-launch`, since a guess could launch the wrong row or drop a wish
 - Each write sorts the rows by their task's place in `priority.md`, with a row off the board last in the order queued. A board move alone changes nothing until the next `add`, `rm`, or `refresh`.
-- A row is keyed by label and role, a worker's by its plan too, a shared reviewer's by wave, and the shared planner's by its command, so a task named `planner` never clears it
+- A row is keyed by label and role, and a worker's by its plan too. A row with no task takes its own key, being a wave, a topic, pull requests, or the shared planner's command, so no task clears it.
 - A worker row's branch comes from `branchOfPlan`, so the watch and the dispatch check read one string. A `--plan-first` row reads its task's link and lands under `claimUnread` by label until then.
 - Every `add` reads `checkClaim` on each worker branch, refusing a claimed new row and dropping a claimed queued one, while an unreadable claim keeps its row
 
 ### `src/dispatch/judge.ts`
 
 Holds the checks and the brief of a judge's row, which belongs to no task and is keyed by its design session's topic. A test compares the brief with the background launch's in the runbook, so an edit to one alone fails.
+
+### `src/dispatch/fixer.ts`
+
+Holds the checks and the brief of a review fixer's row, which belongs to its pull requests and to no task. A test compares the brief with the background launch's in the runbook, as for a judge.
+
+- The label carries the numbers, so `list` and `rm --pr` read them back from it and the file needs no line of its own
+- A number already in another fixer row is refused as `overlap`, since two sessions would edit one worktree
+- `add` reads nothing from GitHub, so the session finds each branch itself and stands back from one a live session holds
+- `launched`, `builders`, and the watch read worker rows alone, so a fixer is recorded and cleared by hand
 
 ### `src/dispatch/plan-drift.ts`
 

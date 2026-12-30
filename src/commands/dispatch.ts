@@ -1,5 +1,6 @@
 import type { Command } from 'commander'
 import {
+  type AddInput,
   type AddOutcome,
   addPrompt,
   type ListOutcome,
@@ -55,7 +56,7 @@ interface AddOptions extends RootOptions {
   readonly model: string
   readonly effort: string
   readonly controller: string
-  readonly pr?: string
+  readonly pr?: readonly string[]
   readonly wave?: string
   readonly shared?: boolean
   readonly topic?: string
@@ -90,6 +91,7 @@ interface RemoveOptions extends RootOptions {
   readonly wave?: string
   readonly shared?: boolean
   readonly topic?: string
+  readonly pr?: string
   readonly role?: string
   readonly plan?: string
 }
@@ -104,11 +106,14 @@ const REFUSALS_HELP = [
   '             --shared beside a task, --wave, --pr, or a role but planner,',
   '             --role judge with no --topic or no --table, --topic holding a',
   '             space or a slash, or --topic, --table, --log, or --for on',
-  '             another role',
+  '             another role, or --role fixer with no --pr, one --pr twice, or',
+  '             several --pr on another role',
   '  no-task    no live task under .canon/tasks/ matches the argument',
   '  no-plan    a plain worker row whose task links no plan file, links several',
   '             with no --plan naming one, or does not link the one named',
   '  claimed    a worker row whose branch a session, worktree, or ref holds',
+  '  overlap    a queued fixer row already names one of the pull requests, so',
+  '             remove that row or queue the numbers it lacks',
   '  malformed  a hand edit broke the prompts file, which is left as it is',
   '  malformed-launch',
   '             text under "## In every prompt" in launch.md is no one-line',
@@ -199,6 +204,13 @@ function unreadDrift(rows: readonly UnreadDrift[]): void {
   }
 }
 
+/** A reviewer reads one pull request, and a fixer takes the whole list. */
+function pullsOf({ role, pr }: AddOptions): Pick<AddInput, 'pr' | 'prs'> {
+  if (pr === undefined) return {}
+
+  return role === 'fixer' || pr.length > 1 ? { prs: pr } : { pr: pr[0] }
+}
+
 async function runAdd(
   task: string | undefined,
   opts: AddOptions,
@@ -216,7 +228,7 @@ async function runAdd(
     model: opts.model,
     effort: opts.effort,
     controller: opts.controller,
-    pr: opts.pr,
+    ...pullsOf(opts),
     plan: opts.plan,
     planFirst: opts.planFirst,
     anySize: opts.anySize,
@@ -260,6 +272,7 @@ async function runAdd(
 function removalTarget(task: string | undefined, opts: RemoveOptions): string {
   if (opts.shared) return 'the shared planner'
   if (opts.topic !== undefined) return `the judge for ${opts.topic}`
+  if (opts.pr !== undefined) return `the review fixer for #${opts.pr}`
 
   return task ?? `wave-${opts.wave}`
 }
@@ -274,6 +287,7 @@ async function runRemove(
     wave: opts.wave,
     shared: opts.shared,
     topic: opts.topic,
+    prs: opts.pr === undefined ? undefined : [opts.pr],
     role: opts.role,
     plan: opts.plan,
   })
@@ -566,9 +580,9 @@ export function register(program: Command): void {
         'It reads the list under "## In every prompt" in .canon/dispatch/launch.md',
         'and never writes. Append what it prints to a prompt started in the',
         'background, since a queued one already carries it. An item opening on',
-        'Builders, Planner, Code reviewer, UI reviewer, or Judge and a colon',
-        'reaches that role alone, without the name, and any other item reaches',
-        'every role. A missing file or an empty list prints nothing and exits 0.',
+        'Builders, Planner, Code reviewer, UI reviewer, Judge, or Review fixer and',
+        'a colon reaches that role alone, without the name, and any other item',
+        'reaches every role. A missing file or an empty list prints nothing and exits 0.',
         '',
         'Refusals:',
         '  bad-input         --role names no role',
@@ -836,7 +850,7 @@ export function register(program: Command): void {
     .description('Queue one session prompt for a task, replacing a queued one')
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, or --shared',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, --shared, or --role fixer',
     )
     .helpOption('-h, --help', 'Show this help message')
     .requiredOption('--role <role>', `One of ${PROMPT_ROLES.join(', ')}`)
@@ -854,7 +868,8 @@ export function register(program: Command): void {
     )
     .option(
       '--pr <number>',
-      'Pull request a reviewer or ui-reviewer row reviews, required without --wave',
+      'Pull request a reviewer or ui-reviewer row reviews, required without --wave, or one a fixer row answers the review of, repeatable there',
+      collect,
     )
     .option(
       '--wave <n>',
@@ -924,6 +939,10 @@ export function register(program: Command): void {
         'verdicts to --table. Pass --for when that session already runs, so the',
         'prompt names it.',
         '',
+        'A fixer row names no task either and sits under its own fix-<number>',
+        'heading. It runs review-address on each --pr in the order given, in the',
+        'worktree its builder left. A second row on the same numbers replaces it.',
+        '',
         'A worker row with --plan-first runs /canon:auto-ship --plan-first on the',
         'task instead, and takes its branch from the plan the task links once that',
         'session writes one, naming the row by label under claimUnread until then.',
@@ -950,7 +969,8 @@ export function register(program: Command): void {
         'basename, the slug the plan slug for a worker, the task stem past its',
         'label for a planner or a plan-first worker, and the --pr number for a',
         'reviewer or wave<n> with --wave. A ui-reviewer row opens on reviewer-ui,',
-        'a --shared planner takes the slug talk, and a judge takes its --topic.',
+        'a --shared planner takes the slug talk, and a judge takes its --topic. A',
+        'fixer row opens on worker and takes the slug fix-<number>, every number in.',
         'The operator passes it to claude -n or /rename.',
         '',
         'Every add reads the claim on each worker branch, refusing a new row whose',
@@ -977,6 +997,8 @@ export function register(program: Command): void {
         '  canon dispatch prompts add --role judge --topic logo \\',
         '    --table .canon/tmp/logo/judge.md --model opus --effort high \\',
         '    --controller <sessionId> --json',
+        '  canon dispatch prompts add --role fixer --pr 3230 --pr 3231 \\',
+        '    --model opus --effort medium --controller <sessionId> --json',
         '',
       ].join('\n'),
     )
@@ -989,7 +1011,7 @@ export function register(program: Command): void {
     .description("Drop a task's queued prompts once their sessions launched")
     .argument(
       '[task]',
-      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, or --shared',
+      'Task stem or label, as in v199.6-dispatch-prompts-verb or v199.6, left out with --wave, --topic, --pr, or --shared',
     )
     .helpOption('-h, --help', 'Show this help message')
     .option(
@@ -1004,6 +1026,10 @@ export function register(program: Command): void {
     .option(
       '--topic <topic>',
       "Drop the judge's row for one topic, in place of the task",
+    )
+    .option(
+      '--pr <number>',
+      'Drop the fixer row naming one pull request, in place of the task',
     )
     .option(
       '--plan <path>',
@@ -1023,10 +1049,11 @@ export function register(program: Command): void {
         '',
         'Refusals:',
         '  bad-input  --role names no role, --plan off a worker row, none or more',
-        '             than one of a task, --wave, --topic, and --shared, --wave',
-        '             with a role but the two reviewers, --shared with a role but',
-        '             planner, --topic with a role but judge, --topic holding a',
-        '             space or a slash, or --role judge with no --topic',
+        '             than one of a task, --wave, --topic, --pr, and --shared,',
+        '             --wave with a role but the two reviewers, --shared with a',
+        '             role but planner, --topic with a role but judge, --topic',
+        '             holding a space or a slash, --role judge with no --topic, or',
+        '             --pr with a role but fixer, or --role fixer with no --pr',
         '  malformed  a hand edit broke the prompts file, which is left as it is',
         '',
         ...EXIT_HELP,
@@ -1037,6 +1064,7 @@ export function register(program: Command): void {
         '  canon dispatch prompts rm --wave 2 --role reviewer',
         '  canon dispatch prompts rm --shared',
         '  canon dispatch prompts rm --topic logo',
+        '  canon dispatch prompts rm --pr 3230',
         '  canon dispatch prompts rm v199.6 --json',
         '',
       ].join('\n'),

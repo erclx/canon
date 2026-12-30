@@ -1,6 +1,6 @@
 ---
 title: Orchestrator launch runbook
-description: The launch every dispatch kind shares, being the build, review-address, and planning templates with a pointer to the talk variant, the session name and controller id each carries, why the command sits at position zero, and what the brief may carry
+description: The launch every dispatch kind shares, being the build and planning templates with pointers to the review-address and talk shapes, the session name and controller id each carries, why the command sits at position zero, and what the brief may carry
 ---
 
 Run this once `orchestrator-dispatch.md` has cleared a row, or from its planning or review-address shape below when that runbook's checks do not bind. The model and effort each template names come from `## Pick the model` in that runbook. End each prompt with what `canon dispatch lines --role <role>` prints, since only a queued one gets it unasked.
@@ -64,7 +64,7 @@ Never depend on the `Skill` tool route for such a skill. A refusal there tells t
 
 ### Shapes needing no expansion
 
-The review-address and planning shapes below, and the reviewer shapes in `orchestrator-reviewer-launch.md`, depend on no expansion. None of `role-worker`, `review-address`, `role-planner`, `plan-change`, `role-reviewer`, or `review-pr` carries the flag, so each keeps its leading word whatever the delimiter or position.
+The planning shape below and the shapes in `orchestrator-fix-launch.md` and `orchestrator-reviewer-launch.md` depend on no expansion. None of `role-worker`, `review-address`, `role-planner`, `plan-change`, `role-reviewer`, or `review-pr` carries the flag, so each keeps its leading word whatever the delimiter or position.
 
 The same rule reaches a human relay. Hand an operator one message carrying one command at position zero, since two blocks pasted as separate messages can land as one, where the second never fires.
 
@@ -86,24 +86,7 @@ After a build or review-address launch, run `canon tasks session <worker-id> <ta
 
 ## Dispatch to address a review
 
-`review-address` is a single pass, not a chain, so a launch naming it alone reaches no `role-worker` and owes no message. Reach the role directly on this launch instead of wrapping a second chain around one skill.
-
-The branch already exists, so this shape skips the plan-derived name and takes `<branch>` off the pull request's own head ref. `<slug>` is the directory name of the original build's worktree, `.claude/worktrees/<slug>/`.
-
-- Enter it with `EnterWorktree`'s `path` form when it is still there, or `git worktree add .claude/worktrees/<slug>/ <branch>` when it was cleaned up
-- `EnterWorktree` refuses that path in the ordinary case, since the idle build session holds a harness-level lock the roster does not report
-- Work in the folder directly with `Bash`, `Read`, and `Edit` instead of retrying the tool
-
-```bash
-claude --bg --model <model> --effort <effort> --disallowedTools AskUserQuestion -n "worker-<project>-<slug>" "Enter the worktree for <branch> at .claude/worktrees/<slug>/, creating it from that branch if the folder is gone. Run /canon:role-worker, then /canon:review-address. Your controller is the session whose sessionId is <dispatcher-id>, and your reviewer is the session whose sessionId is <reviewer-id>. Resolve each current name from its id through canon sessions list --json, which carries sessionId per row, at the moment you send, and never resolve an addressee by name prefix. Message the reviewer when the address pass finishes, asking it to re-review and carrying what was addressed and the PR's CI state, and send that to the controller instead when the reviewer's id resolves to no live session. Message the controller if you stop on a question."
-```
-
-`<dispatcher-id>`, `<model>`, `<effort>`, and `<project>` resolve the same way the build shape resolves them above. `<reviewer-id>` is the sessionId the reviewer's own message carried, so a worker launched fresh answers the reviewer directly.
-
-- Where no local reviewer is live, drop the reviewer clause and send the finished message to the controller
-- Take this shape wherever a review needs answering and no live session holds the branch. Where one does, message it per the loop's step 6.
-- That check is blind to a session working through the direct-path fallback, since it never moves its registered branch off `main`
-- `canon sessions list --branch` then reports nothing holding the branch, so a dispatch landing there collides with nothing the check can see
+Read `${CLAUDE_SKILL_DIR}/references/orchestrator-fix-launch.md` when a review needs answering and no live session holds the branch. It carries the shape for one pull request and for several, in the background and by hand, and what to do about the worktree the builder left. Where a live session holds the branch, message it per the loop's step 6.
 
 ## Dispatch to plan a row
 

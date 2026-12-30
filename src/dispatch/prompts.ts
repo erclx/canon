@@ -9,6 +9,14 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import {
+  checkFixerPulls,
+  compareFixers,
+  fixerBrief,
+  fixerLabel,
+  fixerPulls,
+  fixerTitle,
+} from '@/dispatch/fixer'
+import {
   checkJudgeFlags,
   checkJudgeTopic,
   judgeBrief,
@@ -35,19 +43,21 @@ export const PROMPT_ROLES = [
   'reviewer',
   'ui-reviewer',
   'judge',
+  'fixer',
 ] as const
 export type PromptRole = (typeof PROMPT_ROLES)[number]
 
 /**
  * `bad-input` describes the command line, `no-task` and `no-plan` the board,
- * `claimed` a worker branch something already holds, and the malformed pair a
- * hand edit to `prompts.md` or `launch.md`, refused rather than rewritten.
+ * `claimed` a held worker branch, `overlap` a pull request another fixer row
+ * names, and the malformed pair a hand edit to `prompts.md` or `launch.md`.
  */
 export const PROMPT_REFUSALS = [
   'bad-input',
   'no-task',
   'no-plan',
   'claimed',
+  'overlap',
   'malformed',
   'malformed-launch',
 ] as const
@@ -92,6 +102,8 @@ export interface ListedPrompt extends Prompt {
   readonly shared?: true
   /** The design session's topic a judge row serves, in place of a task. */
   readonly topic?: string
+  /** The pull requests a fixer row answers reviews on, in its order. */
+  readonly prs?: readonly number[]
 }
 
 export interface PromptsListed {
@@ -179,7 +191,7 @@ export type RemoveOutcome = PromptsRemoved | PromptRefused
 export type RefreshOutcome = PromptsRefreshed | PromptRefused
 
 export interface AddInput {
-  /** The task a row belongs to, absent on a `wave`, `shared`, or `topic` row. */
+  /** Absent on a `wave`, `shared`, `topic`, or `prs` row, which has no task. */
   readonly task?: string
   /** The wave one shared reviewer serves, in place of `task` and `pr`. */
   readonly wave?: string
@@ -187,6 +199,8 @@ export interface AddInput {
   readonly shared?: boolean
   /** The design session's topic a judge serves, in place of `task`. */
   readonly topic?: string
+  /** The pull requests a fixer answers reviews on, in place of `task`. */
+  readonly prs?: readonly string[]
   /** Where a judge writes its verdicts, required on its row. */
   readonly table?: string
   /** The drive log a judge reads first, absent for none. */
@@ -209,11 +223,13 @@ export interface AddInput {
 }
 
 export interface RemoveInput {
-  /** Whose rows go, exactly one of these four. */
+  /** Whose rows go, exactly one of these five. */
   readonly task?: string
   readonly wave?: string
   readonly shared?: boolean
   readonly topic?: string
+  /** Drops each fixer row naming any of these pull requests. */
+  readonly prs?: readonly string[]
   /** Narrows the removal to one role, every role under the heading otherwise. */
   readonly role?: string
   /** Narrows it to the worker row on one linked plan. */
@@ -238,6 +254,7 @@ const ROLE_HEADINGS: Record<PromptRole, string> = {
   reviewer: 'Reviewer',
   'ui-reviewer': 'UI reviewer',
   judge: 'Judge',
+  fixer: 'Review fixer',
 }
 
 export type ReviewerRole = Extract<PromptRole, 'reviewer' | 'ui-reviewer'>
@@ -256,6 +273,12 @@ const WAVE_COMMAND =
 const SHARED_PLANNER_COMMAND =
   /^Run \/canon:role-planner\. You are the shared planner\b/
 const POSITIVE_INTEGER = /^[1-9]\d*$/
+
+/** Roles a session name spells otherwise, a fixer running as a worker does. */
+const NAME_ROLES: Partial<Record<PromptRole, string>> = {
+  'ui-reviewer': 'reviewer-ui',
+  fixer: 'worker',
+}
 
 /** Claude Code caps a session rename at this many characters. */
 const NAME_CAP = 200
@@ -619,6 +642,9 @@ async function describe(root: string, prompt: Prompt): Promise<ListedPrompt> {
   if (prompt.role === 'judge') {
     return { ...prompt, topic: judgeTopic(prompt.label) }
   }
+  if (prompt.role === 'fixer') {
+    return { ...prompt, prs: fixerPulls(prompt.label) }
+  }
 
   if (isReviewer(prompt.role)) {
     const wave = WAVE_COMMAND.exec(command)
@@ -796,28 +822,30 @@ interface Target {
   readonly wave?: string
   readonly shared?: boolean
   readonly topic?: string
+  readonly prs?: readonly string[]
   readonly role?: string
 }
 
 /**
- * A row belongs to one task, to one wave when a reviewer is shared by it, to a
- * design session's topic when it is a judge's, or to the shared planner.
+ * A row belongs to one task, one wave's shared reviewer, a judge's topic, a
+ * fixer's pull requests, or the shared planner.
  */
 function checkTarget(target: Target): PromptRefused | null {
-  const { task, wave, topic, role } = target
-  const badTopic = checkJudgeTopic(target)
-  if (badTopic) return badTopic
+  const { task, wave, topic, prs, role } = target
+  const badOwner = checkJudgeTopic(target) ?? checkFixerPulls(target)
+  if (badOwner) return badOwner
   const isShared = target.shared === true
   const named = [
     task !== undefined,
     wave !== undefined,
     topic !== undefined,
+    prs !== undefined,
     isShared,
   ]
   if (named.filter(Boolean).length !== 1) {
     return refuse(
       'bad-input',
-      'Name exactly one of a task, --wave <n>, --topic <topic>, and --shared.',
+      'Name exactly one of a task, --wave <n>, --topic <topic>, --shared, and the --pr of a fixer row.',
     )
   }
   if (isShared && role !== undefined && role !== 'planner') {
@@ -972,6 +1000,19 @@ function judgeSubject(topic: string, table: string, input: AddInput): Subject {
   }
 }
 
+function fixerSubject(prs: readonly string[]): Subject {
+  const label = fixerLabel(prs)
+
+  return {
+    label,
+    title: fixerTitle(prs),
+    slug: label,
+    command: fixerBrief(prs),
+    plan: null,
+    linked: [],
+  }
+}
+
 /** Reads the target `checkTarget` already held to exactly one. */
 async function subjectOf(
   root: string,
@@ -979,6 +1020,7 @@ async function subjectOf(
   input: AddInput,
 ): Promise<Subject | PromptRefused> {
   if (input.shared === true) return sharedPlannerSubject()
+  if (input.prs !== undefined) return fixerSubject(input.prs)
   if (input.topic !== undefined && input.table !== undefined) {
     return judgeSubject(input.topic, input.table, input)
   }
@@ -1081,7 +1123,7 @@ export function sessionName(
 export function namePrefix(root: string, role: PromptRole): string {
   const project = basename(root).replace(/\s+/g, '-')
 
-  return `${role === 'ui-reviewer' ? 'reviewer-ui' : role}-${project}-`
+  return `${NAME_ROLES[role] ?? role}-${project}-`
 }
 
 /**
@@ -1096,7 +1138,11 @@ async function isSuperseded(
   plan: string | null,
   linked: readonly string[],
 ): Promise<boolean> {
-  if (queued.label !== next.label || queued.role !== next.role) return false
+  if (queued.role !== next.role) return false
+  if (queued.role === 'fixer') {
+    return compareFixers(queued.label, next.label) === 'same'
+  }
+  if (queued.label !== next.label) return false
   if (queued.role !== 'worker') {
     return isSharedPlanner(queued) === isSharedPlanner(next)
   }
@@ -1143,6 +1189,8 @@ export async function addPrompt(
       ...(input.lines ?? []).map((line) => line.trim()),
     ],
   }
+  const overlapping = overlappingFixer(queue.prompts, typed)
+  if (overlapping) return overlapping
   const { prompt, unread } = await toCurrent(root, typed, saved, readDrift)
 
   const listed = await describe(root, prompt)
@@ -1194,6 +1242,24 @@ export async function addPrompt(
     refreshed,
     driftUnread: [...driftUnread, ...unread],
   }
+}
+
+function overlappingFixer(
+  queued: readonly Prompt[],
+  next: Prompt,
+): PromptRefused | null {
+  if (next.role !== 'fixer') return null
+  const held = queued.find(
+    ({ role, label }) =>
+      role === 'fixer' && compareFixers(label, next.label) === 'overlapping',
+  )
+  if (held === undefined) return null
+  const [first] = fixerPulls(held.label)
+
+  return refuse(
+    'overlap',
+    `${held.label} already names one of these pull requests, and two sessions would edit one branch. Run canon dispatch prompts rm --pr ${first} first.`,
+  )
 }
 
 export function claimReaderAt(root: string): ClaimReader {
@@ -1248,19 +1314,25 @@ async function pruneClaimed(
 
 /** Whether a row belongs to the one target a removal names. */
 function isTargeted(row: ListedPrompt, input: RemoveInput): boolean {
-  const { task, wave, shared, topic } = input
+  const { task, wave, shared, topic, prs } = input
   if (shared === true) return row.shared === true
   if (wave !== undefined) return row.wave === Number(wave)
   if (topic !== undefined) return row.topic === topic
+  if (prs !== undefined) {
+    return row.prs?.some((pr) => prs.includes(String(pr))) === true
+  }
   const isOffTask =
-    row.wave !== undefined || row.shared === true || row.topic !== undefined
+    row.wave !== undefined ||
+    row.shared === true ||
+    row.topic !== undefined ||
+    row.prs !== undefined
 
   return task !== undefined && row.label === labelOf(task) && !isOffTask
 }
 
 /**
  * Drops a task's or a wave's prompts, one role's, one plan's worker row, a
- * topic's judge, or the shared planner's. A row that is not queued answers with
+ * topic's judge, a pull request's fixer, or the shared planner's. A row that is not queued answers with
  * nothing removed, since its launch may already have cleared it.
  */
 export async function removePrompts(

@@ -1,6 +1,6 @@
 ---
 name: prompt-start-session
-description: Why starting a planner, a reviewer, or a builder from a plain session is a saved prompt, and the prompt-only bound it keeps
+description: Why starting a planner, a reviewer, a builder, or a review fixer from a plain session is a saved prompt, and the prompt-only bound it keeps
 ---
 
 # Prompt start session requirement
@@ -13,7 +13,7 @@ The launch pages also expect a task board. A session following them in a project
 
 ## Must
 
-- One prompt starts a planner, a reviewer, or a builder, with the role as its first word
+- One prompt starts a planner, a reviewer, a builder, or a review fixer for one or more pull requests, opening on the role
 - The session it is typed in has the user's go to start the other one and is its controller, unless an orchestrator is running, which gets the ask instead
 - The user can ask for a session they talk with, or for the prompt to paste and the model to pick
 - A missing role, pull request, or plan comes back to the user before anything starts, and a project with no board goes on without a task
