@@ -108,6 +108,11 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
   },
   {
     prompt:
+      'The wave is done. Ask every session that worked on it what we should change, merge what they say, and give me one list to pick from.',
+    expect: 'prompt-wave-retro',
+  },
+  {
+    prompt:
       'Ping this session every hour so its prompt cache stays warm until I am back this evening.',
     expect: 'prompt-keep-warm',
   },
