@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.180.0](https://github.com/erclx/canon/compare/v5.179.0...v5.180.0) (2026-12-30)
+
+
+### Features
+
+* **claude:** add a retro over every session of a wave ([#4073](https://github.com/erclx/canon/issues/4073)) ([33122a1](https://github.com/erclx/canon/commit/33122a1c842139ac1691c3c4831e875c75fd4cb6))
+* **claude:** say what belongs in CLAUDE.md and warn when it drifts ([#4076](https://github.com/erclx/canon/issues/4076)) ([a81f546](https://github.com/erclx/canon/commit/a81f5465d0869517ab8892d292d344dfbfe785ee))
+* **dispatch:** queue a judge's prompt with every other hand launch ([#4075](https://github.com/erclx/canon/issues/4075)) ([1716675](https://github.com/erclx/canon/commit/171667585cc801751a1febdf6c6d1c38987f2999))
+* **records:** keep the operator's preferences file short ([#4074](https://github.com/erclx/canon/issues/4074)) ([fd4f222](https://github.com/erclx/canon/commit/fd4f22282285c2198bd6468f8780609ecf935faf))
+
 ## [5.179.0](https://github.com/erclx/canon/compare/v5.178.0...v5.179.0) (2026-12-30)
 
 
