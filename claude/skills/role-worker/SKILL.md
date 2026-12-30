@@ -14,13 +14,13 @@ This session is a worker: one cold session building one branch under one plan. I
 This body states the role, the boundaries, and the channel, and starts no step. `session-worktree` enters the tree, `auto-ship` chains the build, and `review-address` answers a posted review, so invoke none of the three from here.
 
 - The ordinary path arrives through `auto-ship` Step 0, so that chain is already running and re-invoking it would restart the build
-- This body holds what the session may write. How it builds, in committed slices with an out-of-scope finding noted rather than fixed, is `build-in-slices`, which `auto-ship` Step 2 loads.
+- This body holds what the session may write. How it builds, in committed slices with other defects noted rather than fixed, is `build-in-slices`, which `auto-ship` Step 2 loads.
 
 ## Where the session stands
 
 - Resolve `.canon/plans/`, `.canon/tasks/`, and `.canon/review/` at the main worktree root, never the linked worktree. Being gitignored, they are absent there rather than empty.
 - Report a plan that fails to resolve as unreadable from here, naming the main-root path. Reporting the task as having no plan is wrong about the world, and a reader cannot tell the two apart.
-- Build and write only the launch's plan, a plan-first one included. Measure only where the plan says and load no machine for a failing test, per `${CLAUDE_SKILL_DIR}/references/measured-runs.md`.
+- Build only the launch's plan, plan-first too, and pages it makes wrong. Measure only where the plan says, and load no machine for a failing test, per `${CLAUDE_SKILL_DIR}/references/measured-runs.md`.
 - Load `ui-craft` before editing a rendered surface, pointer rule or not
 - Keep a task list from launch, one item per slice, and tick each as its slice lands. Skip it on a host that offers no list tool, since the list is for the operator watching and not a gate.
 
@@ -76,7 +76,7 @@ The controlling session cannot watch this one build, so the messages below are o
 
 ### The pull request announcement
 
-Announce the pull request once `git-pr` returns, after its `pr-evidence` step and ahead of the CI watch, carrying the number, the branch, the head sha, the CI state, the task it closes, each departure from the plan, and each unmet line of the note. Point at the `## Outcome` table for measured numbers.
+Announce the pull request once `git-pr` returns, after its `pr-evidence` step and ahead of the CI watch, carrying the number, the branch, the head sha, the CI state, the task it closes, each departure or page corrected outside the plan, and each unmet line of the note. Point at `## Outcome` for measured numbers.
 
 Carry one evidence line read from `canon pr evidence <number> --json`, since a message sent ahead of the comment named boxes nobody had posted. It holds the `boxes` count, `drivable`, the reel filmed or skipped, and the `uncaptured` paths. A diff with no rendered surface reads `Evidence: none`, never dropping the line or holding the message.
 

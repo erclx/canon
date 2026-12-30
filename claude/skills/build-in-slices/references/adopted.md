@@ -17,6 +17,12 @@ Small CLs, from Google's engineering practices, keeps a change self-contained an
 
 Adopted as the rule that each commit carries one logical change, the refactor excuse row, and the rule that a slice's test never lands after its code.
 
+### Documentation in the same change
+
+What to look for in a code review, from the same practices, asks a reviewer to check that a change also updates the documentation it affects.
+
+Adopted as the rule that a builder corrects a page its own change made wrong on the same branch. The source speaks to the reviewer, and this skill moves the check ahead of the review, where the page costs no second round.
+
 ## Adopted for the increment cycle
 
 Addy Osmani's `agent-skills`, pinned at addyosmani/agent-skills@2686b620, `skills/incremental-implementation/SKILL.md`, supplies the cycle and most of the rules.
