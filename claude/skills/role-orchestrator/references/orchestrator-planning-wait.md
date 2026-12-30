@@ -27,6 +27,7 @@ Branch on the record's `reason` rather than on the exit code, which a shell func
   - No `plan` means nothing was linked in time, so check the planner is still live and re-arm the wait
   - A non-empty `open` names the questions holding the row, so report each label and reason to the operator, then re-arm the wait
 - `several-plans`: run `canon tasks split <task> --json`. When the operator asked for one row, queue a worker per plan, per `${CLAUDE_SKILL_DIR}/references/orchestrator-hand-launch.md`.
+  - On `fan-in`, leave the task whole and dispatch the set per `${CLAUDE_SKILL_DIR}/../plan-change/references/batches.md`
   - Settle what the record leaves open, being each outcome under `unplaced`, each number under `issues`, each row under `waiting`, and each `board.next` command
   - Write each new row's Launch cell with `canon tasks launch`, then run the wait again on the row to dispatch first
 - Any other refusal, such as `archived` or `no-match`, means the row cannot launch as it stands, so name the reason and fall back to the human
