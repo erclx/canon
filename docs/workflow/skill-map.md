@@ -81,7 +81,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | Skill                  | When to use                                   |
 | ---------------------- | --------------------------------------------- |
 | `canon:review-pr`      | From an independent session, to post findings |
-| `canon:review-ui`      | Beside code review, to drive the checklist    |
+| `canon:review-ui`      | After the code review, to drive the checklist |
 | `canon:review-address` | As the worker, to fix posted findings         |
 | `canon:git-followup`   | A small edit on a branch with an open PR      |
 | `canon:pr-evidence`    | A new head needs its screenshots re-posted    |

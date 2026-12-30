@@ -38,7 +38,7 @@ Every bullet the rewrite removed or reshaped, grouped by why.
 
 ### Carried by another surface
 
-- Cut the pointer at `e2e-reliability`. Its globs cover this rule's, so it always loads beside this one and the pointer repeats a load that already happens.
+- Cut the pointer at `e2e-reliability`. Both rules load on a file under `e2e/`, so the pointer repeats a load that already happens. A Playwright config loads this rule alone.
 
 ### Merged or reworded
 
