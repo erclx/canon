@@ -52,7 +52,7 @@ export interface FromPlanFiled {
 
 export type FromPlanOutcome = FromPlanFiled | FromPlanRefused
 
-const CHECK_PREFIX = 'Operator check:'
+export const CHECK_PREFIX = 'Operator check:'
 const ISSUES = /^#?\d+(?:\s*,\s*#?\d+)*$/
 
 function refuse(
