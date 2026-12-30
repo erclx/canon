@@ -55,6 +55,10 @@ export interface RestComment {
 /** One row of `repos/{owner}/{repo}/pulls/<n>/commits`, which GitHub cuts at 250. */
 export interface RestCommit {
   readonly commit?: { readonly message?: string } | null
+  /** Null when the commit's email belongs to no GitHub account. */
+  readonly author?: { readonly login?: string } | null
+  /** Two or more on a merge commit. */
+  readonly parents?: readonly unknown[] | null
 }
 
 /** One row of `repos/{owner}/{repo}/pulls/<n>/comments`, where threads are listed flat. */
