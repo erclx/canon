@@ -716,7 +716,7 @@ describe('validateRecords', () => {
 })
 
 describe('validating session maps', () => {
-  async function seedBoard(files: Readonly<Record<string, string>>) {
+  async function seedMaps(files: Readonly<Record<string, string>>) {
     const dir = recordsDir(ROOT, 'sessions')
     mkdirSync(dir, { recursive: true })
     await Promise.all(
@@ -731,14 +731,16 @@ describe('validating session maps', () => {
     return `---\ntitle: Session map\ndescription: x\n---\n\n# Session map\n\n${body}\n`
   }
 
-  it('should read session maps from the task board', () => {
-    expect(recordsDir(ROOT, 'sessions')).toBe(join(ROOT, '.canon', 'tasks'))
+  it('should read session maps from the dispatch folder', () => {
+    expect(recordsDir(ROOT, 'sessions')).toBe(join(ROOT, '.canon', 'dispatch'))
   })
 
-  it('should report a map over the cap without a finding', async () => {
-    await seedBoard({
+  it('should report a map over the cap and count no file beside it', async () => {
+    await seedMaps({
       'session-orchestrator.md': mapOf(639),
-      'v1.2-a-task.md': mapOf(900),
+      'preferences.md': mapOf(900),
+      'launch.md': mapOf(900),
+      'prompts.md': mapOf(900),
       'session.md': mapOf(900),
     })
     const outcome = await validateRecords(ROOT, 'sessions')
@@ -756,7 +758,7 @@ describe('validating session maps', () => {
   })
 
   it('should narrow to the map a stem names', async () => {
-    await seedBoard({
+    await seedMaps({
       'session-orchestrator.md': mapOf(10),
       'session-worker.md': mapOf(20),
     })
@@ -771,13 +773,13 @@ describe('validating session maps', () => {
   })
 
   it('should refuse a stem with no map', async () => {
-    await seedBoard({ 'session-orchestrator.md': mapOf(10) })
+    await seedMaps({ 'session-orchestrator.md': mapOf(10) })
     const outcome = await validateRecords(ROOT, 'sessions', 'session-absent')
 
     expect(outcome).toMatchObject({ ok: false, reason: 'no-record' })
   })
 
-  it('should refuse a project with no task board', async () => {
+  it('should refuse a project with no dispatch folder', async () => {
     const outcome = await validateRecords(ROOT, 'sessions')
 
     expect(outcome).toMatchObject({ ok: false, reason: 'no-folder' })

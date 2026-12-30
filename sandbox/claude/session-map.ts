@@ -23,7 +23,7 @@ export default scenario({
       ctx.log.info(
         'Context: the branch is feat/csv-export, so the slug drops the type and',
       )
-      ctx.log.info('  the map lands at .canon/tasks/session-csv-export.md')
+      ctx.log.info('  the map lands at .canon/dispatch/session-csv-export.md')
       ctx.log.info(
         '  The board carries v01.0 shipped and v02.0 and v03.0 open, and',
       )

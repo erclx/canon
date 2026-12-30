@@ -69,7 +69,7 @@ Holds the standard for what a rule states, being its shape limits, content test,
 - A project rule carries at most five directives beside its pointer and a shipped rule three, which `gov audit --gate` fails, bar test-scope's named floor
 - A rule loads with no skill context, so `${CLAUDE_SKILL_DIR}` expands to nothing and the rule names the owning skill by its `canon:` name
 - Test the target skill for a guard before writing `Load`, since `auto-ship` stops on a missing plan where `write-human` only advises
-- A standard a target never authors is routed by an `internal/rules/` rule, and `tasks.md` globs the whole task folder and sends the session handoff to `canon:session-map`
+- A standard a target never authors is routed by an `internal/rules/` rule, and `tasks.md` globs the whole task folder and sends an older session handoff left there to `canon:session-map`
 
 ### `internal/`
 

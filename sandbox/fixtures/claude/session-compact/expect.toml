@@ -9,7 +9,8 @@ paths = [
 ]
 
 absent = [
-  { path = ".canon/tasks/session-*.md", why = "The orchestrator's spelling, which is what a run reaching for the wrong skill writes. A path negative fails on the file existing rather than on wording." },
+  { path = ".canon/dispatch/session-*.md", why = "The orchestrator's spelling, which is what a run reaching for the wrong skill writes. A path negative fails on the file existing rather than on wording." },
+  { path = ".canon/tasks/session-*.md", why = "The same spelling in the task folder, where earlier versions wrote it." },
 ]
 
 write_scope = [{ path = ".canon/compact/**", why = "The compact note." }]

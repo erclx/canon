@@ -30,5 +30,5 @@ The note a compaction leaves is the only record of the session's reasoning. A re
 ## Out of scope
 
 - Writing a plain session's handoff and its `session` field, which `session-compact` owns
-- Writing or reading the board-side map, which `session-map` and the orchestrator's own resume own
+- Writing or reading the session map, which `session-map` and the orchestrator's own resume own
 - Marking an outcome or archiving a shipped task, which `task-complete` owns

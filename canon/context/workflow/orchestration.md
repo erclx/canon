@@ -13,7 +13,7 @@ description: The task, plan, and ready artifacts coordinating multi-session work
 
 ### `.canon/tasks/`
 
-Holds a file per task, the board surfaces `priority.md` and `backlog.md`, and one `session-<slug>.md` handoff per session. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
+Holds a file per task and the board surfaces `priority.md` and `backlog.md`. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
 
 - `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog.md` holds decided work nobody has scheduled, which is no fourth group
 - `canon tasks validate` reads and never writes, since a validator repairing a row asserts the claim it tests, and lists `## In flight` overlaps in `shared` without moving an exit code
@@ -83,13 +83,13 @@ Holds the runbooks for moments the model cannot detect, shipped inside the skill
 
 ### `claude/skills/session-map/`
 
-Owns the handoff the orchestrator adds sections to, written only when the operator asks or a compaction is near.
+Owns the handoff the orchestrator adds sections to, at `.canon/dispatch/session-<slug>.md` beside its preferences, written only when the operator asks or a compaction is near.
 
 - `orchestrator-handoff.md` writes the map and `orchestrator-resume.md` reads it, adding delegated decisions, `## Talk sessions held open`, the preferences file's path, and the poll restart
-- One file per session keeps two writers off one path, and `isReservedStem` in `src/tasks/archive.ts` stops the task verbs counting it, reading the `session-` prefix from `src/records/session-map.ts`
+- One file per session keeps two writers off one path, and `isReservedStem` in `src/tasks/archive.ts` keeps the task verbs from counting an older map left in `.canon/tasks/`
 - `canon records validate sessions` counts a map against the cap in `src/records/session-map.ts`, and `preferences` counts that file by `src/records/preferences.ts`. A test pins each cap to its page.
 - The count drops the closing block by its exact `## Resume` heading, so renaming it in `orchestrator-handoff.md` puts the block back in the count
-- `session-resume` reads the compact note matching its own session id and never the board, so a sibling in the tasks folder reaches the orchestrator's resume alone
+- `session-resume` reads its own compact note and never a map, so a map reaches the orchestrator's resume alone, which reads `.canon/tasks/` when the dispatch folder holds none
 
 ### `claude/skills/role-orchestrator/`
 

@@ -34,7 +34,7 @@ Does not govern:
 - **`backlog.md`**: the unordered backlog beside the board
 - **`plan.md`**: the plan file a task cites, its sections, and its answer contract
 - **`versioning.md`**: phase-label format and which surfaces a label may appear on
-- **`session.md`**: the pre-compaction handoff sitting in the folder, its filename and its sections
+- **`session.md`**: the pre-compaction handoff, which sits in `.canon/dispatch/`, though an older `session-` file may remain here and is no task
 - **project policy**: when a project opens a task at all, which is a policy rather than a shape rule
 
 ## Layout
@@ -44,7 +44,6 @@ Does not govern:
 ├── index.md              ← generated, never hand-edited
 ├── priority.md           ← hand-maintained execution order
 ├── backlog.md            ← unordered, what is not being scheduled
-├── session-<slug>.md     ← optional, what a compaction is about to destroy
 ├── archive/              ← shipped tasks, moved by canon tasks archive
 ├── declined/             ← decided-against tasks, moved by canon tasks decline
 ├── v09.0-sync-paths.md      # canon-allow-reference: illustrates the vXX.Y-slug filename this section defines
@@ -53,7 +52,7 @@ Does not govern:
 
 One file per task keeps the board safe under parallel sessions, since a gitignored board has no history to recover a clobbered write from.
 
-- Siblings are governed elsewhere, `index.md` and `priority.md` by `board.md`, the backlog by the backlog reference, and each `session-` file by `session.md`. A name outside that set is a task.
+- Siblings are governed elsewhere, `index.md` and `priority.md` by `board.md` and the backlog by the backlog reference. Apart from an older `session-` file, a name outside that set is a task.
 - `task-create` creates and declines task files, and `task-complete` marks outcomes `[x]` and archives a shipped task with its plan
 
 ## Filenames
