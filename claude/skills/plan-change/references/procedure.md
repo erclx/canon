@@ -75,7 +75,7 @@ Cite on each question's `- Evidence:` line the Step 2 command or file its claim 
 
 ### Rule and skill wording
 
-A path-scoped rule fires on an edit, and a planner drafting text makes none, so load the writing guide by hand before drafting. A plan that names one of these files and drafts none of its text loads neither.
+The always-on rule that names the writing guides asks for them before a hand edit, and a planner drafting text makes none, so load the guide before drafting. A plan that names one of these files and drafts none of its text loads neither.
 
 - Load `canon:write-rule` for the text of a rule or `CLAUDE.md`, and `canon:write-skill` for the text of a skill. Report either if missing.
 - Show the operator every rule and `CLAUDE.md` diff the plan drafts together, in one round, rather than one file at a time

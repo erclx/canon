@@ -135,4 +135,4 @@ An added file has nothing on trunk to open, so a rule that only added files matc
 
 - Write its head blob to `.canon/tmp/pr/review/head-read/<number>-<short-sha>/<path>`, in the review body folder, then open that copy with the Read tool
 - The copy loads only `**/` globs, since a root-anchored glob such as `content/pages/**` misses its prefix
-- Name each matching rule that no Read loaded in the chat report, so its absence does not read as a pass
+- Write `Rules not loaded: <names>.` in the posted comment for each matching rule no Read loaded, open or closed, on its own line after the count line or the scope sentence
