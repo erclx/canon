@@ -20,6 +20,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { execa } from 'execa'
 import { readAppTable } from '@/config/app'
 import { gitEnv } from '@/git/env'
+import { pastCheckoutRace } from '@/pr/checkout-race'
 import { isLocalPath, toFolder } from '@/pr/health'
 
 /** The variable a preview server reads for the copy root when the project names none. */
@@ -562,9 +563,13 @@ interface GitRun {
   readonly stderr: string
 }
 
-async function runGit(cwd: string, args: readonly string[]): Promise<GitRun> {
+async function runGit(
+  cwd: string,
+  args: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Promise<GitRun> {
   const result = await execa('git', ['-C', cwd, ...args], {
-    env: gitEnv(),
+    env: { ...gitEnv(), ...env },
     extendEnv: false,
     stdin: 'ignore',
     reject: false,
@@ -583,6 +588,24 @@ async function hasCommit(worktree: string, commit: string): Promise<boolean> {
 /** The temp root a checkout sits under, resolved so it matches what git records. */
 function checkoutParent(): string {
   return realpathSync(tmpdir())
+}
+
+/**
+ * Makes one attempt in a folder of its own and removes that folder on failure. A failed add can delete the folder it was
+ * given, and git would make it again readable by every user. The C locale keeps the text `pastCheckoutRace` matches.
+ */
+async function addDetached(
+  worktree: string,
+  commit: string,
+): Promise<GitRun & { readonly path: string }> {
+  const path = mkdtempSync(join(checkoutParent(), CHECKOUT_PREFIX))
+  const run = await runGit(
+    worktree,
+    ['worktree', 'add', '-q', '--detach', path, commit],
+    { LC_ALL: 'C' },
+  )
+  if (!run.ok) rmSync(path, { recursive: true, force: true })
+  return { ...run, path }
 }
 
 /**
@@ -612,17 +635,9 @@ export async function addPinnedCheckout(
     }
   }
 
-  const path = mkdtempSync(join(checkoutParent(), CHECKOUT_PREFIX))
-  const added = await runGit(worktree, [
-    'worktree',
-    'add',
-    '-q',
-    '--detach',
-    path,
-    commit,
-  ])
+  const added = await pastCheckoutRace(() => addDetached(worktree, commit))
+  const { path } = added
   if (!added.ok) {
-    rmSync(path, { recursive: true, force: true })
     return refuseCheckout(
       added.stderr,
       `git could not add a checkout of ${commit} at ${path}.`,
