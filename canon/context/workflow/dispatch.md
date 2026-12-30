@@ -21,6 +21,10 @@ Owns the hand-launch queue behind `canon dispatch prompts`, one markdown file at
 - A worker row's branch comes from `branchOfPlan`, so the watch and the dispatch check read one string. A `--plan-first` row reads its task's link and lands under `claimUnread` by label until then.
 - Every `add` reads `checkClaim` on each worker branch, refusing a claimed new row and dropping a claimed queued one, while an unreadable claim keeps its row
 
+### `src/dispatch/judge.ts`
+
+Holds the checks and the brief of a judge's row, which belongs to no task and is keyed by its design session's topic. A test compares the brief with the background launch's in the runbook, so an edit to one alone fails.
+
 ### `src/dispatch/plan-drift.ts`
 
 Reads which files a plan lists that main changed since the plan's `Measured against` commit. `prompts.ts` writes them as one line after `Controller:`, found again by how it opens, so the queue file keeps its shape and an older canon still reads it.

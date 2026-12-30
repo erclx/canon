@@ -51,11 +51,23 @@ Read the judge's sessionId from `canon sessions list --json`, then add one sente
 
 When the operator asks to answer every pick in one sitting, turn hold-all on by adding `Hold every close call for the batch review, as design-pick's judge.md states under Hold-all.` to the same brief. Leave it out otherwise, so close calls reach the operator mid-run.
 
+### Queue a judge the operator starts by hand
+
+When the operator starts the judge by hand, queue its prompt in place of the `claude --bg` call. The verb writes the same brief and session name.
+
+```bash
+canon dispatch prompts add --role judge --topic <topic> --table <table> --log <log> --model <model> --effort <effort> --controller <dispatcher-id> --json
+```
+
+- Leave `--log` out when there is no drive log
+- Once the judge is live, run `canon dispatch prompts rm --topic <topic> --json`, then read its sessionId and carry on as for a background launch
+- The queue holds a design session's judge alone, so a judge for a running app or another outcome starts in the background
+
 ### Add a judge mid-run
 
 A judge the operator asks for after the design session started takes the same brief, with one sentence added naming the design session: `Your design session is the session whose sessionId is <design-id>, and it switches to you from its next round.`
 
-1. Launch the judge with that brief, and read its sessionId from `canon sessions list --json`.
+1. Launch the judge with that brief, or queue it by hand with `--for <design-id>` added to the call above, which writes the sentence. Read its sessionId from `canon sessions list --json` once it is live.
 2. Message the design session the sentence a launch brief would carry, naming the judge's id and table.
 3. Tell the operator in the same turn that the switch lands once they next answer the design session, since a talk session waiting on them drains no message before then.
 
