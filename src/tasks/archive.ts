@@ -645,16 +645,16 @@ export function removePriorityRow(
 }
 
 /**
- * A row is about a task when its first cell links to it. A later cell naming
- * another task is a reference, such as a blocker pointing at what it waits on,
- * and matching anywhere in the line would delete that task's row alongside it.
+ * A row is about the task its first cell links first, as the board reads it. A
+ * later link is a reference, such as a blocker pointing at what it waits on, and
+ * matching anywhere in the line would delete that task's row alongside it.
  */
 function isRowFor(line: string, target: string): boolean {
   const trimmed = line.trimStart()
   if (!trimmed.startsWith('|')) return false
 
   const [, first] = trimmed.split('|')
-  return first !== undefined && first.includes(target)
+  return first !== undefined && opensOnLink(first, target)
 }
 
 /**
@@ -682,8 +682,13 @@ function isBulletFor(line: string, target: string): boolean {
   const trimmed = line.trimStart()
   if (!/^[-*]\s/.test(trimmed)) return false
 
-  const first = trimmed.indexOf('](')
-  return first !== -1 && trimmed.startsWith(target, first)
+  return opensOnLink(trimmed, target)
+}
+
+/** Whether the first link in the text is the one to `target`. */
+function opensOnLink(text: string, target: string): boolean {
+  const first = text.indexOf('](')
+  return first !== -1 && text.startsWith(target, first)
 }
 
 /**

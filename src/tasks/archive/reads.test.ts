@@ -505,6 +505,16 @@ describe('removePriorityRow', () => {
     expect(result.text).toContain('v17.4-roadmap-lifecycle-gate.md')
     expect(result.text).not.toContain('| [v28.1 escalation]')
   })
+
+  it('should keep a row naming the task after its own in the first cell', () => {
+    const text =
+      '| [v17.4 roadmap](v17.4-roadmap-lifecycle-gate.md), after [v28.1](v28.1-trigger-escalation.md) | `src/tasks/` |'
+
+    expect(removePriorityRow(text, 'v28.1-trigger-escalation')).toEqual({
+      text,
+      removed: false,
+    })
+  })
 })
 
 describe('describeUnmatchedStem', () => {

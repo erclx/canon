@@ -1218,6 +1218,15 @@ describe('an archive that stopped after the task moved', () => {
     expect(await board()).toBe(`${row(OTHER, `[${LEFT}](${LEFT}.md)`)}\n`)
   })
 
+  it('should leave a live row that links an archived task after its own', async () => {
+    await seedStopped()
+    const live = `| [${OTHER}](${OTHER}.md), after [${LEFT}](${LEFT}.md) | |\n`
+    await writeFile(join(tasksDir(ROOT), 'priority.md'), live)
+
+    expect(await finishStoppedArchives(ROOT)).toEqual([])
+    expect(await board()).toBe(live)
+  })
+
   it('should finish nothing in a project with no board', async () => {
     expect(await finishStoppedArchives(ROOT)).toEqual([])
   })
