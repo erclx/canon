@@ -65,6 +65,7 @@ function start(world: World) {
           : { gate: 'ci', isOk: false, reason: 'ci-pending' },
       ],
     }),
+    readCommits: async () => [],
     merge: async (number) => {
       merges.push(number)
       return { reason: 'merged', sha: 'released' }

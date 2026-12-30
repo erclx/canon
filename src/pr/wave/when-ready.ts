@@ -6,7 +6,13 @@ import {
   nextPollMs,
   quotaSleepMs,
 } from '@/pr/lift'
-import type { BotKind, MergeFailure, MergeRefusal } from '@/pr/merge'
+import {
+  type BotKind,
+  hasOutsideCommit,
+  type MergeFailure,
+  type MergeRefusal,
+} from '@/pr/merge'
+import type { RestCommit } from '@/pr/rest'
 
 /** How long a wave waits for its rows when no limit is named, in seconds. */
 export const DEFAULT_WAVE_WAIT_SECONDS = 4 * 60 * 60
@@ -94,7 +100,7 @@ export interface WavePull {
   readonly mergedAt?: string
   /** The squash commit, present on a merged one. */
   readonly sha?: string
-  /** The bot it comes from, which no session reviews. */
+  /** The bot that opened it. A Dependabot branch a session committed to still names it. */
   readonly bot?: BotKind
   readonly isHeld?: boolean
 }
@@ -129,6 +135,8 @@ export interface WaveApi {
   readPull(name: string): Promise<WavePullRead>
   /** Undefined when the call gave no record. */
   readLift(number: number): Promise<LiftAnswer | undefined>
+  /** Undefined when the listing could not be read. */
+  readCommits(number: number): Promise<readonly RestCommit[] | undefined>
   /** Undefined when the call gave no record, which says nothing about whether it merged. */
   merge(number: number): Promise<MergeAnswer | undefined>
   /** Called when a row's state or reason changes, never on a repeat. */
@@ -205,7 +213,7 @@ export function mergedRow(
   }
 }
 
-/** The gates a bot pull request answers for, since nobody reviews one. */
+/** The gates a pull request only a bot wrote answers for, since nobody reviews one. */
 const BOT_GATES = ['standing', 'ci'] as const
 
 /** Why the lift's reading holds the row, undefined when it is clear to merge. */
@@ -274,7 +282,16 @@ async function stepRow(
   const lift = await api.readLift(pull.number)
   if (lift === undefined) return { row: leftRow(name, pull, 'unread') }
   const { head } = lift
-  const hold = liftHold(lift, pull.bot)
+  let { bot } = pull
+  if (bot === 'dependabot') {
+    // Read after the lift, so a push during that read is not missed.
+    const commits = await api.readCommits(pull.number)
+    if (commits === undefined) {
+      return { row: leftRow(name, pull, 'unread'), head }
+    }
+    if (hasOutsideCommit(commits)) bot = undefined
+  }
+  const hold = liftHold(lift, bot)
   if (hold !== undefined) {
     const { reason, ...detail } = hold
     return { row: leftRow(name, pull, reason, detail), head }
