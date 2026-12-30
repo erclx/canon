@@ -9,16 +9,16 @@ Read once a track settles on building something new that will live in its own re
 
 ## The steps
 
-Offer them in this order. The files sit in the track folder, and the pages sit in the track's own board project, per `groundwork-board.md`.
+Offer them in this order. The files sit in the track folder, and the pages sit in the track's own board project, per `groundwork-board.md`. The prototype alone sits in the product's project.
 
-| Step                      | Owner                   | File in the track    | Board page                    |
-| ------------------------- | ----------------------- | -------------------- | ----------------------------- |
-| Requirements and features | This session            | `05-requirements.md` | `requirements`                |
-| Name                      | This session            | `04-picks.md`        | None                          |
-| Logo                      | `canon:design-identity` | `04-picks.md`        | `q<n>-logo`                   |
-| Look and prototype        | `canon:design-pick`     | `04-picks.md`        | `q<n>-look`, then `prototype` |
-| Stack, tests, and release | A second track          | Its own folder       | Its own project               |
-| Repository                | `canon:target-scaffold` | None                 | None                          |
+| Step                      | Owner                   | File in the track    | Board page                                             |
+| ------------------------- | ----------------------- | -------------------- | ------------------------------------------------------ |
+| Requirements and features | This session            | `05-requirements.md` | `requirements`                                         |
+| Name                      | This session            | `04-picks.md`        | None                                                   |
+| Logo                      | `canon:design-identity` | `04-picks.md`        | `q<n>-logo`                                            |
+| Look and prototype        | `canon:design-pick`     | `04-picks.md`        | `q<n>-look`, then `prototype` in the product's project |
+| Stack, tests, and release | A second track          | Its own folder       | Its own project                                        |
+| Repository                | `canon:target-scaffold` | None                 | None                                                   |
 
 Take the next free topic number when the track already uses `04` or `05`. Without a board, the files alone hold the results.
 
@@ -67,6 +67,13 @@ Both skills assume the product lives in the current repository, which this one d
 
 Check the prototype against the feature list before asking for the pick, and name every feature it does not show.
 
+### The prototype's home
+
+Draw the prototype in the product's own project under `Prototypes`, on the board this track uses, per `${CLAUDE_SKILL_DIR}/../design-pick/references/prototype/home.md`. The product's repository does not exist yet, so its board does not either.
+
+- Record the project in `04-picks.md`, and rename it with `frameboard project rename` if the product's name changes later
+- Say in the kickoff note to copy it onto the new repository's board before its first change there, as a move in `home.md` does, giving the old project's absolute path
+
 ### Stack, tests, and release
 
 Run `canon tooling list --json` first. Skip this step when a stack whose `scaffold` is `true` fits the product, and open a second track only when none does.
@@ -77,6 +84,6 @@ Settle the parent folder with the operator first, and check that `git -C <parent
 
 - Invoke `canon:target-scaffold` with the absolute path `<parent>/<name>` as its target, never the name alone, which lands under the current folder
 - Point its kickoff note back at this track by absolute path
-- Name in that note the requirements file the track recorded, whether its own draft or the operator's
+- Name in that note the prototype's project to copy, and the requirements file the track recorded, whether its own draft or the operator's
 
 Keep the track open until this step ends or the operator stops short of it, since `06-decision.md` closes it.
