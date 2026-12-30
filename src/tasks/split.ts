@@ -46,7 +46,7 @@ import {
 import { appendOutcomeLines, writePlanLine } from '@/tasks/record'
 import { backlogPath, orderingPath, readBacklog } from '@/tasks/validate'
 
-/** Every one but `task-changed` and `label-contended` is answered before the first write. */
+/** `label-contended`, `task-changed`, and `board-busy` can follow a write, and every other one precedes them all. */
 export const SPLIT_REFUSALS = [
   'no-board',
   'no-match',

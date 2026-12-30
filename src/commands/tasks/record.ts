@@ -19,6 +19,12 @@ import {
   type RosterRow,
   type SessionOutcome,
 } from '@/tasks/record'
+import {
+  type SplitOutcome,
+  type SplitRefused,
+  type SplitSuccess,
+  splitTask,
+} from '@/tasks/split'
 import { resolveSessions } from '@/sessions/resolve'
 import {
   intro,
@@ -49,6 +55,12 @@ interface SessionCommandOptions {
   readonly json?: boolean
   readonly plan?: string
   readonly name?: string
+  readonly root?: string
+}
+
+interface SplitCommandOptions {
+  readonly keep?: string
+  readonly json?: boolean
   readonly root?: string
 }
 
@@ -639,7 +651,7 @@ async function runOutcome(
 
 export function reportRecord(
   title: string,
-  refused: RecordRefused | BoardRefused,
+  refused: RecordRefused | BoardRefused | SplitRefused,
   emitJson: boolean,
   root: string,
 ): number {
@@ -753,6 +765,112 @@ function reportPlanLink(
   outro()
 
   return 0
+}
+
+async function runSplit(
+  task: string,
+  opts: SplitCommandOptions,
+): Promise<number> {
+  const root = opts.root ?? (await mainWorktreeRoot())
+  const outcome = await splitTask(root, task, { keep: opts.keep })
+
+  return reportSplit(outcome, opts.json ?? false, root)
+}
+
+function reportSplit(
+  outcome: SplitOutcome,
+  emitJson: boolean,
+  root: string,
+): number {
+  if (!outcome.ok) {
+    return reportRecord('canon tasks split', outcome, emitJson, root)
+  }
+
+  if (emitJson) {
+    warnAfterSplit(outcome)
+    process.stdout.write(`${JSON.stringify(splitRecordFor(outcome, root))}\n`)
+    return 0
+  }
+
+  intro('canon tasks split')
+  logStep(`${outcome.stem} keeps ${outcome.kept}`)
+  for (const body of outcome.added) logInfo(`added ${body}`)
+  for (const row of outcome.rows) {
+    logStep(
+      row.action === 'filed'
+        ? `Filed ${row.stem} from ${row.plan}`
+        : `${row.stem} already holds ${row.plan}`,
+    )
+    if (row.action === 'filed') logAdd(relative(root, row.path))
+    for (const body of row.outcomes) logInfo(body)
+    logInfo(
+      `board row ${row.board.placed ? '' : 'not placed, '}${row.board.note}`,
+    )
+  }
+  warnAfterSplit(outcome)
+  outro()
+
+  return 0
+}
+
+/** What a person still has to act on, on stderr in both modes. */
+function warnAfterSplit(outcome: SplitSuccess): void {
+  const { stem } = outcome
+  for (const body of outcome.unplaced) {
+    logWarn(`${stem} keeps "${body}", which belongs to no single plan's row.`)
+  }
+  if (outcome.issues.length > 0) {
+    const issues = outcome.issues.map((issue) => `#${issue}`).join(', ')
+    logWarn(
+      `${stem} still names ${issues}, so its merge closes that while other rows are open. Move the Issue: line to the row that merges last.`,
+    )
+  }
+  for (const waiting of outcome.waiting) {
+    logWarn(
+      `${waiting} still waits on ${stem} alone. Reword it if it needs another row: canon tasks block ${waiting} "<what it waits on now>"`,
+    )
+  }
+  for (const { stem: row, action, board } of outcome.rows) {
+    if (board.next)
+      logWarn(`${row} has no row on the board, so place it with: ${board.next}`)
+    else if (action === 'filed') {
+      logWarn(
+        `${row} has no Launch cell. Write one with: canon tasks launch ${row} --role <role> --model <model> --effort <effort> --route <route>`,
+      )
+    }
+  }
+  if (outcome.board.next) {
+    logWarn(
+      `${stem} has no row on the board, so place it with: ${outcome.board.next}`,
+    )
+  }
+}
+
+function splitRecordFor(
+  outcome: SplitSuccess,
+  root: string,
+): Record<string, unknown> {
+  const { board } = outcome
+  return {
+    ok: true,
+    root,
+    task: outcome.stem,
+    path: relative(root, outcome.path),
+    kept: outcome.kept,
+    rows: outcome.rows.map(({ stem, path, ...row }) => ({
+      task: stem,
+      path: relative(root, path),
+      ...row,
+    })),
+    added: outcome.added,
+    unplaced: outcome.unplaced,
+    issues: outcome.issues,
+    waiting: outcome.waiting,
+    board: {
+      ...board,
+      from: board.from === undefined ? null : groupToken(board.from),
+    },
+  }
 }
 
 async function runCloses(
@@ -1069,6 +1187,79 @@ export function registerRecord(tasks: Command): void {
         process.exitCode = await runPlanLink(task, plan, opts)
       },
     )
+
+  tasks
+    .command('split')
+    .description('File each other plan a task links as a row of its own')
+    .argument('<task>', 'Task filename stem, as in v28.1-trigger-escalation')
+    .helpOption('-h, --help', 'Show this help message')
+    .option(
+      '--keep <plan>',
+      'Plan path or slug the task keeps, defaulting to the first it links',
+    )
+    .option('--json', 'Emit a machine-readable record on stdout')
+    .option('--root <path>', 'Board root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Files a task for each plan but the kept one, places its row under the',
+        "task's own with the same Waiting on cell, then trims the task to one",
+        'plan. A new row has no Launch cell until canon tasks launch writes it.',
+        '',
+        'An outcome moves only when its words match a bullet under `## Outcomes`',
+        'in one plan. One no plan states, or several do, stays on the task and',
+        'is listed under `unplaced`. The task also gains what its own plan',
+        'states and it lacks, listed under `added`.',
+        '',
+        'The findings, the Issue: and other origin lines, and the sessions stay',
+        'on the task. `issues` names each number left there, since the merge of',
+        'that row closes it. Each new task links the one it came from.',
+        '',
+        'The task is trimmed last. After a stop halfway, run the same command',
+        'again. A plan another live task links is not filed twice, and reads',
+        '`action: held` under `rows`.',
+        '',
+        '`waiting` names each row whose Waiting on cell blocks on the task. A row',
+        'the command could not place carries the call that does under its',
+        '`board.next`, as does a task with no row.',
+        '',
+        'Refusals, read off `reason`, the first group writing nothing:',
+        '  no-board         the repository holds no `.canon/tasks/` board',
+        '  no-match         no task matches the name',
+        '  ambiguous        more than one task starts with the name',
+        '  not-several      the task links one plan or none',
+        '  started          the row is in flight, or holds a branch, a pull',
+        '                   request, or a ticked outcome',
+        '  no-plan          a plan named does not exist',
+        '  archived         a plan named sits in the plans archive',
+        '  bad-input        `--keep` names a plan the task does not link, or a',
+        '                   plan has no title',
+        '  plan-held        another live task already links the plan to keep',
+        '  no-outcomes      a plan states no outcome of its own, or the task has',
+        '                   no `## Outcomes` section to add to',
+        '  unreadable-line  a Plan:, Issue:, Sessions:, or outcome line would not',
+        '                   carry whole',
+        '  unreadable-row   priority.md holds a line no command can place',
+        '',
+        'These can leave new rows filed and the task still whole, so run again:',
+        '  label-contended  other sessions took every label tried',
+        '  task-changed     the task file changed while the rows were filed',
+        '  board-busy       another board command holds the lock',
+        '',
+        'Exit codes:',
+        '  0  the task was split',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '',
+        'Examples:',
+        '  canon tasks split v28.1-trigger-escalation',
+        '  canon tasks split v28.1-trigger-escalation --keep second-slice --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (task: string, opts: SplitCommandOptions) => {
+      process.exitCode = await runSplit(task, opts)
+    })
 
   tasks
     .command('outcome')
