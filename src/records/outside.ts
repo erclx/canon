@@ -1,4 +1,4 @@
-import { bodyLines } from '@/markdown/scan'
+import { bodyLines, FENCE } from '@/markdown/scan'
 import { type CoverageRoot, SECTION } from '@/records/coverage'
 
 export interface OutsideFinding {
@@ -36,13 +36,19 @@ const OUTSIDE_COMMANDS = [
 ]
 
 const LINK_HOST = /https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi
-const COMMAND_SPAN = /`([a-z][a-z0-9-]*) [a-z-][^`]*`/g
+/** Captures the tool a package runner fetches, never the runner itself. */
+const COMMAND_SPAN =
+  /`(?:(?:npx|bunx|pnpm dlx)(?: -[^\s`]*)* )?([a-z][a-z0-9-]*)(?:@[^\s`]+)? [a-z-][^`]*`/g
 const CODE_SPAN = /`[^`]*`/g
 
 const SOURCE_FORM =
   'Open the tool\'s own docs and add "- [<title>](<url>), backing <decision>: "<passage>"" under ## Sources, or cite its `<command> --help` in place of the link. Write "- <tool>: none, <why>" where nothing in the plan rests on how it behaves.'
 
-/** Every line of each section, fenced wording included, by section name. */
+/**
+ * Every line of each section by section name, fenced wording included. A fence's
+ * own delimiter reads as blank, since its ticks would pair up as a code span
+ * around the wording between them.
+ */
 function readSections(text: string): Map<string, string> {
   const sections = new Map<string, string>()
   let current: string | undefined
@@ -54,7 +60,9 @@ function readSections(text: string): Map<string, string> {
       continue
     }
     if (current === undefined) continue
-    sections.set(current, `${sections.get(current) ?? ''}${line.text}\n`)
+    const isDelimiter = line.fenced && FENCE.test(line.text.trim())
+    const body = isDelimiter ? '' : line.text
+    sections.set(current, `${sections.get(current) ?? ''}${body}\n`)
   }
 
   return sections
@@ -76,16 +84,29 @@ function readManifest(source: string | undefined): Manifest {
   }
 }
 
-/** `@playwright/test` and `playwright-core` both belong to the tool `playwright`. */
-function toolOf(dependency: string): string {
-  const scope = /^@([^/]+)\//.exec(dependency)?.[1]
-  return (scope ?? dependency).replace(/-core$/, '')
+function scopeOf(name: string): string | undefined {
+  return /^@([^/]+)\//.exec(name)?.[1]
 }
 
+/** `@playwright/test` and `playwright-core` both belong to the tool `playwright`. */
+function toolOf(dependency: string): string {
+  return (scopeOf(dependency) ?? dependency).replace(/-core$/, '')
+}
+
+/** Leaves out the project's own packages, by workspace version or by scope. */
 function dependencyTools(manifest: Manifest): string[] {
-  return Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
-    .filter((name) => !name.startsWith('@types/'))
-    .map(toolOf)
+  const ownScope = scopeOf(manifest.name ?? '')
+  const declared = { ...manifest.dependencies, ...manifest.devDependencies }
+
+  return Object.entries(declared)
+    .filter(([name, version]) => {
+      const scope = scopeOf(name)
+      const isOwn =
+        version.startsWith('workspace:') ||
+        (scope !== undefined && scope === ownScope)
+      return !isOwn && scope !== 'types'
+    })
+    .map(([name]) => toolOf(name))
 }
 
 function ownCommands(manifest: Manifest): Set<string> {
@@ -95,12 +116,12 @@ function ownCommands(manifest: Manifest): Set<string> {
 }
 
 /**
- * Skips a name opening a sentence, since a dependency such as `next` or `open`
- * is also an ordinary word there.
+ * Skips a name opening a sentence or following a colon, since a dependency such
+ * as `next` or `open` is also an ordinary word there.
  */
 function namesInProse(prose: string, tool: string): boolean {
   const name = RegExp.escape(tool[0].toUpperCase() + tool.slice(1))
-  return new RegExp(String.raw`(?<=[a-z0-9,;:(]\s?)\b${name}\b`).test(prose)
+  return new RegExp(String.raw`(?<=[a-z0-9,;(]\s?)\b${name}\b`).test(prose)
 }
 
 function isNamedIn(sources: string, tool: string): boolean {

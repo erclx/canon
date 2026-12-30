@@ -54,6 +54,26 @@ describe('checkOutsideTools', () => {
         },
         ['docs.example.com'],
       ],
+      [
+        'a dependency by its name inside settled wording',
+        { Verbatim: '### The line\n\n```text\nThe Vitest pool restarts.\n```' },
+        ['vitest'],
+      ],
+      [
+        'a listed command behind a package runner',
+        { Constraints: '- `npx wrangler deploy` uploads it' },
+        ['wrangler'],
+      ],
+      [
+        'a dependency behind a package runner with flags',
+        { Constraints: '- `bunx --bun vitest run` picks the tests' },
+        ['vitest'],
+      ],
+      [
+        'a pinned command behind a two-word package runner',
+        { Constraints: '- `pnpm dlx wrangler@4 deploy` uploads it' },
+        ['wrangler'],
+      ],
     ])('should name %s', (_case, sections, expected) => {
       expect(tools(sections)).toEqual(expected)
     })
@@ -93,11 +113,29 @@ describe('checkOutsideTools', () => {
         { Risks: 'Next the reader opens it. Next it closes.' },
       ],
       [
+        'a word that opens a sentence after a colon',
+        { 'Files to touch': '- `src/a.ts`: Next the reader opens it' },
+      ],
+      [
+        'a word that opens settled wording under a line of prose',
+        { Verbatim: 'Add this line\n```text\nNext the reader opens it.\n```' },
+      ],
+      [
         'a local address',
         { Risks: 'It serves on http://localhost:3000/ alone.' },
       ],
     ])('should pass %s', (_case, sections) => {
       expect(tools(sections)).toEqual([])
+    })
+
+    it.each([
+      ['a workspace version', { '@widgets/ui': 'workspace:*' }],
+      ["the project's own scope", { '@acme/ui': '1.0.0' }],
+    ])('should pass a package declared under %s', (_case, dependencies) => {
+      const manifest = JSON.stringify({ name: '@acme/shop', dependencies })
+      const Risks = 'The Widgets page and the Acme store read it.'
+
+      expect(tools({ Risks }, manifest)).toEqual([])
     })
   })
 
