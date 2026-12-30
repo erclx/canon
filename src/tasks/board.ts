@@ -392,12 +392,25 @@ function folderOf(path: string): string | undefined {
   return segments.length === 0 ? undefined : `${segments.join('/')}/`
 }
 
+/** A live plan as a board cell links it. */
+interface PlanLink {
+  readonly label: string
+  readonly target: string
+}
+
+function planLinks(plans: readonly PlanLink[]): string {
+  return plans.map(({ label, target }) => `[${label}](${target})`).join(', ')
+}
+
 /**
  * A count of the declared paths and the folders holding most of them, at most
- * `TOUCHES_FOLDERS`, ties going to the folder declared first. The file list lives
- * in the linked plan, so the cell says only where a row works.
+ * `TOUCHES_FOLDERS`, ties going to the folder declared first. The count links a
+ * row's only plan, and several are named after it, since one count covers them all.
  */
-export function touchesCell(paths: readonly string[]): string {
+export function touchesCell(
+  paths: readonly string[],
+  plans: readonly PlanLink[] = [],
+): string {
   if (paths.length === 0) return ''
 
   const counts = new Map<string, number>()
@@ -412,12 +425,15 @@ export function touchesCell(paths: readonly string[]): string {
   const shown = folders
     .slice(0, TOUCHES_FOLDERS)
     .map((folder) => `\`${folder}\``)
-  const files = paths.length === 1 ? '1 file' : `${paths.length} files`
-  if (shown.length === 0) return files
+  const count = paths.length === 1 ? '1 file' : `${paths.length} files`
+  const files =
+    plans.length === 1 ? planLinks([{ ...plans[0], label: count }]) : count
+  const named = plans.length > 1 ? ` in ${planLinks(plans)}` : ''
+  if (shown.length === 0) return `${files}${named}`
 
   const rest = folders.length - shown.length
   const tail = rest === 0 ? '' : `, and ${rest} more`
-  return `${files} under ${shown.join(', ')}${tail}`
+  return `${files} under ${shown.join(', ')}${tail}${named}`
 }
 
 /**
@@ -461,13 +477,15 @@ export async function deriveCells(
   )
   const dir = tasksDir(root)
   const paths = [...new Set(declared.flat())]
+  const links = plans.map((plan) => ({
+    label: planLabel(plan),
+    target: linkTo(dir, plan),
+  }))
 
   return {
     task: `[${titleOf(text) ?? (row.label || row.stem)}](${row.stem}.md)`,
-    touches: touchesCell(paths),
-    plan: plans
-      .map((plan) => `[${planLabel(plan)}](${linkTo(dir, plan)})`)
-      .join(', '),
+    touches: touchesCell(paths, links),
+    plan: planLinks(links),
     session: cellHolder(readSessions(text))?.name,
     paths,
   }

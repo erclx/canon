@@ -48,7 +48,7 @@ const boardPath = () => join(ROOT, '.canon', 'tasks', 'priority.md')
 const stemsUnder = async (group: string): Promise<string[]> => {
   const section = (await read(boardPath())).split(`## ${group}\n`)[1] ?? ''
   const rows = section.split('\n## ')[0]
-  return [...rows.matchAll(/\]\((\S+)\.md\)/g)].map((match) => match[1])
+  return [...rows.matchAll(/\]\(([^\s/]+)\.md\)/g)].map((match) => match[1])
 }
 
 const queue = (task: string, planFirst = false) =>

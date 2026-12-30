@@ -389,6 +389,31 @@ describe('touchesCell', () => {
 
   it('should read empty for a plan declaring nothing', () => {
     expect(touchesCell([])).toBe('')
+    expect(
+      touchesCell([], [{ label: 'one', target: '../plans/feature-one.md' }]),
+    ).toBe('')
+  })
+
+  it('should link the count to the only plan', () => {
+    const plans = [{ label: 'one', target: '../plans/feature-one.md' }]
+
+    expect(touchesCell(['src/tasks/board.ts'], plans)).toBe(
+      '[1 file](../plans/feature-one.md) under `src/tasks/`',
+    )
+    expect(touchesCell(['package.json', 'tsconfig.json'], plans)).toBe(
+      '[2 files](../plans/feature-one.md)',
+    )
+  })
+
+  it('should keep the count plain and name each of several plans after it', () => {
+    const plans = [
+      { label: 'one', target: '../plans/feature-one.md' },
+      { label: 'two', target: '../plans/feature-two.md' },
+    ]
+
+    expect(touchesCell(['src/tasks/board.ts'], plans)).toBe(
+      '1 file under `src/tasks/` in [one](../plans/feature-one.md), [two](../plans/feature-two.md)',
+    )
   })
 })
 
@@ -400,7 +425,7 @@ describe('deriveCells', () => {
     expect(await deriveCells(ROOT, { stem: 'v1.0-one', label: 'old' })).toEqual(
       {
         task: '[v1.0: One thing](v1.0-one.md)',
-        touches: '1 file under `src/`',
+        touches: '[1 file](../plans/feature-one.md) under `src/`',
         plan: '[one](../plans/feature-one.md)',
         paths: ['src/a.ts'],
       },
@@ -414,7 +439,9 @@ describe('deriveCells', () => {
 
     const cells = await deriveCells(ROOT, { stem: 'v1.0-one', label: '' })
 
-    expect(cells.touches).toBe('4 files under `src/`, `docs/`')
+    expect(cells.touches).toBe(
+      '4 files under `src/`, `docs/` in [first](../plans/feature-first.md), [second](../plans/feature-second.md)',
+    )
     expect(cells.paths).toEqual([
       'src/a.ts',
       'src/b.ts',
@@ -423,6 +450,24 @@ describe('deriveCells', () => {
     ])
     expect(cells.plan).toBe(
       '[first](../plans/feature-first.md), [second](../plans/feature-second.md)',
+    )
+  })
+
+  it('should link the live plan alone when the task also cites an archived one', async () => {
+    await seedPlan('live', ['src/a.ts'])
+    const archive = recordDir(ROOT, 'plans', 'archive')
+    mkdirSync(archive, { recursive: true })
+    await writeFile(join(archive, 'feature-done.md'), '# Feature: done\n')
+    mkdirSync(tasksDir(ROOT), { recursive: true })
+    await writeFile(
+      join(tasksDir(ROOT), 'v1.0-one.md'),
+      '# v1.0: One\n\nPlan: [done](../plans/archive/feature-done.md), [live](../plans/feature-live.md)\n',
+    )
+
+    const cells = await deriveCells(ROOT, { stem: 'v1.0-one', label: '' })
+
+    expect(cells.touches).toBe(
+      '[1 file](../plans/feature-live.md) under `src/`',
     )
   })
 
@@ -505,7 +550,7 @@ describe('renderBoard', () => {
         '',
         '| Task | Touches | Session |',
         '| ---- | ------- | ------- |',
-        '| [v1.0: One](v1.0-one.md) | 1 file under `src/` | no session recorded |',
+        '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) under `src/` | no session recorded |',
         '',
         '## Up next',
         '',
@@ -675,7 +720,7 @@ describe('placeTask', () => {
     )
     await seedBoard(
       ...IN_FLIGHT,
-      '| [v1.0: One](v1.0-one.md) | 1 file | worker-one (sonnet, medium) |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one (sonnet, medium) |',
     )
 
     const outcome = await placeTask(ROOT, 'v1.0-one', 'Up next', {
@@ -707,7 +752,7 @@ describe('placeTask', () => {
     )
     await seedBoard(
       ...IN_FLIGHT,
-      '| [v1.0: One](v1.0-one.md) | 1 file | planner-one (sonnet, medium) |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | planner-one (sonnet, medium) |',
     )
 
     const outcome = await placeTask(ROOT, 'v1.0-one', 'Up next', {
@@ -1165,7 +1210,7 @@ describe('moveToBacklog', () => {
     await seedTask('v1.0-one')
     await seedBoard(
       ...IN_FLIGHT,
-      '| [v1.0: One](v1.0-one.md) | 1 file | worker-one |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
     )
 
     const outcome = await moveToBacklog(ROOT, 'v1.0-one')
@@ -1236,7 +1281,7 @@ describe('promoteTask', () => {
       position: 1,
     })
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file | no session recorded |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | no session recorded |',
     )
   })
 
@@ -1257,7 +1302,7 @@ describe('promoteTask', () => {
 
     const text = await readFile(orderingPath(ROOT), 'utf8')
     expect(text).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file | no session recorded (sonnet, medium) |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | no session recorded (sonnet, medium) |',
     )
     expect(text).not.toContain('worker, sonnet')
   })
@@ -1287,7 +1332,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file | worker-one |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
     )
   })
 
@@ -1316,7 +1361,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file | worker-one |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
     )
   })
 
@@ -1331,7 +1376,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file |  | Planned, not dispatched yet |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) |  | Planned, not dispatched yet |',
     )
   })
 
@@ -1345,7 +1390,9 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     const text = await readFile(orderingPath(ROOT), 'utf8')
-    expect(text).toContain(`| [v1.0: One](v1.0-one.md) | 1 file |  | ${held} |`)
+    expect(text).toContain(
+      `| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) |  | ${held} |`,
+    )
     expect(text).not.toContain('Planned, not dispatched yet')
   })
 
@@ -1360,7 +1407,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one', { waiting: 'the gate' })
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | 1 file |  | the gate |',
+      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) |  | the gate |',
     )
   })
 

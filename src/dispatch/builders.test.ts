@@ -48,7 +48,7 @@ const writeTask = (stem: string, plans: readonly string[]) => {
 const stemsUnder = async (group: string): Promise<string[]> => {
   const section = (await read(boardPath())).split(`## ${group}\n`)[1] ?? ''
   const rows = section.split('\n## ')[0]
-  return [...rows.matchAll(/\]\((\S+)\.md\)/g)].map((match) => match[1])
+  return [...rows.matchAll(/\]\(([^\s/]+)\.md\)/g)].map((match) => match[1])
 }
 
 /** What a plan naming no commit answers, as every plan written here does. */
