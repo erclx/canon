@@ -87,6 +87,7 @@ A shared home means two sessions can edit one `page.html`, and the later save dr
 A project past about 20 pages is slow to find anything in. Offer once to split it by area, such as settings or billing, and leave it whole when the operator declines.
 
 - Give the area a project of its own in `Prototypes`, and copy its pages there as a move does
+- Never count scenarios toward a split, since the bar groups them by part however many there are
 - Count only the pages still worked on, since a page that moved out stays behind as a copy
 - Keep the whole surface on the first project's `prototype` page
 - Give each project its own `prototype-shared.css`, and make a change to a shared part in each

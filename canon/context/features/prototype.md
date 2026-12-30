@@ -29,6 +29,7 @@ Holds the bar's markup, styles, and script, which a build inlines into the page 
 
 - The shadow root keeps the bar out of `canon inventory`, which reads every element under the body, and keeps the page's rules off the bar
 - `all: initial` on the bar stops inherited text styles, which cross a shadow root. Custom properties cross it too, so the bar sets each one it reads.
+- Scenarios group by `where` across the whole list, and versions by day only between neighbors, so a line with a wrong date keeps its place by number
 - A scenario runs after a reload, carried across it in `sessionStorage`, so no page has to write its own reset
 - Its colors and sizes are its own and never join the design record, since the bar ships in no product
 
