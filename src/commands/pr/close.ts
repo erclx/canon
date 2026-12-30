@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { $ } from 'bun'
 import type { Command } from 'commander'
 import { gitEnv } from '@/git/env'
+import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import { close, type CloseApi, type CloseRefusal } from '@/pr/close'
 import { intro, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 import {
@@ -44,7 +45,8 @@ export function registerClose(pr: Command): void {
         'why. It is checked before anything is read: banned characters, phase',
         'labels, board references, session links, and density measured on the',
         'reason itself. A finding refuses reason-unpublishable with the findings',
-        'in the record.',
+        'in the record. A version such as v1.2.3 passes when the repository has a',
+        'tag of that exact name, read from the checkout and then from origin.',
         '',
         'Then the pull request is read and must be open with the head --head',
         'names. The comment posts first, then the close, then the branch',
@@ -167,11 +169,17 @@ async function runClose(
   const refuseClose = (
     reason: CloseRefusal | CloseCommandRefusal,
     extra: Record<string, unknown> = {},
+    advice?: string,
   ): number =>
-    refuseWith(reason, CLOSE_REFUSALS[reason], emitJson, root, {
-      number: Number(number),
-      ...extra,
-    })
+    refuseWith(
+      reason,
+      advice === undefined
+        ? CLOSE_REFUSALS[reason]
+        : `${CLOSE_REFUSALS[reason]} ${advice}`,
+      emitJson,
+      root,
+      { number: Number(number), ...extra },
+    )
 
   if (opts.reasonFile === undefined) return refuseClose('no-reason')
   let reason: string
@@ -192,21 +200,32 @@ async function runClose(
     if (head === '') return refuseClose('no-head')
   }
 
+  const releases = await readReleaseTags(root, {
+    title: '',
+    body: reason,
+    headRefName: '',
+  })
   const record = await close(closeApi(root, number), {
     number: Number(number),
     reason,
     head,
     isKeepBranch: opts.keepBranch ?? false,
+    releaseTags: releases.tags,
   })
 
   if (record.reason === 'no-pull') {
     return refusePull({ reason: 'no-pull', number }, emitJson, root)
   }
   if (!record.isOk) {
-    return refuseClose(record.reason as CloseRefusal, {
-      ...(record.commentUrl !== undefined && { commentUrl: record.commentUrl }),
-      ...(record.findings !== undefined && { findings: record.findings }),
-    })
+    const { commentUrl, findings } = record
+    return refuseClose(
+      record.reason as CloseRefusal,
+      {
+        ...(commentUrl !== undefined && { commentUrl }),
+        ...(findings !== undefined && { findings }),
+      },
+      findings && rewordAdvice(findings, releases.isUnread),
+    )
   }
 
   logStep('Closed')

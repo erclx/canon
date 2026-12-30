@@ -41,6 +41,11 @@ const VERSION_TOKEN = /\bv\d+(?:\.\d+){1,2}\b/g
  */
 const VERSION_SPAN = /(`+)(v\d+(?:\.\d+){1,2})\1/g
 
+/** The shape of a release version, which a two-part label never has. */
+const RELEASE_VERSION = /^v\d+\.\d+\.\d+$/
+
+const NO_RELEASES: ReadonlySet<string> = new Set()
+
 /** Sentence punctuation a path picks up at the end of a clause. */
 const TRAILING_PUNCTUATION = /[.,;]+$/
 
@@ -161,11 +166,27 @@ function sessionLinks(text: string): string[] {
 }
 
 /**
- * Reads a title and a body for version-shaped tokens and sorts each into the
- * namespace this pull request may carry. A release reports no board reference,
- * since its generated history already passed, and a session link reports on both paths.
+ * The versions a tag of the same name would clear, so a caller looks up those
+ * and no others. One in the title is left out, since the title becomes the
+ * commit subject and is refused whatever tags exist.
  */
-export function scanPhaseLabels(input: PhaseScanInput): PhaseScanResult {
+export function releaseCandidates(input: PhaseScanInput): string[] {
+  if (isReleasePullRequest(input)) return []
+  const inTitle = versionTokens(readable(input.title, true))
+  return versionTokens(readable(input.body, true)).filter(
+    (token) => RELEASE_VERSION.test(token) && !inTitle.includes(token),
+  )
+}
+
+/**
+ * Sorts each version-shaped token into the namespace this pull request may carry.
+ * A body version in `releaseTags` is a real release, bare or quoted. A release pull
+ * request reports no board reference, since its generated history already passed.
+ */
+export function scanPhaseLabels(
+  input: PhaseScanInput,
+  releaseTags: ReadonlySet<string> = NO_RELEASES,
+): PhaseScanResult {
   const source = `${input.title}\n${input.body}`
   const outsideFences = linesOutsideFences(source).join('\n')
   const tokens = versionTokens(readable(source))
@@ -187,11 +208,16 @@ export function scanPhaseLabels(input: PhaseScanInput): PhaseScanResult {
     (token) => !tokens.includes(token),
   )
 
+  const releases = releaseCandidates(input).filter((token) =>
+    releaseTags.has(token),
+  )
+  const isLabel = (token: string): boolean => !releases.includes(token)
+
   return {
     cutsRelease,
-    phaseLabels: tokens,
-    semverTags: [],
-    boardReferences: [...quoted, ...recordPaths(outsideFences)],
+    phaseLabels: tokens.filter(isLabel),
+    semverTags: releases,
+    boardReferences: [...quoted.filter(isLabel), ...recordPaths(outsideFences)],
     sessionLinks: links,
   }
 }

@@ -27,10 +27,14 @@ export interface BodyScan {
 
 /**
  * The checks any text published to a pull request takes, whether it is graded
- * by `canon labels scan` or sent by `canon pr post`. An empty title adds nothing.
+ * by `canon labels scan` or sent by `canon pr post`. An empty title adds nothing,
+ * and `releaseTags` clears a real release the way `scanPhaseLabels` reads it.
  */
-export function scanBody(input: PhaseScanInput): BodyScan {
-  const labels = scanPhaseLabels(input)
+export function scanBody(
+  input: PhaseScanInput,
+  releaseTags?: ReadonlySet<string>,
+): BodyScan {
+  const labels = scanPhaseLabels(input, releaseTags)
   const bans: PlacedBan[] = [
     ...scanBans(
       [{ number: 1, text: input.title, fenced: false }],

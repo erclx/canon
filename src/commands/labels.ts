@@ -30,6 +30,7 @@ import {
   pendingMeasurements,
 } from '@/labels/measurement'
 import { isReleasePullRequest } from '@/labels/phase'
+import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import { readReleaseType, type ReleaseTypeSkip } from '@/labels/release-type'
 import { checkSections } from '@/labels/sections'
 import {
@@ -412,8 +413,13 @@ export function register(program: Command): void {
         'version-shaped token this pull request carries into the one the pull',
         'request is allowed to hold. A release-please pull request, read off its',
         'own fixed head branch and title, may carry semver references. Every',
-        'other pull request may carry neither, so any token found there is a',
-        'leaked phase label.',
+        'other pull request may carry neither in its title, so any token found',
+        'there is a leaked phase label.',
+        '',
+        'In a body or a review, a three-part version such as v1.2.3 is a release',
+        'when the repository has a tag of that exact name, and lands in',
+        '`semverTags`. The checkout is read first, then origin for a tag it lacks.',
+        'When origin cannot be read, the version stays refused.',
         '',
         'A posted review is read the same way, scanning `review.body` off a',
         '`pull_request_review` payload rather than the title and body of the',
@@ -1209,7 +1215,8 @@ async function runScan(opts: ScanOptions): Promise<number> {
     return 1
   }
 
-  const scan = scanBody(resolved)
+  const releases = await readReleaseTags(process.cwd(), resolved)
+  const scan = scanBody(resolved, releases.tags)
   const result = scan.labels
   // A scan with no title has nothing to grade and would fail as `structure` wrongly.
   const titleFormat =
@@ -1245,6 +1252,9 @@ async function runScan(opts: ScanOptions): Promise<number> {
     )
     for (const reference of result.boardReferences) logWarn(reference)
   }
+
+  const advice = rewordAdvice(result, releases.isUnread)
+  if (advice !== undefined) logWarn(advice)
 
   logStep(result.sessionLinks.length === 0 ? 'Clean' : 'Session link found')
   if (result.sessionLinks.length === 0) {

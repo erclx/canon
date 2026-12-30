@@ -50,7 +50,7 @@ External release identity used in git tags and release notes. Independent of pha
 | Chat with the operator          | yes          | no                                  |
 | Tracked prose (context entries) | conditional  | no                                  |
 | PR titles                       | no           | only when the PR cuts a release     |
-| PR bodies                       | no           | only when the PR cuts a release     |
+| PR bodies                       | no           | only when referencing a release     |
 | Review comments                 | no           | only when referencing a release     |
 | Issue titles and bodies         | no           | only when referencing a release     |
 | Commit messages                 | no           | only when the commit cuts a release |
@@ -62,7 +62,7 @@ External release identity used in git tags and release notes. Independent of pha
 - PR titles describe the user-observable change in conventional-commit form. Do not prefix or suffix with phase labels.
 - Commit subjects do not embed phase labels.
 - Git tags use semver only. Phase labels never become tags.
-- A PR that cuts a release may reference its semver tag in the title or body. Phase labels still do not appear.
+- A PR title names a semver tag only when the PR cuts that release, since the title becomes the commit subject. Phase labels still do not appear.
 
 ### Bodies and code spans
 
@@ -72,6 +72,14 @@ PR bodies, review comments, and issue text name the change itself, never the int
 - That span still resolves as a board reference under `publish.md`'s board-identifier check, run by the same scan, so it still fails every surface the table marks `no`
 - Neither check reaches a version-shaped token folded into a longer quoted phrase, such as a fixture name or a file path
 - The operator kept that carve-out, so write a live reference in plain text rather than folding it into a quoted phrase
+
+### Naming a real release
+
+A `v<major>.<minor>.<patch>` version clears both checks in a body or a review when this repository has a tag of that exact name. It clears bare or alone in a code span, since any reader can open a tag.
+
+- A two-part version never clears, whatever tags exist
+- Write another project's release without its `v`, since no tag here carries it
+- A version stays refused when the scan cannot read the tags on `origin`, and the refusal says so
 
 ### Phase labels in shipped files
 

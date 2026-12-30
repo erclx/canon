@@ -42,6 +42,8 @@ export interface CloseOptions {
   /** The head branch the caller means, so a mistyped number closes nothing. */
   readonly head: string
   readonly isKeepBranch: boolean
+  /** The real releases the reason names, with none given every version is refused. */
+  readonly releaseTags?: ReadonlySet<string>
 }
 
 /** What the reason carries that a reader on the remote cannot use. */
@@ -71,16 +73,18 @@ export interface CloseRecord {
  * measured on the reason itself, since the scan's post density reads only a body
  * opening on a known post heading and a closing comment carries none.
  */
-export function checkReason(reason: string): ReasonFindings {
+export function checkReason(
+  reason: string,
+  releaseTags?: ReadonlySet<string>,
+): ReasonFindings {
   const lines = bodyLines(reason)
   const bannedCharacters = scanBans(lines, BAN_SETS).map(
     (finding) => finding.term,
   )
-  const { phaseLabels, boardReferences, sessionLinks } = scanPhaseLabels({
-    title: '',
-    body: reason,
-    headRefName: '',
-  })
+  const { phaseLabels, boardReferences, sessionLinks } = scanPhaseLabels(
+    { title: '', body: reason, headRefName: '' },
+    releaseTags,
+  )
   const density = densityFindings(lines)
 
   return {
@@ -119,7 +123,7 @@ export async function close(
   const reason = opts.reason.trim()
 
   if (reason === '') return refused('no-reason', number)
-  const findings = checkReason(reason)
+  const findings = checkReason(reason, opts.releaseTags)
   if (!findings.isClean) {
     return refused('reason-unpublishable', number, { findings })
   }

@@ -128,6 +128,8 @@ export interface PostOptions {
   /** The file's text, read once by the caller and scanned as written. */
   readonly body: string
   readonly target: PostTarget
+  /** The real releases the body names, with none given every version is refused. */
+  readonly releaseTags?: ReadonlySet<string>
 }
 
 /** Where each finding of a review or a response went. */
@@ -652,7 +654,7 @@ export async function post(
 ): Promise<PostRecord> {
   const { number, body } = opts
   let { target } = opts
-  const scan = scanBody({ title: '', body, headRefName: '' })
+  const scan = scanBody({ title: '', body, headRefName: '' }, opts.releaseTags)
   const refuse = (
     reason: PostRefusal,
     detail?: string,

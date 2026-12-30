@@ -89,6 +89,10 @@ Runs weekly and on dispatch, one matrix job per scaffoldable stack through `cano
 - `VERSION_SPAN` in `src/labels/phase.ts` reads a span holding only a version as a hit, so an author quoting a label alone in a span is still caught
 - The seeded copy runs `bunx -y @erclx/canon labels scan` with no install step for a lockless target, and both fetch history on `pull_request` for the release-type merge base
 
+### `src/labels/release-tags.ts`
+
+A three-part version in a body or a review clears the scan when a tag carries that exact name. The lookup asks the local tags first, then `origin`, since the gate checks out one commit for a posted review and holds no tags there. Without the remote read, a review that `canon pr post` sent would turn its own check red.
+
 ### `scripts/ci/install-playwright-deps.sh`
 
 `pr-visual-checks.yml` alone calls this script, to install the firefox and webkit system packages, since a stalled `azure.archive.ubuntu.com` connection hangs rather than fails and a step bound alone only turns the hang red. No seeded web workflow calls it, since the hosted image ships Chrome.

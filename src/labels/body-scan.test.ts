@@ -22,6 +22,15 @@ describe('scanBody', () => {
     expect(result.isPublishable).toBe(false)
   })
 
+  it('should call text naming only a tagged release publishable', () => {
+    const result = scanBody(
+      { title: '', body: 'Broken since v5.178.0.\n', headRefName: '' },
+      new Set(['v5.178.0']),
+    )
+
+    expect(result.isPublishable).toBe(true)
+  })
+
   it('should place each banned character and name it once', () => {
     const result = scan('one\u2014two\n\nthree\u2014four\n', 'a\u2014b')
 

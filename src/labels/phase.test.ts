@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scanPhaseLabels } from '@/labels/phase'
+import { releaseCandidates, scanPhaseLabels } from '@/labels/phase'
 import { BAN_SETS } from '@/markdown/bans'
 
 const FEATURE_HEAD = 'feat/phase-label-gate'
@@ -489,5 +489,77 @@ describe('scanPhaseLabels', () => {
       boardReferences: [],
       sessionLinks: [],
     })
+  })
+})
+
+describe('scanPhaseLabels with release tags', () => {
+  const TAGS = new Set(['v5.178.0', 'v5.178'])
+  const scan = (body: string, title = 'fix: correct the scan') =>
+    scanPhaseLabels({ title, body, headRefName: FEATURE_HEAD }, TAGS)
+
+  it.each([
+    ['bare', 'Broken since v5.178.0 shipped.'],
+    ['alone in a code span', 'Broken since `v5.178.0` shipped.'],
+    ['in a link', 'See [v5.178.0](https://example.com/tag/v5.178.0).'],
+  ])('should allow a tagged version %s', (_name, body) => {
+    expect(scan(body)).toMatchObject({
+      phaseLabels: [],
+      semverTags: ['v5.178.0'],
+      boardReferences: [],
+    })
+  })
+
+  it('should refuse an untagged version beside a tagged one', () => {
+    expect(scan('v5.178.0 broke v9.9.9 and `v8.8.8`.')).toMatchObject({
+      phaseLabels: ['v9.9.9'],
+      semverTags: ['v5.178.0'],
+      boardReferences: ['v8.8.8'],
+    })
+  })
+
+  it('should refuse a two-part label a tag carries the name of', () => {
+    expect(scan('Planned under v5.178.')).toMatchObject({
+      phaseLabels: ['v5.178'],
+      semverTags: [],
+    })
+  })
+
+  it('should refuse a tagged version the title names, in the body too', () => {
+    expect(scan('Since v5.178.0.', 'fix: undo v5.178.0')).toMatchObject({
+      phaseLabels: ['v5.178.0'],
+      semverTags: [],
+    })
+  })
+})
+
+describe('releaseCandidates', () => {
+  it('should name each three-part version of the body once, bare or quoted', () => {
+    const body = 'v1.2.3 and `v4.5.6` and v1.2.3, under v59.7.'
+
+    expect(
+      releaseCandidates({ title: 'fix: x', body, headRefName: FEATURE_HEAD }),
+    ).toEqual(['v1.2.3', 'v4.5.6'])
+  })
+
+  it('should leave out a version in the title and one in a fence', () => {
+    const body = ['v1.2.3', '```', 'v4.5.6', '```'].join('\n')
+
+    expect(
+      releaseCandidates({
+        title: 'fix: undo v1.2.3',
+        body,
+        headRefName: FEATURE_HEAD,
+      }),
+    ).toEqual([])
+  })
+
+  it('should name none on a release pull request', () => {
+    expect(
+      releaseCandidates({
+        title: RELEASE_TITLE,
+        body: 'v3.45.0...v3.46.0',
+        headRefName: RELEASE_HEAD,
+      }),
+    ).toEqual([])
   })
 })
