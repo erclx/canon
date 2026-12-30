@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.182.0](https://github.com/erclx/canon/compare/v5.181.0...v5.182.0) (2026-12-30)
+
+
+### Features
+
+* **dispatch:** start queued builders in the background ([#4087](https://github.com/erclx/canon/issues/4087)) ([0235fd4](https://github.com/erclx/canon/commit/0235fd43b39f8947156fc1510720dd5a0f378b98))
+* **pr:** hold one pull request out of a merge run ([#4088](https://github.com/erclx/canon/issues/4088)) ([0e7574c](https://github.com/erclx/canon/commit/0e7574cacf2db2c1ab0c21425bce4943422b63ea))
+* **records:** name an outside tool a plan gives no source for ([#4086](https://github.com/erclx/canon/issues/4086)) ([fc41418](https://github.com/erclx/canon/commit/fc414188bdf26df6658b033be71aaba752fa029c))
+
 ## [5.181.0](https://github.com/erclx/canon/compare/v5.180.0...v5.181.0) (2026-12-30)
 
 
