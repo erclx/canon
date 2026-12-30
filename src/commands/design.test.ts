@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execa } from 'execa'
@@ -224,5 +231,155 @@ describe('canon design classes', { timeout: RUN_TIMEOUT_MS }, () => {
       ok: false,
       reason: 'unreadable-changes',
     })
+  })
+})
+
+describe('canon design board', { timeout: RUN_TIMEOUT_MS }, () => {
+  let root: string
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'canon-design-board-'))
+  })
+
+  afterEach(async () => {
+    await rm(root, { force: true, recursive: true })
+  })
+
+  /** Runs with a PATH holding only `root/bin`, so the machine's own Frameboard never answers. */
+  async function runBoard(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'design', 'board', '--root', root, ...args],
+      {
+        cwd: root,
+        env: { PATH: join(root, 'bin') },
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+      },
+    )
+    return {
+      exitCode: result.exitCode,
+      stdout: String(result.stdout).trim(),
+      stderr: String(result.stderr),
+    }
+  }
+
+  /** Stands in for Frameboard, printing `answer` and keeping the arguments it was sent. */
+  async function fakeFrameboard(answer: string, exitCode = 0): Promise<void> {
+    await mkdir(join(root, 'bin'), { recursive: true })
+    await writeFile(join(root, 'answer'), answer)
+    const script = join(root, 'bin', 'frameboard')
+    await writeFile(
+      script,
+      `#!/bin/sh\necho "$*" > '${root}/sent'\n/bin/cat '${root}/answer'\nexit ${exitCode}\n`,
+    )
+    await chmod(script, 0o755)
+  }
+
+  function listing(frames: string[], sectioned: string[]): string {
+    return JSON.stringify({
+      ok: true,
+      data: {
+        projects: [
+          {
+            name: 'pick-01-hero',
+            pages: [
+              {
+                name: 'hero',
+                frames: frames.map((name) => ({
+                  name,
+                  hidden: false,
+                  box: { x: 0, y: 0, width: 1280, height: 900 },
+                })),
+                sections: [{ name: 'arm-1', frames: sectioned }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  }
+
+  it('exits 0 with a clean record, reading the board of the root it was given', async () => {
+    await fakeFrameboard(listing(['arm-1-1280'], ['arm-1-1280']))
+
+    const run = await runBoard(['pick-01-hero/hero', '--json'])
+
+    expect(run.exitCode).toBe(0)
+    expect(JSON.parse(run.stdout)).toEqual({
+      ok: true,
+      page: 'pick-01-hero/hero',
+      clean: true,
+      loose: [],
+      height: 900,
+      heightLimit: 16_000,
+      tooTall: false,
+      topics: null,
+      mixed: false,
+    })
+    expect((await readFile(join(root, 'sent'), 'utf8')).trim()).toBe(
+      `list --root ${join(root, '.canon', 'board')} --json`,
+    )
+  })
+
+  it('exits 2 and names each loose frame', async () => {
+    await fakeFrameboard(listing(['arm-1-1280', 'arm-2-1280'], ['arm-1-1280']))
+
+    const run = await runBoard(['pick-01-hero/hero', '--json'])
+
+    expect(run.exitCode).toBe(2)
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      ok: true,
+      clean: false,
+      loose: ['arm-2-1280'],
+    })
+  })
+
+  it('names the loose frame for a person without --json', async () => {
+    await fakeFrameboard(listing(['arm-1-1280', 'arm-2-1280'], ['arm-1-1280']))
+
+    const run = await runBoard(['pick-01-hero/hero'])
+
+    expect(run.exitCode).toBe(2)
+    expect(run.stderr).toContain('arm-2-1280')
+    expect(run.stdout).toBe('')
+  })
+
+  it('refuses when Frameboard is not installed', async () => {
+    const run = await runBoard(['pick-01-hero/hero', '--json'])
+
+    expect(run.exitCode).toBe(1)
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      ok: false,
+      reason: 'no-frameboard',
+    })
+  })
+
+  it.each([
+    ['bad-page', 'hero', listing([], []), 0],
+    ['bad-page', 'pick-01-hero/hero/arm-1-1280', listing([], []), 0],
+    ['no-page', 'pick-01-hero/footer', listing([], []), 0],
+    ['board-unreadable', 'pick-01-hero/hero', '{"ok":true}', 0],
+    ['board-unreadable', 'pick-01-hero/hero', 'not json', 0],
+    [
+      'no-board',
+      'pick-01-hero/hero',
+      '{"ok":false,"error":{"code":"board-not-found","message":"No board"}}',
+      3,
+    ],
+    [
+      'board-unreadable',
+      'pick-01-hero/hero',
+      '{"ok":false,"error":{"code":"other","message":"Broke"}}',
+      1,
+    ],
+  ])('refuses with %s for %s', async (reason, page, answer, exitCode) => {
+    await fakeFrameboard(answer, exitCode)
+
+    const run = await runBoard([page, '--json'])
+
+    expect(run.exitCode).toBe(1)
+    expect(JSON.parse(run.stdout)).toMatchObject({ ok: false, reason })
+    expect(run.stderr).not.toBe('')
   })
 })

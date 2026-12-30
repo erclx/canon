@@ -1,22 +1,49 @@
 import { existsSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import type { Command } from 'commander'
+import { execa } from 'execa'
 import { auditDesign } from '@/design/audit'
+import {
+  type BoardReading,
+  findBoardPage,
+  PAGE_HEIGHT_LIMIT,
+  readBoardPage,
+} from '@/design/board'
 import { buildDesignCss } from '@/design/css'
 import { classesFor, readDeviceConfig } from '@/design/device-classes'
 import { listChangedFiles, resolveBaseRef } from '@/git/files'
-import { currentWorktreeRoot } from '@/git/worktree'
+import { currentWorktreeRoot, mainWorktreeRoot } from '@/git/worktree'
 import { isPainted, loadPaintedPatterns } from '@/pr/painted'
 import { HAND_DRAWN_FONT_FACES } from '@/design/fonts'
 import { DESIGN_DOCUMENT, regenDesign } from '@/design/regen'
 import { checkoutMismatchWarning, PROJECT_ROOT } from '@/roots/project'
-import { intro, logError, logInfo, logWarn, outro } from '@/cli/ui'
+import { intro, logError, logInfo, logWarn, outro, plural } from '@/cli/ui'
+
+const LISTING_TIMEOUT_MS = 30_000
+
+type BoardRefusal =
+  | 'bad-page'
+  | 'no-frameboard'
+  | 'no-board'
+  | 'no-page'
+  | 'board-unreadable'
+
+const BOARD_REFUSALS: Record<BoardRefusal, string> = {
+  'bad-page': 'Name one page as <project>/<page>, such as pick-01-hero/hero.',
+  'no-frameboard':
+    'frameboard is not on PATH, so the page was not read. Install it with: bun add -g frameboard',
+  'no-board': 'No board at .canon/board under this root, so no page was read.',
+  'no-page':
+    'The board holds no such page. List its pages with: frameboard list --root .canon/board',
+  'board-unreadable':
+    'The Frameboard listing did not read, or lacks a field this needs, so the page was not judged.',
+}
 
 export function register(program: Command): void {
   const design = program
     .command('design')
     .helpOption('-h, --help', 'Show this help message')
-    .description('Design system commands (regen, css, audit, classes)')
+    .description('Design system commands (regen, css, audit, classes, board)')
 
   design
     .command('regen')
@@ -250,6 +277,133 @@ export function register(program: Command): void {
         process.stdout.write(`${match.classes.join(',')}\n`)
       },
     )
+
+  design
+    .command('board')
+    .helpOption('-h, --help', 'Show this help message')
+    .description(
+      'List what is off on one board page before its link goes out, being loose frames, too much height, and mixed topics',
+    )
+    .argument('<page>', 'The page to read, as <project>/<page>')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .option('--root <path>', 'Project root, defaulting to the main worktree')
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Reads the board at .canon/board under the root through `frameboard',
+        'list --json`. It writes nothing to the board and blocks nothing.',
+        '',
+        'What it lists:',
+        '  loose    a visible frame in no section. Captions, page notes, states',
+        '           strips, a frame named with `live`, and a frame alone on its',
+        '           page may sit outside one',
+        `  tooTall  a page whose frames span more than ${PAGE_HEIGHT_LIMIT}px, hidden ones`,
+        '           included',
+        '  mixed    an intake page, named <nn>-<n>-<topic>, whose frames open on',
+        '           more than one topic. Any other page reads `topics: null`,',
+        '           which means unread and never means one topic',
+        '',
+        'Exit codes:',
+        '  0  nothing is off',
+        '  1  refused, with the reason on stderr or in the JSON record',
+        '  2  at least one thing is off',
+        '',
+        'Refusal reasons:',
+        '  bad-page          the argument is not <project>/<page>',
+        '  no-frameboard     frameboard is not on PATH',
+        '  no-board          no board sits under this root',
+        '  no-page           the board holds no such page',
+        '  board-unreadable  the listing lacks a field the reading needs',
+        '',
+        'Examples:',
+        '  canon design board pick-01-hero/hero',
+        '  canon design board drive-12/03-1-row-menu --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (page: string, opts: { json?: boolean; root?: string }) => {
+      const root = resolve(opts.root ?? (await mainWorktreeRoot()))
+      const read = await readBoard(root, page)
+      const emit = (record: object): void => {
+        if (opts.json ?? false) {
+          process.stdout.write(`${JSON.stringify(record)}\n`)
+        }
+      }
+
+      intro('canon design board')
+      if (typeof read === 'string') {
+        const message = BOARD_REFUSALS[read]
+        logError(message)
+        outro()
+        emit({ ok: false, reason: read, message })
+        process.exitCode = 1
+        return
+      }
+
+      reportBoard(page, read)
+      outro()
+      emit({ ok: true, page, ...read, heightLimit: PAGE_HEIGHT_LIMIT })
+      if (!read.clean) process.exitCode = 2
+    })
+}
+
+async function readBoard(
+  root: string,
+  ref: string,
+): Promise<BoardReading | BoardRefusal> {
+  const [project, page, ...rest] = ref.split('/')
+  if (!project || !page || rest.length > 0) return 'bad-page'
+
+  const board = join(root, '.canon', 'board')
+  const run = await execa('frameboard', ['list', '--root', board, '--json'], {
+    reject: false,
+    timeout: LISTING_TIMEOUT_MS,
+  })
+  if (run.code === 'ENOENT') return 'no-frameboard'
+
+  const listing = parseJson(run.stdout)
+  if (run.exitCode !== 0) {
+    const refusal = listing as { error?: { code?: unknown } } | undefined
+    return refusal?.error?.code === 'board-not-found'
+      ? 'no-board'
+      : 'board-unreadable'
+  }
+
+  const found = findBoardPage(listing, project, page)
+  if (found.kind === 'absent') return 'no-page'
+  if (found.kind === 'unreadable') return 'board-unreadable'
+  return readBoardPage(found.page)
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function reportBoard(page: string, reading: BoardReading): void {
+  if (reading.loose.length > 0) {
+    logWarn(
+      `${plural(reading.loose.length, 'frame')} in no section: ${reading.loose.join(', ')}`,
+    )
+  }
+  if (reading.tooTall) {
+    logWarn(
+      `The page is ${reading.height}px tall, past the ${PAGE_HEIGHT_LIMIT}px limit`,
+    )
+  }
+  if (reading.mixed) {
+    logWarn(
+      `The frames answer more than one question: ${reading.topics?.join(', ')}`,
+    )
+  }
+  if (reading.clean) logInfo(`Nothing is off on ${page}`)
+  if (reading.topics === null) {
+    logInfo('Topics unread, since this is not an intake page')
+  }
 }
 
 /** The painted paths a branch changed, since only a painted path has a surface whose widths a reader picks. */
