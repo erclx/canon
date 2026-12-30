@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.183.0](https://github.com/erclx/canon/compare/v5.182.0...v5.183.0) (2026-12-30)
+
+
+### Features
+
+* **design-taste:** prefer space over a line between groups ([#4098](https://github.com/erclx/canon/issues/4098)) ([b303811](https://github.com/erclx/canon/commit/b30381146ef3165d7523882fa5eefe4496968763))
+* **dispatch:** queue a session that fixes review findings ([#4090](https://github.com/erclx/canon/issues/4090)) ([72e23ce](https://github.com/erclx/canon/commit/72e23ce1b9675f8c79317d50ec9273f74136d20a))
+* **labels:** list files and label rows that match nothing ([#4099](https://github.com/erclx/canon/issues/4099)) ([7131a5e](https://github.com/erclx/canon/commit/7131a5e9aacab6f6b9f34066962903b08f9e8ec3))
+* **pr:** merge past checks GitHub never started ([#4101](https://github.com/erclx/canon/issues/4101)) ([fefbda0](https://github.com/erclx/canon/commit/fefbda0f50167a659a289c3f65971d00eff87cd4))
+* **pr:** refuse a second close and a swapped review heading ([#4100](https://github.com/erclx/canon/issues/4100)) ([8331487](https://github.com/erclx/canon/commit/8331487369091a1920d7e6fc66702aeb3fe9e959))
+* **skills:** load the rules a review or a plan needs ([#4097](https://github.com/erclx/canon/issues/4097)) ([d25d753](https://github.com/erclx/canon/commit/d25d753c8f19912d8ef4009bbaf8c3bb8a6b9b9b))
+
 ## [5.182.0](https://github.com/erclx/canon/compare/v5.181.0...v5.182.0) (2026-12-30)
 
 
