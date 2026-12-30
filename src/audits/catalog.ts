@@ -1,4 +1,4 @@
-import type { ClaudeMdRefusal } from '@/claude/claude-md'
+import type { ClaudeMdRefusal } from '@/claude/instructions'
 import type { SkillsAuditRefusal } from '@/claude/skills-audit'
 import type { RankRefusal } from '@/claude/skills-rank'
 import type { ReachRefusal } from '@/claude/skills-reach'

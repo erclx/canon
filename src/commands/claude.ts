@@ -8,7 +8,7 @@ import {
   CLAUDE_MD_WORDS,
   type ClaudeMdRefusal,
   type ClaudeMdReport,
-} from '@/claude/claude-md'
+} from '@/claude/instructions'
 import { claudeChain, pendingEntries, planGitignore } from '@/claude/gitignore'
 import {
   applySeeds,
