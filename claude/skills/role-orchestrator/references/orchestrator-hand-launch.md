@@ -91,7 +91,7 @@ canon dispatch prompts add <task> --role worker --model <model> --effort <effort
 
 Branch on the record's `ok` and `reason` rather than the exit. A `dropped` row has launched, so run `canon dispatch launched --json`, which records its builder and moves the row, never a promote by hand. Report a `claimUnread` branch as unverified. A `claimUnread` label is a plan-first row waiting on its plan, per `### A task with no plan`.
 
-The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
+The `Controller:` line the verb writes replaces the background template's message clauses, which `role-worker` and `session-relay` already own. A judge's fence keeps those clauses, since its brief matches the background one word for word. `auto-ship` Step 0 loads `role-worker`, so the fence needs nothing more.
 
 ### What the verb fills in
 

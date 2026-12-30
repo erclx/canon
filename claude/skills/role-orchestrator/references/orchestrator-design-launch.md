@@ -46,6 +46,7 @@ claude --bg --model <model> --effort <effort> -n "judge-<project>-<topic>" "Run 
 - `<topic>` matches the design session's, so the pair reads together in the roster
 - `<log>` is the drive's `evidence/drive-log.md`, or `no drive log` for a standalone pick or an intake pass
 - `<table>` is `evidence/judge.md` in the intake folder of the drive or the intake pass, or `.canon/tmp/<topic>/judge.md` for a pick keeping no `evidence/`
+- End every judge's background brief on this page, a mid-run one included, with what `canon dispatch lines --role judge` prints
 
 Read the judge's sessionId from `canon sessions list --json`, then add one sentence to the design session's brief: `Your judge is the session whose sessionId is <judge-id> and its verdict table is <table>, so send it each round first and close on one batch review, as design-pick's judge.md states.`
 
