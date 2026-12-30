@@ -43,9 +43,10 @@ Each role keeps to its own writes, and five rules cover how the roles meet.
    - A standing authorization, scoped by default to the PRs in flight when the operator gives it, lets the orchestrator merge each as its gates pass and report after
    - The verb refuses `standing-stale`, naming the files, when a sibling changed one the PR writes or its examples stamp since the fork point. The branch updates and reruns CI before it retries.
      - On a release-please branch, no worker owns the update, so the refusal names `gh pr update-branch <number>` as the step to run
+   - A release-please or Dependabot pull request merges the same way, from the bot's own body. It takes no review, unless a session changed the Dependabot branch.
    - The verb then fast-forwards the main worktree it ran from, so the `post-merge` hook runs, unless `--no-pull` is passed
 
-Each worker halts at the PR, and the merge stays a human gate. An agent merges only on the operator's word, for a named PR or under a standing authorization. The verb squashes with the body's Summary, Key changes, and Technical context as the message. A release-please or Dependabot pull request merges the same way, from the bot's own body.
+Each worker halts at the PR, and the merge stays a human gate. An agent merges only on the operator's word, for a named PR or under a standing authorization. The verb squashes with the body's Summary, Key changes, and Technical context as the message.
 
 An orchestrator can run this loop unattended, from now or from a set time. Every local `claude --bg` launch but a talk one denies the question tool, so a session messages its controller and waits. The run answers technical questions, parks the operator's, merges only what the operator granted before leaving, and reports each merge and what is left.
 
