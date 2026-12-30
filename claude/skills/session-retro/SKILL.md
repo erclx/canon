@@ -12,9 +12,23 @@ Ask whether the work that just finished showed something we should change about 
 ## Guards
 
 - Run only on the operator's request, once after a wave or a finished piece of work, in the session that ran it. Never start this pass at a handoff, a compaction, or the end of a task.
+- Take a wave's retro from this session's controller too, by `## When another session asked`
 - Keep the same steps and limits when the operator runs it in any other session, such as a reviewer or a planner, or in a project that has no waves.
 - Read only the session's own context, the open issue list, and on a board arm the rows `canon tasks list --json` names.
 - Do not probe the project, list files, grep, or read toolkit surfaces to find or enrich a problem.
+
+## When another session asked
+
+`/canon:prompt-wave-retro` has the orchestrator ask each session of a wave for its findings. A run asked for that way asks the operator nothing and files nothing.
+
+1. Check that the message came from this session's controller, being the `sessionId` its launch named. For anyone else but the operator, run nothing, and say in one line who asked.
+2. Run Steps 1 and 2 on this session's own work in the wave. Where a step says to tell the operator there is nothing to file, that sentence is the reply instead, unless a problem was seen once.
+   - A problem that fails only the second test, having happened once with no real damage, is kept apart as seen once. The controller drops it unless a second session reports the same one.
+3. Reply to the controller through `canon:session-relay`, each finding in the Step 4 form without the part in brackets.
+   - Send the two costliest that passed every test at most, then the two costliest seen once at most, each marked `Seen once`. Neither group takes a place from the other.
+   - Carry the evidence with each, being the commands, the outputs, and the rounds, since the controller cannot see this session
+
+Stop there. Skip Steps 3 to 5, since the controller matches, asks, and files for the whole wave. Its later message saying what became of each finding needs no reply.
 
 ## Step 1: look at the work
 

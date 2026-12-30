@@ -109,6 +109,7 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:prompt-ship-with-reviewer` | To ship this session's work and settle it with a reviewer, with no orchestrator          |
 | `canon:prompt-one-off`            | To take one task from an idea to a reviewed draft, with no orchestrator                  |
 | `canon:prompt-start-session`      | To start a planner, a reviewer, or a builder from this session, with no orchestrator     |
+| `canon:prompt-wave-retro`         | To ask every session of a finished wave for its retro, and answer one question           |
 
 ## Keep the project current with the toolkit
 
@@ -121,4 +122,4 @@ Groups run in the order a project meets them. Every name `canon claude skills li
 | `canon:canon-feedback`  | The toolkit is broken, missing, or off                  |
 | `canon:session-retro`   | Run by name, after a wave or a finished piece of work   |
 
-Both feedback skills file through `canon feedback`, which opens a GitHub issue. Say board when you ask, and they pass `--board`, which files a task on the backlog of the toolkit checkout on this machine and writes nothing public. A retro run inside that checkout files on its board without being asked.
+Both feedback skills file through `canon feedback`, which opens a GitHub issue. Say board, and they file a private task on this machine's toolkit checkout instead, as a retro run inside that checkout always does. After a wave, type `/canon:prompt-wave-retro` in the orchestrator to run one retro over all its sessions.
