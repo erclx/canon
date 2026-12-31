@@ -272,7 +272,7 @@ async function planRows(
 
   for (const plan of others) {
     const own = plan.outcomes.filter(isOwn)
-    const [holder] = await otherTasksCitingPlan(dir, root, plan.id, stem)
+    const [holder] = await otherTasksCitingPlan(root, plan.id, stem)
     if (holder !== undefined) {
       const held = new Set(
         taskOutcomes(await readFile(join(dir, `${holder}.md`), 'utf8'))
@@ -465,7 +465,7 @@ async function decide(
   const kept = pickKept(root, linked, keep)
   if ('reason' in kept) return kept
 
-  const holders = await otherTasksCitingPlan(dir, root, kept.id, stem)
+  const holders = await otherTasksCitingPlan(root, kept.id, stem)
   if (holders.length > 0) {
     return refuse(
       'plan-held',

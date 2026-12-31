@@ -4,8 +4,15 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { gitEnv } from '@/git/env'
 import { regenOne } from '@/indexes/regen'
+import { INDEX_FILE } from '@/indexes/walk'
 import { rerenderRow } from '@/tasks/board'
 import { planBranch } from '@/tasks/branch'
+import {
+  backlogDir,
+  type LocatedTask,
+  liveTasks,
+  locateTask,
+} from '@/tasks/locate'
 import { isUnder } from '@/tasks/paths'
 import { SESSION_MAP_PREFIX } from '@/records/session-map'
 import { recordDir, recordDirs } from '@/roots/record'
@@ -734,18 +741,15 @@ function atOneRoot(path: string, plans: string[], root: string): string {
  * closing task is excluded, since it cites the plan and the count never hits zero.
  */
 export async function otherTasksCitingPlan(
-  dir: string,
   root: string,
   plan: string,
   closing: string,
 ): Promise<string[]> {
-  const stems = (await listTaskStems(dir)).filter((stem) => stem !== closing)
+  const others = (await liveTasks(root)).filter(({ stem }) => stem !== closing)
 
   const read = await Promise.all(
-    stems.map(async (stem) => {
-      const targets = readPlanTargets(
-        await readFile(join(dir, `${stem}.md`), 'utf8'),
-      )
+    others.map(async ({ stem, dir, path }) => {
+      const targets = readPlanTargets(await readFile(path, 'utf8'))
       const cites = targets.some(
         (target) => resolveLivePlan(target, dir, root) === plan,
       )
@@ -794,21 +798,11 @@ export async function planCitations(
   root: string,
   stem: string,
 ): Promise<CitationOutcome> {
-  const dir = tasksDir(root)
+  const found = await resolveTask(root, { kind: 'stem', stem })
+  if ('ok' in found) return found
 
-  if (!existsSync(dir)) {
-    return refuse('no-board', `No task board at ${relative(root, dir)}.`)
-  }
-
-  const stems = await listTaskStems(dir)
-  if (!stems.includes(stem)) {
-    const unmatched = describeUnmatchedStem(stems, stem)
-    return refuse(unmatched.reason, unmatched.message, unmatched.detail)
-  }
-
-  const targets = readPlanTargets(
-    await readFile(join(dir, `${stem}.md`), 'utf8'),
-  )
+  const { dir, path } = found
+  const targets = readPlanTargets(await readFile(path, 'utf8'))
   const [target] = targets
   if (target === undefined || targets.length > 1) {
     return {
@@ -840,7 +834,7 @@ export async function planCitations(
     target,
     targets,
     location: 'live',
-    citedBy: await otherTasksCitingPlan(dir, root, live, stem),
+    citedBy: await otherTasksCitingPlan(root, live, stem),
   }
 }
 
@@ -873,21 +867,32 @@ export async function listTaskStems(dir: string): Promise<string[]> {
     .sort()
 }
 
-export async function matchByPullRequest(
-  dir: string,
-  stems: readonly string[],
+/** The tasks whose `Pull request:` line lists the number, whichever folder each sits in. */
+export async function matchByPullRequest<T extends { readonly path: string }>(
+  tasks: readonly T[],
   number: number,
-): Promise<string[]> {
+): Promise<T[]> {
   const read = await Promise.all(
-    stems.map(async (stem) => ({
-      stem,
-      numbers: readPullRequest(await readFile(join(dir, `${stem}.md`), 'utf8')),
+    tasks.map(async (task) => ({
+      task,
+      numbers: readPullRequest(await readFile(task.path, 'utf8')),
     })),
   )
 
   return read
-    .filter((entry) => entry.numbers.includes(number))
-    .map(({ stem }) => stem)
+    .filter(({ numbers }) => numbers.includes(number))
+    .map(({ task }) => task)
+}
+
+/** Each stem with the path it has in the archive, which `liveTasks` never lists. */
+export function archivedTasks(
+  root: string,
+  stems: readonly string[],
+): { readonly stem: string; readonly path: string }[] {
+  return stems.map((stem) => ({
+    stem,
+    path: join(archiveDir(root), `${stem}.md`),
+  }))
 }
 
 /**
@@ -915,8 +920,8 @@ export interface UnmatchedStem {
 
 /**
  * The three-way refusal a bare stem earns once it fails an exact match: one
- * task starts with it, several do, or none does. `resolveStem`, `planCitations`,
- * and `record.ts`'s `resolveStem` refuse this way, so the wording lives once.
+ * task starts with it, several do, or none does. `resolveTask` here and in
+ * `record.ts` refuse this way, so the wording lives once.
  */
 export function describeUnmatchedStem(
   stems: readonly string[],
@@ -945,24 +950,37 @@ export function describeUnmatchedStem(
   }
 }
 
-async function resolveStem(
-  dir: string,
-  selector: TaskSelector,
-): Promise<string | ArchiveRefused> {
-  const stems = await listTaskStems(dir)
+/** A selector naming no single live task, a refusal both `archive` and `decline` answer with. */
+interface TaskUnresolved {
+  readonly ok: false
+  readonly reason: 'no-board' | UnmatchedStem['reason']
+  readonly message: string
+  readonly detail: readonly string[]
+}
 
-  if (selector.kind === 'stem') {
-    if (!stems.includes(selector.stem)) {
-      const { reason, message, detail } = describeUnmatchedStem(
-        stems,
-        selector.stem,
-      )
-      return refuse(reason, message, detail)
-    }
-    return selector.stem
+async function resolveTask(
+  root: string,
+  selector: TaskSelector,
+): Promise<LocatedTask | TaskUnresolved> {
+  const dir = tasksDir(root)
+  if (!existsSync(dir)) {
+    return refuse('no-board', `No task board at ${relative(root, dir)}.`)
   }
 
-  const matched = await matchByPullRequest(dir, stems, selector.number)
+  const tasks = await liveTasks(root)
+
+  if (selector.kind === 'stem') {
+    const found = tasks.find(({ stem }) => stem === selector.stem)
+    if (found) return found
+
+    const { reason, message, detail } = describeUnmatchedStem(
+      tasks.map(({ stem }) => stem),
+      selector.stem,
+    )
+    return refuse(reason, message, detail)
+  }
+
+  const matched = await matchByPullRequest(tasks, selector.number)
 
   if (matched.length === 0) {
     return refuse('no-match', `No task names pull request #${selector.number}.`)
@@ -972,15 +990,14 @@ async function resolveStem(
     return refuse(
       'ambiguous',
       `${matched.length} tasks name pull request #${selector.number}. One task, one pull request.`,
-      matched,
+      matched.map(({ stem }) => stem),
     )
   }
 
   return matched[0]
 }
 
-export interface ResolvedTask {
-  readonly stem: string
+export interface ResolvedTask extends LocatedTask {
   readonly text: string
 }
 
@@ -1002,19 +1019,10 @@ export async function checkArchive(
   root: string,
   selector: TaskSelector,
 ): Promise<ArchiveCheck> {
-  const dir = tasksDir(root)
+  const found = await resolveTask(root, selector)
+  if ('ok' in found) return { ok: false, refusal: found }
 
-  if (!existsSync(dir)) {
-    return {
-      ok: false,
-      refusal: refuse('no-board', `No task board at ${relative(root, dir)}.`),
-    }
-  }
-
-  const stem = await resolveStem(dir, selector)
-  if (typeof stem !== 'string') return { ok: false, refusal: stem }
-
-  const task = { stem, text: await readFile(join(dir, `${stem}.md`), 'utf8') }
+  const task = { ...found, text: await readFile(found.path, 'utf8') }
   const refusal = archiveRefusal(task, selector)
 
   return refusal ? { ok: false, refusal, task } : { ok: true, task }
@@ -1080,7 +1088,6 @@ export async function archiveTask(
   selector: TaskSelector,
   options: ArchiveOptions = {},
 ): Promise<ArchiveOutcome> {
-  const dir = tasksDir(root)
   const check = await checkArchive(root, selector)
 
   if (!check.ok) {
@@ -1093,14 +1100,13 @@ export async function archiveTask(
       SLICE_REFUSALS.includes(refusal.reason)
       ? withMergedSlice(
           refusal,
-          { dir, root, ...task, number: selector.number },
+          { root, ...task, number: selector.number },
           options.head ?? ghHeadReader(root),
         )
       : refusal
   }
 
-  const { stem, text } = check.task
-  const from = join(dir, `${stem}.md`)
+  const { stem, dir, path: from, text } = check.task
   const { closed, cut, operator } = readOutcomes(text)
 
   const plans = await plansToArchive(dir, root, stem, text)
@@ -1166,38 +1172,59 @@ async function clearFromBoard(
   const dir = tasksDir(root)
   const { relinked, failed } = await repointInboundLinks(root, from, to)
   const priorityRowRemoved = await clearPriorityRow(dir, stem)
-  const backlogRowRemoved = await clearBacklogRow(dir, stem)
-  const regen = await regenOne(dir, { dryRun: false })
+  const lineRemoved = await clearBacklogRow(join(dir, BACKLOG), stem)
+  // Cleared by hand too, since a sibling with broken frontmatter fails the regen.
+  await clearBacklogRow(join(backlogDir(root), INDEX_FILE), stem)
 
   return {
     priorityRowRemoved,
-    backlogRowRemoved,
-    indexRegenerated: regen.action === 'written',
+    backlogRowRemoved: lineRemoved || dirname(from) === backlogDir(root),
+    indexRegenerated: await regenTaskIndexes(root),
     relinked,
     relinkFailed: failed,
   }
 }
 
 /**
- * The archived tasks a row or a backlog bullet is still about, each left by an
- * archive that stopped after its file moved. A stem that is live again is not one.
+ * Regenerates the backlog index ahead of the board's, which lists it, and says
+ * whether the board's was rewritten. A folder with no index is left without one.
+ */
+export async function regenTaskIndexes(root: string): Promise<boolean> {
+  await regenOne(backlogDir(root), { dryRun: false })
+  const { action } = await regenOne(tasksDir(root), { dryRun: false })
+  return action === 'written'
+}
+
+/** Whether the backlog index still lists a task, which it does until the regen after a move. */
+async function backlogIndexLists(
+  root: string,
+): Promise<(stem: string) => boolean> {
+  const index = await readIfPresent(join(backlogDir(root), INDEX_FILE))
+  return (stem) => removeBacklogRow(index, stem).removed
+}
+
+/**
+ * The archived tasks a row, a backlog bullet, or the backlog index is still about,
+ * each left by an archive that stopped after its file moved. A stem that is live
+ * again is not one.
  */
 export async function stoppedArchives(root: string): Promise<string[]> {
   const dir = tasksDir(root)
   const archived = archiveDir(root)
   if (!existsSync(archived)) return []
 
-  const [live, stems, priority, backlog] = await Promise.all([
-    listTaskStems(dir),
+  const [stems, priority, backlog, isIndexed] = await Promise.all([
     listTaskStems(archived),
     readIfPresent(join(dir, 'priority.md')),
     readIfPresent(join(dir, BACKLOG)),
+    backlogIndexLists(root),
   ])
   return stems.filter(
     (stem) =>
-      !live.includes(stem) &&
+      !locateTask(root, stem) &&
       (removePriorityRow(priority, stem).removed ||
-        removeBacklogRow(backlog, stem).removed),
+        removeBacklogRow(backlog, stem).removed ||
+        isIndexed(stem)),
   )
 }
 
@@ -1225,7 +1252,12 @@ async function finishNamed(
   const named =
     selector.kind === 'stem'
       ? stopped.filter((stem) => stem === selector.stem)
-      : await matchByPullRequest(archiveDir(root), stopped, selector.number)
+      : (
+          await matchByPullRequest(
+            archivedTasks(root, stopped),
+            selector.number,
+          )
+        ).map(({ stem }) => stem)
   return named.length === 1 ? finishArchive(root, named[0]) : undefined
 }
 
@@ -1233,7 +1265,8 @@ async function finishArchive(
   root: string,
   stem: string,
 ): Promise<ArchiveSuccess> {
-  const from = join(tasksDir(root), `${stem}.md`)
+  const wasParked = (await backlogIndexLists(root))(stem)
+  const from = join(wasParked ? backlogDir(root) : tasksDir(root), `${stem}.md`)
   const to = join(archiveDir(root), `${stem}.md`)
   const { closed, cut, operator } = readOutcomes(await readFile(to, 'utf8'))
 
@@ -1285,7 +1318,7 @@ async function withMergedSlice(
   })
   if (!slice) return refused
 
-  const shared = await otherTasksCitingPlan(dir, root, slice.path, stem)
+  const shared = await otherTasksCitingPlan(root, slice.path, stem)
   if (shared.length > 0) return refused
 
   const move = {
@@ -1363,7 +1396,7 @@ async function plansToArchive(
       const live = resolveLivePlan(target, dir, root)
       if (!live || !existsSync(live)) return undefined
 
-      const shared = await otherTasksCitingPlan(dir, root, live, stem)
+      const shared = await otherTasksCitingPlan(root, live, stem)
       return shared.length > 0 ? undefined : { target, live }
     }),
   )
@@ -1519,6 +1552,11 @@ export function rebaseRelativeLinks(
     .map((line, index) => {
       if (fenced[index]) return line
 
+      const definition = REFERENCE_DEFINITION_PATTERN.exec(line)
+      if (definition) {
+        return `${definition[1]}${rebaseTarget(definition[2], fromDir, toDir)}`
+      }
+
       const bare = BARE_ORIGIN_PATTERN.exec(line)
       if (bare?.[2].includes('/')) {
         return `${bare[1]}${rebaseTarget(bare[2], fromDir, toDir)}`
@@ -1618,7 +1656,12 @@ export async function repointInboundLinks(
   const relinked: InboundRelink[] = []
   const failed: RelinkFailure[] = []
 
-  for (const dir of [tasksDir(root), archiveDir(root), declinedDir(root)]) {
+  for (const dir of [
+    tasksDir(root),
+    backlogDir(root),
+    archiveDir(root),
+    declinedDir(root),
+  ]) {
     if (!existsSync(dir)) continue
 
     let names: string[]
@@ -1672,8 +1715,7 @@ async function clearPriorityRow(dir: string, stem: string): Promise<boolean> {
   return removed
 }
 
-async function clearBacklogRow(dir: string, stem: string): Promise<boolean> {
-  const path = join(dir, BACKLOG)
+async function clearBacklogRow(path: string, stem: string): Promise<boolean> {
   if (!existsSync(path)) return false
 
   const { text, removed } = removeBacklogRow(await readFile(path, 'utf8'), stem)
@@ -1693,19 +1735,10 @@ export async function declineTask(
   reason: string,
   by: string,
 ): Promise<DeclineOutcome> {
-  const dir = tasksDir(root)
+  const found = await resolveTask(root, { kind: 'stem', stem })
+  if ('ok' in found) return found
 
-  if (!existsSync(dir)) {
-    return refuse('no-board', `No task board at ${relative(root, dir)}.`)
-  }
-
-  const stems = await listTaskStems(dir)
-  if (!stems.includes(stem)) {
-    const unmatched = describeUnmatchedStem(stems, stem)
-    return refuse(unmatched.reason, unmatched.message, unmatched.detail)
-  }
-
-  const from = join(dir, `${stem}.md`)
+  const { dir, path: from } = found
   const text = await readFile(from, 'utf8')
 
   const plans = await plansToArchive(dir, root, stem, text)
@@ -1729,21 +1762,12 @@ export async function declineTask(
   )
   await writeFile(to, declined)
 
-  const { relinked, failed } = await repointInboundLinks(root, from, to)
-  const priorityRowRemoved = await clearPriorityRow(dir, stem)
-  const backlogRowRemoved = await clearBacklogRow(dir, stem)
-  const regen = await regenOne(dir, { dryRun: false })
-
   return {
     ok: true,
     stem,
     from,
     to,
-    priorityRowRemoved,
-    backlogRowRemoved,
-    indexRegenerated: regen.action === 'written',
+    ...(await clearFromBoard(root, stem, from, to)),
     plans: plans.moves,
-    relinked,
-    relinkFailed: failed,
   }
 }
