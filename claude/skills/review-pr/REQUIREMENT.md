@@ -15,7 +15,7 @@ A finding also stops being true by argument rather than by a fix, and dropping i
 
 - Passes post until the review closes, with the heading set from the finding count so the latest comment reports whether anything is open, and a risk label found too low is raised
 - The pass is detected from the thread by heading equality, and a later pass covers only the commits since the prior one, once that commit is confirmed to still reach the head
-- The review applies the integration, contract, and consumer lenses, `review-craft`'s axes and evidence bar, and `test-craft`'s filter over the tests the branch changed
+- The review applies the integration, contract, and consumer lenses, `review-craft`'s axes and evidence bar, and `test-craft`'s filter over the changed tests, and a claim it ran names what ran
 - A withdrawal or regrade is stated on the thread with the fact that settled it, and a `## For the reviewer` bullet and each `**Review focus:**` item are answered
 - The body file is keyed on the number, the head, and the response it answers, and the comment is scanned for banned characters and phase labels before posting
 

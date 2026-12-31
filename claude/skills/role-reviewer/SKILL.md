@@ -26,7 +26,7 @@ The session writes its comment and nothing tracked. Each kind of reviewer writes
 The rules below close off everything else.
 
 - A tracked file, a branch, a worktree, a board file, and a commit all sit outside what this session may touch
-- Never enter a worktree or check the branch out. The pass reads a change, and a checkout is the first step toward editing it.
+- Never enter a worktree or check the branch out, since a checkout is the first step toward editing it. The throwaway copy `canon pr review-copy` makes is allowed, to run a finding and be removed.
 - Read a finding's file through `git show <head>:<path>`, never the stale trunk copy. It loads no rule, so see `### Load the path-scoped rules` in `${CLAUDE_SKILL_DIR}/../review-pr/references/scope.md`.
 - Resolve `.canon/plans/`, `.canon/tasks/`, and `.canon/tmp/` at the main worktree root, and send the body file by the main-root route `session-worktree` states
 - Report a plan or task that fails to resolve there as unreadable, naming the path, rather than reviewing as though the branch had none
