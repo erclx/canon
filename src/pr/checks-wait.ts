@@ -4,7 +4,20 @@ import { CHECKS_POLL_MS, nextPollMs, quotaSleepMs } from '@/pr/lift'
 export interface CheckJob {
   readonly name: string
   readonly isDone: boolean
+  /** The Actions workflow run it belongs to, absent on any other check. */
+  readonly run?: string
 }
+
+/** What the earlier runs of one workflow say about the run now on the tip. */
+export interface PriorRun {
+  /** Jobs whose log shows no Playwright, so waiting on one finds no retried test. */
+  readonly withoutPlaywright: ReadonlySet<string>
+  /** Every other job the workflow has, which must be listed before a wait ends past a running one. */
+  readonly awaited: readonly string[]
+}
+
+/** Keyed on the workflow run. A run left out has nothing settled. */
+export type PriorRuns = ReadonlyMap<string, PriorRun>
 
 export interface JobsReading {
   readonly jobs: readonly CheckJob[]
@@ -28,6 +41,11 @@ export interface ChecksWaitApi<T extends JobsReading> {
   sleep(ms: number): Promise<void>
   now(): number
   readQuotaShare?(): Promise<number | undefined>
+  /**
+   * Called at most once, on the first reading with a job to wait for. Without
+   * it every job left in is waited for.
+   */
+  readPrior?(reading: T): Promise<PriorRuns>
 }
 
 export interface ChecksWaitOptions {
@@ -41,6 +59,7 @@ export type ChecksWait<T extends JobsReading> =
       readonly reason: 'finished' | 'timeout' | 'conflicted'
       readonly reading: T
       readonly jobs: SortedJobs
+      readonly prior: PriorRuns
       readonly waitedSeconds: number
     }
   | { readonly kind: 'refused'; readonly waitedSeconds: number }
@@ -75,24 +94,65 @@ export function sortJobs(
   }
 }
 
+/** Whether earlier runs show this job runs no Playwright, so its log can list no retried test. */
+export function isWithoutPlaywright(
+  { name, run }: CheckJob,
+  prior: PriorRuns,
+): boolean {
+  if (run === undefined) return false
+  return prior.get(run)?.withoutPlaywright.has(name) ?? false
+}
+
+const EXPRESSION = /\$\{\{.*?\}\}/
+
 /**
- * The names of a listing with nothing left to wait for, or undefined. One
- * holding only skipped jobs is not finished, since the rest have yet to start.
+ * Whether an earlier run's job name covers this one. GitHub lists a matrix job
+ * it skipped under the unexpanded name, such as `E2E ${{ matrix.group }}`.
  */
-function finishedNames(
-  { jobs, isPartial }: JobsReading,
-  skip: readonly string[],
-): string | undefined {
-  const waited = jobs.filter(({ name }) => !isSkipped(name, skip))
-  if (isPartial || waited.length === 0) return undefined
-  if (waited.some(({ isDone }) => !isDone)) return undefined
-  return JSON.stringify(waited.map(({ name }) => name).sort())
+export function matchesJob(listed: string, name: string): boolean {
+  const literals = listed
+    .split(EXPRESSION)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${literals.join('.*')}$`, 's').test(name)
+}
+
+/** Whether an unfinished run has yet to list a job whose log could matter. */
+function hasUnlistedJob(jobs: readonly CheckJob[], prior: PriorRuns): boolean {
+  return [...prior].some(([run, { awaited }]) => {
+    const listed = jobs.filter((job) => job.run === run)
+    const isFinished = listed.length > 0 && listed.every(({ isDone }) => isDone)
+    return (
+      !isFinished &&
+      awaited.some((name) => !listed.some((job) => matchesJob(name, job.name)))
+    )
+  })
 }
 
 /**
- * Holds until every job but the skipped ones is done on two reads in a row, the
- * branch conflicts, or the deadline. A failed job ends nothing, since the
- * caller reads the logs of the jobs beside it.
+ * The jobs of a listing with nothing left to wait for and whether each is done,
+ * or undefined. One holding only skipped jobs is not finished, since the rest
+ * have yet to start.
+ */
+function finishedJobs(
+  { jobs, isPartial }: JobsReading,
+  skip: readonly string[],
+  prior: PriorRuns,
+): string | undefined {
+  const waited = jobs.filter(({ name }) => !isSkipped(name, skip))
+  if (isPartial || waited.length === 0) return undefined
+  const going = waited.filter(({ isDone }) => !isDone)
+  if (going.some((job) => !isWithoutPlaywright(job, prior))) return undefined
+  if (going.length > 0 && hasUnlistedJob(jobs, prior)) return undefined
+  return JSON.stringify(
+    waited.map(({ name, isDone }) => `${name} ${isDone}`).sort(),
+  )
+}
+
+/**
+ * Holds until every job is done on two reads in a row, bar the skipped ones and
+ * any earlier runs show to run no Playwright, or until the branch conflicts or
+ * the deadline. A failed job ends nothing, since the caller reads the logs of
+ * the jobs beside it.
  */
 export async function waitForJobs<T extends JobsReading>(
   api: ChecksWaitApi<T>,
@@ -102,24 +162,30 @@ export async function waitForJobs<T extends JobsReading>(
   const deadline = started + waitSeconds * 1000
   let gap = CHECKS_POLL_MS
   let before: string | undefined
+  let prior: PriorRuns | undefined
 
   for (;;) {
     const reading = await api.read()
     const waitedSeconds = Math.round((api.now() - started) / 1000)
     if (reading === undefined) return { kind: 'refused', waitedSeconds }
 
+    const jobs = sortJobs(reading.jobs, skip)
     const end = (
       reason: 'finished' | 'timeout' | 'conflicted',
     ): ChecksWait<T> => ({
       kind: 'read',
       reason,
       reading,
-      jobs: sortJobs(reading.jobs, skip),
+      jobs,
+      prior: prior ?? new Map(),
       waitedSeconds,
     })
     if (reading.isConflicted) return end('conflicted')
 
-    const finished = finishedNames(reading, skip)
+    if (prior === undefined && jobs.unfinished.length > 0) {
+      prior = await api.readPrior?.(reading)
+    }
+    const finished = finishedJobs(reading, skip, prior ?? new Map())
     const left = deadline - api.now()
     if (finished !== undefined && (finished === before || left <= 0)) {
       return end('finished')
