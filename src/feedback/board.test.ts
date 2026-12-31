@@ -12,7 +12,7 @@ import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fileOnBoard, type ReportOrigin } from '@/feedback/board'
 import { readOutcomes } from '@/tasks/archive'
-import { readBacklog, validateBoard } from '@/tasks/validate'
+import { validateBoard } from '@/tasks/validate'
 
 const ORIGIN: ReportOrigin = {
   project: 'frameboard',
@@ -85,7 +85,10 @@ function read(name: string): string {
 }
 
 function taskFiles(): string[] {
-  return readdirSync(tasks).filter((name) => /^v\d/.test(name))
+  return [tasks, join(tasks, 'backlog')]
+    .flatMap((dir) => (existsSync(dir) ? readdirSync(dir) : []))
+    .filter((name) => /^v\d/.test(name))
+    .sort()
 }
 
 describe('fileOnBoard', () => {
@@ -167,16 +170,16 @@ describe('fileOnBoard', () => {
       )
 
       expect(await validateBoard(root)).toMatchObject({ findings: [] })
-      expect(readBacklog(read('backlog.md')).map((row) => row.stem)).toEqual([
-        basename(path, '.md'),
-      ])
+      expect(path).toBe(join(tasks, 'backlog', basename(path)))
+      expect(read('backlog/index.md')).toContain(`(${basename(path)})`)
     },
   )
 
-  it('should list the task in the index', async () => {
+  it('should list the task in the backlog index, which the board index names', async () => {
     const { path } = await file(report())
 
-    expect(read('index.md')).toContain(basename(path))
+    expect(read('backlog/index.md')).toContain(basename(path))
+    expect(read('index.md')).toContain('(backlog/index.md)')
   })
 
   it('should leave the ordering untouched', async () => {
@@ -193,10 +196,9 @@ describe('fileOnBoard', () => {
 
     const names = filed.map(({ path }) => basename(path)).sort()
     expect(new Set(names.map((name) => name.split('-')[0])).size).toBe(2)
-    expect(
-      readBacklog(read('backlog.md')).map((row) => `${row.stem}.md`),
-    ).toEqual(names)
-    expect(names.every((name) => read('index.md').includes(name))).toBe(true)
+    expect(taskFiles()).toEqual(names)
+    const index = read('backlog/index.md')
+    expect(names.every((name) => index.includes(name))).toBe(true)
   })
 
   it('should remove the task file when the backlog refuses the line', async () => {

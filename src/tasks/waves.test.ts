@@ -876,6 +876,21 @@ describe('applyWaves', () => {
     ])
   })
 
+  it('cuts a wait on a merged task whose link names the backlog folder', async () => {
+    await board([
+      {
+        stem: 'v2.1-a',
+        paths: ['src/a.ts'],
+        waiting: 'After [v2.0](backlog/v2.0-done.md)',
+      },
+    ])
+    await archiveTask('v2.0-done')
+
+    await apply()
+
+    expect((await notes())[0]).not.toContain('v2.0-done')
+  })
+
   it('writes a saved limit from the first number it is given', async () => {
     await board([
       { stem: 'v2.1-a', paths: ['src/a.ts'], waiting: 'Wave 10. Ready' },

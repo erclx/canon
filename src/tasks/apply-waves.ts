@@ -5,6 +5,7 @@ import {
 } from '@/tasks/even-waves'
 import { PLANNED_WAITING } from '@/tasks/board'
 import { isOperatorHeld } from '@/tasks/validate'
+import { linkedTask } from '@/tasks/validate/read-board'
 
 /** One Up next row as the split is written onto it. */
 export interface NoteRow {
@@ -76,8 +77,11 @@ function settledBy(
   citation: string,
   settled: readonly string[],
 ): string | undefined {
-  const link = /\]\(([^)#]+)\.md/.exec(citation)
-  if (link) return settled.find((stem) => stem === link[1].trim())
+  const link = /\]\(([^)]+)\)/.exec(citation)
+  if (link) {
+    const cited = linkedTask(link[1].trim())
+    return settled.find((stem) => stem === cited)
+  }
 
   const label = /^v\d+\.\d+/i.exec(citation)?.[0]
   return settled.find((stem) => label && stem.startsWith(`${label}-`))

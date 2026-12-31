@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { shellQuote } from '@/cli/shell-quote'
 import {
   type DeclineSuccess,
@@ -8,11 +8,12 @@ import {
   DEFAULT_DECIDER,
   describeUnmatchedStem,
   fenceMask,
-  listTaskStems,
+  linkTo,
   OUTCOME_PATTERN,
   readOutcomes,
   readPlanTargets,
   readSessions,
+  rebaseRelativeLinks,
   resolveLivePlan,
   SESSIONS_PREFIX,
   tasksDir,
@@ -30,6 +31,7 @@ import {
   withBoardLock,
 } from '@/tasks/board'
 import { readIssues } from '@/tasks/closes'
+import { liveTasks, locateTask } from '@/tasks/locate'
 import {
   appendOutcomeLines,
   writePlanLine,
@@ -215,7 +217,7 @@ function withSessions(
 function withFindings(
   text: string,
   row: string,
-  stem: string,
+  { stem, link }: { readonly stem: string; readonly link: string },
   today: string,
 ): { readonly text: string; readonly added: boolean } {
   const source = sectionSpan(row, 'Findings')
@@ -225,8 +227,7 @@ function withFindings(
   const section = sectionSpan(text, 'Findings')
   const held = section ? lines.slice(section.start, section.end) : []
   const isRepeat = held.some(
-    (line) =>
-      line.startsWith('- **Folded in, ') && line.includes(`](${stem}.md)`),
+    (line) => line.startsWith('- **Folded in, ') && line.includes(`](${link})`),
   )
   const block = row
     .split('\n')
@@ -237,7 +238,7 @@ function withFindings(
 
   const isList = (line: string): boolean => /^(?:- |\s+\S)/.test(line)
   const copied = [
-    `- **Folded in, ${today}:** [${stem}](${stem}.md). Its findings follow.`,
+    `- **Folded in, ${today}:** [${stem}](${link}). Its findings follow.`,
     ...(isList(block[0]) ? [] : ['']),
     ...block,
   ]
@@ -259,9 +260,11 @@ function withFindings(
 }
 
 /** The plan file each link reaches, so two spellings of one path compare equal. */
-function planPaths(text: string, root: string): ReadonlyMap<string, string> {
-  const dir = tasksDir(root)
-
+function planPaths(
+  text: string,
+  dir: string,
+  root: string,
+): ReadonlyMap<string, string> {
   return new Map(
     readPlanTargets(text).map((target) => {
       const path = target.split('#')[0]
@@ -270,11 +273,20 @@ function planPaths(text: string, root: string): ReadonlyMap<string, string> {
   )
 }
 
+/** A task as the merge reads it, its links written from the lead's folder. */
+interface Mergeable {
+  readonly stem: string
+  readonly text: string
+  /** How the lead's file links this one. */
+  readonly link: string
+}
+
 /** The lead's text holding everything the row does, or the refusal that stops the fold. */
 function merge(
   root: string,
-  row: { readonly stem: string; readonly text: string },
-  lead: { readonly stem: string; readonly text: string },
+  dir: string,
+  row: Mergeable,
+  lead: Omit<Mergeable, 'link'>,
   today: string,
 ): { readonly text: string; readonly carried: Carried } | FoldRefused {
   const unreadable = [row, lead].flatMap(({ stem, text }) =>
@@ -288,8 +300,8 @@ function merge(
     )
   }
 
-  const rowPlans = planPaths(row.text, root)
-  const leadPlans = planPaths(lead.text, root)
+  const rowPlans = planPaths(row.text, dir, root)
+  const leadPlans = planPaths(lead.text, dir, root)
   const missing = [...rowPlans].filter(
     ([, path]) => ![...leadPlans.values()].includes(path),
   )
@@ -337,7 +349,7 @@ function merge(
     )
   }
 
-  const copied = withFindings(outcomes.text, row.text, row.stem, today)
+  const copied = withFindings(outcomes.text, row.text, row, today)
 
   return {
     text: copied.text,
@@ -456,10 +468,10 @@ async function foldLocked(
   into: string,
   today: string,
 ): Promise<Folded | FoldRefused> {
-  const dir = tasksDir(root)
-  const stems = await listTaskStems(dir)
-  const unknown = [stem, into].find((name) => !stems.includes(name))
-  if (unknown !== undefined) {
+  const [rowTask, leadTask] = [locateTask(root, stem), locateTask(root, into)]
+  if (!rowTask || !leadTask) {
+    const stems = (await liveTasks(root)).map((task) => task.stem)
+    const unknown = rowTask ? into : stem
     const { reason, message, detail } = describeUnmatchedStem(stems, unknown)
     return refuse(reason, message, detail)
   }
@@ -467,9 +479,9 @@ async function foldLocked(
   const board = await readOrdering(root)
   if ('ok' in board) return board
 
-  const path = join(dir, `${into}.md`)
+  const { dir, path } = leadTask
   const [row, lead] = await Promise.all([
-    readFile(join(dir, `${stem}.md`), 'utf8'),
+    readFile(rowTask.path, 'utf8'),
     readFile(path, 'utf8'),
   ])
   const placed = findRow(board, stem)
@@ -483,7 +495,12 @@ async function foldLocked(
 
   const merged = merge(
     root,
-    { stem, text: row },
+    dir,
+    {
+      stem,
+      text: rebaseRelativeLinks(row, rowTask.dir, dir),
+      link: linkTo(dir, rowTask.path),
+    },
     { stem: into, text: lead },
     today,
   )

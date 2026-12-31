@@ -1545,6 +1545,8 @@ export function rebaseRelativeLinks(
   fromDir: string,
   toDir: string,
 ): string {
+  if (fromDir === toDir) return text
+
   const lines = text.split('\n')
   const fenced = fenceMask(lines)
 
@@ -1597,7 +1599,7 @@ function repointTarget(
   return `${relative(fileDir, to).split(sep).join('/')}${suffix}`
 }
 
-function repointLinks(
+export function repointLinks(
   text: string,
   fileDir: string,
   from: string,
@@ -1676,7 +1678,8 @@ export async function repointInboundLinks(
     for (const name of names) {
       const file = join(dir, name)
       if (isReservedStem(name.slice(0, -'.md'.length))) continue
-      if (resolve(file) === destination) continue
+      // A move that keeps the old copy until last must not edit it here.
+      if ([moved, destination].includes(resolve(file))) continue
 
       try {
         const repointed = repointLinks(

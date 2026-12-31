@@ -170,19 +170,24 @@ export function registerBoard(tasks: Command): void {
         'A board with no priority.md gets one, holding the three groups, on the',
         'first place that is not refused.',
         '',
-        'A backlog line for the task is removed in the same call. The row keeps',
-        'its Waiting on cell when --waiting is omitted, and a row new to Up next',
-        'or Needs a plan has none to keep, so it needs one.',
+        'A parked task is moved out of .canon/tasks/backlog/ in the same call,',
+        'with the links in it and to it fixed. The row keeps its Waiting on cell',
+        'when --waiting is omitted, and a row new to Up next or Needs a plan has',
+        'none to keep, so it needs one.',
         '',
         ...WAVE_NOTE_HELP,
         '',
         ...WAVE_POSITION_HELP,
         '',
-        '--group backlog goes the other way, removing the row and adding the',
-        'backlog line. The backlog is unordered, so it refuses --waiting and',
-        'every position flag, and the JSON record carries a null position.',
+        '--group backlog goes the other way, removing the row and moving the',
+        'file into .canon/tasks/backlog/, whose index.md is generated. The',
+        'backlog is unordered, so it refuses --waiting and every position flag.',
+        'The JSON record carries a null position and the path of the moved file.',
+        '',
+        'Refusals only a move between the two folders gives:',
+        '  copies-differ   both folders hold the task and the two files disagree',
         '  in-flight       the row sits under In flight, so withdraw its work first',
-        '  in-backlog      the task already has a backlog line',
+        '  in-backlog      the task is already parked',
         '',
         'Examples:',
         '  canon tasks place v28.1-trigger-escalation --group needs-a-plan --bottom --waiting "Not planned yet. Follows v28.0"',
@@ -639,9 +644,20 @@ function unrecordedWarning(stem: string, next: string): string {
   return `${stem} entered In flight with no live session recorded, so it reads as running when nothing may run it. If a session is running it, record it with: canon tasks session <sessionId> ${stem}. If none is, put the row back with: ${next}`
 }
 
+/** Each task file still linking the moved task where it no longer sits. */
+function relinkWarnings({
+  relinkFailed = [],
+}: BoardWritten | BacklogWritten): string[] {
+  return relinkFailed.map(
+    ({ file, message }) =>
+      `${file} still links the task's old folder, since it could not be rewritten: ${message}`,
+  )
+}
+
 /** What a write left for the caller to settle, printed on stderr in both modes. */
 function writeWarnings(written: BoardWritten): string[] {
   return [
+    ...relinkWarnings(written),
     ...(written.launch === 'none' ? [launchWarning(written.stem)] : []),
     ...(written.unrecorded && written.next
       ? [unrecordedWarning(written.stem, written.next)]
@@ -688,7 +704,7 @@ function reportBoardWrite(
     `${outcome.stem} ${outcome.kept ? 'kept at' : 'sits at'} ${outcome.position} under ${outcome.group}${outcome.from && outcome.from !== outcome.group ? `, from ${outcome.from}` : ''}`,
   )
   for (const warning of writeWarnings(outcome)) logWarn(warning)
-  if (outcome.backlog) logRemove('its backlog line')
+  if (outcome.backlog) logRemove('its place on the backlog')
   logAdd(relative(root, outcome.path))
   outro()
 
@@ -716,6 +732,9 @@ function reportBacklogWrite(
         backlog: false,
       })}\n`,
     )
+    for (const warning of relinkWarnings(outcome)) {
+      process.stderr.write(`${warning}\n`)
+    }
     return 0
   }
 
@@ -724,6 +743,7 @@ function reportBacklogWrite(
   logInfo(
     `${outcome.stem} sits on the backlog${outcome.from ? `, from ${outcome.from}` : ''}`,
   )
+  for (const warning of relinkWarnings(outcome)) logWarn(warning)
   logAdd(relative(root, outcome.path))
   outro()
 

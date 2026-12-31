@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { listTaskStems, readOutcomes, tasksDir } from '@/tasks/archive'
+import { moveToBacklog } from '@/tasks/board'
+import { backlogDir } from '@/tasks/locate'
 import { splitTask, type SplitOptions, type SplitSuccess } from '@/tasks/split'
 import { validateBoard } from '@/tasks/validate'
 
@@ -504,28 +506,52 @@ describe('splitTask on the board', () => {
     })
   })
 
-  it.each([
-    ['has no row', undefined, 'up-next --waiting'],
-    ['sits on the backlog', `- [${TASK}](${TASK}.md)\n`, 'backlog'],
-  ])(
-    'should still split a task that %s and name each placing command',
-    async (_, backlog, group) => {
-      await seedTask(TASK)
-      if (backlog) {
-        await writeFile(join(tasksDir(ROOT), 'backlog.md'), backlog)
-      }
+  it('should still split a task that has no row and name each placing command', async () => {
+    await seedTask(TASK)
 
-      const result = await splitOk()
+    const result = await splitOk()
 
-      expect(result.rows[0].board).toMatchObject({
-        placed: false,
-        next: expect.stringContaining(
-          `canon tasks place ${ROW_B} --group ${group}`,
-        ),
-      })
-      expect(await readTask(TASK)).toContain(`\nPlan: ${link('a')}\n`)
-    },
-  )
+    expect(result.rows[0].board).toMatchObject({
+      placed: false,
+      next: expect.stringContaining(
+        `canon tasks place ${ROW_B} --group up-next --waiting`,
+      ),
+    })
+    expect(await readTask(TASK)).toContain(`\nPlan: ${link('a')}\n`)
+  })
+
+  it('should park the row it files beside a parked task', async () => {
+    await seedTask(TASK)
+    await moveToBacklog(ROOT, TASK)
+
+    const result = await splitOk()
+
+    const parked = (stem: string) => join(backlogDir(ROOT), `${stem}.md`)
+    expect(result.path).toBe(parked(TASK))
+    expect(result.rows[0]).toMatchObject({
+      path: parked(ROW_B),
+      board: { placed: true, note: 'parked beside it' },
+    })
+    expect(await readFile(parked(TASK), 'utf8')).toContain(
+      `\nPlan: ${link('a').replace('../', '../../')}\n`,
+    )
+    const filed = await readFile(parked(ROW_B), 'utf8')
+    expect(filed).toContain(link('b').replace('../', '../../'))
+    expect(filed).toContain(`[${TASK}](${TASK}.md)`)
+  })
+
+  it('should park the row beside a task an old board lists in backlog.md', async () => {
+    await seedTask(TASK)
+    await writeFile(
+      join(tasksDir(ROOT), 'backlog.md'),
+      `- [${TASK}](${TASK}.md)\n`,
+    )
+
+    const result = await splitOk()
+
+    expect(result.rows[0].path).toBe(join(backlogDir(ROOT), `${ROW_B}.md`))
+    expect(await readTask(TASK)).toContain(`\nPlan: ${link('a')}\n`)
+  })
 
   it('should leave a new row unplaced when the cell it would copy is too long', async () => {
     await seedTask(TASK)

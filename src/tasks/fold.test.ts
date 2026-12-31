@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { declinedDir, readOutcomes, tasksDir } from '@/tasks/archive'
 import { readIssues } from '@/tasks/closes'
+import { moveToBacklog } from '@/tasks/board'
 import { foldTask } from '@/tasks/fold'
+import { backlogDir } from '@/tasks/locate'
 import { validateBoard } from '@/tasks/validate'
 
 const ROW = 'v02.0-row'
@@ -498,6 +500,48 @@ describe('foldTask placing a lead with no row', () => {
         next: `canon tasks place ${LEAD} --group needs-a-plan --waiting 'Not planned yet. Closes the group'`,
       },
     })
+  })
+})
+
+describe('foldTask with a parked task', () => {
+  const parked = (stem: string): string => join(backlogDir(ROOT), `${stem}.md`)
+
+  it('should carry a parked row into a loose lead with its links fixed', async () => {
+    await seedTask(LEAD)
+    await seedTask(ROW, {
+      origins: [PLAN],
+      findings: ['- See [both](../plans/feature-both.md).'],
+    })
+    await moveToBacklog(ROOT, ROW)
+
+    const result = await fold()
+
+    expect(result).toMatchObject({ ok: true, declined: { from: parked(ROW) } })
+    const lead = await readTask(LEAD)
+    expect(lead).toContain(PLAN)
+    expect(lead).toContain('- See [both](../plans/feature-both.md).')
+    expect(lead).toContain(`[${ROW}](declined/${ROW}.md)`)
+    expect(existsSync(parked(ROW))).toBe(false)
+  })
+
+  it('should carry a loose row into a parked lead with its links fixed', async () => {
+    await seedTask(LEAD)
+    await seedTask(ROW, { origins: [PLAN] })
+    await moveToBacklog(ROOT, LEAD)
+
+    const result = await fold()
+
+    expect(result).toMatchObject({ ok: true, path: parked(LEAD) })
+    const lead = await readFile(parked(LEAD), 'utf8')
+    expect(lead).toContain('(../../plans/feature-both.md)')
+  })
+
+  it('should read one plan linked from both folders as the same plan', async () => {
+    await seedTask(LEAD, { origins: [PLAN] })
+    await seedTask(ROW, { origins: [PLAN] })
+    await moveToBacklog(ROOT, ROW)
+
+    expect(await fold()).toMatchObject({ ok: true, plans: [] })
   })
 })
 
