@@ -298,6 +298,93 @@ describe('canon pr reads through REST alone', () => {
       })
     })
 
+    describe('over an earlier run of the job still going', () => {
+      beforeEach(() => {
+        const inRun = {
+          details_url: 'https://github.com/acme/widgets/actions/runs/100/job/5',
+        }
+        writeFixture('checks.json', {
+          total_count: 2,
+          check_runs: [
+            job(1, 'E2E', inRun),
+            job(5, 'Unit', {
+              ...inRun,
+              status: 'in_progress',
+              conclusion: null,
+            }),
+          ],
+        })
+        writeFixture('runs.json', {
+          workflow_runs: [{ id: 100, workflow_id: 9, status: 'in_progress' }],
+        })
+        writeFixture('workflow-runs.json', { workflow_runs: [{ id: 90 }] })
+        writeFixture('jobs.json', {
+          total_count: 1,
+          jobs: [
+            {
+              id: 95,
+              name: 'Unit',
+              conclusion: 'success',
+              steps: [{ conclusion: 'success' }],
+            },
+          ],
+        })
+        writeFixture(
+          'log-95.txt',
+          ' Test Files  15 passed (15)\nCleaning up orphan processes\n',
+        )
+      })
+
+      it('should finish with the job named apart from the unread logs', async () => {
+        const record = await runVerb('checks', [
+          '7',
+          '--wait',
+          '1',
+          '--retried',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'finished',
+          state: 'pending',
+          unfinished: ['Unit'],
+          withoutPlaywright: ['Unit'],
+          retried: [{ title: 'opens', job: 'E2E' }],
+          logsRead: 1,
+          unreadLogs: [],
+        })
+      })
+
+      it('should wait for the job when its earlier log started Playwright', async () => {
+        writeFixture(
+          'log-95.txt',
+          'Running 3 tests using 1 worker\nCleaning up orphan processes\n',
+        )
+
+        const record = await runVerb('checks', [
+          '7',
+          '--wait',
+          '0',
+          '--retried',
+        ])
+
+        expect(record).toMatchObject({
+          reason: 'timeout',
+          withoutPlaywright: [],
+          unreadLogs: ['Unit'],
+        })
+      })
+
+      it('should wait for the job when the retried tests are not asked for', async () => {
+        const record = await runVerb('checks', ['7', '--wait', '0'])
+
+        expect(record).toMatchObject({
+          reason: 'timeout',
+          unfinished: ['Unit'],
+        })
+        expect(record).not.toHaveProperty('withoutPlaywright')
+      })
+    })
+
     it('should leave a failed job it skips out of the state', async () => {
       writeFixture('checks.json', {
         total_count: 2,

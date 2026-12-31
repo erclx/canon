@@ -16,7 +16,7 @@ Owns `canon pr`, the port listener reads, and the live-session roster with the b
 Holds the readers and writers behind `canon pr`, over REST wherever GitHub offers it. `merge.ts` pins its squash to the head it read, composes a bot pull request from its own body, ends on the branch's co-author lines, and reads `board` through `src/tasks/settle.ts` after the pull. `body.ts` carries the parts other verbs own into a sent body.
 
 - `rest.ts` is the one boundary where REST payloads take the folder's field names
-- `head.ts` and `checks.ts` key on the remote tip, not the local branch. `checks-wait.ts` ends only when two reads agree, since GitHub lists a job once those it needs finish
+- `head.ts` and `checks.ts` key on the remote tip. `checks-wait.ts` ends on two agreeing reads, since GitHub lists a job late, and `prior-logs.ts` reads earlier logs to pass jobs without Playwright
 - `evidence.ts`, `tick.ts`, `bijection.ts`, and `links.ts` own the marked comment, ticks, key-changes check, and its links. `frames.ts` files frames, captures, and reels on `canon/frames` until a prune
 - `preview.ts` and `local.ts` find the two addresses. `drive-copy.ts` owns a UI pass's checkout, copy, and server per app `preview-target.ts` picks, and `prove.ts` runs a proof command there
 - `lift.ts` readies a pull request only when every gate passes, or returns a ready one to draft. `carry.ts` holds the push, rebase, and merge carries, which the tick shares with the UI gate

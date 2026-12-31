@@ -32,7 +32,7 @@ A finding and its fix read together only on their line, and a callout has to be 
 
 A test that fails and then passes on a retry leaves the check green, so only the job log shows it.
 
-- Every pass names each test that passed only on a retry at the head it read, or says which job logs went unread
+- Every pass names each test that passed only on a retry at the head it read, or says which job logs that could have shown one went unread
 
 ## Must not
 
