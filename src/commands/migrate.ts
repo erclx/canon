@@ -45,6 +45,7 @@ import {
 import {
   applyBacklogFolder,
   type BacklogFolderPlan,
+  type BacklogFolderResult,
   planBacklogFolder,
 } from '@/migrate/backlog-folder'
 import { readMigrationStatus, statusExitCode } from '@/migrate/status'
@@ -850,11 +851,17 @@ interface BacklogFolderOptions {
 /** Moves each task a `backlog.md` lists into `.canon/tasks/backlog/`, then deletes the list. */
 async function runBacklogFolder(opts: BacklogFolderOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
-  const plan = await planBacklogFolder(root)
+  const read = await planBacklogFolder(root)
+  const applied =
+    opts.write && read.refusals.length === 0
+      ? await applyBacklogFolder(root)
+      : undefined
+  // A write reads the list again under the lock, and that plan is the one it ran.
+  const plan = applied?.plan ?? read
 
   if (opts.json) {
     process.stdout.write(
-      `${JSON.stringify(toBacklogFolderRecord(plan, opts.write))}\n`,
+      `${JSON.stringify(toBacklogFolderRecord(plan, applied))}\n`,
     )
   }
 
@@ -878,16 +885,11 @@ async function runBacklogFolder(opts: BacklogFolderOptions): Promise<number> {
     return 1
   }
 
-  if (!opts.write) {
+  if (!applied) {
     logWarn('Nothing was written. Pass --write to apply this plan.')
     return 2
   }
 
-  const applied = await applyBacklogFolder(
-    root,
-    plan,
-    new Date().toISOString().slice(0, 10),
-  )
   if (!applied.ok) {
     logError(`${applied.message} Run this again to finish.`)
     return 1
@@ -909,11 +911,13 @@ async function runBacklogFolder(opts: BacklogFolderOptions): Promise<number> {
 
 function toBacklogFolderRecord(
   plan: BacklogFolderPlan,
-  wrote: boolean | undefined,
+  applied: BacklogFolderResult | undefined,
 ): unknown {
+  const isRefused = plan.refusals.length > 0
   return {
-    ok: plan.refusals.length === 0,
-    wrote: wrote === true && plan.pending && plan.refusals.length === 0,
+    ok: !isRefused && applied?.ok !== false,
+    // A write that stopped after its checks may have moved some tasks.
+    wrote: applied?.plan?.pending === true && !isRefused,
     moves: plan.moves.map(({ stem, note }) => ({
       task: stem,
       note: note ?? null,

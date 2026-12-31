@@ -7,15 +7,20 @@ import {
   linkTo,
   readPlanTargets,
   readSessions,
-  removeBacklogRow,
   resolveLivePlan,
   type SessionEntry,
   type RelinkFailure,
   tasksDir,
 } from '@/tasks/archive'
+import {
+  keepNote,
+  noteOf,
+  readBacklogEntries,
+  withoutEntries,
+} from '@/tasks/backlog-notes'
 import { locateTask } from '@/tasks/locate'
 import { readDeclarations } from '@/tasks/reach'
-import { relinkTasks, relocateTask } from '@/tasks/relocate'
+import { relinkTasks, relocateTask, settleTaskIndexes } from '@/tasks/relocate'
 import {
   BOARD_GROUPS,
   type BoardGroup,
@@ -1177,7 +1182,7 @@ export async function placeTask(
     creates: true,
     unparks: true,
     settle: async (written) => {
-      const hadLine = await removeBacklogLine(root, stem)
+      const hadLine = await settleBacklogLine(root, stem)
       const removed = written.backlog || hadLine
       return {
         ...written,
@@ -1197,14 +1202,26 @@ async function latestSession(
   return cellHolder(readSessions(await readFile(task.path, 'utf8')))
 }
 
-/** Drops the task's line from an old board's `backlog.md`, which a moved board has none of. */
-async function removeBacklogLine(root: string, stem: string): Promise<boolean> {
+/**
+ * Drops the task's line from an old board's `backlog.md`, which a moved board has
+ * none of. A note on the line goes into the task first, so a stop between the
+ * two writes loses nothing.
+ */
+async function settleBacklogLine(root: string, stem: string): Promise<boolean> {
   const path = backlogPath(root)
   if (!existsSync(path)) return false
 
-  const { text, removed } = removeBacklogRow(await readFile(path, 'utf8'), stem)
-  if (removed) await writeFile(path, text)
-  return removed
+  const text = await readFile(path, 'utf8')
+  const entries = readBacklogEntries(text).filter((each) => each.stem === stem)
+  if (entries.length === 0) return false
+
+  const task = locateTask(root, stem)
+  const note = noteOf(entries)
+  if (task && note) {
+    await keepNote(root, task, note, new Date().toISOString().slice(0, 10))
+  }
+  await writeFile(path, withoutEntries(text, entries))
+  return true
 }
 
 export interface BacklogWritten {
@@ -1248,9 +1265,11 @@ export async function moveToBacklog(
     }
 
     const lines = await readBacklogLines(root)
-    const isParked =
-      locateTask(root, stem)?.parked || lines.some((row) => row.stem === stem)
-    if (isParked && !found) {
+    const isParked = locateTask(root, stem)?.parked === true
+    const hasLine = lines.some((row) => row.stem === stem)
+    // A parked file whose line is still listed is a move that stopped, so it falls through.
+    if (!found && isParked !== hasLine) {
+      if (isParked) await settleTaskIndexes(root)
       return refuse('in-backlog', `${stem} is already on the backlog.`)
     }
 
@@ -1264,7 +1283,7 @@ export async function moveToBacklog(
     if (found || read.text === undefined || waitsMoved(root, board)) {
       await writeFile(path, await renderBoard(root, board))
     }
-    await removeBacklogLine(root, stem)
+    await settleBacklogLine(root, stem)
 
     return {
       ok: true,

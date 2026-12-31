@@ -58,7 +58,10 @@ export async function relocateTask(
       : [backlogDir(root), tasksDir(root)]
   const path = join(target, `${stem}.md`)
   const old = join(source, `${stem}.md`)
-  if (!existsSync(old)) return { ok: true, moved: false, path, failed: [] }
+  if (!existsSync(old)) {
+    await settleTaskIndexes(root)
+    return { ok: true, moved: false, path, failed: [] }
+  }
 
   const rebased = rebaseRelativeLinks(
     revise(await readFile(old, 'utf8')),
@@ -83,8 +86,7 @@ export async function relocateTask(
 
   const { failed } = await repointInboundLinks(root, old, path)
   await rm(old)
-  if (to === 'backlog') await seedBacklogIndex(root)
-  await regenTaskIndexes(root)
+  await settleTaskIndexes(root)
 
   return { ok: true, moved: true, path, failed }
 }
@@ -97,9 +99,16 @@ async function writeWhole(path: string, text: string): Promise<void> {
   await rename(partial, path)
 }
 
-async function seedBacklogIndex(root: string): Promise<void> {
-  const index = join(backlogDir(root), INDEX_FILE)
-  if (!existsSync(index)) await writeFile(index, NEW_INDEX)
+/**
+ * Regenerates both indexes, giving the backlog folder one where it has none. A
+ * move that finds its file already there runs this too, since an earlier run may
+ * have stopped short of it.
+ */
+export async function settleTaskIndexes(root: string): Promise<void> {
+  const dir = backlogDir(root)
+  const index = join(dir, INDEX_FILE)
+  if (existsSync(dir) && !existsSync(index)) await writeFile(index, NEW_INDEX)
+  await regenTaskIndexes(root)
 }
 
 /**

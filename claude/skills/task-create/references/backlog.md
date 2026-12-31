@@ -30,4 +30,4 @@ Add no fourth readiness group in place of the folder. A backlog makes no readine
 
 ## A board from before the folder
 
-An older board lists its parked tasks in `.canon/tasks/backlog.md`, and every `canon tasks` command still reads that list. Move it over with `canon migrate backlog-folder`, which reports first and writes under `--write`.
+An older board lists its parked tasks in `.canon/tasks/backlog.md`, and every `canon tasks` command still reads that list. Move it over with `canon migrate backlog-folder`, which reports first and writes under `--write`. Placing or parking a task that list holds also takes its line off, and moves any note on the line into the task's `## Findings`.

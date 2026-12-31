@@ -4,23 +4,22 @@ import { join } from 'node:path'
 import {
   archiveDir,
   declinedDir,
-  rebaseRelativeLinks,
-  regenTaskIndexes,
   type RelinkFailure,
   removePriorityRow,
   tasksDir,
 } from '@/tasks/archive'
-import { type BoardRefused, withBoardLock } from '@/tasks/board'
-import { appendFindings } from '@/tasks/fold'
+import {
+  type BacklogEntry,
+  keepNote,
+  notedOn,
+  noteOf,
+  readBacklogEntries,
+  withNote,
+} from '@/tasks/backlog-notes'
+import { withBoardLock } from '@/tasks/board'
 import { backlogDir, locateTask } from '@/tasks/locate'
-import { relinkTasks, relocateTask } from '@/tasks/relocate'
+import { relinkTasks, relocateTask, settleTaskIndexes } from '@/tasks/relocate'
 import { backlogPath, orderingPath } from '@/tasks/validate'
-import { linkedTask } from '@/tasks/validate/read-board'
-
-const NOTE_LABEL = 'Backlog note'
-
-/** A bullet past this reads as a paragraph, per `claude/skills/task-create/references/tasks.md`. */
-const BULLET_LIMIT = 200
 
 /** One task the list parks, and what its line says beside the link. */
 export interface BacklogMove {
@@ -45,48 +44,29 @@ export interface BacklogFolderPlan {
 export type BacklogFolderResult =
   | {
       readonly ok: true
+      readonly plan: BacklogFolderPlan
       readonly moved: number
       /** Task files whose links to a moved task could not be rewritten. */
       readonly failed: readonly RelinkFailure[]
     }
-  | { readonly ok: false; readonly message: string }
-
-/** The list's own text, which is a bullet with its wrapped lines or one line of prose. */
-function readEntries(text: string): string[] {
-  const body = text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, '')
-  const entries: string[] = []
-
-  for (const line of body.split('\n')) {
-    const trimmed = line.trim()
-    if (trimmed === '' || /^# |^Unordered\./.test(trimmed)) continue
-
-    const isWrapped = /^\s/.test(line) && entries.length > 0
-    if (isWrapped && linkOf(trimmed)?.stem === undefined) {
-      entries.push(`${entries.pop()} ${trimmed.replace(/^[-*] /, '')}`)
-    } else {
-      entries.push(trimmed)
+  | {
+      readonly ok: false
+      /** The plan as read under the lock, undefined when the lock was never held. */
+      readonly plan: BacklogFolderPlan | undefined
+      readonly message: string
     }
-  }
 
-  return entries
+export interface BacklogFolderOptions {
+  readonly today?: string
+  /** Runs once every task is parked, before the list is read a last time. */
+  readonly beforeDelete?: () => Promise<void>
 }
 
-interface EntryLink {
-  readonly stem: string | undefined
-  readonly note: string
-}
+const NO_LIST: BacklogFolderPlan = { pending: false, moves: [], refusals: [] }
 
-/** The task a bullet's first link names and the words around that link, undefined for any other line. */
-function linkOf(entry: string): EntryLink | undefined {
-  const match = /^[-*]\s+(.*?)\[[^\]]*\]\(([^)]+)\)(.*)$/.exec(entry)
-  if (!match) return undefined
-
-  const [, before, target, after] = match
-  const words = [before.trim(), after.replace(/^[\s:;,.–—-]+/, '').trim()]
-  return {
-    stem: linkedTask(target.trim()),
-    note: words.filter((part) => part !== '').join(' '),
-  }
+async function readList(root: string): Promise<string | undefined> {
+  const path = backlogPath(root)
+  return existsSync(path) ? readFile(path, 'utf8') : undefined
 }
 
 function missing(root: string, stem: string): string {
@@ -106,27 +86,25 @@ function missing(root: string, stem: string): string {
 export async function planBacklogFolder(
   root: string,
 ): Promise<BacklogFolderPlan> {
-  const path = backlogPath(root)
-  if (!existsSync(path)) return { pending: false, moves: [], refusals: [] }
-
   const ordering = orderingPath(root)
   const [text, board] = await Promise.all([
-    readFile(path, 'utf8'),
+    readList(root),
     existsSync(ordering) ? readFile(ordering, 'utf8') : '',
   ])
-  const notes = new Map<string, string[]>()
+  if (text === undefined) return NO_LIST
+
+  const parked = new Map<string, BacklogEntry[]>()
   const refusals: BacklogRefusal[] = []
 
-  for (const line of readEntries(text)) {
-    const link = linkOf(line)
-    if (link?.stem === undefined) {
+  for (const entry of readBacklogEntries(text)) {
+    const { text: line, stem } = entry
+    if (stem === undefined) {
       const message =
         'names no task, so its text would be lost with the list. Move it into a task or delete it.'
       refusals.push({ line, message })
       continue
     }
 
-    const { stem, note } = link
     if (!locateTask(root, stem)) {
       refusals.push({ line, message: missing(root, stem) })
     } else if (removePriorityRow(board, stem).removed) {
@@ -135,40 +113,18 @@ export async function planBacklogFolder(
         message: `names ${stem}, which also holds a row on the board. Run canon tasks place ${stem} with the group it belongs to.`,
       })
     } else {
-      notes.set(stem, [...(notes.get(stem) ?? []), ...(note ? [note] : [])])
+      parked.set(stem, [...(parked.get(stem) ?? []), entry])
     }
   }
 
   return {
     pending: true,
-    moves: [...notes].map(([stem, held]) => ({
+    moves: [...parked].map(([stem, entries]) => ({
       stem,
-      note: held.length > 0 ? held.join(' ') : undefined,
+      note: noteOf(entries),
     })),
     refusals,
   }
-}
-
-/** A note as it reads whatever folder its links are written from. */
-function plain(text: string): string {
-  return text.replace(/\]\([^)]*\)/g, ']')
-}
-
-/** Adds the note under `## Findings`, unless an earlier run that stopped already did. */
-function withNote(text: string, note: string, date: string): string {
-  const finding = `**${NOTE_LABEL}, ${date}:** ${note}`
-  if (plain(text).includes(plain(finding))) return text
-
-  return appendFindings(text, [
-    finding.length > BULLET_LIMIT ? finding : `- ${finding}`,
-  ])
-}
-
-/** The day an earlier run stamped on the parked copy, so a later one writes the same text. */
-async function notedOn(path: string): Promise<string | undefined> {
-  if (!existsSync(path)) return undefined
-  const pattern = new RegExp(`\\*\\*${NOTE_LABEL}, (\\d{4}-\\d{2}-\\d{2}):`)
-  return pattern.exec(await readFile(path, 'utf8'))?.[1]
 }
 
 async function parkOne(
@@ -176,62 +132,78 @@ async function parkOne(
   { stem, note }: BacklogMove,
   today: string,
 ) {
-  const dir = backlogDir(root)
-  const parked = join(dir, `${stem}.md`)
-  const date = (await notedOn(parked)) ?? today
-  const moved = await relocateTask(root, stem, 'backlog', {
-    revise: (text) => (note ? withNote(text, note, date) : text),
-  })
-  if (!moved.ok || moved.moved || !note) return moved
+  if (!note) return relocateTask(root, stem, 'backlog')
 
-  const text = await readFile(parked, 'utf8')
-  const noted = withNote(
-    text,
-    rebaseRelativeLinks(note, tasksDir(root), dir),
-    date,
-  )
-  if (noted !== text) await writeFile(parked, noted)
+  // Read before the move, so a copy a stopped run left keeps the day it was stamped.
+  const parked = join(backlogDir(root), `${stem}.md`)
+  const stamped = existsSync(parked)
+    ? notedOn(await readFile(parked, 'utf8'), note)
+    : undefined
+  const moved = await relocateTask(root, stem, 'backlog', {
+    revise: (text) => withNote(text, relinkTasks(root, note), stamped ?? today),
+  })
+
+  const task = locateTask(root, stem)
+  if (moved.ok && !moved.moved && task) await keepNote(root, task, note, today)
   return moved
 }
 
 /**
  * Moves every listed task into the backlog folder with its line's note, then
  * deletes the list. The list goes last, so a stop anywhere leaves a plan the
- * same call finishes.
+ * same call finishes, and with no list it only settles the indexes.
  */
 export async function applyBacklogFolder(
   root: string,
-  plan: BacklogFolderPlan,
-  today: string,
+  {
+    today = new Date().toISOString().slice(0, 10),
+    beforeDelete,
+  }: BacklogFolderOptions = {},
 ): Promise<BacklogFolderResult> {
-  if (plan.refusals.length > 0) {
-    return { ok: false, message: 'A line was refused, so nothing moved.' }
+  if (!existsSync(tasksDir(root))) {
+    return { ok: true, plan: NO_LIST, moved: 0, failed: [] }
   }
 
   const ordering = orderingPath(root)
-  const applied = await withBoardLock<
-    Extract<BacklogFolderResult, { ok: true }> | BoardRefused
-  >(ordering, async () => {
-    let moved = 0
-    const failed: RelinkFailure[] = []
+  const applied = await withBoardLock<BacklogFolderResult>(
+    ordering,
+    async () => {
+      // Read under the lock, since a list read before the wait may have changed.
+      const list = await readList(root)
+      const plan = await planBacklogFolder(root)
+      if (plan.refusals.length > 0) {
+        const message = 'A line was refused, so nothing moved.'
+        return { ok: false, plan, message }
+      }
 
-    for (const move of plan.moves) {
-      const parked = await parkOne(root, move, today)
-      if (!parked.ok) return parked
-      if (parked.moved) moved += 1
-      failed.push(...parked.failed)
-    }
+      let moved = 0
+      const failed: RelinkFailure[] = []
+      for (const move of plan.moves) {
+        const parked = await parkOne(root, move, today)
+        if (!parked.ok) return { ok: false, plan, message: parked.message }
+        if (parked.moved) moved += 1
+        failed.push(...parked.failed)
+      }
 
-    if (existsSync(ordering)) {
-      const text = await readFile(ordering, 'utf8')
-      const relinked = relinkTasks(root, text)
-      if (relinked !== text) await writeFile(ordering, relinked)
-    }
+      if (existsSync(ordering)) {
+        const text = await readFile(ordering, 'utf8')
+        const relinked = relinkTasks(root, text)
+        if (relinked !== text) await writeFile(ordering, relinked)
+      }
 
-    await rm(backlogPath(root), { force: true })
-    await regenTaskIndexes(root)
-    return { ok: true, moved, failed }
-  })
+      await beforeDelete?.()
+      if ((await readList(root)) !== list) {
+        const message =
+          'backlog.md changed while its tasks were moving, so it was kept.'
+        return { ok: false, plan, message }
+      }
+      await rm(backlogPath(root), { force: true })
+      await settleTaskIndexes(root)
+      return { ok: true, plan, moved, failed }
+    },
+  )
 
-  return applied.ok ? applied : { ok: false, message: applied.message }
+  return 'plan' in applied
+    ? applied
+    : { ok: false, plan: undefined, message: applied.message }
 }

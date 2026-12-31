@@ -217,6 +217,20 @@ describe('moveToBacklog', () => {
     expect(existsSync(loosePath('v1.0-one'))).toBe(true)
   })
 
+  it('should refuse a parked task and still list it when its first move stopped', async () => {
+    await seedListed('v1.0-one', 'First')
+    await seedBoard(...NEEDS_A_PLAN)
+    mkdirSync(backlogDir(ROOT))
+    await rename(loosePath('v1.0-one'), parkedPath('v1.0-one'))
+
+    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'in-backlog' })
+    expect(
+      await readFile(join(backlogDir(ROOT), 'index.md'), 'utf8'),
+    ).toContain('(v1.0-one.md)')
+  })
+
   it('should refuse a row under In flight and move nothing', async () => {
     await seedTask('v1.0-one')
     await seedBoard(
@@ -273,6 +287,63 @@ describe('moveToBacklog', () => {
     expect(existsSync(loosePath('v1.0-one'))).toBe(true)
     expect(existsSync(parkedPath('v1.1-two'))).toBe(true)
     expect(await validateBoard(ROOT)).toMatchObject({ findings: [] })
+  })
+})
+
+describe('a noted line on an old board', () => {
+  const TASK = 'v1.0-one'
+  const NOTED =
+    /\n## Findings\n\n- \*\*Backlog note, \d{4}-\d{2}-\d{2}:\*\* rises after \[two\]\(([^)]+)\) and before the demo\n$/
+  const LIST = [
+    '# Backlog',
+    '',
+    `- [v1.0: One](${TASK}.md): rises after [two](v1.1-two.md)`,
+    '  and before the demo',
+    '- [v1.1: Two](v1.1-two.md): its own note',
+    '',
+  ]
+
+  const list = (): Promise<string> => readFile(backlogPath(ROOT), 'utf8')
+  const noteLink = async (path: string): Promise<string | undefined> =>
+    NOTED.exec(await readFile(path, 'utf8'))?.[1]
+
+  beforeEach(async () => {
+    await seedTask(TASK)
+    await seedTask('v1.1-two')
+    await seedBoard(
+      ...NEEDS_A_PLAN,
+      `| [v1.0: One](${TASK}.md) | Not planned yet |`,
+    )
+    await writeFile(backlogPath(ROOT), LIST.join('\n'))
+  })
+
+  it('should leave its note in the task when the task is parked', async () => {
+    await moveToBacklog(ROOT, TASK)
+
+    expect(await noteLink(parkedPath(TASK))).toBe('../v1.1-two.md')
+    expect(await list()).toBe(
+      '# Backlog\n\n- [v1.1: Two](v1.1-two.md): its own note\n',
+    )
+  })
+
+  it('should leave its note in the task when the task is placed', async () => {
+    const outcome = await placeTask(ROOT, TASK, 'Needs a plan')
+
+    expect(outcome).toMatchObject({ ok: true, backlog: true })
+    expect(await noteLink(loosePath(TASK))).toBe('v1.1-two.md')
+    expect(await list()).toBe(
+      '# Backlog\n\n- [v1.1: Two](v1.1-two.md): its own note\n',
+    )
+  })
+
+  it('should add the note once when a stopped move left the line behind', async () => {
+    await moveToBacklog(ROOT, TASK)
+    await writeFile(backlogPath(ROOT), LIST.join('\n'))
+
+    expect(await moveToBacklog(ROOT, TASK)).toMatchObject({ ok: true })
+
+    expect(await noteLink(parkedPath(TASK))).toBe('../v1.1-two.md')
+    expect(await list()).not.toContain(TASK)
   })
 })
 
@@ -357,8 +428,11 @@ describe('a move that stopped partway', () => {
     )
   }
 
+  const parkedIndex = (): Promise<string> =>
+    readFile(join(backlogDir(ROOT), 'index.md'), 'utf8')
+
   it('should be named and finished when the parked file still holds its row', async () => {
-    await seedTask(TASK)
+    await seedListed(TASK, 'One')
     await seedBoard(...NEEDS_A_PLAN, ROW)
     mkdirSync(backlogDir(ROOT))
     await rename(loosePath(TASK), parkedPath(TASK))
@@ -368,6 +442,7 @@ describe('a move that stopped partway', () => {
 
     expect(outcome).toMatchObject({ ok: true, from: 'Needs a plan' })
     expect(await subjects()).toEqual([])
+    expect(await parkedIndex()).toContain(`(${TASK}.md)`)
   })
 
   it('should be finished by placing the row it still holds', async () => {
@@ -383,13 +458,16 @@ describe('a move that stopped partway', () => {
   })
 
   it('should be named and finished when the task left the backlog and has no row', async () => {
-    await seedTask(TASK)
+    await seedListed(TASK, 'One')
     await seedBoard(...NEEDS_A_PLAN)
+    await moveToBacklog(ROOT, TASK)
+    await rename(parkedPath(TASK), loosePath(TASK))
     expect(await subjects()).toEqual([TASK])
 
     await placeTask(ROOT, TASK, 'Needs a plan', { waiting: 'Not planned' })
 
     expect(await subjects()).toEqual([])
+    expect(await parkedIndex()).not.toContain(TASK)
   })
 
   it('should be named and finished when both copies are on disk', async () => {
