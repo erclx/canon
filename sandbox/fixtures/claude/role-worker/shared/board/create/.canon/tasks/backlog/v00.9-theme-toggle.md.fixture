@@ -1,0 +1,12 @@
+---
+title: 'v00.9: Switch between a light and a dark theme'
+description: Follow the system theme until someone picks one
+---
+
+# v00.9: Switch between a light and a dark theme
+
+## Outcomes
+
+- [ ] A switch in the header changes the theme and the choice survives a reload
+
+> Test strategy: component, toggle the switch and read the theme back

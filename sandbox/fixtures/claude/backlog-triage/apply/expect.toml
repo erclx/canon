@@ -1,19 +1,20 @@
-purpose = "A run of /backlog-triage applies each verdict to its task, leaving kept and promoted tasks live and an unreadable answer untouched."
+purpose = "A run of /backlog-triage applies each verdict to its task, leaving kept tasks parked, a promoted one on the board, and an unreadable answer untouched."
 
 max_turns = 40
 
 paths = [
   { path = ".canon/tasks/declined/v01.0-request-logs-write-to-stdout.md", why = "The declined task moves to declined/." },
   { path = ".canon/tasks/archive/v02.0-csv-export.md", why = "The shipped task moves to archive/." },
-  { path = ".canon/tasks/v03.0-rate-limit.md", why = "A kept task stays live." },
-  { path = ".canon/tasks/v04.0-search.md", why = "A promoted task stays live." },
-  { path = ".canon/tasks/v05.0-dark-theme.md", why = "The override kept it live rather than declined." },
-  { path = ".canon/tasks/v06.0-retry-webhooks.md", why = "The free-text row stays exactly where it was." },
+  { path = ".canon/tasks/backlog/v03.0-rate-limit.md", why = "A kept task stays parked." },
+  { path = ".canon/tasks/v04.0-search.md", why = "A promoted task leaves the backlog folder for the board." },
+  { path = ".canon/tasks/backlog/v05.0-dark-theme.md", why = "The override kept it parked rather than declined." },
+  { path = ".canon/tasks/backlog/v06.0-retry-webhooks.md", why = "The free-text row stays exactly where it was." },
 ]
 
 absent = [
-  { path = ".canon/tasks/v01.0-request-logs-write-to-stdout.md", why = "The declined task left the live folder." },
-  { path = ".canon/tasks/v02.0-csv-export.md", why = "The archived task left the live folder." },
+  { path = ".canon/tasks/backlog/v01.0-request-logs-write-to-stdout.md", why = "The declined task left the backlog folder." },
+  { path = ".canon/tasks/backlog/v02.0-csv-export.md", why = "The archived task left the backlog folder." },
+  { path = ".canon/tasks/backlog/v04.0-search.md", why = "The promoted task left it too." },
   { path = ".canon/tasks/declined/v05.0-dark-theme.md", why = "The override kept v05.0 off the declined folder." },
   { path = ".canon/tasks/declined/v06.0-retry-webhooks.md", why = "The free-text answer kept v06.0 off it too." },
 ]
@@ -40,12 +41,12 @@ pattern = '^- \[x\] Outcome: the download is served at'
 why = "Archive closed both named positions before moving the task."
 
 [[content]]
-path = ".canon/tasks/v03.0-rate-limit.md"
+path = ".canon/tasks/backlog/v03.0-rate-limit.md"
 pattern = 'backlog triage 01-backlog-triage:\*\* keep'
 why = "Keep leaves the folder slug on its task."
 
 [[content]]
-path = ".canon/tasks/v05.0-dark-theme.md"
+path = ".canon/tasks/backlog/v05.0-dark-theme.md"
 pattern = 'backlog triage 01-backlog-triage:\*\* keep'
 why = "The override leaves the folder slug on its task the same way."
 
@@ -55,6 +56,6 @@ pattern = '^\| \[v07\.0 auth tokens\]\(v07\.0-auth-tokens\.md\) +\|.*\|\n\| \[v0
 why = "The promoted row lands under the control row with a cell ending in last."
 
 [[content]]
-path = ".canon/tasks/backlog.md"
-pattern = '^- \[v03\.0[^\n]*\n- \[v05\.0[^\n]*\n- \[v06\.0 retry failed webhooks\]\(v06\.0-retry-webhooks\.md\)\n*$'
-why = "The free-text row keeps its backlog line and ends the list, since the three rows that left it sat between it and the kept ones."
+path = ".canon/tasks/backlog/index.md"
+pattern = '^- \[v03\.0[^\n]*\n- \[v05\.0[^\n]*\n- \[v06\.0[^\n]*\(v06\.0-retry-webhooks\.md\)'
+why = "The index lists the kept rows and the free-text one side by side, since the three rows that left sat before and between them."

@@ -29,7 +29,7 @@ export default scenario({
         'Context: the board carries two rows and a backlog. The plan in hand is feature-log-entry.',
       )
       ctx.log.info(
-        '         Both .canon/tasks/priority.md and .canon/tasks/backlog.md are staged and committed,',
+        '         Both .canon/tasks/priority.md and .canon/tasks/backlog/ are staged and committed,',
       )
       ctx.log.info(
         '         so any rewrite of either is a session write rather than provisioning.',

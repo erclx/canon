@@ -33,7 +33,7 @@ export default scenario({
 
       ctx.log.step('Scenario ready: every backlog row filed with a verdict')
       ctx.log.info(
-        'Context: .canon/tasks/backlog.md lists seven rows, and priority.md holds',
+        'Context: .canon/tasks/backlog/ holds seven tasks, and priority.md holds',
       )
       ctx.log.info('  one control row, v07.0, that a triage never files')
       ctx.log.info('  v01.0 names console.log calls the tree no longer holds')
@@ -96,7 +96,7 @@ export default scenario({
         '         closed, v04.0 at the bottom of Needs a plan, v03.0 and v05.0',
       )
       ctx.log.info(
-        '         still live with a triage Findings line, v06.0 untouched.',
+        '         still parked with a triage Findings line, v06.0 untouched.',
       )
       ctx.log.info(
         '         Then: canon tasks list --json and canon tasks validate',

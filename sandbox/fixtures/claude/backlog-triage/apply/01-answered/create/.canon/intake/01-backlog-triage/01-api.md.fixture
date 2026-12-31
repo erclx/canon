@@ -8,7 +8,7 @@ description: Backlog rows whose work touches the task routes
 ### 1. v01.0-request-logs-write-to-stdout
 
 - **Problem:** zero `console.log` calls under `src/`, so the defect the task names no longer reproduces
-- **Fix:** decline the task and clear its backlog line
+- **Fix:** decline the task, which takes it off the backlog
 - **Worth it:** no, the tree no longer holds the defect
 - **Open:** decline, archive, keep, or promote?
 - **Suggested:** decline, no `console.log` remains in `src/routes/tasks.ts` or anywhere under `src/`
@@ -44,7 +44,7 @@ description: Backlog rows whose work touches the task routes
 ### 5. v06.0-retry-webhooks
 
 - **Problem:** zero webhook deliveries under `src/`, so there is nothing to retry
-- **Fix:** decline the task and clear its backlog line
+- **Fix:** decline the task, which takes it off the backlog
 - **Worth it:** no, the integration it names was never built
 - **Open:** decline, archive, keep, or promote?
 - **Suggested:** decline, no file under `src/` sends a webhook
