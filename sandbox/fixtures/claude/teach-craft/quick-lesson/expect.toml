@@ -4,7 +4,7 @@ max_turns = 30
 
 paths = [
   { path = ".canon/teach/01-databases/01-lookup-index.md", why = "The prompt names the subject and the concept, since a name the run derives would leave the assertions below naming a file that may not exist. Both numbers are 01, since the seeded tree holds no lesson." },
-  { path = ".canon/teach/01-databases/index.md", why = "The subject's index has to exist before the regen, which fails on a folder with none." },
+  { path = ".canon/teach/01-databases/index.md", why = "The subject's index has to exist before the regen, which leaves a subject without one out of the list and reports no error." },
   { path = ".canon/teach/index.md", why = "The index above it is missing from the seeded tree too." },
 ]
 

@@ -52,7 +52,9 @@ Write the lesson at the path the learner names when they name one. Create no ind
 
 ## The index files
 
-`.canon/teach/index.md` lists the subjects, and `.canon/teach/<nn>-<subject>/index.md` lists that subject's lessons. The command below fails on a folder with no `index.md`, so create each missing one first, with this frontmatter and nothing under it. Leave one that exists as it is.
+`.canon/teach/index.md` lists the subjects, and `.canon/teach/<nn>-<subject>/index.md` lists that subject's lessons.
+
+The command below leaves a subject with no `index.md` out of the list without an error, and fails when the index above is missing too. Create each missing one first, with this frontmatter and nothing under it, and leave one that exists as it is.
 
 ```markdown
 ---

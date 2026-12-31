@@ -20,7 +20,7 @@ A smooth explanation reads as a lesson learned. It is fluency, which does not su
 
 For a quick lesson, read `${CLAUDE_SKILL_DIR}/references/quick-lesson.md` and `explanation.md` beside it, and no other reference.
 
-Every section below is the course's. A quick lesson takes two rules from them, being to read the subject from sources and to state what the learner will be able to do. `quick-lesson.md` carries the rest, with its own closing check.
+Every section below is the course's. A quick lesson takes two rules from them, being to read the subject from sources and to settle what the learner will be able to do before choosing content. The lesson itself states that goal only when the concept needs it. `quick-lesson.md` carries the rest, with its own closing check.
 
 ## References
 
