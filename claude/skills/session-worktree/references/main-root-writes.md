@@ -16,17 +16,17 @@ Shared session scratch, being `.canon/plans/`, `.canon/review/`, and `.canon/tas
 
 Each kind of write takes one route, and none of them is a stream editor.
 
-| Write                                   | Route                                                                                                          |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Short whole file                        | One plain `Bash` command carrying a heredoc                                                                    |
-| Long file, or one edited more than once | Written under `$CLAUDE_JOB_DIR/tmp`, edited there, then copied with a two-argument `cp`                        |
-| Change inside a file                    | A `canon` verb resolving the main root in-process, such as `canon tasks outcome` or `canon tasks pull-request` |
-| Delete or move                          | One plain `rm` or `mv` per call rather than chained                                                            |
+| Write                                   | Route                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Short whole file                        | One plain `Bash` command carrying a heredoc                                                               |
+| Long file, or one edited more than once | Written under `$CLAUDE_JOB_DIR/tmp`, edited there, then copied with a two-argument `cp`                   |
+| Change inside a file                    | A `canon` verb resolving the main root in-process, such as `canon tasks outcome` or `canon tasks finding` |
+| Delete or move                          | One plain `rm` or `mv` per call rather than chained                                                       |
 
 Three habits keep those routes from being refused or silently wrong.
 
 - Send `mkdir -p` for a missing folder as its own command first, since a `&&` compound is refused for complexity
-- Where no verb covers an edit, read the whole file and write it back whole through the short or long route above
+- Where no verb covers an edit, or an older CLI answers one with an unknown command, read the whole file and write it back whole through the short or long route above
 - Never reach for a stream editor, which rewrites the line it anchored to and exits zero on a non-match
 
 ### Write a long file in the temp folder

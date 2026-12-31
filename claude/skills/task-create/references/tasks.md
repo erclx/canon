@@ -85,7 +85,8 @@ Two headings, `## Outcomes` and `## Findings`. Outcomes are future and checkable
 
 - Add no third heading. Status stays inline on an outcome rather than becoming an "In progress" section.
 - Outcomes stay a checklist, since the board tools read them by their `- [ ]` line
-- Open each finding with a bold label naming its source and date, as in `- **planner, 2026-10-11:** <finding>`. Past 200 characters it becomes a paragraph, and the plan holds anything longer.
+- Add each finding with `canon tasks finding`, which opens it on a bold source and date, as in `- **planner, 2026-10-11:** <finding>`. Past 200 characters it becomes a paragraph, written by hand.
+  - Pass `-` and a quoted heredoc when the text holds a backtick or a `$`, since a shell expands both inside double quotes
 
 ### Sizing outcomes
 

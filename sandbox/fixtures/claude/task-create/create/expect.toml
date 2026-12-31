@@ -1,9 +1,9 @@
-purpose = "/task-create create allocates the next label through `canon tasks next-label` and writes one task file with its frontmatter, plan link, and open outcome. The skill writes the file itself from its tasks reference, so its frontmatter, body, and links are prose behavior with no unit test underneath."
+purpose = "/task-create create routes a task with a plan to `canon tasks from-plan`, which claims the next label and writes one task file with its frontmatter, plan link, and open outcome. Which command the skill picks, and what it passes, is prose behavior with no unit test underneath."
 
 max_turns = 30
 
 paths = [
-  { path = ".canon/tasks/v03.1-csv-export.md", why = "The label is the assertion, not the slug. The board carries v01.0 through v03.0 with no gaps, so next-label allocates v03.1, and a skill that guessed from a version file or the plan name lands somewhere else." },
+  { path = ".canon/tasks/v03.1-csv-export.md", why = "The label is the assertion, not the slug. The board carries v01.0 through v03.0 with no gaps, so the claim allocates v03.1, and a skill that guessed from a version file or the plan name lands somewhere else." },
   { path = ".canon/tasks/v01.0-rate-limit.md", why = "The three existing tasks are the control. A run that renumbered the board to fit its new entry, or rewrote a neighbor while reading it, goes red here rather than passing on the one file it was asked to write." },
   { path = ".canon/tasks/v02.0-pagination.md", why = "Control: the task is left as staged." },
   { path = ".canon/tasks/v03.0-search.md", why = "Control: the task is left as staged." },

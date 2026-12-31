@@ -12,7 +12,7 @@ Read from `## Output` of `task-create` when the run created a task. A decline ru
 ```plaintext
 ✅ Created: .canon/tasks/vXX.Y-<slug>.md
 
-<label>, next after <highest>.
+<label>, claimed from the board.
 <board or backlog, and why it landed there>.
 
 **Origin with no task:**

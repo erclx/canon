@@ -29,7 +29,7 @@ The command and board write for each verdict:
 
 - decline. `canon tasks decline <stem> --reason "<reason>, backlog triage <slug> item <cluster>#<n>" --json`, which takes it off the backlog.
 - archive. `canon tasks outcome <stem> --close <p> ... --json` for the named positions, then `canon tasks archive <stem> --json`.
-- keep. Append the `## Findings` line naming what reproduced, leaving the file parked.
+- keep. Add the findings line naming what reproduced, leaving the file parked.
 - promote. `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what cleared>, sits under <stem of the row above>" --json`, which moves the file back beside the board.
 
 A promote's cell ranks it against the row it lands under, so a run of promotes validates in the order it was placed.
@@ -41,19 +41,19 @@ A promote's cell ranks it against the row it lands under, so a run of promotes v
 
 ### Archive and a missing file
 
-An archive treats outcomes already closed as closed rather than refusing, so it still runs, and it takes the file straight out of `.canon/tasks/backlog/`. Append the `## Findings` line naming the evidence to the archived file once it succeeds.
+An archive treats outcomes already closed as closed rather than refusing, so it still runs, and it takes the file straight out of `.canon/tasks/backlog/`. Add the findings line naming the evidence once it succeeds, since the command reaches an archived task.
 
 A verdict on a task with no file left in any tasks folder is reported and skipped, since there is nothing to act on.
 
 ### The findings line
 
-Write it as `- **<YYYY-MM-DD>, backlog triage <slug>:** <verdict>, <evidence>`, the bold label form `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md` fixes. It is the last write on every verdict with a task file behind it.
+Run `canon tasks finding <stem> "<verdict>, <evidence>" --from "backlog triage <slug>"`, which writes the line under `## Findings` with the source before the date. It is the last write on every verdict with a task file behind it.
 
 Step 1 reads the line as applied, so a line written ahead of a refused move would mark a row done that never moved.
 
 ### Promote and a live orchestrator
 
-Before any promote, check the roster the way `task-create` step 4 does, for a live session in this repository whose name starts with `orchestrator-` and whose `sessionId` is not this one.
+Before any promote, check the roster the way `task-create` Step 3 does, for a live session in this repository whose name starts with `orchestrator-` and whose `sessionId` is not this one.
 
 When one is found, write the `## Findings` line, leave the file parked and `priority.md` as it is, and message that session with the row and its cell so it places the row itself.
 

@@ -15,7 +15,7 @@ Read `${CLAUDE_SKILL_DIR}/references/tasks.md` before writing any file. It holds
 
 - Resolve the board at the main worktree root the way `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states, falling back to `pwd` outside a git repo
   - The board is gitignored scratch shared across worktrees, so a linked worktree writing its own `pwd` creates a second board nothing reads
-- A new task file is a main-root write, so it goes out the way `session-worktree` states. Declining runs through `canon tasks decline`, which resolves the root itself.
+- Filing and declining run through `canon tasks` commands, which resolve the root themselves. A file written by hand is a main-root write, so it goes out the way `session-worktree` states.
 - If `.canon/tasks/` does not exist at that root, stop: `❌ No .canon/tasks/ board. Run canon claude init to set it up.`
 - Never hand-edit `.canon/tasks/index.md`, which a hook regenerates from sibling frontmatter after a write
 
@@ -37,52 +37,39 @@ Do not run the regen command directly, except after a shell write from a linked 
 Open a task only for work that spans multiple sessions or has real dependencies, and handle a small edit immediately without one.
 
 - Add no task for work already completed, since git shows it
-- Give a task needing execution detail beyond its own file a plan in `.canon/plans/`, linked by its `Plan:` line per Step 3
+- Give a task needing execution detail beyond its own file a plan in `.canon/plans/`, linked by its `Plan:` line
 
 ### Step 1: require an origin
 
 Every task traces to a plan, a groundwork folder, an intake folder, or a GitHub issue. Ask for it when the request does not carry one, and stop rather than guessing: `❌ No origin. Name the plan, groundwork folder, intake folder, or issue this task comes from.`
 
-A task with no origin is lost context or work nobody decided to do, and creation is the only moment the invariant is enforceable. Accept an origin in the conversation itself only when the user says so, recording it in a finding that quotes their words rather than a link line.
+A task with no origin is lost context or work nobody decided to do, and creation is the only moment the invariant is enforceable. Accept an origin in the conversation itself only when the user says so, recording it as a finding that quotes their words rather than a link line.
 
 ### Stop a worker before it claims a label
 
 A session that asserted `canon:role-worker` this run, or whose own name in `canon sessions list --self --json` starts with `worker-`, stops here. It claims no label and writes no file.
 
 - Report the row's title, its origin, and the surface it would take to the controlling session instead, since placing the row is that session's call
-- The guard sits ahead of Step 2 because `--claim` reserves a label on disk, so a later stop leaves a reservation nothing uses
+- The guard sits ahead of Step 2 because filing reserves a label on disk, so a later stop leaves a reservation nothing uses
 - It names the worker role alone. Whether a closing groundwork track reaches this skill is `plan-groundwork` close Step 4's call, and a planner under a controller never does.
 
-### Step 2: allocate the phase label
+### Step 2: word the task
 
-Run `canon tasks next-label --claim --json` and take its `label` field. The verb reads the live board and its `archive/` sibling together, and `--claim` reserves the label under `.canon/ordinal-locks/` so a concurrent session gets the next one.
+Write a title, one sentence on what is wrong or missing and who it affects, and the outcomes, in the terms `${CLAUDE_SKILL_DIR}/references/tasks.md` sets. A task with a plan takes all three from it, so only the title may need wording.
 
-- Branch on the record's `reason` rather than the exit. `label-contended` means re-run the claim.
-- A usage error from an unknown `--claim` means the binary predates the flag. Report the verb unavailable rather than falling back to a bare read, which reopens the race.
-- Do not derive the label from a version file. `${CLAUDE_SKILL_DIR}/../git-commit/references/versioning.md` permits free renumbering, so only the verb's two folders know what a label means.
-
-### Step 3: write the file
-
-Write `.canon/tasks/vXX.Y-<slug>.md` under the claimed label, reading the file first if a session ever stubbed it, following the format in `${CLAUDE_SKILL_DIR}/references/tasks.md`. Write it immediately, since Claude Code's tool permission dialog is the confirmation gate.
-
-- Double any apostrophe in the title before writing it inside the single-quoted `title:` value, since a lone one fails the YAML parse
-- Include a link line only when the file or folder it names exists, since a link to an unwritten plan is the broken pointer the archive rules prevent
-- Write `Plan:`, `Groundwork:`, and `Intake:` as markdown links relative to `.canon/tasks/`, as in `Plan: [feature-<slug>](../plans/feature-<slug>.md)`
-- Leave `Issue:` a bare `#NNN`. The older bare-path form still parses, but it leaves the board in two shapes for every later reader.
-- Never write a `Pull request:` line here. `git-pr` adds it when a pull request opens, and a number guessed now points at someone else's work.
+### Take outcomes from an intake item
 
 Write the outcome of a row citing an intake item from that item's `Fix:` line, read through `canon intake list <slug> --json` and never from a relayed summary. Drop the class prefix such as "plan-worthy", and carry a narrowing from the `You:` line beside the fix. A bundled row takes one outcome per item.
 
 Never promote an item the record lists as `pendingPick`, since its answer waits on a pick and decides nothing. Leave it out of a bundled row and name it in the report.
 
-### Step 4: place it on a surface
+### Step 3: pick the surface
 
-A task file with no row is a dropped task, so name its surface in the same pass that creates it. The test is in `${CLAUDE_SKILL_DIR}/references/backlog.md`, and the board shape in `${CLAUDE_SKILL_DIR}/references/board.md` beside it.
+A task file with no row is a dropped task, so name its surface before filing it. The test is in `${CLAUDE_SKILL_DIR}/references/backlog.md`, and the board shape in `${CLAUDE_SKILL_DIR}/references/board.md` beside it.
 
-- A task plausibly planned within the next few waves takes a row under `## Needs a plan` in `.canon/tasks/priority.md`, through `canon tasks place <stem> --group needs-a-plan --waiting "<reason>"`.
-- Any other task is parked in `.canon/tasks/backlog/`, which is unordered, through `canon tasks place <stem> --group backlog`, which moves the file.
-
-Position a board row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason, in the words `### The needs-a-plan cell` of that board reference lists.
+- A task plausibly planned within the next few waves goes under `## Needs a plan`, as `--group needs-a-plan --waiting "<reason>"`
+  - State what it ranks against in the reason, in the words `### The needs-a-plan cell` of that board reference lists
+- Any other task is parked in the backlog, which is unordered, as `--group backlog`
 
 ### Check for a live orchestrator
 
@@ -92,13 +79,43 @@ Check the roster before placing the task. Read `canon sessions list --self --jso
 - Its `name` starts with `orchestrator-`, the convention every hand-launched controller here uses, which excludes every `worker-` and `planner-` session
 - Treat a refusal from either call the same as a roster read that failed
 
-| Roster read                                                                | Act                                                                                                 |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Found**                                                                  | Place nothing. Report the surface and reason, and message that session so it places the task itself |
-| **Not found**, and this session's name starts with `worker-` or `planner-` | Place nothing, since both role bodies ban a board write. Report the task and its surface.           |
-| **Not found otherwise**, or the read fails                                 | Place it through `canon tasks place`. A failed read looks like a solo project.                      |
+| Roster read                                                                | Act                                                                                                   |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Found**                                                                  | File with no `--group`. Report the surface and reason, and message that session so it places the task |
+| **Not found**, and this session's name starts with `worker-` or `planner-` | File with no `--group`, since both role bodies ban a board write. Report the task and its surface.    |
+| **Not found otherwise**, or the read fails                                 | Pass `--group`, so the command places it. A failed read looks like a solo project.                    |
 
 Say which branch fired and why in the report. A placement with no stated reason is one the next sweep re-derives from nothing.
+
+### Step 4: file and place it
+
+Run `canon tasks file`, which claims the label, writes the file, places it, and refreshes the task list in one call. Claude Code's tool permission dialog is the confirmation gate.
+
+```bash
+canon tasks file --title "<title>" --problem - --outcome "<outcome>" --issue <n> --group needs-a-plan --waiting "<reason>" --json <<'TEXT'
+<what is wrong or missing and who it affects>
+TEXT
+```
+
+- Name the origin with `--issue`, `--intake`, or `--groundwork`. An origin the user gave in conversation goes in `--origin` as their own words.
+- Repeat `--outcome` for each outcome, and use `--check` for one only the operator can check
+- Leave `--group` and `--waiting` out when Step 3 says to file with no row. The record's `next` is the command that places it.
+- Move a placed row against its siblings with `canon tasks move <stem> --before <stem>` or `--after <stem>`
+- On a refusal, branch on the record's `reason`. It left no file and no row, so fix the input and run it again.
+
+A task whose plan exists goes through `canon tasks from-plan <plan> --json` instead, then `canon tasks place <stem>` where Step 3 allows a placement. On `no-outcomes`, an older plan states none, so take the hand steps below and link the plan.
+
+### On an older CLI
+
+An unknown command error means the binary predates `canon tasks file`, so do its steps by hand.
+
+- Claim the label with `canon tasks next-label --claim --json` and take its `label` field, running it again on `label-contended`
+  - On an unknown `--claim`, stop and report it, since a bare read lets two sessions take one label
+- Never derive the label from a version file, since `${CLAUDE_SKILL_DIR}/../git-commit/references/versioning.md` permits free renumbering
+- Write `.canon/tasks/vXX.Y-<slug>.md` in the format `${CLAUDE_SKILL_DIR}/references/tasks.md` fixes, as a main-root write
+  - Double any apostrophe inside the single-quoted `title:` value
+  - Include a link line only when the file or folder it names exists, and no `Pull request:` line, which `git-pr` adds
+- Place it with `canon tasks place <stem> --group <group>` where Step 3 allows it
 
 ### Step 5: report unlinked origins
 
