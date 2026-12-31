@@ -32,7 +32,16 @@ Pass the branch for a row that has no pull request yet, read from `canon tasks p
 - Checks the base does not require never hold a row, and the record names those still going under `running`
 - `--wait <seconds>` changes the 4 hours it waits in all
 
-While it waits, keep the reviews and rebases moving as usual. A row that needs someone gets 10 minutes to be fixed before the run ends, and rows that clear in that time still merge.
+While it waits, keep the reviews and rebases moving as usual.
+
+### The 10 minutes
+
+A row that needs someone gets 10 minutes before the run ends, and rows that clear in that time still merge. The limit covers the wait for a push or a rerun, and not the checks that follow. A fix still in hand does not stop it.
+
+- A push or a new reason starts the time over. A rerun does once no failed check is left, since the row still reads `ci-failing` until then.
+- A row waiting only on running checks uses none of it, however long they take
+- Never restart the command from a loop. The run already waits through a pushed fix, and a loop hides the `needs-someone` ending that names the row to ask about.
+- When a run ends that way, ask the row's session whether a fix is in hand before sending anyone else, then run the same command again, per `## When it ends`
 
 ### Holding one row
 
