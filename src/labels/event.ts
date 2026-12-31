@@ -35,10 +35,9 @@ export interface ScanInputOptions {
 }
 
 /**
- * Reads a title, body, and head branch from explicit flags first and the named
- * event payload second. A review payload carries its text at `review.body`, so
- * `payload.review` is read ahead of `payload.pull_request`, whose title and body
- * come back as `description` unless a flag overrides the payload's text.
+ * Reads explicit flags first and the named event payload second. A review's own
+ * text wins over the pull request's title and body, which come back beside it as
+ * `description` when no flag overrides the payload.
  */
 export function resolveScanInput(opts: ScanInputOptions): ResolvedScanInput {
   let title = opts.title
