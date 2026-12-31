@@ -1,6 +1,6 @@
 ---
 title: Read the retried tests
-description: Part of Step 3 of review-pr, which lists the tests that passed only on a retry, waits for running jobs before a close, grades or relays what it finds, and looks for the repeated runs a new end to end test owes
+description: Part of Step 3 of review-pr, which lists the tests that passed only on a retry, waits before a close for the jobs that could show one, grades or relays what it finds, and looks for the repeated runs a new end to end test owes
 ---
 
 # Read the retried tests
@@ -15,12 +15,13 @@ A pass that already carries a finding posts now, so read once, since the next he
 canon pr checks <number> --retried --json
 ```
 
-A pass about to close waits for the running jobs first. Run this in the background and act on the wake:
+A pass about to close first waits for the running jobs that could show a retried test. Run this in the background and act on the wake:
 
 ```bash
 canon pr checks <number> --wait 1200 --retried --json
 ```
 
+- The wait passes a running job whose earlier log shows no Playwright, and holds for any job it could not settle
 - Add `--skip <name>` to either call for each job the launch said not to wait on, by any part of its name, such as `--skip macos`
 - `retried` lists each test with its `file`, `line`, `title`, and `job`
 - The command reads the summary Playwright writes. Vitest prints nothing for a retried pass, so an empty list says nothing about unit tests.
@@ -28,17 +29,18 @@ canon pr checks <number> --wait 1200 --retried --json
 
 ## Read the record
 
-Never read any of these as clean. Write `Retried tests unread: <names>` in the Step 5 output, naming each job.
+Never read any of these as clean, bar `withoutPlaywright`. For the rest, write `Retried tests unread: <names>` in the Step 5 output, naming each job.
 
-| Record                      | What it means                                                           |
-| --------------------------- | ----------------------------------------------------------------------- |
-| `unreadLogs` names a job    | It still ran, or its log could not be read                              |
-| `skipped` names a job       | It was left out as told                                                 |
-| `unmatchedSkips` names one  | The skip matched no job, so fix its spelling and run again              |
-| `logsRead` is 0             | No log was read at all                                                  |
-| `reason` reads `timeout`    | The wait ran out. Close, and say which jobs in `unfinished` went unread |
-| `reason` reads `conflicted` | No job will start until the branch is rebased, which the worker owes    |
-| Any other `reason`          | The read was refused, bar `finished`                                    |
+| Record                          | What it means                                                            |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `unreadLogs` names a job        | It still ran, or its log could not be read                               |
+| `withoutPlaywright` names a job | It still ran, but could show no retried test, so it is not an unread log |
+| `skipped` names a job           | It was left out as told                                                  |
+| `unmatchedSkips` names one      | The skip matched no job, so fix its spelling and run again               |
+| `logsRead` is 0                 | No log was read at all                                                   |
+| `reason` reads `timeout`        | The wait ran out. Close, and say which jobs in `unreadLogs` went unread  |
+| `reason` reads `conflicted`     | No job will start until the branch is rebased, which the worker owes     |
+| Any other `reason`              | The read was refused, bar `finished`                                     |
 
 On `unknown option`, the installed command is older than this page. Run `canon pr checks <number> --json` for the state alone, and report the retried tests as unread for every job.
 
