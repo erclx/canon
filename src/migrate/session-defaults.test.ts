@@ -11,6 +11,7 @@ import {
   planSessionDefaults,
   readSessionDefaults,
   type SessionDefaultsRead,
+  REVIEW_COPY_ASKED,
   UI_PASS_ALLOWED,
 } from '@/migrate/session-defaults'
 import { readSeededHooks } from '@/migrate/hook-wiring'
@@ -63,6 +64,7 @@ const DEFAULTS = {
   permissions: {
     allow: SEEDED_ALLOW,
     deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
+    ask: REVIEW_COPY_ASKED,
   },
 }
 
@@ -105,6 +107,7 @@ describe('planSessionDefaults', () => {
     expect(plan.next).toEqual({
       permissions: {
         allow: SEEDED_ALLOW,
+        ask: REVIEW_COPY_ASKED,
         deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
       },
       autoMemoryEnabled: false,
@@ -118,6 +121,7 @@ describe('planSessionDefaults', () => {
     })
 
     expect(plan.next.permissions).toEqual({
+      ask: REVIEW_COPY_ASKED,
       allow: ['Bash(ls)', ...SEEDED_ALLOW],
       deny: [
         'Read(**/.env)',
@@ -138,6 +142,7 @@ describe('planSessionDefaults', () => {
     })
 
     expect(plan.next.permissions).toEqual({
+      ask: REVIEW_COPY_ASKED,
       allow: SEEDED_ALLOW,
       deny: [
         'Read(**/.env)',
@@ -160,6 +165,7 @@ describe('planSessionDefaults', () => {
       autoMemoryEnabled: true,
       permissions: {
         allow: SEEDED_ALLOW,
+        ask: REVIEW_COPY_ASKED,
         deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
       },
     })
@@ -236,6 +242,7 @@ describe('planSessionDefaults', () => {
       autoMemoryEnabled: false,
       permissions: {
         allow: SEEDED_ALLOW,
+        ask: REVIEW_COPY_ASKED,
         deny: ['Task', 'Agent', ...MERGE_DENIED, ...UI_PASS_DENIED],
       },
     })
@@ -253,6 +260,7 @@ describe('planSessionDefaults', () => {
     })
 
     expect(plan.next.permissions).toEqual({
+      ask: REVIEW_COPY_ASKED,
       allow: ['Bash(ls)', ...SEEDED_ALLOW],
       deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
     })
@@ -289,7 +297,7 @@ describe('planSessionDefaults', () => {
 })
 
 describe('planSessionDefaults for the retired merge ask', () => {
-  it('should add no ask and leave the old merge deny in place', () => {
+  it('should add no merge ask and leave the old merge deny in place', () => {
     const plan = planSessionDefaults({
       autoMemoryEnabled: false,
       permissions: {
@@ -305,6 +313,7 @@ describe('planSessionDefaults for the retired merge ask', () => {
     })
 
     expect(plan.next.permissions).toEqual({
+      ask: REVIEW_COPY_ASKED,
       allow: SEEDED_ALLOW,
       deny: [
         'Agent',
@@ -322,12 +331,15 @@ describe('planSessionDefaults for the retired merge ask', () => {
   it('should leave a held merge ask in place and report it', () => {
     const plan = planSessionDefaults({
       ...DEFAULTS,
-      permissions: { ...DEFAULTS.permissions, ask: ['Bash(canon pr merge:*)'] },
+      permissions: {
+        ...DEFAULTS.permissions,
+        ask: ['Bash(canon pr merge:*)', ...REVIEW_COPY_ASKED],
+      },
     })
 
     expect(plan.changed).toBe(false)
     expect(plan.next.permissions).toMatchObject({
-      ask: ['Bash(canon pr merge:*)'],
+      ask: ['Bash(canon pr merge:*)', ...REVIEW_COPY_ASKED],
     })
     expect(plan.holdsMergeAsk).toBe(true)
   })
@@ -335,7 +347,10 @@ describe('planSessionDefaults for the retired merge ask', () => {
   it('should report no merge ask beside an unrelated ask entry', () => {
     const plan = planSessionDefaults({
       ...DEFAULTS,
-      permissions: { ...DEFAULTS.permissions, ask: ['Bash(rm:*)'] },
+      permissions: {
+        ...DEFAULTS.permissions,
+        ask: ['Bash(rm:*)', ...REVIEW_COPY_ASKED],
+      },
     })
 
     expect(plan.changed).toBe(false)
@@ -367,10 +382,10 @@ describe('planSessionDefaults for the retired merge ask', () => {
     expect(plan.predates).toBe(true)
   })
 
-  it('should plan no permissions.ask key', () => {
+  it('should ask on no merge verb', () => {
     const plan = planSessionDefaults({})
 
-    expect(plan.keys.map((key) => key.label)).not.toContain('permissions.ask')
+    expect(plan.next.permissions).toMatchObject({ ask: REVIEW_COPY_ASKED })
   })
 
   it.each([
@@ -402,6 +417,7 @@ describe('planSessionDefaults for the UI pass entries', () => {
     })
 
     expect(plan.next.permissions).toEqual({
+      ask: REVIEW_COPY_ASKED,
       allow: ['Bash(ls)', ...PUSH_ALLOWED, ...UI_PASS_ALLOWED],
       deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
     })
@@ -413,6 +429,7 @@ describe('planSessionDefaults for the UI pass entries', () => {
     const plan = planSessionDefaults({
       autoMemoryEnabled: false,
       permissions: {
+        ask: REVIEW_COPY_ASKED,
         allow: [...UI_PASS_ALLOWED].reverse().concat(PUSH_ALLOWED),
         deny: ['Agent', 'Task', ...MERGE_DENIED, ...UI_PASS_DENIED],
       },
@@ -476,6 +493,17 @@ describe('planSessionDefaults for the UI pass entries', () => {
     expect(UI_PASS_ALLOWED.some((rule) => ruleMatches(rule, add))).toBe(true)
   })
 
+  it.each([
+    ['canon pr review-copy 12 --head abc --json', true],
+    ['canon pr review-copy 12 --json --head=abc', true],
+    ['canon pr review-copy 12 --json', false],
+    ['canon pr review-copy 12 --remove', false],
+  ])('should ask before %s: %s', (command, isAsked) => {
+    expect(REVIEW_COPY_ASKED.some((rule) => ruleMatches(rule, command))).toBe(
+      isAsked,
+    )
+  })
+
   it('should match the seeded settings file entry for entry', async () => {
     const seed = JSON.parse(
       await readFile(
@@ -488,7 +516,7 @@ describe('planSessionDefaults for the UI pass entries', () => {
     )
 
     expect(seed.permissions.allow).toEqual(SEEDED_ALLOW)
-    expect(seed.permissions.ask).toBeUndefined()
+    expect(seed.permissions.ask).toEqual(REVIEW_COPY_ASKED)
     expect(seed.permissions.deny).toEqual([
       'Agent',
       'Task',
@@ -679,6 +707,7 @@ describe('readSessionDefaults', () => {
     expect(read.plan.keys).toEqual([
       { label: 'permissions.deny', changed: false },
       { label: 'permissions.allow', changed: false },
+      { label: 'permissions.ask', changed: false },
       { label: 'autoMemoryEnabled', changed: false },
       { label: 'hooks.PreToolUse', changed: false },
       { label: 'hooks.PostToolUse', changed: true },
@@ -791,7 +820,7 @@ describe('applySessionDefaults', () => {
     await applySessionDefaults(read)
 
     expect(await readTargetSettings(dir)).toBe(
-      '{\n    "model": "opus",\n    "permissions": {\n        "deny": [\n            "Agent",\n            "Task",\n            "Bash(gh pr merge:*)",\n            "Bash(gh api *pulls/*/merge*)",\n            "Bash(canon browser *install-browser*)",\n            "Bash(canon pr frames *--drop*)",\n            "Bash(canon pr frames *--prune*)"\n        ],\n        "allow": [\n            "Bash(git push --force-with-lease)",\n            "Bash(git push --force-with-lease origin HEAD)",\n            "Bash(canon drive:*)",\n            "Bash(canon pr head:*)",\n            "Bash(canon pr checks:*)",\n            "Bash(canon pr evidence:*)",\n            "Bash(canon pr local:*)",\n            "Bash(canon pr drive-copy:*)",\n            "Bash(canon pr frames:*)",\n            "Bash(canon pr tick:*)",\n            "Bash(canon pr lift:*)",\n            "Bash(canon pr body:*)"\n        ]\n    },\n    "autoMemoryEnabled": false\n}\n',
+      '{\n    "model": "opus",\n    "permissions": {\n        "deny": [\n            "Agent",\n            "Task",\n            "Bash(gh pr merge:*)",\n            "Bash(gh api *pulls/*/merge*)",\n            "Bash(canon browser *install-browser*)",\n            "Bash(canon pr frames *--drop*)",\n            "Bash(canon pr frames *--prune*)"\n        ],\n        "allow": [\n            "Bash(git push --force-with-lease)",\n            "Bash(git push --force-with-lease origin HEAD)",\n            "Bash(canon drive:*)",\n            "Bash(canon pr head:*)",\n            "Bash(canon pr checks:*)",\n            "Bash(canon pr evidence:*)",\n            "Bash(canon pr local:*)",\n            "Bash(canon pr drive-copy:*)",\n            "Bash(canon pr review-copy:*)",\n            "Bash(canon pr frames:*)",\n            "Bash(canon pr tick:*)",\n            "Bash(canon pr lift:*)",\n            "Bash(canon pr body:*)"\n        ],\n        "ask": [\n            "Bash(canon pr review-copy *--head*)"\n        ]\n    },\n    "autoMemoryEnabled": false\n}\n',
     )
   })
 
@@ -799,7 +828,7 @@ describe('applySessionDefaults', () => {
     const lines = [
       '{',
       '  "autoMemoryEnabled": false,',
-      `  "permissions": { "deny": ${JSON.stringify(DEFAULTS.permissions.deny)}, "allow": ${JSON.stringify(SEEDED_ALLOW)} },`,
+      `  "permissions": { "deny": ${JSON.stringify(DEFAULTS.permissions.deny)}, "allow": ${JSON.stringify(SEEDED_ALLOW)}, "ask": ${JSON.stringify(REVIEW_COPY_ASKED)} },`,
       '  "hooks": {',
       '    "Stop": [',
       '      {',

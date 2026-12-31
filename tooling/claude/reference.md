@@ -105,7 +105,7 @@ The `reply-check` check sends the reply back at most once, naming together every
 
 ### The UI pass entries
 
-A dispatched UI reviewer stopped on a permission prompt mid-pass, so the seed's allow list names the canon verbs a pass runs. An allow rule resolves before auto mode's classifier, so each entry is as narrow as a pass needs.
+A dispatched UI reviewer stopped on a permission prompt mid-pass, so the seed's allow list names the canon verbs a pass runs. An allow rule resolves before auto mode's classifier, so each entry is as narrow as a pass needs. It names `canon pr review-copy` for a code reviewer too, with an `ask` on its `--head`, which clears the outside-author check.
 
 - `Bash(canon drive:*)` and `canon pr` by subcommand, being `head`, `checks`, `evidence`, `local`, `drive-copy`, `frames`, `tick`, and `lift`
 - `Bash(canon pr body:*)`, a worker's body sync, which carries the UI pass line `tick` writes from the live body

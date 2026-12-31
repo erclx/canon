@@ -11,11 +11,13 @@
       "Bash(canon pr evidence:*)",
       "Bash(canon pr local:*)",
       "Bash(canon pr drive-copy:*)",
+      "Bash(canon pr review-copy:*)",
       "Bash(canon pr frames:*)",
       "Bash(canon pr tick:*)",
       "Bash(canon pr lift:*)",
       "Bash(canon pr body:*)"
     ],
+    "ask": ["Bash(canon pr review-copy *--head*)"],
     "deny": [
       "Agent",
       "Task",

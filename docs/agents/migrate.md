@@ -25,7 +25,7 @@ kind: reference
 
 `record-tree` follows citations in `diagrams`, `memory`, `plans`, `proposals`, `review`, `tasks`, and `teach`.
 
-`session-defaults` denies subagents and both merge commands, allows the two lease push forms workers run and the canon verbs a UI pass runs, denies a browser install and a frames rewrite, and turns auto memory off. The bullets below add detail per verb.
+`session-defaults` denies subagents and both merge commands, allows the two lease push forms workers run, the canon verbs a UI pass runs, and `canon pr review-copy`, denies a browser install and a frames rewrite, and turns auto memory off. It asks before `canon pr review-copy` takes `--head`. The bullets below add detail per verb.
 
 - `skill-names` takes no `--scope`, and skips the changelog, eval transcripts, replay fixtures, and the pointer each renamed `draft-` skill leaves at its old name
 - `surface-roots` moves `context/`, `wireframes/`, `ARCHITECTURE.md`, `REQUIREMENTS.md`, `DESIGN.md`, and the stamp folder, and leaves `rules/`, `skills/`, `hooks/`, and `settings.json` in place
@@ -64,17 +64,17 @@ Three markers keep an old spelling on a line. Each also covers the nearest non-b
 
 ## Refusals
 
-| Verb               | Refuses when                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `records`          | The project does not ignore `.canon/`. Run `canon tooling sync --write` first.                                       |
-| `records`          | A record folder already exists at the destination                                                                    |
-| `surface-roots`    | Any destination already exists under `canon/`, refusing the whole plan                                               |
-| `scratch-evidence` | A destination is occupied                                                                                            |
-| `record-layout`    | A destination already exists, each move refused on its own                                                           |
-| `backlog-folder`   | A line names no task file, names one that also holds a board row, or holds text no task can take. Nothing moves.     |
-| `rule-layout`      | A destination holds different bytes. Neither file is touched and other moves apply.                                  |
-| `session-defaults` | The settings file is not valid JSON, or `permissions`, `deny`, `allow`, `hooks`, or a seeded event has another shape |
-| `app-config`       | A file does not parse, `app.toml` already holds a table whose old file exists, or a table would read back different  |
+| Verb               | Refuses when                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `records`          | The project does not ignore `.canon/`. Run `canon tooling sync --write` first.                                        |
+| `records`          | A record folder already exists at the destination                                                                     |
+| `surface-roots`    | Any destination already exists under `canon/`, refusing the whole plan                                                |
+| `scratch-evidence` | A destination is occupied                                                                                             |
+| `record-layout`    | A destination already exists, each move refused on its own                                                            |
+| `backlog-folder`   | A line names no task file, names one that also holds a board row, or holds text no task can take. Nothing moves.      |
+| `rule-layout`      | A destination holds different bytes. Neither file is touched and other moves apply.                                   |
+| `session-defaults` | The settings file is not JSON, or `permissions`, `deny`, `allow`, `ask`, `hooks`, or a seeded event has another shape |
+| `app-config`       | A file does not parse, `app.toml` already holds a table whose old file exists, or a table would read back different   |
 
 A `rule-layout` destination holding the same bytes marks a duplicate, which `--write` deletes.
 

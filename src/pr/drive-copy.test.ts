@@ -20,6 +20,7 @@ import {
   checkPassPage,
   loadPreviewConfig,
   PASS_OFFSET_SHIFT,
+  type PinnedCheckoutInput,
   readWorktreeOffset,
   removePinnedCheckout,
   runSeed,
@@ -1474,6 +1475,78 @@ describe('the pinned checkout', () => {
       commit: missing,
       detail: expect.stringContaining(missing),
     })
+  })
+
+  describe('inside a folder the caller made', () => {
+    let parent: string
+
+    beforeEach(() => {
+      parent = mkdtempSync(join(realpathSync(tmpdir()), 'canon-parent-'))
+      made.push(parent)
+    })
+
+    function addInside(install?: PinnedCheckoutInput['install']) {
+      return addPinnedCheckout({
+        worktree,
+        branch: 'feat/x',
+        commit: head(),
+        parent,
+        ...(install === undefined ? {} : { install }),
+      })
+    }
+
+    it('should add the checkout there and remove it alone', async () => {
+      const outcome = await addInside()
+      if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+
+      const removed = await removePinnedCheckout(worktree, outcome.path, parent)
+
+      expect(dirname(outcome.path)).toBe(parent)
+      expect(removed).toEqual({ removed: true })
+      expect(existsSync(parent)).toBe(true)
+      expect(registered()).not.toContain(outcome.path)
+    })
+
+    it('should install by what the checkout itself holds', async () => {
+      const outcome = await addInside((checkout) =>
+        existsSync(join(checkout, 'README.md')) ? INSTALL : undefined,
+      )
+      if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+
+      expect(existsSync(join(outcome.path, 'installed'))).toBe(true)
+    })
+
+    it('should leave no checkout there when the install fails', async () => {
+      const outcome = await addInside([
+        process.execPath,
+        '-e',
+        'process.exit(5)',
+      ])
+
+      expect(outcome).toMatchObject({ kind: 'failed', cause: 'install' })
+      expect(readdirSync(parent)).toEqual([])
+    })
+
+    it('should leave a checkout whose folder is not the one named', async () => {
+      const outcome = await addInside()
+      if (outcome.kind !== 'ready') throw new Error(JSON.stringify(outcome))
+
+      const removed = await removePinnedCheckout(worktree, outcome.path)
+
+      expect(removed).toMatchObject({ removed: false })
+      expect(existsSync(outcome.path)).toBe(true)
+    })
+  })
+
+  it('should leave a folder outside the temp root even when the caller names it', async () => {
+    const outside = join(realpathSync(tempDir), 'project')
+    const path = join(outside, 'canon-pass-x')
+    mkdirSync(path, { recursive: true })
+
+    const removed = await removePinnedCheckout(worktree, path, outside)
+
+    expect(removed).toMatchObject({ removed: false })
+    expect(existsSync(path)).toBe(true)
   })
 
   it('should leave a path that is not a pinned checkout', async () => {

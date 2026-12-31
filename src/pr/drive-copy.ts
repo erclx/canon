@@ -544,13 +544,20 @@ export type PinnedCheckout =
 export interface PinnedCheckoutInput {
   /** Any checkout of the repository, whose git directory the new checkout registers in. */
   readonly worktree: string
-  /** The branch fetched from `origin` when the commit is not local. */
+  /** The branch, or a full ref, fetched from `origin` when the commit is not local. */
   readonly branch: string
   readonly commit: string
-  /** Absent leaves the checkout uninstalled, for a caller that runs its own. */
-  readonly install?: readonly string[]
+  /**
+   * Absent leaves the checkout uninstalled, for a caller that runs its own. A
+   * function picks the command from the files the checkout holds.
+   */
+  readonly install?:
+    | readonly string[]
+    | ((checkout: string) => readonly string[] | undefined)
   /** The folder in the checkout the install runs from, defaulting to its root. */
   readonly folder?: string
+  /** A folder the caller made directly under `checkoutParent()` to hold the checkout, in place of the temp root itself. */
+  readonly parent?: string
   readonly timeoutMs?: number
 }
 
@@ -586,7 +593,7 @@ async function hasCommit(worktree: string, commit: string): Promise<boolean> {
 }
 
 /** The temp root a checkout sits under, resolved so it matches what git records. */
-function checkoutParent(): string {
+export function checkoutParent(): string {
   return realpathSync(tmpdir())
 }
 
@@ -597,8 +604,9 @@ function checkoutParent(): string {
 async function addDetached(
   worktree: string,
   commit: string,
+  parent: string,
 ): Promise<GitRun & { readonly path: string }> {
-  const path = mkdtempSync(join(checkoutParent(), CHECKOUT_PREFIX))
+  const path = mkdtempSync(join(parent, CHECKOUT_PREFIX))
   const run = await runGit(
     worktree,
     ['worktree', 'add', '-q', '--detach', path, commit],
@@ -615,7 +623,7 @@ async function addDetached(
 export async function addPinnedCheckout(
   input: PinnedCheckoutInput,
 ): Promise<PinnedCheckout> {
-  const { worktree, branch, commit } = input
+  const { worktree, branch, commit, parent = checkoutParent() } = input
   await runGit(worktree, ['worktree', 'prune'])
   const refuseCheckout = (output: string, detail: string): PinnedCheckout => ({
     kind: 'failed',
@@ -635,7 +643,9 @@ export async function addPinnedCheckout(
     }
   }
 
-  const added = await pastCheckoutRace(() => addDetached(worktree, commit))
+  const added = await pastCheckoutRace(() =>
+    addDetached(worktree, commit, parent),
+  )
   const { path } = added
   if (!added.ok) {
     return refuseCheckout(
@@ -644,17 +654,19 @@ export async function addPinnedCheckout(
     )
   }
 
-  if (input.install === undefined) return { kind: 'ready', path }
+  const install =
+    typeof input.install === 'function' ? input.install(path) : input.install
+  if (install === undefined) return { kind: 'ready', path }
 
   const timeoutMs = input.timeoutMs ?? INSTALL_TIMEOUT_MS
   const run = await runBounded(
-    input.install,
+    install,
     join(path, input.folder ?? ''),
     {},
     timeoutMs,
   )
   if (run.kind === 'ran') return { kind: 'ready', path }
-  await removePinnedCheckout(worktree, path)
+  await removePinnedCheckout(worktree, path, parent)
   return {
     kind: 'failed',
     cause: 'install',
@@ -669,16 +681,19 @@ export async function addPinnedCheckout(
 }
 
 /**
- * Removes a checkout `addPinnedCheckout` made and its registration, run from
- * `repo`, any checkout of the repository. A path outside the temp root or
- * lacking the prefix is left alone, since the path comes from a file on disk.
+ * Removes a checkout `addPinnedCheckout` made and its registration, run from any checkout of the repository.
+ * The path can come from a file on disk, so one lacking the prefix, or whose `parent` is neither the temp root
+ * nor directly under it, is left alone.
  */
 export async function removePinnedCheckout(
   repo: string,
   path: string,
+  parent: string = checkoutParent(),
 ): Promise<CheckoutRemoval> {
+  const root = checkoutParent()
   if (
-    dirname(path) !== checkoutParent() ||
+    (parent !== root && dirname(parent) !== root) ||
+    dirname(path) !== parent ||
     !basename(path).startsWith(CHECKOUT_PREFIX)
   ) {
     return {
