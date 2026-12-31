@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { regenOne } from '@/indexes/regen'
 import { linesOutsideFences } from '@/markdown/scan'
@@ -16,13 +16,17 @@ import {
   type RecordRefusal,
 } from '@/tasks/record'
 
-export interface FromPlanOptions {
-  /** The task title, defaulting to the plan's own H1. */
-  readonly title?: string
+/** The records a task can come from beside a plan. */
+export interface TaskOrigins {
   /** One or more issue numbers, comma-separated, each with or without its `#`. */
   readonly issue?: string
   readonly intake?: string
   readonly groundwork?: string
+}
+
+export interface FromPlanOptions extends TaskOrigins {
+  /** The task title, defaulting to the plan's own H1. */
+  readonly title?: string
 }
 
 export type FromPlanRefusal =
@@ -112,9 +116,9 @@ const firstSentence = (text: string): string =>
   /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
 
 /** The origin lines under the plan's, or a refusal naming the option that reaches nothing. */
-function originLines(
+export function originLines(
   root: string,
-  options: FromPlanOptions,
+  options: TaskOrigins,
 ): string[] | FromPlanRefused {
   const lines: string[] = []
 
@@ -166,7 +170,7 @@ export const wording = (text: string): string =>
 
 /**
  * Puts the plan's outcomes on the task already linking it. A row filed ahead of
- * its plan carries its title as a stand-in outcome, so only that is replaced,
+ * its plan carries its title as the one outcome beside any operator checks, so only that is replaced,
  * and a task holding any other outcome is refused.
  */
 async function fillTask(
@@ -186,11 +190,11 @@ async function fillTask(
     return { ok: true, action: 'unchanged', stem, path, plan, outcomes }
   }
 
+  const stated = held.filter(({ body }) => !body.startsWith(CHECK_PREFIX))
   const isStandIn =
-    held.length === 1 &&
-    held[0].open &&
-    !held[0].body.startsWith(CHECK_PREFIX) &&
-    wording(held[0].body) === wording(title)
+    stated.length === 1 &&
+    stated[0].open &&
+    wording(stated[0].body) === wording(title)
   if (held.length > 0 && !isStandIn) {
     return refuse(
       'already-filed',
@@ -208,7 +212,7 @@ async function fillTask(
     [],
     undefined,
     isStandIn ? outcomes.filter((body) => body !== first) : outcomes,
-    new Map(isStandIn ? [[1, first]] : []),
+    new Map(isStandIn ? [[held.indexOf(stated[0]) + 1, first]] : []),
   )
   if (!written.ok) return written
 
@@ -216,9 +220,21 @@ async function fillTask(
 }
 
 /** A task about to be written, each part already checked by the caller. */
-export interface TaskDraft {
-  /** The plan file the task links. */
-  readonly plan: string
+export type TaskDraft = DraftBody &
+  (
+    | {
+        /** The plan file the task links and takes its slug from. */
+        readonly plan: string
+        readonly slug?: undefined
+      }
+    | {
+        readonly plan?: undefined
+        /** The file name's words, for a task no plan names yet. */
+        readonly slug: string
+      }
+  )
+
+interface DraftBody {
   readonly title: string
   readonly intro: string
   readonly outcomes: readonly string[]
@@ -243,11 +259,16 @@ export async function fileTask(
   const claimed = await claimLabel(root)
   if (!claimed.ok) return { ...claimed, detail: [] }
 
-  const { plan, title, intro, outcomes, origins = [], findings = [] } = draft
+  const { title, intro, outcomes, origins = [], findings = [] } = draft
   const dir = tasksDir(root)
-  const stem = `${claimed.label}-${slugOf(plan)}`
+  const slug = draft.plan === undefined ? draft.slug : slugOf(draft.plan)
+  const stem = `${claimed.label}-${slug}`
   const path = join(dir, `${stem}.md`)
   const heading = `${claimed.label}: ${title}`
+  const links = [
+    ...(draft.plan === undefined ? [] : [planLine(linkTo(dir, draft.plan))]),
+    ...origins,
+  ]
   const body = [
     '---',
     `title: ${quoted(heading)}`,
@@ -256,9 +277,7 @@ export async function fileTask(
     '',
     `# ${heading}`,
     '',
-    planLine(linkTo(dir, plan)),
-    ...origins,
-    '',
+    ...(links.length === 0 ? [] : [...links, '']),
     ...(intro === '' ? [] : [intro, '']),
     '## Outcomes',
     '',
@@ -269,7 +288,12 @@ export async function fileTask(
 
   // The claim is the lock, so a file already there is another session's and must not be replaced.
   await writeFile(path, body, { flag: 'wx' })
-  await regenOne(dir, { dryRun: false })
+  try {
+    await regenOne(dir, { dryRun: false })
+  } catch (error) {
+    await rm(path, { force: true })
+    throw error
+  }
 
   return { ok: true, stem, path }
 }

@@ -1088,7 +1088,7 @@ function rankClause(rows: readonly PlacedRow[], index: number): string {
  * Refuses a row whose cell states no position beside a sibling, the row
  * `canon tasks validate` would report as `row-unranked` once written.
  */
-function checkRank(
+export function checkRank(
   rows: readonly PlacedRow[],
   stem: string,
 ): BoardRefused | undefined {

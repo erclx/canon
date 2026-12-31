@@ -52,7 +52,7 @@ A missed line is cheapest to fix before the work is announced, so each role sett
 
 - **Planner:** put the line in the plan, defer it with a reason, or rule it out in a plan question
 - **Worker:** build a missed line the plan already covers before the pull request opens. Any other is a follow-up row, or a question in a talk launch.
-  - Write that line and why it was left out under the task's `## Findings`, as well as reporting it to the controller, since the reviewer never sees that message
+  - Write that line and why it was left out with `canon tasks finding <task> '<line and reason>'`, as well as reporting it to the controller, since the reviewer never sees that message
 - **Code reviewer:** raise a missed line as a finding when neither the plan nor the task's `## Findings` explains it. Use your own words, since the comment may be public and the note is not.
 
 ## In the report

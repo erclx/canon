@@ -10,6 +10,11 @@ spreadsheet without going through the JSON list endpoint.
 - Key question: whether the export honours the page parameters or always
   covers the whole collection
 
+## Outcomes
+
+- A caller can download every task as a CSV file
+- The CSV columns match the fields the JSON list carries
+
 **Files to touch:**
 
 - `src/routes/export.ts`: new, the CSV endpoint

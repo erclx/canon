@@ -31,7 +31,7 @@ Assert the orchestrator role in one warm session with `canon:role-orchestrator`.
 
 `claude/skills/plan-change/references/plan.md` fixes the plan's shape and `claude/skills/plan-change/references/plan-lifecycle.md` its lifecycle. A blank `- Answer:` slot accepts the `- Suggested:` line.
 
-- To pick otherwise, rewrite that line as `overridden at execution to <pick>,` plus the measurement, and add one line to the open task's `## Findings`
+- To pick otherwise, rewrite that line as `overridden at execution to <pick>,` plus the measurement, and add one line to the open task with `canon tasks finding`
 
 - `canon records validate plans [plan]` reports a plan breaking its standard, plus four groups of misses that never set the exit. It takes `groundwork`, `intake`, and `sessions`
 - `canon records push` and `canon records pull` carry `.canon/` to and from a private repository. See [records](../agents/records.md).
@@ -50,7 +50,7 @@ Merge order matters only when two branches touch the same file. Expect to rebase
 
 ## The task board
 
-`.canon/tasks/` is gitignored and resolves at the main worktree root, one file per task, beside a generated `index.md`. `priority.md` carries execution order, written by `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, and `waves --apply`, and `canon tasks flight` reads each in-flight row's stage.
+`.canon/tasks/` is gitignored and resolves at the main worktree root, one file per task, beside a generated `index.md`. `priority.md` carries execution order, written by `canon tasks place`, `file`, `promote`, `move`, `block`, `launch`, `fold`, `split`, and `waves --apply`, and `canon tasks flight` reads each in-flight row's stage.
 
 `canon tasks validate` reports and never writes:
 
@@ -60,7 +60,7 @@ Merge order matters only when two branches touch the same file. Expect to rebase
 - A parked row is reported when its cited task reached the trunk, whether the cell links it or names its bare label, and with `--live` when a live session or an open pull request holds it
 - A group header must be the columns the group owns, a `Touches` cell must match its plan, and a `Waiting on` cell renders at most 120 characters
 
-`canon:task-create` creates a task file, and `canon:task-complete` marks outcomes. The `post-merge` hook archives the task a merged pull request closed, with its plan, and a `post-rewrite` hook does the same for a rebase pull. Both archive a closed task whose merge carried a PR number, and a slice merged before then moves only its own plan.
+`canon:task-create` files a task, and `canon:task-complete` marks outcomes. The `post-merge` hook archives the task a merged pull request closed, with its plan, and a `post-rewrite` hook does the same for a rebase pull. Both archive a closed task whose merge carried a PR number, and a slice merged before then moves only its own plan.
 
 The hook then runs `canon worktrees reclaim`, which clears two kinds of leftover:
 

@@ -4,6 +4,8 @@ import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import { type BoardRefused, PLANNED_WAITING } from '@/tasks/board'
 import { type ClosureOutcome, readClosure } from '@/tasks/closes'
+import type { FileRefused } from '@/tasks/file'
+import type { FindingRefused } from '@/tasks/finding'
 import {
   type CloseOutcome,
   closeOutcomes,
@@ -101,7 +103,7 @@ function collectPosition(value: string, previous: string[]): string[] {
 }
 
 /** An outcome text keeps its commas, so a repeat is the only way to name two. */
-function collectText(value: string, previous: string[]): string[] {
+export function collectText(value: string, previous: string[]): string[] {
   return [...previous, value]
 }
 
@@ -651,7 +653,12 @@ async function runOutcome(
 
 export function reportRecord(
   title: string,
-  refused: RecordRefused | BoardRefused | SplitRefused,
+  refused:
+    | RecordRefused
+    | BoardRefused
+    | SplitRefused
+    | FindingRefused
+    | FileRefused,
   emitJson: boolean,
   root: string,
 ): number {

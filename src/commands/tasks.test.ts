@@ -658,6 +658,144 @@ describe('canon tasks from-plan', () => {
   })
 })
 
+describe('canon tasks file', () => {
+  let root: string
+
+  async function runFile(args: string[]) {
+    const result = await execa(
+      process.execPath,
+      [
+        CLI,
+        'tasks',
+        'file',
+        '--title',
+        'Sort the rows',
+        '--problem',
+        '-',
+        ...args,
+        '--json',
+        '--root',
+        root,
+      ],
+      {
+        cwd: root,
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+        input: '`canon tasks list` ignores $ORDER.\n',
+      },
+    )
+    return {
+      exitCode: result.exitCode,
+      stderr: result.stderr,
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+    }
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-file-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    writeFileSync(
+      join(root, '.canon', 'tasks', 'index.md'),
+      '---\ntitle: Tasks\nsubtitle: One file per task\n---\n',
+    )
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should file and place the task, its problem read from stdin', async () => {
+    const { exitCode, record } = await runFile([
+      '--issue',
+      '4',
+      '--outcome',
+      'One',
+      '--outcome',
+      'Two',
+      '--check',
+      'taste it reads right',
+      '--group',
+      'needs-a-plan',
+      '--waiting',
+      'the gate',
+    ])
+
+    expect(exitCode).toBe(0)
+    expect(record).toEqual({
+      ok: true,
+      stem: 'v01.0-sort-the-rows',
+      path: join(root, '.canon', 'tasks', 'v01.0-sort-the-rows.md'),
+      outcomes: [
+        'Outcome: One',
+        'Outcome: Two',
+        'Operator check: taste it reads right',
+      ],
+      group: 'Needs a plan',
+      position: 1,
+      indexed: true,
+      root,
+    })
+    expect(readFileSync(String(record.path), 'utf8')).toContain(
+      '\n`canon tasks list` ignores $ORDER.\n',
+    )
+  })
+
+  it('should exit 1 with the reason when no origin is named', async () => {
+    const { exitCode, record, stderr } = await runFile([])
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'no-origin' })
+    expect(stderr).toContain('--origin')
+  })
+})
+
+describe('canon tasks finding', () => {
+  let root: string
+  let task: string
+
+  async function runFinding(args: string[], input?: string) {
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'finding', 'v1.0-one', ...args, '--json', '--root', root],
+      { cwd: root, reject: false, timeout: RUN_TIMEOUT_MS, input },
+    )
+    return {
+      exitCode: result.exitCode,
+      record: JSON.parse(result.stdout) as Record<string, unknown>,
+    }
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'tasks-finding-'))
+    mkdirSync(join(root, '.canon', 'tasks'), { recursive: true })
+    task = join(root, '.canon', 'tasks', 'v1.0-one.md')
+    writeFileSync(task, '# v1.0: One\n')
+  })
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('should write text read from stdin as given and exit 0', async () => {
+    const { exitCode, record } = await runFinding(
+      ['-', '--from', 'operator'],
+      '`canon sync` drops $HOME\n',
+    )
+
+    expect(exitCode).toBe(0)
+    expect(record).toMatchObject({ action: 'added', stem: 'v1.0-one', root })
+    expect(readFileSync(task, 'utf8')).toMatch(
+      /^- \*\*operator, \d{4}-\d\d-\d\d:\*\* `canon sync` drops \$HOME$/m,
+    )
+  })
+
+  it('should exit 1 with the reason on text over several lines', async () => {
+    const { exitCode, record } = await runFinding(
+      ['-', '--from', 'operator'],
+      'One\nTwo\n',
+    )
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ ok: false, reason: 'bad-input' })
+  })
+})
+
 describe('canon tasks outcome --reword', () => {
   let root: string
 

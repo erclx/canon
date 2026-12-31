@@ -65,7 +65,7 @@ Every local `claude --bg` launch but a talk one denies the question tool, so suc
 A technical question is one the plan's `- Suggested:` line and the tree settle between them, such as which of two files a helper belongs in.
 
 - Answer from that suggestion, checked against the tree, and relay it through `canon:session-relay` with the `Answer at:` line that skill states
-- Record each answer in the task's `## Findings` as a line labeled with this session and the date, per `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md`
+- Record each answer in the task's `## Findings` with `canon tasks finding <task> '<answer>'`, which labels it with this session and the date
 - The answer commits a branch before anyone reads it, which is why the report lists each one beside its pull request
 
 ### What the run parks
@@ -77,7 +77,7 @@ The run never answers the four kinds below, whatever the plan suggests.
 - A billed run the operator has not cleared
 - A permission the client denied
 
-Park a question by writing it as one line in the task's `## Findings`, under the same label, so a compaction overnight does not drop it. Reply to the session that the question is parked until morning. A worker holding one leaves its pull request in draft, which the draft mark already does.
+Park a question with the same `canon tasks finding` command, so a compaction overnight does not drop it. Reply to the session that the question is parked until morning. A worker holding one leaves its pull request in draft, which the draft mark already does.
 
 ## Ending the run
 

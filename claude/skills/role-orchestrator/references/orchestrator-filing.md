@@ -37,6 +37,15 @@ The controller runs `canon tasks from-plan <plan>` on each plan a planner lands,
 - On `already-filed`, the task holds an outcome its title did not supply, so read it against the plan and change it through `canon tasks outcome`
 - On `no-outcomes`, or a CLI without the verb, write the outcomes the landing message lists with `canon tasks outcome <stem> --reword 1=<first> --add <next>`
 
+### Filing a row with no plan
+
+Run `canon tasks file` for a row the operator agreed to before a plan exists. It claims the label, writes the task, places it, and refreshes the task list in one call, or leaves nothing behind on a refusal.
+
+- Pass `--title`, `--problem`, and one origin of `--issue`, `--intake`, `--groundwork`, or `--origin` with the operator's words
+- Pass `--group needs-a-plan --waiting '<reason, and what it ranks against>'`, or `--group backlog` to park it
+- Leave `--outcome` out while the outcomes are unsettled. The title stands in, and `canon tasks from-plan` replaces it once the plan lands.
+- On a CLI without the verb, take `### On an older CLI` in `${CLAUDE_SKILL_DIR}/../task-create/SKILL.md`
+
 ### Which row closes an issue
 
 An issue split over several items closes with the last of them to ship. Run `canon intake issues <folder> --json` before putting a number on a task, and read each item and task under that issue.

@@ -13,13 +13,13 @@ description: The task, plan, and ready artifacts coordinating multi-session work
 
 ### `.canon/tasks/`
 
-Holds a file per task, the board `priority.md`, and `backlog/`, with `src/tasks/locate.ts` finding a task in either. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
+Holds a file per task, the board `priority.md`, and `backlog/`, with `src/tasks/locate.ts` finding one in either. `canon tasks place`, `file`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
 
 - `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog/` holds decided work nobody has scheduled, which is no fourth group
 - `canon tasks validate` reads and never writes, since a validator repairing a row asserts the claim it tests, and lists `## In flight` overlaps in `shared` without moving an exit code
 - A blocker cell is prose, and `src/tasks/trunk.ts` settles a cited task only when a commit naming its `Pull request:` number sits on `origin/main`
 - A blocker resting on judgment goes to the `untested` array and a failed `--live` read to `live` as `unread`, so the check never claims more than it settled
-- A worker files no task, because `task-create` stops it before `canon tasks next-label --claim` and placing the row is the controller's call
+- A worker files no task, because `task-create` stops it before a label is claimed and placing the row is the controller's call
 
 ### `.canon/plans/`
 
@@ -45,9 +45,9 @@ Owns the plan shape that a planner writes and a worker or controller reads.
 
 Owns the `canon tasks` verbs that validate, archive, derive from, and write the board. `board.ts` refuses a row naming no task or one whose blocker its header cannot place, since a render would drop or rewrite it in a gitignored file, and checks a group move against the predicates `validate.ts` exports.
 
+- `canon tasks file` checks every input before it writes, then takes its file back out when the board refuses the row. `canon tasks finding` adds a line to a task in any folder.
 - `plan-branch` is the one branch derivation, called by the dispatcher and by `auto-ship` Step 0, and its type is a constant because the type is cosmetic
 - `plan-answers` holds an empty `needs your call` slot no `Approved:` line defers, and an unpushed fan-in set. `approval.ts` reads `Reach:` and the `Approved:` line `approve.ts` writes by exact form.
-- `resolvePlanReference` tries the project root and then the board directory, and an archived plan refuses as `archived`
 - The overlap checks read a row's paths from its plans, since a `Touches` cell only counts them. `sharesPath` collides a folder a plan declares with every file under it on purpose.
 - `plan-reach` lists what a branch wrote past its plan. Only `waves --apply` writes a split. A wave is a heading on disk and a `Wave <n>.` note in memory, restored in both readers by `wave-headings.ts`.
 

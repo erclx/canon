@@ -58,7 +58,7 @@ Every measurement this pass takes decides whether a row can start rather than ho
 Write the result into the row, since a re-test reported in chat is lost at the next compaction and measured again.
 
 - Rewrite a blocker cell whose test no longer holds through `canon tasks block <stem> "<blocker>"`, and move the row to the group its new state puts it in through `canon tasks place`
-- Record the measurement in the task's `## Findings` as a line labeled with this session and the date, per `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md`
+- Record the measurement in the task's `## Findings` with `canon tasks finding <task> '<measurement>'`, which labels it with this session and the date
 - `### Writing the board` in `role-orchestrator` owns the method, and `canon tasks validate` runs once the board is rewritten and before the report
 
 ## Re-testing a backlog row
