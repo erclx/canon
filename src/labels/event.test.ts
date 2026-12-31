@@ -39,7 +39,66 @@ describe('resolveScanInput', () => {
       body: 'the review text',
       headRefName: 'feat/x',
       source: 'review',
+      description: { title: 'feat: add x', body: 'the pull request body' },
     })
+  })
+
+  it('should read a null description beside a review as empty rather than dropping it', () => {
+    const path = eventFile({
+      review: { body: 'the review text' },
+      pull_request: { title: 'feat: add x', body: null, head: {} },
+    })
+
+    const result = resolveScanInput({ event: path })
+
+    expect(result).toMatchObject({
+      source: 'review',
+      description: { title: 'feat: add x', body: '' },
+    })
+  })
+
+  it('should return no description when the review payload carries no title', () => {
+    const path = eventFile({
+      review: { body: 'the review text' },
+      pull_request: { body: 'the pull request body', head: {} },
+    })
+
+    const result = resolveScanInput({ event: path })
+
+    expect(result).toMatchObject({ kind: 'resolved', body: 'the review text' })
+    expect(result).not.toHaveProperty('description')
+  })
+
+  it.each([
+    ['--title', { title: 'from the flag' }],
+    ['--body', { body: 'from the flag' }],
+  ])(
+    'should return no description when %s overrides a review payload',
+    (_flag, override) => {
+      const path = eventFile({
+        review: { body: 'the review text' },
+        pull_request: { title: 'feat: add x', body: 'described', head: {} },
+      })
+
+      const result = resolveScanInput({ event: path, ...override })
+
+      expect(result).toMatchObject({ kind: 'resolved', ...override })
+      expect(result).not.toHaveProperty('description')
+    },
+  )
+
+  it('should return no description when --body-file overrides a review payload', () => {
+    const bodyPath = join(dir, 'body.md')
+    writeFileSync(bodyPath, 'from the file')
+    const path = eventFile({
+      review: { body: 'the review text' },
+      pull_request: { title: 'feat: add x', body: 'described', head: {} },
+    })
+
+    const result = resolveScanInput({ event: path, bodyFile: bodyPath })
+
+    expect(result).toMatchObject({ kind: 'resolved', body: 'from the file' })
+    expect(result).not.toHaveProperty('description')
   })
 
   it('should resolve a review.body of null as an empty, clean body rather than refusing', () => {
@@ -56,6 +115,7 @@ describe('resolveScanInput', () => {
       body: '',
       headRefName: 'feat/x',
       source: 'review',
+      description: { title: 'feat: add x', body: '' },
     })
   })
 
