@@ -98,7 +98,7 @@ Write a summary reply to `.canon/tmp/pr/reply/reply-<number>.md`, keyed on the P
 | Findings | One line per finding under 200 characters, naming its outcome and the commit that carries it, in the shape below |
 | Docs     | Any `.claude/` docs refreshed as a result of the fixes                                                           |
 
-After a step 5 rebase, the summary says so and names the files resolved by hand and those the regen rebuilt, since a review still owed reads the rebased branch as a full pass. A close carries only when the rebase left the branch diff equal per path.
+After a step 5 rebase, the summary says so and names the files resolved by hand and those the regen rebuilt, since a review still owed reads each commit the rebase changed. A close carries only when the rebase left the branch diff equal per path.
 
 ```markdown
 - **<severity>**, `<file>` line <n>: fixed in `<sha>`. <What now holds, in one sentence.>
