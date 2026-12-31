@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parseRetried } from '@/pr/retried'
+import { parseRetried, startedPlaywright } from '@/pr/retried'
 
 /** A log line as GitHub serves it, behind the runner's own timestamp. */
 const at = (text: string): string => `2026-12-28T09:20:30.8309980Z ${text}`
@@ -73,5 +73,32 @@ describe('parseRetried', () => {
       tests: [{ title: 'opens' }],
       isWhole: false,
     })
+  })
+})
+
+describe('startedPlaywright', () => {
+  it.each([
+    [
+      'colors',
+      at(
+        '\u001B[2mRunning \u001B[22m261\u001B[2m tests using \u001B[22m2\u001B[2m workers\u001B[22m',
+      ),
+    ],
+    ['one test', at('Running 1 test using 1 worker')],
+    ['a shard', at('Running 40 tests using 4 workers, shard 2 of 3')],
+    ['a task runner prefix', at('web:e2e: Running 3 tests using 1 worker')],
+  ])('should find the start line with %s', (_name, line) => {
+    expect(startedPlaywright([at('$ test'), line, ''].join('\r\n'))).toBe(true)
+  })
+
+  it('should find none in a Vitest log', () => {
+    const log = [
+      at('\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m v4.1.0 /home/runner/work'),
+      at(' ✓ src/a.e2e.test.ts (12 tests) 900ms'),
+      at(' Test Files  15 passed (15)'),
+      at('      Tests  120 passed (120)'),
+    ].join('\n')
+
+    expect(startedPlaywright(log)).toBe(false)
   })
 })

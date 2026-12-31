@@ -23,6 +23,9 @@ const COUNT = /^(?:\S+\s+)?\s*(\d+) flaky$/
 
 const TEST = /(?:^|\s)(?:\[([^\]]+)\] › )?([^\s›][^›]*?):(\d+):\d+ › (.+)$/
 
+/** The line Playwright opens a run with, matched anywhere in a line since a false hit only costs a wait. */
+const START = /\bRunning \d+ tests? using \d+ workers?\b/
+
 /** The rule Playwright draws after a title to fill the line. */
 const RULE = /\s*─+$/
 
@@ -48,6 +51,11 @@ export function parseRetried(log: string): RetriedRead {
     }
   }
   return { tests: [...found.values()], isWhole }
+}
+
+/** Whether a job log shows Playwright ran, so a later run of the job could hold a retried test. */
+export function startedPlaywright(log: string): boolean {
+  return START.test(stripVTControlCharacters(log))
 }
 
 function readTest(line: string): RetriedTest[] {
