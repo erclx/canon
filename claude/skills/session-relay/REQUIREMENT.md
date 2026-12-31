@@ -14,10 +14,10 @@ A relayed message names no sender, and a relayed answer cites no proof, so the o
 ## Must
 
 - Any session sending to another reaches the skill, with or without a role or a send tool, and a send to a row in another repository is refused unless the caller names the operator's ask
-- The sender's name comes from `canon sessions list --self --json`, degrading to a name from the environment when the installed CLI lacks `--self`, and a sender with no roster row reads as unread
-- The addressee resolves from a `sessionId` or a branch at the moment of sending, never by name prefix, and is checked against the agent listing with its `[ref]` added under more than one row
+- The sender comes from `canon sessions list --self --json`, the environment, or reads unread, and the addressee from a `sessionId` or branch at sending, never a name prefix, with a `[ref]` on a clash
 - The send goes through a message-sending tool where one exists, and a copyable block opening on a sender, addressee, and purpose header is composed where none does or the listing has no row
 - The message goes verbatim, a block before any prompt, and a relayed answer or go cites its slot, or the session's id and the operator's exact words, which any receiver checks by one shared procedure
+- An operator's answer in a session they talk with, or in its controller's, reaches the other, which is read before asking, and two that differ go back to the operator, never to the later one
 
 ## Must not
 
@@ -28,6 +28,6 @@ A relayed message names no sender, and a relayed answer cites no proof, so the o
 
 ## Out of scope
 
-- Which messages are owed and when, which the calling role or the dispatch owns
+- Which messages are owed and when, bar an operator's answer carried across, which the calling role or the dispatch owns
 - What else a checked go may start, which each role owns
 - The last-rung inference, which `role-worker` and `role-planner` each own because only a worker holds a feature branch
