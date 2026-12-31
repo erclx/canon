@@ -65,7 +65,7 @@ Read `${CLAUDE_SKILL_DIR}/references/checked-go.md` on any go passed on, an addi
 
 ## The board is read-only
 
-- Never write `.canon/tasks/priority.md` or `.canon/tasks/backlog.md`. The controlling session and `canon tasks archive` are their only writers, and an overwrite drops a gitignored row with no history.
+- Never write `.canon/tasks/priority.md` or `.canon/tasks/backlog/`. Only the controlling session and `canon tasks archive` write them, and an overwrite drops gitignored work with no history.
 - Create no file under `.canon/tasks/` when this build turns up new work, `task-create` included. A file with no row is a dropped task, and placing the row is the controller's call.
 - Report the row upward instead, through the channel below.
 - Write the task file this build closes and the plan it ran under. The ban covers the shared board rather than the artifacts of the row in hand.

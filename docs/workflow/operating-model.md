@@ -78,7 +78,7 @@ A row whose plan touches 5 files or fewer, not graded heavy, goes to one session
 
 ## Where work comes from
 
-Tasks in `.canon/tasks/` hold the active few, one file each. `priority.md` carries execution order and `backlog.md` carries what nobody schedules.
+Tasks in `.canon/tasks/` hold the active few, one file each. `priority.md` carries execution order, and a task nobody schedules is parked in the `backlog/` folder.
 
 ## Parallelism
 

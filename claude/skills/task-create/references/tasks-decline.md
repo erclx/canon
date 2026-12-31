@@ -29,9 +29,9 @@ A declined task works when a later reader can tell, from the folder and the file
 
 A task decided against moves to `.canon/tasks/declined/` rather than `.canon/tasks/archive/`. Archive means the work shipped, and declined means somebody decided against doing it.
 
-- A merely unscheduled task fits neither. It stays on `backlog.md`, since nobody decided against it and it may still rise.
+- A merely unscheduled task fits neither. It stays in `.canon/tasks/backlog/`, since nobody decided against it and it may still rise.
 - `canon tasks decline` carries no outcome-state gate, so a task can be declined at any outcome state, open outcomes included
-- The move clears whichever of `priority.md` or `backlog.md` holds the task's row
+- The move clears the task's `priority.md` row, or takes the file straight out of the backlog folder
 - A row folded into another lands here too, through `canon tasks fold`, its reason opening `Folded into <stem>`. Read that as work the named task carries, never as work refused.
 
 ### The `Declined:` line

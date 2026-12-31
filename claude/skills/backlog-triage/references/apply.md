@@ -27,10 +27,10 @@ Take the task stem from the item heading. Every verdict leaves the folder slug o
 
 The command and board write for each verdict:
 
-- decline. `canon tasks decline <stem> --reason "<reason>, backlog triage <slug> item <cluster>#<n>" --json`, which clears the backlog line.
+- decline. `canon tasks decline <stem> --reason "<reason>, backlog triage <slug> item <cluster>#<n>" --json`, which takes it off the backlog.
 - archive. `canon tasks outcome <stem> --close <p> ... --json` for the named positions, then `canon tasks archive <stem> --json`.
-- keep. Append the `## Findings` line naming what reproduced, leaving the backlog line.
-- promote. `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what cleared>, sits under <stem of the row above>" --json`, which clears the backlog line.
+- keep. Append the `## Findings` line naming what reproduced, leaving the file parked.
+- promote. `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what cleared>, sits under <stem of the row above>" --json`, which moves the file back beside the board.
 
 A promote's cell ranks it against the row it lands under, so a run of promotes validates in the order it was placed.
 
@@ -39,11 +39,11 @@ A promote's cell ranks it against the row it lands under, so a run of promotes v
 - Before the first promote, rank a bottom row that carries no rank clause or ends in `Last` through `canon tasks block <stem> "<its first clause>, <rank>" --json`
 - That rank reads `leads the group` when the row stands alone, and `sits under <stem of the row above it>` otherwise
 
-### Archive and missing files
+### Archive and a missing file
 
-An archive treats outcomes already closed as closed rather than refusing, so it still runs. Archive leaves `backlog.md` alone, so drop the task's backlog line once it succeeds, then append the `## Findings` line naming the evidence to the archived file.
+An archive treats outcomes already closed as closed rather than refusing, so it still runs, and it takes the file straight out of `.canon/tasks/backlog/`. Append the `## Findings` line naming the evidence to the archived file once it succeeds.
 
-A decline whose stem resolves to no file in `.canon/tasks/`, `declined/`, or `archive/` would refuse as `no-match`, so skip the verb. Drop the dangling line from `backlog.md` directly and report it as removed with no task behind it. Any other verdict on such an item is reported and skipped, since there is no file to act on.
+A verdict on a task with no file left in any tasks folder is reported and skipped, since there is nothing to act on.
 
 ### The findings line
 
@@ -55,7 +55,7 @@ Step 1 reads the line as applied, so a line written ahead of a refused move woul
 
 Before any promote, check the roster the way `task-create` step 4 does, for a live session in this repository whose name starts with `orchestrator-` and whose `sessionId` is not this one.
 
-When one is found, write the `## Findings` line but not `priority.md` or `backlog.md`, and message that session with the row and its cell so it places the row itself.
+When one is found, write the `## Findings` line, leave the file parked and `priority.md` as it is, and message that session with the row and its cell so it places the row itself.
 
 ## Step 9: route on a refusal
 
@@ -66,8 +66,6 @@ Report every refusal on its item and continue with the rest, since one row's ref
 | `decline` with `no-match`                             | The task already moved elsewhere, so report and skip                                  |
 | `outcome` refusing, or `archive` with `open-outcomes` | Too few positions named, so report those still open and leave the row, never guessing |
 | A promote whose row already sits in `priority.md`     | Report it, skip the move, and still write the `## Findings` line                      |
-
-A missing-file item never reaches the verb, per Step 8.
 
 ### Closing the run
 

@@ -16,7 +16,7 @@ This skill holds the framing, the board procedure, and the dispatch, and every b
 
 Read the board in parallel, resolving the paths at the main worktree root the way `session-worktree` does:
 
-- `.canon/tasks/priority.md`, `index.md`, `backlog.md`: order, waits, the queue
+- `.canon/tasks/priority.md`, `index.md`, `backlog/`: order, waits, the queue
 - `.canon/dispatch/launch.md`: where each role runs, when the file exists
 - `.canon/plans/*.md`: features already planned and ready to hand off
 - open PRs via `gh pr list --json number,title,headRefName,isDraft`
@@ -52,7 +52,7 @@ Every runbook named here resolves under `${CLAUDE_SKILL_DIR}/references/`. On an
 `priority.md` is the ordering source. `index.md` sorts by filename and says nothing about order, so never infer the sequence from it. When `priority.md` is absent, report the queue and say the order is unrecorded.
 
 - Row position under `## Needs a plan` is what gets planned next, top first, per `${CLAUDE_SKILL_DIR}/../task-create/references/board.md`
-- `backlog.md` is explicitly unordered, so read it for what exists and never as a queue. Report a count rather than its rows, which would put the length back in front of the reader.
+- `backlog/` is explicitly unordered, so read it for what exists and never as a queue. Report a count rather than its rows, which would put the length back in front of the reader.
 - That count says nothing about whether each row still belongs. `orchestrator-parked.md` re-tests a row's currency, on its own trigger below.
 
 ### What the board does not say

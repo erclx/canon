@@ -19,6 +19,7 @@ kind: reference
 | `rule-layout`      | A flat installed-rule layout onto the `canon/`-wrapped one                                                            |
 | `scratch-evidence` | A folder a durable record cites out of `.tmp/`, with its citations                                                    |
 | `record-layout`    | Review receipts, memory archives, feedback, renders, picks, evidence, and the design board into their current folders |
+| `backlog-folder`   | Each parked task `.canon/tasks/backlog.md` lists into a file under `.canon/tasks/backlog/`                            |
 | `session-defaults` | The seeded session defaults into an existing `.claude/settings.json`, listed below the table                          |
 | `app-config`       | The app config files under `canon/config/` into the tables of `app.toml`, listed below the table                      |
 
@@ -31,6 +32,8 @@ kind: reference
 - `rule-layout` classifies each flat file against the stamp as clean, edited, or unclaimed. Clean and edited files move untouched, and an unclaimed name stays.
 - `record-layout` labels each evidence folder `(pick)` or `(evidence)` in the dry run
 - `session-defaults` adds a key only when absent, and each older project runs it once. `--write` restores a removed `Agent` or `Task`, never removes a deny entry, and edits the file in place.
+
+`backlog-folder` fixes the links in each task and to it, and generates the folder's `index.md`. Words a line holds beside its link land under that task's `## Findings` as a dated `Backlog note`. The list is deleted last, so running it again finishes a run that stopped.
 
 `app-config` moves `app-drive.toml`, `preview.json`, `local.toml`, `painted.json`, and `device-classes.toml` into `[drive]`, `[preview]`, `[health]`, `[painted]`, and `[device-classes]`. It keeps TOML comments, reads each table back before writing, and lists each tracked citation of an old file for a person to reword.
 
@@ -68,6 +71,7 @@ Three markers keep an old spelling on a line. Each also covers the nearest non-b
 | `surface-roots`    | Any destination already exists under `canon/`, refusing the whole plan                                               |
 | `scratch-evidence` | A destination is occupied                                                                                            |
 | `record-layout`    | A destination already exists, each move refused on its own                                                           |
+| `backlog-folder`   | A line names no task file, names one that also holds a board row, or holds text no task can take. Nothing moves.     |
 | `rule-layout`      | A destination holds different bytes. Neither file is touched and other moves apply.                                  |
 | `session-defaults` | The settings file is not valid JSON, or `permissions`, `deny`, `allow`, `hooks`, or a seeded event has another shape |
 | `app-config`       | A file does not parse, `app.toml` already holds a table whose old file exists, or a table would read back different  |

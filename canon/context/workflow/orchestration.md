@@ -13,9 +13,9 @@ description: The task, plan, and ready artifacts coordinating multi-session work
 
 ### `.canon/tasks/`
 
-Holds a file per task and the board surfaces `priority.md` and `backlog.md`. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
+Holds a file per task, the board `priority.md`, and `backlog/`, with `src/tasks/locate.ts` finding a task in either. `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, `split`, `waves --apply`, and `plan-link` write `priority.md`, each rendering all tables from the tasks and plans, so only `Waiting on` and `Launch` are typed.
 
-- `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog.md` holds decided work nobody has scheduled, which is no fourth group
+- `priority.md` groups rows under `## In flight`, `## Up next`, and `## Needs a plan`, and `backlog/` holds decided work nobody has scheduled, which is no fourth group
 - `canon tasks validate` reads and never writes, since a validator repairing a row asserts the claim it tests, and lists `## In flight` overlaps in `shared` without moving an exit code
 - A blocker cell is prose, and `src/tasks/trunk.ts` settles a cited task only when a commit naming its `Pull request:` number sits on `origin/main`
 - A blocker resting on judgment goes to the `untested` array and a failed `--live` read to `live` as `unread`, so the check never claims more than it settled

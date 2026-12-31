@@ -12,7 +12,7 @@ Two triggers start this pass, and they differ in scope rather than in procedure.
 - **Sweep.** `orchestrator-sweep.md` sends the rows `canon tasks validate` listed untested.
   - Scope: those rows alone, since a merge changes the tree under every parked row and the validator already re-took the two kinds it settles
 - **Idle.** The session has nothing merged, workers building, and no pull request awaiting a first pass.
-  - Scope: every parked row, since no event narrowed them, plus every `backlog.md` row, which carries no blocker cell for the validator to name
+  - Scope: every parked row, since no event narrowed them, plus every task in `.canon/tasks/backlog/`, which carries no blocker cell for the validator to name
 
 Three points hold for both triggers.
 
@@ -22,7 +22,7 @@ Three points hold for both triggers.
 
 ## Scope
 
-Every row under `## Up next` and `## Needs a plan` in `.canon/tasks/priority.md`, plus every row in `.canon/tasks/backlog.md` on the idle trigger when the file exists. An `## In flight` row carries no blocker, so the pass skips it. Resolve the board, the backlog, and each task file at the main worktree root, the way `session-worktree` does.
+Every row under `## Up next` and `## Needs a plan` in `.canon/tasks/priority.md`, plus every task in `.canon/tasks/backlog/` on the idle trigger when the folder exists. An `## In flight` row carries no blocker, so the pass skips it. Resolve the board, the backlog, and each task file at the main worktree root, the way `session-worktree` does.
 
 - Take the board rows in board order and finish one before opening the next, since clearing a row changes what the next row holds behind
 - A pass that measures every row first and writes afterwards writes against a board it has already invalidated
@@ -63,7 +63,7 @@ Write the result into the row, since a re-test reported in chat is lost at the n
 
 ## Re-testing a backlog row
 
-A backlog row carries no blocker cell, since `${CLAUDE_SKILL_DIR}/../task-create/references/backlog.md` fixes `backlog.md` as a flat list of links with no state of its own. This pass asks the standard's board-or-backlog question instead, whether the work in front of the row landed or the world changed under it.
+A backlog row is a file parked in `.canon/tasks/backlog/`. It carries no blocker cell, since `${CLAUDE_SKILL_DIR}/../task-create/references/backlog.md` gives the folder no order and no state of its own. This pass asks the standard's board-or-backlog question instead, whether the work in front of the row landed or the world changed under it.
 
 - Read the answer from the task file's `## Findings` and its origin line, `Plan:`, `Groundwork:`, `Intake:`, or `Issue:`
 - Clearing a row answers yes, never a count of how long it waited, since age is refused as evidence here on the same ground as for a board row
@@ -71,7 +71,7 @@ A backlog row carries no blocker cell, since `${CLAUDE_SKILL_DIR}/../task-create
 
 ### Moving a cleared row
 
-A cleared row moves out of `backlog.md` onto the bottom of `## Needs a plan` in one call, `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what changed>. Last"`.
+A cleared row moves out of the backlog folder onto the bottom of `## Needs a plan` in one call, `canon tasks place <stem> --group needs-a-plan --bottom --waiting "<what changed>. Last"`.
 
 - `canon tasks validate`'s ordering check reads `last` as the ordinal the bottom placement claims
 - A cell stating only what changed matches neither the ordinal nor the rank reading, raising a finding against the pass's own row
