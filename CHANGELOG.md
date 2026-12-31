@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.185.0](https://github.com/erclx/canon/compare/v5.184.0...v5.185.0) (2026-12-31)
+
+
+### Features
+
+* **indexes:** fail when a named path leads to no index ([#4109](https://github.com/erclx/canon/issues/4109)) ([d345eab](https://github.com/erclx/canon/commit/d345eab19be64e1faf6fbbc38eee0688c14bdd51))
+* **pr:** close a review without waiting on logs that show no retry ([#4110](https://github.com/erclx/canon/issues/4110)) ([782fe89](https://github.com/erclx/canon/commit/782fe891fc44071b9675df5b2ae06605fdbd7bfe))
+* **teach-craft:** write a quick markdown lesson by default ([#4113](https://github.com/erclx/canon/issues/4113)) ([eab638e](https://github.com/erclx/canon/commit/eab638e2d08727aee46a3ccf10caccc1392a8685))
+
 ## [5.184.0](https://github.com/erclx/canon/compare/v5.183.0...v5.184.0) (2026-12-30)
 
 
