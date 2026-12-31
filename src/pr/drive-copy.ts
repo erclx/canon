@@ -681,10 +681,9 @@ export async function addPinnedCheckout(
 }
 
 /**
- * Removes a checkout `addPinnedCheckout` made and its registration, run from
- * `repo`, any checkout of the repository. A path lacking the prefix, or not
- * directly under `parent`, is left alone, since the path comes from a file on
- * disk. So is one whose `parent` is not the temp root or directly under it.
+ * Removes a checkout `addPinnedCheckout` made and its registration, run from any checkout of the repository.
+ * The path can come from a file on disk, so one lacking the prefix, or whose `parent` is neither the temp root
+ * nor directly under it, is left alone.
  */
 export async function removePinnedCheckout(
   repo: string,
