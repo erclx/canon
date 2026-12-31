@@ -438,9 +438,15 @@ export function register(program: Command): void {
         'When origin cannot be read, the version stays refused.',
         '',
         'A posted review is read the same way, scanning `review.body` off a',
-        '`pull_request_review` payload rather than the title and body of the',
-        'pull request itself, which is text a person can otherwise publish',
-        'by writing straight into the review box instead of the description.',
+        '`pull_request_review` payload, which is text a person can otherwise',
+        'publish by writing straight into the review box instead of the',
+        'description. The title and description in that payload are scanned after',
+        'it, by the checks a pull_request event applies, and either text fails the',
+        'scan. The record keeps the review in its own fields and puts the second',
+        'scan under `description`, with the same fields but the closing lines and',
+        '`releaseType`, which are read once. `description` is null when no',
+        'description was read beside a review, as when --title, --body, or',
+        '--body-file overrides the payload.',
         '',
         'It reports a board identifier beside that, being text naming the task',
         'board rather than the change: a version token a code span quotes, and a',
@@ -528,7 +534,7 @@ export function register(program: Command): void {
         'Exit codes:',
         '  0  none of the ten found',
         '  1  refused, with the reason on stderr or in the JSON record',
-        '  2  the title or body carries a phase label, a board identifier, a',
+        '  2  a scanned title or body carries a phase label, a board identifier, a',
         '     session link, a banned character, a heading outside the closed',
         '     list or a required one missing, a perf body with no measurement',
         '     table, a body with no results table under --plan, a density finding in the body, a',
@@ -1207,6 +1213,8 @@ interface ScanText {
   readonly body: string
   readonly headRefName: string
   readonly source: 'pull-request' | 'review'
+  /** What the report calls the body, telling two scanned texts apart. */
+  readonly bodyName: 'body' | 'review' | 'description'
 }
 
 /**
@@ -1217,11 +1225,19 @@ async function scanText(text: ScanText, plan?: string) {
   const releases = await readReleaseTags(process.cwd(), text)
   const scan = scanBody(text, releases.tags)
   const result = scan.labels
+  const place =
+    text.source === 'review' ? 'review' : `title or ${text.bodyName}`
   // A scan with no title has nothing to grade and would fail as `structure` wrongly.
   const titleFormat =
     text.title !== '' ? checkTitleFormat(text.title) : undefined
 
-  logStep(text.source === 'review' ? 'Review comment' : 'Pull request')
+  logStep(
+    text.source === 'review'
+      ? 'Review comment'
+      : text.bodyName === 'description'
+        ? 'Pull request description'
+        : 'Pull request',
+  )
   logInfo(
     text.source === 'review'
       ? 'reads as a posted review comment'
@@ -1232,10 +1248,10 @@ async function scanText(text: ScanText, plan?: string) {
 
   logStep(result.phaseLabels.length === 0 ? 'Clean' : 'Phase label found')
   if (result.phaseLabels.length === 0) {
-    logInfo('no phase label in the title or body')
+    logInfo(`no phase label in the ${place}`)
   } else {
     logWarn(
-      `${plural(result.phaseLabels.length, 'phase label')} in the title or body. Describe the change itself and drop the internal label before publishing.`,
+      `${plural(result.phaseLabels.length, 'phase label')} in the ${place}. Describe the change itself and drop the internal label before publishing.`,
     )
     for (const label of result.phaseLabels) logWarn(label)
   }
@@ -1244,10 +1260,10 @@ async function scanText(text: ScanText, plan?: string) {
     result.boardReferences.length === 0 ? 'Clean' : 'Board identifier found',
   )
   if (result.boardReferences.length === 0) {
-    logInfo('no quoted label or record path in the title or body')
+    logInfo(`no quoted label or record path in the ${place}`)
   } else {
     logWarn(
-      `${plural(result.boardReferences.length, 'board identifier')} in the title or body. Name what a reader on the remote can open, since a record path is gitignored there and a quoted label reads as one only from the board.`,
+      `${plural(result.boardReferences.length, 'board identifier')} in the ${place}. Name what a reader on the remote can open, since a record path is gitignored there and a quoted label reads as one only from the board.`,
     )
     for (const reference of result.boardReferences) logWarn(reference)
   }
@@ -1257,10 +1273,10 @@ async function scanText(text: ScanText, plan?: string) {
 
   logStep(result.sessionLinks.length === 0 ? 'Clean' : 'Session link found')
   if (result.sessionLinks.length === 0) {
-    logInfo('no session link in the title or body')
+    logInfo(`no session link in the ${place}`)
   } else {
     logWarn(
-      `${plural(result.sessionLinks.length, 'session link')} in the title or body. Delete every hit rather than rewriting it, since a session resolves for the one account that started it and for no other reader.`,
+      `${plural(result.sessionLinks.length, 'session link')} in the ${place}. Delete every hit rather than rewriting it, since a session resolves for the one account that started it and for no other reader.`,
     )
     for (const link of result.sessionLinks) logWarn(link)
   }
@@ -1300,7 +1316,7 @@ async function scanText(text: ScanText, plan?: string) {
     }
     if (sections.missing.length > 0) {
       logWarn(
-        `${plural(sections.missing.length, 'required heading')} missing from the body.`,
+        `${plural(sections.missing.length, 'required heading')} missing from the ${text.bodyName}.`,
       )
       for (const heading of sections.missing) logWarn(heading)
     }
@@ -1406,7 +1422,7 @@ async function scanText(text: ScanText, plan?: string) {
         : '',
     ].filter(Boolean)
     logWarn(
-      `${plural(density.length, 'density finding')} in the ${post ? 'post' : 'body'}. ${remedies.join(' ')}`,
+      `${plural(density.length, 'density finding')} in the ${post ? 'post' : text.bodyName}. ${remedies.join(' ')}`,
     )
     for (const finding of density) {
       const measured =
@@ -1426,10 +1442,11 @@ async function scanText(text: ScanText, plan?: string) {
     logInfo('no banned character outside a code span or a link')
   } else {
     logWarn(
-      `${plural(banFindings.length, 'banned character')} in the title or body. Rewrite the sentence rather than swapping the character.`,
+      `${plural(banFindings.length, 'banned character')} in the ${place}. Rewrite the sentence rather than swapping the character.`,
     )
     for (const finding of banFindings) {
-      logWarn(`${finding.where} line ${finding.line}: ${finding.term}`)
+      const where = finding.where === 'title' ? 'title' : text.bodyName
+      logWarn(`${where} line ${finding.line}: ${finding.term}`)
     }
   }
 
@@ -1533,7 +1550,13 @@ async function runScan(opts: ScanOptions): Promise<number> {
     return 1
   }
 
-  const scan = await scanText(resolved, plan)
+  const scan = await scanText(
+    {
+      ...resolved,
+      bodyName: resolved.source === 'review' ? 'review' : 'body',
+    },
+    plan,
+  )
 
   const closing =
     expected === undefined
@@ -1607,6 +1630,16 @@ async function runScan(opts: ScanOptions): Promise<number> {
     )
   }
 
+  const description =
+    resolved.description === undefined
+      ? undefined
+      : await scanText({
+          ...resolved.description,
+          headRefName: resolved.headRefName,
+          source: 'pull-request',
+          bodyName: 'description',
+        })
+
   outro()
 
   if (emitJson) {
@@ -1616,11 +1649,13 @@ async function runScan(opts: ScanOptions): Promise<number> {
         missingClosures: closing.missing,
         strayClosures: closing.stray,
         releaseType,
+        description: description?.fields ?? null,
       })}\n`,
     )
   }
 
   return scan.isClean &&
+    (description?.isClean ?? true) &&
     closing.missing.length === 0 &&
     closing.stray.length === 0
     ? 0
