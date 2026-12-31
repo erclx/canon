@@ -186,49 +186,80 @@ export function registerProve(pr: Command): void {
     })
 }
 
+export type VettedHead =
+  | { readonly kind: 'read'; readonly branch: string; readonly head: string }
+  | { readonly kind: 'refused'; readonly exit: number }
+
+/**
+ * Reads the head of a pull request whose code this machine is about to run, and
+ * reports a refusal itself. An outside author's head passes only when `read`,
+ * the commit a person read, names it.
+ */
+export async function readVettedHead(
+  root: string,
+  number: string,
+  read: string | undefined,
+  emitJson: boolean,
+): Promise<VettedHead> {
+  const refused = (exit: number): VettedHead => ({ kind: 'refused', exit })
+  if (read !== undefined && !FULL_HEAD.test(read)) {
+    return refused(
+      refuseWith('bad-head', PROVE_REFUSALS['bad-head'], emitJson, root),
+    )
+  }
+  if (Bun.which('gh') === null) {
+    return refused(refusePull({ reason: 'gh-missing' }, emitJson, root))
+  }
+  const pull = await readPull(root, number)
+  if (pull.kind === 'refused') {
+    return refused(refusePull(pull, emitJson, root))
+  }
+  const branch = pull.row.head?.ref ?? ''
+  const head = pull.row.head?.sha ?? ''
+  if (head === '') {
+    return refused(
+      refuseWith(
+        'no-object-head',
+        PULL_REFUSALS['no-object-head'],
+        emitJson,
+        root,
+      ),
+    )
+  }
+  if (read !== undefined && read !== head) {
+    return refused(
+      refuseWith(
+        'head-moved',
+        `${PROVE_REFUSALS['head-moved']} It is ${head}.`,
+        emitJson,
+        root,
+        { number: Number(number), head, read },
+      ),
+    )
+  }
+  if (read === undefined && !PUSHERS.has(pull.row.author_association)) {
+    return refused(
+      refuseWith(
+        'unread-author',
+        `${PROVE_REFUSALS['unread-author']} The head is ${head}.`,
+        emitJson,
+        root,
+        { number: Number(number), head },
+      ),
+    )
+  }
+  return { kind: 'read', branch, head }
+}
+
 async function runProve(number: string, opts: ProveOptions): Promise<number> {
   const root = resolve(opts.root ?? process.cwd())
   const emitJson = opts.json ?? false
 
   intro('canon pr prove')
 
-  if (opts.head !== undefined && !FULL_HEAD.test(opts.head)) {
-    return refuseWith('bad-head', PROVE_REFUSALS['bad-head'], emitJson, root)
-  }
-  if (Bun.which('gh') === null) {
-    return refusePull({ reason: 'gh-missing' }, emitJson, root)
-  }
-  const read = await readPull(root, number)
-  if (read.kind === 'refused') return refusePull(read, emitJson, root)
-  const branch = read.row.head?.ref ?? ''
-  const head = read.row.head?.sha ?? ''
-  if (head === '') {
-    return refuseWith(
-      'no-object-head',
-      PULL_REFUSALS['no-object-head'],
-      emitJson,
-      root,
-    )
-  }
-
-  if (opts.head !== undefined && opts.head !== head) {
-    return refuseWith(
-      'head-moved',
-      `${PROVE_REFUSALS['head-moved']} It is ${head}.`,
-      emitJson,
-      root,
-      { number: Number(number), head, read: opts.head },
-    )
-  }
-  if (opts.head === undefined && !PUSHERS.has(read.row.author_association)) {
-    return refuseWith(
-      'unread-author',
-      `${PROVE_REFUSALS['unread-author']} The head is ${head}.`,
-      emitJson,
-      root,
-      { number: Number(number), head },
-    )
-  }
+  const vetted = await readVettedHead(root, number, opts.head, emitJson)
+  if (vetted.kind === 'refused') return vetted.exit
+  const { branch, head } = vetted
 
   const scratch = join(await mainWorktreeRoot(root), PROVE_SCRATCH, number)
   mkdirSync(scratch, { recursive: true })
