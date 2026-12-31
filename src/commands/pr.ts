@@ -13,6 +13,7 @@ import { registerLocal } from '@/commands/pr/local'
 import { registerTick } from '@/commands/pr/tick'
 import { registerDriveCopy } from '@/commands/pr/drive-copy'
 import { registerProve } from '@/commands/pr/prove'
+import { registerReviewCopy } from '@/commands/pr/review-copy'
 import { registerFrames } from '@/commands/pr/frames'
 import { registerBody } from '@/commands/pr/body'
 import { registerList } from '@/commands/pr/list'
@@ -55,6 +56,8 @@ export function register(program: Command): void {
   registerDriveCopy(pr)
 
   registerProve(pr)
+
+  registerReviewCopy(pr)
 
   registerFrames(pr)
 
