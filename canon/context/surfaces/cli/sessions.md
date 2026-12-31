@@ -71,7 +71,7 @@ Holds the shared log reads the other log readers stand on. No contract describes
 
 - `tail.ts` reads a transcript's last 1 MiB per roster row, where `stop.ts` answers `unknown` and `context.ts` answers `null`
 - `said.ts` streams one whole log for the operator's words, and answers `unread`
-- `lines.ts` streams the lines holding a needle, for the plan guard and the `unread` report on plans, which compares only for the session the guard's decision log names as writer
+- `lines.ts` streams the lines holding a needle, for the plan guard and the `unread` report on plans, whose writer is the session the guard logged, or else the caller if it typed two fifths of the plan
 - `find.ts` matches a name against this repository's logs alone, and `conversation.ts` streams one whole log for its turns, answering `unread`
 
 ## Gotchas
