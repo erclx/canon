@@ -10,9 +10,9 @@ import {
 /** The board under either record root. The project root is read off the path, since a linked worktree edits the main root's board. */
 const TASK_FILE = /^([\s\S]+)\/(\.canon|\.claude)\/tasks\/([\s\S]*\.md)$/
 
-const UNRENDERED = /^(index\.md$|archive\/|declined\/)/
+const UNRENDERED = /^(?:(?:backlog\/)?index\.md$|archive\/|declined\/)/
 
-/** Regenerates the ignored task board index after an edit, which the whole-repository walk skips. */
+/** Regenerates the ignored index beside an edited task, on the board or in the backlog folder, which the whole-repository walk skips. */
 export const recordsIndex: Check = async ({ canon, payload, project }) => {
   if (!EDIT_TOOLS.includes(textAt(payload, 'tool_name'))) return PASS
   const path = textAt(fieldsAt(payload, 'tool_input'), 'file_path')
@@ -20,7 +20,8 @@ export const recordsIndex: Check = async ({ canon, payload, project }) => {
   if (root === undefined || rest === undefined || UNRENDERED.test(rest)) {
     return PASS
   }
-  const index = `${base}/tasks/index.md`
+  const folder = rest.startsWith('backlog/') ? 'tasks/backlog' : 'tasks'
+  const index = `${base}/${folder}/index.md`
 
   // Auto-stage would add record files to whatever commit is being assembled.
   const run = await canon(
