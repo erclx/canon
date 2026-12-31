@@ -16,13 +16,17 @@ import {
   type RecordRefusal,
 } from '@/tasks/record'
 
-export interface FromPlanOptions {
-  /** The task title, defaulting to the plan's own H1. */
-  readonly title?: string
+/** The records a task can come from beside a plan. */
+export interface TaskOrigins {
   /** One or more issue numbers, comma-separated, each with or without its `#`. */
   readonly issue?: string
   readonly intake?: string
   readonly groundwork?: string
+}
+
+export interface FromPlanOptions extends TaskOrigins {
+  /** The task title, defaulting to the plan's own H1. */
+  readonly title?: string
 }
 
 export type FromPlanRefusal =
@@ -112,9 +116,9 @@ const firstSentence = (text: string): string =>
   /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
 
 /** The origin lines under the plan's, or a refusal naming the option that reaches nothing. */
-function originLines(
+export function originLines(
   root: string,
-  options: FromPlanOptions,
+  options: TaskOrigins,
 ): string[] | FromPlanRefused {
   const lines: string[] = []
 
@@ -216,9 +220,21 @@ async function fillTask(
 }
 
 /** A task about to be written, each part already checked by the caller. */
-export interface TaskDraft {
-  /** The plan file the task links. */
-  readonly plan: string
+export type TaskDraft = DraftBody &
+  (
+    | {
+        /** The plan file the task links and takes its slug from. */
+        readonly plan: string
+        readonly slug?: undefined
+      }
+    | {
+        readonly plan?: undefined
+        /** The file name's words, for a task no plan names yet. */
+        readonly slug: string
+      }
+  )
+
+interface DraftBody {
   readonly title: string
   readonly intro: string
   readonly outcomes: readonly string[]
@@ -243,11 +259,16 @@ export async function fileTask(
   const claimed = await claimLabel(root)
   if (!claimed.ok) return { ...claimed, detail: [] }
 
-  const { plan, title, intro, outcomes, origins = [], findings = [] } = draft
+  const { title, intro, outcomes, origins = [], findings = [] } = draft
   const dir = tasksDir(root)
-  const stem = `${claimed.label}-${slugOf(plan)}`
+  const slug = draft.plan === undefined ? draft.slug : slugOf(draft.plan)
+  const stem = `${claimed.label}-${slug}`
   const path = join(dir, `${stem}.md`)
   const heading = `${claimed.label}: ${title}`
+  const links = [
+    ...(draft.plan === undefined ? [] : [planLine(linkTo(dir, draft.plan))]),
+    ...origins,
+  ]
   const body = [
     '---',
     `title: ${quoted(heading)}`,
@@ -256,9 +277,7 @@ export async function fileTask(
     '',
     `# ${heading}`,
     '',
-    planLine(linkTo(dir, plan)),
-    ...origins,
-    '',
+    ...(links.length === 0 ? [] : [...links, '']),
     ...(intro === '' ? [] : [intro, '']),
     '## Outcomes',
     '',

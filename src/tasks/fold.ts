@@ -403,6 +403,9 @@ export async function rowsWaitingOn(
     .map((row) => row.stem)
 }
 
+/** A cell that ranks a row at the bottom of `## Needs a plan`, for a printed `place` call. */
+export const CLOSING_WAITING = 'Not planned yet. Closes the group'
+
 /**
  * A `## Needs a plan` cell `placeTask` accepts at the bottom of the group, where
  * the printed call lands. A cell too long to take the rank gives way to the
@@ -411,11 +414,10 @@ export async function rowsWaitingOn(
 function rankedCell(waitedOn: string | undefined): string {
   if (waitedOn !== undefined && statesRank(waitedOn)) return waitedOn
 
-  const fallback = 'Not planned yet. Closes the group'
-  if (waitedOn === undefined) return fallback
+  if (waitedOn === undefined) return CLOSING_WAITING
 
   const ranked = `${waitedOn.replace(/\.$/, '')}. Closes the group`
-  return checkWaiting(ranked) ? fallback : ranked
+  return checkWaiting(ranked) ? CLOSING_WAITING : ranked
 }
 
 /**
