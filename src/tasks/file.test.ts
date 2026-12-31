@@ -48,6 +48,9 @@ async function seedSibling(): Promise<void> {
   )
 }
 
+/** Sorted, since a folder listing comes back in whatever order the disk keeps. */
+const boardFiles = (): string[] => readdirSync(tasksDir(ROOT)).sort()
+
 const claimedLabels = (): string[] => {
   try {
     return readdirSync(recordDir(ROOT, 'ordinal-locks'))
@@ -127,7 +130,7 @@ describe('fileNewTask', () => {
       position: null,
       next: "canon tasks place v01.0-sort-the-rows --group needs-a-plan --waiting 'Not planned yet. Closes the group'",
     })
-    expect(readdirSync(tasksDir(ROOT))).not.toContain('priority.md')
+    expect(boardFiles()).not.toContain('priority.md')
   })
 
   it("should record the operator's words as a finding", async () => {
@@ -221,12 +224,12 @@ describe('fileNewTask', () => {
     ],
   ])('should refuse %s before claiming a label', async (_, change, reason) => {
     await seedSibling()
-    const before = readdirSync(tasksDir(ROOT))
+    const before = boardFiles()
 
     const outcome = await fileNewTask(ROOT, { ...DRAFT, ...change }, DATE)
 
     expect(outcome).toMatchObject({ ok: false, reason })
-    expect(readdirSync(tasksDir(ROOT))).toEqual(before)
+    expect(boardFiles()).toEqual(before)
     expect(claimedLabels()).toEqual([])
   })
 
@@ -243,9 +246,7 @@ describe('fileNewTask', () => {
       )
 
       expect(outcome).toMatchObject({ ok: false, reason: 'board-busy' })
-      expect(readdirSync(tasksDir(ROOT))).not.toContain(
-        'v01.1-sort-the-rows.md',
-      )
+      expect(boardFiles()).not.toContain('v01.1-sort-the-rows.md')
       const index = await readBoardFile('index.md')
       expect(index).toContain('v01.0-first.md')
       expect(index).not.toContain('v01.1')
@@ -266,7 +267,7 @@ describe('fileNewTask', () => {
     chmodSync(backlog, 0o700)
 
     expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
-    expect(readdirSync(tasksDir(ROOT))).toEqual(['backlog', 'index.md'])
+    expect(boardFiles()).toEqual(['backlog', 'index.md'])
     expect(readdirSync(backlog)).toEqual([])
   })
 
@@ -274,7 +275,7 @@ describe('fileNewTask', () => {
     await seedSibling()
     // A folder at the old backlog list's path fails the last step of a placement.
     mkdirSync(join(tasksDir(ROOT), 'backlog.md'))
-    const before = readdirSync(tasksDir(ROOT))
+    const before = boardFiles()
 
     const outcome = await fileNewTask(
       ROOT,
@@ -283,7 +284,7 @@ describe('fileNewTask', () => {
     )
 
     expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
-    expect(readdirSync(tasksDir(ROOT))).toEqual(before)
+    expect(boardFiles()).toEqual(before)
     expect(await readBoardFile('priority.md')).not.toContain('sort-the-rows')
   })
 
@@ -295,7 +296,7 @@ describe('fileNewTask', () => {
     chmodSync(index, 0o600)
 
     expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
-    expect(readdirSync(tasksDir(ROOT))).toEqual(['index.md'])
+    expect(boardFiles()).toEqual(['index.md'])
   })
 
   it('should refuse a project with no board', async () => {
