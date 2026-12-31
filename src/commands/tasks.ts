@@ -1,6 +1,7 @@
 import type { Command } from 'commander'
 import { registerArchive } from '@/commands/tasks/archive'
 import { registerBoard } from '@/commands/tasks/board'
+import { registerFile } from '@/commands/tasks/file'
 import { registerList } from '@/commands/tasks/list'
 import { registerPlans } from '@/commands/tasks/plans'
 import { registerRecord } from '@/commands/tasks/record'
@@ -18,6 +19,7 @@ export function register(program: Command): void {
   registerArchive(tasks)
   registerValidate(tasks)
   registerPlans(tasks)
+  registerFile(tasks)
   registerRecord(tasks)
   registerList(tasks)
   registerBoard(tasks)

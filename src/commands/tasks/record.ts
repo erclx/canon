@@ -4,6 +4,7 @@ import { execa } from 'execa'
 import { gitEnv } from '@/git/env'
 import { type BoardRefused, PLANNED_WAITING } from '@/tasks/board'
 import { type ClosureOutcome, readClosure } from '@/tasks/closes'
+import type { FindingRefused } from '@/tasks/finding'
 import {
   type CloseOutcome,
   closeOutcomes,
@@ -651,7 +652,7 @@ async function runOutcome(
 
 export function reportRecord(
   title: string,
-  refused: RecordRefused | BoardRefused | SplitRefused,
+  refused: RecordRefused | BoardRefused | SplitRefused | FindingRefused,
   emitJson: boolean,
   root: string,
 ): number {
