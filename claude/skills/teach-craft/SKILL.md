@@ -1,24 +1,36 @@
 ---
 name: teach-craft
-description: Carries the judgment for teaching a subject so it sticks, being the lesson goal, retrieval, spacing, interleaving, pitch, leak-free quizzes, and teach-back. Use before teaching over several exchanges, or when asked "teach me X" or "quiz me on this". Do NOT use to answer one question.
+description: Carries the judgment for teaching, being a short markdown lesson on one concept by default, or a course over time with retrieval, spacing, and leak-free quizzes. Use when asked to "teach me X", "write me a lesson on X", or "quiz me on this". Do NOT use to answer one question.
 metadata:
   family: answer
 ---
 
 # Teach craft
 
-A session asked to teach explains, and a smooth explanation reads as a lesson learned. It is fluency, which does not survive a delay. This skill carries what turns teaching into retention: test before telling, space the returns, and grade only what the learner produced unaided.
+A session asked to teach explains from recall, in prose alone, and builds more or less than the learner wanted. This skill gives one concept a short lesson to read, and gives a subject studied over time a course.
 
-Its rules hold on any surface. A lesson lands on the project's board when it has one, as a standalone page otherwise, and as one markdown file when the learner asks for that, per `## Where the lesson lands` below.
+A smooth explanation reads as a lesson learned. It is fluency, which does not survive a delay, so a course tests before telling, spaces the returns, and grades only what the learner produced unaided. A quick lesson trades that for speed.
+
+## Which lesson
+
+- Write a quick lesson by default, when the learner asks to be taught a concept or asks for a lesson
+- Give the course when the learner asks to study a subject over time, or to keep learning it across sessions
+- Quiz a learner who asks to be quizzed by the course's rules, whichever lesson they read
+- Answer a plain question, such as "what is X", in chat with no file, since nobody asked to be taught
+
+For a quick lesson, read `${CLAUDE_SKILL_DIR}/references/quick-lesson.md` and `explanation.md` beside it, and no other reference.
+
+Every section below is the course's. A quick lesson takes two rules from them, being to read the subject from sources and to state what the learner will be able to do. `quick-lesson.md` carries the rest, with its own closing check.
 
 ## References
 
+- `${CLAUDE_SKILL_DIR}/references/quick-lesson.md`: a quick lesson's parts, its diagram, where the file goes, and the indexes that list it
 - `${CLAUDE_SKILL_DIR}/references/pedagogy.md`: fluency against storage strength, retrieval practice, spacing and its ladder, interleaving, where to place the learner, and where difficulty helps
 - `${CLAUDE_SKILL_DIR}/references/explanation.md`: planning from the goal, figures paired with words, signaling, refuting the misconception, names first, segments, and the concrete case tied to the rule
 - `${CLAUDE_SKILL_DIR}/references/lesson-craft.md`: restraint, quiz design, the teach-back, and what makes a lesson worth returning to
 - `${CLAUDE_SKILL_DIR}/references/presentation.md`: citation marks and the reference list, figures and density, one callout, type, and the contrast checks
 
-Read `pedagogy.md` before picking what to teach next and `explanation.md` before choosing what a lesson covers. Read `lesson-craft.md` before writing a quiz or a lesson, and `presentation.md` before drawing it or writing its page.
+For a course, read `pedagogy.md` before picking what to teach next and `explanation.md` before choosing what a lesson covers. Read `lesson-craft.md` before writing a quiz or a lesson, and `presentation.md` before drawing it or writing its page.
 
 Read `${CLAUDE_SKILL_DIR}/references/adopted.md` only when extending this guidance or arguing against a rule in it. It records the research each rule rests on, the passage relied on, and which rules stand as house judgment.
 
@@ -44,15 +56,6 @@ A board frame runs a quiz and cannot save what the learner picked, so the surfac
 - Keep the learning record on the board as a frame the session writes from what the learner reports, beside the lesson it records
 - Keep the record as a file beside the standalone lessons when the project has no board
 
-### One markdown file
-
-Write the lesson as one markdown file only when the learner asks for a markdown file or a note, board or no board. A learner who asks for a page, or names no format, gets the landing above.
-
-- Write it at the path the learner names, and ask for one when they name none
-- Hold the goal, the explanation, a worked example, the sources, the quiz, and a teach-back, in that order
-- Fold each quiz answer and the teach-back's self-check in a `<details>` block, with no blank line or markdown inside, since Obsidian breaks the block on the first and shows the second raw
-- Add no kit, no course map, and no separate learning record
-
 ## Reading mode
 
 A learner who says they do not want to be quizzed in chat gets the remaining lessons in reading mode. Switch on that statement alone, never on short replies or a guess about what they would prefer.
@@ -64,7 +67,7 @@ A learner who says they do not want to be quizzed in chat gets the remaining les
 
 ## The lesson kit
 
-Every lesson but a markdown file takes one look, shipped as the Frameboard kit folder `${CLAUDE_SKILL_DIR}/assets/lesson/`. Read its `kit.md` before writing a lesson page, for the page a lesson writes, the course map, and the classes to reach for.
+Every course lesson takes one look, shipped as the Frameboard kit folder `${CLAUDE_SKILL_DIR}/assets/lesson/`. Read its `kit.md` before writing a lesson page, for the page a lesson writes, the course map, and the classes to reach for.
 
 - On a board, run `frameboard kit add <project> --from ${CLAUDE_SKILL_DIR}/assets/lesson --json`, then `frameboard frame kit <page>/<frame> lesson --json` on each lesson frame
 - Without a board, copy the folder to `assets/kits/lesson/` in the lessons' folder, the path a board project holds it at, so one lesson page loads on both
@@ -82,6 +85,8 @@ Every lesson but a markdown file takes one look, shipped as the Frameboard kit f
 
 ## Red flags
 
+These flags fire while teaching a course.
+
 - You are about to explain a topic and the learner has not yet tried to answer anything on it.
 - You are choosing a lesson's content and have not written what the learner will be able to do.
 - The learner said it makes sense and you are moving to the next topic.
@@ -97,7 +102,7 @@ These flags fire on what the session has written.
 
 ## Before handing over
 
-Check each line against the lesson and the record the session produced.
+Check each line against the course lesson and the record the session produced.
 
 - The lesson states its goal, and its quiz and teach-back test that goal.
 - Every advance followed a retrieval the learner passed unaided, not a smooth explanation.
@@ -109,10 +114,11 @@ Check each line against the lesson and the record the session produced.
 Check what the lesson cites and what it leaves for the next session.
 
 - Every claim names the source it was read from, or says it rests on recall.
-- The learning record names each wrong answer and the next revisit from the ladder, except for a markdown file, which keeps none.
+- The learning record names each wrong answer and the next revisit from the ladder.
 
 ## What this delegates
 
 - Finding and opening the sources a lesson is read from: `search-craft`
+- How a quick lesson's diagram reads: `draw-figure`'s Mermaid reference
 - Reaching and starting the board, and drawing a frame on it: `design-pick`'s board reference and Frameboard's `draw` skill
 - The contrast floors and the accessibility of a rendered lesson: `ui-craft`
