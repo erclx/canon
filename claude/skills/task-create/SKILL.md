@@ -67,7 +67,7 @@ Never promote an item the record lists as `pendingPick`, since its answer waits 
 
 A task file with no row is a dropped task, so name its surface before filing it. The test is in `${CLAUDE_SKILL_DIR}/references/backlog.md`, and the board shape in `${CLAUDE_SKILL_DIR}/references/board.md` beside it.
 
-- A task plausibly planned within the next few waves goes under `## Needs a plan`, as `--group needs-a-plan --waiting "<reason>"`
+- A task plausibly planned within the next few waves goes under `## Needs a plan`, as `--group needs-a-plan --waiting '<reason>'`
   - State what it ranks against in the reason, in the words `### The needs-a-plan cell` of that board reference lists
 - Any other task is parked in the backlog, which is unordered, as `--group backlog`
 
@@ -92,7 +92,7 @@ Say which branch fired and why in the report. A placement with no stated reason 
 Run `canon tasks file`, which claims the label, writes the file, places it, and refreshes the task list in one call. Claude Code's tool permission dialog is the confirmation gate.
 
 ```bash
-canon tasks file --title "<title>" --problem - --outcome "<outcome>" --issue <n> --group needs-a-plan --waiting "<reason>" --json <<'TEXT'
+canon tasks file --title '<title>' --problem - --outcome '<outcome>' --issue <n> --group needs-a-plan --waiting '<reason>' --json <<'TEXT'
 <what is wrong or missing and who it affects>
 TEXT
 ```
@@ -103,7 +103,9 @@ TEXT
 - Move a placed row against its siblings with `canon tasks move <stem> --before <stem>` or `--after <stem>`
 - On a refusal, branch on the record's `reason`. It left no file and no row, so fix the input and run it again.
 
-A task whose plan exists goes through `canon tasks from-plan <plan> --json` instead, then `canon tasks place <stem>` where Step 3 allows a placement. On `no-outcomes`, an older plan states none, so take the hand steps below and link the plan.
+A task whose plan exists goes through `canon tasks from-plan <plan> --json` instead. Where Step 3 allows a placement, run `canon tasks place <stem> --group up-next --waiting '<reason>'`, since a planned task cannot sit under `## Needs a plan`, or `--group backlog` to park it.
+
+On `no-outcomes`, an older plan states none, so take the hand steps below and link the plan.
 
 ### On an older CLI
 

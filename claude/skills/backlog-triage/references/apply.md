@@ -47,7 +47,7 @@ A verdict on a task with no file left in any tasks folder is reported and skippe
 
 ### The findings line
 
-Run `canon tasks finding <stem> "<verdict>, <evidence>" --from "backlog triage <slug>"`, which writes the line under `## Findings` with the source before the date. It is the last write on every verdict with a task file behind it.
+Run `canon tasks finding <stem> '<verdict>, <evidence>' --from 'backlog triage <slug>'`, which writes the line under `## Findings` with the source before the date. It is the last write on every verdict with a task file behind it.
 
 Step 1 reads the line as applied, so a line written ahead of a refused move would mark a row done that never moved.
 

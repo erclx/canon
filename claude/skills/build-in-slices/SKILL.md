@@ -50,7 +50,7 @@ A page that was right before your change and is wrong or incomplete after it is 
 
 A defect your change did not cause is a finding, not a slice. Fixing it on this branch widens a diff the plan scoped and hides the fix inside an unrelated review.
 
-- Add it with `canon tasks finding <task> "<file and fault>"` when the build closes a task, which writes one labeled line under its `## Findings`
+- Add it with `canon tasks finding <task> '<file and fault>'` when the build closes a task, which writes one labeled line under its `## Findings`
 - Carry it in the handover message instead when no task exists, and never create a file to hold it.
 - Leave the file as it is, even when the fix is one line.
 - Fix it here only when the plan's own change cannot pass without it, and then say so in the commit that does.

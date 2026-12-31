@@ -41,7 +41,7 @@ The rebase is the one rewrite this session owns, beside that boundary.
 
 ### Overriding a plan question
 
-Follow `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md` when this build decides against a suggestion. Write the task's `## Findings` line for an override with `canon tasks finding <task> "<override>"`, which adds the source-and-date label.
+Follow `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md` when this build decides against a suggestion. Write the task's `## Findings` line for an override with `canon tasks finding <task> '<override>'`, which adds the source-and-date label.
 
 ### Before a painted pull request opens
 

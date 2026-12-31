@@ -75,7 +75,7 @@ The record decides this dispatch rather than the worker's announcement, since it
 A pull request an `OVERLAP` line names rebases once per sibling merging ahead of it, and each rebase re-drove its UI pass and re-filmed its reel. Its code reviewer launches at open as usual, and its UI reviewer and reel wait until it is next, so both run once at the head that merges.
 
 - Next is the first in the merge order `orchestrator-merge-order.md` settles whose code review is closed and whose CI is green, so the UI pass is the last gate before the merge
-- Record the deferral with `canon tasks finding <task> "<deferral>"`, naming the pull request it waits behind, so the operator sees the wait
+- Record the deferral with `canon tasks finding <task> '<deferral>'`, naming the pull request it waits behind, so the operator sees the wait
 - Tell its worker the reel is deferred, so a rebase skips the reel under the `deferred` code in `${CLAUDE_SKILL_DIR}/../pr-evidence/references/reel.md` rather than filming it
 - Check whether a deferred pull request is next on each merge and on each code close of one, and the merge-order step says what follows
   - A code close landing while CI still runs meets no later trigger, so run the loop under `### Watching CI` in `${CLAUDE_SKILL_DIR}/../git-ship/SKILL.md` in the background and check again on its wake

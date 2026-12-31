@@ -72,7 +72,7 @@ If neither form is present, stop: `❌ <path> carries no plan sections. A plan l
 
 Read `## The suggested-and-answer contract` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md` before acting on a question, for what it resolves to and the form an override takes. A question left open is a decision this run executes rather than a reason to stop.
 
-Write the task's `## Findings` line for an override with `canon tasks finding <task> "<override>"`, which adds the source-and-date label.
+Write the task's `## Findings` line for an override with `canon tasks finding <task> '<override>'`, which adds the source-and-date label.
 
 ## Step 2: implement
 
