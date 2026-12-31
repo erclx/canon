@@ -52,8 +52,8 @@ export const PUSH_ALLOWED: readonly string[] = [
 
 /**
  * Named per subcommand, since a `canon pr` wildcard would approve `close` and
- * `preview`. `body` rides here too, as a worker's body sync beside the pass. `canon browser` is left out, since its session flag precedes the
- * subcommand and no rule could allow a screenshot without `run-code` and `eval`.
+ * `preview`. `body` and `review-copy` ride here too, for a worker's body sync and a code review.
+ * `canon browser` is left out, since its session flag precedes the subcommand and no rule could allow a screenshot without `run-code` and `eval`.
  */
 export const UI_PASS_ALLOWED: readonly string[] = [
   'Bash(canon drive:*)',
@@ -62,6 +62,7 @@ export const UI_PASS_ALLOWED: readonly string[] = [
   'Bash(canon pr evidence:*)',
   'Bash(canon pr local:*)',
   'Bash(canon pr drive-copy:*)',
+  'Bash(canon pr review-copy:*)',
   'Bash(canon pr frames:*)',
   'Bash(canon pr tick:*)',
   'Bash(canon pr lift:*)',
