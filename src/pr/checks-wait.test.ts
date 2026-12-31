@@ -184,7 +184,10 @@ describe('waitForJobs over earlier runs', () => {
 
   it.each([
     ['earlier runs settled nothing about', inRun(going('e2e'))],
-    ['another workflow runs under a settled name', { ...going(LINUX), run: '2' }],
+    [
+      'another workflow runs under a settled name',
+      { ...going(LINUX), run: '2' },
+    ],
     ['no workflow run reported', going(LINUX)],
   ])('should hold for a job %s', async (_name, job) => {
     const { api } = withPrior(fakeApi({ jobs: [job] }).api, [LINUX])

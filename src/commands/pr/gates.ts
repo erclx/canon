@@ -429,7 +429,10 @@ async function areNeverStarted(
 }
 
 /** One repository read, undefined when it failed or did not parse. */
-export async function readJson<T>(root: string, path: string): Promise<T | undefined> {
+export async function readJson<T>(
+  root: string,
+  path: string,
+): Promise<T | undefined> {
   const text = await gh(root, ['api', `repos/{owner}/{repo}/${path}`])
   if (text === null) return undefined
   try {

@@ -53,7 +53,8 @@ function fakeApi({ history, logs = {}, fails = [], ...rest }: Earlier) {
     ]),
   ])
   const api: PriorLogsApi = {
-    json: async (path) => (fails.includes(path) ? undefined : answers.get(path)),
+    json: async (path) =>
+      fails.includes(path) ? undefined : answers.get(path),
     log: async (job) => {
       logReads.push(job)
       return logs[job] ?? null
@@ -88,10 +89,10 @@ describe('readPriorRuns', () => {
     ]
 
     expect(
-      await settle(
-        { history: [jobs], logs: { 11: VITEST, 12: PLAYWRIGHT } },
-        [going(UNIT), going('e2e')],
-      ),
+      await settle({ history: [jobs], logs: { 11: VITEST, 12: PLAYWRIGHT } }, [
+        going(UNIT),
+        going('e2e'),
+      ]),
     ).toMatchObject({ without: [UNIT], awaited: ['e2e'] })
   })
 
@@ -111,7 +112,10 @@ describe('readPriorRuns', () => {
     'should take an older run when the newest %s the job',
     async (conclusion) => {
       const earlier = {
-        history: [[{ id: 11, name: UNIT, conclusion }], [{ id: 21, name: UNIT }]],
+        history: [
+          [{ id: 11, name: UNIT, conclusion }],
+          [{ id: 21, name: UNIT }],
+        ],
         logs: { 21: VITEST },
       }
 
@@ -142,9 +146,11 @@ describe('readPriorRuns', () => {
   it('should leave a job no earlier run held out of both lists', async () => {
     const earlier = { history: [[{ id: 11, name: 'static' }]] }
 
-    expect(
-      await settle(earlier, [going(UNIT), done('static')]),
-    ).toMatchObject({ without: [], awaited: ['static'], logReads: [] })
+    expect(await settle(earlier, [going(UNIT), done('static')])).toMatchObject({
+      without: [],
+      awaited: ['static'],
+      logReads: [],
+    })
   })
 
   it.each([
@@ -188,15 +194,18 @@ describe('readPriorRuns', () => {
     ['edits a package.json', ['apps/web/package.json']],
     ['edits a Playwright config', ['web/playwright.config.ts']],
     ['has a file list that could not be read', undefined],
-  ])('should settle nothing when the pull request %s', async (_name, changed) => {
-    const earlier = {
-      history: [[{ id: 11, name: UNIT }]],
-      logs: { 11: VITEST },
-      changed,
-    }
+  ])(
+    'should settle nothing when the pull request %s',
+    async (_name, changed) => {
+      const earlier = {
+        history: [[{ id: 11, name: UNIT }]],
+        logs: { 11: VITEST },
+        changed,
+      }
 
-    expect(await settle(earlier)).toEqual(NOTHING)
-  })
+      expect(await settle(earlier)).toEqual(NOTHING)
+    },
+  )
 
   it.each([
     `actions/runs?head_sha=${TIP}&per_page=100`,

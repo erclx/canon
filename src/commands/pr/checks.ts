@@ -28,7 +28,11 @@ import {
   warnAdvisory,
   warnRunning,
 } from '@/commands/pr/gates'
-import { LOG_READS, priorLogsApi, readPriorRuns } from '@/commands/pr/prior-logs'
+import {
+  LOG_READS,
+  priorLogsApi,
+  readPriorRuns,
+} from '@/commands/pr/prior-logs'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
   type NumberedRefusal,

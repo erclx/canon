@@ -93,7 +93,9 @@ describe('startedPlaywright', () => {
 
   it('should find none in a Vitest log', () => {
     const log = [
-      at('\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m v4.1.0 /home/runner/work'),
+      at(
+        '\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m v4.1.0 /home/runner/work',
+      ),
       at(' ✓ src/a.e2e.test.ts (12 tests) 900ms'),
       at(' Test Files  15 passed (15)'),
       at('      Tests  120 passed (120)'),

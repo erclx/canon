@@ -178,7 +178,9 @@ function sortHistory(
   skip: readonly string[],
 ): PriorRun {
   const without = new Set(
-    earlier.flatMap(({ id, name }) => (withoutPlaywright.has(id) ? [name] : [])),
+    earlier.flatMap(({ id, name }) =>
+      withoutPlaywright.has(id) ? [name] : [],
+    ),
   )
   const ran = new Set(fullestJobs(earlier).map(({ name }) => name))
   // A matrix job lists its unexpanded name when skipped, which the names another run expanded stand in for.
@@ -188,7 +190,8 @@ function sortHistory(
   return {
     withoutPlaywright: without,
     awaited: names.filter(
-      (name) => !without.has(name) && !isSkipped(name, skip) && !isExpanded(name),
+      (name) =>
+        !without.has(name) && !isSkipped(name, skip) && !isExpanded(name),
     ),
   }
 }
