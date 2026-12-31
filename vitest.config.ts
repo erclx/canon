@@ -16,5 +16,8 @@ export default defineConfig({
     // One suite's spawn tests need headroom the machine lock cannot provide, since it cannot see
     // ambient load and vitest's default fills a 32-core box. CI runs one suite per runner, so it keeps the default.
     maxWorkers: process.env.CI === 'true' ? undefined : '50%',
+    // GitHub sometimes lends a machine about 6.5 times slower than usual, which
+    // fails sound tests at Vitest's 5 second default. A local run keeps that default.
+    testTimeout: process.env.CI === 'true' ? 30_000 : undefined,
   },
 })
