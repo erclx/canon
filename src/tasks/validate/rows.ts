@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { readFrontmatterSource } from '@/indexes/frontmatter'
 import { codeSpans, unbrokenRun } from '@/markdown/tables'
 import {
@@ -10,7 +10,7 @@ import {
   SESSIONS_PREFIX,
   tasksDir,
 } from '@/tasks/archive'
-import { locateTask } from '@/tasks/locate'
+import { type LocatedTask, locateTask } from '@/tasks/locate'
 import { deriveCells, renderedLength, WAITING_LIMIT } from '@/tasks/board'
 import {
   type Finding,
@@ -93,7 +93,8 @@ function resolves(target: string, dir: string, root: string): boolean {
 export function checkMapping(
   rows: readonly BoardRow[],
   backlog: readonly BacklogRow[],
-  dir: string,
+  parked: ReadonlySet<string>,
+  root: string,
 ): Finding[] {
   const findings: Finding[] = []
   const seen = new Map<string, number>()
@@ -112,7 +113,7 @@ export function checkMapping(
 
     listed.add(row.stem)
 
-    if (!existsSync(join(dir, `${row.stem}.md`))) {
+    if (!locateTask(root, row.stem)) {
       findings.push({
         kind: 'task-unresolved',
         group: undefined,
@@ -135,7 +136,7 @@ export function checkMapping(
 
     seen.set(row.stem, (seen.get(row.stem) ?? 0) + 1)
 
-    if (!existsSync(join(dir, `${row.stem}.md`))) {
+    if (!locateTask(root, row.stem)) {
       findings.push({
         kind: 'task-unresolved',
         group: row.group,
@@ -160,13 +161,32 @@ export function checkMapping(
         kind: 'row-duplicated',
         group: undefined,
         subject: stem,
-        message:
-          'carries a row on the board and a line on the backlog. A task sits on one surface.',
+        message: parked.has(stem)
+          ? 'carries a row on the board and its file sits in the backlog folder. Run canon tasks place with the group it belongs to.'
+          : 'carries a row on the board and a line on the backlog. A task sits on one surface.',
       })
     }
   }
 
+  for (const stem of parked) {
+    if (locateTask(root, stem)?.parked) continue
+
+    findings.push({
+      kind: 'row-duplicated',
+      group: undefined,
+      subject: stem,
+      message:
+        'has a file loose in the tasks folder and another in the backlog folder. Run canon tasks place with the group it belongs to, which leaves one.',
+    })
+  }
+
   return findings
+}
+
+/** A row's plan pointer and the folder it is written from, the board's own for a Plan cell. */
+interface RowPlan {
+  readonly plan: string | undefined
+  readonly dir: string
 }
 
 /**
@@ -176,19 +196,20 @@ export function checkMapping(
 export async function rowPlan(
   row: BoardRow,
   root: string,
-): Promise<{ readonly plan: string | undefined } | undefined> {
-  if (row.hasPlanCell) return { plan: row.plan }
-  if (!row.stem) return { plan: undefined }
+): Promise<RowPlan | undefined> {
+  const board = tasksDir(root)
+  if (row.hasPlanCell) return { plan: row.plan, dir: board }
+  if (!row.stem) return { plan: undefined, dir: board }
 
   const task = locateTask(root, row.stem)
   if (!task) return undefined
 
-  return { plan: readPlanTargets(await readFile(task.path, 'utf8'))[0] }
+  const [plan] = readPlanTargets(await readFile(task.path, 'utf8'))
+  return { plan, dir: task.dir }
 }
 
 async function checkPlans(
   rows: readonly BoardRow[],
-  dir: string,
   root: string,
 ): Promise<Finding[]> {
   const running = rows.filter((row) => row.group === 'In flight')
@@ -209,7 +230,7 @@ async function checkPlans(
         }
       }
 
-      if (resolves(read.plan, dir, root)) return undefined
+      if (resolves(read.plan, read.dir, root)) return undefined
 
       return {
         kind: 'plan-unresolved',
@@ -229,13 +250,12 @@ async function checkPlans(
  */
 export async function checkPlanAgreement(
   rows: readonly BoardRow[],
-  dir: string,
   root: string,
 ): Promise<Finding[]> {
   const ready = rows.filter((row) => row.group === 'In flight' && row.plan)
 
   const found = await Promise.all(
-    ready.map(async (row) => planDisagreement(row, dir, root)),
+    ready.map(async (row) => planDisagreement(row, root)),
   )
 
   return found.filter((finding): finding is Finding => finding !== undefined)
@@ -243,16 +263,16 @@ export async function checkPlanAgreement(
 
 async function planDisagreement(
   row: BoardRow,
-  dir: string,
   root: string,
 ): Promise<Finding | undefined> {
   const subject = row.stem ?? row.label
   if (!row.stem || !row.plan) return undefined
 
-  const file = join(dir, `${row.stem}.md`)
-  if (!existsSync(file)) return undefined
+  const task = locateTask(root, row.stem)
+  if (!task) return undefined
 
-  const text = await readFile(file, 'utf8')
+  const { dir } = task
+  const text = await readFile(task.path, 'utf8')
   const targets = readPlanTargets(text)
   if (targets.length === 0) {
     return {
@@ -266,7 +286,7 @@ async function planDisagreement(
   const twice = duplicatePlans(targets, 'In flight', subject, dir, root)
   if (twice) return twice
 
-  const rowed = planPath(row.plan, dir, root)
+  const rowed = planPath(row.plan, tasksDir(root), root)
   if (targets.some((target) => planPath(target, dir, root) === rowed)) {
     return undefined
   }
@@ -289,15 +309,15 @@ async function planDisagreement(
  */
 export async function checkSessions(
   rows: readonly BoardRow[],
-  dir: string,
+  root: string,
 ): Promise<Finding[]> {
   const found = await Promise.all(
     rows.map(async (row): Promise<Finding | undefined> => {
       if (!row.stem) return undefined
-      const file = join(dir, `${row.stem}.md`)
-      if (!existsSync(file)) return undefined
+      const task = locateTask(root, row.stem)
+      if (!task) return undefined
 
-      const text = await readFile(file, 'utf8')
+      const text = await readFile(task.path, 'utf8')
       const line = text
         .split('\n')
         .find((entry) => entry.startsWith(SESSIONS_PREFIX))
@@ -321,14 +341,11 @@ export async function checkSessions(
  * with no block is left alone, since the index walker owns that report.
  */
 export async function checkFrontmatter(
-  stems: readonly string[],
-  dir: string,
+  tasks: readonly LocatedTask[],
 ): Promise<Finding[]> {
   const found = await Promise.all(
-    stems.map(async (stem): Promise<Finding | undefined> => {
-      const reading = readFrontmatterSource(
-        await readFile(join(dir, `${stem}.md`), 'utf8'),
-      )
+    tasks.map(async ({ stem, path }): Promise<Finding | undefined> => {
+      const reading = readFrontmatterSource(await readFile(path, 'utf8'))
       if (reading.kind !== 'invalid') return undefined
 
       return {
@@ -350,7 +367,6 @@ export async function checkFrontmatter(
  */
 async function checkGroupClaims(
   rows: readonly BoardRow[],
-  dir: string,
   root: string,
 ): Promise<Finding[]> {
   const parked = rows.filter(
@@ -358,7 +374,7 @@ async function checkGroupClaims(
   )
 
   const found = await Promise.all(
-    parked.map(async (row) => groupClaimFinding(row, dir, root)),
+    parked.map(async (row) => groupClaimFinding(row, root)),
   )
 
   return found.filter((finding): finding is Finding => finding !== undefined)
@@ -366,15 +382,15 @@ async function checkGroupClaims(
 
 async function groupClaimFinding(
   row: BoardRow,
-  dir: string,
   root: string,
 ): Promise<Finding | undefined> {
   if (!row.stem) return undefined
 
-  const file = join(dir, `${row.stem}.md`)
-  if (!existsSync(file)) return undefined
+  const task = locateTask(root, row.stem)
+  if (!task) return undefined
 
-  const text = await readFile(file, 'utf8')
+  const { dir } = task
+  const text = await readFile(task.path, 'utf8')
   const targets = readPlanTargets(text)
   const twice = duplicatePlans(targets, row.group, row.stem, dir, root)
   if (twice) return twice
@@ -638,7 +654,7 @@ export function checkUnplaced(
     .map((stem) => ({
       subject: stem,
       message:
-        'is a task file with no row on the board and no line on the backlog.',
+        'is a loose task file with no row on the board, so nothing places it. Park or place it with canon tasks place.',
     }))
 }
 
@@ -726,11 +742,9 @@ export async function groupRuleFindings(
   rows: readonly BoardRow[],
   root: string,
 ): Promise<Finding[]> {
-  const dir = tasksDir(root)
-
   return [
-    ...(await checkPlans(rows, dir, root)),
-    ...(await checkGroupClaims(rows, dir, root)),
+    ...(await checkPlans(rows, root)),
+    ...(await checkGroupClaims(rows, root)),
     ...checkTouches(rows),
   ]
 }

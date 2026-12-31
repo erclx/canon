@@ -12,6 +12,7 @@ import {
   type SessionEntry,
   tasksDir,
 } from '@/tasks/archive'
+import { locateTask } from '@/tasks/locate'
 import { readDeclarations } from '@/tasks/reach'
 import {
   BOARD_GROUPS,
@@ -441,8 +442,11 @@ export function touchesCell(
  * each. An archived plan or a dead link drops out, so a cell never links a plan
  * nobody can open and a Touches cell never counts files a shipped plan listed.
  */
-async function livePlans(text: string, root: string): Promise<string[]> {
-  const dir = tasksDir(root)
+async function livePlans(
+  text: string,
+  dir: string,
+  root: string,
+): Promise<string[]> {
   const paths = readPlanTargets(text)
     .map((target) => resolveLivePlan(target.split('#')[0] ?? '', dir, root))
     .filter((path): path is string => path !== undefined && existsSync(path))
@@ -459,8 +463,8 @@ export async function deriveCells(
   root: string,
   row: Pick<PlacedRow, 'stem' | 'label'>,
 ): Promise<DerivedCells> {
-  const file = join(tasksDir(root), `${row.stem}.md`)
-  if (!existsSync(file)) {
+  const task = locateTask(root, row.stem)
+  if (!task) {
     return {
       task: `[${row.label || row.stem}](${row.stem}.md)`,
       touches: '',
@@ -470,8 +474,8 @@ export async function deriveCells(
     }
   }
 
-  const text = await readFile(file, 'utf8')
-  const plans = await livePlans(text, root)
+  const text = await readFile(task.path, 'utf8')
+  const plans = await livePlans(text, task.dir, root)
   const declared = await Promise.all(
     plans.map(async (plan) => readDeclarations(await readFile(plan, 'utf8'))),
   )

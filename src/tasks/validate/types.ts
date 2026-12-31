@@ -101,7 +101,7 @@ export interface WideToken {
 }
 
 /**
- * A task file neither surface names, the normal state between a session filing
+ * A loose task file holding no row, the normal state between a session filing
  * it and an orchestrator placing it, so it moves no exit code. It is still the
  * only local detector for a row lost to a hand-edit or an ended orchestrator.
  */
@@ -111,9 +111,8 @@ export interface Unplaced {
 }
 
 /**
- * A backlog line, which carries a pointer and nothing else. The backlog is
- * explicitly unordered, so a line has no position to read and no columns to
- * resolve.
+ * A parked task, read off its file in the backlog folder or its line in an old
+ * board's `backlog.md`. The backlog is unordered, so it has no position to read.
  */
 export interface BacklogRow {
   readonly label: string
