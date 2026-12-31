@@ -320,9 +320,19 @@ describe('canon pr reads through REST alone', () => {
         writeFixture('workflow-runs.json', { workflow_runs: [{ id: 90 }] })
         writeFixture('jobs.json', {
           total_count: 1,
-          jobs: [{ id: 95, name: 'Unit', conclusion: 'success' }],
+          jobs: [
+            {
+              id: 95,
+              name: 'Unit',
+              conclusion: 'success',
+              steps: [{ conclusion: 'success' }],
+            },
+          ],
         })
-        writeFixture('log-95.txt', ' Test Files  15 passed (15)\n')
+        writeFixture(
+          'log-95.txt',
+          ' Test Files  15 passed (15)\nCleaning up orphan processes\n',
+        )
       })
 
       it('should finish with the job named apart from the unread logs', async () => {
@@ -345,7 +355,10 @@ describe('canon pr reads through REST alone', () => {
       })
 
       it('should wait for the job when its earlier log started Playwright', async () => {
-        writeFixture('log-95.txt', 'Running 3 tests using 1 worker\n')
+        writeFixture(
+          'log-95.txt',
+          'Running 3 tests using 1 worker\nCleaning up orphan processes\n',
+        )
 
         const record = await runVerb('checks', [
           '7',

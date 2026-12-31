@@ -12,8 +12,11 @@ export interface CheckJob {
 export interface PriorRun {
   /** Jobs whose log shows no Playwright, so waiting on one finds no retried test. */
   readonly withoutPlaywright: ReadonlySet<string>
-  /** Every other job the workflow has, which must be listed before a wait ends past a running one. */
-  readonly awaited: readonly string[]
+  /**
+   * Every other job the workflow has, as the names it can be listed under. One
+   * of them must be listed before a wait ends past a running job.
+   */
+  readonly awaited: readonly (readonly string[])[]
 }
 
 /** Keyed on the workflow run. A run left out has nothing settled. */
@@ -103,28 +106,15 @@ export function isWithoutPlaywright(
   return prior.get(run)?.withoutPlaywright.has(name) ?? false
 }
 
-const EXPRESSION = /\$\{\{.*?\}\}/
-
-/**
- * Whether an earlier run's job name covers this one. GitHub lists a matrix job
- * it skipped under the unexpanded name, such as `E2E ${{ matrix.group }}`.
- */
-export function matchesJob(listed: string, name: string): boolean {
-  const literals = listed
-    .split(EXPRESSION)
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  return new RegExp(`^${literals.join('.*')}$`, 's').test(name)
-}
-
 /** Whether an unfinished run has yet to list a job whose log could matter. */
 function hasUnlistedJob(jobs: readonly CheckJob[], prior: PriorRuns): boolean {
-  return [...prior].some(([run, { awaited }]) => {
+  return [...prior].some(([run, { withoutPlaywright, awaited }]) => {
     const listed = jobs.filter((job) => job.run === run)
+    if (listed.length === 0 && withoutPlaywright.size === 0) return true
     const isFinished = listed.length > 0 && listed.every(({ isDone }) => isDone)
-    return (
-      !isFinished &&
-      awaited.some((name) => !listed.some((job) => matchesJob(name, job.name)))
-    )
+    const isListed = (names: readonly string[]): boolean =>
+      listed.some(({ name }) => names.includes(name))
+    return !isFinished && !awaited.every(isListed)
   })
 }
 

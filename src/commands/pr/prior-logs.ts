@@ -1,7 +1,6 @@
 import {
   type CheckJob,
   isSkipped,
-  matchesJob,
   type PriorRun,
   type PriorRuns,
 } from '@/pr/checks-wait'
@@ -19,7 +18,10 @@ const HISTORY = 5
 
 /** A change here can put Playwright in a job whose earlier log shows none. */
 const CAN_ADD_PLAYWRIGHT =
-  /^\.github\/workflows\/|(?:^|\/)(?:package\.json|playwright[^/]*\.config\.[^/]+)$/
+  /^\.github\/(?:workflows|actions)\/|(?:^|\/)(?:package\.json|playwright[^/]*\.config\.[^/]+)$/
+
+/** What the runner prints as a job ends, so a log without it was cut short. */
+const LAST_LINE = 'Cleaning up orphan processes'
 
 export interface PriorLogsApi {
   /** One read under the repository's REST path, undefined when it failed. */
@@ -55,8 +57,8 @@ interface PriorJob {
 
 interface RunHistory {
   readonly run: string
-  /** The jobs of its workflow's earlier successful runs, newest run first. */
-  readonly jobs: readonly PriorJob[]
+  /** The jobs of each earlier successful run of its workflow. */
+  readonly earlier: readonly (readonly PriorJob[])[]
 }
 
 interface PriorQuery {
@@ -68,8 +70,8 @@ interface PriorQuery {
 const NOTHING_SETTLED: PriorRuns = new Map()
 
 /**
- * Sorts the jobs of each workflow still going on the tip by whether an earlier
- * log shows Playwright. Settles nothing when a listing is unread or the pull
+ * Sorts the jobs of each workflow still going on the tip by whether its earlier
+ * logs show Playwright. Settles nothing when a listing is unread or the pull
  * request could have added Playwright to a job, so every job is waited for.
  */
 export async function readPriorRuns(
@@ -86,20 +88,20 @@ export async function readPriorRuns(
 
   const isDone = (run: string, name: string): boolean =>
     jobs.some((job) => job.run === run && job.name === name && job.isDone)
-  const wanted = histories.flatMap(({ run, jobs: earlier }) =>
-    fullestJobs(earlier).filter(
+  const wanted = histories.flatMap(({ run, earlier }) =>
+    tellingJobs(earlier.flat()).filter(
       ({ name }) => !isSkipped(name, skip) && !isDone(run, name),
     ),
   )
   const reads = await mapPool(wanted, LOG_READS, async ({ id }) => {
     const log = await api.log(id)
-    return log !== null && !startedPlaywright(log) ? [id] : []
+    return log?.includes(LAST_LINE) && !startedPlaywright(log) ? [id] : []
   })
-  const withoutPlaywright = new Set(reads.flat())
+  const clean = new Set(reads.flat())
   return new Map(
-    histories.map(({ run, jobs: earlier }) => [
+    histories.map(({ run, earlier }) => [
       run,
-      sortHistory(earlier, withoutPlaywright, skip),
+      sortHistory(earlier, clean, skip),
     ]),
   )
 }
@@ -121,7 +123,7 @@ async function readHistories(
       if (earlier === undefined) return undefined
       const jobs = await Promise.all(earlier.map((run) => readJobs(api, run)))
       return jobs.every((rows) => rows !== undefined)
-        ? { run: String(id), jobs: jobs.flat() }
+        ? { run: String(id), earlier: jobs }
         : undefined
     }),
   )
@@ -152,46 +154,63 @@ async function readJobs(
   return (read.total_count ?? 0) > read.jobs.length ? undefined : read.jobs
 }
 
-const skippedSteps = ({ steps = [] }: PriorJob): number =>
-  steps.filter(({ conclusion }) => conclusion === 'skipped').length
-
-/**
- * The one successful job per name whose log says most, being the newest of those
- * that skipped the fewest steps, since a skipped step may be the one that runs
- * Playwright.
- */
-function fullestJobs(earlier: readonly PriorJob[]): readonly PriorJob[] {
-  const fullest = new Map<string, PriorJob>()
-  for (const job of earlier) {
-    if (job.conclusion !== 'success') continue
-    const held = fullest.get(job.name)
-    if (held === undefined || skippedSteps(job) < skippedSteps(held)) {
-      fullest.set(job.name, job)
-    }
-  }
-  return [...fullest.values()]
+/** Whether every step ran, so the log would show Playwright if any step runs it. */
+function ranEveryStep({ steps = [] }: PriorJob): boolean {
+  return (
+    steps.length > 0 &&
+    steps.every(({ conclusion }) => conclusion !== 'skipped')
+  )
 }
 
+/**
+ * The successful jobs whose logs settle a name, being all of them once one ran
+ * every step. A name that always skipped a step has none, since nothing says
+ * which step that was.
+ */
+function tellingJobs(earlier: readonly PriorJob[]): readonly PriorJob[] {
+  const successes = earlier.filter(({ conclusion }) => conclusion === 'success')
+  const settleable = new Set(
+    successes.filter(ranEveryStep).map(({ name }) => name),
+  )
+  return successes.filter(({ name }) => settleable.has(name))
+}
+
+const EXPRESSION = /\$\{\{.*?\}\}/
+
+/** Whether a job name fits an unexpanded one, such as `E2E ${{ matrix.group }}`. */
+function fitsTemplate(template: string, name: string): boolean {
+  const literals = template
+    .split(EXPRESSION)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${literals.join('.*')}$`, 's').test(name)
+}
+
+/** Sorts a workflow's job names, `clean` holding each job whose log shows no Playwright. */
 function sortHistory(
-  earlier: readonly PriorJob[],
-  withoutPlaywright: ReadonlySet<number>,
+  earlier: readonly (readonly PriorJob[])[],
+  clean: ReadonlySet<number>,
   skip: readonly string[],
 ): PriorRun {
-  const without = new Set(
-    earlier.flatMap(({ id, name }) =>
-      withoutPlaywright.has(id) ? [name] : [],
-    ),
-  )
-  const ran = new Set(fullestJobs(earlier).map(({ name }) => name))
-  // A matrix job lists its unexpanded name when skipped, which the names another run expanded stand in for.
-  const isExpanded = (name: string): boolean =>
-    !ran.has(name) && [...ran].some((other) => matchesJob(name, other))
-  const names = [...new Set(earlier.map(({ name }) => name))]
+  const listings = earlier.map((jobs) => new Set(jobs.map(({ name }) => name)))
+  const names = [
+    ...new Set(listings.flatMap((listing) => [...listing])),
+  ].filter((name) => !isSkipped(name, skip))
+  const telling = tellingJobs(earlier.flat())
+  const isSettled = (name: string): boolean => {
+    const jobs = telling.filter((job) => job.name === name)
+    return jobs.length > 0 && jobs.every(({ id }) => clean.has(id))
+  }
+  // GitHub lists a skipped matrix job under its unexpanded name, so a name listed beside it is another job.
+  const isLegOf = (template: string, name: string): boolean =>
+    EXPRESSION.test(template) &&
+    fitsTemplate(template, name) &&
+    !listings.some((listing) => listing.has(template) && listing.has(name))
+
   return {
-    withoutPlaywright: without,
-    awaited: names.filter(
-      (name) =>
-        !without.has(name) && !isSkipped(name, skip) && !isExpanded(name),
-    ),
+    withoutPlaywright: new Set(names.filter(isSettled)),
+    awaited: names
+      .filter((name) => !isSettled(name))
+      .filter((name) => !names.some((other) => isLegOf(name, other)))
+      .map((name) => [name, ...names.filter((other) => isLegOf(other, name))]),
   }
 }

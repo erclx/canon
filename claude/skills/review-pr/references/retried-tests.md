@@ -21,7 +21,7 @@ A pass about to close first waits for the running jobs that could show a retried
 canon pr checks <number> --wait 1200 --retried --json
 ```
 
-- The wait passes a running job whose earlier log shows no Playwright, and holds for any job it could not settle
+- The wait passes a running job whose earlier logs show no Playwright, and holds for any job it could not settle
 - Add `--skip <name>` to either call for each job the launch said not to wait on, by any part of its name, such as `--skip macos`
 - `retried` lists each test with its `file`, `line`, `title`, and `job`
 - The command reads the summary Playwright writes. Vitest prints nothing for a retried pass, so an empty list says nothing about unit tests.

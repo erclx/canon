@@ -3,8 +3,8 @@ import {
   type CheckJob,
   type ChecksWaitApi,
   type JobsReading,
+  type PriorRun,
   type PriorRuns,
-  matchesJob,
   sortJobs,
   waitForJobs,
 } from '@/pr/checks-wait'
@@ -43,7 +43,7 @@ const inRun = (job: CheckJob): CheckJob => ({ ...job, run: RUN })
 function withPrior(
   api: ChecksWaitApi<JobsReading>,
   withoutPlaywright: readonly string[],
-  awaited: readonly string[] = [],
+  awaited: PriorRun['awaited'] = [],
 ) {
   let priorReads = 0
   const prior: PriorRuns = new Map([
@@ -199,7 +199,7 @@ describe('waitForJobs over earlier runs', () => {
     const { api } = withPrior(
       fakeApi({ jobs: [inRun(going(LINUX))] }).api,
       [LINUX],
-      ['e2e'],
+      [['e2e']],
     )
 
     expect(await wait(api, [], 60)).toMatchObject({ reason: 'timeout' })
@@ -207,7 +207,7 @@ describe('waitForJobs over earlier runs', () => {
 
   it('should hold while a run with a Playwright job has listed nothing yet', async () => {
     const other = { ...going('unit'), run: '2' }
-    const { api } = withPrior(fakeApi({ jobs: [other] }).api, [], ['e2e'])
+    const { api } = withPrior(fakeApi({ jobs: [other] }).api, [], [['e2e']])
     const readPrior = async (): Promise<PriorRuns> =>
       new Map([
         ...(await api.readPrior()),
@@ -219,6 +219,32 @@ describe('waitForJobs over earlier runs', () => {
     })
   })
 
+  it('should hold while a run with no earlier success has listed nothing yet', async () => {
+    const { api } = withPrior(fakeApi({ jobs: [inRun(going(LINUX))] }).api, [
+      LINUX,
+    ])
+    const readPrior = async (): Promise<PriorRuns> =>
+      new Map([
+        ...(await api.readPrior()),
+        ['2', { withoutPlaywright: new Set(), awaited: [] }],
+      ])
+
+    expect(await wait({ ...api, readPrior }, [], 60)).toMatchObject({
+      reason: 'timeout',
+    })
+  })
+
+  it('should finish when a job is listed under another name it can take', async () => {
+    const template = 'E2E ${{ matrix.group }}'
+    const { api } = withPrior(
+      fakeApi({ jobs: [inRun(going(LINUX)), inRun(done(template))] }).api,
+      [LINUX],
+      [['E2E timed', template]],
+    )
+
+    expect(await wait(api)).toMatchObject({ reason: 'finished' })
+  })
+
   it('should finish once the Playwright job is listed and done', async () => {
     const { api } = withPrior(
       fakeApi(
@@ -227,7 +253,7 @@ describe('waitForJobs over earlier runs', () => {
         { jobs: [inRun(going(LINUX)), inRun(done('e2e'))] },
       ).api,
       [LINUX],
-      ['e2e'],
+      [['e2e']],
     )
 
     expect(await wait(api)).toMatchObject({
@@ -242,17 +268,6 @@ describe('waitForJobs over earlier runs', () => {
 
     expect(await wait(api, ['macos'])).toMatchObject({ reason: 'finished' })
     expect(priorReads()).toBe(0)
-  })
-})
-
-describe('matchesJob', () => {
-  it.each([
-    ['E2E timed', 'E2E timed', true],
-    ['E2E (slow)', 'E2E slow', false],
-    ['E2E ${{ matrix.group }} leg', 'E2E timed leg', true],
-    ['E2E ${{ matrix.group }} leg', 'Unit leg', false],
-  ])('should read %s against %s as %s', (listed, name, expected) => {
-    expect(matchesJob(listed, name)).toBe(expected)
   })
 })
 

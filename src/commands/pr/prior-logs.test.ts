@@ -6,8 +6,12 @@ const TIP = 'a'.repeat(40)
 const RUN = '100'
 const UNIT = '🐧 Linux Unit Tests'
 
-const VITEST = ' Test Files  15 passed (15)\n'
-const PLAYWRIGHT = 'Running 12 tests using 2 workers\n'
+const END = 'Cleaning up orphan processes\n'
+const VITEST = ` Test Files  15 passed (15)\n${END}`
+const PLAYWRIGHT = `Running 12 tests using 2 workers\n${END}`
+
+const RAN = { conclusion: 'success' }
+const SKIPPED = { conclusion: 'skipped' }
 
 const going = (name: string): CheckJob => ({ name, isDone: false, run: RUN })
 const done = (name: string): CheckJob => ({ name, isDone: true, run: RUN })
@@ -48,7 +52,11 @@ function fakeApi({ history, logs = {}, fails = [], ...rest }: Earlier) {
       `actions/runs/${at + 1}/jobs?per_page=100`,
       {
         total_count: jobs.length,
-        jobs: jobs.map((job) => ({ conclusion: 'success', ...job })),
+        jobs: jobs.map((job) => ({
+          conclusion: 'success',
+          steps: [RAN],
+          ...job,
+        })),
       },
     ]),
   ])
@@ -93,18 +101,18 @@ describe('readPriorRuns', () => {
         going(UNIT),
         going('e2e'),
       ]),
-    ).toMatchObject({ without: [UNIT], awaited: ['e2e'] })
+    ).toMatchObject({ without: [UNIT], awaited: [['e2e']] })
   })
 
-  it('should read the newest log alone when several runs hold the job', async () => {
+  it('should wait for a job any of whose earlier logs started Playwright', async () => {
     const earlier = {
       history: [[{ id: 11, name: UNIT }], [{ id: 21, name: UNIT }]],
       logs: { 11: VITEST, 21: PLAYWRIGHT },
     }
 
     expect(await settle(earlier)).toMatchObject({
-      without: [UNIT],
-      logReads: [11],
+      without: [],
+      awaited: [[UNIT]],
     })
   })
 
@@ -126,21 +134,41 @@ describe('readPriorRuns', () => {
     },
   )
 
-  it('should take the run that skipped the fewest steps, since a skipped one may be the Playwright step', async () => {
-    const skipped = { conclusion: 'skipped' }
+  it('should settle a job that ran every step in one run and skipped some in another', async () => {
     const earlier = {
       history: [
-        [{ id: 11, name: 'e2e', steps: [skipped, skipped] }],
-        [{ id: 21, name: 'e2e', steps: [skipped, { conclusion: 'success' }] }],
+        [{ id: 11, name: UNIT, steps: [RAN, SKIPPED] }],
+        [{ id: 21, name: UNIT, steps: [RAN, RAN] }],
       ],
-      logs: { 11: VITEST, 21: PLAYWRIGHT },
+      logs: { 11: VITEST, 21: VITEST },
     }
 
-    expect(await settle(earlier, [going('e2e')])).toMatchObject({
+    expect(await settle(earlier)).toMatchObject({ without: [UNIT] })
+  })
+
+  it.each([
+    ['skipped a step in every run', [RAN, SKIPPED]],
+    ['lists no steps', []],
+  ])('should wait for a job that %s, reading no log', async (_name, steps) => {
+    const earlier = {
+      history: [[{ id: 11, name: UNIT, steps }]],
+      logs: { 11: VITEST },
+    }
+
+    expect(await settle(earlier)).toEqual({
       without: [],
-      awaited: ['e2e'],
-      logReads: [21],
+      awaited: [[UNIT]],
+      logReads: [],
     })
+  })
+
+  it.each([
+    ['empty', ''],
+    ['cut short', ' Test Files  15 passed (15)\n'],
+  ])('should wait for a job whose log is %s', async (_name, log) => {
+    const earlier = { history: [[{ id: 11, name: UNIT }]], logs: { 11: log } }
+
+    expect(await settle(earlier)).toMatchObject({ without: [] })
   })
 
   it('should leave a job no earlier run held out of both lists', async () => {
@@ -148,7 +176,7 @@ describe('readPriorRuns', () => {
 
     expect(await settle(earlier, [going(UNIT), done('static')])).toMatchObject({
       without: [],
-      awaited: ['static'],
+      awaited: [['static']],
       logReads: [],
     })
   })
@@ -159,23 +187,48 @@ describe('readPriorRuns', () => {
   ])('should wait for a job that %s', async (_name, job) => {
     expect(await settle({ history: [[job]] })).toMatchObject({
       without: [],
-      awaited: [UNIT],
+      awaited: [[UNIT]],
     })
   })
 
-  it('should drop an unexpanded matrix name another run expanded', async () => {
-    const matrix = 'E2E ${{ matrix.group }}'
-    const earlier = {
-      history: [
-        [{ id: 11, name: matrix, conclusion: 'skipped' }],
-        [{ id: 21, name: 'E2E timed' }],
-      ],
-      logs: { 21: VITEST },
-    }
+  describe('over a matrix job some earlier run skipped', () => {
+    const MATRIX = 'E2E ${{ matrix.group }}'
+    const skippedMatrix = { id: 11, name: MATRIX, conclusion: 'skipped' }
 
-    expect(await settle(earlier)).toMatchObject({
-      without: ['E2E timed'],
-      awaited: [],
+    it('should let its settled legs stand in for the unexpanded name', async () => {
+      const earlier = {
+        history: [[skippedMatrix], [{ id: 21, name: 'E2E timed' }]],
+        logs: { 21: VITEST },
+      }
+
+      expect(await settle(earlier)).toMatchObject({
+        without: ['E2E timed'],
+        awaited: [],
+      })
+    })
+
+    it('should await a leg under either name', async () => {
+      const earlier = {
+        history: [[skippedMatrix], [{ id: 21, name: 'E2E timed' }]],
+        logs: { 21: PLAYWRIGHT },
+      }
+
+      expect(await settle(earlier)).toMatchObject({
+        awaited: [['E2E timed', MATRIX]],
+      })
+    })
+
+    it('should not take a job listed beside it for one of its legs', async () => {
+      const summary = { id: 12, name: 'E2E Suites' }
+      const earlier = {
+        history: [[skippedMatrix, summary]],
+        logs: { 12: VITEST },
+      }
+
+      expect(await settle(earlier)).toMatchObject({
+        without: ['E2E Suites'],
+        awaited: [[MATRIX]],
+      })
     })
   })
 
@@ -191,6 +244,7 @@ describe('readPriorRuns', () => {
 
   it.each([
     ['edits a workflow', ['.github/workflows/ci.yml']],
+    ['edits a local action', ['.github/actions/e2e/action.yml']],
     ['edits a package.json', ['apps/web/package.json']],
     ['edits a Playwright config', ['web/playwright.config.ts']],
     ['has a file list that could not be read', undefined],
