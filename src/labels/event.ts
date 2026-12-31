@@ -17,6 +17,8 @@ export type ResolvedScanInput =
       readonly headRefName: string
       /** Which text was scanned, for the caller's own reporting. */
       readonly source: 'pull-request' | 'review'
+      /** The pull request's own text, present only beside a review read whole from the payload. */
+      readonly description?: { readonly title: string; readonly body: string }
     }
   | {
       readonly kind: 'refused'
@@ -33,15 +35,16 @@ export interface ScanInputOptions {
 }
 
 /**
- * Reads a title, body, and head branch from explicit flags first and the named
- * event payload second. A review payload carries its text at `review.body`, so
- * `payload.review` is read ahead of `payload.pull_request`.
+ * Reads explicit flags first and the named event payload second. A review's own
+ * text wins over the pull request's title and body, which come back beside it as
+ * `description` when no flag overrides the payload.
  */
 export function resolveScanInput(opts: ScanInputOptions): ResolvedScanInput {
   let title = opts.title
   let body = opts.body
   let headRefName = opts.head
   let source: 'pull-request' | 'review' = 'pull-request'
+  let description: { title: string; body: string } | undefined
 
   if (opts.bodyFile !== undefined) {
     if (body !== undefined) {
@@ -114,11 +117,20 @@ export function resolveScanInput(opts: ScanInputOptions): ResolvedScanInput {
         }
       }
 
+      const isOverridden = title !== undefined || source !== 'review'
       title ??= ''
 
-      // Defense in depth for `isReleasePullRequest`, since a review carries no head ref of its own.
       if (typeof pullRequest === 'object' && pullRequest !== null) {
-        const head = (pullRequest as Record<string, unknown>).head
+        const record = pullRequest as Record<string, unknown>
+        if (!isOverridden && typeof record.title === 'string') {
+          description = {
+            title: record.title,
+            body: typeof record.body === 'string' ? record.body : '',
+          }
+        }
+
+        // Defense in depth for `isReleasePullRequest`, since a review carries no head ref of its own.
+        const head = record.head
         headRefName ??=
           typeof head === 'object' &&
           head !== null &&
@@ -162,5 +174,6 @@ export function resolveScanInput(opts: ScanInputOptions): ResolvedScanInput {
     body: body ?? '',
     headRefName: headRefName ?? '',
     source,
+    ...(description === undefined ? {} : { description }),
   }
 }

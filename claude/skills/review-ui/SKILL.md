@@ -152,7 +152,7 @@ Read `${CLAUDE_SKILL_DIR}/references/tick.md` once the verdict has posted, for h
 
 ## Step 9: read the review-event checks
 
-The `pull_request_review` runs start on the post and gate the body it carried. `canon pr checks` reports one aggregate `state` naming no run, so an unrelated run would hold or fail this step. Read the label gate's review-event run instead:
+The `pull_request_review` runs scan the post and the description. `canon pr checks` reports one aggregate `state` naming no run, so an unrelated run would hold or fail this step. Read the label gate's review-event run instead:
 
 ```bash
 gh run list --workflow phase-label-gate.yml --event pull_request_review --limit 50 --json headSha,status,conclusion,createdAt --jq '[.[] | select(.headSha == "<head>" and .createdAt >= "<posted-at>")]'
@@ -160,7 +160,7 @@ gh run list --workflow phase-label-gate.yml --event pull_request_review --limit 
 
 - Key on the post as well as the head, since the code review's own post fires a run of the same gate on the same head
 - `<posted-at>` is the instant Step 7 recorded before the post. Re-read until a surviving run reads `completed`, for up to two minutes.
-- A `conclusion` of `failure` means the posted review failed the scan, so carry that into the result line
+- A `conclusion` of `failure` means the posted review or the description failed, so carry that into the result line
 - No surviving run at the bound, or one still going, reads as unread rather than passed
 
 ## Step 10: output

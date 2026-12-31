@@ -35,7 +35,13 @@ interface ScanRecord {
   }[]
   readonly missingClosures?: number[]
   readonly strayClosures?: number[]
+  readonly description?: {
+    readonly cutsRelease: boolean
+    readonly bannedCharacters: string[]
+    readonly sections: { readonly checked: boolean; readonly missing: string[] }
+  } | null
   readonly exitCode: number
+  readonly stderr: string
 }
 
 async function runScan(args: string[]): Promise<ScanRecord> {
@@ -47,8 +53,15 @@ async function runScan(args: string[]): Promise<ScanRecord> {
       timeout: RUN_TIMEOUT_MS,
     },
   )
-  const record = JSON.parse(result.stdout) as Omit<ScanRecord, 'exitCode'>
-  return { ...record, exitCode: result.exitCode ?? -1 }
+  const record = JSON.parse(result.stdout) as Omit<
+    ScanRecord,
+    'exitCode' | 'stderr'
+  >
+  return {
+    ...record,
+    exitCode: result.exitCode ?? -1,
+    stderr: result.stderr,
+  }
 }
 
 describe(
@@ -410,6 +423,92 @@ describe('canon labels scan text checks', { timeout: RUN_TIMEOUT_MS }, () => {
     expect(record.bannedCharacters).toEqual([';'])
   })
 
+  it('should fail a clean review over a failing description and name the description', async () => {
+    const event = await writeEvent({
+      review: { body: '## Review\n\n- fine\n' },
+      pull_request: {
+        title: TITLE,
+        body: '## Summary\n\n- one; two\n\n## Key changes\n\n- b\n',
+        head: { ref: 'feat/x' },
+      },
+    })
+
+    const record = await runScan(['--event', event])
+
+    expect(record.exitCode).toBe(2)
+    expect(record.bannedCharacters).toEqual([])
+    expect(record.description?.bannedCharacters).toEqual([';'])
+    expect(record.stderr).toContain('description line 3: ;')
+  })
+
+  it('should pass the same review once the description is corrected', async () => {
+    const event = await writeEvent({
+      review: { body: '## Review\n\n- fine\n' },
+      pull_request: {
+        title: TITLE,
+        body: '## Summary\n\n- one, two\n\n## Key changes\n\n- b\n',
+        head: { ref: 'feat/x' },
+      },
+    })
+
+    const record = await runScan(['--event', event])
+
+    expect(record.exitCode).toBe(0)
+    expect(record.description?.bannedCharacters).toEqual([])
+    expect(record.description?.sections.checked).toBe(true)
+  })
+
+  it('should fail a failing review over a clean description and keep its fields on the review', async () => {
+    const event = await writeEvent({
+      review: { body: 'one; two\n' },
+      pull_request: {
+        title: TITLE,
+        body: '## Summary\n\n- a\n\n## Key changes\n\n- b\n',
+        head: { ref: 'feat/x' },
+      },
+    })
+
+    const record = await runScan(['--event', event])
+
+    expect(record.exitCode).toBe(2)
+    expect(record.bannedCharacters).toEqual([';'])
+    expect(record.sections?.checked).toBe(false)
+    expect(record.description?.bannedCharacters).toEqual([])
+    expect(record.stderr).toContain('review line 1: ;')
+  })
+
+  it('should keep the release exemptions on a description read beside a review', async () => {
+    const event = await writeEvent({
+      review: { body: '## Review\n\n- fine\n' },
+      pull_request: {
+        title: 'chore(main): release 1.2.0',
+        body: '## [1.2.0](https://example.com)\n\n- a\n',
+        head: { ref: 'release-please--branches--main' },
+      },
+    })
+
+    const record = await runScan(['--event', event])
+
+    expect(record.exitCode).toBe(0)
+    expect(record.description?.cutsRelease).toBe(true)
+    expect(record.description?.sections.checked).toBe(false)
+  })
+
+  it('should report a null description on a pull request event', async () => {
+    const event = await writeEvent({
+      pull_request: {
+        title: TITLE,
+        body: '## Summary\n\n- a\n\n## Key changes\n\n- b\n',
+        head: { ref: 'feat/x' },
+      },
+    })
+
+    const record = await runScan(['--event', event])
+
+    expect(record.exitCode).toBe(0)
+    expect(record.description).toBeNull()
+  })
+
   it('should pass a banned character inside a code span', async () => {
     const body = await writeBody(
       '## Summary\n\n- quotes `&quot;` here\n\n## Key changes\n\n- b\n',
@@ -440,9 +539,12 @@ describe('canon labels scan release tags', { timeout: RUN_TIMEOUT_MS }, () => {
   let dir: string
 
   /** Scans the payload GitHub hands the gate for a posted review. */
-  async function scanReview(body: string) {
+  async function scanReview(body: string, pullRequest?: unknown) {
     const event = join(dir, 'event.json')
-    await writeFile(event, JSON.stringify({ review: { body } }))
+    await writeFile(
+      event,
+      JSON.stringify({ review: { body }, pull_request: pullRequest }),
+    )
     const result = await execa(
       process.execPath,
       [CLI, 'labels', 'scan', '--json', '--event', event],
@@ -493,6 +595,20 @@ describe('canon labels scan release tags', { timeout: RUN_TIMEOUT_MS }, () => {
     const { record, exitCode } = await scanReview('Broken since v5.178.0.')
 
     expect(record).toMatchObject({ phaseLabels: [], semverTags: ['v5.178.0'] })
+    expect(exitCode).toBe(0)
+  })
+
+  it('should pass a description naming a release only the remote has tagged', async () => {
+    const { record, exitCode } = await scanReview('Looks good.', {
+      title: 'fix(x): repair y',
+      body: '## Summary\n\n- Broken since v5.178.0\n\n## Key changes\n\n- b\n',
+      head: { ref: 'fix/x' },
+    })
+
+    expect(record.description).toMatchObject({
+      phaseLabels: [],
+      semverTags: ['v5.178.0'],
+    })
     expect(exitCode).toBe(0)
   })
 
