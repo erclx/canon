@@ -58,8 +58,6 @@ export interface ReviewCopyInput {
   /** Any checkout of the repository, whose own files are never read or run. */
   readonly repo: string
   readonly number: number
-  /** The branch fetched from `origin` when the commit is not local. */
-  readonly branch: string
   readonly commit: string
 }
 
@@ -99,7 +97,8 @@ export async function makeReviewCopy(
   let install: readonly string[] | undefined
   const added = await addPinnedCheckout({
     worktree: input.repo,
-    branch: input.branch,
+    // A fork's branch is not on origin, and this ref holds every head.
+    branch: `refs/pull/${input.number}/head`,
     commit: input.commit,
     parent: folder,
     install: (checkout) => (install = installFor(checkout)),

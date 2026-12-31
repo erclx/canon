@@ -47,7 +47,7 @@ function commit(): string {
 }
 
 function make(head: string) {
-  return makeReviewCopy({ repo, number: 7, branch: 'feat/x', commit: head })
+  return makeReviewCopy({ repo, number: 7, commit: head })
 }
 
 async function ready(head: string): Promise<ReviewCopy> {
@@ -98,6 +98,23 @@ describe('the copy', () => {
     expect(readFileSync(join(copy.checkout, 'cli.sh'), 'utf8')).toBe(TOOL)
     expect(readdirSync(copy.scratch)).toEqual([])
     expect(copy).toMatchObject({ commands: ['tool'], missing: [] })
+  })
+
+  it("should fetch a fork's commit, which only the pull request's own ref holds", async () => {
+    commit()
+    const origin = join(temp, 'origin.git')
+    execaSync('git', ['clone', '-q', '--bare', repo, origin])
+    git('remote', 'add', 'origin', origin)
+    const fork = join(temp, 'fork')
+    execaSync('git', ['clone', '-q', origin, fork])
+    const inFork = (...args: string[]) =>
+      execaSync('git', ['-C', fork, ...args], { env: IDENTITY }).stdout
+    inFork('commit', '-q', '--allow-empty', '-m', 'from a fork')
+    inFork('push', '-q', 'origin', 'HEAD:refs/pull/7/head')
+
+    const made = await make(inFork('rev-parse', 'HEAD'))
+
+    expect(made.kind).toBe('ready')
   })
 
   it("should give a tool searching up from a scratch repository the branch's command", async () => {
@@ -210,7 +227,6 @@ describe('the copy', () => {
     const made = await makeReviewCopy({
       repo,
       number,
-      branch: 'feat/x',
       commit: commit(),
     })
 
@@ -272,7 +288,6 @@ describe('removal', () => {
     const other = await makeReviewCopy({
       repo,
       number: 8,
-      branch: 'feat/x',
       commit: head,
     })
 

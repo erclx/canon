@@ -544,7 +544,7 @@ export type PinnedCheckout =
 export interface PinnedCheckoutInput {
   /** Any checkout of the repository, whose git directory the new checkout registers in. */
   readonly worktree: string
-  /** The branch fetched from `origin` when the commit is not local. */
+  /** The branch, or a full ref, fetched from `origin` when the commit is not local. */
   readonly branch: string
   readonly commit: string
   /**

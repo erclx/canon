@@ -62,6 +62,11 @@ export function registerReviewCopy(pr: Command): void {
         'search meets `bin` first. For a plain call from a shell, put `bin` first',
         'on PATH too.',
         '',
+        '`checkout` is a linked worktree of the repository, so run only the',
+        "project's tests there. Another command run in it can write to the real",
+        'repository, its shared git settings included. Run those in a repository',
+        'made in `scratch`.',
+        '',
         'It installs with the `install` the head declares under [preview] or',
         '[prove] in `canon/config/app.toml`, and otherwise with the locked install',
         'of the lockfile it holds, being bun, pnpm, yarn, npm, or uv. A head with',
@@ -95,8 +100,8 @@ export function registerReviewCopy(pr: Command): void {
         '                   the commit to read',
         '  head-moved       the pull request sits at `head` and --head named',
         '                   another, given back as `read`',
-        '  checkout-failed  the head is not local and fetching its branch did not',
-        '                   bring it, or git could not add the checkout, with the',
+        '  checkout-failed  the head is not local and fetching `refs/pull/<number>/head`',
+        '                   from origin did not bring it, or git could not add the checkout, with the',
         '                   last lines of `output`',
         '  install-failed   the install exited non-zero, ran past its limit, or',
         '                   never started, with `run` as `{ command, exit,',
@@ -136,7 +141,7 @@ async function runMake(
   const emitJson = opts.json ?? false
   const vetted = await readVettedHead(root, number, opts.head, emitJson)
   if (vetted.kind === 'refused') return vetted.exit
-  const { branch, head } = vetted
+  const { head } = vetted
   const pull = Number(number)
 
   const earlier = await removeReviewCopies(root, pull)
@@ -147,7 +152,6 @@ async function runMake(
   const made = await makeReviewCopy({
     repo: root,
     number: pull,
-    branch,
     commit: head,
   })
   if (made.kind === 'failed') {

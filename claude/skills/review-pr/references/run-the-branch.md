@@ -32,12 +32,19 @@ Read the record before running anything, since each row changes what a run can p
 
 Two limits hold whatever the record says:
 
-- Never pass `--head` for an outside author unless a person said they read that commit
+- Never pass `--head` for an outside author unless a person said they read that commit, and leave the prompt it raises to a person
 - On `unknown command`, the installed canon is older than this page. Take the last row, and never build a copy by hand.
 
 ## Run in it
 
-Work in `scratch` for a test repository, and in `checkout` for the project's own tests. Both sit under a folder holding the branch's commands, so a tool that searches upward for one finds the branch's.
+Both folders sit under one holding the branch's commands, so a tool that searches upward for a command finds the branch's.
+
+- Run only the project's own tests in `checkout`. It is a linked worktree of the real repository, so another command there can write to that repository's git settings or task board.
+- Run everything else, `git` writes included, in a repository made with `git init` in `scratch`
+
+### Reach the branch's command
+
+A copy that runs the wrong code still looks like it works, so set up each run to show which code answered.
 
 - Put `bin` first on `PATH` in every shell call, as `PATH="<bin>:$PATH" <command>`, since a plain call reads `PATH` alone
 - Never run the case from another folder. A tool that looks beside Node can find an installed copy of the project there before it reads `PATH`.
