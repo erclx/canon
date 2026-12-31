@@ -4,7 +4,7 @@ import {
   readFrontmatter,
   readFrontmatterSource,
 } from '@/indexes/frontmatter'
-import { INDEX_FILE, listIndexes } from '@/indexes/walk'
+import { INDEX_FILE, isIgnored, listIndexes, scanIndexes } from '@/indexes/walk'
 
 export interface IndexEntry {
   readonly name: string
@@ -127,14 +127,17 @@ export async function collectEntries(
 }
 
 /**
- * Reuses the shared walker so nested discovery inherits the same prune and
- * gitignore rules, then keeps only direct children of this folder.
+ * Reuses the shared walker so nested discovery inherits the same prune rules,
+ * then keeps only direct children of this folder. Inside a folder git ignores,
+ * every child is ignored too, so the filter would drop all of them.
  */
 async function collectSubCatalogs(dir: string): Promise<SubCatalog[]> {
-  const nested = await listIndexes(dir)
+  const nested = (await isIgnored(dir, dir))
+    ? await scanIndexes(dir)
+    : await listIndexes(dir)
   const catalogs: SubCatalog[] = []
 
-  for (const indexPath of nested.sort()) {
+  for (const indexPath of nested) {
     const childDir = dirname(indexPath)
     if (dirname(childDir) !== resolve(dir)) continue
 
