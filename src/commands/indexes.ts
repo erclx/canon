@@ -5,7 +5,14 @@ import type { Command } from 'commander'
 import { buildIndexCatalog } from '@/indexes/list'
 import { exitCodeFor, type RegenResult, regenOne } from '@/indexes/regen'
 import { gitEnv } from '@/git/env'
-import { findIndexedAncestor, isIgnored, listIndexes } from '@/indexes/walk'
+import {
+  findIndexedAncestor,
+  isIgnored,
+  listIndexes,
+  locateIndexedFolder,
+  type UnresolvedReason,
+} from '@/indexes/walk'
+import { shellQuote } from '@/cli/shell-quote'
 import { intro, logAdd, logInfo, logStep, logWarn, outro } from '@/cli/ui'
 
 interface RegenCommandOptions {
@@ -13,6 +20,16 @@ interface RegenCommandOptions {
   readonly json?: boolean
   readonly root?: string
   readonly stage?: boolean
+}
+
+interface UnresolvedPath {
+  readonly path: string
+  readonly reason: UnresolvedReason
+}
+
+interface CollectedPaths {
+  readonly dirs: string[]
+  readonly unresolved: UnresolvedPath[]
 }
 
 interface ListCommandOptions {
@@ -43,7 +60,8 @@ export function register(program: Command): void {
         '',
         'Exit codes:',
         '  0  no drift, nothing to do',
-        '  1  frontmatter error or missing index.md',
+        '  1  frontmatter error, or a named path that is missing, outside the',
+        '     root, or a folder with no index.md. A file under none only warns.',
         '  2  --dry-run found folders that would change',
         '',
         'Examples:',
@@ -101,10 +119,10 @@ async function runRegen(
     return 1
   }
 
-  const dirs =
+  const { dirs, unresolved } =
     paths.length > 0
       ? collectFromPaths(paths, root)
-      : (await listIndexes(root)).map(dirname)
+      : { dirs: (await listIndexes(root)).map(dirname), unresolved: [] }
 
   const shouldStage =
     paths.length > 0 && opts.stage !== false && !dryRun && !emitJson
@@ -135,12 +153,14 @@ async function runRegen(
         results: results.map(({ path, action, reason }) =>
           reason ? { path, action, reason } : { path, action },
         ),
+        unresolved,
       })}\n`,
     )
   } else {
     outro()
   }
 
+  if (unresolved.some(isFailure)) return 1
   return exitCodeFor(results, { dryRun })
 }
 
@@ -182,21 +202,52 @@ async function runList(
   return catalog.errors.length > 0 ? 1 : 0
 }
 
-function collectFromPaths(paths: string[], root: string): string[] {
+function collectFromPaths(paths: string[], root: string): CollectedPaths {
   const dirs: string[] = []
+  const unresolved: UnresolvedPath[] = []
 
   for (const path of paths) {
-    const dir = findIndexedAncestor(resolve(root, path), root)
-    if (!dir) {
-      process.stderr.write(
-        `WARN: ${path} has no index.md ancestor under ${root}\n`,
-      )
+    const location = locateIndexedFolder(resolve(root, path), root)
+    if ('reason' in location) {
+      const miss = { path, reason: location.reason }
+      unresolved.push(miss)
+      const level = isFailure(miss) ? 'ERROR' : 'WARN'
+      process.stderr.write(`${level}: ${describeMiss(miss, root)}\n`)
       continue
     }
-    if (!dirs.includes(dir)) dirs.push(dir)
+    if (!dirs.includes(location.dir)) dirs.push(location.dir)
   }
 
-  return dirs
+  return { dirs, unresolved }
+}
+
+/** Spares a file under no index, since a commit hook passes those all day and a failure would block the commit. */
+function isFailure({ reason }: UnresolvedPath): boolean {
+  return reason !== 'file-not-indexed'
+}
+
+function describeMiss({ path, reason }: UnresolvedPath, root: string): string {
+  switch (reason) {
+    case 'missing':
+      return `${path} does not exist`
+    case 'outside-root':
+      return describeOutside(path, root)
+    case 'folder-not-indexed':
+    case 'file-not-indexed':
+      return `${path} has no index.md ancestor under ${root}`
+  }
+}
+
+/** Offers `--no-stage` too, since the index usually belongs to another checkout. */
+function describeOutside(path: string, root: string): string {
+  const target = resolve(root, path)
+  const dir = findIndexedAncestor(target, '/')
+  if (dir === undefined) {
+    return `${path} is outside ${root}, and no index.md sits above it`
+  }
+
+  const args = `--root ${shellQuote(dir)} ${shellQuote(target)}`
+  return `${path} is outside ${root}, so nothing was regenerated for it. Run: canon indexes regen --no-stage ${args}`
 }
 
 async function reportResult(

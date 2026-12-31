@@ -1,5 +1,5 @@
-import { existsSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { listIgnored } from '@/git/ignore'
 
 const INDEX_FILE = 'index.md'
@@ -65,13 +65,73 @@ export function findIndexedAncestor(
     ? resolve(path)
     : dirname(resolve(path))
 
-  while (dir === rootAbs || dir.startsWith(`${rootAbs}/`)) {
+  while (isWithin(dir, rootAbs)) {
     if (existsSync(`${dir}/${INDEX_FILE}`)) return dir
     if (dir === rootAbs) return undefined
     dir = dirname(dir)
   }
 
   return undefined
+}
+
+/**
+ * Why a path led to no index. Only `file-not-indexed` is routine, since a
+ * commit hook passes every staged file whether or not an index covers it.
+ */
+export type UnresolvedReason =
+  | 'missing'
+  | 'outside-root'
+  | 'folder-not-indexed'
+  | 'file-not-indexed'
+
+export type IndexLocation =
+  | { readonly dir: string }
+  | { readonly reason: UnresolvedReason }
+
+/** Finds the indexed folder `path` belongs to, spelled under `root`, or says why there is none. */
+export function locateIndexedFolder(path: string, root: string): IndexLocation {
+  if (!hasEntry(path)) return { reason: 'missing' }
+
+  const isFolder = existsSync(path) && statSync(path).isDirectory()
+  const start = respellUnder(isFolder ? path : dirname(path), root)
+  if (start === undefined) return { reason: 'outside-root' }
+
+  const dir = findIndexedAncestor(start, root)
+  if (dir !== undefined) return { dir }
+
+  return { reason: isFolder ? 'folder-not-indexed' : 'file-not-indexed' }
+}
+
+/** Counts a link whose target is gone as present, since git still commits it. */
+function hasEntry(path: string): boolean {
+  try {
+    lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Spells an existing folder as a path under `root`, or returns undefined when
+ * it lies outside. The two can name one place through different symlinks, so
+ * the real paths are compared where the given ones disagree.
+ */
+function respellUnder(folder: string, root: string): string | undefined {
+  const folderAbs = resolve(folder)
+  const rootAbs = resolve(root)
+  if (isWithin(folderAbs, rootAbs)) return folderAbs
+
+  const folderReal = realpathSync(folderAbs)
+  const rootReal = realpathSync(rootAbs)
+  if (!isWithin(folderReal, rootReal)) return undefined
+
+  return join(rootAbs, relative(rootReal, folderReal))
+}
+
+function isWithin(path: string, root: string): boolean {
+  const rel = relative(root, path)
+  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
 export { INDEX_FILE, PRUNED_SEGMENTS }

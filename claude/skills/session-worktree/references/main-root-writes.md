@@ -73,4 +73,10 @@ A denied permission is a decision about the action, whether it gives a reason or
 
 A shell write skips every `PostToolUse` hook, since those match `Write|Edit|MultiEdit` and never fire on `Bash`. No hook indexes `.canon/plans/` or `.canon/review/`, so the cost lands on the generated `index.md` under `.canon/tasks/` alone.
 
-Regenerate positionally after a shell write there, by an explicit `canon indexes regen` call. Skip it when the verb that made the write already calls it, as `canon tasks archive` does.
+Regenerate after a shell write there with the command below. Skip it when the verb that made the write already calls it, as `canon tasks archive` does.
+
+```bash
+canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md
+```
+
+Keep `--root`, since the command reads only paths under the current directory without it, and a main-root path fails from a linked worktree.

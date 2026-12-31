@@ -22,6 +22,15 @@ kind: reference
 canon indexes regen --dry-run --json | jq '.results[] | select(.action == "would-write")'
 ```
 
+A positional run also lists each path that led to no index under `unresolved`, spelled as given, and the array is empty otherwise.
+
+| `reason`             | Means                                 | Fails |
+| -------------------- | ------------------------------------- | ----- |
+| `missing`            | The path does not exist               | Yes   |
+| `outside-root`       | The path sits outside `--root`        | Yes   |
+| `folder-not-indexed` | A folder with no index at or above it | Yes   |
+| `file-not-indexed`   | A file with no index above it         | No    |
+
 With paths inside a git repo, modified indexes are staged. A whole-repo walk and a git-ignored path never stage.
 
 `list --json` emits `{ root, entries, errors }`.
@@ -32,15 +41,21 @@ With paths inside a git repo, modified indexes are staged. A whole-repo walk and
 
 ## Refusals
 
-Read the record's `results` rather than the exit, on a write pass as well as a dry run.
+Read the record's `results` and `unresolved` rather than the exit, on a write pass as well as a dry run.
 
 | Verb    | Exit | Means                                                      |
 | ------- | ---- | ---------------------------------------------------------- |
 | `regen` | 0    | Clean                                                      |
-| `regen` | 1    | A frontmatter error or a missing index                     |
+| `regen` | 1    | A frontmatter error, or a path marked as failing above     |
 | `regen` | 2    | Drift found under `--dry-run`                              |
 | `list`  | 0    | No errors                                                  |
 | `list`  | 1    | The root is not a directory, or a folder failed validation |
+
+Three points settle a `regen` call that names paths.
+
+- Every path that resolves is still regenerated before a failing path sets exit 1, which outranks drift
+- A file under no index only warns, since a commit hook passes every staged markdown file
+- From a linked worktree, an index in the main checkout is outside the root. The error prints the `--root` form that works when it finds an index there.
 
 ## See also
 
