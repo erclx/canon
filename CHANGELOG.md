@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.186.0](https://github.com/erclx/canon/compare/v5.185.0...v5.186.0) (2026-12-31)
+
+
+### Features
+
+* **labels:** check the description again when a review is posted ([#4119](https://github.com/erclx/canon/issues/4119)) ([f60949c](https://github.com/erclx/canon/commit/f60949cd71ff5d67d01a222ee9e335c573ccf01d))
+* **pr:** add 'canon pr review-copy' to run a reviewed head ([#4117](https://github.com/erclx/canon/issues/4117)) ([c80d016](https://github.com/erclx/canon/commit/c80d0167a15b60a48f8e35c9c892102a27b0e549))
+* **records:** check what a planner read on plans the guard missed ([#4116](https://github.com/erclx/canon/issues/4116)) ([ba90f51](https://github.com/erclx/canon/commit/ba90f518affd2149c3cc5d090c86dfa7d781270e))
+* **task-create:** ask a task's lead for the problem alone ([#4120](https://github.com/erclx/canon/issues/4120)) ([0871d2e](https://github.com/erclx/canon/commit/0871d2ec29dc154547d3e48973b15ff504d67361))
+* **tasks:** move parked tasks into a folder of their own ([#4114](https://github.com/erclx/canon/issues/4114)) ([00a17bc](https://github.com/erclx/canon/commit/00a17bc07e2deba30f83ab98aeede41f8fee7a1c))
+
+
+### Bug Fixes
+
+* **pr:** say what restarts a merge run's 10 minute limit ([#4115](https://github.com/erclx/canon/issues/4115)) ([59ad8b9](https://github.com/erclx/canon/commit/59ad8b9e6352182fd7bd99b017482be164918a46))
+
 ## [5.185.0](https://github.com/erclx/canon/compare/v5.184.0...v5.185.0) (2026-12-31)
 
 
