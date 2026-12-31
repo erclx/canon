@@ -92,6 +92,23 @@ async function filed(
 }
 
 describe('taskFromPlan filing a new task', () => {
+  it('should replace a stand-in title that sits beside operator checks', async () => {
+    await seedPlan('sort')
+    await seedTask('v03.1-sort', 'sort', [
+      '- [ ] Outcome: Sort the board',
+      '- [ ] Operator check: taste it reads well',
+    ])
+
+    const outcome = await taskFromPlan(ROOT, 'sort')
+
+    expect(outcome).toMatchObject({ ok: true, action: 'filled' })
+    const text = await readTask('v03.1-sort')
+    expect(text).not.toContain('Outcome: Sort the board')
+    expect(text).toContain(
+      "- [ ] Outcome: The board's rows sort by wave, oldest first\n- [ ] Operator check: taste it reads well\n",
+    )
+  })
+
   it('should write the whole task file from the plan', async () => {
     await seedPlan('board-sort')
     mkdirSync(recordDir(ROOT, 'intake', '310-triage'), { recursive: true })

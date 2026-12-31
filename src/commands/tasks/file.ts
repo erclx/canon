@@ -193,6 +193,7 @@ export function registerFile(tasks: Command): void {
         '  board-busy       another board command holds the lock, so run it again',
         '  board-changed    priority.md changed during the call, so run it again',
         '  label-contended  five label claims lost, so run it again',
+        '  write-failed     a file could not be written, with the error in message',
         '',
         'Exit codes:',
         '  0  the task is filed, and placed when --group was given',

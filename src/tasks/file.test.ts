@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -252,6 +252,51 @@ describe('fileNewTask', () => {
     },
     BUSY_TIMEOUT_MS,
   )
+
+  it('should take the file back out when the backlog cannot be written', async () => {
+    const backlog = join(tasksDir(ROOT), 'backlog')
+    mkdirSync(backlog)
+    chmodSync(backlog, 0o500)
+
+    const outcome = await fileNewTask(
+      ROOT,
+      { ...DRAFT, group: 'backlog' },
+      DATE,
+    )
+    chmodSync(backlog, 0o700)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
+    expect(readdirSync(tasksDir(ROOT))).toEqual(['backlog', 'index.md'])
+    expect(readdirSync(backlog)).toEqual([])
+  })
+
+  it('should leave no file or row when the write fails after the row lands', async () => {
+    await seedSibling()
+    // A folder at the old backlog list's path fails the last step of a placement.
+    mkdirSync(join(tasksDir(ROOT), 'backlog.md'))
+    const before = readdirSync(tasksDir(ROOT))
+
+    const outcome = await fileNewTask(
+      ROOT,
+      { ...DRAFT, group: 'needs-a-plan', waiting: 'Follows v01.0' },
+      DATE,
+    )
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
+    expect(readdirSync(tasksDir(ROOT))).toEqual(before)
+    expect(await readBoardFile('priority.md')).not.toContain('sort-the-rows')
+  })
+
+  it('should leave no file when the task list cannot be written', async () => {
+    const index = join(tasksDir(ROOT), 'index.md')
+    chmodSync(index, 0o400)
+
+    const outcome = await fileNewTask(ROOT, DRAFT, DATE)
+    chmodSync(index, 0o600)
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'write-failed' })
+    expect(readdirSync(tasksDir(ROOT))).toEqual(['index.md'])
+  })
 
   it('should refuse a project with no board', async () => {
     rmSync(tasksDir(ROOT), { recursive: true })

@@ -1,15 +1,16 @@
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { relative } from 'node:path'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { shellQuote } from '@/cli/shell-quote'
 import { regenOne } from '@/indexes/regen'
-import { regenTaskIndexes, tasksDir } from '@/tasks/archive'
+import { removePriorityRow, tasksDir } from '@/tasks/archive'
 import {
   type BoardRefusal,
   checkRank,
   checkWaiting,
   moveToBacklog,
   placeTask,
+  withBoardLock,
 } from '@/tasks/board'
 import { findingLine } from '@/tasks/finding'
 import { CLOSING_WAITING, type FoldRefusal, readOrdering } from '@/tasks/fold'
@@ -23,6 +24,7 @@ import {
 } from '@/tasks/from-plan'
 import { backlogDir } from '@/tasks/locate'
 import { OUTCOME_PREFIX_PATTERN } from '@/tasks/record'
+import { orderingPath } from '@/tasks/validate'
 import { slugify } from '@/transcripts/metadata'
 
 export const FILE_GROUPS = ['needs-a-plan', 'backlog'] as const
@@ -53,7 +55,7 @@ export interface FileOptions extends TaskOrigins {
 
 export interface FileRefused {
   readonly ok: false
-  readonly reason: FromPlanRefusal | BoardRefusal | FoldRefusal
+  readonly reason: FromPlanRefusal | BoardRefusal | FoldRefusal | 'write-failed'
   readonly message: string
   readonly detail: readonly string[]
 }
@@ -203,11 +205,66 @@ async function refreshLists(root: string): Promise<boolean> {
   const dirs = [backlogDir(root), tasksDir(root)].filter((dir) =>
     existsSync(dir),
   )
-  for (const dir of dirs) {
-    const { action } = await regenOne(dir, { dryRun: false })
-    if (action === 'error') return false
+  try {
+    for (const dir of dirs) {
+      const { action } = await regenOne(dir, { dryRun: false })
+      if (action === 'error') return false
+    }
+  } catch {
+    return false
   }
   return true
+}
+
+/** Takes the file back out, from whichever folder a stopped move left it in. */
+async function removeTask(root: string, stem: string): Promise<void> {
+  for (const dir of [tasksDir(root), backlogDir(root)]) {
+    await rm(join(dir, `${stem}.md`), { force: true })
+  }
+}
+
+/** Drops the row a placement wrote before it threw, which would point at no file. */
+async function removeRow(root: string, stem: string): Promise<void> {
+  const path = orderingPath(root)
+  await withBoardLock(path, async () => {
+    if (!existsSync(path)) return
+    const row = removePriorityRow(await readFile(path, 'utf8'), stem)
+    if (row.removed) await writeFile(path, row.text)
+  })
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/** Undoes a filing whose placement threw, naming the task when the undo fails too. */
+async function undoThrown(
+  root: string,
+  stem: string,
+  error: unknown,
+): Promise<FileRefused> {
+  try {
+    await removeTask(root, stem)
+    await removeRow(root, stem)
+    await refreshLists(root)
+  } catch (failed) {
+    return refuse(
+      'write-failed',
+      `${messageOf(error)}. Taking ${stem} back out failed too, so remove its file and row by hand: ${messageOf(failed)}`,
+      [stem],
+    )
+  }
+  return refuse('write-failed', messageOf(error))
+}
+
+async function placeFiled(
+  root: string,
+  stem: string,
+  group: FileGroup,
+  waiting: string | undefined,
+) {
+  return group === 'backlog'
+    ? moveToBacklog(root, stem)
+    : placeTask(root, stem, 'Needs a plan', { waiting })
 }
 
 /**
@@ -239,7 +296,9 @@ export async function fileNewTask(
   const unplaceable = await checkPlacement(root, draft.slug, group, waiting)
   if (unplaceable) return unplaceable
 
-  const filed = await fileTask(root, draft)
+  const filed = await fileTask(root, draft).catch((error: unknown) =>
+    refuse('write-failed', messageOf(error)),
+  )
   if (!filed.ok) return filed
 
   const { stem, path } = filed
@@ -257,13 +316,14 @@ export async function fileNewTask(
     }
   }
 
-  const placed =
-    group === 'backlog'
-      ? await moveToBacklog(root, stem)
-      : await placeTask(root, stem, 'Needs a plan', { waiting })
+  const placed = await placeFiled(root, stem, group, waiting).catch(
+    (error: unknown) => undoThrown(root, stem, error),
+  )
   if (!placed.ok) {
-    await rm(path, { force: true })
-    await regenTaskIndexes(root)
+    if (placed.reason !== 'write-failed') {
+      await removeTask(root, stem)
+      await refreshLists(root)
+    }
     return placed
   }
 
