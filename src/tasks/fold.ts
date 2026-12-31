@@ -236,27 +236,35 @@ function withFindings(
   while (block[0]?.trim() === '') block.shift()
   if (block.length === 0) return { text, added: false }
 
-  const isList = (line: string): boolean => /^(?:- |\s+\S)/.test(line)
   const copied = [
     `- **Folded in, ${today}:** [${stem}](${link}). Its findings follow.`,
     ...(isList(block[0]) ? [] : ['']),
     ...block,
   ]
+
+  return { text: appendFindings(text, copied), added: true }
+}
+
+function isList(line: string): boolean {
+  return /^(?:- |\s+\S)/.test(line)
+}
+
+/** Adds lines at the end of `## Findings`, opening the section at the end of a file with none. */
+export function appendFindings(text: string, added: readonly string[]): string {
+  const section = sectionSpan(text, 'Findings')
   if (!section) {
-    return {
-      text: `${[text.trimEnd(), '', '## Findings', '', ...copied].join('\n')}\n`,
-      added: true,
-    }
+    return `${[text.trimEnd(), '', '## Findings', '', ...added].join('\n')}\n`
   }
 
+  const lines = text.split('\n')
   const before = lines.slice(0, section.end)
-  const gap = isList(before.at(-1) ?? '') ? [] : ['']
-  return {
-    text: [...before, ...gap, ...copied, ...lines.slice(section.end)].join(
-      '\n',
-    ),
-    added: true,
-  }
+  const joins = isList(before.at(-1) ?? '') && isList(added[0] ?? '')
+  return [
+    ...before,
+    ...(joins ? [] : ['']),
+    ...added,
+    ...lines.slice(section.end),
+  ].join('\n')
 }
 
 /** The plan file each link reaches, so two spellings of one path compare equal. */
