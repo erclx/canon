@@ -65,7 +65,9 @@ jobs:
   linux-unit-tests:
     name: 🐧 Linux Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Room for a runner about 6.5 times slower than usual, an estimated 28
+    # minutes. A normal run takes about 5.
+    timeout-minutes: 40
     # Markdown-only changes run it too, since unit tests read Markdown corpora
     # such as the skill headings, and Static Checks no longer runs the suite.
     if: github.event_name != 'schedule'
