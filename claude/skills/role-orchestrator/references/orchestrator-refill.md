@@ -63,7 +63,7 @@ A merge trigger runs five things in order, whoever ran the merge, since the refi
 6. Promote from the top of `## Needs a plan`, where the last sweep recorded what to plan next.
    - Depart from that order when something changed under it and say what, since a position nobody honors is the ordering going stale
    - The order is set by whether a task establishes functionality, so prefer one that adds or proves a mechanism over one that trims, tidies, or audits
-   - Re-take the demotion half of the board-or-backlog call while the file is open, moving a row no longer near-term to `backlog.md` per the standard's test
+   - Re-take the demotion half of the board-or-backlog call while the file is open, parking a row no longer near-term in `.canon/tasks/backlog/` per the standard's test
    - The promotion half is `orchestrator-parked.md`'s full walk over every backlog row, and a row it clears already sits at the bottom of `## Needs a plan`
 7. Before promoting a candidate, test it against every running task under the conflict check in `orchestrator-dispatch.md`.
    - Serialize it behind a task only on one of that check's holds, and name the hold
@@ -133,7 +133,7 @@ Write `.canon/tasks/priority.md` through the `canon tasks` verbs alone, each rea
 
 The points below govern writing the board through those verbs.
 
-- `place` removes the task's backlog line in the same call, so a row never sits on both surfaces or on neither
+- `place` moves the file into or out of `.canon/tasks/backlog/` in the same call, so a task never sits on both surfaces or on neither
 - A demotion takes no position flag or `--waiting`, and refuses a row under `## In flight`, so withdraw that row's work first
 - Put the reason a row sits where it does in its Waiting on cell through `block`, since a row promoted with the cell left alone carries an order the next sweep cannot check
 - Run `canon tasks validate` after any move, which reports a hand edit the verbs would have refused

@@ -1,5 +1,5 @@
 import { existsSync, statSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { isReservedStem, tasksDir } from '@/tasks/archive'
 import { GROUP_COLUMNS, readLaunch, RETIRED_COLUMNS } from '@/tasks/board'
@@ -65,6 +65,7 @@ export function orderingPath(root: string): string {
   return join(tasksDir(root), ORDERING_FILE)
 }
 
+/** The list a board kept its parked tasks in before each one had a file in the backlog folder. */
 export function backlogPath(root: string): string {
   return join(tasksDir(root), BACKLOG_FILE)
 }
@@ -92,6 +93,11 @@ function linkTarget(cell: string): string | undefined {
 function linkText(cell: string): string {
   const match = /\[([^\]]*)\]\([^)]+\)/.exec(cell)
   return (match ? match[1] : cell).trim()
+}
+
+/** The live task a board link names, loose beside `priority.md` or parked in the backlog folder. */
+export function linkedTask(target: string): string | undefined {
+  return /^(?:backlog\/)?([^/#]+)\.md(?:#.*)?$/.exec(target)?.[1]
 }
 
 export function stemOf(target: string): string | undefined {
@@ -438,6 +444,14 @@ export function readBacklog(text: string): readonly BacklogRow[] {
   }
 
   return rows
+}
+
+/** The lines of an old board's `backlog.md`, empty once the board has moved to the folder. */
+export async function readBacklogLines(
+  root: string,
+): Promise<readonly BacklogRow[]> {
+  const path = backlogPath(root)
+  return existsSync(path) ? readBacklog(await readFile(path, 'utf8')) : []
 }
 
 export async function listTaskStems(dir: string): Promise<string[]> {

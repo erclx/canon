@@ -42,6 +42,12 @@ import {
   planAppConfig,
   scanAppConfigCitations,
 } from '@/migrate/app-config'
+import {
+  applyBacklogFolder,
+  type BacklogFolderPlan,
+  type BacklogFolderResult,
+  planBacklogFolder,
+} from '@/migrate/backlog-folder'
 import { readMigrationStatus, statusExitCode } from '@/migrate/status'
 import {
   planSurfaceRootsMove,
@@ -836,6 +842,90 @@ function toRecordLayoutRecord(
   }
 }
 
+interface BacklogFolderOptions {
+  readonly json?: boolean
+  readonly write?: boolean
+  readonly root?: string
+}
+
+/** Moves each task a `backlog.md` lists into `.canon/tasks/backlog/`, then deletes the list. */
+async function runBacklogFolder(opts: BacklogFolderOptions): Promise<number> {
+  const root = resolve(opts.root ?? process.cwd())
+  const read = await planBacklogFolder(root)
+  const applied =
+    opts.write && read.refusals.length === 0
+      ? await applyBacklogFolder(root)
+      : undefined
+  // A write reads the list again under the lock, and that plan is the one it ran.
+  const plan = applied?.plan ?? read
+
+  if (opts.json) {
+    process.stdout.write(
+      `${JSON.stringify(toBacklogFolderRecord(plan, applied))}\n`,
+    )
+  }
+
+  if (!plan.pending) {
+    logInfo('No .canon/tasks/backlog.md, so there is nothing to move.')
+    return 0
+  }
+
+  logInfo(`${plural(plan.moves.length, 'task')} to park in a file of its own.`)
+  for (const { stem, note } of plan.moves) {
+    logInfo(`  ${stem}${note ? `, keeping its note: ${note}` : ''}`)
+  }
+
+  if (plan.refusals.length > 0) {
+    logError(
+      `${plural(plan.refusals.length, 'line')} in backlog.md cannot move, so nothing will.`,
+    )
+    for (const { line, message } of plan.refusals) {
+      logError(`  "${line}" ${message}`)
+    }
+    return 1
+  }
+
+  if (!applied) {
+    logWarn('Nothing was written. Pass --write to apply this plan.')
+    return 2
+  }
+
+  if (!applied.ok) {
+    logError(`${applied.message} Run this again to finish.`)
+    return 1
+  }
+  logStep(`Moved ${plural(applied.moved, 'task')} and deleted backlog.md.`)
+
+  if (applied.failed.length > 0) {
+    logError(
+      `${plural(applied.failed.length, 'file')} still links a task's old folder.`,
+    )
+    for (const { file, message } of applied.failed) {
+      logError(`  ${file}: ${message}`)
+    }
+    return 1
+  }
+
+  return 0
+}
+
+function toBacklogFolderRecord(
+  plan: BacklogFolderPlan,
+  applied: BacklogFolderResult | undefined,
+): unknown {
+  const isRefused = plan.refusals.length > 0
+  return {
+    ok: !isRefused && applied?.ok !== false,
+    // A write that stopped after its checks may have moved some tasks.
+    wrote: applied?.plan?.pending === true && !isRefused,
+    moves: plan.moves.map(({ stem, note }) => ({
+      task: stem,
+      note: note ?? null,
+    })),
+    refusals: plan.refusals,
+  }
+}
+
 interface RuleLayoutOptions {
   readonly json?: boolean
   readonly write?: boolean
@@ -1378,6 +1468,51 @@ export function register(program: Command): void {
     )
     .action(async (opts: RecordLayoutOptions) => {
       process.exitCode = await runRecordLayout(opts)
+    })
+
+  migrate
+    .command('backlog-folder')
+    .description('Move each parked task into .canon/tasks/backlog/')
+    .helpOption('-h, --help', 'Show this help message')
+    .option('--json', 'Add a machine-readable record on stdout')
+    .option('--write', 'Apply the plan rather than reporting it')
+    .option(
+      '--root <path>',
+      'Project root, defaulting to the working directory',
+    )
+    .addHelpText(
+      'after',
+      [
+        '',
+        'Moves each task .canon/tasks/backlog.md lists into a file of its own',
+        'under .canon/tasks/backlog/, fixes the links in it and to it, and',
+        'generates the index.md there. The list is deleted last.',
+        '',
+        "Words a line holds beside its link land under the task's ## Findings",
+        'as a `Backlog note` dated the day of the move.',
+        '',
+        'The board folder is ignored by git, so read the report before --write.',
+        'A run that stopped partway is finished by running it again.',
+        '',
+        'These lines stop the whole move, and nothing is written:',
+        '  a line naming no task file',
+        '  a line naming a task that also holds a row in priority.md',
+        '  text no task can take, being a bullet with no link or added prose',
+        '',
+        'Exit codes:',
+        '  0  no backlog.md, or --write applied the whole plan',
+        '  1  a line was refused, or a write failed',
+        '  2  a plan exists and --write was not passed',
+        '',
+        'Examples:',
+        '  canon migrate backlog-folder',
+        '  canon migrate backlog-folder --write',
+        '  canon migrate backlog-folder --json',
+        '',
+      ].join('\n'),
+    )
+    .action(async (opts: BacklogFolderOptions) => {
+      process.exitCode = await runBacklogFolder(opts)
     })
 
   migrate

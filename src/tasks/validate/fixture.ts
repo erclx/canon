@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
 import { recordDir } from '@/roots/record'
 import { archiveDir, declinedDir, tasksDir } from '@/tasks/archive'
+import { backlogDir } from '@/tasks/locate'
 import {
   backlogPath,
   type Finding,
@@ -108,6 +109,18 @@ export async function seedArchivedTask(stem: string): Promise<void> {
   const archive = archiveDir(ROOT)
   mkdirSync(archive, { recursive: true })
   await writeFile(join(archive, `${stem}.md`), `# ${stem}\n`)
+}
+
+/** A task in the backlog folder, its plan linked from there. */
+export async function seedParkedTask(
+  stem: string,
+  outcomes = '- [ ] it ships',
+): Promise<void> {
+  mkdirSync(backlogDir(ROOT), { recursive: true })
+  await writeFile(
+    join(backlogDir(ROOT), `${stem}.md`),
+    `# ${stem}\n\nPlan: [feature-${stem}](../../plans/feature-${stem}.md)\n\n## Outcomes\n\n${outcomes}\n`,
+  )
 }
 
 export async function seedDeclinedTask(stem: string): Promise<void> {

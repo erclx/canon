@@ -5,8 +5,9 @@ import { listChangedFiles, resolveBaseRef } from '@/git/files'
 import { recordDir } from '@/roots/record'
 import { splitPlanSections } from '@/records/validate'
 import { type AnswersRefused, resolvePlanReference } from '@/tasks/answers'
-import { readPlanTargets, tasksDir } from '@/tasks/archive'
+import { readPlanTargets } from '@/tasks/archive'
 import { readWaveNumber } from '@/tasks/even-waves'
+import { locateTask } from '@/tasks/locate'
 import {
   type BoardRow,
   orderingPath,
@@ -204,20 +205,19 @@ interface WaitingPlan {
 /** A task may link several plans, and its one row places each of them. */
 async function waitingPlans(
   rows: readonly BoardRow[],
-  dir: string,
+  root: string,
 ): Promise<WaitingPlan[]> {
   const read = await Promise.all(
     rows
       .filter((row) => row.group === WAITING_GROUP && row.stem !== undefined)
       .map(async (row) => {
-        const file = join(dir, `${row.stem}.md`)
-        if (!existsSync(file)) return []
+        const task = row.stem && locateTask(root, row.stem)
+        if (!task) return []
 
         const wave = readWaveNumber(row.waiting ?? '')
-        return readPlanTargets(await readFile(file, 'utf8')).map((target) => ({
-          stem: stemOf(target),
-          wave,
-        }))
+        return readPlanTargets(await readFile(task.path, 'utf8')).map(
+          (target) => ({ stem: stemOf(target), wave }),
+        )
       }),
   )
 
@@ -242,13 +242,12 @@ async function readRows(
 
   const { rows } = readBoard(await readFile(ordering, 'utf8'))
   const ownStem = stemOf(own)
-  const dir = tasksDir(root)
 
   const running = await Promise.all(
     rows
       .filter((row) => row.group === DISPATCH_GROUP)
       .map(async (row) => {
-        const plan = (await rowPlan(row, dir))?.plan
+        const plan = (await rowPlan(row, root))?.plan
         return {
           label: row.label,
           plan: plan === undefined ? undefined : stemOf(plan),
@@ -260,7 +259,7 @@ async function readRows(
   return {
     read: true,
     rows: running.filter((row) => row.plan !== ownStem),
-    waiting: await waitingPlans(rows, dir),
+    waiting: await waitingPlans(rows, root),
   }
 }
 

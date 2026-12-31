@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tasksDir } from '@/tasks/archive'
 import { type ListOutcome, listTasks } from '@/tasks/list'
+import { backlogDir } from '@/tasks/locate'
 import { backlogPath, orderingPath, validateBoard } from '@/tasks/validate'
 
 let ROOT: string
@@ -42,6 +43,13 @@ async function seed(
   )
   await Promise.all(
     stems.map((stem) => writeFile(join(dir, `${stem}.md`), '', 'utf8')),
+  )
+}
+
+async function seedParked(...stems: string[]): Promise<void> {
+  mkdirSync(backlogDir(ROOT), { recursive: true })
+  await Promise.all(
+    stems.map((stem) => writeFile(join(backlogDir(ROOT), `${stem}.md`), '')),
   )
 }
 
@@ -105,6 +113,20 @@ describe('listTasks', () => {
     await seed(group('## Run now', 'a'), ['a'], 'a')
 
     expect(readinessOf(await listTasks(ROOT), 'a')).toBe('both')
+  })
+
+  it('should read a file in the backlog folder as backlog', async () => {
+    await seed(group('## Run now', 'a'), [], 'a')
+    await seedParked('p')
+
+    expect(readinessOf(await listTasks(ROOT), 'p')).toBe('backlog')
+  })
+
+  it('should read a parked file that also holds a row as both', async () => {
+    await seed(group('## Run now', 'p'), [])
+    await seedParked('p')
+
+    expect(readinessOf(await listTasks(ROOT), 'p')).toBe('both')
   })
 
   it('should skip a session map file', async () => {

@@ -21,6 +21,7 @@ import {
   listTaskStems,
   tasksDir,
 } from '@/tasks/archive'
+import { backlogDir } from '@/tasks/locate'
 
 /** Every label in the corpus today stops here before rolling to the next major. */
 const MINOR_ROLLOVER = 9
@@ -203,9 +204,11 @@ function highestOf(
 }
 
 async function readStems(root: string): Promise<string[]> {
-  const settled = [archiveDir(root), declinedDir(root)].filter((candidate) =>
-    existsSync(candidate),
-  )
+  const settled = [
+    backlogDir(root),
+    archiveDir(root),
+    declinedDir(root),
+  ].filter((candidate) => existsSync(candidate))
   const dirs = [tasksDir(root), ...settled]
 
   return (await Promise.all(dirs.map((d) => listTaskStems(d)))).flat()
@@ -213,8 +216,8 @@ async function readStems(root: string): Promise<string[]> {
 
 /**
  * Reports the next unused phase label, read off the true maximum across
- * `.canon/tasks/` and its `archive/` and `declined/`, since a scan of the live
- * board alone misses labels already spent. It reports and never writes.
+ * `.canon/tasks/` and its `backlog/`, `archive/`, and `declined/`, since a scan
+ * of the board alone misses labels already spent. It reports and never writes.
  */
 export async function nextLabel(root: string): Promise<LabelOutcome> {
   const dir = tasksDir(root)

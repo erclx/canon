@@ -282,7 +282,7 @@ describe('canon tasks place --group backlog', () => {
       ok: true,
       root,
       task: 'v1.0-one',
-      path: '.canon/tasks/backlog.md',
+      path: '.canon/tasks/backlog/v1.0-one.md',
       group: 'backlog',
       from: 'Needs a plan',
       position: null,

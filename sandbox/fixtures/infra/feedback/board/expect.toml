@@ -3,7 +3,7 @@ purpose = "canon feedback --board, run beside a toolkit checkout holding a board
 paths = [
   { path = "install/board-stdout.log", why = "The stdout a caller reads the task's path from." },
   { path = "install/board-status.txt", why = "The exit status the run captured." },
-  { path = "canon/.canon/tasks/v01.0-feedback-cli-canon-feedback.md", why = "The task, under the first label an empty board allocates." },
+  { path = "canon/.canon/tasks/backlog/v01.0-feedback-cli-canon-feedback.md", why = "The task, under the first label an empty board allocates." },
 ]
 
 absent = [
@@ -12,7 +12,7 @@ absent = [
 
 [[content]]
 path = "install/board-stdout.log"
-pattern = 'canon/\.canon/tasks/v01.0-feedback-cli-canon-feedback\.md$'
+pattern = 'canon/\.canon/tasks/backlog/v01.0-feedback-cli-canon-feedback\.md$'
 why = "Prints the path of the task, which canon-feedback branches on to report it and tell an orchestrator."
 
 [[content]]
@@ -21,11 +21,11 @@ pattern = '^0$'
 why = "Filed rather than refused."
 
 [[content]]
-path = "canon/.canon/tasks/v01.0-feedback-cli-canon-feedback.md"
+path = "canon/.canon/tasks/backlog/v01.0-feedback-cli-canon-feedback.md"
 pattern = '- \[ \] Outcome: File the report as a task'
 why = "The proposed fix became the task's one outcome."
 
 [[content]]
-path = "canon/.canon/tasks/backlog.md"
+path = "canon/.canon/tasks/backlog/index.md"
 pattern = 'v01.0-feedback-cli-canon-feedback\.md'
-why = "The task has its backlog line, since a task file with no line is one nobody finds."
+why = "The backlog index lists the task, since a session reads the index to find it."

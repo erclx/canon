@@ -13,6 +13,7 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import { readIssues } from '@/tasks/closes'
+import { backlogDir } from '@/tasks/locate'
 
 /** The parenthesis an item heading closes on, holding its issue numbers and perhaps a word on which part. */
 const HEADING_ISSUES = /\((#\d+\b[^()]*)\)\s*$/
@@ -114,6 +115,7 @@ export async function readFolderIssues(
     readClusterFiles(folder),
     readGroups(folder),
     readTasks(root, tasksDir(root), 'live'),
+    readTasks(root, backlogDir(root), 'live'),
     readTasks(root, archiveDir(root), 'shipped'),
     readTasks(root, declinedDir(root), 'declined'),
   ])

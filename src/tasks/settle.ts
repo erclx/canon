@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { shellQuote } from '@/cli/shell-quote'
 import {
+  archivedTasks,
   archiveDir,
   type ArchiveRefusal,
   checkArchive,
@@ -78,7 +79,11 @@ async function readArchived(
   const dir = archiveDir(root)
   if (!existsSync(dir)) return { state: 'no-task' }
 
-  const tasks = await matchByPullRequest(dir, await listTaskStems(dir), number)
+  const matched = await matchByPullRequest(
+    archivedTasks(root, await listTaskStems(dir)),
+    number,
+  )
+  const tasks = matched.map(({ stem }) => stem)
   if (tasks.length === 0) return { state: 'no-task' }
 
   const stopped = await stoppedArchives(root)

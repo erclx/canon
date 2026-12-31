@@ -1,7 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdirSync } from 'node:fs'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tasksDir } from '@/tasks/archive'
+import { backlogDir } from '@/tasks/locate'
 import {
   recordPlan,
   clearPendingBranch,
@@ -731,5 +733,55 @@ describe('recordPlan', () => {
     const outcome = await recordPlan(ROOT, stem, 'does-not-exist')
 
     expect(outcome).toMatchObject({ ok: false, reason: 'no-plan' })
+  })
+})
+
+describe('a task parked in the backlog folder', () => {
+  const parked = (stem: string): string => join(backlogDir(ROOT), `${stem}.md`)
+
+  async function park(plan?: string): Promise<string> {
+    const stem = await seedTask({ plan })
+    const text = (await readTask(stem)).replaceAll('(../', '(../../')
+    mkdirSync(backlogDir(ROOT))
+    await writeFile(parked(stem), text)
+    await rm(join(tasksDir(ROOT), `${stem}.md`))
+    return stem
+  }
+
+  it('should take a pull request found through its plan', async () => {
+    const stem = await park('feature-trigger')
+
+    const outcome = await recordPullRequest(
+      ROOT,
+      { kind: 'plan', plan: 'feature-trigger' },
+      673,
+    )
+
+    expect(outcome).toMatchObject({ ok: true, stem, path: parked(stem) })
+    expect(await readFile(parked(stem), 'utf8')).toContain('Pull request: #673')
+  })
+
+  it('should be found by the branch its plan derives', async () => {
+    const stem = await park('feature-trigger')
+
+    const outcome = await recordPullRequest(
+      ROOT,
+      { kind: 'branch', branches: ['feat/trigger'] },
+      673,
+    )
+
+    expect(outcome).toMatchObject({ ok: true, stem })
+  })
+
+  it('should link a plan from the folder it sits in', async () => {
+    const stem = await park()
+    await seedPlan('worktree-scratch-routing')
+
+    const outcome = await recordPlan(ROOT, stem, 'worktree-scratch-routing')
+
+    expect(outcome).toMatchObject({ ok: true, path: parked(stem) })
+    expect(await readFile(parked(stem), 'utf8')).toContain(
+      'Plan: [feature-worktree-scratch-routing](../../plans/feature-worktree-scratch-routing.md)',
+    )
   })
 })

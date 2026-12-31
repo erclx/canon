@@ -58,7 +58,7 @@ function reportValidation(
     intro('canon tasks validate')
     logStep('Board')
     logInfo(
-      `${outcome.rows} row(s) across the readiness groups, ${outcome.backlog} backlog line(s), ${outcome.tasks} task file(s), ${outcome.declined} declined`,
+      `${outcome.rows} row(s) across the readiness groups, ${outcome.backlog} on the backlog, ${outcome.tasks} task file(s), ${outcome.declined} declined`,
     )
 
     logStep(outcome.findings.length === 0 ? 'Clean' : 'Findings')
@@ -217,7 +217,8 @@ export function registerValidate(tasks: Command): void {
         'Checks:',
         '  every In flight row resolves to a plan file through its task',
         '  no Needs a plan row has a live plan, and every Up next row has one',
-        '  every task file carries a board row or a backlog line, never both',
+        '  every task file holds a board row or sits in .canon/tasks/backlog/,',
+        '  never both and never in two folders, with an old backlog.md still read',
         '  no task carries more than one row',
         '  every In flight row names the files it touches',
         '  every Touches cell matches what its plans derive',

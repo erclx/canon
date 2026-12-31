@@ -80,23 +80,23 @@ Never promote an item the record lists as `pendingPick`, since its answer waits 
 A task file with no row is a dropped task, so name its surface in the same pass that creates it. The test is in `${CLAUDE_SKILL_DIR}/references/backlog.md`, and the board shape in `${CLAUDE_SKILL_DIR}/references/board.md` beside it.
 
 - A task plausibly planned within the next few waves takes a row under `## Needs a plan` in `.canon/tasks/priority.md`, through `canon tasks place <stem> --group needs-a-plan --waiting "<reason>"`.
-- Any other task takes a line in `.canon/tasks/backlog.md`, which is unordered, through `canon tasks place <stem> --group backlog`.
+- Any other task is parked in `.canon/tasks/backlog/`, which is unordered, through `canon tasks place <stem> --group backlog`, which moves the file.
 
 Position a board row against its siblings with `--before <stem>` or `--after <stem>`, and state what it ranks against in the reason, in the words `### The needs-a-plan cell` of that board reference lists.
 
 ### Check for a live orchestrator
 
-Check the roster before writing either file. Read `canon sessions list --self --json` for this session's own `sessionId` and `name`, then match a row in `canon sessions list --json` against three tests.
+Check the roster before placing the task. Read `canon sessions list --self --json` for this session's own `sessionId` and `name`, then match a row in `canon sessions list --json` against three tests.
 
 - Its `repository` matches this session's own, and its `sessionId` differs
 - Its `name` starts with `orchestrator-`, the convention every hand-launched controller here uses, which excludes every `worker-` and `planner-` session
 - Treat a refusal from either call the same as a roster read that failed
 
-| Roster read                                                                | Act                                                                                                     |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Found**                                                                  | Write neither file. Report the surface and reason, and message that session so it places the row itself |
-| **Not found**, and this session's name starts with `worker-` or `planner-` | Write neither file, since both role bodies ban a board write. Report the row and its surface.           |
-| **Not found otherwise**, or the read fails                                 | Place the row through `canon tasks place`. A failed read looks like a solo project.                     |
+| Roster read                                                                | Act                                                                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Found**                                                                  | Place nothing. Report the surface and reason, and message that session so it places the task itself |
+| **Not found**, and this session's name starts with `worker-` or `planner-` | Place nothing, since both role bodies ban a board write. Report the task and its surface.           |
+| **Not found otherwise**, or the read fails                                 | Place it through `canon tasks place`. A failed read looks like a solo project.                      |
 
 Say which branch fired and why in the report. A placement with no stated reason is one the next sweep re-derives from nothing.
 
@@ -136,7 +136,7 @@ Say which read fired, since "No task points at this" is true of every state and 
 
 Read `${CLAUDE_SKILL_DIR}/references/decline.md` when the request names a task decided against. It carries gathering the reason, the `canon tasks decline` call, the route for each refusal, and the prose to clear afterwards.
 
-Never move the file, edit `priority.md` or `backlog.md`, or regenerate the index by hand, since the command owns all three.
+Never move the file, edit `priority.md`, or regenerate an index by hand, since the command owns all three.
 
 ## Output
 

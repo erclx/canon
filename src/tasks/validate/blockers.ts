@@ -7,8 +7,8 @@ import {
   readOutcomes,
   readPendingBranches,
   readPullRequest,
-  tasksDir,
 } from '@/tasks/archive'
+import { liveTasks, locateTask } from '@/tasks/locate'
 import type { TrunkReader } from '@/tasks/trunk'
 import type {
   BoardGroup,
@@ -18,7 +18,7 @@ import type {
 } from '@/tasks/validate/types'
 import {
   linkTargets,
-  stemOf,
+  linkedTask,
   readPaths,
   sharesPath,
   RANK_VERB,
@@ -90,12 +90,12 @@ async function readLabelFolders(root: string): Promise<LabelFolders> {
   const read = async (dir: string): Promise<string[]> =>
     existsSync(dir) ? listTaskStems(dir) : []
   const [live, archived, declined] = await Promise.all([
-    read(tasksDir(root)),
+    liveTasks(root),
     read(archiveDir(root)),
     read(declinedDir(root)),
   ])
 
-  return { live, archived, declined }
+  return { live: live.map(({ stem }) => stem), archived, declined }
 }
 
 /** Where a blocker clause ends. A comma after a label ends it, a dot inside a filename does not, and `and` does not. */
@@ -168,10 +168,7 @@ export async function readBlockerClauses(
   const folders = await readLabelFolders(root)
 
   const read = (text: string): string[] => {
-    const cited = linkTargets(text)
-      .map((target) => target.split('#')[0])
-      .filter((target) => target && !target.includes('/'))
-      .map((target) => stemOf(target))
+    const cited = linkTargets(text).map((target) => linkedTask(target))
     const bare = bareLabels(text.replace(/\uE000\d+\uE001/g, ' '), folders)
     const labels = bare.kind === 'stems' ? bare.stems : []
     return [
@@ -225,9 +222,9 @@ async function checkCitedTask(
   root: string,
   trunk: TrunkReader,
 ): Promise<CitedResult> {
-  const live = join(tasksDir(root), `${cited}.md`)
+  const live = locateTask(root, cited)
 
-  if (!existsSync(live)) {
+  if (!live) {
     if (existsSync(join(archiveDir(root), `${cited}.md`))) {
       return settled(group, subject, `waits on ${cited}, which is archived.`)
     }
@@ -259,7 +256,7 @@ async function checkCitedTask(
     }
   }
 
-  const text = await readFile(live, 'utf8')
+  const text = await readFile(live.path, 'utf8')
   const { open, closed, operator } = readOutcomes(text)
   if (open.length > 0 || closed.length + operator.length === 0) {
     return nothing()

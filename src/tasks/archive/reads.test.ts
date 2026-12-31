@@ -439,6 +439,14 @@ describe('rebaseRelativeLinks', () => {
     )
   })
 
+  it('should re-resolve the target of a reference-style link', () => {
+    const text = 'See [the other][o].\n\n[o]: other.md\n'
+
+    expect(rebaseRelativeLinks(text, FROM, TO)).toBe(
+      'See [the other][o].\n\n[o]: ../other.md\n',
+    )
+  })
+
   it('should leave a link inside a fenced block alone', () => {
     const text = '```md\n[x](../plans/feature-x.md)\n```\n'
 

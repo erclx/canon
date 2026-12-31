@@ -9,7 +9,7 @@ The Decline mode of `task-create`. The session reads this file when the request 
 
 - Read `${CLAUDE_SKILL_DIR}/references/tasks-decline.md` first, for the declined folder, the `Declined:` line, and what the move does to a plan and a board row
 - A declined task carries no `post-merge` hook of its own, so every decline request arrives here directly
-- `canon tasks decline` moves the file, edits `priority.md` or `backlog.md`, and regenerates the index as one unit. Do none of the three by hand.
+- `canon tasks decline` moves the file out of `.canon/tasks/` or its `backlog/` folder, edits `priority.md`, and regenerates the indexes as one unit. Do none of the three by hand.
 
 ## Step 1: gather the reason
 
@@ -35,11 +35,11 @@ A successful decline returns one record whose fields match `canon tasks archive`
 | -------------------- | ------------------------------------------------------------------------ |
 | `from`, `to`         | The task's old and new path                                              |
 | `priorityRowRemoved` | Whether a `priority.md` row was dropped                                  |
-| `backlogRowRemoved`  | Whether a `backlog.md` row was dropped                                   |
+| `backlogRowRemoved`  | Whether the task left the backlog                                        |
 | `indexRegenerated`   | Whether the index was rewritten                                          |
 | `plans`              | A `from` and `to` per live plan the task last cited, empty if none moved |
 
-A task can be declined straight off `backlog.md`, so decline checks that file as well as `priority.md`. Archive does the same and reports the same two fields.
+A parked task is declined straight from `.canon/tasks/backlog/`, with no move onto the board first. Archive does the same and reports the same two fields.
 
 ## Step 3: route on a refusal
 
@@ -57,4 +57,4 @@ Never move a plan by hand from this skill. The command carries the plan along wh
 
 ## Step 4: clear prose naming the task
 
-The command drops the row from `.canon/tasks/priority.md` or `.canon/tasks/backlog.md` and leaves prose alone. Remove any sentence that still names the declined task or counts the changed rows, since a stale count reads as board state.
+The command drops the row from `.canon/tasks/priority.md` or takes the file out of `.canon/tasks/backlog/`, and leaves prose alone. Remove any sentence that still names the declined task or counts the changed rows, since a stale count reads as board state.

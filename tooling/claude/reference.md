@@ -14,7 +14,7 @@ The claude stack installs the Claude Code workflow into a project through `canon
 
 ## Record folders
 
-- `.canon/tasks/` holds one file per task plus a generated `index.md`, local scratch only, with `archive/` holding the tasks that shipped
+- `.canon/tasks/` holds one file per task plus a generated `index.md`, local scratch only, with `backlog/` holding parked tasks and `archive/` the ones that shipped
 - `.canon/plans/` holds execution detail for multi-step tasks, and `canon tasks archive` moves a `feature-*.md` plan into `archive/` when the `post-merge` hook archives its task
 - `.canon/review/` holds the reports a review or measurement skill writes, such as `ui-performance-<slug>.md`
 - `.canon/tmp/` is ephemeral scratch, safe to delete without loss

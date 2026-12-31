@@ -461,7 +461,8 @@ describe('filing a report', () => {
       const filed = await file(report(), { args: ['--board'] })
 
       expect(filed.exitCode).toBe(0)
-      expect(filed.stdout).toBe(join(tasks, tasksIn(tasks)[0] ?? 'no task'))
+      const backlog = join(tasks, 'backlog')
+      expect(filed.stdout).toBe(join(backlog, tasksIn(backlog)[0] ?? 'no task'))
       expect(filed.labels).toEqual([])
     },
     RUN_TIMEOUT_MS,

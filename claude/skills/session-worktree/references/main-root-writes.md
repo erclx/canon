@@ -71,9 +71,9 @@ A denied permission is a decision about the action, whether it gives a reason or
 
 ## The index cost
 
-A shell write skips every `PostToolUse` hook, since those match `Write|Edit|MultiEdit` and never fire on `Bash`. No hook indexes `.canon/plans/` or `.canon/review/`, so the cost lands on the generated `index.md` under `.canon/tasks/` alone.
+A shell write skips every `PostToolUse` hook, since those match `Write|Edit|MultiEdit` and never fire on `Bash`. No hook indexes `.canon/plans/` or `.canon/review/`, so the cost lands on the generated `index.md` under `.canon/tasks/` alone, or the one in `.canon/tasks/backlog/` for a parked task.
 
-Regenerate after a shell write there with the command below. Skip it when the verb that made the write already calls it, as `canon tasks archive` does.
+Regenerate after a shell write there with the command below, naming `.canon/tasks/backlog/index.md` after a write to a parked task. Skip it when the verb that made the write already calls it, as `canon tasks archive` and `canon tasks place` do.
 
 ```bash
 canon indexes regen --no-stage --root <main-root> <main-root>/.canon/tasks/index.md

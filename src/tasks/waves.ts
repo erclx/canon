@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import type { LinesRefused } from '@/dispatch/lines'
 import { readWaveLimit } from '@/dispatch/wave-limit'
 import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
@@ -10,7 +10,7 @@ import {
   type SplitNotes,
   splitNotes,
 } from '@/tasks/apply-waves'
-import { readPlanTargets, tasksDir } from '@/tasks/archive'
+import { readPlanTargets } from '@/tasks/archive'
 import {
   type BoardRefused,
   type NotesWritten,
@@ -22,6 +22,7 @@ import {
   type QueuedRow,
   readWaveNumber,
 } from '@/tasks/even-waves'
+import { locateTask } from '@/tasks/locate'
 import { covers, otherPlans, readDeclarations } from '@/tasks/reach'
 import { gitTrunkReader, type TrunkReader } from '@/tasks/trunk'
 import {
@@ -160,11 +161,11 @@ async function rowPlans(
   row: Pick<BoardRow, 'stem'>,
   root: string,
 ): Promise<PlanResolved[]> {
-  const file = join(tasksDir(root), `${row.stem}.md`)
-  if (!row.stem || !existsSync(file)) return []
+  const task = row.stem && locateTask(root, row.stem)
+  if (!task) return []
 
-  return readPlanTargets(await readFile(file, 'utf8'))
-    .map((target) => resolvePlanReference(root, target))
+  return readPlanTargets(await readFile(task.path, 'utf8'))
+    .map((target) => resolvePlanReference(root, target, task.dir))
     .flatMap((resolved) => (resolved.ok ? [resolved] : []))
 }
 
@@ -288,7 +289,7 @@ async function readQueue(
   const onBoard = new Set([...queued, ...running].map((holder) => holder.stem))
   const live = (holder: Holder, stem: string) =>
     stem !== holder.stem &&
-    (onBoard.has(stem) || existsSync(join(tasksDir(root), `${stem}.md`)))
+    (onBoard.has(stem) || locateTask(root, stem) !== undefined)
 
   const reads = await Promise.all(
     queued.map(async (holder) => {

@@ -1,11 +1,11 @@
 ---
 title: Board reference
-description: Readiness groups, row cells, and ordering for priority.md, the unordered backlog.md beside it, and the generated index under .canon/tasks/
+description: Readiness groups, row cells, and ordering for priority.md, and the generated index beside it under .canon/tasks/
 ---
 
 # Board reference
 
-Applies to `.canon/tasks/priority.md`, `.canon/tasks/backlog.md`, and `.canon/tasks/index.md`, the three files beside the tasks that say which one runs next. Update `priority.md` when a task is filed, planned, dispatched, or blocked, and `backlog.md` whenever the board is swept.
+Applies to `.canon/tasks/priority.md` and `.canon/tasks/index.md`, the two files beside the tasks that say which one runs next. Update `priority.md` when a task is filed, planned, dispatched, or blocked, and park what is no longer near-term whenever the board is swept.
 
 ## Contents
 
@@ -18,7 +18,7 @@ Applies to `.canon/tasks/priority.md`, `.canon/tasks/backlog.md`, and `.canon/ta
 
 ## Scope
 
-Governs the board files under `.canon/tasks/`: the readiness groups and their columns in `priority.md`, row order and the reason each row states, the backlog beside it, and the generated index.
+Governs the board files under `.canon/tasks/`: the readiness groups and their columns in `priority.md`, row order and the reason each row states, and the generated index.
 
 Does not govern:
 
@@ -38,12 +38,12 @@ A board failing these is non-conforming even when it satisfies every shape rule 
 
 ## The files
 
-`canon tasks list` reports each task's readiness from `priority.md` and `backlog.md`, so a reader never infers it from the folder.
+`canon tasks list` reports each task's readiness from `priority.md` and the backlog folder, so a reader never works it out by hand.
 
 | File          | Rule                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------- |
 | `priority.md` | Required. Carries execution order and what each task waits on                             |
-| `backlog.md`  | Optional. A project whose every task would be planned soon carries none                   |
+| `backlog/`    | Optional. Holds the parked tasks and an index of its own, generated the same way          |
 | `index.md`    | Generated from sibling frontmatter by a hook passing the changed path. Never hand-edit it |
 
 The folder is gitignored, so the whole-repo index walk skips it. The catalog filters nothing and carries a row per sibling, handoffs included, so a reader taking every row as a task reports the handoffs as queued work.
@@ -193,7 +193,7 @@ description: One line on what the board covers
 
 ## The backlog
 
-When a task sits on `backlog.md` rather than the board, and that file's shape, are in `backlog.md` beside this file.
+When a task is parked in `.canon/tasks/backlog/` rather than rowed here, and what that folder holds, are in `backlog.md` beside this file.
 
 ## Validation
 

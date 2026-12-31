@@ -19,6 +19,7 @@ import {
   rewriteNotes,
   touchesCell,
 } from '@/tasks/board'
+import { backlogDir } from '@/tasks/locate'
 import { backlogPath, orderingPath, validateBoard } from '@/tasks/validate'
 
 let ROOT: string
@@ -59,6 +60,10 @@ async function seedTask(
     `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}${names}## Outcomes\n\n- [ ] it ships\n`,
   )
 }
+
+const loosePath = (stem: string): string => join(tasksDir(ROOT), `${stem}.md`)
+const parkedPath = (stem: string): string =>
+  join(backlogDir(ROOT), `${stem}.md`)
 
 async function seedPlan(slug: string, files: readonly string[]): Promise<void> {
   const dir = recordDir(ROOT, 'plans')
@@ -632,6 +637,37 @@ const IN_FLIGHT = [
 ]
 
 describe('placeTask', () => {
+  it('should move a parked file back beside the board', async () => {
+    await seedPlan('one', ['src/a.ts'])
+    await seedTask('v1.0-one', { plans: ['one'] })
+    await seedBoard(...UP_NEXT)
+    await moveToBacklog(ROOT, 'v1.0-one')
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'Up next', {
+      waiting: 'Planned',
+    })
+
+    expect(outcome).toMatchObject({ ok: true, from: 'backlog', backlog: true })
+    expect(existsSync(loosePath('v1.0-one'))).toBe(true)
+    expect(existsSync(parkedPath('v1.0-one'))).toBe(false)
+    expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
+      '| [v1.0-one: A task](v1.0-one.md) | [1 file](../plans/feature-one.md)',
+    )
+  })
+
+  it('should leave a parked file where it is when the group refuses the row', async () => {
+    await seedTask('v1.0-one')
+    await seedBoard(...NEEDS_A_PLAN)
+    await moveToBacklog(ROOT, 'v1.0-one')
+
+    const outcome = await placeTask(ROOT, 'v1.0-one', 'Up next', {
+      waiting: 'Planned',
+    })
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'group-rule' })
+    expect(existsSync(parkedPath('v1.0-one'))).toBe(true)
+  })
+
   it('should place a backlog task and remove its backlog line in the same call', async () => {
     await seedTask('v1.0-one')
     await seedBoard(...NEEDS_A_PLAN)
@@ -1066,200 +1102,6 @@ describe('placeTask', () => {
 
       expect(outcome).toMatchObject({ ok: true, position: 2 })
     })
-  })
-})
-
-describe('moveToBacklog', () => {
-  const BACKLOG_LEAD = [
-    '---',
-    'title: Backlog',
-    'description: What nobody is scheduling',
-    '---',
-    '',
-    '# Backlog',
-    '',
-    'Unordered. Nothing here is scheduled.',
-    '',
-  ].join('\n')
-
-  async function seedBacklog(list = ''): Promise<void> {
-    mkdirSync(tasksDir(ROOT), { recursive: true })
-    await writeFile(
-      backlogPath(ROOT),
-      list ? `${BACKLOG_LEAD}\n${list}\n` : BACKLOG_LEAD,
-    )
-  }
-
-  async function readLines(): Promise<string[]> {
-    const text = await readFile(backlogPath(ROOT), 'utf8')
-    return text.split('\n').filter((line) => line.startsWith('- '))
-  }
-
-  it('should move a Needs a plan row to one backlog line', async () => {
-    await seedTask('v1.0-one', { title: 'v1.0: One' })
-    await seedTask('v1.1-two')
-    await seedBoard(
-      ...NEEDS_A_PLAN,
-      '| [v1.0: One](v1.0-one.md) | Not planned yet |',
-      '| [v1.1: Two](v1.1-two.md) | Not planned yet |',
-    )
-    await seedBacklog()
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(outcome).toMatchObject({ ok: true, from: 'Needs a plan' })
-    expect(await stemsUnder('Needs a plan')).toEqual(['v1.1-two'])
-    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
-  })
-
-  it('should leave the task on one surface, as the board checker reads it', async () => {
-    await seedTask('v1.0-one')
-    await seedBoard(
-      ...NEEDS_A_PLAN,
-      '| [v1.0: One](v1.0-one.md) | Not planned yet |',
-    )
-
-    await moveToBacklog(ROOT, 'v1.0-one')
-
-    const checked = await validateBoard(ROOT)
-    expect(checked).toMatchObject({ ok: true, rows: 0, backlog: 1 })
-    expect(checked).toMatchObject({ findings: [] })
-  })
-
-  it('should give a task on no surface a line and leave the board unwritten', async () => {
-    await seedTask('v1.0-one', { title: 'v1.0: One' })
-    await seedBoard(...NEEDS_A_PLAN)
-    const before = await readFile(orderingPath(ROOT), 'utf8')
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(outcome).toMatchObject({ ok: true, from: undefined })
-    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
-    expect(await readFile(orderingPath(ROOT), 'utf8')).toBe(before)
-  })
-
-  it('should put the first line under the lead paragraph', async () => {
-    await seedTask('v1.0-one', { title: 'v1.0: One' })
-    await seedBoard(...NEEDS_A_PLAN)
-    await seedBacklog()
-
-    await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(await readFile(backlogPath(ROOT), 'utf8')).toBe(
-      `${BACKLOG_LEAD}\n- [v1.0: One](v1.0-one.md)\n`,
-    )
-  })
-
-  it.each([
-    ['first', 'v1.0-a', ['v1.0-a', 'v1.1-b', 'v1.3-d']],
-    ['between two', 'v1.2-c', ['v1.1-b', 'v1.2-c', 'v1.3-d']],
-    ['last', 'v1.4-e', ['v1.1-b', 'v1.3-d', 'v1.4-e']],
-  ])(
-    'should keep the list sorted for a line landing %s',
-    async (_, stem, order) => {
-      await seedTask(stem, { title: stem })
-      await seedBoard(...NEEDS_A_PLAN)
-      await seedBacklog('- [v1.1-b](v1.1-b.md)\n- [v1.3-d](v1.3-d.md)')
-
-      await moveToBacklog(ROOT, stem)
-
-      expect(await readLines()).toEqual(
-        order.map((each) => `- [${each}](${each}.md)`),
-      )
-    },
-  )
-
-  it('should create a backlog for a board carrying none', async () => {
-    await seedTask('v1.0-one', { title: 'v1.0: One' })
-    await seedBoard(...NEEDS_A_PLAN)
-
-    await moveToBacklog(ROOT, 'v1.0-one')
-
-    const text = await readFile(backlogPath(ROOT), 'utf8')
-    expect(text).toMatch(/^---\ntitle: Backlog\n/)
-    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
-  })
-
-  it('should create an ordering file of three empty groups for a board carrying none', async () => {
-    await seedTask('v1.0-one', { title: 'v1.0: One' })
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    const { groups } = parsed(await readFile(orderingPath(ROOT), 'utf8'))
-    expect(outcome).toMatchObject({ ok: true, from: undefined })
-    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
-    expect(groups).toEqual({
-      'In flight': [],
-      'Up next': [],
-      'Needs a plan': [],
-    })
-  })
-
-  it('should refuse a task already in the backlog rather than duplicate it', async () => {
-    await seedTask('v1.0-one')
-    await seedBoard(...NEEDS_A_PLAN)
-    await seedBacklog('- [v1.0: One](v1.0-one.md)')
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(outcome).toMatchObject({ ok: false, reason: 'in-backlog' })
-    expect(await readLines()).toEqual(['- [v1.0: One](v1.0-one.md)'])
-  })
-
-  it('should refuse a row under In flight and write neither file', async () => {
-    await seedTask('v1.0-one')
-    await seedBoard(
-      ...IN_FLIGHT,
-      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
-    )
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(outcome).toMatchObject({ ok: false, reason: 'in-flight' })
-    expect(await stemsUnder('In flight')).toEqual(['v1.0-one'])
-    expect(existsSync(backlogPath(ROOT))).toBe(false)
-  })
-
-  it('should refuse a task with no file and write no dangling line', async () => {
-    await seedBoard(...NEEDS_A_PLAN)
-
-    const outcome = await moveToBacklog(ROOT, 'v1.0-one')
-
-    expect(outcome).toMatchObject({ ok: false, reason: 'no-match' })
-    expect(existsSync(backlogPath(ROOT))).toBe(false)
-  })
-
-  it.each([
-    ['a blocker', { waiting: 'the gate' }],
-    ['the top position', { position: { at: 'top' } }],
-    ['the bottom position', { position: { at: 'bottom' } }],
-    ['a sibling below', { position: { before: 'v1.1-two' } }],
-    ['a sibling above', { position: { after: 'v1.1-two' } }],
-  ] as const)(
-    'should refuse %s, which the backlog has no place for',
-    async (_, options) => {
-      await seedTask('v1.0-one')
-      await seedBoard(...NEEDS_A_PLAN)
-
-      const outcome = await moveToBacklog(ROOT, 'v1.0-one', options)
-
-      expect(outcome).toMatchObject({ ok: false, reason: 'bad-input' })
-      expect(existsSync(backlogPath(ROOT))).toBe(false)
-    },
-  )
-
-  it('should lose no line when a move down races a move up', async () => {
-    await seedTask('v1.0-one')
-    await seedTask('v1.1-two')
-    await seedBoard(...NEEDS_A_PLAN)
-    await seedBacklog('- [v1.0: One](v1.0-one.md)')
-
-    await Promise.all([
-      placeTask(ROOT, 'v1.0-one', 'Needs a plan', { waiting: 'Not planned' }),
-      moveToBacklog(ROOT, 'v1.1-two'),
-    ])
-
-    expect(await readLines()).toEqual(['- [v1.1-two: A task](v1.1-two.md)'])
   })
 })
 

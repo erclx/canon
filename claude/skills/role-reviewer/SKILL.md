@@ -59,7 +59,7 @@ As the code reviewer of a pull request that changes a screen, settle the operato
 
 ## The board is read-only
 
-- Never write `.canon/tasks/priority.md`, `.canon/tasks/backlog.md`, a task file, or a plan. Each is gitignored, so an overwrite drops content no history holds.
+- Never write `.canon/tasks/priority.md`, a file in `.canon/tasks/backlog/`, any other task file, or a plan. Each is gitignored, so an overwrite drops content no history holds.
 - Leave the cross-feature call alone. Which pull requests collide and what merges first stay with the controlling session, which holds the wave this session sees one slice of.
 
 ## The channel

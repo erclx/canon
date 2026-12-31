@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkDeferrals, readDeferralRoot } from '@/records/deferred'
 import { archiveDir, declinedDir, tasksDir } from '@/tasks/archive'
+import { backlogDir } from '@/tasks/locate'
 
 const CONTEXT = {
   filed: new Set(['v223.1-live-row', 'v100.2-archived-row']),
@@ -113,6 +114,18 @@ describe('readDeferralRoot', () => {
       'v1.0-live',
     ])
     expect(context && [...context.declined]).toEqual(['v0.8-dropped'])
+  })
+
+  it('should count a parked task as filed', async () => {
+    seed(tasksDir(root), 'v1.0-live.md')
+    seed(backlogDir(root), 'v1.1-parked.md', 'index.md')
+
+    const context = await readDeferralRoot(root)
+
+    expect(context && [...context.filed].sort()).toEqual([
+      'v1.0-live',
+      'v1.1-parked',
+    ])
   })
 
   it('should read an empty board as a context filing nothing', async () => {

@@ -5,6 +5,7 @@ import { regenOne } from '@/indexes/regen'
 import { tasksDir } from '@/tasks/archive'
 import { type BoardRefusal, moveToBacklog } from '@/tasks/board'
 import { claimLabel, type LabelRefused } from '@/tasks/label'
+import { backlogDir } from '@/tasks/locate'
 import { slugify } from '@/transcripts/metadata'
 
 /** Where a report came from, which the board asks of every task. */
@@ -108,6 +109,13 @@ async function refreshIndex(dir: string): Promise<boolean> {
   return false
 }
 
+/** Takes the report back out, from whichever folder a stopped move left it in. */
+async function removeReport(root: string, stem: string): Promise<void> {
+  for (const dir of [tasksDir(root), backlogDir(root)]) {
+    await rm(join(dir, `${stem}.md`), { force: true })
+  }
+}
+
 function writeFailure(error: unknown): ReportRefused {
   return {
     ok: false,
@@ -125,7 +133,7 @@ export async function fileOnBoard(
   body: string,
   origin: ReportOrigin,
 ): Promise<ReportFiled | ReportRefused> {
-  let path: string | undefined
+  let filed: string | undefined
   try {
     const claimed = await claimLabel(root)
     if (!claimed.ok) return claimed
@@ -135,18 +143,20 @@ export async function fileOnBoard(
     const dir = tasksDir(root)
     const title = `${claimed.label}: Feedback on ${surface}`
 
-    path = join(dir, `${stem}.md`)
-    await writeFile(path, renderTask(title, body, origin))
+    filed = stem
+    await writeFile(join(dir, `${stem}.md`), renderTask(title, body, origin))
 
     const placed = await moveToBacklog(root, stem)
     if (!placed.ok) {
-      await rm(path, { force: true })
+      await removeReport(root, stem)
       return { ok: false, reason: placed.reason, message: placed.message }
     }
 
-    return { ok: true, path, indexed: await refreshIndex(dir) }
+    const indexed =
+      (await refreshIndex(backlogDir(root))) && (await refreshIndex(dir))
+    return { ok: true, path: placed.path, indexed }
   } catch (error) {
-    if (path !== undefined) await rm(path, { force: true })
+    if (filed !== undefined) await removeReport(root, filed)
     return writeFailure(error)
   }
 }

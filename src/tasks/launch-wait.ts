@@ -1,17 +1,18 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { relative } from 'node:path'
 import {
   type AnswerRefusal,
   type OpenQuestion,
   planAnswers,
+  resolvePlanReference,
 } from '@/tasks/answers'
 import {
   describeUnmatchedStem,
-  listTaskStems,
   readPlanTargets,
   tasksDir,
 } from '@/tasks/archive'
+import { liveTasks } from '@/tasks/locate'
 
 export const DEFAULT_LAUNCH_WAIT_SECONDS = 1800
 export const LAUNCH_POLL_MS = 30_000
@@ -84,15 +85,17 @@ export async function readLaunchable(
     return refuse('no-board', `No task board at ${relative(root, dir)}.`)
   }
 
-  const stems = await listTaskStems(dir)
-  if (!stems.includes(task)) {
-    const { reason, message, detail } = describeUnmatchedStem(stems, task)
+  const tasks = await liveTasks(root)
+  const found = tasks.find(({ stem }) => stem === task)
+  if (!found) {
+    const { reason, message, detail } = describeUnmatchedStem(
+      tasks.map(({ stem }) => stem),
+      task,
+    )
     return refuse(reason, message, detail)
   }
 
-  const targets = readPlanTargets(
-    await readFile(join(dir, `${task}.md`), 'utf8'),
-  )
+  const targets = readPlanTargets(await readFile(found.path, 'utf8'))
   const [target] = targets
   if (target === undefined) {
     return {
@@ -112,7 +115,10 @@ export async function readLaunchable(
     )
   }
 
-  const answers = await planAnswers(root, target)
+  const plan = resolvePlanReference(root, target, found.dir)
+  if (!plan.ok) return plan
+
+  const answers = await planAnswers(root, plan.path)
   if (!answers.ok) return answers
 
   return {

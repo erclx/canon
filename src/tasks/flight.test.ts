@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tasksDir } from '@/tasks/archive'
 import { type FlightReaders, readFlight, stageOfLift } from '@/tasks/flight'
+import { backlogDir } from '@/tasks/locate'
 import { orderingPath } from '@/tasks/validate'
 
 let ROOT: string
@@ -114,6 +115,18 @@ describe('readFlight', () => {
     await seedBoard('v1.0-one')
 
     expect(await stageOf(readers([]))).toBe('stopped')
+  })
+
+  it('should read a row whose file still sits in the backlog folder', async () => {
+    await seedTask('v1.0-one', { sessions: `worker-one (${WORKER})` })
+    await seedBoard('v1.0-one')
+    mkdirSync(backlogDir(ROOT))
+    await rename(
+      join(tasksDir(ROOT), 'v1.0-one.md'),
+      join(backlogDir(ROOT), 'v1.0-one.md'),
+    )
+
+    expect(await stageOf(readers([WORKER]))).toBe('building')
   })
 
   it('should read unrecorded for a task naming no session', async () => {

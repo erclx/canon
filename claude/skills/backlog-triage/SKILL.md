@@ -12,13 +12,13 @@ A backlog only grows while nothing can decline a row. This pass reads every row 
 The record is an ordinary intake folder at `.canon/intake/<nn>-backlog-triage/`, so three sibling references bind it.
 
 - `${CLAUDE_SKILL_DIR}/../plan-intake/references/intake.md`, read before writing any file in the folder, holds the item format, the frontmatter, the index shape, and the answer contract
-- `${CLAUDE_SKILL_DIR}/../task-create/references/board.md` holds the ordering file and `${CLAUDE_SKILL_DIR}/../task-create/references/backlog.md` the backlog, both read before applying
+- `${CLAUDE_SKILL_DIR}/../task-create/references/board.md` holds the ordering file and `${CLAUDE_SKILL_DIR}/../task-create/references/backlog.md` the backlog folder, both read before applying
 - `${CLAUDE_SKILL_DIR}/../task-create/references/tasks.md`, read before applying, holds the `Declined:` line
 
 ## Guards
 
 - Resolve `.canon/tasks/` and `.canon/intake/` at the main worktree root, the way `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md` states, falling back to `pwd` outside git
-- If `.canon/tasks/backlog.md` does not exist at that root, stop: `❌ No backlog at .canon/tasks/backlog.md. Nothing to triage.`
+- If `canon tasks list --json` at that root reads no task as `backlog`, stop: `❌ No task is parked in .canon/tasks/backlog/. Nothing to triage.`
 - Never fill a `You:` slot, and never read an empty one as agreement, so silence never decides a row. Answering runs through `plan-intake-answer` or the operator's own edit.
 - Branch on each `canon` record's `ok` and `reason` rather than on the exit code, which a shell function wrapping `canon` can flatten to zero.
 
@@ -38,8 +38,8 @@ Run `canon intake list --json` and read the newest folder by ordinal whose slug 
 Test each item rather than trusting a count, since a run can stop partway. An item apply skipped for an unreadable answer stays unapplied until the operator rewrites it.
 
 - Its task has moved under `.canon/tasks/declined/` or `.canon/tasks/archive/`
-- Its live task file carries a `## Findings` line naming the folder slug
-- Its task file sits in none of the three folders and `backlog.md` no longer names it, since the dangling line is all apply has left to remove
+- Its live task file, parked or on the board, carries a `## Findings` line naming the folder slug
+- Its task file sits in none of the four folders, since a task somebody deleted leaves apply nothing to write
 
 ## File phase
 
@@ -51,9 +51,9 @@ Run `canon records ordinal intake backlog-triage --claim --json` and take its `n
 
 ### Step 3: read every row
 
-List each link in `.canon/tasks/backlog.md` and open its task file. Read its origin line (`Plan:`, `Groundwork:`, `Intake:`, or `Issue:`), its `## Outcomes`, and its `## Findings`. Read `.canon/tasks/priority.md` once, so a promote can name what sits at the bottom of `## Needs a plan`.
+List each task in `.canon/tasks/backlog/` and open its file. Read its origin line (`Plan:`, `Groundwork:`, `Intake:`, or `Issue:`), its `## Outcomes`, and its `## Findings`. Read `.canon/tasks/priority.md` once, so a promote can name what sits at the bottom of `## Needs a plan`.
 
-A row whose link resolves to no file gets an item anyway, carrying `decline` and naming the missing path, since the backlog line is the only thing left pointing at it.
+A project whose tasks still sit in a `.canon/tasks/backlog.md` list has not moved over, so name `canon migrate backlog-folder` in the report and read the tasks the list links.
 
 ### Step 4: measure each row
 

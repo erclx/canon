@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { basename, join, relative } from 'node:path'
+import { basename, dirname, relative } from 'node:path'
 import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
 import {
@@ -9,7 +9,6 @@ import {
   describeUnmatchedStem,
   fenceMask,
   linkTo,
-  listTaskStems,
   OUTCOME_PATTERN,
   STRUCK_BODY_PATTERN,
   planLine,
@@ -29,6 +28,7 @@ import {
   promoteOnLink,
   rerenderFlight,
 } from '@/tasks/board'
+import { type LocatedTask, liveTasks } from '@/tasks/locate'
 
 /**
  * Lines a task carries above its outcomes naming where the work came from. The
@@ -635,44 +635,44 @@ export function appendOutcomeLines(
   }
 }
 
-async function matchByPlan(
-  dir: string,
-  stems: readonly string[],
-  plan: string,
-): Promise<string[]> {
-  const key = planKey(plan)
-
+/** The tasks whose `Plan:` line carries a target the test accepts, so one with no line never matches. */
+async function matchByTarget(
+  tasks: readonly LocatedTask[],
+  accepts: (target: string) => boolean,
+): Promise<LocatedTask[]> {
   const read = await Promise.all(
-    stems.map(async (stem) => ({
-      stem,
-      targets: readPlanTargets(await readFile(join(dir, `${stem}.md`), 'utf8')),
+    tasks.map(async (task) => ({
+      task,
+      targets: readPlanTargets(await readFile(task.path, 'utf8')),
     })),
   )
 
   return read
-    .filter((entry) => entry.targets.some((target) => planKey(target) === key))
-    .map(({ stem }) => stem)
+    .filter(({ targets }) => targets.some(accepts))
+    .map(({ task }) => task)
 }
 
-async function resolveStem(
-  dir: string,
+async function resolveTask(
+  root: string,
   selector: RecordSelector,
-): Promise<string | RecordRefused> {
-  const stems = await listTaskStems(dir)
+): Promise<LocatedTask | RecordRefused> {
+  const tasks = await liveTasks(root)
 
   if (selector.kind === 'stem') {
-    if (!stems.includes(selector.stem)) {
-      const { reason, message, detail } = describeUnmatchedStem(
-        stems,
-        selector.stem,
-      )
-      return refuse(reason, message, detail)
-    }
-    return selector.stem
+    const found = tasks.find(({ stem }) => stem === selector.stem)
+    if (found) return found
+
+    const { reason, message, detail } = describeUnmatchedStem(
+      tasks.map(({ stem }) => stem),
+      selector.stem,
+    )
+    return refuse(reason, message, detail)
   }
 
   if (selector.kind === 'branch') {
-    const matched = await matchByBranch(dir, stems, selector.branches)
+    const matched = await matchByTarget(tasks, (target) =>
+      selector.branches.includes(branchOfPlan(target)),
+    )
     const label = selector.branches[0] ?? 'no branch'
 
     if (matched.length === 0) {
@@ -683,14 +683,18 @@ async function resolveStem(
       return refuse(
         'ambiguous',
         `${matched.length} tasks derive branch ${label}. One task, one plan.`,
-        matched,
+        matched.map(({ stem }) => stem),
       )
     }
 
     return matched[0]
   }
 
-  const matched = await matchByPlan(dir, stems, selector.plan)
+  const key = planKey(selector.plan)
+  const matched = await matchByTarget(
+    tasks,
+    (target) => planKey(target) === key,
+  )
 
   if (matched.length === 0) {
     return refuse('no-match', `No task names plan ${selector.plan}.`)
@@ -700,34 +704,11 @@ async function resolveStem(
     return refuse(
       'ambiguous',
       `${matched.length} tasks name plan ${selector.plan}. One task, one plan.`,
-      matched,
+      matched.map(({ stem }) => stem),
     )
   }
 
   return matched[0]
-}
-
-/**
- * Matches a branch to the tasks whose plan derives it. A task with no `Plan:`
- * line carries no target and so never matches.
- */
-async function matchByBranch(
-  dir: string,
-  stems: readonly string[],
-  branches: readonly string[],
-): Promise<string[]> {
-  const read = await Promise.all(
-    stems.map(async (stem) => ({
-      stem,
-      targets: readPlanTargets(await readFile(join(dir, `${stem}.md`), 'utf8')),
-    })),
-  )
-
-  return read
-    .filter((entry) =>
-      entry.targets.some((target) => branches.includes(branchOfPlan(target))),
-    )
-    .map(({ stem }) => stem)
 }
 
 export async function openTask(
@@ -740,10 +721,10 @@ export async function openTask(
     return refuse('no-board', `No task board at ${relative(root, dir)}.`)
   }
 
-  const resolved = await resolveStem(dir, selector)
-  if (typeof resolved !== 'string') return resolved
+  const resolved = await resolveTask(root, selector)
+  if ('ok' in resolved) return resolved
 
-  return { stem: resolved, path: join(dir, `${resolved}.md`) }
+  return { stem: resolved.stem, path: resolved.path }
 }
 
 /**
@@ -804,7 +785,6 @@ export async function recordPlan(
   if ('ok' in opened) return opened
 
   const { path } = opened
-  const dir = tasksDir(root)
   const candidates = planCandidates(root, reference)
   const plan = candidates.find((candidate) => existsSync(candidate))
 
@@ -813,7 +793,7 @@ export async function recordPlan(
     return refuse('no-plan', `No plan at ${looked}.`, [reference])
   }
 
-  const target = linkTo(dir, plan)
+  const target = linkTo(dirname(path), plan)
   const written = writePlanLine(await readFile(path, 'utf8'), target, mode)
 
   if (!written.ok) {

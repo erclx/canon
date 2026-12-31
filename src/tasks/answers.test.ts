@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -456,6 +456,22 @@ describe('planAnswers', () => {
       expect(outcome.open).toEqual([])
       expect(outcome.launchable).toBe(true)
       expect(outcome.approved).toContain('310-triage')
+    })
+
+    it('should read the intake of a task parked in the backlog folder', async () => {
+      await rm(join(ROOT, '.canon', 'tasks', 'v01.0-gate.md'))
+      const backlog = join(ROOT, '.canon', 'tasks', 'backlog')
+      mkdirSync(backlog)
+      await writeFile(
+        join(backlog, 'v01.0-gate.md'),
+        '# Gate\n\nPlan: [feature-gate](../../plans/feature-gate.md)\nIntake: [310-triage](../../intake/310-triage/)\n',
+      )
+      await writeCitingPlan('light')
+
+      const outcome = await planAnswers(ROOT, 'gate')
+
+      assertOk(outcome)
+      expect(outcome.launchable).toBe(true)
     })
 
     it('should launch a light plan whose operator call was answered', async () => {
@@ -1017,6 +1033,16 @@ describe('planCandidates', () => {
     expect(planCandidates('/root', '../plans/feature-gate.md')[1]).toBe(
       join('/root', '.canon', 'plans', 'feature-gate.md'),
     )
+  })
+
+  it("should resolve a parked task's link from the folder it sits in", () => {
+    expect(
+      planCandidates(
+        '/root',
+        '../../plans/feature-gate.md',
+        '/root/.canon/tasks/backlog',
+      )[1],
+    ).toBe(join('/root', '.canon', 'plans', 'feature-gate.md'))
   })
 
   it('should leave an absolute path as the caller wrote it', () => {

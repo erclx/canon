@@ -108,16 +108,17 @@ export type ResolveOutcome = PlanResolved | AnswersRefused
 /**
  * The spellings a caller reaches a plan by, in the order tried. A bare slug
  * names the live folder, and a path resolves against the project root and then
- * the board directory, since a board link is relative to `.canon/tasks/`.
+ * `from`, the folder of the file linking it, which is the board by default.
  */
-export function planCandidates(root: string, reference: string): string[] {
+export function planCandidates(
+  root: string,
+  reference: string,
+  from: string = recordDir(root, TASKS),
+): string[] {
   if (reference.includes('/') || reference.endsWith('.md')) {
     if (isAbsolute(reference)) return [reference]
 
-    return [
-      resolve(root, reference),
-      resolve(recordDir(root, TASKS), reference),
-    ]
+    return [resolve(root, reference), resolve(from, reference)]
   }
 
   const slug = reference.startsWith('feature-')
@@ -209,12 +210,13 @@ export function readApproval(text: string): string | null {
 export function resolvePlanReference(
   root: string,
   reference: string,
+  from?: string,
 ): ResolveOutcome {
   if (reference.trim().length === 0) {
     return refuse('bad-input', 'No plan named. Pass a plan path or its slug.')
   }
 
-  const candidates = planCandidates(root, reference)
+  const candidates = planCandidates(root, reference, from)
   const path = candidates.find((candidate) => existsSync(candidate))
 
   if (!path) {

@@ -1,13 +1,12 @@
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { relative } from 'node:path'
 import { shellQuote } from '@/cli/shell-quote'
 import { type PlanResolved, resolvePlanReference } from '@/tasks/answers'
 import {
   describeUnmatchedStem,
   fenceMask,
   linkTo,
-  listTaskStems,
   otherTasksCitingPlan,
   OUTCOME_PATTERN,
   planLineIndex,
@@ -22,6 +21,7 @@ import {
   checkWaiting,
   findRow,
   type LinkPromotion,
+  moveToBacklog,
   placeTask,
   PLANNED_WAITING,
   promoteOnLink,
@@ -44,8 +44,9 @@ import {
   planOutcomes,
   wording,
 } from '@/tasks/from-plan'
+import { type LocatedTask, liveTasks, locateTask } from '@/tasks/locate'
 import { appendOutcomeLines, writePlanLine } from '@/tasks/record'
-import { backlogPath, orderingPath, readBacklog } from '@/tasks/validate'
+import { orderingPath, readBacklogLines } from '@/tasks/validate'
 
 /** `label-contended`, `task-changed`, and `board-busy` can follow a write, and every other one precedes them all. */
 export const SPLIT_REFUSALS = [
@@ -138,12 +139,13 @@ interface PlannedRow {
   readonly plan: LinkedPlan
   readonly outcomes: readonly string[]
   /** The live task already linking the plan, and the outcomes it holds. */
-  readonly holder: { readonly stem: string } | undefined
+  readonly holder: Pick<LocatedTask, 'stem' | 'path'> | undefined
 }
 
 /** The task as read, the text the trim writes, and what the split reports. */
 interface Filed {
   readonly ok: true
+  readonly path: string
   readonly before: string
   readonly after: string
   readonly rows: readonly FiledRow[]
@@ -207,13 +209,13 @@ function taskOutcomes(text: string): TaskOutcome[] {
 async function readLinked(
   root: string,
   targets: readonly string[],
+  dir: string,
 ): Promise<LinkedPlan[] | SplitRefused> {
-  const dir = tasksDir(root)
   const linked: LinkedPlan[] = []
 
   for (const target of targets) {
     const [file] = target.split('#')
-    const resolved = resolvePlanReference(root, file)
+    const resolved = resolvePlanReference(root, file, dir)
     if (!resolved.ok) return refuse(resolved.reason, resolved.message, [target])
 
     const id = resolveLivePlan(file, dir, root) ?? resolved.path
@@ -267,20 +269,20 @@ async function planRows(
   others: readonly LinkedPlan[],
   isOwn: (body: string) => boolean,
 ): Promise<PlannedRow[] | SplitRefused> {
-  const dir = tasksDir(root)
   const rows: PlannedRow[] = []
 
   for (const plan of others) {
     const own = plan.outcomes.filter(isOwn)
-    const [holder] = await otherTasksCitingPlan(dir, root, plan.id, stem)
-    if (holder !== undefined) {
+    const [citing] = await otherTasksCitingPlan(root, plan.id, stem)
+    const holder = citing === undefined ? undefined : locateTask(root, citing)
+    if (holder) {
       const held = new Set(
-        taskOutcomes(await readFile(join(dir, `${holder}.md`), 'utf8'))
+        taskOutcomes(await readFile(holder.path, 'utf8'))
           .filter(({ isStruck }) => !isStruck)
           .map(({ body }) => outcomeKey(body)),
       )
       const outcomes = own.filter((body) => held.has(outcomeKey(body)))
-      rows.push({ plan, outcomes, holder: { stem: holder } })
+      rows.push({ plan, outcomes, holder })
       continue
     }
 
@@ -336,18 +338,18 @@ function trimTask(
 
 async function fileRows(
   root: string,
-  stem: string,
+  origin: LocatedTask,
   rows: readonly PlannedRow[],
   today: string,
 ): Promise<FiledRow[] | SplitRefused> {
   const filed: FiledRow[] = []
+  const back = `[${origin.stem}](${linkTo(tasksDir(root), origin.path)})`
 
   for (const { plan, outcomes, holder } of rows) {
     if (holder) {
-      const path = join(tasksDir(root), `${holder.stem}.md`)
       filed.push({
         stem: holder.stem,
-        path,
+        path: holder.path,
         plan: plan.plan,
         action: 'held',
         outcomes,
@@ -361,7 +363,7 @@ async function fileRows(
       intro: plan.intro,
       outcomes,
       findings: [
-        `- **Split out, ${today}:** [${stem}](${stem}.md) held this plan beside others, and keeps the findings from before the split.`,
+        `- **Split out, ${today}:** ${back} held this plan beside others, and keeps the findings from before the split.`,
       ],
     })
     if (!written.ok) return written
@@ -379,6 +381,7 @@ async function fileRows(
 
 /** A task the split may touch, read with the board it sits on. */
 interface OpenedTask {
+  readonly task: LocatedTask
   readonly board: Board
   readonly text: string
   readonly targets: readonly string[]
@@ -388,9 +391,9 @@ async function openTask(
   root: string,
   stem: string,
 ): Promise<OpenedTask | SplitRefused> {
-  const dir = tasksDir(root)
-  const stems = await listTaskStems(dir)
-  if (!stems.includes(stem)) {
+  const task = locateTask(root, stem)
+  if (!task) {
+    const stems = (await liveTasks(root)).map((each) => each.stem)
     const { reason, message, detail } = describeUnmatchedStem(stems, stem)
     return refuse(reason, message, detail)
   }
@@ -400,7 +403,7 @@ async function openTask(
     return refuse('unreadable-row', board.message, board.detail)
   }
 
-  const text = await readFile(join(dir, `${stem}.md`), 'utf8')
+  const text = await readFile(task.path, 'utf8')
   const targets = readPlanTargets(text)
   if (targets.length < 2) {
     return refuse(
@@ -426,7 +429,7 @@ async function openTask(
     )
   }
 
-  return { board, text, targets }
+  return { task, board, text, targets }
 }
 
 /** Lines the split would cut in part or misread, `## Findings` aside since it never moves. */
@@ -456,16 +459,15 @@ interface Decided {
 async function decide(
   root: string,
   stem: string,
-  { text, targets }: OpenedTask,
+  { task: { dir }, text, targets }: OpenedTask,
   keep: string | undefined,
 ): Promise<Decided | SplitRefused> {
-  const dir = tasksDir(root)
-  const linked = await readLinked(root, targets)
+  const linked = await readLinked(root, targets, dir)
   if ('ok' in linked) return linked
   const kept = pickKept(root, linked, keep)
   if ('reason' in kept) return kept
 
-  const holders = await otherTasksCitingPlan(dir, root, kept.id, stem)
+  const holders = await otherTasksCitingPlan(root, kept.id, stem)
   if (holders.length > 0) {
     return refuse(
       'plan-held',
@@ -535,11 +537,12 @@ async function fileLocked(
 
   const waiting = await rowsWaitingOn(root, opened.board, stem)
   const { after, planned, ...report } = decided
-  const rows = await fileRows(root, stem, planned, today)
+  const rows = await fileRows(root, opened.task, planned, today)
   if ('ok' in rows) return rows
 
   return {
     ok: true,
+    path: opened.task.path,
     before: opened.text,
     after,
     rows,
@@ -553,18 +556,33 @@ function upNextFlags(waiting: string, after?: string): string {
   return `--group up-next${position} --waiting ${waiting}`
 }
 
+/** Whether the task is parked, by its file or by an old board's `backlog.md` line. */
 async function isOnBacklog(root: string, stem: string): Promise<boolean> {
-  const path = backlogPath(root)
-  if (!existsSync(path)) return false
+  if (locateTask(root, stem)?.parked) return true
 
-  return readBacklog(await readFile(path, 'utf8')).some(
-    (row) => row.stem === stem,
-  )
+  return (await readBacklogLines(root)).some((row) => row.stem === stem)
+}
+
+/** Parks one new row, or answers the command that does when the move is refused. */
+async function parkRow(root: string, row: FiledRow): Promise<SplitRow> {
+  const note = 'parked beside it'
+  if (locateTask(root, row.stem)?.parked) {
+    return { ...row, board: { placed: true, note } }
+  }
+
+  const parked = await moveToBacklog(root, row.stem)
+  if (parked.ok) {
+    return { ...row, path: parked.path, board: { placed: true, note } }
+  }
+
+  const next = `canon tasks place ${row.stem} --group backlog`
+  return { ...row, board: { placed: false, note: parked.message, next } }
 }
 
 /**
  * Puts each new row under the task's own with the same `Waiting on` cell, since
  * whatever held the task holds every slice of it until a person says otherwise.
+ * A parked task's rows are parked beside it for the same reason.
  */
 async function placeRows(
   root: string,
@@ -589,9 +607,7 @@ async function placeRows(
 
     const place = `canon tasks place ${row}`
     if (lead?.group !== 'Up next') {
-      const flags = isParked
-        ? '--group backlog'
-        : upNextFlags(shellQuote(PLANNED_WAITING))
+      const flags = upNextFlags(shellQuote(PLANNED_WAITING))
       const note = `${stem} has no row under Up next to sit beside.`
       return { placed: false, note, next: `${place} ${flags}` }
     }
@@ -614,7 +630,12 @@ async function placeRows(
 
   const placed: SplitRow[] = []
   for (const row of rows) {
-    placed.push({ ...row, board: await settle(row.stem) })
+    const hasRow = board && findRow(board, row.stem)
+    placed.push(
+      isParked && !lead && !hasRow
+        ? await parkRow(root, row)
+        : { ...row, board: await settle(row.stem) },
+    )
   }
   if (lead) return { rows: placed, board: promotion }
 
@@ -659,7 +680,7 @@ export async function splitTask(
   const { rows, board } = await placeRows(root, stem, filed.rows)
   await beforeTrim?.()
 
-  const path = join(dir, `${stem}.md`)
+  const { path } = filed
   const trimmed = await withBoardLock<{ readonly ok: true } | SplitRefused>(
     orderingPath(root),
     async () => {

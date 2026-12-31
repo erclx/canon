@@ -31,7 +31,7 @@ Does not govern:
 - **`tasks-decline.md`**: the declined folder, the `Declined:` line, and what declining does to a plan and a board row
 - **`tasks-record-lines.md`**: the `Pull request:`, `Pending branch:`, and `Sessions:` lines a verb writes below the origin lines
 - **`board.md`**: execution order, readiness groups, and the generated index beside the tasks
-- **`backlog.md`**: the unordered backlog beside the board
+- **`backlog.md`**: the folder parked tasks sit in
 - **`plan.md`**: the plan file a task cites, its sections, and its answer contract
 - **`versioning.md`**: phase-label format and which surfaces a label may appear on
 - **`session.md`**: the pre-compaction handoff, which sits in `.canon/dispatch/`, though an older `session-` file may remain here and is no task
@@ -43,7 +43,7 @@ Does not govern:
 .canon/tasks/
 ├── index.md              ← generated, never hand-edited
 ├── priority.md           ← hand-maintained execution order
-├── backlog.md            ← unordered, what is not being scheduled
+├── backlog/              ← parked tasks, moved by canon tasks place
 ├── archive/              ← shipped tasks, moved by canon tasks archive
 ├── declined/             ← decided-against tasks, moved by canon tasks decline
 ├── v09.0-sync-paths.md      # canon-allow-reference: illustrates the vXX.Y-slug filename this section defines

@@ -15,6 +15,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: 'record-tree', flags: [] },
   { name: 'scratch-evidence', flags: [] },
   { name: 'record-layout', flags: [] },
+  { name: 'backlog-folder', flags: [] },
   { name: 'rule-layout', flags: [] },
   { name: 'rename', flags: ['--scope', 'target'] },
   { name: 'skill-names', flags: [] },

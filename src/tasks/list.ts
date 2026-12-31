@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { listTaskStems, tasksDir } from '@/tasks/archive'
+import { tasksDir } from '@/tasks/archive'
+import { liveTasks } from '@/tasks/locate'
 import {
   type BoardGroup,
-  backlogPath,
   orderingPath,
-  readBacklog,
+  readBacklogLines,
   readBoard,
 } from '@/tasks/validate'
 
@@ -49,9 +49,9 @@ export interface ListRefused {
 export type ListOutcome = TaskList | ListRefused
 
 /**
- * Reports each live task file's readiness from the board and the backlog,
- * through the parsers `validate` exports so the two verbs cannot disagree. An
- * absent ordering file or backlog reads as empty, and a file in neither is `unplaced`.
+ * Reports each live task file's readiness from the board and the backlog folder,
+ * through the readers `validate` uses so the two verbs cannot disagree. An old
+ * board's `backlog.md` counts too, and a loose file with no row is `unplaced`.
  */
 export async function listTasks(root: string): Promise<ListOutcome> {
   const dir = tasksDir(root)
@@ -68,24 +68,18 @@ export async function listTasks(root: string): Promise<ListOutcome> {
     ? readBoard(await readFile(ordering, 'utf8'))
     : { rows: [] }
 
-  const backlogFile = backlogPath(root)
-  const backlog = existsSync(backlogFile)
-    ? readBacklog(await readFile(backlogFile, 'utf8'))
-    : []
-
   const groupOf = new Map<string, BoardGroup>()
   for (const row of rows) {
     if (row.stem) groupOf.set(row.stem, row.group)
   }
-  const parked = new Set(backlog.flatMap((row) => (row.stem ? [row.stem] : [])))
-
-  const stems = await listTaskStems(dir)
+  const listed = new Set((await readBacklogLines(root)).map(({ stem }) => stem))
+  const tasks = await liveTasks(root)
 
   return {
     ok: true,
-    tasks: stems.map((stem) => ({
+    tasks: tasks.map(({ stem, parked }) => ({
       stem,
-      readiness: readinessOf(groupOf.get(stem), parked.has(stem)),
+      readiness: readinessOf(groupOf.get(stem), parked || listed.has(stem)),
     })),
   }
 }

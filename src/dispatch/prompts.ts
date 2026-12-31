@@ -1,13 +1,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import {
-  isReservedStem,
-  readPlanTargets,
-  SESSION_ID_PATTERN,
-  tasksDir,
-} from '@/tasks/archive'
+import { readPlanTargets, SESSION_ID_PATTERN, tasksDir } from '@/tasks/archive'
 import {
   checkFixerPulls,
   compareFixers,
@@ -34,6 +29,7 @@ import { checkClaim } from '@/sessions/claim'
 import { planCandidates } from '@/tasks/answers'
 import { branchOfPlan } from '@/tasks/branch'
 import { LABEL_PATTERN } from '@/tasks/label'
+import { liveTasks, locateTask } from '@/tasks/locate'
 import { readDeclarations } from '@/tasks/reach'
 import { orderingPath, readBoard } from '@/tasks/validate'
 
@@ -266,7 +262,7 @@ const REVIEW_PASSES: Record<ReviewerRole, { skill: string; title: string }> = {
 
 const WORKER_COMMAND = /^\/canon:auto-ship (\S+)$/
 const PLAN_FIRST_COMMAND =
-  /^\/canon:auto-ship --plan-first \.canon\/tasks\/(\S+)\.md(?: --any-size)?$/
+  /^\/canon:auto-ship --plan-first \.canon\/tasks\/(?:backlog\/)?(\S+)\.md(?: --any-size)?$/
 const REVIEWER_COMMAND = /\/canon:review-(?:pr|ui) (\d+)$/
 const WAVE_COMMAND =
   /^Run \/canon:role-reviewer\. You are the shared \w+ reviewer for wave (\d+)\./
@@ -614,9 +610,10 @@ function isSharedPlanner(prompt: Prompt): boolean {
  * and branch are read off the task each time and stay absent until then.
  */
 async function linkedPlan(root: string, stem: string): Promise<string | null> {
-  const path = join(tasksDir(root), `${stem}.md`)
-  if (!existsSync(path)) return null
-  const plan = planOf(root, { stem, path, text: await readFile(path, 'utf8') })
+  const task = locateTask(root, stem)
+  if (!task) return null
+  const text = await readFile(task.path, 'utf8')
+  const plan = planOf(root, { stem, path: task.path, text })
 
   return typeof plan === 'string' ? plan : null
 }
@@ -713,30 +710,22 @@ export async function findTask(
   root: string,
   task: string,
 ): Promise<TaskFile | PromptRefused> {
-  const dir = tasksDir(root)
   const wanted = basename(task, '.md')
-  const stems = existsSync(dir)
-    ? (await readdir(dir))
-        .filter((name) => name.endsWith('.md'))
-        .map((name) => name.slice(0, -'.md'.length))
-        .filter((stem) => !isReservedStem(stem))
-    : []
-
-  const matched = stems.filter(
-    (stem) => stem === wanted || stem.startsWith(`${wanted}-`),
+  const matched = (await liveTasks(root)).filter(
+    ({ stem }) => stem === wanted || stem.startsWith(`${wanted}-`),
   )
   if (matched.length !== 1) {
     return refuse(
       'no-task',
       matched.length === 0
         ? `No live task at .canon/tasks/ matches ${task}.`
-        : `${task} matches ${matched.length} tasks (${matched.join(', ')}). Name the stem.`,
+        : `${task} matches ${matched.length} tasks (${matched.map(({ stem }) => stem).join(', ')}). Name the stem.`,
     )
   }
 
-  const path = join(dir, `${matched[0]}.md`)
+  const [{ stem, path }] = matched
 
-  return { stem: matched[0], path, text: await readFile(path, 'utf8') }
+  return { stem, path, text: await readFile(path, 'utf8') }
 }
 
 const VERSION_PATTERN = /^v(\d+)\.(\d+)$/
@@ -1049,7 +1038,7 @@ async function taskSubject(
     label,
     title: titleOf(task, label),
     slug: slugFor(role, task, plan, input),
-    command: commandFor(role, task, plan, input),
+    command: commandFor(root, role, task, plan, input),
     plan,
     linked: linkedPlans(root, task),
   }
@@ -1077,7 +1066,13 @@ export function workerCommand(plan: string): string {
   return `/canon:auto-ship ${plan}`
 }
 
+/** The task's path as a command spells it, in the backlog folder while it is parked. */
+function taskRef(root: string, task: TaskFile): string {
+  return `.canon/tasks/${relative(tasksDir(root), task.path)}`
+}
+
 function commandFor(
+  root: string,
   role: PromptRole,
   task: TaskFile,
   plan: string | null,
@@ -1085,14 +1080,14 @@ function commandFor(
 ): string {
   if (role === 'worker' && input.planFirst === true) {
     const anySize = input.anySize === true ? ' --any-size' : ''
-    return `/canon:auto-ship --plan-first .canon/tasks/${task.stem}.md${anySize}`
+    return `/canon:auto-ship --plan-first ${taskRef(root, task)}${anySize}`
   }
   if (role === 'worker' && plan !== null) return workerCommand(plan)
   if (isReviewer(role)) {
     return `Run /canon:role-reviewer, then /canon:${REVIEW_PASSES[role].skill} ${input.pr}`
   }
 
-  return `Run /canon:role-planner, then /canon:plan-change .canon/tasks/${task.stem}.md`
+  return `Run /canon:role-planner, then /canon:plan-change ${taskRef(root, task)}`
 }
 
 function slugFor(

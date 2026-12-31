@@ -7,12 +7,22 @@ import {
   linkTo,
   readPlanTargets,
   readSessions,
-  removeBacklogRow,
   resolveLivePlan,
   type SessionEntry,
+  type RelinkFailure,
   tasksDir,
 } from '@/tasks/archive'
+import {
+  type BacklogEntry,
+  keepNote,
+  noteOf,
+  parkTask,
+  readBacklogEntries,
+  withoutEntries,
+} from '@/tasks/backlog-notes'
+import { locateTask, parkedPath } from '@/tasks/locate'
 import { readDeclarations } from '@/tasks/reach'
+import { relinkTasks, relocateTask, settleTaskIndexes } from '@/tasks/relocate'
 import {
   BOARD_GROUPS,
   type BoardGroup,
@@ -24,7 +34,7 @@ import {
   isOperatorHeld,
   orderingPath,
   RANK_WORDING,
-  readBacklog,
+  readBacklogLines,
   readBoard,
   statesRank,
 } from '@/tasks/validate'
@@ -441,8 +451,11 @@ export function touchesCell(
  * each. An archived plan or a dead link drops out, so a cell never links a plan
  * nobody can open and a Touches cell never counts files a shipped plan listed.
  */
-async function livePlans(text: string, root: string): Promise<string[]> {
-  const dir = tasksDir(root)
+async function livePlans(
+  text: string,
+  dir: string,
+  root: string,
+): Promise<string[]> {
   const paths = readPlanTargets(text)
     .map((target) => resolveLivePlan(target.split('#')[0] ?? '', dir, root))
     .filter((path): path is string => path !== undefined && existsSync(path))
@@ -459,8 +472,8 @@ export async function deriveCells(
   root: string,
   row: Pick<PlacedRow, 'stem' | 'label'>,
 ): Promise<DerivedCells> {
-  const file = join(tasksDir(root), `${row.stem}.md`)
-  if (!existsSync(file)) {
+  const task = locateTask(root, row.stem)
+  if (!task) {
     return {
       task: `[${row.label || row.stem}](${row.stem}.md)`,
       touches: '',
@@ -470,8 +483,8 @@ export async function deriveCells(
     }
   }
 
-  const text = await readFile(file, 'utf8')
-  const plans = await livePlans(text, root)
+  const text = await readFile(task.path, 'utf8')
+  const plans = await livePlans(text, task.dir, root)
   const declared = await Promise.all(
     plans.map(async (plan) => readDeclarations(await readFile(plan, 'utf8'))),
   )
@@ -496,6 +509,7 @@ function tableLine(cells: readonly string[]): string {
 }
 
 function cellFor(
+  root: string,
   column: string,
   derived: DerivedCells,
   row: PlacedRow,
@@ -505,7 +519,7 @@ function cellFor(
   if (column === 'Plan') return derived.plan
   if (column === 'Launch') return row.launch ? formatLaunch(row.launch) : ''
   if (column === 'Session') return formatSession(derived.session, row.pick)
-  return row.waiting ?? ''
+  return relinkTasks(root, row.waiting ?? '')
 }
 
 /** The tables a group is drawn as, one for every group but an Up next numbering its waves. */
@@ -544,7 +558,7 @@ export async function renderBoard(root: string, board: Board): Promise<string> {
         rows.map(async (row) => {
           const derived = await deriveCells(root, row)
           return tableLine(
-            columns.map((column) => cellFor(column, derived, row)),
+            columns.map((column) => cellFor(root, column, derived, row)),
           )
         }),
       )
@@ -584,6 +598,7 @@ export const BOARD_REFUSALS = [
   'effort-floor',
   'in-flight',
   'in-backlog',
+  'copies-differ',
 ] as const
 
 export type BoardRefusal = (typeof BOARD_REFUSALS)[number]
@@ -606,13 +621,15 @@ export interface BoardWritten {
   readonly ok: true
   readonly stem: string
   readonly group: BoardGroup
-  /** Where the row sat before the write, `backlog` for a backlog line, undefined for neither. */
+  /** Where the task sat before the write, `backlog` for a parked one, undefined for neither. */
   readonly from: BoardGroup | 'backlog' | undefined
   /** The row's 1-based position in its group after the write. */
   readonly position: number
   readonly path: string
-  /** Whether the call also removed the task's backlog line. */
+  /** Whether the call also took the task off the backlog, its file or an old board's line. */
   readonly backlog: boolean
+  /** Task files whose links to a moved task could not be rewritten. */
+  readonly relinkFailed?: readonly RelinkFailure[]
   /** Set when a same-group call left the row at its position. */
   readonly kept?: boolean
   /** Set when a row entered Up next, `derived` for a built Launch cell and `none` for no cell. */
@@ -792,6 +809,8 @@ export interface WriteOptions {
   readonly settle?: (written: BoardWritten) => Promise<BoardWritten>
   /** Writes `priority.md` when the board has none, rather than refusing. */
   readonly creates?: boolean
+  /** Moves a parked task's file beside the board once every check on the row has passed. */
+  readonly unparks?: boolean
 }
 
 /**
@@ -803,10 +822,10 @@ export async function writeBoard(
   root: string,
   stem: string,
   edit: (board: Board) => Edited | BoardRefused,
-  { settle, creates = false }: WriteOptions = {},
+  { settle, creates = false, unparks = false }: WriteOptions = {},
 ): Promise<BoardOutcome> {
   return withTaskBoard(root, stem, creates, async (path) => {
-    const outcome = await writeLocked(root, stem, path, edit)
+    const outcome = await writeLocked(root, stem, path, edit, unparks)
     return outcome.ok && settle ? settle(outcome) : outcome
   })
 }
@@ -890,8 +909,8 @@ async function withTaskBoard<T>(
     return refuse('no-ordering', `No ordering file at ${path}.`)
   }
 
-  const file = join(dir, `${stem}.md`)
-  if (!existsSync(file)) {
+  if (!locateTask(root, stem)) {
+    const file = join(dir, `${stem}.md`)
     return refuse('no-match', `No task file at ${file}.`, [stem])
   }
 
@@ -996,6 +1015,7 @@ async function writeLocked(
   stem: string,
   path: string,
   edit: (board: Board) => Edited | BoardRefused,
+  unparks: boolean,
 ): Promise<BoardOutcome> {
   const read = await readForWrite(path)
   if (!read.ok) return read
@@ -1023,7 +1043,14 @@ async function writeLocked(
   const changed = await handEdited(path, read.text)
   if (changed) return changed
 
-  await writeFile(path, text)
+  const left = unparks ? await unparkTask(root, stem) : undefined
+  if (left && !left.ok) return left
+
+  // Rendered again after a move, since a cell waiting on the task links its new place.
+  await writeFile(
+    path,
+    left?.moved ? await renderBoard(root, edited.board) : text,
+  )
 
   const position = drawnPosition(edited.board, edited.group, stem)
   const kept =
@@ -1036,7 +1063,8 @@ async function writeLocked(
     from: edited.from,
     position,
     path,
-    backlog: false,
+    backlog: left?.moved ?? false,
+    ...(left && left.failed.length > 0 ? { relinkFailed: left.failed } : {}),
     ...(kept ? { kept: true } : {}),
     ...(edited.launch ? { launch: edited.launch } : {}),
   }
@@ -1084,8 +1112,8 @@ export interface PlaceOptions {
 
 /**
  * Puts a task under a group from anywhere, creating `priority.md` when the
- * board has none. A backlog line goes in the same call, since a task on both
- * surfaces is the `row-duplicated` finding and a two-step move strands it.
+ * board has none. A parked file moves back in the same call, since a task on
+ * both surfaces is the `row-duplicated` finding and a two-step move strands it.
  */
 export async function placeTask(
   root: string,
@@ -1154,8 +1182,10 @@ export async function placeTask(
 
   return writeBoard(root, stem, edit, {
     creates: true,
+    unparks: true,
     settle: async (written) => {
-      const removed = await removeFromBacklog(root, stem)
+      const hadLine = await settleBacklogLine(root, stem)
+      const removed = written.backlog || hadLine
       return {
         ...written,
         from: written.from ?? (removed ? 'backlog' : undefined),
@@ -1169,18 +1199,63 @@ async function latestSession(
   root: string,
   stem: string,
 ): Promise<SessionEntry | undefined> {
-  const file = join(tasksDir(root), `${stem}.md`)
-  if (!existsSync(file)) return undefined
-  return cellHolder(readSessions(await readFile(file, 'utf8')))
+  const task = locateTask(root, stem)
+  if (!task) return undefined
+  return cellHolder(readSessions(await readFile(task.path, 'utf8')))
 }
 
-async function removeFromBacklog(root: string, stem: string): Promise<boolean> {
-  const path = backlogPath(root)
-  if (!existsSync(path)) return false
+interface OldLine {
+  readonly text: string
+  /** Empty when the list holds no line for the task. */
+  readonly entries: readonly BacklogEntry[]
+}
 
-  const { text, removed } = removeBacklogRow(await readFile(path, 'utf8'), stem)
-  if (removed) await writeFile(path, text)
-  return removed
+/** The task's line in an old board's `backlog.md`, which a moved board has none of. */
+async function readOldLine(root: string, stem: string): Promise<OldLine> {
+  const path = backlogPath(root)
+  const text = existsSync(path) ? await readFile(path, 'utf8') : ''
+  const entries = readBacklogEntries(text).filter((each) => each.stem === stem)
+  return { text, entries }
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+async function parkWithLine(root: string, stem: string) {
+  const { entries } = await readOldLine(root, stem)
+  return parkTask(root, stem, noteOf(entries), today())
+}
+
+/**
+ * Moves a task's file beside the board. A move that stopped with a copy in both
+ * folders is finished first, since only parking knows the note the two differ by.
+ */
+async function unparkTask(root: string, stem: string) {
+  if (locateTask(root, stem)?.parked === false && isParked(root, stem)) {
+    const parked = await parkWithLine(root, stem)
+    if (!parked.ok) return parked
+  }
+  return relocateTask(root, stem, 'board')
+}
+
+function isParked(root: string, stem: string): boolean {
+  return existsSync(parkedPath(root, stem))
+}
+
+/**
+ * Drops the task's line from an old board's `backlog.md`. A note on the line goes
+ * into the task first, so a stop between the two writes loses nothing.
+ */
+async function settleBacklogLine(root: string, stem: string): Promise<boolean> {
+  const { text, entries } = await readOldLine(root, stem)
+  if (entries.length === 0) return false
+
+  const task = locateTask(root, stem)
+  const note = noteOf(entries)
+  if (task && note) await keepNote(root, task, note, today())
+  await writeFile(backlogPath(root), withoutEntries(text, entries))
+  return true
 }
 
 export interface BacklogWritten {
@@ -1188,23 +1263,16 @@ export interface BacklogWritten {
   readonly stem: string
   /** The group the row sat in before, undefined when it had no row. */
   readonly from: BoardGroup | undefined
+  /** The parked task file. */
   readonly path: string
+  /** Task files whose links to the moved task could not be rewritten. */
+  readonly relinkFailed?: readonly RelinkFailure[]
 }
 
-const NEW_BACKLOG = `---
-title: Backlog
-description: Tasks nobody is scheduling, unordered, each pointing at its own file
----
-
-# Backlog
-
-Unordered. Nothing here is scheduled, and a task rises to \`priority.md\` when it becomes near-term.
-`
-
 /**
- * Moves a task off the board to its backlog line, or gives a task on neither
- * surface one. The line is written first, so a failure between the two writes
- * leaves the task on both, which `validate` reports, and never on neither.
+ * Parks a task, taking its row off the board and moving its file to the backlog
+ * folder. The file moves first, so a stop leaves a parked file that still holds
+ * a row, which `validate` reports and a second call finishes.
  */
 export async function moveToBacklog(
   root: string,
@@ -1230,45 +1298,43 @@ export async function moveToBacklog(
       )
     }
 
-    const { task } = await deriveCells(root, { stem, label: stem })
-    const text =
-      found || read.text === undefined
-        ? await renderBoard(root, withoutRow(read.board, stem))
-        : undefined
+    const lines = await readBacklogLines(root)
+    const { parked } = locateTask(root, stem) ?? {}
+    const hasLine = lines.some((row) => row.stem === stem)
+    // A parked copy beside a loose file or a listed line is a move that stopped, so it falls through.
+    const isSettled = isParked(root, stem) ? parked && !hasLine : hasLine
+    if (!found && isSettled) {
+      if (parked) await settleTaskIndexes(root)
+      return refuse('in-backlog', `${stem} is already on the backlog.`)
+    }
 
     const changed = await handEdited(path, read.text)
     if (changed) return changed
 
-    const backlogFile = backlogPath(root)
-    const backlog = existsSync(backlogFile)
-      ? await readFile(backlogFile, 'utf8')
-      : NEW_BACKLOG
-    if (readBacklog(backlog).some((row) => row.stem === stem)) {
-      return refuse('in-backlog', `${stem} already has a backlog line.`)
+    const left = await parkWithLine(root, stem)
+    if (!left.ok) return left
+
+    const board = withoutRow(read.board, stem)
+    if (found || read.text === undefined || waitsMoved(root, board)) {
+      await writeFile(path, await renderBoard(root, board))
     }
+    await settleBacklogLine(root, stem)
 
-    await writeFile(backlogFile, withBacklogLine(backlog, stem, `- ${task}`))
-    if (text !== undefined) await writeFile(path, text)
-
-    return { ok: true, stem, from: found?.group, path: backlogFile }
+    return {
+      ok: true,
+      stem,
+      from: found?.group,
+      path: left.path,
+      ...(left.failed.length > 0 ? { relinkFailed: left.failed } : {}),
+    }
   })
 }
 
-/**
- * Inserts a line at its place in the filename order the backlog keeps, or at
- * the end of the file when no listed task sorts after it.
- */
-function withBacklogLine(text: string, stem: string, line: string): string {
-  const lines = text.split('\n')
-  const at = lines.findIndex((each) =>
-    readBacklog(each).some((row) => row.stem !== undefined && row.stem > stem),
+/** Whether a `Waiting on` cell links a task whose file has since changed folder. */
+function waitsMoved(root: string, board: Board): boolean {
+  return BOARD_GROUPS.flatMap((group) => board.groups[group]).some(
+    ({ waiting = '' }) => relinkTasks(root, waiting) !== waiting,
   )
-  if (at !== -1) {
-    return [...lines.slice(0, at), line, ...lines.slice(at)].join('\n')
-  }
-
-  const gap = readBacklog(text).length > 0 ? '\n' : '\n\n'
-  return `${text.trimEnd()}${gap}${line}\n`
 }
 
 export interface PromoteOptions {

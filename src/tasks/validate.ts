@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import {
   declinedDir,
   readPlanTargets,
@@ -10,12 +9,14 @@ import {
 import { branchOfPlan } from '@/tasks/branch'
 import { compareBoard, type Uneven } from '@/tasks/even-waves'
 import type { HolderReader, LiveReaders, MergedReader } from '@/tasks/holders'
+import { backlogDir, liveTasks, locateTask } from '@/tasks/locate'
 import { gitTrunkReader } from '@/tasks/trunk'
 import { readSplitRows } from '@/tasks/waves'
 import {
   BOARD_GROUPS,
   type ValidateRefusal,
   type Finding,
+  type BacklogRow,
   type BoardRow,
   type LiveState,
   type LiveReading,
@@ -26,9 +27,8 @@ import {
 import {
   ORDERING_FILE,
   orderingPath,
-  backlogPath,
   readBoard,
-  readBacklog,
+  readBacklogLines,
   listTaskStems,
 } from '@/tasks/validate/read-board'
 import {
@@ -68,6 +68,7 @@ export {
   statesRank,
   readBoard,
   readBacklog,
+  readBacklogLines,
 } from '@/tasks/validate/read-board'
 export { rowPlan, declaredRows, groupRuleFindings } from '@/tasks/validate/rows'
 export {
@@ -100,7 +101,6 @@ export {
 async function checkHeld(
   rows: readonly BoardRow[],
   live: LiveRead,
-  dir: string,
   root: string,
 ): Promise<{ readonly findings: Finding[]; readonly mergedUnread: boolean }> {
   let mergedUnread = false
@@ -118,13 +118,13 @@ async function checkHeld(
   const found = await Promise.all(
     rows.map(async (row): Promise<Finding | undefined> => {
       if (row.group === 'In flight' || !row.stem) return undefined
-      const file = join(dir, `${row.stem}.md`)
-      if (!existsSync(file)) return undefined
+      const task = locateTask(root, row.stem)
+      if (!task) return undefined
 
-      const targets = readPlanTargets(await readFile(file, 'utf8'))
+      const targets = readPlanTargets(await readFile(task.path, 'utf8'))
       const branches = targets.flatMap((target) => {
         const path = target.split('#')[0] || target
-        return resolveLivePlan(path, dir, root) === undefined
+        return resolveLivePlan(path, task.dir, root) === undefined
           ? []
           : [branchOfPlan(path)]
       })
@@ -187,6 +187,27 @@ async function checkWaves(
   return uneven ? [uneven] : []
 }
 
+interface Parked {
+  /** The stems with a file in the backlog folder. */
+  readonly parked: ReadonlySet<string>
+  /** One row per parked task, an old board's lines first and none counted twice. */
+  readonly backlog: readonly BacklogRow[]
+}
+
+async function readParked(root: string): Promise<Parked> {
+  const dir = backlogDir(root)
+  const [lines, stems] = await Promise.all([
+    readBacklogLines(root),
+    existsSync(dir) ? listTaskStems(dir) : [],
+  ])
+  const listed = new Set(lines.map(({ stem }) => stem))
+  const files = stems
+    .filter((stem) => !listed.has(stem))
+    .map((stem) => ({ label: stem, stem }))
+
+  return { parked: new Set(stems), backlog: [...lines, ...files] }
+}
+
 function refuse(reason: ValidateRefusal, message: string): ValidateRefused {
   return { ok: false, reason, message }
 }
@@ -225,28 +246,23 @@ export async function validateBoard(
     )
   }
 
-  // An absent backlog reads as empty rather than refusing, for a project that never needed it.
-  const backlogFile = backlogPath(root)
-  const backlog = existsSync(backlogFile)
-    ? readBacklog(await readFile(backlogFile, 'utf8'))
-    : []
-
-  const stems = await listTaskStems(dir)
+  const { parked: parkedStems, backlog } = await readParked(root)
+  const tasks = await liveTasks(root)
   const declinedPath = declinedDir(root)
   const declined = existsSync(declinedPath)
     ? await listTaskStems(declinedPath)
     : []
   const parked = await checkParked(rows, root, trunk)
   const live = await readLive(options.live)
-  const held = await checkHeld(rows, live, dir, root)
+  const held = await checkHeld(rows, live, root)
 
   const findings = [
     ...shapeFindings,
-    ...checkMapping(rows, backlog, dir),
+    ...checkMapping(rows, backlog, parkedStems, root),
     ...(await groupRuleFindings(rows, root)),
-    ...(await checkPlanAgreement(rows, dir, root)),
-    ...(await checkSessions(rows, dir)),
-    ...(await checkFrontmatter(stems, dir)),
+    ...(await checkPlanAgreement(rows, root)),
+    ...(await checkSessions(rows, root)),
+    ...(await checkFrontmatter(tasks)),
     ...(await checkStaleTouches(rows, root)),
     ...checkCellWidth(rows),
     ...checkOrdering(rows),
@@ -258,14 +274,18 @@ export async function validateBoard(
     ok: true,
     rows: rows.length,
     backlog: backlog.length,
-    tasks: stems.length,
+    tasks: tasks.length,
     declined: declined.length,
     findings,
     untested: parked.untested,
     claims: checkFolderClaims(rows, root),
     shared: checkSharedFiles(rows),
     wide: checkWideTokens(rows),
-    unplaced: checkUnplaced(rows, backlog, stems),
+    unplaced: checkUnplaced(
+      rows,
+      backlog,
+      tasks.map(({ stem }) => stem),
+    ),
     uneven: await checkWaves(rows, root),
     live: held.mergedUnread
       ? { ...live.reading, pulls: 'unread' }

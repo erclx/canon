@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import {
   cellHolder,
   readPullRequest,
@@ -8,6 +7,7 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import { parseBoard } from '@/tasks/board'
+import { locateTask } from '@/tasks/locate'
 import { orderingPath } from '@/tasks/validate'
 
 /** Where an in-flight row stands, each stated in `canon tasks flight --help`. */
@@ -84,13 +84,13 @@ export function stageOfLift(reason: string): FlightStage {
 }
 
 async function readRow(
-  dir: string,
+  root: string,
   stem: string,
   roster: ReadonlySet<string> | undefined,
   readers: FlightReaders,
 ): Promise<FlightRow> {
-  const file = join(dir, `${stem}.md`)
-  const text = existsSync(file) ? await readFile(file, 'utf8') : ''
+  const task = locateTask(root, stem)
+  const text = task ? await readFile(task.path, 'utf8') : ''
   const session = cellHolder(readSessions(text)) ?? null
   const live = session && roster ? roster.has(session.sessionId) : null
   const pullRequest = readPullRequest(text).at(-1) ?? null
@@ -155,7 +155,7 @@ export async function readFlight(
   return {
     ok: true,
     rows: await Promise.all(
-      stems.map((stem) => readRow(dir, stem, roster, readers)),
+      stems.map((stem) => readRow(root, stem, roster, readers)),
     ),
   }
 }
