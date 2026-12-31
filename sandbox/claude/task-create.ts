@@ -48,7 +48,7 @@ export default scenario({
         '         A v03.1 task carrying both frontmatter fields, a Plan: link',
       )
       ctx.log.info(
-        '         relative to the board, an open outcome, and a test strategy.',
+        '         relative to the board, and an open outcome.',
       )
       ctx.log.info(
         '         The label is claimed from the board, not from a version file.',

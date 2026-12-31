@@ -19,5 +19,3 @@ the whole budget the rest of them share.
 
 - The window is per client rather than global, so the counter is keyed by the
   caller rather than by the route.
-
-> Test strategy: unit, drive the limiter past the budget and past the window.

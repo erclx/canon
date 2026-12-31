@@ -19,5 +19,3 @@ collection and nothing bounds it.
 
 - The page cursor rides on the same budget the limiter enforces, so this task
   waits on v01.0 rather than shipping beside it.
-
-> Test strategy: unit, request a page past the end and one at the boundary.

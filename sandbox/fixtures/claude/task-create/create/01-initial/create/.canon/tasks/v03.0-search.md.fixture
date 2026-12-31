@@ -19,5 +19,3 @@ pagination bounds the list.
 
 - Search returns a page rather than a collection, so it inherits the response
   shape v02.0 settles.
-
-> Test strategy: unit, query a match, a miss, and a partial word.
