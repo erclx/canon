@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -103,6 +103,20 @@ describe('prepareHandover', () => {
       `Review #12, row v1.1-alpha, as a fresh change. The worker holding its branch is the session whose sessionId is ${WORKER}.`,
       `Its plan is ${PLAN}.`,
     ])
+  })
+
+  it('should find the row and its plan when the task is parked', async () => {
+    const tasks = join(ROOT, '.canon', 'tasks')
+    mkdirSync(join(tasks, 'backlog'))
+    await rm(join(tasks, 'v1.1-alpha.md'))
+    await writeTask(
+      'backlog/v1.1-alpha',
+      'Plan: [feature-alpha](../../plans/feature-alpha.md)',
+      '',
+      'Pull request: #12',
+    )
+
+    expect(await handover()).toMatchObject({ task: 'v1.1-alpha', plan: PLAN })
   })
 
   it('should list the uncaptured paths and the files other pull requests change', async () => {

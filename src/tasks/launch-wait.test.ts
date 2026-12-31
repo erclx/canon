@@ -119,6 +119,23 @@ describe('readLaunchable', () => {
     })
   })
 
+  it('should read a parked task and the plan its deeper link names', async () => {
+    await writePlan('row')
+    mkdirSync(join(ROOT, '.canon', 'tasks', 'backlog'))
+    await writeTask(
+      'backlog/v1.1-row',
+      'Plan: [feature-row](../../plans/feature-row.md)',
+    )
+
+    const outcome = await readLaunchable(ROOT, 'v1.1-row')
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      plan: '.canon/plans/feature-row.md',
+      reason: 'launchable',
+    })
+  })
+
   it('should report a linked plan with every call answered as launchable', async () => {
     await writePlan('row')
     await writeTask('v1.1-row', 'Plan: [feature-row](../plans/feature-row.md)')

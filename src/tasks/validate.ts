@@ -68,6 +68,7 @@ export {
   statesRank,
   readBoard,
   readBacklog,
+  readBacklogLines,
 } from '@/tasks/validate/read-board'
 export { rowPlan, declaredRows, groupRuleFindings } from '@/tasks/validate/rows'
 export {

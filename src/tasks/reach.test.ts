@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -451,6 +451,23 @@ describe('planReach', () => {
 
     assertOk(outcome)
     expect(outcome.claimed).toHaveLength(1)
+  })
+
+  it('should place a plan whose waiting task sits in the backlog folder', async () => {
+    await writePlan('mine', ['`src/a.ts`: mine.'])
+    await writePlan('theirs', ['`src/b.ts`: theirs.'])
+    await writeWaiting('Wave 2. Planned')
+    const parked = recordDir(ROOT, 'tasks', 'backlog')
+    mkdirSync(parked)
+    await rename(join(recordDir(ROOT, 'tasks'), 't1.md'), join(parked, 't1.md'))
+    changed.mockResolvedValue(['src/b.ts'])
+
+    const outcome = await planReach(ROOT, 'mine')
+
+    assertOk(outcome)
+    expect(outcome.claimed[0].holders).toMatchObject([
+      { name: 'feature-theirs', group: 'Up next', wave: 2 },
+    ])
   })
 
   it('should refuse a reference naming no plan', async () => {

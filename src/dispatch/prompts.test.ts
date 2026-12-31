@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -169,6 +169,62 @@ describe('addPrompt', () => {
 
     expect(outcome).toMatchObject({ ok: false, reason: 'no-plan' })
     expect(await listPrompts(ROOT)).toMatchObject({ ok: true, prompts: [] })
+  })
+
+  describe('a task parked in the backlog folder', () => {
+    const parkTask = async (stem: string, plan?: string): Promise<void> => {
+      mkdirSync(join(ROOT, '.canon', 'tasks', 'backlog'), { recursive: true })
+      const link = plan ? `Plan: [${plan}](../../plans/${plan}.md)\n` : ''
+      await writeFile(
+        join(ROOT, '.canon', 'tasks', 'backlog', `${stem}.md`),
+        `# ${stem.split('-')[0]}: Parked row\n\n${link}`,
+      )
+    }
+
+    it('should queue the plan its deeper link names', async () => {
+      await parkTask('v1.5-parked', 'feature-gamma')
+
+      expect(await add(buildInput({ task: 'v1.5' }))).toMatchObject({
+        ok: true,
+        prompt: { plan: '.canon/plans/feature-gamma.md' },
+      })
+    })
+
+    it('should print the path the file sits at', async () => {
+      await parkTask('v1.5-parked')
+
+      expect(
+        await add(buildInput({ task: 'v1.5', planFirst: true })),
+      ).toMatchObject({
+        prompt: {
+          lines: [
+            '/canon:auto-ship --plan-first .canon/tasks/backlog/v1.5-parked.md',
+            `Controller: ${CONTROLLER}`,
+          ],
+        },
+      })
+    })
+
+    it('should read the plan a plan-first row links once its session wrote one', async () => {
+      await parkTask('v1.5-parked')
+      await add(buildInput({ task: 'v1.5', planFirst: true }))
+      await parkTask('v1.5-parked', 'feature-gamma')
+
+      expect(await listPrompts(ROOT)).toMatchObject({
+        prompts: [{ plan: '.canon/plans/feature-gamma.md' }],
+      })
+    })
+
+    it('should follow a plan-first row whose task left the backlog', async () => {
+      await parkTask('v1.5-parked')
+      await add(buildInput({ task: 'v1.5', planFirst: true }))
+      await rm(join(ROOT, '.canon', 'tasks', 'backlog'), { recursive: true })
+      await writeTask('v1.5-parked', 'Parked row', 'feature-gamma')
+
+      expect(await listPrompts(ROOT)).toMatchObject({
+        prompts: [{ plan: '.canon/plans/feature-gamma.md' }],
+      })
+    })
   })
 
   describe('plan-first worker rows', () => {

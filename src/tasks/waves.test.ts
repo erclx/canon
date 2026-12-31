@@ -122,6 +122,22 @@ describe('planWaves', () => {
     ])
   })
 
+  it.each([
+    ['by label', 'After v2.2'],
+    ['by link', 'After [v2.2](backlog/v2.2-parked.md)'],
+  ])(
+    'keeps a wait on a task parked in the backlog, cited %s',
+    async (_, waiting) => {
+      await board([{ stem: 'a', paths: ['src/a.ts'], waiting }])
+      const backlog = recordDir(ROOT, 'tasks', 'backlog')
+      mkdirSync(backlog)
+      await writeFile(join(backlog, 'v2.2-parked.md'), '# v2.2: Parked\n')
+
+      const report = await read()
+      expect(report.waves[0].rows[0].after).toEqual(['v2.2-parked'])
+    },
+  )
+
   it('places a row after the task its Waiting on cell cites', async () => {
     await board([
       { stem: 'a', paths: ['src/a.ts'], waiting: '[a](b.md)' },

@@ -5,12 +5,8 @@ import { listClusters } from '@/intake/folder'
 import { readItems } from '@/intake/items'
 import { linesOutsideFences } from '@/markdown/scan'
 import { recordDir } from '@/roots/record'
-import {
-  listTaskStems,
-  readPlanTargets,
-  resolveLivePlan,
-  tasksDir,
-} from '@/tasks/archive'
+import { readPlanTargets, resolveLivePlan } from '@/tasks/archive'
+import { liveTasks } from '@/tasks/locate'
 
 /** The one wording for a plan the operator read, being a session name and perhaps their quoted words. */
 const PLAIN_APPROVAL = /^operator, \d{4}-\d{2}-\d{2}, in ([^,/`]+)(?:, ".*")?$/
@@ -90,22 +86,20 @@ export function readReach(
 
 /** The intake folders named on the `Intake:` line of every live task linking this plan. */
 async function linkedIntakes(root: string, plan: string): Promise<string[]> {
-  const dir = tasksDir(root)
-  if (!existsSync(dir)) return []
-
   const tasks = await Promise.all(
-    (await listTaskStems(dir)).map((stem) =>
-      readFile(join(dir, `${stem}.md`), 'utf8'),
-    ),
+    (await liveTasks(root)).map(async ({ dir, path }) => ({
+      dir,
+      text: await readFile(path, 'utf8'),
+    })),
   )
 
   return tasks
-    .filter((text) =>
+    .filter(({ dir, text }) =>
       readPlanTargets(text).some(
         (target) => resolveLivePlan(target, dir, root) === plan,
       ),
     )
-    .flatMap((text) => linesOutsideFences(text))
+    .flatMap(({ text }) => linesOutsideFences(text))
     .filter((line) => line.startsWith('Intake:'))
     .flatMap((line) =>
       [...line.matchAll(/\bintake\/([\w.-]+)/g)].map((match) => match[1]),

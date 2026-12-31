@@ -10,6 +10,7 @@ import {
   SESSIONS_PREFIX,
   tasksDir,
 } from '@/tasks/archive'
+import { locateTask } from '@/tasks/locate'
 import { deriveCells, renderedLength, WAITING_LIMIT } from '@/tasks/board'
 import {
   type Finding,
@@ -174,15 +175,15 @@ export function checkMapping(
  */
 export async function rowPlan(
   row: BoardRow,
-  dir: string,
+  root: string,
 ): Promise<{ readonly plan: string | undefined } | undefined> {
   if (row.hasPlanCell) return { plan: row.plan }
   if (!row.stem) return { plan: undefined }
 
-  const file = join(dir, `${row.stem}.md`)
-  if (!existsSync(file)) return undefined
+  const task = locateTask(root, row.stem)
+  if (!task) return undefined
 
-  return { plan: readPlanTargets(await readFile(file, 'utf8'))[0] }
+  return { plan: readPlanTargets(await readFile(task.path, 'utf8'))[0] }
 }
 
 async function checkPlans(
@@ -194,7 +195,7 @@ async function checkPlans(
 
   const found = await Promise.all(
     running.map(async (row): Promise<Finding | undefined> => {
-      const read = await rowPlan(row, dir)
+      const read = await rowPlan(row, root)
       if (read === undefined) return undefined
 
       if (!read.plan) {

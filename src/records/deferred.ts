@@ -6,6 +6,7 @@ import {
   isReservedStem,
   tasksDir,
 } from '@/tasks/archive'
+import { backlogDir } from '@/tasks/locate'
 import { readBullets, shorten } from '@/records/counterpart'
 
 /** The task stems a plan's `## Deferred` bullets may name, read off the board. */
@@ -46,14 +47,15 @@ export async function readDeferralRoot(
 ): Promise<DeferralRoot | undefined> {
   if (!existsSync(tasksDir(root))) return undefined
 
-  const [live, archived, declined] = await Promise.all([
+  const [live, parked, archived, declined] = await Promise.all([
     stemsIn(tasksDir(root)),
+    stemsIn(backlogDir(root)),
     stemsIn(archiveDir(root)),
     stemsIn(declinedDir(root)),
   ])
 
   return {
-    filed: new Set([...live, ...archived]),
+    filed: new Set([...live, ...parked, ...archived]),
     declined: new Set(declined),
   }
 }

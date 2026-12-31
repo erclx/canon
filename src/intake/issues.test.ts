@@ -100,6 +100,20 @@ describe('readFolderIssues', () => {
     expect(issue.held).toBe(true)
   })
 
+  it('should count a parked task as the live one carrying the issue', async () => {
+    seedItems({ '1': { title: 'Drops a row (#12)', answer: 'ok' } })
+    seedTask('backlog/v01.1-rows', '#12')
+
+    expect((await readOnly()).tasks).toEqual([
+      {
+        stem: 'v01.1-rows',
+        path: '.canon/tasks/backlog/v01.1-rows.md',
+        state: 'live',
+        holds: true,
+      },
+    ])
+  })
+
   it('should hold an accepted issue no task cites', async () => {
     seedItems({ '1': { title: 'Drops a row (#12)', answer: 'ok' } })
     seedTask('v01.1-other', '#123')

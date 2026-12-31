@@ -123,6 +123,20 @@ describe('nextLabel', () => {
     expect(outcome.label).toBe('v12.5')
   })
 
+  it('should read a label held only by a parked task', async () => {
+    await seed(join(ROOT, '.canon', 'tasks'), 'v03.2-something')
+    await seed(
+      join(ROOT, '.canon', 'tasks', 'backlog'),
+      'v12.4-parked',
+      'index',
+    )
+
+    const outcome = await nextLabel(ROOT)
+
+    assertOk(outcome)
+    expect(outcome.label).toBe('v12.5')
+  })
+
   it('should tolerate an absent archive folder', async () => {
     await seed(join(ROOT, '.canon', 'tasks'), 'v05.0-solo-target')
 

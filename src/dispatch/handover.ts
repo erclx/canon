@@ -9,14 +9,9 @@ import {
   type TaskFile,
 } from '@/dispatch/prompts'
 import type { RosterReader, RosterSession } from '@/dispatch/roster'
-import {
-  cellHolder,
-  listTaskStems,
-  readPullRequest,
-  readSessions,
-  tasksDir,
-} from '@/tasks/archive'
+import { cellHolder, readPullRequest, readSessions } from '@/tasks/archive'
 import { slugOf } from '@/tasks/branch'
+import { liveTasks } from '@/tasks/locate'
 
 export interface HandoverInput {
   readonly number: string
@@ -197,13 +192,12 @@ async function taskOf(
   number: number,
   branch: string,
 ): Promise<TaskFile | null> {
-  const dir = tasksDir(root)
-  if (!existsSync(dir)) return null
   const tasks = await Promise.all(
-    (await listTaskStems(dir)).map(async (stem) => {
-      const path = join(dir, `${stem}.md`)
-      return { stem, path, text: await readFile(path, 'utf8') }
-    }),
+    (await liveTasks(root)).map(async ({ stem, path }) => ({
+      stem,
+      path,
+      text: await readFile(path, 'utf8'),
+    })),
   )
 
   const recorded = tasks.filter(({ text }) =>
