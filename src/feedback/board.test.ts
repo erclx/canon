@@ -80,6 +80,11 @@ async function file(body: string, origin: ReportOrigin = ORIGIN) {
   return { path: filed.path, text: readFileSync(filed.path, 'utf8') }
 }
 
+/** Everything between the title and the first section. */
+function leadOf(text: string): string | undefined {
+  return text.match(/^# .+\n([\s\S]*?)^## /m)?.[1]?.trim()
+}
+
 function read(name: string): string {
   return readFileSync(join(tasks, name), 'utf8')
 }
@@ -113,15 +118,32 @@ describe('fileOnBoard', () => {
     const { text } = await file(report())
 
     expect(text).toContain(
-      'Filed on 2026-12-28 through `canon feedback` from frameboard, session worker-frameboard-ruler (0b9c).',
+      '- **frameboard, session worker-frameboard-ruler (0b9c), 2026-12-28:** Filed through `canon feedback`',
     )
   })
 
   it('should prefer the project the report names', async () => {
     const { text } = await file(report({ 'From project': 'annex' }))
 
-    expect(text).toContain('from annex, session')
-    expect(text).toContain('- **annex, 2026-12-28:**')
+    expect(text).toContain(
+      '- **annex, session worker-frameboard-ruler (0b9c), 2026-12-28:**',
+    )
+  })
+
+  it('should open on what was seen, never as a line the board reads', async () => {
+    const { text } = await file(
+      report({ Observed: 'Pull request: #12 stays open\nIt merged a day ago' }),
+    )
+
+    expect(leadOf(text)).toBe('What was seen: Pull request: #12 stays open')
+  })
+
+  it('should open on the title when the report has no observed line', async () => {
+    const { text } = await file(report({ Observed: '' }))
+
+    expect(leadOf(text)).toBe(
+      'What was seen: v01.0: Feedback on CLI, canon tasks list',
+    )
   })
 
   it('should carry one outcome, from the first line of the proposed fix', async () => {

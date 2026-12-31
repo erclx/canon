@@ -116,7 +116,7 @@ Issue: #NNN
 Pull request: #NNN
 Sessions: <name> (<sessionId>)
 
-Why this task exists and what it depends on.
+What is wrong or missing and who it affects.
 
 ## Outcomes
 
@@ -126,13 +126,11 @@ Why this task exists and what it depends on.
 ## Findings
 
 - **<source>, <YYYY-MM-DD>:** What constrains the task.
-
-> Test strategy: <unit | component | e2e | visual | manual>, what is being verified
 ```
 
 ## Origin
 
-Every task names where it came from, through a `Plan:`, `Groundwork:`, `Intake:`, or `Issue:` line under the title. Include each only when the file, folder, or issue it names exists.
+Every task names where it came from, through a `Plan:`, `Groundwork:`, `Intake:`, or `Issue:` line under the title. Include each only when the file, folder, or issue it names exists. With none of the last three, one finding says where the task came from and quotes the operator's words, where later sessions look for the original ask.
 
 ### Both directions
 
@@ -175,7 +173,7 @@ Three rules cover the line itself:
 ## What goes in
 
 - Task entries describing observable behavior, one outcome per line
-- A test strategy line naming the mechanism and what it verifies
+- A lead saying what is wrong or missing and who it affects, with no history or session id
 - Findings stating what constrains the task, including blockers and dependencies
 - A deviation from the plan's suggestion, in one line naming what moved the pick. The plan is archived at ship and holds the reasoning, so this register carries what shipped.
 
@@ -189,7 +187,7 @@ Three rules cover the line itself:
 
 Session history and ordering both have homes off the task file.
 
-- Narrative of the session that produced the task. What was probed, what it cost, and who decided belongs in the groundwork folder, and a task with none cuts it, since the board is no fallback.
+- Narrative of the session that produced the task. What was probed and what it cost belongs in the groundwork folder, and a task with none cuts it.
 - "In progress" or "Blocked" headings. Note status inline on the outcome instead.
 - Sequencing rationale or which version is active. It goes on the task's `priority.md` row, and rationale wider than one row is cut.
 

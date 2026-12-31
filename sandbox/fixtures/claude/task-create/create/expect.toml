@@ -48,8 +48,3 @@ why = "The origin line is written relative to .canon/tasks/ rather than from the
 path = ".canon/tasks/v03.1-csv-export.md"
 pattern = '^- \[ \] Outcome: '
 why = "An outcome, open. A task written with its outcomes already marked would archive on the next unattended sweep without the work ever happening."
-
-[[content]]
-path = ".canon/tasks/v03.1-csv-export.md"
-pattern = '^> Test strategy: '
-why = "The task states how its outcomes are tested."

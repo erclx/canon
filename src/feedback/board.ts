@@ -68,18 +68,20 @@ function quoted(body: string): string {
     .join('\n')
 }
 
+/** The lead opens on fixed words, so an observed line never starts one the board reads. */
 function renderTask(title: string, body: string, origin: ReportOrigin): string {
   const project = firstLine(body, 'From project') ?? origin.project
   const session = origin.session ? `, session ${origin.session}` : ''
+  const observed = firstLine(body, 'Observed') ?? title
 
   return `---
 title: ${yamlQuoted(title)}
-description: ${yamlQuoted(firstLine(body, 'Observed') ?? title)}
+description: ${yamlQuoted(observed)}
 ---
 
 # ${title}
 
-Filed on ${origin.date} through \`canon feedback\` from ${project}${session}. No GitHub issue.
+What was seen: ${observed}
 
 ## Outcomes
 
@@ -87,7 +89,7 @@ Filed on ${origin.date} through \`canon feedback\` from ${project}${session}. No
 
 ## Findings
 
-- **${project}, ${origin.date}:** The report as it was filed.
+- **${project}${session}, ${origin.date}:** Filed through \`canon feedback\`. The report as it was filed.
 
 ${quoted(body)}
 `
