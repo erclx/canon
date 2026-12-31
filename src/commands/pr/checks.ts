@@ -9,8 +9,11 @@ import {
   withMergeState,
 } from '@/pr/checks'
 import {
+  type CheckJob,
   isSkipped,
+  isWithoutPlaywright,
   type JobsReading,
+  type PriorRuns,
   type SortedJobs,
   sortJobs,
   waitForJobs,
@@ -25,6 +28,7 @@ import {
   warnAdvisory,
   warnRunning,
 } from '@/commands/pr/gates'
+import { LOG_READS, priorLogsApi, readPriorRuns } from '@/commands/pr/prior-logs'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
 import {
   type NumberedRefusal,
@@ -123,18 +127,27 @@ export function registerChecks(pr: Command): void {
         'starts at 30 seconds and grows by half each read up to 120. A push',
         'moves what it reads, so compare `tip` with the commit you started on.',
         'The record adds `waitedSeconds` and `reason`:',
-        '  finished    every job left in is done, whatever it says',
+        '  finished    every job left in is done, whatever it says, bar those in',
+        '              `withoutPlaywright`',
         '  timeout     the time ran out, with `unfinished` naming what still ran,',
         '              or no job had started',
         '  conflicted  the branch conflicts with its base, so no job will start',
         'A wait past 600 seconds outlasts a foreground shell call, so run it in',
         'the background.',
         '',
+        '`--wait` with `--retried` also ends past a job still going when its log',
+        "in the newest of its workflow's last 5 successful runs shows no",
+        'Playwright, since only Playwright records a retry. The record adds',
+        '`withoutPlaywright` naming each such job, which `unfinished` names too',
+        'and `state` still counts. Every job is waited for when an earlier run',
+        'could not be read, or when the pull request changes a workflow, a',
+        '`package.json`, or a Playwright config.',
+        '',
         '`--retried` reads the log of each finished GitHub Actions job for the',
         'summary Playwright writes. The record adds `retried`, each with `file`,',
         '`line`, `title`, `job`, and `project` where the log names one,',
         '`logsRead`, and `unreadLogs` naming each job still going or whose log',
-        'could not be read in full. An unread log is not a clean one, and Vitest',
+        'could not be read in full, bar those in `withoutPlaywright`. An unread log is not a clean one, and Vitest',
         'prints nothing for a retried pass.',
         '',
         'Two flag refusals join the list above:',
@@ -171,6 +184,7 @@ type ChecksOptions = ChecksFlags & { readonly skip: readonly string[] }
 
 /** Everything one read of the tip found, with what the wait decides on. */
 interface TipReading extends JobsReading {
+  readonly tip: string
   readonly number?: number
   readonly branch: string
   readonly runs: readonly RawCheckRun[]
@@ -186,6 +200,20 @@ type TipRead =
 const RUNS_UNREADABLE: TipRead = {
   kind: 'refused',
   refusal: { reason: 'runs-unreadable' },
+}
+
+/** The workflow run an Actions check run belongs to, which only its page names. */
+function workflowRunOf({ details_url }: RawCheckRun): string | undefined {
+  return /\/actions\/runs\/(\d+)\//.exec(details_url ?? '')?.[1]
+}
+
+function jobOf(run: RawCheckRun): CheckJob {
+  const workflowRun = workflowRunOf(run)
+  return {
+    name: run.name ?? '',
+    isDone: run.status === 'completed',
+    ...(workflowRun !== undefined && { run: workflowRun }),
+  }
 }
 
 /** Whether a commit status has settled, which only `pending` has not. */
@@ -259,15 +287,13 @@ async function readTipChecks(
     value: {
       ...(identity.number !== undefined && { number: identity.number }),
       branch: identity.branch,
+      tip,
       runs,
       statuses,
       ...(required !== undefined && { required }),
       reading,
       jobs: [
-        ...runs.map(({ name, status }) => ({
-          name: name ?? '',
-          isDone: status === 'completed',
-        })),
+        ...runs.map(jobOf),
         ...statuses.map((status) => ({
           name: status.context ?? '',
           isDone: isSettled(status),
@@ -291,6 +317,8 @@ type ChecksOutcome =
       readonly value: TipReading
       readonly jobs: SortedJobs
       readonly waited?: WaitEnding
+      /** Present when the wait could end past a job, being one that lists retried tests. */
+      readonly prior?: PriorRuns
     }
   | { readonly kind: 'refused'; readonly refusal: NumberedRefusal }
 
@@ -318,16 +346,25 @@ async function readOutcome(
       sleep: waitSleep,
       now: () => Date.now(),
       readQuotaShare: () => readQuotaShare(root),
+      ...(opts.retried === true && {
+        readPrior: ({ number: pull, tip, jobs }: TipReading) =>
+          readPriorRuns(priorLogsApi(root, pull), {
+            tip,
+            jobs,
+            skip: opts.skip,
+          }),
+      }),
     },
     { waitSeconds: Number(opts.wait), skip: opts.skip },
   )
   if (ending.kind === 'refused') return { kind: 'refused', refusal }
-  const { reason, reading, jobs, waitedSeconds } = ending
+  const { reason, reading, jobs, prior, waitedSeconds } = ending
   return {
     kind: 'read',
     value: reading,
     jobs,
     waited: { reason, waitedSeconds },
+    ...(opts.retried === true && { prior }),
   }
 }
 
@@ -338,20 +375,36 @@ interface RetriedReport {
   readonly unreadLogs: readonly string[]
 }
 
-/** The most logs read at once, since each can run to megabytes. */
-const LOG_READS = 6
+/** Whether a job is still going and earlier runs show its log can list no retried test. */
+function isEndedPast(job: CheckJob, prior: PriorRuns): boolean {
+  return !job.isDone && isWithoutPlaywright(job, prior)
+}
 
-/** Reads the log of every Actions job left in. A job that never ran keeps no log to read. */
+/** The running jobs a wait ended past, each name once. */
+function namesWithoutPlaywright(
+  jobs: readonly CheckJob[],
+  prior: PriorRuns,
+): string[] {
+  const passed = jobs.filter((job) => isEndedPast(job, prior))
+  return [...new Set(passed.map(({ name }) => name))]
+}
+
+/**
+ * Reads the log of every Actions job left in. A job that never ran keeps no log
+ * to read, and one still going without Playwright would list nothing.
+ */
 async function readRetried(
   root: string,
   runs: readonly RawCheckRun[],
   skip: readonly string[],
+  prior: PriorRuns,
 ): Promise<RetriedReport> {
   const jobs = runs.filter(
-    ({ app, conclusion, name }) =>
-      app?.slug === 'github-actions' &&
-      conclusion !== 'skipped' &&
-      !isSkipped(name ?? '', skip),
+    (run) =>
+      run.app?.slug === 'github-actions' &&
+      run.conclusion !== 'skipped' &&
+      !isSkipped(run.name ?? '', skip) &&
+      !isEndedPast(jobOf(run), prior),
   )
   const reads = await mapPool(jobs, LOG_READS, async (run) => {
     const { id, name = '', status } = run
@@ -390,7 +443,7 @@ function logJobs({ skipped, unfinished, unmatchedSkips }: SortedJobs): void {
 }
 
 const WAIT_LINES: Record<WaitEnding['reason'], string> = {
-  finished: 'every job left in is done',
+  finished: 'every job waited for is done',
   timeout: 'the time ran out before every job left in was done',
   conflicted: 'the branch conflicts with its base, so no job will start',
 }
@@ -415,7 +468,7 @@ async function runChecks(
   if (outcome.kind === 'refused') {
     return refusePull(outcome.refusal, emitJson, root)
   }
-  const { jobs, waited, value } = outcome
+  const { jobs, prior, waited, value } = outcome
   const { branch, reading, required, runs, statuses } = value
   const gating =
     required === undefined
@@ -481,12 +534,19 @@ async function runChecks(
   const isSorted =
     waited !== undefined || opts.skip.length > 0 || opts.retried === true
   if (isSorted) logJobs(jobs)
+  const withoutPlaywright =
+    prior === undefined ? undefined : namesWithoutPlaywright(value.jobs, prior)
   if (waited !== undefined) {
     const say = waited.reason === 'finished' ? logInfo : logWarn
+    for (const name of withoutPlaywright ?? []) {
+      logInfo(`not waited for: ${name}, whose earlier log shows no Playwright`)
+    }
     say(`${WAIT_LINES[waited.reason]}, after ${waited.waitedSeconds}s`)
   }
   const retried =
-    opts.retried === true ? await readRetried(root, runs, opts.skip) : undefined
+    opts.retried === true
+      ? await readRetried(root, runs, opts.skip, prior ?? new Map())
+      : undefined
   if (retried !== undefined) logRetried(retried)
 
   outro()
@@ -502,6 +562,7 @@ async function runChecks(
         ...reading,
         ...(isSorted && jobs),
         ...waited,
+        ...(withoutPlaywright !== undefined && { withoutPlaywright }),
         ...retried,
       })}\n`,
     )
