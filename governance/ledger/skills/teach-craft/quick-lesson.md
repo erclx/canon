@@ -24,13 +24,13 @@ The operator picked this form after reading two sample lessons, and no opened so
 
 ## Where the file goes
 
-| Bullet                               | Source                                                                                                          | Read       |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------- |
-| Reuse a fitting subject folder       | House choice: a second folder for one subject splits its lessons across two indexes                             | 2026-12-31 |
-| Kebab-case for subject and concept   | House choice: a name saying nothing of the concept has to be opened to be found                                 | 2026-12-31 |
-| Number only a folder read in order   | House choice: a number on a lesson looked up by subject claims an order nobody follows                          | 2026-12-31 |
-| Title and description in frontmatter | House choice: the regen refuses a file missing either and leaves the whole index unwritten                      | 2026-12-31 |
-| Revise a lesson on the same concept  | House choice: two lessons on one concept disagree after the first edit, and the learner cannot tell which holds | 2026-12-31 |
+| Bullet                               | Source                                                                                                                 | Read       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Join the subject's folder            | House choice: a second folder for one subject splits its lessons across two indexes                                    | 2026-12-31 |
+| Kebab-case after a two-digit number  | House choice: a name saying nothing of the concept has to be opened to be found, and one digit sorts `10` ahead of `2` | 2026-12-31 |
+| Next number up, never changed        | House choice: a reused or shifted number breaks a link the learner saved and the order the lessons were made in        | 2026-12-31 |
+| Title and description in frontmatter | House choice: the regen refuses a file missing either and leaves the whole index unwritten                             | 2026-12-31 |
+| Revise a lesson on the same concept  | House choice: two lessons on one concept disagree after the first edit, and the learner cannot tell which holds        | 2026-12-31 |
 
 ## The index files
 

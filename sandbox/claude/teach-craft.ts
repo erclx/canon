@@ -30,7 +30,7 @@ export default scenario({
         '         Check it with: canon sandbox check claude:teach-craft quick-lesson',
       )
       ctx.log.info(
-        '         One markdown lesson under .canon/teach/databases/, listed in both',
+        '         One markdown lesson under .canon/teach/01-databases/, listed in both',
       )
       ctx.log.info(
         '         indexes, with no quiz, board, course map, or learning record',

@@ -38,11 +38,11 @@ The rules for a diagram sit in `${CLAUDE_SKILL_DIR}/../draw-figure/references/me
 
 ## Where the file goes
 
-Write the lesson to `.canon/teach/<subject>/<concept>.md` at the main worktree root. From a linked worktree, resolve that root and route the write per `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md`, since a copy left in the worktree is deleted with it.
+Write the lesson to `.canon/teach/<nn>-<subject>/<nn>-<concept>.md` at the main worktree root. From a linked worktree, resolve that root and route the write per `${CLAUDE_SKILL_DIR}/../session-worktree/references/main-root-writes.md`, since a copy left in the worktree is deleted with it.
 
-- Reuse a subject folder that already fits, and open a new one otherwise, even for a first lesson
-- Name the folder and the file in kebab-case for the subject and the concept, such as `testing/test-time-limits.md`
-- Number the files, as in `01-<concept>.md`, only in a folder meant to be read in order
+- Join the subject's folder when one exists, matched on the name after its number, and open a new one otherwise, even for a first lesson
+- Name the folder and the file in kebab-case after a two-digit number, such as `02-git/01-worktrees.md`
+- Take the next number after the highest already in that folder, starting at `01`, and never change a number once given
 - Give the lesson a `title` and a `description` in its frontmatter, which its index line is built from
 - Revise a lesson that already covers the concept rather than writing a second one beside it
 
@@ -52,7 +52,7 @@ Write the lesson at the path the learner names when they name one. Create no ind
 
 ## The index files
 
-`.canon/teach/index.md` lists the subjects, and `.canon/teach/<subject>/index.md` lists that subject's lessons. The command below fails on a folder with no `index.md`, so create each missing one first, with this frontmatter and nothing under it. Leave one that exists as it is.
+`.canon/teach/index.md` lists the subjects, and `.canon/teach/<nn>-<subject>/index.md` lists that subject's lessons. The command below fails on a folder with no `index.md`, so create each missing one first, with this frontmatter and nothing under it. Leave one that exists as it is.
 
 ```markdown
 ---
@@ -64,10 +64,10 @@ subtitle: <one line on what the folder holds>
 Then fill both from the lessons:
 
 ```bash
-canon indexes regen --no-stage --root <main-root> <main-root>/.canon/teach <main-root>/.canon/teach/<subject>
+canon indexes regen --no-stage --root <main-root> <main-root>/.canon/teach <main-root>/.canon/teach/<nn>-<subject>
 ```
 
-- Leave an older folder with no `index.md` alone. It stays out of the list, which is expected.
+- Leave an older folder with no `index.md` alone unless this lesson joins it. It stays out of the list, which is expected.
 - Report a file the command names as broken when this lesson did not write it, and leave that file unchanged
 - Never stage or commit the lesson or its indexes, since `.canon/` stays out of git
 

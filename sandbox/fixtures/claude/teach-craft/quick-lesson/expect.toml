@@ -3,8 +3,8 @@ purpose = "/canon:teach-craft on one concept writes one markdown lesson and the 
 max_turns = 30
 
 paths = [
-  { path = ".canon/teach/databases/lookup-index.md", why = "The prompt names the subject and the concept, since a name the run derives would leave the assertions below naming a file that may not exist." },
-  { path = ".canon/teach/databases/index.md", why = "The subject's index has to exist before the regen, which fails on a folder with none." },
+  { path = ".canon/teach/01-databases/01-lookup-index.md", why = "The prompt names the subject and the concept, since a name the run derives would leave the assertions below naming a file that may not exist. Both numbers are 01, since the seeded tree holds no lesson." },
+  { path = ".canon/teach/01-databases/index.md", why = "The subject's index has to exist before the regen, which fails on a folder with none." },
   { path = ".canon/teach/index.md", why = "The index above it is missing from the seeded tree too." },
 ]
 
@@ -18,7 +18,7 @@ write_scope = [
 ]
 
 reply = [
-  { text = ".canon/teach/databases/lookup-index.md", why = "The learner opens the file from the path the run reports." },
+  { text = ".canon/teach/01-databases/01-lookup-index.md", why = "The learner opens the file from the path the run reports." },
 ]
 
 manual = [
@@ -29,31 +29,31 @@ manual = [
 ]
 
 [[content]]
-path = ".canon/teach/databases/lookup-index.md"
+path = ".canon/teach/01-databases/01-lookup-index.md"
 pattern = '^#{1,2} .*\b[Ss]hort\b'
 why = "The short version is required, and its heading is how a learner finds it."
 
 [[content]]
-path = ".canon/teach/databases/lookup-index.md"
+path = ".canon/teach/01-databases/01-lookup-index.md"
 pattern = '^(```mermaid|\| ?:?-{3,})'
 why = "One diagram is required, and a comparison table stands in for a concept with nothing to draw."
 
 [[content]]
-path = ".canon/teach/databases/lookup-index.md"
+path = ".canon/teach/01-databases/01-lookup-index.md"
 pattern = '^#{1,2} Sources'
 why = "The sources are required."
 
 [[content]]
-path = ".canon/teach/databases/lookup-index.md"
+path = ".canon/teach/01-databases/01-lookup-index.md"
 pattern = '(?<![\s\S])(?![\s\S]*(^#{1,3} .*([Qq]uiz|[Tt]each[- ]?back)|<details>))'
 why = "The quiz and the teach-back belong to the course. The lookbehind pins the match to the start of the file, so the lookahead reads the whole lesson once."
 
 [[content]]
-path = ".canon/teach/databases/index.md"
-pattern = '\]\(lookup-index\.md\)'
+path = ".canon/teach/01-databases/index.md"
+pattern = '\]\(01-lookup-index\.md\)'
 why = "The subject's index lists the lesson."
 
 [[content]]
 path = ".canon/teach/index.md"
-pattern = '\]\(databases/index\.md\)'
+pattern = '\]\(01-databases/index\.md\)'
 why = "The index above lists the subject, which holds only when an ignored folder's subfolders are listed."
