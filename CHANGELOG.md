@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.187.0](https://github.com/erclx/canon/compare/v5.186.0...v5.187.0) (2026-12-31)
+
+
+### Features
+
+* **planner:** explain rows first and share operator answers ([#4123](https://github.com/erclx/canon/issues/4123)) ([b97159f](https://github.com/erclx/canon/commit/b97159fc59e845f3fbf9f5f525b77b92bcaad9b2))
+* **pr:** turn a settled review's box blue with a link to the close ([#4121](https://github.com/erclx/canon/issues/4121)) ([531da1d](https://github.com/erclx/canon/commit/531da1d7ae1172f09179d19250fab5ef951264fa))
+* **review-pr:** reread only the commits a rebase changed ([#4124](https://github.com/erclx/canon/issues/4124)) ([69b11f0](https://github.com/erclx/canon/commit/69b11f0a1ef546dc4acf4cc02291a40873a261be))
+* **tasks:** file a task or add a finding in one command ([#4125](https://github.com/erclx/canon/issues/4125)) ([9105001](https://github.com/erclx/canon/commit/9105001b795ed3a1b366226bae2e634f15cbb3d2))
+
 ## [5.186.0](https://github.com/erclx/canon/compare/v5.185.0...v5.186.0) (2026-12-31)
 
 
