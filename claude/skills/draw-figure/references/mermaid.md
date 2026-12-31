@@ -1,6 +1,6 @@
 ---
 title: Mermaid reference
-description: Direction and layout, node and edge budgets, accessibility fields, label punctuation, and render verification for a Mermaid diagram
+description: Which kind of diagram fits an idea, direction and layout, node and edge budgets, accessibility fields, label punctuation, and render verification for a Mermaid diagram
 ---
 
 # Mermaid reference
@@ -9,7 +9,7 @@ Applies to every Mermaid fence, wherever it is written. A fence sits inside a do
 
 ## Scope
 
-Governs the Mermaid attribute wherever a fence is written, being direction and layout, node and edge budgets, the accessibility fields, how punctuation reaches a label, and how a rendered diagram is verified. It names no path and carries no template, since it governs a drawing rather than a document type.
+Governs the Mermaid attribute wherever a fence is written, being the kind of diagram, direction and layout, node and edge budgets, the accessibility fields, how punctuation reaches a label, and how a rendered diagram is verified. It names no path and carries no template, since it governs a drawing rather than a document type.
 
 Does not govern:
 
@@ -28,6 +28,16 @@ A diagram works when a reviewer holding the rendered image, and nothing else, an
 - Is it taller than wide, outside a sequence diagram?
 
 A diagram failing these is non-conforming even when it satisfies every shape rule below. The rules are the means. These four questions are the test.
+
+## Diagram kind
+
+Pick the kind from what the idea is made of. A clean drawing of the wrong kind still misleads, since a reader takes the order and the arrows as claims.
+
+| The idea is            | Draw                                          |
+| ---------------------- | --------------------------------------------- |
+| Steps and choices      | A `flowchart`                                 |
+| Messages between parts | A `sequenceDiagram`                           |
+| A comparison of things | A plain markdown table, with no Mermaid fence |
 
 ## Layout
 
