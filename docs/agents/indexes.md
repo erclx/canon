@@ -12,6 +12,7 @@ kind: reference
 
 - With no paths `regen` walks the current directory, pruning `.git`, `node_modules`, and anything git ignores
 - With paths, each resolves by walking up to the nearest indexed ancestor, bounded by `--root`, without consulting git. That is how `.canon/tasks/` and `.canon/memory/` stay current.
+- An index lists a subfolder git ignores only when its own folder is ignored too, so `.canon/teach/` lists its subjects and a tracked folder leaves out a build folder
 - A `PostToolUse` hook on `Write|Edit|MultiEdit` drives it, so a shell `mv` fires nothing. Run it after the last move.
 
 ## Output
