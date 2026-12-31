@@ -22,6 +22,11 @@ function located(root: string, stem: string, parked: boolean): LocatedTask {
   return { stem, dir, path: join(dir, `${stem}.md`), parked }
 }
 
+/** Where a parked task's file sits, asked apart from `locateTask` since a stopped move leaves a loose copy too. */
+export function parkedPath(root: string, stem: string): string {
+  return located(root, stem, true).path
+}
+
 /**
  * Finds a task's file by its stem, or undefined when neither folder holds it.
  * A file in both folders reads as the loose one, which `validate` reports.

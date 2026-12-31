@@ -10,15 +10,13 @@ import {
 } from '@/tasks/archive'
 import {
   type BacklogEntry,
-  keepNote,
-  notedOn,
   noteOf,
+  parkTask,
   readBacklogEntries,
-  withNote,
 } from '@/tasks/backlog-notes'
 import { withBoardLock } from '@/tasks/board'
-import { backlogDir, locateTask } from '@/tasks/locate'
-import { relinkTasks, relocateTask, settleTaskIndexes } from '@/tasks/relocate'
+import { locateTask } from '@/tasks/locate'
+import { relinkTasks, settleTaskIndexes } from '@/tasks/relocate'
 import { backlogPath, orderingPath } from '@/tasks/validate'
 
 /** One task the list parks, and what its line says beside the link. */
@@ -127,27 +125,6 @@ export async function planBacklogFolder(
   }
 }
 
-async function parkOne(
-  root: string,
-  { stem, note }: BacklogMove,
-  today: string,
-) {
-  if (!note) return relocateTask(root, stem, 'backlog')
-
-  // Read before the move, so a copy a stopped run left keeps the day it was stamped.
-  const parked = join(backlogDir(root), `${stem}.md`)
-  const stamped = existsSync(parked)
-    ? notedOn(await readFile(parked, 'utf8'), note)
-    : undefined
-  const moved = await relocateTask(root, stem, 'backlog', {
-    revise: (text) => withNote(text, relinkTasks(root, note), stamped ?? today),
-  })
-
-  const task = locateTask(root, stem)
-  if (moved.ok && !moved.moved && task) await keepNote(root, task, note, today)
-  return moved
-}
-
 /**
  * Moves every listed task into the backlog folder with its line's note, then
  * deletes the list. The list goes last, so a stop anywhere leaves a plan the
@@ -178,8 +155,8 @@ export async function applyBacklogFolder(
 
       let moved = 0
       const failed: RelinkFailure[] = []
-      for (const move of plan.moves) {
-        const parked = await parkOne(root, move, today)
+      for (const { stem, note } of plan.moves) {
+        const parked = await parkTask(root, stem, note, today)
         if (!parked.ok) return { ok: false, plan, message: parked.message }
         if (parked.moved) moved += 1
         failed.push(...parked.failed)

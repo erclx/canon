@@ -1,8 +1,14 @@
+import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { rebaseRelativeLinks, tasksDir } from '@/tasks/archive'
 import { appendFindings } from '@/tasks/fold'
-import type { LocatedTask } from '@/tasks/locate'
-import { relinkTasks } from '@/tasks/relocate'
+import { type LocatedTask, locateTask, parkedPath } from '@/tasks/locate'
+import {
+  type CopiesDiffer,
+  relinkTasks,
+  type Relocated,
+  relocateTask,
+} from '@/tasks/relocate'
 import { linkedTask } from '@/tasks/validate/read-board'
 
 const NOTE_LABEL = 'Backlog note'
@@ -125,4 +131,30 @@ export async function keepNote(
   )
   const noted = withNote(text, linked, today)
   if (noted !== text) await writeFile(task.path, noted)
+}
+
+/**
+ * Moves a task's file to the backlog folder with the note its old line holds. A
+ * stopped run can leave a noted copy there beside the loose file, so the note is
+ * written the same way, date included, for the two to agree.
+ */
+export async function parkTask(
+  root: string,
+  stem: string,
+  note: string | undefined,
+  today: string,
+): Promise<Relocated | CopiesDiffer> {
+  if (!note) return relocateTask(root, stem, 'backlog')
+
+  const parked = parkedPath(root, stem)
+  const stamped = existsSync(parked)
+    ? notedOn(await readFile(parked, 'utf8'), note)
+    : undefined
+  const moved = await relocateTask(root, stem, 'backlog', {
+    revise: (text) => withNote(text, relinkTasks(root, note), stamped ?? today),
+  })
+
+  const task = locateTask(root, stem)
+  if (moved.ok && !moved.moved && task) await keepNote(root, task, note, today)
+  return moved
 }

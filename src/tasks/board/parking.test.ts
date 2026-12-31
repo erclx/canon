@@ -3,6 +3,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { applyBacklogFolder } from '@/migrate/backlog-folder'
 import { recordDir } from '@/roots/record'
 import { tasksDir } from '@/tasks/archive'
 import { type Board, moveToBacklog, parseBoard, placeTask } from '@/tasks/board'
@@ -344,6 +345,48 @@ describe('a noted line on an old board', () => {
 
     expect(await noteLink(parkedPath(TASK))).toBe('../v1.1-two.md')
     expect(await list()).not.toContain(TASK)
+  })
+})
+
+describe('a migration that stopped with a task in both folders', () => {
+  const TASK = 'v1.0-one'
+
+  /** Leaves the parked copy, its note written, beside the loose file and the list. */
+  async function stopMigration(line: string): Promise<void> {
+    await seedTask(TASK)
+    await seedBoard(...NEEDS_A_PLAN)
+    await writeFile(backlogPath(ROOT), line)
+    const loose = await readFile(loosePath(TASK), 'utf8')
+    await applyBacklogFolder(ROOT, { today: '2026-12-30' })
+    await writeFile(loosePath(TASK), loose)
+    await writeFile(backlogPath(ROOT), line)
+  }
+
+  it.each([
+    ['no note', `- [v1.0](${TASK}.md)\n`, 0],
+    ['a note', `- [v1.0](${TASK}.md): the note\n`, 1],
+  ])('should be finished by parking a line with %s', async (_, line, notes) => {
+    await stopMigration(line)
+
+    expect(await moveToBacklog(ROOT, TASK)).toMatchObject({ ok: true })
+
+    expect(existsSync(loosePath(TASK))).toBe(false)
+    const text = await readFile(parkedPath(TASK), 'utf8')
+    expect(text.split('the note')).toHaveLength(notes + 1)
+    expect(await readFile(backlogPath(ROOT), 'utf8')).not.toContain(TASK)
+  })
+
+  it('should be finished by placing the task, its note kept once', async () => {
+    await stopMigration(`- [v1.0](${TASK}.md): the note\n`)
+
+    expect(
+      await placeTask(ROOT, TASK, 'Needs a plan', { waiting: 'Not planned' }),
+    ).toMatchObject({ ok: true, backlog: true })
+
+    expect(existsSync(parkedPath(TASK))).toBe(false)
+    const text = await readFile(loosePath(TASK), 'utf8')
+    expect(text.split('the note')).toHaveLength(2)
+    expect(await readFile(backlogPath(ROOT), 'utf8')).not.toContain(TASK)
   })
 })
 

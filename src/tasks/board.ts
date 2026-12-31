@@ -13,12 +13,14 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import {
+  type BacklogEntry,
   keepNote,
   noteOf,
+  parkTask,
   readBacklogEntries,
   withoutEntries,
 } from '@/tasks/backlog-notes'
-import { locateTask } from '@/tasks/locate'
+import { locateTask, parkedPath } from '@/tasks/locate'
 import { readDeclarations } from '@/tasks/reach'
 import { relinkTasks, relocateTask, settleTaskIndexes } from '@/tasks/relocate'
 import {
@@ -1041,7 +1043,7 @@ async function writeLocked(
   const changed = await handEdited(path, read.text)
   if (changed) return changed
 
-  const left = unparks ? await relocateTask(root, stem, 'board') : undefined
+  const left = unparks ? await unparkTask(root, stem) : undefined
   if (left && !left.ok) return left
 
   // Rendered again after a move, since a cell waiting on the task links its new place.
@@ -1202,25 +1204,57 @@ async function latestSession(
   return cellHolder(readSessions(await readFile(task.path, 'utf8')))
 }
 
+interface OldLine {
+  readonly text: string
+  /** Empty when the list holds no line for the task. */
+  readonly entries: readonly BacklogEntry[]
+}
+
+/** The task's line in an old board's `backlog.md`, which a moved board has none of. */
+async function readOldLine(root: string, stem: string): Promise<OldLine> {
+  const path = backlogPath(root)
+  const text = existsSync(path) ? await readFile(path, 'utf8') : ''
+  const entries = readBacklogEntries(text).filter((each) => each.stem === stem)
+  return { text, entries }
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+async function parkWithLine(root: string, stem: string) {
+  const { entries } = await readOldLine(root, stem)
+  return parkTask(root, stem, noteOf(entries), today())
+}
+
 /**
- * Drops the task's line from an old board's `backlog.md`, which a moved board has
- * none of. A note on the line goes into the task first, so a stop between the
- * two writes loses nothing.
+ * Moves a task's file beside the board. A move that stopped with a copy in both
+ * folders is finished first, since only parking knows the note the two differ by.
+ */
+async function unparkTask(root: string, stem: string) {
+  if (locateTask(root, stem)?.parked === false && isParked(root, stem)) {
+    const parked = await parkWithLine(root, stem)
+    if (!parked.ok) return parked
+  }
+  return relocateTask(root, stem, 'board')
+}
+
+function isParked(root: string, stem: string): boolean {
+  return existsSync(parkedPath(root, stem))
+}
+
+/**
+ * Drops the task's line from an old board's `backlog.md`. A note on the line goes
+ * into the task first, so a stop between the two writes loses nothing.
  */
 async function settleBacklogLine(root: string, stem: string): Promise<boolean> {
-  const path = backlogPath(root)
-  if (!existsSync(path)) return false
-
-  const text = await readFile(path, 'utf8')
-  const entries = readBacklogEntries(text).filter((each) => each.stem === stem)
+  const { text, entries } = await readOldLine(root, stem)
   if (entries.length === 0) return false
 
   const task = locateTask(root, stem)
   const note = noteOf(entries)
-  if (task && note) {
-    await keepNote(root, task, note, new Date().toISOString().slice(0, 10))
-  }
-  await writeFile(path, withoutEntries(text, entries))
+  if (task && note) await keepNote(root, task, note, today())
+  await writeFile(backlogPath(root), withoutEntries(text, entries))
   return true
 }
 
@@ -1265,18 +1299,19 @@ export async function moveToBacklog(
     }
 
     const lines = await readBacklogLines(root)
-    const isParked = locateTask(root, stem)?.parked === true
+    const { parked } = locateTask(root, stem) ?? {}
     const hasLine = lines.some((row) => row.stem === stem)
-    // A parked file whose line is still listed is a move that stopped, so it falls through.
-    if (!found && isParked !== hasLine) {
-      if (isParked) await settleTaskIndexes(root)
+    // A parked copy beside a loose file or a listed line is a move that stopped, so it falls through.
+    const isSettled = isParked(root, stem) ? parked && !hasLine : hasLine
+    if (!found && isSettled) {
+      if (parked) await settleTaskIndexes(root)
       return refuse('in-backlog', `${stem} is already on the backlog.`)
     }
 
     const changed = await handEdited(path, read.text)
     if (changed) return changed
 
-    const left = await relocateTask(root, stem, 'backlog')
+    const left = await parkWithLine(root, stem)
     if (!left.ok) return left
 
     const board = withoutRow(read.board, stem)
