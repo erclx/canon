@@ -133,7 +133,7 @@ describe('canon pr post', () => {
     expect(payload()).toEqual({ body: REVIEW })
   })
 
-  it('should clear the box on the earlier review its own account wrote, after the close', async () => {
+  it('should turn blue the box on the earlier review its own account wrote, after the close', async () => {
     const row = (id: number, login: string) => ({
       id,
       user: { login },
@@ -160,7 +160,7 @@ describe('canon pr post', () => {
       'api -X PUT repos/{owner}/{repo}/pulls/7/reviews/5 --input -',
     ])
     expect(payload()).toEqual({
-      body: `## Review\n\nCounts.\n\n<!-- review-pr: commit=${PINNED} read-at=2026-12-28T10:00:00Z -->`,
+      body: `## Review\n\n> [!NOTE]\n> **Settled: 1 finding, see the [closing review](https://github.com/o/r/pull/7#x)**\n\nCounts.\n\n<!-- review-pr: commit=${PINNED} read-at=2026-12-28T10:00:00Z -->`,
     })
   })
 

@@ -115,9 +115,10 @@ export function registerPost(pr: Command): void {
         'one, and leaves a thread its text no longer names as it is.',
         '',
         'Once a `## Review closed` or `## UI review closed` is up as a review, posted or',
-        'edited, the warning box comes off each earlier open review of the same kind',
-        'that the posting account wrote and that ends on its marker line. Nothing else',
-        'in those reviews changes, and nothing that fails there costs the close.',
+        'edited, a red or yellow box turns blue on each earlier open review of the same',
+        'kind that the posting account wrote and that ends on its marker line. The blue',
+        'box says what was found and links the close. Nothing else in those reviews',
+        'changes, and nothing that fails there costs the close.',
         '',
         'A review, a response, a close, or a rebase note goes out with links added:',
         '  a commit in backticks           to the commit, when GitHub knows it',
@@ -155,8 +156,9 @@ export function registerPost(pr: Command): void {
         'counts the links added. `threads` holds `opened`, `replied`, `edited`, and',
         '`kept`, each a list of severity, file, and line, and `kept` is what stayed in',
         'the comment. A refusal carries `message`, and `detail` where GitHub gave one.',
-        'A close adds `callouts`, with the review ids it `cleared`, each one `left` with',
-        'an `id` and a `detail`, and `failure` when the reviews could not be listed.',
+        'A close adds `callouts`, where `cleared` lists the reviews whose box turned',
+        'blue, `left` gives an `id` and a `detail` for each box still red or yellow,',
+        'and `failure` says why the reviews could not be listed.',
         '',
         'Read `reason` on the JSON record:',
         '  posted           the comment or review is up',
@@ -593,16 +595,16 @@ function logThreads({ opened, replied, edited, kept }: ThreadReport): void {
   say(kept, 'kept in the comment')
 }
 
-/** Says which earlier reviews lost their warning box, and which still carry one. */
+/** Says which earlier reviews had their box turned blue, and which kept its color. */
 function logCallouts({ cleared, left, failure }: CalloutReport): void {
   if (cleared.length > 0) {
-    logInfo(`warning box cleared from review ${cleared.join(', ')}`)
+    logInfo(`box turned blue on review ${cleared.join(', ')}`)
   }
   for (const { id, detail } of left) {
-    logWarn(`The warning box on review ${id} still stands. ${detail}`)
+    logWarn(`The box on review ${id} did not turn blue. ${detail}`)
   }
   if (failure !== undefined) {
-    logWarn(`No earlier warning box was looked for. ${failure}`)
+    logWarn(`No earlier box was looked for. ${failure}`)
   }
 }
 
