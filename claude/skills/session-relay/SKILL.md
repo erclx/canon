@@ -114,6 +114,20 @@ Answer at: session <sessionId>, "<words>"
 
 Write `Answer at: none` when there are no such words to quote, rather than leaving the line off, so the receiver sees the gap and confirms with the operator. The session's first message counts as none, since the receiver cannot tell it from a launch brief.
 
+### An operator who answers in one session
+
+Any session the operator talks with, whether or not it was launched as a talk session, can wait on an answer they gave its controller, or the other way round. Each side carries the answer across.
+
+- **Before asking:** read what the operator last said in the other session, and ask nothing they already answered there. Check their words per `references/relayed-go.md` before acting on them.
+- **On an answer:** pass it on at once when the other session is waiting on it or working on the same thing, with its `Answer at:` line
+- **On two answers that differ:** quote both with their times and ask which they meant. Act on neither and pass on neither until they say, and never settle it by taking the later one.
+
+```bash
+canon sessions read <other-session-id> --json --out .canon/tmp/relay/<other-session-id>.md
+```
+
+Read the newest `## operator` turns in that file rather than all of it, since a conversation can be long. On any `state` but `found`, carry on and say the other session went unread.
+
 ## Output
 
 The sent message, or the composed block and nothing beyond it. Report Step 1's refusal in place of a sender the roster cannot answer for, and report the halt or the inference in place of an addressee Step 2 cannot resolve.

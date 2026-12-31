@@ -23,6 +23,10 @@ The ellipsis stands for the rest of the cold template's message clauses, unchang
 - A flaky row takes the same swap here, running `/canon:plan-groundwork <task>` ahead of `/canon:plan-change <task>` as `orchestrator-launch.md` states under `### A flaky row`
 - Keep the role prefix and add the suffix, since `orchestrator-handoff.md` separates dispatched sessions by `worker-` and `planner-` and a new prefix reads as a hand launch
 - A talk session is retired only on the operator's word, stated once in `orchestrator-handoff.md`, so do not restate it in a launch report
+
+Two points cover who talks with the operator:
+
+- Before asking the operator something another session is discussing with them, and on the answer, run `### An operator who answers in one session` in `${CLAUDE_SKILL_DIR}/../session-relay/SKILL.md`
 - Reviewers get no talk shape, since a reviewer's pass holds no operator dialogue
 
 A planner kept open for every row is named `planner-<project>-talk` with no row in it, per `### A planner kept open` in `orchestrator-planner-reuse.md`. One launched for a single row keeps that row's slug.
