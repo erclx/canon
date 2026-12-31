@@ -13,6 +13,12 @@ const RETRIED = readFileSync(
   'utf8',
 )
 
+/** The start line as Playwright colors it. */
+const COLORED_START = readFileSync(
+  new URL('./fixtures/playwright-start.txt', import.meta.url),
+  'utf8',
+).trimEnd()
+
 const FOUND = {
   file: 'tests/a.spec.ts',
   line: 2,
@@ -78,12 +84,7 @@ describe('parseRetried', () => {
 
 describe('startedPlaywright', () => {
   it.each([
-    [
-      'colors',
-      at(
-        '\u001B[2mRunning \u001B[22m261\u001B[2m tests using \u001B[22m2\u001B[2m workers\u001B[22m',
-      ),
-    ],
+    ['colors', COLORED_START],
     ['one test', at('Running 1 test using 1 worker')],
     ['a shard', at('Running 40 tests using 4 workers, shard 2 of 3')],
     ['a task runner prefix', at('web:e2e: Running 3 tests using 1 worker')],
@@ -93,9 +94,7 @@ describe('startedPlaywright', () => {
 
   it('should find none in a Vitest log', () => {
     const log = [
-      at(
-        '\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m v4.1.0 /home/runner/work',
-      ),
+      at(' RUN  v4.1.0 /home/runner/work'),
       at(' ✓ src/a.e2e.test.ts (12 tests) 900ms'),
       at(' Test Files  15 passed (15)'),
       at('      Tests  120 passed (120)'),
