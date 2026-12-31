@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { scanBody } from '@/labels/body-scan'
 import {
   post,
   type PostApi,
@@ -446,6 +447,8 @@ describe('post', () => {
     const UI_MARK = `<!-- review-ui: head=${OLD} -->`
     const CLOSE = '## Review closed\n\nAll fixed.\n'
     const BOX = '> [!WARNING]\n> **2 findings to fix**\n\n'
+    const LINK = '[closing review](https://github.com/o/r/pull/7#x)'
+    const BLUE = `> [!NOTE]\n> **Settled: 2 findings, see the ${LINK}**\n\n`
     const REST =
       '0 critical, 2 should-fix, 0 minor.\n\n> quoted \u2014 text\n\n'
     const open = (box = BOX, mark = CODE_MARK, heading = '## Review') => ({
@@ -457,15 +460,15 @@ describe('post', () => {
     })
     const REVIEW: PostTarget = { kind: 'review' }
 
-    it('should be cleared by a close, with the rest of the review as it was', async () => {
+    it('should turn blue on a close, with the rest of the review as it was', async () => {
       const { api, sent } = fakeApi({ reviews: listing(open(), open()) })
 
       const record = await run(api, REVIEW, CLOSE)
 
-      const cleared = `## Review\n\n${REST}${CODE_MARK}`
+      const settled = open(BLUE).body
       expect(sent.slice(1)).toEqual([
-        { target: { kind: 'edit-review', id: 1 }, body: cleared },
-        { target: { kind: 'edit-review', id: 2 }, body: cleared },
+        { target: { kind: 'edit-review', id: 1 }, body: settled },
+        { target: { kind: 'edit-review', id: 2 }, body: settled },
       ])
       expect(record).toMatchObject({
         isOk: true,
@@ -474,23 +477,54 @@ describe('post', () => {
       })
     })
 
-    it('should be cleared when a standing close is rewritten', async () => {
-      const { api } = fakeApi({ reviews: listing(open()) })
+    it.each([
+      ['CAUTION', '1 critical finding to fix', '1 critical finding'],
+      ['WARNING', '2 questions to answer', '2 questions'],
+      ['WARNING', '3 checks need your eyes', '3 checks for your eyes'],
+      ['WARNING', '1 check needs your eyes', '1 check for your eyes'],
+      ['CAUTION', '2 checks failed', '2 checks failed'],
+      ['WARNING', 'Reel to film again', 'Reel to film again'],
+    ])('should turn a %s reading "%s" into "%s"', async (type, was, now) => {
+      const box = `> [!${type}]\n> **${was}**\n\n`
+      const { api, sent } = fakeApi({ reviews: listing(open(box)) })
+
+      await run(api, REVIEW, CLOSE)
+
+      expect(sent[1]?.body.split('\n').slice(2, 4)).toEqual([
+        '> [!NOTE]',
+        `> **Settled: ${now}, see the ${LINK}**`,
+      ])
+    })
+
+    it('should pass the scan the gate runs over an edited review', async () => {
+      const body = `## Review\n\n${BOX}0 critical, 2 should-fix, 0 minor.\n\n${CODE_MARK}`
+      const { api, sent } = fakeApi({ reviews: listing({ body }) })
+
+      await run(api, REVIEW, CLOSE)
+
+      const text = sent[1]?.body ?? ''
+      expect(text).toContain('[!NOTE]')
+      expect(
+        scanBody({ title: '', body: text, headRefName: '' }),
+      ).toMatchObject({ isPublishable: true, postDensity: [] })
+    })
+
+    it('should turn blue when a standing close is rewritten', async () => {
+      const { api, sent } = fakeApi({ reviews: listing(open()) })
 
       const record = await run(api, { kind: 'edit-review', id: 11 }, CLOSE)
 
+      expect(sent[1]?.body).toBe(open(BLUE).body)
       expect(record).toMatchObject({ callouts: { cleared: [1] } })
     })
 
-    it('should be cleared from a body with Windows line endings', async () => {
+    it('should keep the Windows line endings of a body', async () => {
       const body = open().body.replaceAll('\n', '\r\n')
       const { api, sent } = fakeApi({ reviews: listing({ body }) })
 
       await run(api, REVIEW, CLOSE)
 
-      expect(sent[1]?.body).toBe(
-        `## Review\n\n${REST}${CODE_MARK}`.replaceAll('\n', '\r\n'),
-      )
+      expect(sent[1]?.body).toBe(open(BLUE).body.replaceAll('\n', '\r\n'))
     })
 
     it.each([
@@ -501,7 +535,7 @@ describe('post', () => {
         { cleared: [2], left: [] },
       ],
     ])(
-      'should be cleared by a %s close on its own kind alone',
+      'should be settled by a %s close on its own kind alone',
       async (_name, close, callouts) => {
         const { api } = fakeApi({
           reviews: listing(open(), open(BOX, UI_MARK, '## UI review')),
@@ -516,6 +550,8 @@ describe('post', () => {
     it.each([
       ['carries no marker', [open(BOX, 'A person wrote this.')]],
       ['opens on no box', [open('')]],
+      ['opens on a blue box already', [open(BLUE)]],
+      ['opens on a green box', [open('> [!TIP]\n> **No checks to run**\n\n')]],
       [
         'is a close itself',
         [open(BOX, CODE_MARK, '## Review closed'), open('')],

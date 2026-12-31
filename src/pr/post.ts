@@ -142,10 +142,11 @@ export interface ThreadReport {
   readonly kept: readonly FindingName[]
 }
 
-/** What a close did to the warning box on each earlier open review of its kind. */
+/** What a close did to the red or yellow box on each earlier open review of its kind. */
 export interface CalloutReport {
+  /** Each review whose box turned blue. */
   readonly cleared: readonly number[]
-  /** Each review whose box still stands, with why. */
+  /** Each review whose box kept its color, with why. */
   readonly left: readonly { readonly id: number; readonly detail: string }[]
   /** Why no review was looked at, when the listing went unread. */
   readonly failure?: string
@@ -592,29 +593,49 @@ async function sendMain(
 
 const ODD_BOX = 'The box is not the two lines a review writes.'
 
-/**
- * A review's text without the box on its third line, `none` when that line
- * opens no box, or `odd` when what follows is not the two lines a review writes.
- */
-function withoutCallout(
-  body: string,
-): string | { readonly not: 'none' | 'odd' } {
-  const lines = body.split('\n')
-  const [type = '', sentence = '', gap] = lines.slice(2, 5)
-  if (!type.startsWith('> [!')) return { not: 'none' }
-  if (!sentence.startsWith('> ') || gap?.trim() !== '') return { not: 'odd' }
-  return [...lines.slice(0, 2), ...lines.slice(5)].join('\n')
+/** A box that reads as something owed now. */
+const OWED_BOX = /^> \[!(?:WARNING|CAUTION)\]/
+
+/** What a box's sentence found, without the words that say it is still owed. */
+function foundIn(sentence: string): string {
+  return sentence
+    .replace(/^\*\*(.*)\*\*$/, '$1')
+    .replace(/ to (?:fix|answer)$/, '')
+    .replace(/ needs? your eyes$/, ' for your eyes')
 }
 
 /**
- * Drops the box from each earlier open review of the kind a close closes, since
- * a box on a finished review reads as something owed. It runs once the close is
- * up, so nothing here costs the close, and each text goes back as it was read.
+ * A review's text with the red or yellow box on its third line turned blue and
+ * linking the close, `none` when no such box opens there, or `odd` when what
+ * follows is not the two lines a review writes.
  */
-async function clearCallouts(
+function settledCallout(
+  body: string,
+  closeUrl: string,
+): string | { readonly not: 'none' | 'odd' } {
+  const lines = body.split('\n')
+  const [type = '', sentence = '', gap] = lines.slice(2, 5)
+  if (!OWED_BOX.test(type)) return { not: 'none' }
+  if (!sentence.startsWith('> ') || gap?.trim() !== '') return { not: 'odd' }
+  const eol = type.endsWith('\r') ? '\r' : ''
+  const found = foundIn(sentence.slice(2).trim())
+  return [
+    ...lines.slice(0, 2),
+    `> [!NOTE]${eol}`,
+    `> **Settled: ${found}, see the [closing review](${closeUrl})**${eol}`,
+    ...lines.slice(4),
+  ].join('\n')
+}
+
+/**
+ * Turns the box blue on each earlier open review of the kind a close closes,
+ * since a red or yellow one there reads as something owed. It runs once the
+ * close is up, so nothing here costs the close.
+ */
+async function settleCallouts(
   api: PostApi,
   close: string,
-  posted: number,
+  posted: Posted,
 ): Promise<CalloutReport | undefined> {
   const pass = passKindOf(close)
   if (pass === undefined || pass.isOpen) return undefined
@@ -630,12 +651,12 @@ async function clearCallouts(
   for (const { id, body = '' } of reviews.value) {
     const kind = passKindOf(body)
     const isDue =
-      id < posted &&
+      id < posted.id &&
       kind?.family === pass.family &&
       kind.isOpen &&
       kind.isMarked
     if (!isDue) continue
-    const text = withoutCallout(body)
+    const text = settledCallout(body, posted.url)
     if (typeof text !== 'string') {
       if (text.not === 'odd') left.push({ id, detail: ODD_BOX })
       continue
@@ -819,7 +840,7 @@ export async function post(
     const threadFailure = refusedLine ?? refusal ?? arranged.failure
     const isReview = target.kind === 'review' || target.kind === 'edit-review'
     const callouts = isReview
-      ? await clearCallouts(api, body, outcome.posted.id)
+      ? await settleCallouts(api, body, outcome.posted)
       : undefined
     return {
       isOk: true,

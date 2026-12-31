@@ -53,9 +53,9 @@ The marker answers both, because `PUT` replaces the body and the marker is in it
 
 ## The earlier callouts
 
-A callout on a finished review still reads as something owed, so `canon pr post` drops it from each earlier open review this skill posted once a close is up, first or rewritten. Read `callouts` on the record it printed.
+A red or yellow callout on a finished review still reads as something owed. Once a close is up, first or rewritten, `canon pr post` turns it blue on each earlier open review this skill posted, keeping what was found and linking the close. Read `callouts` on the record it printed.
 
-- `cleared` names the reviews that lost their callout, and nothing else in them changed
+- `cleared` names the reviews whose callout turned blue, and nothing else in them changed
 - Name each review in `left` with its `detail`, or the `failure` when the reviews went unlisted, in the Step 5 output, and never hold the close for it
 - A record with no `callouts` came from an installed command older than this page. Say the earlier callouts still stand.
 
