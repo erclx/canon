@@ -120,4 +120,4 @@ At the time of writing, the gated axe classes are contrast, target size, accessi
 
 A red, yellow, or green callout says how the pass went, and the count of boxes sits under it. What holds the review open follows, then what needs you, and the passed boxes and how the pass was run sit in folds.
 
-A later pass drives every box again and writes out what changed, linking the pass that proves the rest. It keeps a close's verdict when the page is byte-identical. A close takes the callout off earlier open reviews and posts as `## UI review closed`. The reviewers lift the draft mark on their close, and you merge.
+A later pass drives every box again and writes out what changed, linking the pass that proves the rest. It keeps a close's verdict when the page is byte-identical. A close turns the callout on earlier open reviews blue and posts as `## UI review closed`. The reviewers lift the draft mark on their close, and you merge.
