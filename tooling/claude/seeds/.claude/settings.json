@@ -16,6 +16,7 @@
       "Bash(canon pr lift:*)",
       "Bash(canon pr body:*)"
     ],
+    "ask": ["Bash(canon pr review-copy *--head*)"],
     "deny": [
       "Agent",
       "Task",

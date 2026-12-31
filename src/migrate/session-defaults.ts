@@ -80,6 +80,14 @@ export const UI_PASS_DENIED: readonly string[] = [
   'Bash(canon pr frames *--prune*)',
 ]
 
+/**
+ * Naming a commit clears the outside-author check on `canon pr review-copy`, so
+ * a person confirms it. An ask resolves ahead of the allow for the verb.
+ */
+export const REVIEW_COPY_ASKED: readonly string[] = [
+  'Bash(canon pr review-copy *--head*)',
+]
+
 export interface SessionDefaultsOptions {
   /** The seeded `hooks` value, which is the list of what to wire. */
   readonly seeded?: Record<string, unknown>
@@ -146,7 +154,7 @@ function appendTo(path: string[], values: readonly unknown[]): SettingsEdit[] {
 }
 
 /**
- * Appends the deny and allow entries each list lacks and the seeded hooks the
+ * Appends the deny, allow, and ask entries each list lacks and the seeded hooks the
  * project holds and does not run, keeping every list's own order, so the diff
  * a person reads is the added entries alone.
  */
@@ -170,12 +178,14 @@ export function planSessionDefaults(
     (entry) => !allow.includes(entry),
   )
   const allowMissing = [...pushMissing, ...uiPassMissing]
+  const askMissing = REVIEW_COPY_ASKED.filter((entry) => !ask.includes(entry))
   const memoryAbsent = !('autoMemoryEnabled' in current)
   const wiring = planHookWiring(current.hooks, seeded, holds)
 
   const edits: SettingsEdit[] = [
     ...appendTo(['permissions', 'deny'], missing),
     ...appendTo(['permissions', 'allow'], allowMissing),
+    ...appendTo(['permissions', 'ask'], askMissing),
     ...(memoryAbsent
       ? [
           {
@@ -191,6 +201,7 @@ export function planSessionDefaults(
   const keys: SettingsKey[] = [
     { label: 'permissions.deny', changed: missing.length > 0 },
     { label: 'permissions.allow', changed: allowMissing.length > 0 },
+    { label: 'permissions.ask', changed: askMissing.length > 0 },
     { label: 'autoMemoryEnabled', changed: memoryAbsent },
     ...wiring.events.map((event) => ({
       label: `hooks.${event.event}`,
