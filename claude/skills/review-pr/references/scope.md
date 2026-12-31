@@ -73,9 +73,46 @@ git merge-base --is-ancestor <prior-oid> <headRefOid>
 ```
 
 - On exit zero, `git diff` and `git log --oneline` over `<prior-oid>..<headRefOid>` are the whole read, since the first pass covered everything behind it
-- A non-zero exit means a rebase or force-push, so the delta is undefined rather than empty. Fall back to the full pass and say so in the body.
+- A non-zero exit means a rebase or force-push, so take the scope from `### After a rebase` below
 
 Read the open threads on every later pass too, per `## Read the open threads` in `${CLAUDE_SKILL_DIR}/references/threads.md`, since they are the prior findings still owed.
+
+### After a rebase
+
+Git can still tell which reviewed commits survived. Compare the branch at both ends against `<base>`, the pull request's base branch, then list any merges:
+
+```bash
+git fetch -q origin <base>
+git range-diff -s origin/<base> <prior-oid> <headRefOid>
+git log --merges --oneline origin/<base>..<headRefOid>
+```
+
+| Mark | The commit                                       | What to read                             |
+| ---- | ------------------------------------------------ | ---------------------------------------- |
+| `=`  | Unchanged since it was reviewed                  | Nothing                                  |
+| `>`  | New                                              | `git show` of it                         |
+| `!`  | Changed, as by a conflict fix, squash, or reword | `git show` of the new one, on the right  |
+| `<`  | Gone, being dropped or folded into another       | Whether the head still needs what it did |
+
+Three rules apply to that reading:
+
+- Those commits are this pass's scope wherever this page names `<prior-oid>..<headRefOid>`
+- Read the whole change when the merge list is not empty, since the comparison skips merges and one resolved by hand can change reviewed code
+- Fetch a prior commit that is not local with `git fetch -q origin <prior-oid>`, and read the whole change when that or the comparison fails
+
+The scope sentence in the posted body takes one of two forms:
+
+- Compared: `Re-reviewed the N new, changed, or gone commits, a rebase left the rest as reviewed.`
+- Read whole: `Re-reviewed the full change, the prior pass's commit is no longer on the branch.`
+
+### A rebase that brought nothing new
+
+Every mark reading `=` with no merge leaves nothing to read, so what stands decides.
+
+- On an open prior pass, follow `## An unchanged head` from its reply query, and stop there when no reply is newer. Name the rebase in the stop line.
+  - On that stop, tell whoever asked for the re-review that the standing review still holds, naming the new head and what is still open
+- On a closed one, stop when `review.isCovered` reads true on the Step 2 record, since the close carried
+- On a closed one that did not carry, rewrite the standing close at this head per `${CLAUDE_SKILL_DIR}/references/close-out.md`, with `0` in the scope sentence
 
 ## An unchanged head
 

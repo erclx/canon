@@ -109,6 +109,7 @@ A request on a head that merged the base earns none either when this session's f
 
 - Reply to the requester that the close carried, naming `carriedFrom` and the new head
 - Run `canon pr lift <number> --json` with `run_in_background` on a draft, since CI and the evidence still settle at the new head, and message the controller the reason on its wake as on a close
+- On an open review a rebase brought nothing new to, send the requester the reply `${CLAUDE_SKILL_DIR}/../review-pr/references/scope.md` states
 
 ### A re-drive owed
 

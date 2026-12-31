@@ -30,6 +30,7 @@ An axis whose condition the diff meets is not optional. When the security or the
 1. **Design and scope.** Does the change do one thing, is it more complex than the problem needs, and does it build what nobody asked for? Walk it in the order `Walk the design` below gives.
    - State a design finding as a concrete cost, such as a second path nobody calls, a layer with one caller, or a flag no caller passes, never as a preference
 2. **Correctness and edge cases.** The empty input, the boundary value, the refused call, the second run, the concurrent run, and the error path a caller actually meets.
+   - After a stopped run, try each command the tool's messages name, not only the same one again.
 3. **What breaks outside the diff.** List every consumer of a changed contract and check the change against each one.
    - A contract is a function signature, a file format, a flag, an output shape, or a heading another tool matches
    - List each behavior the diff removes or changes, such as a guard, a refusal, a default, or an output

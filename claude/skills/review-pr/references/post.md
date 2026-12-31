@@ -139,7 +139,7 @@ A minor the dispatched worker declines needs a surface that survives the merge, 
 
 ### Summary line and budget
 
-Name the scope in every summary line after the first pass, since a reader cannot otherwise tell a narrow read from a full one. When the fallback in Step 2 fired, replace the commit count with `Re-reviewed the full change, the prior pass's commit is no longer on the branch`.
+Name the scope in every summary line after the first pass, since a reader cannot otherwise tell a narrow read from a full one. When Step 2 met a rebase, replace the commit count with the sentence `### After a rebase` in `scope.md` gives.
 
 - Do not append the PR number to either heading, which GitHub already renders above the comment
 - Omit files with no findings and do not lecture on process. The integration, contract, and consumer lenses stay as findings, not asides.
