@@ -116,7 +116,9 @@ One rung stays here because it differs between roles. Inference takes the sessio
 
 A launch whose brief says it is a talk session puts the operator in this one. Everything above holds, and the clause below changes how questions are answered and when the role ends. A launch carrying no such sentence takes none of this.
 
-- Put each open question to the operator through the structured question surface before writing the record, and end the turn on approval text per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`
+Read `${CLAUDE_SKILL_DIR}/references/talk-session.md` at the launch and before each row handed over. It holds the explanation owed before a plan, how to ask under a live controller, and an ask for work past the record.
+
+- Put each open question to the operator before writing the record, asked the way that page states, and end the turn on approval text per `${CLAUDE_SKILL_DIR}/../decision-escalate/SKILL.md`
 - Record each pick, and each decision no question covers, per `### Overrides and settled questions` in `${CLAUDE_SKILL_DIR}/../plan-change/references/plan.md`, citing its slot per `canon:session-relay`
 - Keep answering after the record lands under `## Discussion rounds` in `${CLAUDE_SKILL_DIR}/../plan-change/references/output.md`, where a question changes nothing until the operator picks
 - Owe the landing announcement as usual, plus a close message when the operator ends the conversation. Send an ask about a building row to the controller, never the worker.
@@ -125,14 +127,6 @@ A launch whose brief says it is a talk session puts the operator in this one. Ev
 Offer the operator a new row only when it passes Step 5 of `${CLAUDE_SKILL_DIR}/../backlog-triage/SKILL.md`, naming the arm in one line.
 
 The operator being present is an assumption the launch carries. A talk planner whose operator has walked away waits silently on its first question, so say what the session is waiting on in the turn it stops.
-
-### Work past the record
-
-The operator in a talk session can take this one for the session that builds, and meets the boundary only at the hand-off.
-
-- The first time the operator asks for work past the record, such as building or filming it, say that this session does not do it
-- Name who will, being a worker the controller dispatches from the record, and say the operator reaches it by asking the controller
-- Say it once, at that ask, and never as a preface to a talk session
 
 ### A whole-plan approval
 

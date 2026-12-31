@@ -9,7 +9,7 @@ description: What a thinking session is across planning, groundwork, intake, dri
 
 Without this skill, a planning, groundwork, or intake session is told what to plan and never what it is. Every launch retypes the role's rules, and the forgotten one fails. The session counts worktrees and branches as in flight though a squash merge leaves both behind, and it quotes a row's stale count instead of opening the source.
 
-It also reaches past its seat. A planner reading blockers and file sets writes a merge order off a partial picture. Its plans land in a gitignored folder no gate audits, and the controller learns nothing of what the row got wrong unless the planner says so.
+It also reaches past its seat. A planner reading blockers and file sets writes a merge order off a partial picture. Its plans land in a gitignored folder no gate audits, and the controller learns nothing of what the row got wrong unless the planner says so. A talk planner starts a plan before the operator has heard what the row is.
 
 ## Must
 
@@ -17,14 +17,15 @@ It also reaches past its seat. A planner reading blockers and file sets writes a
 - The in-flight read composes the session roster with open pull requests once per task, and never counts a branch or a worktree as evidence
 - A plan rests on the task file's findings and the source files rather than on counts quoted from the row, and a correction to the dispatcher carries its evidence
 - Every record passes the validate and audit calls before its announcement, which carries the path, what the row got wrong, and each unmet line of the operator's note
-- A block reaches a live controller and ends the turn outside a talk launch, and a talk launch puts each open question to the operator and states the build boundary at the first ask past the record
+- A block reaches a live controller and ends the turn outside a talk launch
 
-### On what the operator answers once
+### On what the operator is asked
 
 The operator says once how far a yes goes for a whole intake, and once which rows of a batch ship together.
 
 - A yes the operator gave a whole intake covers its light, settled plans without a second ask, and is never stretched to any other plan
 - A session handed several rows offers the ones that could ship together before its first plan, from the files each touches, and never bundles on silence
+- A talk launch explains each row and waits for the operator's word before planning it, asks each open question where an answer can arrive, and states the build boundary at the first ask past the record
 
 ## Must not
 

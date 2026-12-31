@@ -38,7 +38,7 @@ A group becomes a bundle row, which `### Bundle rows` in `${CLAUDE_SKILL_DIR}/..
 
 Put every group in one question before the first plan is written, by the route the launch leaves open:
 
-- A talk launch, or a hand launch with no live controller, asks here through the structured question surface
+- A talk launch asks here the way `${CLAUDE_SKILL_DIR}/references/talk-session.md` states, and a hand launch with no live controller through the structured question surface
 - Any other launch sends the question to its controller, which passes back the operator's answer
 
 ### What the question says
