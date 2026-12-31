@@ -149,10 +149,9 @@ function finishedJobs(
 }
 
 /**
- * Holds until every job is done on two reads in a row, bar the skipped ones and
- * any earlier runs show to run no Playwright, or until the branch conflicts or
- * the deadline. A failed job ends nothing, since the caller reads the logs of
- * the jobs beside it.
+ * Holds until two reads in a row find every job done, bar those skipped or known
+ * to run no Playwright, or until a conflict or the deadline. A failed job ends
+ * nothing, since the caller reads the logs of the jobs beside it.
  */
 export async function waitForJobs<T extends JobsReading>(
   api: ChecksWaitApi<T>,
