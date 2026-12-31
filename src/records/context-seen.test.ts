@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { importedPages, readPagesSeen } from '@/records/context-seen'
+import {
+  importedPages,
+  readPagesSeen,
+  typedShare,
+} from '@/records/context-seen'
 
 const PAGE = 'canon/context/tooling.md'
 
@@ -149,6 +153,90 @@ describe('readPagesSeen', () => {
         join(root, 'absent.jsonl'),
       ),
     ).toBeUndefined()
+  })
+})
+
+/** One tool call as the client logs it, its input as the tool takes it. */
+const toolCall = (name: string, input: Record<string, unknown>): string =>
+  JSON.stringify({
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_1', name, input }],
+    },
+  })
+
+const typedIn = (text: string, ...lines: readonly string[]) =>
+  typedShare(text, transcript(...lines))
+
+describe('typedShare', () => {
+  it('should count every line typed into a heredoc', () => {
+    const command = `cat > /tmp/plan.md <<'EOF'\n${page(20)}\nEOF\ncp /tmp/plan.md plans/`
+
+    expect(typedIn(page(20), toolCall('Bash', { command }))).toBe(1)
+  })
+
+  it('should count every line of a Write', () => {
+    expect(typedIn(page(20), toolCall('Write', { content: page(20) }))).toBe(1)
+  })
+
+  it('should count an amended text as it stands now', () => {
+    const amended = `${page(4)}${longLine(30)}\n${longLine(31)}\n`
+
+    expect(
+      typedIn(
+        amended,
+        toolCall('Write', { content: page(20) }),
+        toolCall('Edit', {
+          old_string: longLine(31),
+          new_string: longLine(30),
+        }),
+      ),
+    ).toBe(5 / 6)
+  })
+
+  it('should count no line a tool only printed', () => {
+    expect(
+      typedIn(
+        page(20),
+        toolCall('Bash', { command: 'cat plan.md' }),
+        toolResult(page(20)),
+      ),
+    ).toBe(0)
+  })
+
+  it('should count no line said or handed to another tool', () => {
+    const said = JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'text', text: page(20) },
+          {
+            type: 'tool_use',
+            name: 'SendMessage',
+            input: { message: page(20), content: page(20) },
+          },
+        ],
+      },
+    })
+
+    expect(typedIn(page(20), said)).toBe(0)
+  })
+
+  it('should compare a text of short lines on its longest ones', () => {
+    const short = '# Notes\n\n- tiny\n- the longest line this page has\n'
+
+    expect(typedIn(short, toolCall('Write', { content: short }))).toBe(1)
+  })
+
+  it('should share nothing of a text with no body', () => {
+    const empty = '---\ntitle: Empty\n---\n\n'
+
+    expect(typedIn(empty, toolCall('Write', { content: empty }))).toBe(0)
+  })
+
+  it('should answer nothing for a transcript that does not open', () => {
+    expect(typedShare(page(20), join(root, 'absent.jsonl'))).toBeUndefined()
   })
 })
 

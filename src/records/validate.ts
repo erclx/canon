@@ -20,7 +20,11 @@ import {
   checkCallers,
   readCallersRoot,
 } from '@/records/callers'
-import { importedPages, readPagesSeen } from '@/records/context-seen'
+import {
+  importedPages,
+  readPagesSeen,
+  typedShare,
+} from '@/records/context-seen'
 import {
   checkCounterparts,
   type CounterpartRoot,
@@ -650,23 +654,40 @@ const readFileIn = (root: string, rel: string): string | undefined => {
     : undefined
 }
 
-/** Why the calling session cannot speak for the plan, or its transcript. */
+/** A session that typed this share of a plan wrote it, and a reader types less. */
+const WRITER_SHARE = 2 / 5
+
+const TRANSCRIPT_UNREAD = "this session's transcript did not read"
+
+/**
+ * Why the calling session cannot speak for the plan, or its transcript. The
+ * guard misses a plan copied by a loop or beside another, so where its log
+ * names no writer the session counts as one by how much of the plan it typed.
+ */
 function writerTranscript(
   root: string,
   name: string,
+  text: string,
   caller: CallingSession,
 ): { readonly transcript: string } | { readonly gap: string } {
   if (caller.id === null) return { gap: 'nothing names the calling session' }
+  const { transcript } = caller
   const writer = planWriter(root, name)
-  if (writer === undefined) {
-    return { gap: 'the plan guard logged no session writing the plan' }
-  }
-  if (writer !== sessionKey(caller.id)) {
+  if (writer !== undefined && writer !== sessionKey(caller.id)) {
     return { gap: 'another session wrote the plan' }
   }
-  return caller.transcript === null
-    ? { gap: 'this session has no transcript on disk' }
-    : { transcript: caller.transcript }
+  if (transcript === null) {
+    return { gap: 'this session has no transcript on disk' }
+  }
+  if (writer !== undefined) return { transcript }
+
+  const share = typedShare(text, transcript)
+  if (share === undefined) return { gap: TRANSCRIPT_UNREAD }
+  return share < WRITER_SHARE
+    ? {
+        gap: 'the plan guard logged no session writing the plan, and this session typed under two fifths of it',
+      }
+    : { transcript }
 }
 
 /**
@@ -702,12 +723,12 @@ function checkContextSeen(
     ),
   ]
 
-  const writer = writerTranscript(root, name, caller)
+  const writer = writerTranscript(root, name, text, caller)
   if ('gap' in writer) return uncompared(writer.gap)
 
   const seen = readPagesSeen(pages, writer.transcript)
   if (seen === undefined) {
-    return uncompared("this session's transcript did not read")
+    return uncompared(TRANSCRIPT_UNREAD)
   }
 
   return seen

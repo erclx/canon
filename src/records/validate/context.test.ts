@@ -265,8 +265,8 @@ describe('validateRecords unread pages', () => {
   it.each([
     ['no session id', null, 'planner_1', 'nothing names'],
     ['another writer', SESSION, 'planner_2', 'another session wrote'],
-    ['no logged writer', SESSION, '', 'logged no session'],
     ['no transcript', SESSION, 'planner_1', 'no transcript'],
+    ['no logged writer and no transcript', SESSION, '', 'no transcript'],
   ])(
     'should say it compared nothing with %s',
     async (_, id, writer, reason) => {
@@ -286,6 +286,122 @@ describe('validateRecords unread pages', () => {
 
     expect(unread).toMatchObject([{ kind: 'context-uncompared' }])
     expect(unread?.[0].message).toContain('did not read')
+  })
+
+  describe('with no logged writer', () => {
+    const TYPED = Array.from(
+      { length: 10 },
+      (_, at) =>
+        `Statement ${at + 1} of the plan, long enough that a session typing it can be told from a reader`,
+    )
+
+    /** Lands an unlogged plan whose ten long lines are the only ones compared. */
+    async function seedUnlogged(): Promise<string> {
+      await seedWrittenPlan(PAGE, '')
+      const text = `${plan(`- \`${PAGE}\`: settled`)}\n${TYPED.join('\n')}\n`
+      const body = text.replace(
+        '- The validator reports both sections: `bun test src/records`',
+        '- Both sections: `bun test src/records`',
+      )
+      await seedPlan(body)
+      return body
+    }
+
+    /** A transcript of one heredoc typing `typed`, and one result printing `shown`. */
+    async function typing(typed: string, shown: string): Promise<string> {
+      const path = join(ROOT, 'session.jsonl')
+      const call = {
+        type: 'tool_use',
+        name: 'Bash',
+        input: { command: `cat > /tmp/p.md <<'EOF'\n${typed}\nEOF` },
+      }
+      const result = { type: 'tool_result', content: shown }
+      await writeFile(
+        path,
+        [
+          { type: 'assistant', message: { content: [call] } },
+          { type: 'user', message: { content: [result] } },
+        ]
+          .map((entry) => `${JSON.stringify(entry)}\n`)
+          .join(''),
+      )
+      return path
+    }
+
+    it('should name an unread page of a plan the session typed', async () => {
+      const body = await seedUnlogged()
+
+      expect(await unreadFor(SESSION, await typing(body, ''))).toMatchObject([
+        { kind: 'context-unread', subject: PAGE },
+      ])
+    })
+
+    it('should pass a page the session typing the plan was shown', async () => {
+      const body = await seedUnlogged()
+
+      expect(
+        await unreadFor(SESSION, await typing(body, LINES.join('\n'))),
+      ).toEqual([])
+    })
+
+    it('should compare both plans one command copied', async () => {
+      const body = await seedUnlogged()
+      await writeFile(join(recordsDir(ROOT, 'plans'), 'feature-c-d.md'), body)
+
+      expect(await unreadFor(SESSION, await typing(body, ''))).toMatchObject([
+        { kind: 'context-unread', record: 'feature-a-b.md' },
+        { kind: 'context-unread', record: 'feature-c-d.md' },
+      ])
+    })
+
+    it('should take a session that typed exactly two fifths as the writer', async () => {
+      await seedUnlogged()
+      const typed = TYPED.slice(0, 4).join('\n')
+
+      expect(await unreadFor(SESSION, await typing(typed, ''))).toMatchObject([
+        { kind: 'context-unread' },
+      ])
+    })
+
+    it('should not take a session that typed under two fifths', async () => {
+      await seedUnlogged()
+      const typed = TYPED.slice(0, 3).join('\n')
+
+      const unread = await unreadFor(SESSION, await typing(typed, ''))
+
+      expect(unread).toMatchObject([{ kind: 'context-uncompared' }])
+      expect(unread?.[0].message).toContain('logged no session')
+      expect(unread?.[0].message).toContain('typed under two fifths')
+    })
+
+    it('should not take a session that only read the plan', async () => {
+      const body = await seedUnlogged()
+
+      expect(await unreadFor(SESSION, await typing('', body))).toMatchObject([
+        { kind: 'context-uncompared' },
+      ])
+    })
+
+    it('should keep the logged writer over a session that typed the plan', async () => {
+      const body = await seedUnlogged()
+      await writeFile(
+        join(ROOT, '.canon/tmp/hooks/plan-guard/decisions.log'),
+        '<YYYY-MM-DD> pass planner_2 feature-a-b.md latest=2\n',
+      )
+
+      const unread = await unreadFor(SESSION, await typing(body, ''))
+
+      expect(unread).toMatchObject([{ kind: 'context-uncompared' }])
+      expect(unread?.[0].message).toContain('another session wrote')
+    })
+
+    it('should say the transcript did not read when it will not open', async () => {
+      await seedUnlogged()
+
+      const unread = await unreadFor(SESSION, join(ROOT, 'absent.jsonl'))
+
+      expect(unread?.[0].message).toContain('did not read')
+    })
   })
 
   it('should say nothing for a plan listing no page', async () => {
