@@ -102,7 +102,7 @@ Three rules apply to that reading:
 
 The scope sentence in the posted body takes one of two forms:
 
-- Compared: `Re-reviewed the N new or changed commits, a rebase left the rest as reviewed.`
+- Compared: `Re-reviewed the N new, changed, or gone commits, a rebase left the rest as reviewed.`
 - Read whole: `Re-reviewed the full change, the prior pass's commit is no longer on the branch.`
 
 ### A rebase that brought nothing new
@@ -110,6 +110,7 @@ The scope sentence in the posted body takes one of two forms:
 Every mark reading `=` with no merge leaves nothing to read, so what stands decides.
 
 - On an open prior pass, follow `## An unchanged head` from its reply query, and stop there when no reply is newer. Name the rebase in the stop line.
+  - On that stop, tell whoever asked for the re-review that the standing review still holds, naming the new head and what is still open
 - On a closed one, stop when `review.isCovered` reads true on the Step 2 record, since the close carried
 - On a closed one that did not carry, rewrite the standing close at this head per `${CLAUDE_SKILL_DIR}/references/close-out.md`, with `0` in the scope sentence
 
