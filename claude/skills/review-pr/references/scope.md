@@ -109,8 +109,9 @@ The scope sentence in the posted body takes one of two forms:
 
 Every mark reading `=` with no merge leaves nothing to read, so what stands decides.
 
-- On an open prior pass, follow `## An unchanged head` below, which reads the replies since that pass and stops when there are none
-- On a closed one, post the close again at the new head per `${CLAUDE_SKILL_DIR}/references/close-out.md`, since a close that carried across the rebase never reaches this page
+- On an open prior pass, follow `## An unchanged head` from its reply query, and stop there when no reply is newer. Name the rebase in the stop line.
+- On a closed one, stop when `review.isCovered` reads true on the Step 2 record, since the close carried
+- On a closed one that did not carry, rewrite the standing close at this head per `${CLAUDE_SKILL_DIR}/references/close-out.md`, with `0` in the scope sentence
 
 ## An unchanged head
 
