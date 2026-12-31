@@ -1202,70 +1202,28 @@ function parseCloses(value: string | undefined): number[] | string | undefined {
   return [...new Set(value.split(',').map(Number))]
 }
 
-async function runScan(opts: ScanOptions): Promise<number> {
-  const emitJson = opts.json ?? false
+interface ScanText {
+  readonly title: string
+  readonly body: string
+  readonly headRefName: string
+  readonly source: 'pull-request' | 'review'
+}
 
-  intro('canon labels scan')
-
-  const expected = parseCloses(opts.closes)
-
-  if (typeof expected === 'string') {
-    logStep('Refused')
-    logWarn(expected)
-    outro()
-
-    if (emitJson) {
-      process.stdout.write(
-        `${JSON.stringify({ reason: 'bad-input', message: expected })}\n`,
-      )
-    }
-    return 1
-  }
-
-  let plan: string | undefined
-  if (opts.plan !== undefined) {
-    try {
-      plan = readFileSync(resolve(opts.plan), 'utf8')
-    } catch {
-      const message = `--plan could not read ${opts.plan}, so the results table was not graded`
-      logStep('Refused')
-      logWarn(message)
-      outro()
-
-      if (emitJson) {
-        process.stdout.write(
-          `${JSON.stringify({ reason: 'bad-input', message })}\n`,
-        )
-      }
-      return 1
-    }
-  }
-
-  const resolved = resolveScanInput(opts)
-
-  if (resolved.kind === 'refused') {
-    logStep('Refused')
-    logWarn(resolved.message)
-    outro()
-
-    if (emitJson) {
-      process.stdout.write(
-        `${JSON.stringify({ reason: resolved.reason, message: resolved.message })}\n`,
-      )
-    }
-    return 1
-  }
-
-  const releases = await readReleaseTags(process.cwd(), resolved)
-  const scan = scanBody(resolved, releases.tags)
+/**
+ * Prints every check that reads one text alone, and answers with its record
+ * fields and whether any of them fails the scan.
+ */
+async function scanText(text: ScanText, plan?: string) {
+  const releases = await readReleaseTags(process.cwd(), text)
+  const scan = scanBody(text, releases.tags)
   const result = scan.labels
   // A scan with no title has nothing to grade and would fail as `structure` wrongly.
   const titleFormat =
-    resolved.title !== '' ? checkTitleFormat(resolved.title) : undefined
+    text.title !== '' ? checkTitleFormat(text.title) : undefined
 
-  logStep(resolved.source === 'review' ? 'Review comment' : 'Pull request')
+  logStep(text.source === 'review' ? 'Review comment' : 'Pull request')
   logInfo(
-    resolved.source === 'review'
+    text.source === 'review'
       ? 'reads as a posted review comment'
       : result.cutsRelease
         ? 'reads as a release-please pull request'
@@ -1311,11 +1269,11 @@ async function runScan(opts: ScanOptions): Promise<number> {
 
   // A review, a release-please body, and a titleless scan lack the closed section list.
   const sectionsChecked =
-    resolved.source === 'pull-request' &&
-    resolved.title !== '' &&
-    !isReleasePullRequest(resolved)
+    text.source === 'pull-request' &&
+    text.title !== '' &&
+    !isReleasePullRequest(text)
   const sections = sectionsChecked
-    ? checkSections(resolved.body)
+    ? checkSections(text.body)
     : { outside: [], missing: [] }
 
   logStep(
@@ -1349,13 +1307,13 @@ async function runScan(opts: ScanOptions): Promise<number> {
   }
 
   const perf = sectionsChecked
-    ? checkMeasurement(resolved.title, resolved.body)
+    ? checkMeasurement(text.title, text.body)
     : { checked: false, missing: [] }
   const results =
     sectionsChecked && plan !== undefined
-      ? checkMeasuredResults(resolved.body, plan)
+      ? checkMeasuredResults(text.body, plan)
       : { checked: false, missing: [] }
-  const pending = sectionsChecked ? pendingMeasurements(resolved.body) : []
+  const pending = sectionsChecked ? pendingMeasurements(text.body) : []
   // A perf body already missing its table reports that once, not twice.
   const measurement = {
     checked: perf.checked || results.checked || pending.length > 0,
@@ -1410,9 +1368,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
 
   // A post's density never fails the scan, since the review post hook denies on exit 2.
   const post = !sectionsChecked && scan.isPost
-  const density = sectionsChecked
-    ? bodyDensity(resolved.body)
-    : scan.postDensity
+  const density = sectionsChecked ? bodyDensity(text.body) : scan.postDensity
 
   logStep(
     !sectionsChecked && !post
@@ -1497,6 +1453,88 @@ async function runScan(opts: ScanOptions): Promise<number> {
     for (const issue of titleFormatIssues) logWarn(TITLE_FORMAT_MESSAGES[issue])
   }
 
+  return {
+    fields: {
+      cutsRelease: result.cutsRelease,
+      phaseLabels: result.phaseLabels,
+      semverTags: result.semverTags,
+      boardReferences: result.boardReferences,
+      sessionLinks: result.sessionLinks,
+      titleFormatIssues,
+      sections: { checked: sectionsChecked, ...sections },
+      measurement,
+      density,
+      bannedCharacters,
+    },
+    isClean:
+      result.phaseLabels.length === 0 &&
+      result.boardReferences.length === 0 &&
+      result.sessionLinks.length === 0 &&
+      titleFormatIssues.length === 0 &&
+      sections.outside.length === 0 &&
+      sections.missing.length === 0 &&
+      measurement.missing.length === 0 &&
+      !(sectionsChecked && density.length > 0) &&
+      banFindings.length === 0,
+  }
+}
+
+async function runScan(opts: ScanOptions): Promise<number> {
+  const emitJson = opts.json ?? false
+
+  intro('canon labels scan')
+
+  const expected = parseCloses(opts.closes)
+
+  if (typeof expected === 'string') {
+    logStep('Refused')
+    logWarn(expected)
+    outro()
+
+    if (emitJson) {
+      process.stdout.write(
+        `${JSON.stringify({ reason: 'bad-input', message: expected })}\n`,
+      )
+    }
+    return 1
+  }
+
+  let plan: string | undefined
+  if (opts.plan !== undefined) {
+    try {
+      plan = readFileSync(resolve(opts.plan), 'utf8')
+    } catch {
+      const message = `--plan could not read ${opts.plan}, so the results table was not graded`
+      logStep('Refused')
+      logWarn(message)
+      outro()
+
+      if (emitJson) {
+        process.stdout.write(
+          `${JSON.stringify({ reason: 'bad-input', message })}\n`,
+        )
+      }
+      return 1
+    }
+  }
+
+  const resolved = resolveScanInput(opts)
+
+  if (resolved.kind === 'refused') {
+    logStep('Refused')
+    logWarn(resolved.message)
+    outro()
+
+    if (emitJson) {
+      process.stdout.write(
+        `${JSON.stringify({ reason: resolved.reason, message: resolved.message })}\n`,
+      )
+    }
+    return 1
+  }
+
+  const scan = await scanText(resolved, plan)
+
   const closing =
     expected === undefined
       ? { missing: [], stray: [] }
@@ -1533,7 +1571,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
     title: resolved.source === 'review' ? '' : resolved.title,
     namesPullRequest: opts.event !== undefined || opts.head !== undefined,
     headFlag: opts.head,
-    isRelease: result.cutsRelease,
+    isRelease: scan.fields.cutsRelease,
   })
 
   logStep(
@@ -1574,16 +1612,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
   if (emitJson) {
     process.stdout.write(
       `${JSON.stringify({
-        cutsRelease: result.cutsRelease,
-        phaseLabels: result.phaseLabels,
-        semverTags: result.semverTags,
-        boardReferences: result.boardReferences,
-        sessionLinks: result.sessionLinks,
-        titleFormatIssues,
-        sections: { checked: sectionsChecked, ...sections },
-        measurement,
-        density,
-        bannedCharacters,
+        ...scan.fields,
         missingClosures: closing.missing,
         strayClosures: closing.stray,
         releaseType,
@@ -1591,15 +1620,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
     )
   }
 
-  return result.phaseLabels.length === 0 &&
-    result.boardReferences.length === 0 &&
-    result.sessionLinks.length === 0 &&
-    titleFormatIssues.length === 0 &&
-    sections.outside.length === 0 &&
-    sections.missing.length === 0 &&
-    measurement.missing.length === 0 &&
-    !(sectionsChecked && density.length > 0) &&
-    banFindings.length === 0 &&
+  return scan.isClean &&
     closing.missing.length === 0 &&
     closing.stray.length === 0
     ? 0
