@@ -64,17 +64,17 @@ Three markers keep an old spelling on a line. Each also covers the nearest non-b
 
 ## Refusals
 
-| Verb               | Refuses when                                                                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `records`          | The project does not ignore `.canon/`. Run `canon tooling sync --write` first.                                              |
-| `records`          | A record folder already exists at the destination                                                                           |
-| `surface-roots`    | Any destination already exists under `canon/`, refusing the whole plan                                                      |
-| `scratch-evidence` | A destination is occupied                                                                                                   |
-| `record-layout`    | A destination already exists, each move refused on its own                                                                  |
-| `backlog-folder`   | A line names no task file, names one that also holds a board row, or holds text no task can take. Nothing moves.            |
-| `rule-layout`      | A destination holds different bytes. Neither file is touched and other moves apply.                                         |
-| `session-defaults` | The settings file is not valid JSON, or `permissions`, `deny`, `allow`, `ask`, `hooks`, or a seeded event has another shape |
-| `app-config`       | A file does not parse, `app.toml` already holds a table whose old file exists, or a table would read back different         |
+| Verb               | Refuses when                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `records`          | The project does not ignore `.canon/`. Run `canon tooling sync --write` first.                                        |
+| `records`          | A record folder already exists at the destination                                                                     |
+| `surface-roots`    | Any destination already exists under `canon/`, refusing the whole plan                                                |
+| `scratch-evidence` | A destination is occupied                                                                                             |
+| `record-layout`    | A destination already exists, each move refused on its own                                                            |
+| `backlog-folder`   | A line names no task file, names one that also holds a board row, or holds text no task can take. Nothing moves.      |
+| `rule-layout`      | A destination holds different bytes. Neither file is touched and other moves apply.                                   |
+| `session-defaults` | The settings file is not JSON, or `permissions`, `deny`, `allow`, `ask`, `hooks`, or a seeded event has another shape |
+| `app-config`       | A file does not parse, `app.toml` already holds a table whose old file exists, or a table would read back different   |
 
 A `rule-layout` destination holding the same bytes marks a duplicate, which `--write` deletes.
 
