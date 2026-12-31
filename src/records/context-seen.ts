@@ -66,6 +66,50 @@ function resultTexts(raw: string): string[] {
     .filter((text): text is string => typeof text === 'string')
 }
 
+/** The input field each tool that can write a file takes its text in. */
+const TYPED_FIELD: ReadonlyMap<unknown, string> = new Map([
+  ['Bash', 'command'],
+  ['Write', 'content'],
+  ['Edit', 'new_string'],
+])
+
+/** The text one transcript entry's tool calls had the session type. */
+function typedTexts(raw: string): string[] {
+  const entry = parseEntry(raw)
+  if (entry === null) return []
+
+  return blocksOf(entryMessage(entry).content, 'tool_use')
+    .map(({ name, input }) => {
+      const field = TYPED_FIELD.get(name)
+      return field === undefined || typeof input !== 'object' || input === null
+        ? undefined
+        : (input as Block)[field]
+    })
+    .filter((text): text is string => typeof text === 'string')
+}
+
+/**
+ * Drops from each set the openings found in the texts `textsOf` takes from a
+ * transcript line, and answers false for a transcript that will not read.
+ */
+function dropFound(
+  sets: readonly Set<string>[],
+  transcript: string,
+  needle: string,
+  textsOf: (raw: string) => string[],
+): boolean {
+  const read = readTranscriptLines(transcript, [needle], (line) => {
+    for (const text of textsOf(line.text)) {
+      for (const openings of sets) {
+        for (const opening of openings) {
+          if (text.includes(opening)) openings.delete(opening)
+        }
+      }
+    }
+  })
+  return read !== undefined
+}
+
 /**
  * Counts how much of each page the session's tools returned, whichever tool
  * printed it. A page with no body is left out, and a transcript that will not
@@ -82,22 +126,31 @@ export function readPagesSeen(
     })
     .filter((page) => page.total > 0)
 
-  const read = readTranscriptLines(transcript, ['tool_result'], (line) => {
-    for (const shown of resultTexts(line.text)) {
-      for (const { unseen } of tracked) {
-        for (const opening of unseen) {
-          if (shown.includes(opening)) unseen.delete(opening)
-        }
-      }
-    }
-  })
-  if (read === undefined) return undefined
+  const sets = tracked.map((page) => page.unseen)
+  if (!dropFound(sets, transcript, 'tool_result', resultTexts)) return undefined
 
   return tracked.map(({ path, unseen, total }) => ({
     path,
     shown: total - unseen.size,
     total,
   }))
+}
+
+/**
+ * The share of a text, from 0 to 1, that the session typed into its own `Bash`,
+ * `Write`, and `Edit` calls. A text with no body shares 0, and a transcript
+ * that will not read answers nothing.
+ */
+export function typedShare(
+  text: string,
+  transcript: string,
+): number | undefined {
+  const untyped = pageOpenings(text)
+  const total = untyped.size
+  if (!dropFound([untyped], transcript, '"tool_use"', typedTexts)) {
+    return undefined
+  }
+  return total === 0 ? 0 : (total - untyped.size) / total
 }
 
 const IMPORT = /(?<!\S)@(?:\.\/)?(\S+)/g
