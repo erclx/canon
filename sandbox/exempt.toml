@@ -18,8 +18,5 @@ reason = "Reads another session's log and the live roster, which a sandbox proje
 [canon-feedback]
 reason = "Opens an issue on the toolkit repository, or under --board writes a task in a checkout beside it, rather than touching the project it runs in. canon sandbox run reports that as an escape and cannot assert its content, since the path is outside the tree the snapshot covers."
 
-[teach-craft]
-reason = "Carries teaching judgment and writes no artifact of its own. A lesson lands wherever the session already writes, so there is nothing to assert over."
-
 [markdown-craft]
 reason = "Carries rules that `canon markdown audit` already asserts mechanically, so an arm would assert the audit twice."

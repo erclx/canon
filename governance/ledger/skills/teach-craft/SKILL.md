@@ -9,10 +9,20 @@ The field is learning science, and the papers are the ones `adopted.md` opened t
 
 The closing sections and `## What this delegates` restate these rules or route, so they take no table.
 
+## Which lesson
+
+| Bullet                                        | Source                                                                                                                                    | Read       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Write a quick lesson by default               | House choice: most asks to be taught are about one concept, and a course around it buries the answer under a board, a quiz, and a record  | 2026-12-31 |
+| Give the course for study over time           | House choice: a subject left to one reading fades, so a learner who asked to keep it needs the retrieval and spacing a quick lesson drops | 2026-12-31 |
+| Quiz a learner who asks by the course's rules | House choice: a quiz improvised beside a quick lesson leaks its answers, since that page carries no quiz rules                            | 2026-12-31 |
+| Answer a plain question in chat               | House choice: a file written for a question nobody asked to be taught is one the learner has to find and delete                           | 2026-12-31 |
+
 ## References
 
 | Bullet            | Source                                                                                                                                               | Read       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `quick-lesson.md` | House choice: a quick lesson written from the body alone misses its required parts and lands in no index                                             | 2026-12-31 |
 | `pedagogy.md`     | House choice: a session picking the next topic from the body alone skips the spacing ladder and the placement rules it carries                       | 2026-10-24 |
 | `explanation.md`  | House choice: a lesson written without the explanation rules opens on content chosen before its goal and leaves the learner's misconception standing | 2026-11-20 |
 | `presentation.md` | House choice: a lesson drawn without the presentation rules cites nothing a learner can trace and fails contrast floors nobody measured              | 2026-11-20 |
@@ -43,10 +53,6 @@ The closing sections and `## What this delegates` restate these rules or route, 
 | Standalone HTML otherwise                  | House choice: a session refusing for want of a board teaches nothing in most projects, which keep no board                                                             | 2026-11-20 |
 | The record as a board frame                | House choice: a board frame runs a quiz and cannot save the learner's pick, so a record left to the frame is lost when the page reloads                                | 2026-11-20 |
 | The record as a file with no board         | House choice: a record kept only in the conversation is gone when it ends, so the next session places the learner from nothing                                         | 2026-11-20 |
-| Write the file at the learner's path       | House choice: a note saved where the session chose never reaches the vault the learner reads it in                                                                     | 2026-12-25 |
-| Hold the six parts in order                | House choice: a note that is explanation alone drops the quiz and the teach-back, so the learner reads fluency as a lesson learned                                     | 2026-12-25 |
-| Fold each answer with no blank line        | [Obsidian Help, HTML content](https://obsidian.md/help/html): "HTML blocks must be complete and cannot contain blank lines within them."                               | 2026-12-25 |
-| No kit, map, or record beside the file     | House choice: a learner who asked for one file and gets a folder has to sort out which part is the lesson                                                              | 2026-12-25 |
 
 ## Reading mode
 

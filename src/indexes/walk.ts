@@ -13,11 +13,10 @@ function isPruned(relativePath: string): boolean {
 }
 
 /**
- * Lists every folder index under `root`. Vendored and git trees are pruned by
- * path segment, since `Bun.Glob` has no exclude, and `git check-ignore` drops
- * the rest so a project's `.gitignore` governs.
+ * Lists every folder index under `root`, ignored ones included. Vendored and
+ * git trees are pruned by path segment, since `Bun.Glob` has no exclude.
  */
-export async function listIndexes(root: string): Promise<string[]> {
+export async function scanIndexes(root: string): Promise<string[]> {
   const glob = new Bun.Glob(`**/${INDEX_FILE}`)
   const candidates: string[] = []
 
@@ -29,10 +28,15 @@ export async function listIndexes(root: string): Promise<string[]> {
     if (isPruned(rel)) continue
     candidates.push(resolve(root, rel))
   }
-  candidates.sort()
+  return candidates.sort()
+}
 
-  if (candidates.length === 0) return []
-
+/**
+ * Lists every folder index under `root` that git does not ignore, so a
+ * project's `.gitignore` governs.
+ */
+export async function listIndexes(root: string): Promise<string[]> {
+  const candidates = await scanIndexes(root)
   const ignored = await listIgnored(root, candidates)
   if (ignored.size === 0) return candidates
 

@@ -206,6 +206,10 @@ export const WORKFLOW_CASES: readonly SkillCase[] = [
     expect: 'task-complete',
   },
   {
+    prompt: 'Teach me how database indexes work.',
+    expect: 'teach-craft',
+  },
+  {
     prompt: 'Quiz me on what we covered about regular expressions yesterday.',
     expect: 'teach-craft',
   },

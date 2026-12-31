@@ -1,7 +1,9 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { $ } from 'bun'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { gitEnv } from '@/git/env'
 import { computeIndex } from '@/indexes/render'
 
 let root: string
@@ -170,6 +172,51 @@ describe('computeIndex', () => {
       ok: true,
       content:
         '---\ntitle: Empty\nsubtitle: Nothing here yet\n---\n\n# Empty\n\nNothing here yet\n',
+    })
+  })
+  describe('in a git repository', () => {
+    async function initRepo(ignoreBody: string): Promise<void> {
+      // Strips `GIT_DIR` as production does, since an inherited one would send `init` to the hook's repository.
+      await $`git -C ${root} init --quiet`.env(gitEnv()).quiet()
+      writeFileSync(join(root, '.gitignore'), ignoreBody)
+    }
+
+    it('should list a nested folder when the folder above it is ignored too', async () => {
+      await initRepo('records/\n')
+      const parent = join(root, 'records', 'teach')
+      writeIndex(parent, 'Lessons', 'One folder per subject')
+      writeIndex(join(parent, 'testing'), 'Testing', 'How tests behave')
+
+      const result = await computeIndex(parent)
+
+      expect(result.ok && result.content).toContain(
+        '- [Testing](testing/index.md): How tests behave\n',
+      )
+    })
+
+    it('should leave out an ignored folder below a tracked one', async () => {
+      await initRepo('build/\n')
+      const parent = join(root, 'docs')
+      writeIndex(parent, 'Docs', 'Tracked pages')
+      writeIndex(join(parent, 'guides'), 'Guides', 'Tracked catalog')
+      writeIndex(join(parent, 'build'), 'Build', 'Generated output')
+
+      const result = await computeIndex(parent)
+
+      expect(result.ok && result.content).toContain('(guides/index.md)')
+      expect(result.ok && result.content).not.toContain('(build/index.md)')
+    })
+
+    it('should leave out an ignored folder below the repository root', async () => {
+      await initRepo('build/\n')
+      writeIndex(root, 'Project', 'Top level')
+      writeIndex(join(root, 'docs'), 'Docs', 'Tracked pages')
+      writeIndex(join(root, 'build'), 'Build', 'Generated output')
+
+      const result = await computeIndex(root)
+
+      expect(result.ok && result.content).toContain('(docs/index.md)')
+      expect(result.ok && result.content).not.toContain('(build/index.md)')
     })
   })
 })

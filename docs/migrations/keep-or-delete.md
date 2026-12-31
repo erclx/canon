@@ -20,7 +20,7 @@ The wireframes record is retired, and nothing deletes what a project holds.
 
 The learning workspace, deck renderer, app recorder, canvas, and design install are retired with their verbs, and nothing deletes what a project holds.
 
-- `.canon/teach/` holds HTML that opens as it is <!-- canon-keep-retired -->
+- `.canon/teach/` is in use again, since `canon:teach-craft` writes lessons there. Only the old HTML in it is yours to keep or delete, and it opens as it is. <!-- canon-keep-retired -->
 - `.canon/slides/` and a `demos/` folder hold sources nothing renders any more, so delete them once nothing cites them <!-- canon-keep-retired -->
 - Move the `.claude/design/project/` values, `fonts/`, and `fonts.css` to the stylesheet your `canon/DESIGN.md` lead names, then delete `.claude/design/`
 
