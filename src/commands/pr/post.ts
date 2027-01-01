@@ -481,7 +481,8 @@ function requestFor(target: PostTarget, number: string): PostRequest {
   }
 }
 
-function hitsOf(scan: BodyScan) {
+/** The scan's hits as a refusal record carries them. */
+export function hitsOf(scan: BodyScan) {
   const { phaseLabels, boardReferences, sessionLinks } = scan.labels
   return {
     phaseLabels,

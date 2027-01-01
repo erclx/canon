@@ -97,3 +97,12 @@ export async function sendGh(
     ? { kind: 'sent', posted: { id, url } }
     : { kind: 'unconfirmed', detail: 'gh answered with no id.' }
 }
+
+/** One delete, which GitHub answers with no body. */
+export async function deleteGh(
+  root: string,
+  path: string,
+): Promise<{ readonly kind: 'deleted' } | GhFailure> {
+  const result = await runGh(root, ['-X', 'DELETE', path])
+  return result.kind === 'ran' ? { kind: 'deleted' } : result
+}
