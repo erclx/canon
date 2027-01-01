@@ -9,6 +9,7 @@ import { type AnswersRefused, resolvePlanReference } from '@/tasks/answers'
 import { linkTo, OUTCOME_PATTERN, planLine, tasksDir } from '@/tasks/archive'
 import { slugOf } from '@/tasks/branch'
 import { claimLabel, type LabelRefused } from '@/tasks/label'
+import { type ListLine, listLine } from '@/tasks/list-line'
 import {
   closeOutcomes,
   openTask,
@@ -43,7 +44,8 @@ export interface FromPlanRefused {
   readonly detail: readonly string[]
 }
 
-export interface FromPlanFiled {
+/** The line is there only when `action` is `filed`. */
+export interface FromPlanFiled extends Partial<ListLine> {
   readonly ok: true
   /** `filled` put the outcomes on a task already linking the plan. */
   readonly action: 'filed' | 'filled' | 'unchanged'
@@ -111,9 +113,6 @@ export function planOpening(text: string): { title: string; intro: string } {
 }
 
 const quoted = (value: string): string => `'${value.replaceAll("'", "''")}'`
-
-const firstSentence = (text: string): string =>
-  /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
 
 /** The origin lines under the plan's, or a refusal naming the option that reaches nothing. */
 export function originLines(
@@ -245,7 +244,12 @@ interface DraftBody {
 }
 
 export type TaskFiled =
-  | { readonly ok: true; readonly stem: string; readonly path: string }
+  | {
+      readonly ok: true
+      readonly stem: string
+      readonly path: string
+      readonly listed: ListLine
+    }
   | (LabelRefused & { readonly detail: readonly string[] })
 
 /**
@@ -265,6 +269,7 @@ export async function fileTask(
   const stem = `${claimed.label}-${slug}`
   const path = join(dir, `${stem}.md`)
   const heading = `${claimed.label}: ${title}`
+  const listed = listLine(intro, title)
   const links = [
     ...(draft.plan === undefined ? [] : [planLine(linkTo(dir, draft.plan))]),
     ...origins,
@@ -272,7 +277,7 @@ export async function fileTask(
   const body = [
     '---',
     `title: ${quoted(heading)}`,
-    `description: ${quoted(firstSentence(intro) || title)}`,
+    `description: ${quoted(listed.line)}`,
     '---',
     '',
     `# ${heading}`,
@@ -295,7 +300,7 @@ export async function fileTask(
     throw error
   }
 
-  return { ok: true, stem, path }
+  return { ok: true, stem, path, listed }
 }
 
 /**
@@ -344,7 +349,7 @@ export async function taskFromPlan(
   })
   if (!written.ok) return written
 
-  const { stem, path } = written
+  const { stem, path, listed } = written
   return {
     ok: true,
     action: 'filed',
@@ -352,5 +357,6 @@ export async function taskFromPlan(
     path,
     plan: resolved.plan,
     outcomes,
+    ...listed,
   }
 }

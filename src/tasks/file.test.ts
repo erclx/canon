@@ -77,6 +77,7 @@ describe('fileNewTask', () => {
       group: 'Needs a plan',
       position: 2,
       indexed: true,
+      line: 'The board lists rows in file order.',
     })
     expect(await readBoardFile('v01.1-sort-the-rows.md')).toBe(
       [
@@ -131,6 +132,19 @@ describe('fileNewTask', () => {
       next: "canon tasks place v01.0-sort-the-rows --group needs-a-plan --waiting 'Not planned yet. Closes the group'",
     })
     expect(boardFiles()).not.toContain('priority.md')
+  })
+
+  it('should return the faults in the line it files', async () => {
+    const outcome = await fileNewTask(
+      ROOT,
+      { ...DRAFT, problem: 'The a.ts and b.ts files disagree. More.' },
+      DATE,
+    )
+
+    expect(outcome).toMatchObject({
+      line: 'The a.ts and b.ts files disagree.',
+      lineFaults: ['file-names'],
+    })
   })
 
   it("should record the operator's words as a finding", async () => {

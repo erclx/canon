@@ -22,6 +22,7 @@ import {
   type TaskDraft,
   type TaskOrigins,
 } from '@/tasks/from-plan'
+import type { ListLine } from '@/tasks/list-line'
 import { backlogDir } from '@/tasks/locate'
 import { OUTCOME_PREFIX_PATTERN } from '@/tasks/record'
 import { orderingPath } from '@/tasks/validate'
@@ -60,7 +61,7 @@ export interface FileRefused {
   readonly detail: readonly string[]
 }
 
-export interface TaskPlaced {
+export interface TaskPlaced extends ListLine {
   readonly ok: true
   readonly stem: string
   readonly path: string
@@ -301,7 +302,7 @@ export async function fileNewTask(
   )
   if (!filed.ok) return filed
 
-  const { stem, path } = filed
+  const { stem, path, listed } = filed
   const { outcomes } = draft
   if (group === undefined) {
     return {
@@ -312,6 +313,7 @@ export async function fileNewTask(
       group: null,
       position: null,
       indexed: await refreshLists(root),
+      ...listed,
       next: `canon tasks place ${stem} --group needs-a-plan --waiting ${shellQuote(CLOSING_WAITING)}`,
     }
   }
@@ -335,5 +337,6 @@ export async function fileNewTask(
     group: group === 'backlog' ? 'backlog' : 'Needs a plan',
     position: 'position' in placed ? placed.position : null,
     indexed: await refreshLists(root),
+    ...listed,
   }
 }

@@ -44,6 +44,7 @@ import {
   planOutcomes,
   wording,
 } from '@/tasks/from-plan'
+import type { ListLine } from '@/tasks/list-line'
 import { type LocatedTask, liveTasks, locateTask } from '@/tasks/locate'
 import { appendOutcomeLines, writePlanLine } from '@/tasks/record'
 import { orderingPath, readBacklogLines } from '@/tasks/validate'
@@ -84,7 +85,8 @@ export interface SplitPlacement {
   readonly next?: string
 }
 
-export interface SplitRow {
+/** The line is there only when `action` is `filed`. */
+export interface SplitRow extends Partial<ListLine> {
   readonly stem: string
   readonly path: string
   readonly plan: string
@@ -373,6 +375,7 @@ async function fileRows(
       plan: plan.plan,
       action: 'filed',
       outcomes,
+      ...written.listed,
     })
   }
 

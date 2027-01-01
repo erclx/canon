@@ -731,6 +731,7 @@ describe('canon tasks file', () => {
       group: 'Needs a plan',
       position: 1,
       indexed: true,
+      line: '`canon tasks list` ignores $ORDER.',
       root,
     })
     expect(readFileSync(String(record.path), 'utf8')).toContain(
