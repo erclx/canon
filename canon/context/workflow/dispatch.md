@@ -46,7 +46,7 @@ Reads which files a plan lists that main changed since the plan's `Measured agai
 Gives `canon dispatch start`, `builders`, `handover`, and `launched` the live sessions of this project alone. Each has a file of its own and refuses when no roster can be read, since an empty one would start a second reviewer or drop a builder.
 
 - `start.ts` checks everything before `claude --bg` runs, since nothing takes a session back. A failure after that names the session, so a retry never starts another.
-- `builders.ts` holds the whole call on one bad row. It clears a prompt last, so `launched` can finish a record that failed, and leaves a plan-first row where the board has it.
+- `builders.ts` holds the whole call on one bad row. It clears a prompt last, so `launched` can finish a record that failed, and moves a plan-first row at launch too, which then reads `planning`.
 - `handover.ts` writes a message and never sends it, since only a session can message a session. It takes its GitHub reads from `src/commands/dispatch.ts`, so its tests reach no network.
 - `launched.ts` tries the branch, the queued name, then the command in the log, each over every row before the next, so a weaker match never takes a session a stronger one placed
 - A plan-first row matches by its branch alone, since its session can still stop at the size of the plan it wrote

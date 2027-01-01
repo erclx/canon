@@ -12,11 +12,12 @@ Step 0 of `auto-ship`. The session reads this file when the launch carries `--pl
 The plan lands as a validated, linked file before any edit to a tracked file, so scope is never written after the build. No plan exists when the dispatcher runs its checks, so steps 3 to 6 run them here instead.
 
 1. Read the task. When it already carries a `Plan:` line, write nothing and continue with that plan, so a re-dispatch resumes.
-2. Otherwise invoke `canon:plan-change <task>` and ask it for a file. It cites the intake's reach where that covers the plan, validates the plan, and links it, which moves the row to `## Up next`.
+2. Otherwise invoke `canon:plan-change <task>` and ask it for a file. It cites the intake's reach where that covers the plan, validates the plan, and links it.
+   - A row put in flight at launch stays there, and the link turns its `planning` into `building`
 3. Decide whether this session builds the plan, reading the tests under `## Whether this session builds` in their order.
 4. Run `canon tasks plan-branch <plan> --json`, then `canon sessions list --branch <branch> --json`, and read `claimed` against the stops below.
 5. Send the controller the plan path per `canon:role-worker`, naming the step 3 reading, each suggested question this run executes, and any it waits on.
-   - The reading is `builds`, or the stop it took, so the controller promotes only on `builds` and runs its conflict check either way
+   - The reading is `builds`, or the stop it took, so the controller puts the row back on a stop and runs its conflict check either way
 6. Run `canon tasks plan-answers <plan> --json`. On `launchable`, continue. On an open question, wait on it as `## The wait` states.
 
 Before the worktree entry, act on any controller message that arrived since step 5. A stop on a hold ends the run with the plan linked and nothing built.

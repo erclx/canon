@@ -128,7 +128,7 @@ Write `.canon/tasks/priority.md` through the `canon tasks` verbs alone, each rea
 | ------------------------------------------- | ---------------------------------------------------------- |
 | A backlog row onto the board, or across     | `canon tasks place <stem> --group <group> --waiting "..."` |
 | A row down to the backlog                   | `canon tasks place <stem> --group backlog`                 |
-| A planned row to `## In flight` on dispatch | `canon tasks promote <stem>`                               |
+| A planned or planning row to `## In flight` | `canon tasks promote <stem>`                               |
 | A row up or down inside its group           | `canon tasks move <stem> --before <stem>`                  |
 | What a row waits on, or why it sits there   | `canon tasks block <stem> "<reason>"`                      |
 
