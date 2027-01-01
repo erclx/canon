@@ -12,7 +12,7 @@ Part of Step 3 of `review-pr`, read once a pass holds a finding on how the code 
 The subject of a finding says what breaks. The cause says why the code lets it, in words that would still be true of a second place broken the same way.
 
 ```markdown
-- **should-fix** ([line 40](<link>)): a row saved while the list reloads disappears until the next refresh.
+- **should-fix** ([line 40](<repo-url>/blob/<headRefOid>/<path>#L40)): a row saved while the list reloads disappears until the next refresh.
   - the reload replaces the list with the reply to a request sent before the save
   - Cause: a reply is applied without checking that it is newer than the local state
   - Fix: compare the version on the reply before applying it
@@ -43,6 +43,7 @@ Two findings that look alike with different causes are no repeat. Two that look 
 End the cause bullet on the earlier fix, by pull request number, or by commit where it has none:
 
 ```markdown
+- **should-fix** ([line 40](<repo-url>/blob/<headRefOid>/<path>#L40)): what breaks, in one sentence.
   - Cause: a reply is applied without checking that it is newer than the local state. Repeats #<number>.
 ```
 
