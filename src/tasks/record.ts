@@ -753,6 +753,7 @@ export async function recordPullRequest(
   }
 
   if (numbered.action !== 'unchanged' || isCleared) await writeFile(path, text)
+  if (numbered.action !== 'unchanged') await rerenderFlight(root, stem)
 
   return {
     ok: true,

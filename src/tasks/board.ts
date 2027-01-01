@@ -1510,8 +1510,9 @@ export interface LinkPromotion {
 }
 
 /**
- * Promotes a row out of `## Needs a plan` once its plan is linked. Any other
- * row is past that planning, and a task with no row is the controller's call.
+ * Promotes a row out of `## Needs a plan` once its plan is linked, and redraws
+ * one in flight, whose cell then reads as building. An Up next row is left as it
+ * is, and a task with no row is the controller's call.
  */
 export async function promoteOnLink(
   root: string,
@@ -1531,6 +1532,15 @@ export async function promoteOnLink(
       from: undefined,
       note: 'no row on the board',
       next: `canon tasks place ${stem} --group up-next --waiting ${shellQuote(PLANNED_WAITING)}`,
+    }
+  }
+
+  if (found.group === 'In flight') {
+    const redrawn = await rerenderRow(root, stem)
+    return {
+      moved: false,
+      from: found.group,
+      note: redrawn.ok ? 'redrawn under In flight' : redrawn.message,
     }
   }
 
@@ -1566,9 +1576,9 @@ export async function rerenderRow(
 }
 
 /**
- * Re-renders a task's row when it sits under `## In flight`, so a session
- * recorded after the promote shows in its Session cell. Every other row
- * renders no session, so nothing is written for it.
+ * Re-renders a task's row when it sits under `## In flight`, so a session or a
+ * pull request recorded after the promote shows in its cells. Every other row
+ * renders neither, so nothing is written for it.
  */
 export async function rerenderFlight(
   root: string,
