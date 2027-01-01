@@ -34,6 +34,12 @@ A test that fails and then passes on a retry leaves the check green, so only the
 
 - Every pass names each test that passed only on a retry at the head it read, or says which job logs that could have shown one went unread
 
+### On a risky change
+
+Code misread as correct is never doubted, so doubt alone never runs it.
+
+- A first pass over a high-risk change runs the one or two functions its safety rests on with random and broken input, and reports or explains each odd result
+
 ## Must not
 
 - Merge, which stays the human's decision

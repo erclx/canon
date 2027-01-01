@@ -144,7 +144,7 @@ On a first pass, confirm each `**Review focus:**` item the plan names against th
 
 ### The filter and the ladder
 
-Apply the high-signal filter: flag only what will cause incorrect behavior, break a documented rule, or mislead a downstream feature. If uncertain, run the branch's code per `${CLAUDE_SKILL_DIR}/references/run-the-branch.md` or do not flag.
+Apply the high-signal filter: flag only what will cause incorrect behavior, break a documented rule, or mislead a downstream feature. If uncertain, run the branch's code or do not flag. Run it too on a first pass over a high-risk change, both per `${CLAUDE_SKILL_DIR}/references/run-the-branch.md`.
 
 Use severity: `critical` (blocks merge), `should-fix` (fix before merge), `minor` (blocks nothing). The ladder ranks a finding and decides nothing about who acts, since every grade takes the open heading and owes a dispatch.
 
