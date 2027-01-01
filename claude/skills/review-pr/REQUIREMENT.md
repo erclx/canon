@@ -34,11 +34,12 @@ A test that fails and then passes on a retry leaves the check green, so only the
 
 - Every pass names each test that passed only on a retry at the head it read, or says which job logs that could have shown one went unread
 
-### On a risky change
+### On the first pass and the late ones
 
-Code misread as correct is never doubted, so doubt alone never runs it.
+Code misread as correct is never doubted, so doubt alone never runs it. A late pass can hold a pull request over a case hardly anyone meets.
 
 - A first pass over a high-risk change runs the one or two functions its safety rests on with random and broken input, and reports or explains each odd result
+- From the third pass on, a new finding holds only when a person meets it in normal use or it loses something for good, and the close names every rarer case as noted
 
 ## Must not
 

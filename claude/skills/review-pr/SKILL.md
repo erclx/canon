@@ -17,6 +17,7 @@ The threshold is stated here and nowhere else, and every other surface acting on
 
 - A pass carrying anything owed takes `## Review` and owes a dispatch to the session holding the branch, whether it is the first pass or the fourth
 - A pass carrying nothing at all takes `## Review closed` and owes none, so the latest heading reports whether work is owed
+- One exception binds from the third pass on, where a case only an unusual run reaches is noted rather than owed, per `${CLAUDE_SKILL_DIR}/references/later-pass.md`
 - Owed covers a finding at any severity, a Testing question, and an unanswered reviewer request alike, which keeps heading and dispatch together
 - Sending the dispatch is `role-reviewer`'s step, since this skill posts and stops. `role-orchestrator` sends it only where no live reviewer can.
 
@@ -150,7 +151,7 @@ Use severity: `critical` (blocks merge), `should-fix` (fix before merge), `minor
 
 ### A later pass
 
-On any pass but the first, read `${CLAUDE_SKILL_DIR}/references/later-pass.md` before grading a finding. It carries the check on each prior finding and the way one is settled by argument.
+On any pass but the first, read `${CLAUDE_SKILL_DIR}/references/later-pass.md` before grading a finding. It carries the check on each prior finding, the way one is settled by argument, and the limit from the third pass.
 
 ## Step 4: post to the PR
 
@@ -171,4 +172,5 @@ The counts cover findings alone, so a pass whose only output was a question or a
 
 - Add `N Testing question(s) raised.` to that line when the Step 3 check raised any
 - Add `N reviewer request(s) answered.` when the PR body carried a `## For the reviewer` section
+- Name each case the body left under `**Left for later**`, with a row title and the surface it sits on
 - Report the merge decision as a plain recommendation in chat (merge, or address findings first). Do not merge.
