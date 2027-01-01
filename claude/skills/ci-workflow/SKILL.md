@@ -118,9 +118,9 @@ A commit-back push lands on a branch someone else reviews, so it carries only wh
 - Keep `permissions` and secrets on the workflow step, with the script reading its token from `env`.
 - Open the script with `set -e` at least, since the runner gives a `run:` step `bash -e` and a script called directly gets no flags.
 
-## Comparison and hand-started workflows
+## Comparison workflows and proof
 
-Read `${CLAUDE_SKILL_DIR}/references/comparison.md` before writing a workflow that compares two commits, such as a performance run. Read its proof section before shipping any workflow whose only trigger is `workflow_dispatch`, since GitHub runs none until the file is on the default branch.
+Read `${CLAUDE_SKILL_DIR}/references/comparison.md` before writing a workflow that compares two commits, such as a performance run. Read `${CLAUDE_SKILL_DIR}/references/proof.md` before proving any workflow change, since nobody can delete a test pull request and a hand-started workflow runs only from the default branch.
 
 ## Template
 

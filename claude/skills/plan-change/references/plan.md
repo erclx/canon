@@ -343,6 +343,10 @@ Every outcome reaches the review with its proof named.
 
 - Confine any load a reproduction needs, per the Timing bullet of `canon:systematic-debugging`, or `canon records validate plans` reports `verification-load-unconfined`.
 
+**Workflow changes**
+
+- Prove a CI change in the order `${CLAUDE_SKILL_DIR}/../ci-workflow/references/proof.md` gives, never by a test pull request, which reports as `verification-test-pull`.
+
 **Measured runs**
 
 - Write the place of each measured run beside it as `test`, `CI`, or `operator`. A bullet naming a measurement with none reports as `measured-run-unplaced` and never sets the exit.
