@@ -149,6 +149,10 @@ Apply the high-signal filter: flag only what will cause incorrect behavior, brea
 
 Use severity: `critical` (blocks merge), `should-fix` (fix before merge), `minor` (blocks nothing). The ladder ranks a finding and decides nothing about who acts, since every grade takes the open heading and owes a dispatch.
 
+### The cause
+
+Read `${CLAUDE_SKILL_DIR}/references/repeated-cause.md` for a finding on how the code behaves, and when the change is itself a fix. It says how to name the cause and check it against recent fixes.
+
 ### A later pass
 
 On any pass but the first, read `${CLAUDE_SKILL_DIR}/references/later-pass.md` before grading a finding. It carries the check on each prior finding, the way one is settled by argument, and the limit from the third pass.
