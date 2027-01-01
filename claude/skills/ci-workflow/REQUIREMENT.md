@@ -12,7 +12,7 @@ Without this skill, a session chains jobs with `needs` to express reading order 
 The rest surface as flakes or stalls:
 
 - A moving action ref changes under the project, a static cache key serves a stale toolchain, artifacts never expire, and a broad default token grants unneeded writes
-- A missing manual trigger leaves a run reproducible only by pushing a commit, and a hand-started workflow merges unproved
+- A missing manual trigger leaves a run reproducible only by pushing a commit, and a hand-started workflow merges unproved, or is proven by test pull requests nobody can delete
 - A Linux-only pin flags a supported macOS job, and a browser job red on a new runner image has no sanctioned way to hold
 - A Playwright install calling apt directly hangs on a stalled mirror and, unbounded, holds the runner for six hours
 - A sharded suite has no one check to require, and one a failed shard skipped satisfies the ruleset
@@ -29,6 +29,10 @@ Slow jobs cost the most when nothing says when they run:
 - Every action is pinned to a tag that cannot cross a major version, every cache is keyed on the version of what it caches, and every Playwright install is bounded and retried
 - Every workflow carries a manual trigger unless it commits back, its token defaults to read-only with write scope on the job that needs it, and artifact upload is bounded to failures and expires
 - A job runs on Linux unless the project states a platform for a layer that differs by platform, and a browser job pins its image only with a comment naming the version that lifts the pin
+
+A change is proven without leaving anything behind:
+
+- A workflow change follows one stated order that opens no test pull request in the project's repository, and a scratch repository is made and deleted only on the operator's word
 
 A slow job runs where it can find something:
 

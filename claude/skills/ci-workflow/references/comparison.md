@@ -1,6 +1,6 @@
 ---
 title: Comparison workflow
-description: The shape of a hand-started workflow that compares two commits, and the throwaway branch that proves any hand-started workflow before its file reaches the default branch
+description: The shape of a hand-started workflow that compares two commits, and a template to copy
 ---
 
 # Comparison workflow
@@ -9,7 +9,6 @@ description: The shape of a hand-started workflow that compares two commits, and
 
 - [The shape](#the-shape)
 - [Template](#template)
-- [Proving a hand-started workflow](#proving-a-hand-started-workflow)
 
 ## The shape
 
@@ -70,20 +69,3 @@ jobs:
       - name: Compare
         run: bun scripts/compare.ts "$RUNNER_TEMP/base" "$RUNNER_TEMP/head"
 ```
-
-## Proving a hand-started workflow
-
-GitHub offers a hand-started run only once the file is on the default branch, so a pull request adding one merges unproved. A push runs the workflow file its own branch carries, so a throwaway branch runs the jobs first.
-
-1. Branch one commit past the pull request's head, such as `proof/compare`.
-2. In that commit, add `push: branches: [proof/compare]` to the triggers and write a literal ref in place of each `inputs` value, which a push leaves empty.
-3. Push the branch, find the run with `gh run list --branch proof/compare`, and read it to the end.
-4. Delete the branch from the remote and locally, and link the run from the pull request.
-
-### What the proof covers
-
-The run proves the jobs and their steps, and never the input form.
-
-- Keep the trigger off the pull request's own branch, so no reviewer has to check that a later commit took it back out
-- Fix what the run shows on the pull request's branch, then repeat the proof from the new head
-- Start one run by hand after the merge, since the inputs are the one part the push replaced
