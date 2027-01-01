@@ -9,11 +9,13 @@
 
 - **should-fix** ([line 41](https://github.com/example-org/tidewell/blob/9d47e2a1c6f03b85e7a4d2c91f60b38e5a7c4d10/src/alerts/queue.ts#L41)): an advisory lifted after enqueue still sends, since the lift check runs only at enqueue.
   - The plan's review focus names this case, and `src/alerts/queue.test.ts` covers a lift before enqueue alone
+  - Cause: a check made at enqueue is trusted at send, though the state can change between the two
   - Fix: read the advisory's `lifted` field again in `send()` and drop the push when it is set
 
 **`src/stations/save-button.tsx`**
 
 - **minor** ([lines 22-27](https://github.com/example-org/tidewell/blob/9d47e2a1c6f03b85e7a4d2c91f60b38e5a7c4d10/src/stations/save-button.tsx#L22-L27)): a double tap on Save calls `requestPermission()` twice before the first prompt resolves.
+  - Cause: nothing records that a request is already pending
   - Fix: hold the pending request and return it to the second tap
 
 <details>
