@@ -1,11 +1,11 @@
 ---
 title: App config
-description: Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app and which device classes it supports
+description: Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app, which full test run holds its merge, and which device classes it supports
 ---
 
 # App config
 
-`canon/config/app.toml` holds how canon drives, previews, proves, health-checks, and films the app, one table per concern. Every key is optional unless its row says otherwise.
+`canon/config/app.toml` holds how canon drives, previews, proves, health-checks, films, and merges the app, one table per concern. Every key is optional unless its row says otherwise.
 
 A table left out, or present only as comments, reads as absent, and its reader falls back to the older file `canon migrate app-config` folds into it. `canon docs config` lists those files, the other config files, and what the gate checks. `canon docs preview-config` lists the `[preview]` keys.
 
@@ -74,6 +74,23 @@ install = ["bun", "install"]
 pictures = ["e2e/evidence/**/*.png"]
 clips = ["test-results/**/*.webm"]
 ```
+
+## [full-run]
+
+Read by `canon pr lift` and `canon pr merge`, for a project that runs its slow tests only after a merge. Each holds a pull request until a run of the workflow, started by hand, passes at its last commit.
+
+| Key        | Type        | Default      | Holds                                                   |
+| ---------- | ----------- | ------------ | ------------------------------------------------------- |
+| `workflow` | string      | required     | The workflow's file name under `.github/workflows/`     |
+| `paths`    | string list | every change | Globs, and only a change under one of them owes the run |
+
+The workflow needs a `workflow_dispatch` trigger, on the default branch too. In a private repository each run uses the account's included minutes, so nothing turns the table on for a project.
+
+- The run is asked for last, once the reviews and the required checks clear. The refusal carries the command that starts it as `next`, and canon never starts one itself.
+- Only a run started by hand counts, and a canceled one does not. A new commit owes a new run, a rebase included.
+- A release-please pull request owes none, and a Dependabot one does
+- The table is read from the base branch, so a pull request that deletes it still owes the run, and one that adds it owes nothing
+- A malformed table, or a workflow GitHub does not find, refuses `gh-failed` with the cause on stderr. The fix is held too, so merge that one on GitHub.
 
 ## [health]
 

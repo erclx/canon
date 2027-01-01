@@ -98,6 +98,7 @@ export const CONFIG_FILES: readonly ConfigFileSpec[] = [
         pictures: 'string-list',
         clips: 'string-list',
       }),
+      'full-run': table({ workflow: 'string', paths: 'string-list' }),
       health: table({ paths: 'string-list', 'page-only': 'string-list' }),
       painted: table({
         paths: 'string-list',

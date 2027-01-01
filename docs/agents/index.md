@@ -8,7 +8,7 @@ category: Agent surface
 
 CLI catalog and invocation rules for agents, split by command domain. Start with overview.
 
-- [App config](app-config.md): Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app and which device classes it supports
+- [App config](app-config.md): Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app, which full test run holds its merge, and which device classes it supports
 - [Audits](audits.md): Running every health check as one set, the verdict and exit codes, the corpus states, the retained baseline and its delta, and a catalog of every audit verb with whether a finding gates
 - [Config](config.md): Every file a project writes under canon/config/, the keys of each but app.toml, the starters init seeds, and what the Config gate stage fails and warns on
 - [Context audit](context-audit.md): Running the context audit, its folder scope, the exit codes, every check with the folders it reaches and whether it gates, the seed gate, and the citation exclusions
