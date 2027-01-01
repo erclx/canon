@@ -116,7 +116,7 @@ A pass carrying only minors is an ordinary finding-carrying pass, so it takes th
 
 ### A withdrawal
 
-A pass that closed by withdrawing a finding rather than reading its fix takes the `settled` callout, per the withdrawal rule in Step 3. The other sentence claims a fix landed, which credits work nobody did on the comment a reader treats as the verdict.
+A pass that closed by withdrawing a finding rather than reading its fix takes the `settled` callout, per `${CLAUDE_SKILL_DIR}/references/later-pass.md`. The other sentence claims a fix landed, which credits work nobody did on the comment a reader treats as the verdict.
 
 Write the withdrawal and the fact that settled it in place of the count line, keeping the heading and the marker. A finding with a thread takes that fact there too, per `${CLAUDE_SKILL_DIR}/references/threads.md`.
 
