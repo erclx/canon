@@ -193,6 +193,7 @@ describe('splitTask rows', () => {
           action: 'filed',
           plan: '.canon/plans/feature-b.md',
           outcomes: ['Outcome: B works'],
+          line: 'Why b exists.',
         },
       ],
       unplaced: [],

@@ -79,7 +79,7 @@ A staged batch is a concern of its own and takes its own file rather than a `**B
 
 ## Sections
 
-The document opens with `# Feature: <short title>` and one paragraph stating what is being built and why now. The sections below follow in this order.
+The document opens with `# Feature: <short title>` and one paragraph stating what is being built and why now. Its first sentence becomes the task's line in the task list, so it says what is wrong on its own. The sections below follow in this order.
 
 | Section                | Holds                                                                     | Required                                          |
 | ---------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -479,7 +479,7 @@ Each H3 below shows where a section groups when it is written past 5 bullets. A 
 ````markdown
 # Feature: <short title>
 
-<One paragraph on what is being built and why now.>
+<One paragraph on what is being built and why now, its first sentence saying what is wrong.>
 
 ## Summary
 

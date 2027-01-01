@@ -102,6 +102,7 @@ describe('taskFromPlan filing a new task', () => {
     const outcome = await taskFromPlan(ROOT, 'sort')
 
     expect(outcome).toMatchObject({ ok: true, action: 'filled' })
+    expect(outcome).not.toHaveProperty('line')
     const text = await readTask('v03.1-sort')
     expect(text).not.toContain('Outcome: Sort the board')
     expect(text).toContain(
@@ -123,6 +124,7 @@ describe('taskFromPlan filing a new task', () => {
     expect(outcome).toMatchObject({
       action: 'filed',
       stem: 'v01.0-board-sort',
+      line: 'The board lists rows in file order.',
       outcomes: [
         "Outcome: The board's rows sort by wave, oldest first",
         'Operator check: the board reads right after a merge',

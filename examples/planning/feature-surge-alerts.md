@@ -1,6 +1,6 @@
 # Feature: Surge alerts
 
-Push a surge advisory to everyone who saved the station, with the app closed, and drop the push when the advisory lifts first. The groundwork track settled push over email on a 71 second worst case against a 38 minute floor, and the beta closes in three weeks.
+Most beta testers keep the app closed, so an advisory shown only in an open tab reaches almost nobody. This pushes a surge advisory to everyone who saved the station, and drops the push when the advisory lifts first. The groundwork track settled push over email on a 71 second worst case against a 38 minute floor, and the beta closes in three weeks.
 
 Approved: operator, 2026-03-11, in planner-a (3c5d8b12-90ae-4f27-b6d1-e74a02c8f915)
 

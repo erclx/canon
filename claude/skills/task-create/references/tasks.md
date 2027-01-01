@@ -71,13 +71,13 @@ Every task file carries both fields. The index walker fails the whole folder whe
 ```yaml
 ---
 title: 'v13.0: Detect and close toolkit drift in target projects' # canon-allow-reference: illustrates the quoted title shape, not a citation of a real task
-description: Record what a target installed and report the delta against the toolkit
+description: A target drifts from the toolkit after an install and nothing reports the difference
 ---
 ```
 
 - `title`: the phase label and the task title, matching the H1. Quote it, since a leading `vX.Y:` reads as a key to a YAML parser.
 - Double any apostrophe inside the single quotes, as in `'vX.Y: Trim the Board''s ad page'`. A lone one fails the parse, which `canon tasks validate` reports as `frontmatter-invalid`.
-- `description`: what the task achieves, in one line. A session reads this in the index to decide whether to open the file.
+- `description`: what is wrong or missing, from the first sentence of the lead. A session reads it in the index to decide whether to open the file.
 
 ## File format
 
@@ -105,7 +105,7 @@ Prefix the H1 with the `vX.Y:` phase label, then a short title whose form depend
 ```markdown
 ---
 title: 'vX.Y: Title'
-description: One line on what this task achieves
+description: One line on what is wrong or missing
 ---
 
 # vX.Y: Title
