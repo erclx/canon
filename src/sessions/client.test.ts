@@ -24,6 +24,14 @@ describe('printedId', () => {
     ).toBe('e822bbe5')
   })
 
+  it('should read the one id of output in another wording', () => {
+    expect(printedId('started e822bbe5\nclaude stop e822bbe5')).toBe('e822bbe5')
+  })
+
+  it('should not pick between two ids it cannot tell apart', () => {
+    expect(printedId('d78bd4ad was copied as 716e7c64')).toBeUndefined()
+  })
+
   it('should read nothing from output naming no session', () => {
     expect(printedId('error: not logged in')).toBeUndefined()
   })

@@ -41,13 +41,14 @@ export async function runClient(
 
 /**
  * The id of the session a background launch started. A launch that made a copy
- * can print a note naming the original first, so the `backgrounded` line wins
- * over whichever id comes first.
+ * can print a note naming the original first, so only the `backgrounded` line
+ * settles between two ids, and without it two read as no answer.
  */
 export function printedId(stdout: string): string | undefined {
   const text = stripVTControlCharacters(stdout)
-  return (
-    /^backgrounded\W+([0-9a-f]{8})\b/m.exec(text)?.[1] ??
-    /\b[0-9a-f]{8}\b/.exec(text)?.[0]
-  )
+  const named = /^backgrounded\W+([0-9a-f]{8})\b/m.exec(text)?.[1]
+  if (named !== undefined) return named
+
+  const ids = new Set(text.match(/\b[0-9a-f]{8}\b/g))
+  return ids.size === 1 ? [...ids][0] : undefined
 }
