@@ -7,7 +7,7 @@ description: Which external sources on pipeline structure this skill adopted, wh
 
 External sources were read and filtered rather than imported. This file is the record, and a later session extending the skill adds to it rather than re-arguing an item settled here.
 
-It covers the sharding, summary job, slow job, and hand-started workflow rules. The rest of the body predates it and cites nothing yet.
+It covers the sharding, summary job, slow job, hand-started workflow, and proof rules. The rest of the body predates it and cites nothing yet.
 
 ## Adopted for where a suite runs
 
@@ -52,6 +52,17 @@ Two GitHub pages give the limit and the way around it.
 - [GitHub, Workflows](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows): GitHub looks for "workflow files that are present in the associated commit SHA or Git ref of the event", so a push runs its own branch's file
 
 House choice: the comparison shape, from a web app whose first design took 18.5 minutes for one round and whose proof took hand-edited pushes.
+
+## Adopted for proving without a test pull request
+
+GitHub's pages settle what each step leaves behind and what it costs.
+
+- [GitHub, Removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository): "GitHub Support won't remove non-sensitive data", so a test pull request stays
+- [GitHub, Deleting a workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run): "You can delete a workflow run that has been completed, or is more than two weeks old", so a throwaway branch leaves nothing
+- [GitHub, Billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage): "The cost of eligible runner usage draws from the included compute usage", so a private scratch repository spends minutes
+- `gh repo delete --help`: "Deletion requires authorization with the `delete_repo` scope", so the operator grants it
+
+House choice: the order itself, cheapest and least visible step first.
 
 ## Declined
 
