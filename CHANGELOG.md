@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.190.0](https://github.com/erclx/canon/compare/v5.189.0...v5.190.0) (2027-01-01)
+
+
+### Features
+
+* **sessions:** reopen a closed session under the id it had ([#4147](https://github.com/erclx/canon/issues/4147)) ([d6ece69](https://github.com/erclx/canon/commit/d6ece69b4742124b0ce576eec141c81c50078fbe))
+* **tasks:** show a task's list line when it is filed ([#4146](https://github.com/erclx/canon/issues/4146)) ([b05fb64](https://github.com/erclx/canon/commit/b05fb640c095eaba5032b373e8cecfdbe2b0cb66))
+
+
+### Bug Fixes
+
+* **tasks:** load every task file first without a crash ([#4145](https://github.com/erclx/canon/issues/4145)) ([b0c22f9](https://github.com/erclx/canon/commit/b0c22f9bf28e27ec788df0f0ea0d654a1cb808ab))
+
 ## [5.189.0](https://github.com/erclx/canon/compare/v5.188.0...v5.189.0) (2027-01-01)
 
 
