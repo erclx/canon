@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { palette } from '@/cli/ui'
 import { printedId } from '@/sessions/client'
 
 describe('printedId', () => {
@@ -19,9 +20,10 @@ describe('printedId', () => {
   })
 
   it('should read a styled line', () => {
-    expect(
-      printedId('\u001b[2mbackgrounded · \u001b[1me822bbe5\u001b[22m'),
-    ).toBe('e822bbe5')
+    const { WHITE, NC } = palette({ isTTY: true })
+
+    expect(printedId(`backgrounded · ${WHITE}e822bbe5${NC}`)).toBe('e822bbe5')
+    expect(WHITE).not.toBe('')
   })
 
   it('should read nothing from an error naming a session', () => {
