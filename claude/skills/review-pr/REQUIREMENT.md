@@ -45,7 +45,8 @@ One cause fixed a symptom at a time reaches several pull requests, and a release
 Code misread as correct is never doubted, so doubt alone never runs it. A late pass can hold a pull request over a case hardly anyone meets.
 
 - A first pass over a high-risk change runs the one or two functions its safety rests on with random and broken input, and reports or explains each odd result
-- From the third pass on, a new finding holds only when a person meets it in normal use or it loses something for good, and the close names every rarer case as noted
+- From the third pass on, a case only an unusual run reaches is named in the close and holds nothing
+- A fault met in normal use, a loss for good, a weakened test, and a broken project rule still hold on any pass
 
 ## Must not
 

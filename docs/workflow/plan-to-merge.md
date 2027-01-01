@@ -58,7 +58,7 @@ Every round leaves its trace on the pull request itself, so a session picking up
 
 ### Later passes
 
-From the third pass on, a new finding holds the pull request only when a person would meet it in normal use, or when it loses something for good. A rarer case is named in the close and reaches the orchestrator as a row.
+From the third pass on, a case only an unusual run reaches no longer holds the pull request. The close names it, and it reaches the orchestrator as a row. A fault met in normal use, a loss for good, a weakened test, and a broken project rule still hold.
 
 ## Lift and merge
 

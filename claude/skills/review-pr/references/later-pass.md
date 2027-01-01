@@ -24,12 +24,14 @@ A prior finding can also be settled by argument, such as a reply naming the plan
 
 ## The limit from the third pass
 
-Early passes find the real faults, and a late one can hold a pull request over a case hardly anyone meets. From the third pass on, a new finding holds the pull request only when it meets one of two tests.
+Early passes find the real faults, and a late one can hold a pull request over a case hardly anyone meets. From the third pass on, a case that an unusual run alone reaches no longer holds one. A new finding still holds when any of these is true.
 
 - **A person meets it in normal use.** The steps are ones the change was built for, at ordinary speed and on ordinary data. A page left saying something false counts, since a reader meets it by reading.
 - **It loses something for good.** Deleted data and a leaked secret are both gone once it happens. A security hole counts however hard it is to reach, since a leak cannot be taken back.
+- **It weakens a test.** A test skipped or emptied so that it passes hides a fault, which is no rare case.
+- **It breaks a rule the project wrote down.** Name the rule and its file, as on any pass.
 
-Anything else is a rare case. It takes no severity, enters no count, and goes under `**Left for later**`, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`. A pass left with rare cases alone closes.
+What is left is a rare case, being behavior only an unusual run reaches. It takes no severity, enters no count, and goes under `**Left for later**`, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`. A pass left with rare cases alone closes.
 
 ### Count the passes
 
