@@ -9,6 +9,8 @@ describe('checkTestPulls', () => {
     'Open a temporary pull request and close it',
     'Open two dummy pull requests and compare their runs',
     'Open a throwaway draft pull request and read its checks',
+    'Drive the arm against a scratch pull request',
+    'Open a sandbox pull request and read its checks',
   ])('should report a proof step naming one: %s', (step) => {
     const findings = checkTestPulls([`- ${step}`])
 
@@ -42,10 +44,20 @@ describe('checkTestPulls', () => {
     'The unit tests on a pull request stay required: `bun run test src/pr`',
     'A throwaway branch runs the jobs: `gh run list --branch proof/compare`',
     'The latest pull request reads green: `gh pr checks`',
+    'The body rules hold: `bun run test pr-body`',
+    'The pull request page renders: `npm test pull-request`',
   ])('should pass a step opening no test pull request: %s', (step) => {
     const findings = checkTestPulls([`- ${step}`])
 
     expect(findings).toEqual([])
+  })
+
+  it('should report a step naming a scratch repository only in its command', () => {
+    const findings = checkTestPulls([
+      '- Open a test pull request: `git grep "scratch repository"`',
+    ])
+
+    expect(findings).toHaveLength(1)
   })
 
   it('should report only the steps that name one', () => {
