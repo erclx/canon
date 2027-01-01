@@ -54,6 +54,7 @@ import {
 import { listWorktrees, mainWorktreeRoot } from '@/git/worktree'
 import { gitTrunkReader } from '@/tasks/trunk'
 import { registerRead } from '@/commands/sessions/read'
+import { registerReopen } from '@/commands/sessions/reopen'
 import { openPullOf } from '@/commands/pr/list'
 import { gh, readPages, waitSleep } from '@/commands/pr/pull'
 import { listPrompts } from '@/dispatch/prompts'
@@ -389,6 +390,7 @@ export function register(program: Command): void {
     })
 
   registerRead(sessions)
+  registerReopen(sessions)
 
   sessions
     .command('export')

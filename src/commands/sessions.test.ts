@@ -1,5 +1,6 @@
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -540,6 +541,154 @@ describe('canon sessions read', () => {
 
     expect(result.stdout).toBe('')
     expect(result.stderr).toContain('Build the row')
+  })
+})
+
+describe('canon sessions reopen', () => {
+  const CLOSED = 'd78bd4ad-e0fd-4d67-a0e1-74a5a3098663'
+  const STUB = join(REPO_ROOT, 'src/sessions/fixtures/claude-reopen.sh')
+
+  /** Runs the verb against a stand-in client that logs each call it gets. */
+  async function reopen(
+    args: string[],
+    stub: { saved?: string; prints?: string } = {},
+    input?: string,
+  ) {
+    const bin = join(DIR, 'bin')
+    const calls = join(DIR, 'calls')
+    mkdirSync(bin, { recursive: true })
+    copyFileSync(STUB, join(bin, 'claude'))
+    const result = await execa(
+      process.execPath,
+      [CLI, 'sessions', 'reopen', ...args, '--json'],
+      {
+        cwd: REPO,
+        env: {
+          ...process.env,
+          CLAUDE_CONFIG_DIR: CONFIG,
+          PATH: `${bin}:${process.env.PATH ?? ''}`,
+          STUB_CALLS: calls,
+          STUB_SAVED: stub.saved ?? '[]',
+          STUB_PRINTS: stub.prints ?? 'backgrounded · d78bd4ad',
+        },
+        reject: false,
+        timeout: RUN_TIMEOUT_MS,
+        ...(input === undefined ? {} : { input }),
+      },
+    )
+    return {
+      exitCode: result.exitCode,
+      record: JSON.parse(result.stdout),
+      calls: existsSync(calls)
+        ? readFileSync(calls, 'utf8').trim().split('\n')
+        : [],
+    }
+  }
+
+  function seedClosed(id: string, name: string): void {
+    const folder = join(CONFIG, 'projects', encodeProjectPath(REPO))
+    mkdirSync(folder, { recursive: true })
+    const entries = [
+      { type: 'user', cwd: REPO, entrypoint: 'cli' },
+      { type: 'assistant', effort: 'high', message: { model: 'model-a' } },
+      { type: 'custom-title', customTitle: name },
+    ]
+    writeFileSync(
+      join(folder, `${id}.jsonl`),
+      `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
+    )
+  }
+
+  beforeEach(() => {
+    mkdirSync(join(CONFIG, 'sessions'), { recursive: true })
+    REPO = realpathSync(REPO)
+    seedClosed(CLOSED, 'parser')
+  })
+
+  it('should reopen a removed session with what its log says', async () => {
+    const { exitCode, record, calls } = await reopen(['parser', 'Go on'])
+
+    expect(exitCode).toBe(0)
+    expect(record).toMatchObject({
+      ok: true,
+      state: 'reopened',
+      sessionId: CLOSED,
+      name: 'parser',
+      closed: 'removed',
+      folder: REPO,
+    })
+    expect(calls).toEqual([
+      'agents --json --all',
+      `--bg --resume ${CLOSED} --model model-a --effort high --disallowedTools AskUserQuestion -n parser -- Go on`,
+    ])
+  })
+
+  it('should take the instructions from stdin for a stopped session', async () => {
+    const saved = JSON.stringify([{ id: 'd78bd4ad', sessionId: CLOSED }])
+
+    const { record, calls } = await reopen(
+      ['parser', '-'],
+      { saved },
+      '-v is the flag',
+    )
+
+    expect(record).toMatchObject({ state: 'reopened', closed: 'stopped' })
+    expect(calls.at(-1)).toBe(`--bg --resume ${CLOSED} -- -v is the flag`)
+  })
+
+  it('should start nothing on a dry run', async () => {
+    const { exitCode, record, calls } = await reopen([
+      'parser',
+      'Go on',
+      '--dry-run',
+    ])
+
+    expect(exitCode).toBe(0)
+    expect(record).toMatchObject({ ok: true, state: 'would-reopen' })
+    expect(record.args.slice(0, 3)).toEqual(['--bg', '--resume', CLOSED])
+    expect(calls).toEqual(['agents --json --all'])
+  })
+
+  it('should exit 1 and start nothing when two sessions share the name', async () => {
+    seedClosed('b2', 'parser')
+
+    const { exitCode, record, calls } = await reopen(['parser', 'Go on'])
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({
+      ok: false,
+      state: 'refused',
+      reason: 'several',
+    })
+    expect(record.sessions).toHaveLength(2)
+    expect(calls).toEqual([])
+  })
+
+  it('should exit 1 on an unreadable list of saved sessions', async () => {
+    const { exitCode, record } = await reopen(['parser', 'Go on'], {
+      saved: 'no daemon',
+    })
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({ state: 'refused', reason: 'no-list' })
+  })
+
+  it('should exit 1 and close the copy when a different id comes back', async () => {
+    const { exitCode, record, calls } = await reopen(['parser', 'Go on'], {
+      prints: 'backgrounded · 716e7c64',
+    })
+
+    expect(exitCode).toBe(1)
+    expect(record).toMatchObject({
+      ok: false,
+      state: 'failed',
+      reason: 'copy-started',
+      sessionId: CLOSED,
+      copy: { id: '716e7c64', closed: true },
+    })
+    expect(calls).toEqual(
+      expect.arrayContaining(['stop 716e7c64', 'rm 716e7c64']),
+    )
   })
 })
 

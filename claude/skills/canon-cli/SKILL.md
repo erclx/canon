@@ -65,16 +65,17 @@ A session driving a page through `canon browser` outside a review pass reads `${
 
 ## Session and ship
 
-| Job                                                    | Verb              |
-| ------------------------------------------------------ | ----------------- |
-| Read and close tasks on the board                      | `canon tasks`     |
-| Read, answer, and index intake folders                 | `canon intake`    |
-| Queue builder prompts, or start them in the background | `canon dispatch`  |
-| Validate, size, and move session records               | `canon records`   |
-| Resolve live sessions to a worktree and branch         | `canon sessions`  |
-| Reclaim worktrees whose branches merged                | `canon worktrees` |
-| Read a pull request                                    | `canon pr`        |
-| File toolkit feedback as an issue                      | `canon feedback`  |
+| Job                                                    | Verb                    |
+| ------------------------------------------------------ | ----------------------- |
+| Read and close tasks on the board                      | `canon tasks`           |
+| Read, answer, and index intake folders                 | `canon intake`          |
+| Queue builder prompts, or start them in the background | `canon dispatch`        |
+| Validate, size, and move session records               | `canon records`         |
+| Resolve live sessions to a worktree and branch         | `canon sessions`        |
+| Bring a closed session back under its own id           | `canon sessions reopen` |
+| Reclaim worktrees whose branches merged                | `canon worktrees`       |
+| Read a pull request                                    | `canon pr`              |
+| File toolkit feedback as an issue                      | `canon feedback`        |
 
 ## Reports
 

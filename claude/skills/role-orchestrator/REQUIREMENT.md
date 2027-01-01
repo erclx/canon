@@ -21,6 +21,7 @@ The channel fails at every hand-off. A finding or reply stays unread in a thread
   - One worker and reviewer pair takes a wave only on the operator's word, and never carries into the next wave
   - Each role starts where the operator's saved choice says, and a spoken change covers one wave unless they make it the default
   - Hand-launched sessions are listed for closing once, when their wave ends
+  - A closed session the operator wants back returns through the reopen command under the id it had, never through a resume typed by hand
 - A report and the pre-compact handoff lead with state, open decisions, and next action, the handoff carries its own resume invocation and poll restart, and every runbook ships inside the skill
 
 ## Must not

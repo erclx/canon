@@ -1,10 +1,10 @@
-import { stripVTControlCharacters } from 'node:util'
 import { execa } from 'execa'
 import {
   projectRoster,
   type RosterReader,
   type RosterSession,
 } from '@/dispatch/roster'
+import { printedId } from '@/sessions/client'
 import { readSessions } from '@/tasks/archive'
 
 export interface LaunchOutput {
@@ -54,11 +54,6 @@ export function backgroundDeps(root: string): BackgroundDeps {
     roster: projectRoster(root),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   }
-}
-
-/** The id leads the first line, ahead of a name that could hold hex of its own. */
-function printedId(stdout: string): string | undefined {
-  return /\b[0-9a-f]{8}\b/.exec(stripVTControlCharacters(stdout))?.[0]
 }
 
 /** Starts one session with the question tool off, which no message can answer. */

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { StopReport } from '@/listeners/stop'
+import { type ClientResult, runClient } from '@/sessions/client'
 import type { ResolvedSession } from '@/sessions/resolve'
 import type { StopReading } from '@/sessions/stop'
 import {
@@ -314,11 +315,6 @@ export function planFinishedReap(
   return { settled, targets }
 }
 
-export interface ClientResult {
-  readonly exitCode: number
-  readonly output: string
-}
-
 /**
  * Each sessionId the client lists, mapped to the id its `stop` and `rm` take,
  * or undefined when the listing could not be read.
@@ -365,38 +361,17 @@ export function parseClientIds(text: string): ClientIds {
   return ids
 }
 
-async function spawnClient(
-  binary: string,
-  args: readonly string[],
-): Promise<ClientResult & { readonly stdout: string }> {
-  try {
-    const proc = Bun.spawn([binary, ...args], {
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    })
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ])
-    return { exitCode, output: `${stdout}${stderr}`, stdout }
-  } catch (error) {
-    return { exitCode: 127, output: String(error), stdout: '' }
-  }
-}
-
 /** The two effects that reach the client binary, found on `PATH` by name. */
 export function clientEffects(
   binary = 'claude',
 ): Pick<ReapEffects, 'run' | 'clientIds'> {
   return {
     run: async (verb, id) => {
-      const { exitCode, output } = await spawnClient(binary, [verb, id])
+      const { exitCode, output } = await runClient(binary, [verb, id])
       return { exitCode, output }
     },
     clientIds: async () => {
-      const result = await spawnClient(binary, ['agents', '--json'])
+      const result = await runClient(binary, ['agents', '--json'])
       return result.exitCode === 0 ? parseClientIds(result.stdout) : undefined
     },
   }

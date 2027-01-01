@@ -1,6 +1,5 @@
 import {
   closeSync,
-  existsSync,
   fchmodSync,
   mkdirSync,
   openSync,
@@ -17,20 +16,14 @@ import {
   pipeOutput,
   plural,
 } from '@/cli/ui'
-import { listWorktrees } from '@/git/worktree'
+import { lookUpSession, rowLines } from '@/commands/sessions/lookup'
 import {
   type ConversationTurn,
   type ConversationUnread,
   MAX_CHARS,
   readConversation,
 } from '@/sessions/conversation'
-import { type FindOutcome, findSession, type SessionRow } from '@/sessions/find'
-import {
-  callerIdentity,
-  repositoryOf,
-  resolveSessions,
-} from '@/sessions/resolve'
-import { projectsDir } from '@/sessions/transcript'
+import type { FindOutcome, SessionRow } from '@/sessions/find'
 
 interface ReadCommandOptions {
   readonly json?: boolean
@@ -139,42 +132,9 @@ async function runRead(
     return refuse(opts.json, 'bad-input', 'No name to find a session by.')
   }
 
-  const projects = projectsDir()
-  if (!existsSync(projects)) {
-    return refuse(
-      opts.json,
-      'no-logs',
-      `No session logs at ${projects}, so nothing was searched.`,
-    )
-  }
-
-  const cwd = process.cwd()
-  const [repository, worktrees, roster] = await Promise.all([
-    repositoryOf(cwd),
-    listWorktrees(cwd),
-    resolveSessions(),
-  ])
-  if (repository === null) {
-    return refuse(
-      opts.json,
-      'no-repository',
-      'Not inside a git repository, so no session can be matched to this project.',
-    )
-  }
-
-  const outcome = await findSession(name, {
-    projects,
-    repository,
-    roots: worktrees.map((worktree) => worktree.path),
-    roster,
-    ownId: callerIdentity().sessionId,
-  })
-  if (outcome.state === 'elsewhere') {
-    return refuse(
-      opts.json,
-      'other-repository',
-      `The session ${name} launched in another project. Run this from there.`,
-    )
+  const outcome = await lookUpSession(name)
+  if (outcome.state === 'refused') {
+    return refuse(opts.json, outcome.reason, outcome.message)
   }
   if (outcome.state === 'found') return reportFound(outcome, opts)
   return reportList(name, outcome, opts.json)
@@ -199,21 +159,6 @@ function reportList(
   outro()
   writeRecord(json, { ok: true, state, sessions })
   return 0
-}
-
-function rowLines(row: SessionRow): string {
-  const facts = [row.lastAt, row.app, statusOf(row)]
-  if (row.self) facts.push('this session')
-  return [
-    `${row.name ?? 'unnamed'}  ${row.sessionId}`,
-    facts.join(', '),
-    `opened with: ${row.firstWords ?? 'nothing readable'}`,
-  ].join('\n')
-}
-
-function statusOf({ live }: SessionRow): string {
-  if (live === null) return 'may still be running'
-  return live ? 'running' : 'ended'
 }
 
 function reportFound(

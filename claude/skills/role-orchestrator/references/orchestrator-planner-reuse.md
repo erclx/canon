@@ -1,9 +1,13 @@
 ---
 title: Orchestrator planner reuse
-description: How one planner takes more than one row, being the batch launch that hands it several task files and asks for one plan per task, how that differs from a bundle row, when a live planner takes a further row, and the fan-in offer for a row too big for one worker
+description: How one planner takes more than one row, being the batch launch that hands it several task files and asks for one plan per task, how that differs from a bundle row, when a live planner takes a further row, how a closed session is reopened, and the fan-in offer for a row too big for one worker
 ---
 
-Run this before handing a planner more than one row, whether rows sharing a surface or a concern go to one planner at launch, on this session's judgment or the operator's ask, or a further row goes back to a live one, and when a landed plan reads too big for one worker. The rules every launch shares stay in `orchestrator-launch.md`.
+Run this at any of the moments below. The rules every launch shares stay in `orchestrator-launch.md`.
+
+- Before handing a planner more than one row, whether several go to one planner at launch, on this session's judgment or the operator's ask, or a further row goes back to a live one
+- When the operator wants a closed planner or reviewer back
+- When a landed plan reads too big for one worker
 
 # Planner reuse
 
@@ -99,11 +103,26 @@ A planner started by hand messages this session once it is ready, so nobody has 
 - Address the planner by that id and never by name, since a full planner finishing its rows and the one after it carry the same name
 - Read `canon sessions list --json` for the id before each later row. When the operator closed that session, start a new one rather than messaging it.
 
-## Reviving a stopped planner
+## Reopening a closed session
 
-A planner the roster no longer lists comes back only through the operator attaching it, since `claude --resume` on an id that is already running starts a copy under a new id sharing the original's transcript and write scope.
+A planner or reviewer the operator wants back comes through one command, never through a `claude --resume` typed here, since a wrong option there starts a copy sharing the original's transcript and write scope. The session keeps its id, so each task naming it stays right.
 
-- Read `canon sessions list --json` for the planner's name before anything else
-- When it is absent, ask the operator to attach it by name, then send the brief by message once the roster lists it live
-- When its row carries `stopped`, a usage limit stopped it, so route it to `orchestrator-limit-stops.md` and revive nothing
-- Never resume a session from the orchestrator, and never pass `-n` on a resume, which names the copy and leaves two names on one transcript
+```bash
+canon sessions reopen <name> "<instructions>" --json
+```
+
+Open the instructions on what merged or changed since it closed, then the work it is back for. It holds its old conversation and nothing of what came after.
+
+- Pass no model or effort. A stopped session keeps its own and refuses either, and a removed one takes them from its log.
+- On `live`, send the brief by message. A row carrying `stopped` waits on a usage limit, so it takes `orchestrator-limit-stops.md` instead.
+- On `several`, run it again with the id the task's `Sessions:` line records
+- On `no-settings`, pass the model and effort the launch rules pick for its role
+
+### When it does not come back
+
+A copy the command could not close can write over the original's work, so it is closed before anything else starts.
+
+- On `copy-started`, read `copy.closed`, and run the two commands `message` gives when it is false
+- On `launch-failed`, read `canon sessions list --json` for the id before trying again, since the session may have started
+- On any other refusal, report its `message`. A fresh planner starts only on the operator's word, and a fresh reviewer per `orchestrator-handback.md`.
+- On a CLI with no `reopen`, ask the operator to attach the session by name, then send the brief once the roster lists it live

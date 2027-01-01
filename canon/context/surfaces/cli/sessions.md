@@ -84,6 +84,15 @@ Holds the shared log reads the other log readers stand on. No contract describes
 - `lines.ts` streams the lines holding a needle, for the plan guard and the `unread` report on plans, whose writer is the session the guard logged, or else the caller if it typed two fifths of the plan
 - `find.ts` matches a name against this repository's logs alone, and `conversation.ts` streams one whole log for its turns, answering `unread`
 
+### `src/sessions/reopen.ts`
+
+Holds the decision behind `canon sessions reopen`, pure over the session found, its log, and the saved list. `launchReopen` then runs `claude` through `client.ts`, which `reap.ts` shares.
+
+- A session `claude agents --all` lists was stopped, and resumes with no option, since Claude Code answers any option with a copy under a new id and exits 0
+- One off that list was removed and lost its settings and name, so both are passed again, from its last reply and its last title
+- `printedId` in `client.ts` reads the `backgrounded` line alone, since an error or the note on a copy names a session the launch never started
+- The launch is judged by that id alone, and a copy is closed by the id just printed, so a change in how Claude Code resumes shows as a failure
+
 ## Gotchas
 
 - `pr merge` reads stale from the fork point through the lift's `readBaseReading`, never from the last CI run, so a branch sharing a file with a merged sibling updates first even when both edits pass

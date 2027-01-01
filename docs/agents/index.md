@@ -24,6 +24,7 @@ CLI catalog and invocation rules for agents, split by command domain. Start with
 - [Records](records.md): Backing the record folders to a private remote, restoring them on a new machine, reading folder size, and pruning stale scratch
 - [Sessions read](sessions-read.md): Finding a session by name, live or ended, and printing what was said in it, with the record each state carries, the unread and refusal reasons, and what the conversation leaves out
 - [Sessions reap](sessions-reap.md): Stopping the background sessions a task recorded once its work ends, the finished sweep, the skips that protect live work, and the outcomes each row reads
+- [Sessions reopen](sessions-reopen.md): Bringing a closed session back in the background under the id it had, the two ways a session was closed, what each way keeps, the copy the command closes, and the refusal reasons
 - [Sessions said](sessions-said.md): Finding the operator's own words in another session's log, the record each turn carries, the unread and refusal reasons, and what a match does not prove
 - [Sessions transfer](sessions-transfer.md): Moving a session to another machine with export and import, the manifest fields, the refusal reasons, and what a resume on the target depends on
 - [Targets](targets.md): The projects this toolkit installed into, where each answer comes from, the cross-target pull request read, and the releases since a target's install
