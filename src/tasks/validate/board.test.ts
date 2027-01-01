@@ -118,6 +118,67 @@ describe('validateBoard', () => {
       expect(outcome.ok && kinds(outcome.findings)).toEqual(['plan-unstated'])
     })
 
+    describe('a row being planned', () => {
+      const WORKER =
+        'Sessions: worker-first (22222222-2222-4222-8222-222222222222)'
+      const seedRow = (touches: string): Promise<void> =>
+        seedBoard(boardBody([inFlightTable([{ stem: 'v1.0-first', touches }])]))
+
+      it.each(['planning', ''])(
+        'should pass with a worker recorded and "%s" in its cell',
+        async (touches) => {
+          await seedPlanLine('v1.0-first', WORKER)
+          await seedRow(touches)
+
+          expect(await validateBoard(ROOT)).toMatchObject({
+            ok: true,
+            findings: [],
+          })
+        },
+      )
+
+      it('should be reported when no worker is recorded', async () => {
+        await seedPlanLine('v1.0-first', '')
+        await seedRow('planning')
+
+        const outcome = await validateBoard(ROOT)
+
+        expect(outcome.ok && kinds(outcome.findings)).toEqual([
+          'plan-unstated',
+          'touches-unstated',
+        ])
+      })
+
+      it('should be reported when its cell holds a typed note', async () => {
+        await seedPlanLine('v1.0-first', WORKER)
+        await seedRow('running now')
+
+        const outcome = await validateBoard(ROOT)
+
+        expect(outcome.ok && kinds(outcome.findings)).toEqual(['touches-stale'])
+      })
+    })
+
+    it.each(['building, 1 file under `src/`', '1 file under `src/`'])(
+      'should read "%s" as the count its plan derives',
+      async (touches) => {
+        await seedTask('v1.0-first')
+        mkdirSync(recordDir(ROOT, 'plans'), { recursive: true })
+        await writeFile(
+          join(recordDir(ROOT, 'plans'), 'feature-v1.0-first.md'),
+          '# Plan\n\n## Files to touch\n\n- `src/a.ts`: changed\n',
+        )
+        await seedBoard(
+          boardBody([inFlightTable([{ stem: 'v1.0-first', touches }])]),
+        )
+
+        expect(await validateBoard(ROOT)).toMatchObject({
+          ok: true,
+          findings: [],
+        })
+      },
+    )
+
     it('should report a row whose task cites a plan with no file', async () => {
       await seedTask('v1.0-first')
       await seedBoard(boardBody([inFlightTable([{ stem: 'v1.0-first' }])]))

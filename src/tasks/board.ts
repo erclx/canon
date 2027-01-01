@@ -6,6 +6,7 @@ import {
   cellHolder,
   linkTo,
   readPlanTargets,
+  readPullRequest,
   readSessions,
   resolveLivePlan,
   type SessionEntry,
@@ -463,14 +464,60 @@ async function livePlans(
   return [...new Set(paths)]
 }
 
+/** What a `Touches` cell reads on an In flight row whose session is still writing its plan. */
+export const PLANNING = 'planning'
+
+/** What opens a `Touches` cell from a linked plan until its pull request is recorded. */
+export const BUILDING_PREFIX = 'building, '
+
+/** The roster prefix of a session launched to build, whether or not it plans first. */
+const WORKER_PREFIX = 'worker-'
+
+/**
+ * The worker a task records while it links no live plan, which is what makes a
+ * row one being planned. A planner never builds, so it counts as no worker.
+ */
+function plannedBy(
+  text: string,
+  plans: readonly string[],
+): SessionEntry | undefined {
+  const session = cellHolder(readSessions(text))
+  const isWorker = session?.name.startsWith(WORKER_PREFIX) ?? false
+  return isWorker && plans.length === 0 ? session : undefined
+}
+
+/** Reads `plannedBy` off a task's file, undefined when the file is gone. */
+export async function planningWorker(
+  root: string,
+  stem: string,
+): Promise<SessionEntry | undefined> {
+  const task = locateTask(root, stem)
+  if (!task) return undefined
+
+  const text = await readFile(task.path, 'utf8')
+  return plannedBy(text, await livePlans(text, task.dir, root))
+}
+
+/** An In flight row's `Touches` cell, its phase worded until a pull request is recorded. */
+function flightTouches(
+  counted: string,
+  text: string,
+  plans: readonly string[],
+): string {
+  if (plannedBy(text, plans)) return PLANNING
+  const isPhaseOver = counted === '' || readPullRequest(text).length > 0
+  return isPhaseOver ? counted : `${BUILDING_PREFIX}${counted}`
+}
+
 /**
  * Derives the Task, Touches, and Plan cells from the task file and the plans
- * its `Plan:` line links. A gone task file keeps the label its row carried and
+ * its `Plan:` line links, `group` adding an In flight row's phase. A gone task file keeps the label its row carried and
  * derives nothing else, since `validate` reports the dead row.
  */
 export async function deriveCells(
   root: string,
   row: Pick<PlacedRow, 'stem' | 'label'>,
+  group?: BoardGroup,
 ): Promise<DerivedCells> {
   const task = locateTask(root, row.stem)
   if (!task) {
@@ -494,10 +541,12 @@ export async function deriveCells(
     label: planLabel(plan),
     target: linkTo(dir, plan),
   }))
+  const counted = touchesCell(paths, links)
 
   return {
     task: `[${titleOf(text) ?? (row.label || row.stem)}](${row.stem}.md)`,
-    touches: touchesCell(paths, links),
+    touches:
+      group === 'In flight' ? flightTouches(counted, text, plans) : counted,
     plan: planLinks(links),
     session: cellHolder(readSessions(text))?.name,
     paths,
@@ -556,7 +605,7 @@ export async function renderBoard(root: string, board: Board): Promise<string> {
     for (const { heading, rows } of tablesOf(board, group)) {
       const lines = await Promise.all(
         rows.map(async (row) => {
-          const derived = await deriveCells(root, row)
+          const derived = await deriveCells(root, row, group)
           return tableLine(
             columns.map((column) => cellFor(root, column, derived, row)),
           )
@@ -694,7 +743,7 @@ function derivedLaunch(
   pick: FlightPick | undefined,
   session: string | undefined,
 ): LaunchPick | undefined {
-  if (!pick || !session?.startsWith('worker-')) return undefined
+  if (!pick || !session?.startsWith(WORKER_PREFIX)) return undefined
   return { role: 'worker', ...pick, route: 'background', override: false }
 }
 
@@ -1105,9 +1154,31 @@ export function checkRank(
   )
 }
 
+/** Reads the ids of every live session, undefined when that cannot be read. */
+type LiveRoster = () => Promise<ReadonlySet<string> | undefined>
+
 export interface PlaceOptions {
   readonly waiting?: string
   readonly position?: Position
+  /** Read only for a row with no plan, which enters In flight on a live worker alone. */
+  readonly roster?: LiveRoster
+}
+
+/**
+ * Refuses In flight to a row whose recorded worker is not read as live, since
+ * the board check reads the task alone and would take it as being planned.
+ */
+function checkPlanning(
+  stem: string,
+  worker: SessionEntry | undefined,
+  live: ReadonlySet<string> | undefined,
+): BoardRefused | undefined {
+  if (!worker || live?.has(worker.sessionId)) return undefined
+  return refuse(
+    'group-rule',
+    `${stem} links no live plan, and ${worker.name}, the last worker its task records, was not read as live, so nothing shows it being planned. Link its plan, or record the session that runs it with canon tasks session.`,
+    ['plan-unstated'],
+  )
 }
 
 /**
@@ -1127,6 +1198,13 @@ export async function placeTask(
   }
 
   const session = (await latestSession(root, stem))?.name
+  const planner =
+    group === 'In flight' ? await planningWorker(root, stem) : undefined
+  const unplanned = checkPlanning(
+    stem,
+    planner,
+    planner && (await options.roster?.()),
+  )
 
   const edit = (board: Board): Edited | BoardRefused => {
     const found = findRow(board, stem)
@@ -1148,6 +1226,7 @@ export async function placeTask(
       session,
     )
     const sameGroup = found?.group === group
+    if (unplanned && !sameGroup) return unplanned
     const kept = sameGroup && options.position === undefined
 
     const next = kept
@@ -1340,21 +1419,10 @@ function waitsMoved(root: string, board: Board): boolean {
 export interface PromoteOptions {
   readonly waiting?: string
   /**
-   * Reads the ids of every live session, undefined when that cannot be read.
-   * Without a reading, a recorded session counts as live.
+   * Without a reading, a recorded session counts as live on a planned row, and
+   * a row with no plan is refused.
    */
-  readonly roster?: () => Promise<ReadonlySet<string> | undefined>
-}
-
-async function namesLiveSession(
-  root: string,
-  stem: string,
-  roster: PromoteOptions['roster'],
-): Promise<boolean> {
-  const session = await latestSession(root, stem)
-  if (!session) return false
-  const live = await roster?.()
-  return live?.has(session.sessionId) ?? true
+  readonly roster?: LiveRoster
 }
 
 /** The command that returns a promoted row, carrying the blocker and Launch pick In flight has no cell for. */
@@ -1369,9 +1437,9 @@ function undoPromote({ stem, waiting = '', launch }: PlacedRow): string {
 }
 
 /**
- * Moves a row one group closer to `## In flight`, to its bottom. A move into In
- * flight with no live session stands and carries its undo, since a launch by
- * hand records the session later.
+ * Moves a row one group closer to `## In flight`, to its bottom, and straight
+ * there when its recorded worker is live. A planned row moved with no live
+ * session stands and carries its undo, since a launch by hand records it later.
  */
 export async function promoteTask(
   root: string,
@@ -1383,6 +1451,12 @@ export async function promoteTask(
     if (bad) return bad
   }
 
+  const session = await latestSession(root, stem)
+  const live = session && (await options.roster?.())
+  const isBuilt =
+    session?.name.startsWith(WORKER_PREFIX) && live?.has(session.sessionId)
+  const unplanned = checkPlanning(stem, await planningWorker(root, stem), live)
+
   let left: PlacedRow = { stem, label: stem, waiting: undefined }
   const outcome = await writeBoard(root, stem, (board) => {
     const found = findRow(board, stem)
@@ -1390,13 +1464,17 @@ export async function promoteTask(
 
     left = found.row
 
-    const target = PROMOTES_TO[found.group]
+    const target =
+      found.group === 'Needs a plan' && isBuilt
+        ? 'In flight'
+        : PROMOTES_TO[found.group]
     if (!target) {
       return refuse(
         'top-group',
         `${stem} already sits under In flight, the top group.`,
       )
     }
+    if (unplanned) return unplanned
 
     const kept =
       found.row.waiting && isOperatorHeld(found.row.waiting)
@@ -1417,7 +1495,7 @@ export async function promoteTask(
   })
 
   if (!outcome.ok || outcome.group !== 'In flight') return outcome
-  if (await namesLiveSession(root, stem, options.roster)) return outcome
+  if (session && (live?.has(session.sessionId) ?? true)) return outcome
   return { ...outcome, unrecorded: true, next: undoPromote(left) }
 }
 
@@ -1432,8 +1510,9 @@ export interface LinkPromotion {
 }
 
 /**
- * Promotes a row out of `## Needs a plan` once its plan is linked. Any other
- * row is past that planning, and a task with no row is the controller's call.
+ * Promotes a row out of `## Needs a plan` once its plan is linked, and redraws
+ * one in flight, whose cell then reads as building. An Up next row is left as it
+ * is, and a task with no row is the controller's call.
  */
 export async function promoteOnLink(
   root: string,
@@ -1453,6 +1532,15 @@ export async function promoteOnLink(
       from: undefined,
       note: 'no row on the board',
       next: `canon tasks place ${stem} --group up-next --waiting ${shellQuote(PLANNED_WAITING)}`,
+    }
+  }
+
+  if (found.group === 'In flight') {
+    const redrawn = await rerenderRow(root, stem)
+    return {
+      moved: false,
+      from: found.group,
+      note: redrawn.ok ? 'redrawn under In flight' : redrawn.message,
     }
   }
 
@@ -1488,9 +1576,9 @@ export async function rerenderRow(
 }
 
 /**
- * Re-renders a task's row when it sits under `## In flight`, so a session
- * recorded after the promote shows in its Session cell. Every other row
- * renders no session, so nothing is written for it.
+ * Re-renders a task's row when it sits under `## In flight`, so a session or a
+ * pull request recorded after the promote shows in its cells. Every other row
+ * renders neither, so nothing is written for it.
  */
 export async function rerenderFlight(
   root: string,

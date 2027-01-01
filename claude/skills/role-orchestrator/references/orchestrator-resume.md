@@ -17,6 +17,7 @@ Resume as orchestrator after a compaction. Read the board and the groundwork beh
    - Read `.canon/dispatch/launch.md` for where each role runs, per `orchestrator-hand-launch.md`, and follow it over a map line that differs
 3. Read the task file for every entry under `## In flight`, plus any entry a live pull request names.
    - Run `canon tasks flight --json` for where each of those rows stands, and branch on each row's `stage`
+   - Leave the session of a row reading `planning` running, since it has yet to link the plan it then builds
    - Re-read a row whose `stage` is `unread` rather than taking it as stopped, since the verb guesses no stage it could not read
 4. Read the groundwork folder each of those tasks cites.
    - `README.md` for the file map, then `06-decision.md` when the track is closed, or `99-next-session.md` when present and the topic files when open

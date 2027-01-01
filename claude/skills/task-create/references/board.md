@@ -72,7 +72,7 @@ Readiness is three groups under fixed headings, `## In flight`, `## Up next`, an
 
 | Group             | Test                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------ |
-| `## In flight`    | A worker was dispatched on it, under a written plan covering every open outcome      |
+| `## In flight`    | A worker holds it, under a plan covering every open outcome or writing that plan now |
 | `## Up next`      | A written plan exists and no worker holds it yet, and `Waiting on` names what is due |
 | `## Needs a plan` | Everything else, being a task with no plan                                           |
 
@@ -83,8 +83,6 @@ Every verb reads the older heading `Run now` as `In flight` and writes the new o
 ### Writing the board
 
 Every write goes through `canon tasks place`, `promote`, `move`, `block`, `launch`, `fold`, or `waves --apply`, each one read and one write of the template's columns. `plan-link` promotes a parked row and warns, with `board.next`, on a task with no row. `Waiting on` and `Launch` are typed, and every other cell derives from the task and its plans.
-
-`canon tasks flight` reads each in-flight row's stage live and stores none.
 
 ### What blocks a run
 
@@ -97,6 +95,7 @@ A collision with running work blocks a task only where no merge settles it, bein
 
 A `Touches` cell counts its plans' declared files under the two fullest folders, as in ``[9 files](../plans/feature-<slug>.md) under `src/`, `docs/` ``. The count links the plan the overlap checks read. Several are linked after it.
 
+- In flight the cell reads `planning`, then `building` and the count until a pull request opens. `canon tasks flight` reads later stages live.
 - `canon tasks plan-reach <plan>` reads the reach a running branch grew to
 - Change the plan's list to change the cell. A worker never edits this board.
 

@@ -257,7 +257,7 @@ describe('startBuilders', () => {
 })
 
 describe('a row that writes its own plan first', () => {
-  it('should start and be recorded, and wait to move until its plan lands', async () => {
+  it('should start, be recorded, and move as being planned', async () => {
     await queue('v1.3', { planFirst: true })
 
     const outcome = await start('v1.3')
@@ -269,7 +269,7 @@ describe('a row that writes its own plan first', () => {
           task: 'v1.3-gamma',
           plan: null,
           session: { name: nameOf('gamma'), sessionId: idOf(1) },
-          inFlight: false,
+          inFlight: true,
         },
       ],
       driftUnread: [],
@@ -278,8 +278,30 @@ describe('a row that writes its own plan first', () => {
       /^\/canon:auto-ship --plan-first \.canon\/tasks\/v1\.3-gamma\.md\n/,
     )
     expect(await read(taskPath('v1.3-gamma'))).toContain(idOf(1))
-    expect(await stemsUnder('Needs a plan')).toEqual(['v1.3-gamma'])
+    expect(await stemsUnder('In flight')).toEqual(['v1.3-gamma'])
+    expect(await read(boardPath())).toContain(
+      `| planning | ${nameOf('gamma')} |`,
+    )
     expect(await queued()).toEqual([])
+  })
+
+  it('should stay where it is when its session could not be recorded', async () => {
+    await queue('v1.3', { planFirst: true })
+    UNSEEN = [nameOf('gamma')]
+
+    await start('v1.3')
+
+    expect(await stemsUnder('Needs a plan')).toEqual(['v1.3-gamma'])
+  })
+
+  it('should read as not in flight when the board holds no row for it', async () => {
+    await writeTask('v1.6-rowless', [])
+    await queue('v1.6', { planFirst: true })
+
+    expect(await start('v1.6')).toMatchObject({
+      ok: true,
+      started: [{ task: 'v1.6-rowless', inFlight: false }],
+    })
   })
 
   it('should be checked on the plan its task links by now', async () => {
@@ -298,9 +320,9 @@ describe('a row that writes its own plan first', () => {
 
 describe('finishing a plan-first row that already runs', () => {
   const finish = (id: string, more = '') =>
-    `canon tasks session ${id} v1.3-gamma, then clear its prompt with canon dispatch prompts rm v1.3-gamma --role worker${more}`
+    `canon tasks session ${id} v1.3-gamma, move its row with canon tasks promote v1.3-gamma, then clear its prompt with canon dispatch prompts rm v1.3-gamma --role worker${more}`
 
-  it('should name the two commands that record it when it is held', async () => {
+  it('should name the commands that record it when it is held', async () => {
     await queue('v1.3', { planFirst: true })
     ROSTER?.push({ sessionId: EARLIER, name: nameOf('gamma'), branch: 'main' })
 
@@ -329,7 +351,7 @@ describe('finishing a plan-first row that already runs', () => {
     })
   })
 
-  it('should name the two commands when its record failed', async () => {
+  it('should name the commands when its record failed', async () => {
     await queue('v1.3', { planFirst: true })
     UNSEEN = [nameOf('gamma')]
 

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { recordDir } from '@/roots/record'
 import { tasksDir } from '@/tasks/archive'
 import { backlogDir } from '@/tasks/locate'
 import {
@@ -568,6 +569,14 @@ describe('recordPlan', () => {
   })
 
   describe('on the board', () => {
+    async function seedListedPlan(): Promise<void> {
+      await seedPlan('worktree-scratch-routing')
+      await writeFile(
+        join(recordDir(ROOT, 'plans'), 'feature-worktree-scratch-routing.md'),
+        '# Plan\n\n## Files to touch\n\n- `src/a.ts`: changed\n',
+      )
+    }
+
     async function seedGroup(group: string, header: string): Promise<void> {
       const columns = header.split(' | ')
       const divider = columns.map((column) => '-'.repeat(column.length))
@@ -645,11 +654,10 @@ describe('recordPlan', () => {
       })
     })
 
-    it('should leave a row already under In flight where it is', async () => {
+    it('should redraw a row already under In flight where it is', async () => {
       const stem = await seedTask()
-      await seedPlan('worktree-scratch-routing')
+      await seedListedPlan()
       await seedGroup('In flight', 'Task | Touches | Session')
-      const before = await readFile(join(tasksDir(ROOT), 'priority.md'), 'utf8')
 
       const outcome = await recordPlan(ROOT, stem, 'worktree-scratch-routing')
 
@@ -658,9 +666,26 @@ describe('recordPlan', () => {
         board: { moved: false, from: 'In flight' },
       })
       expect(outcome).not.toHaveProperty('board.next')
+      const board = await readFile(join(tasksDir(ROOT), 'priority.md'), 'utf8')
+      expect(groupsOf(board)).toEqual(['## In flight'])
+      expect(board).toContain(
+        '| building, [1 file](../plans/feature-worktree-scratch-routing.md) under `src/` |',
+      )
+    })
+
+    it('should drop the building word once a pull request is recorded', async () => {
+      const stem = await seedTask()
+      await seedListedPlan()
+      await seedGroup('In flight', 'Task | Touches | Session')
+      await recordPlan(ROOT, stem, 'worktree-scratch-routing')
+
+      await recordPullRequest(ROOT, { kind: 'stem', stem }, 673)
+
       await expect(
         readFile(join(tasksDir(ROOT), 'priority.md'), 'utf8'),
-      ).resolves.toBe(before)
+      ).resolves.toContain(
+        '| [1 file](../plans/feature-worktree-scratch-routing.md) under `src/` |',
+      )
     })
 
     it('should move nothing for a task with no row', async () => {

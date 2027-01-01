@@ -20,7 +20,12 @@ import {
   touchesCell,
 } from '@/tasks/board'
 import { backlogDir } from '@/tasks/locate'
-import { backlogPath, orderingPath, validateBoard } from '@/tasks/validate'
+import {
+  type BoardGroup,
+  backlogPath,
+  orderingPath,
+  validateBoard,
+} from '@/tasks/validate'
 
 let ROOT: string
 
@@ -42,6 +47,7 @@ interface TaskFixture {
   readonly plans?: readonly string[]
   /** One `Sessions:` entry, as in `worker-one (<sessionId>)`. */
   readonly session?: string
+  readonly pullRequest?: string
 }
 
 async function seedTask(
@@ -49,15 +55,21 @@ async function seedTask(
   fixture: TaskFixture = {},
 ): Promise<void> {
   mkdirSync(tasksDir(ROOT), { recursive: true })
-  const { title = `${stem}: A task`, plans = [], session } = fixture
+  const {
+    title = `${stem}: A task`,
+    plans = [],
+    session,
+    pullRequest,
+  } = fixture
   const cites =
     plans.length > 0
       ? `Plan: ${plans.map((plan) => `[feature-${plan}](../plans/feature-${plan}.md)`).join(', ')}\n\n`
       : ''
+  const opened = pullRequest ? `Pull request: ${pullRequest}\n\n` : ''
   const names = session ? `Sessions: ${session}\n\n` : ''
   await writeFile(
     join(tasksDir(ROOT), `${stem}.md`),
-    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}${names}## Outcomes\n\n- [ ] it ships\n`,
+    `---\ntitle: '${title}'\n---\n\n# ${title}\n\n${cites}${opened}${names}## Outcomes\n\n- [ ] it ships\n`,
   )
 }
 
@@ -515,6 +527,51 @@ describe('deriveCells', () => {
     expect(cells.session).toBe('worker-one')
   })
 
+  describe('the phase of an In flight row', () => {
+    const WORKER = 'worker-one (22222222-2222-4222-8222-222222222222)'
+    const touchesUnder = async (group: BoardGroup) =>
+      (await deriveCells(ROOT, { stem: 'v1.0-one', label: '' }, group)).touches
+
+    it('should read planning while a worker is recorded and no plan is live', async () => {
+      await seedTask('v1.0-one', { session: WORKER })
+
+      expect(await touchesUnder('In flight')).toBe('planning')
+    })
+
+    it('should read no phase for a planner, which never builds', async () => {
+      await seedTask('v1.0-one', { session: WORKER.replace('work', 'plann') })
+
+      expect(await touchesUnder('In flight')).toBe('')
+    })
+
+    it('should read building ahead of the count once a plan is linked', async () => {
+      await seedPlan('one', ['src/a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'], session: WORKER })
+
+      expect(await touchesUnder('In flight')).toBe(
+        'building, [1 file](../plans/feature-one.md) under `src/`',
+      )
+    })
+
+    it('should read the count alone once a pull request is recorded', async () => {
+      await seedPlan('one', ['src/a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'], pullRequest: '#12' })
+
+      expect(await touchesUnder('In flight')).toBe(
+        '[1 file](../plans/feature-one.md) under `src/`',
+      )
+    })
+
+    it('should read no phase under another group', async () => {
+      await seedPlan('one', ['src/a.ts'])
+      await seedTask('v1.0-one', { plans: ['one'], session: WORKER })
+
+      expect(await touchesUnder('Up next')).toBe(
+        '[1 file](../plans/feature-one.md) under `src/`',
+      )
+    })
+  })
+
   it('should keep the row label when the task file is gone', async () => {
     expect(
       await deriveCells(ROOT, { stem: 'v1.0-gone', label: 'v1.0: Gone' }),
@@ -555,7 +612,7 @@ describe('renderBoard', () => {
         '',
         '| Task | Touches | Session |',
         '| ---- | ------- | ------- |',
-        '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) under `src/` | no session recorded |',
+        '| [v1.0: One](v1.0-one.md) | building, [1 file](../plans/feature-one.md) under `src/` | no session recorded |',
         '',
         '## Up next',
         '',
@@ -1123,7 +1180,7 @@ describe('promoteTask', () => {
       position: 1,
     })
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | no session recorded |',
+      '| [v1.0: One](v1.0-one.md) | building, [1 file](../plans/feature-one.md) | no session recorded |',
     )
   })
 
@@ -1144,7 +1201,7 @@ describe('promoteTask', () => {
 
     const text = await readFile(orderingPath(ROOT), 'utf8')
     expect(text).toContain(
-      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | no session recorded (sonnet, medium) |',
+      '| [v1.0: One](v1.0-one.md) | building, [1 file](../plans/feature-one.md) | no session recorded (sonnet, medium) |',
     )
     expect(text).not.toContain('worker, sonnet')
   })
@@ -1174,7 +1231,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
+      '| [v1.0: One](v1.0-one.md) | building, [1 file](../plans/feature-one.md) | worker-one |',
     )
   })
 
@@ -1203,7 +1260,7 @@ describe('promoteTask', () => {
     await promoteTask(ROOT, 'v1.0-one')
 
     expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
-      '| [v1.0: One](v1.0-one.md) | [1 file](../plans/feature-one.md) | worker-one |',
+      '| [v1.0: One](v1.0-one.md) | building, [1 file](../plans/feature-one.md) | worker-one |',
     )
   })
 
@@ -1337,6 +1394,92 @@ describe('promoteTask', () => {
 
       expect(outcome).toMatchObject({ ok: true, group: 'Up next' })
       expect(outcome).not.toHaveProperty('unrecorded')
+    })
+  })
+
+  describe('a row whose worker writes its own plan', () => {
+    const SESSION = '22222222-2222-4222-8222-222222222222'
+    const promoteWith = (live?: readonly string[]) =>
+      promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => (live ? new Set(live) : undefined),
+      })
+
+    async function seedUnplanned(session?: string): Promise<void> {
+      await seedTask('v1.0-one', { title: 'v1.0: One', session })
+      await seedBoard(...NEEDS_A_PLAN, '| [v1.0: One](v1.0-one.md) | a plan |')
+    }
+
+    it('should move straight to In flight while that worker is live', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      const outcome = await promoteWith([SESSION])
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        group: 'In flight',
+        from: 'Needs a plan',
+      })
+      expect(outcome).not.toHaveProperty('unrecorded')
+      expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
+        '| [v1.0: One](v1.0-one.md) | planning | worker-one |',
+      )
+    })
+
+    it('should stay when the worker is gone', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(await promoteWith([])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+      expect(await stemsUnder('Needs a plan')).toEqual(['v1.0-one'])
+    })
+
+    it('should stay when the live sessions cannot be read', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(await promoteWith(undefined)).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should stay when a live planner holds it', async () => {
+      await seedUnplanned(`planner-one (${SESSION})`)
+
+      expect(await promoteWith([SESSION])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should stay when no session is recorded', async () => {
+      await seedUnplanned()
+
+      expect(await promoteWith([SESSION])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should not be placed under In flight once the worker is gone', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(
+        await placeTask(ROOT, 'v1.0-one', 'In flight', {
+          roster: async () => new Set(),
+        }),
+      ).toMatchObject({ ok: false, reason: 'group-rule' })
+    })
+
+    it('should be placed under In flight while the worker is live', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(
+        await placeTask(ROOT, 'v1.0-one', 'In flight', {
+          roster: async () => new Set([SESSION]),
+        }),
+      ).toMatchObject({ ok: true, group: 'In flight' })
     })
   })
 

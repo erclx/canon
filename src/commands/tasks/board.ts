@@ -221,7 +221,11 @@ export function registerBoard(tasks: Command): void {
         ...BOARD_WRITE_REFUSALS,
         '',
         'Up next moves to In flight, which reads as dispatched, so a dispatcher',
-        'runs it once a launch succeeds. Needs a plan moves to Up next.',
+        'runs it once a launch succeeds. Needs a plan moves to Up next, or straight',
+        'to In flight when the last worker its task records is live, which is how',
+        'a session that plans and builds the row shows from its launch. That row',
+        'reads planning in Touches, then building with the file count once its',
+        'plan is linked. With no plan and no live worker it is refused.',
         '',
         'A row entering In flight whose task names no live session still moves,',
         'with a warning on stderr. The JSON record then carries `unrecorded` as',
@@ -359,7 +363,8 @@ export function registerBoard(tasks: Command): void {
         "Each row reads its task's last Sessions: and Pull request: entries,",
         'the session roster once, and canon pr lift --check once per pull',
         'request. The stage is one of:',
-        '  building    no pull request, and the session is on the roster',
+        '  planning    the session is on the roster and has linked no plan yet',
+        '  building    a linked plan, no pull request, and a session on the roster',
         '  stopped     no pull request, and the session is gone',
         '  unrecorded  no pull request, and the task names no session',
         '  reviewing   a review, UI, or evidence gate is open',
@@ -567,7 +572,7 @@ async function runPlace(
   }
 
   const root = opts.root ?? (await mainWorktreeRoot())
-  const options = { waiting: opts.waiting, position }
+  const options = { waiting: opts.waiting, position, roster: liveRoster }
   if (group === 'backlog') {
     const outcome = await moveToBacklog(root, task, options)
     return reportBacklogWrite('canon tasks place', outcome, emitJson, root)

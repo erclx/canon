@@ -416,7 +416,7 @@ async function runStart(
 function startedRow({ task, session, inFlight }: StartedBuilder): void {
   logInfo(`${task} is built by ${session.name} (${session.sessionId}).`)
   if (!inFlight) {
-    logInfo(`${task} writes its plan first, so its row has not moved yet.`)
+    logInfo(`${task} has no row on the board, so nothing shows it in flight.`)
   }
 }
 
@@ -687,12 +687,13 @@ export function register(program: Command): void {
         'all. It does not read whether two rows conflict or wait on each other.',
         '',
         "Each session goes on its task's Sessions: line, its row moves to In flight,",
-        'and its prompt leaves the queue. A --plan-first row starts the same way and',
-        'moves later, once its plan is announced, since its session can still stop.',
+        'and its prompt leaves the queue. A --plan-first row moves the same way and',
+        'reads planning until its session links the plan it writes.',
         '',
         'The record carries started, each with task, plan, session, and inFlight,',
-        'which is false on a plan-first row. A plan it could not compare with main',
-        'is named under driftUnread, and its builder still starts.',
+        'which is false on a plan-first row the board does not hold. A plan it could',
+        'not compare with main is named under driftUnread, and its builder still',
+        'starts.',
         '',
         'Refusals before anything starts:',
         '  held           rows that cannot start, each under held with a reason:',
@@ -714,7 +715,7 @@ export function register(program: Command): void {
         '                 it are under unstarted, still queued. Look for its name in',
         '                 canon sessions list before trying again',
         '  unrecorded     the sessions under left run and were not written down in',
-        '                 full. Run canon dispatch launched, or the two commands the',
+        '                 full. Run canon dispatch launched, or the commands the',
         '                 message names on a plan-first row, and never start them',
         '                 again',
         '',
