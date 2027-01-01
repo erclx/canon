@@ -56,6 +56,7 @@ import {
   type StructureEntry,
   structureFindings,
 } from '@/records/structure'
+import { checkTestPulls } from '@/records/test-pulls'
 import {
   recordDir as resolveRecordDir,
   recordDirs as resolveRecordDirs,
@@ -101,6 +102,7 @@ export const FINDING_KINDS = [
   'batch-unsplit',
   'source-unquoted',
   'verification-load-unconfined',
+  'verification-test-pull',
   'design-folder-cited',
   'board-frame-unresolved',
   'stack-foldable',
@@ -1132,6 +1134,11 @@ export function checkPlan(
   findings.push(...checkQuestionContract(name, sections.get('Questions') ?? []))
   findings.push(...checkSources(name, sections.get('Sources') ?? []))
   findings.push(...checkVerification(name, sections.get('Verification') ?? []))
+  findings.push(
+    ...checkTestPulls(
+      readSourceEntries(sections.get('Verification') ?? []),
+    ).map((found) => finding(found.kind, name, found.subject, found.message)),
+  )
   findings.push(
     ...checkDesignReferences(name, sections.get('Design references') ?? []),
   )
