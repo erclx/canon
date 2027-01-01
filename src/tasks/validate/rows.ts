@@ -486,10 +486,9 @@ function planPath(target: string, dir: string, root: string): string {
 }
 
 /**
- * Reports a `## In flight` row stating no file set. The `Touches` column is the
- * only place a row's set is written down, so a row stating none drops out of
- * every pair `checkSharedFiles` reads, and its merge order and reach go unread.
- * A row being planned has no set to state yet.
+ * Reports a `## In flight` row stating no file set, which drops it out of every
+ * pair `checkSharedFiles` reads, so its merge order and reach go unread. A row
+ * being planned has no set to state yet.
  */
 function checkTouches(
   rows: readonly BoardRow[],
