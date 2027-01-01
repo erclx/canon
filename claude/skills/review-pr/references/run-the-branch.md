@@ -23,7 +23,7 @@ Part of Step 3 of `review-pr`, read when a finding stays uncertain after reading
 
 ## A first pass over a high-risk change
 
-Code misread as correct raises no finding, so nothing above would ever run it. On a first pass over a high-risk change, run the code its safety rests on, however sound it reads. A later pass takes none of this section.
+Code misread as correct raises no finding, so nothing above would ever run it. On a first pass over a high-risk change, run the code its safety rests on, however sound it reads. A later pass takes none of this section, except over scope the operator added since the last one.
 
 A change is high-risk when any of these holds:
 

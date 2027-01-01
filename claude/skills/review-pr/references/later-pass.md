@@ -44,6 +44,10 @@ gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/reviews?per_page=100' --j
 - A close carried or rewritten across a rebase keeps its own heading, so it never reaches this count
 - The UI review has its own fixed list of boxes, so it neither counts here nor takes the limit
 
+### Scope added after a pass
+
+Scope the operator added after an earlier pass starts its own count, since no pass has read it. Take it as a first pass over the files it touches, the run in `${CLAUDE_SKILL_DIR}/references/run-the-branch.md` included.
+
 ### What the limit never lets go
 
 The limit covers new findings alone.
