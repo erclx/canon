@@ -16,13 +16,14 @@ The third trigger reaches a window the first two cannot. A session with three wo
 
 ## The after-merge checklist
 
-A merge trigger runs five things in order, whoever ran the merge, since the refill reads a tree only a pull makes current and the `post-merge` hook archives nothing until one lands.
+A merge trigger runs six things in order, whoever ran the merge, since the refill reads a tree only a pull makes current and the `post-merge` hook archives nothing until one lands.
 
 1. Confirm the pull landed, per step 1 below, and pull by hand on `skipped` or `refused`. Read `board` beside `pull`, and run its `next` when it is set, per step 4 below.
-2. When the merge was a release pull request, run `orchestrator-release.md`'s after-merge checks and any upgrade it names. Only a prompt that needs what the release changes waits for the upgrade.
-3. Read what the hook archived under `.canon/tasks/archive/` and `.canon/plans/archive/`.
-4. Run the rest of the refill below.
-5. Re-check each queued plan against the new head, per `### 3. Verify the plan against the tree` in the skill body.
+2. Read the runs the merge started on `main` to their end, per `orchestrator-main-run.md`, before reporting the merge as settled. They run in the background, so go on to the next step.
+3. When the merge was a release pull request, run `orchestrator-release.md`'s after-merge checks and any upgrade it names. Only a prompt that needs what the release changes waits for the upgrade.
+4. Read what the hook archived under `.canon/tasks/archive/` and `.canon/plans/archive/`.
+5. Run the rest of the refill below.
+6. Re-check each queued plan against the new head, per `### 3. Verify the plan against the tree` in the skill body.
 
 ## Running the refill
 
