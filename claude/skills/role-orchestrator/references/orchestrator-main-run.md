@@ -46,7 +46,7 @@ Rerun a run once, with `gh run rerun <id> --failed`, when it was canceled, or wh
 File a row for a test that has failed twice on `main`, however far apart, and never answer the second failure with a rerun alone. Plan it per `### A flaky row` in `orchestrator-launch.md`, which measures the cause before a fix is planned.
 
 - On any failed test, look for an earlier failure in the logs of the runs `gh run list --branch main --status failure` lists
-- A run that passed on a rerun leaves that list, so find those with `gh run list --branch main --json databaseId,attempt`, where `attempt` is above 1
+- A run that passed on a rerun leaves that list, so find those with `gh run list --branch main --limit 500 --json databaseId,attempt`, where `attempt` is above 1
 - Read the first try of one with `gh run view <id> --attempt 1 --log-failed`
 - Look for a live row on that test first, and add the new failure there with `canon tasks finding` when one exists
 - Never put the failure down to a slow machine, since a real fault that fails now and then looks the same
