@@ -53,7 +53,7 @@ Parses frontmatter, walks folders, renders each `index.md`, and flattens the cat
 
 - Every `index.md` carries `title` and `subtitle`, every sibling `*.md` carries `title` and `description`, and a folder missing either fails
 - A sibling renders as `- [title](file): description` and a subfolder with an `index.md` as `- [child title](child/index.md): subtitle`
-- A sibling declaring `category` switches its folder to grouped mode, which emits an H2 per category and appends sub-catalogs under `## Sub-catalogs`
+- Folders open a mixed index under `## Folders`. Files follow under an H2 per `category`, then `## Files` for any naming none. An index of one kind with no category takes no header.
 - Regen auto-stages the `index.md` files it rewrites when given positional paths in a git repository, and `--no-stage` opts out
 - `list` matches a topic against every entry's `title`, `description`, and path rather than its contents
 

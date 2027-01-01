@@ -158,53 +158,58 @@ async function collectSubCatalogs(dir: string): Promise<SubCatalog[]> {
   return catalogs
 }
 
+const FOLDERS_HEADING = 'Folders'
+const FILES_HEADING = 'Files'
+
 function renderIndex(
   head: IndexHead,
   entries: IndexEntry[],
   subCatalogs: SubCatalog[],
 ): string {
+  // Sorted here because the walk orders by path, which puts `guide-extra/` ahead of `guide/`.
+  const folders = [...subCatalogs]
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map(formatSubCatalog)
+  const isMixed = folders.length > 0 && entries.length > 0
   const hasCategories = entries.some((entry) => Boolean(entry.category))
 
-  let out = `${head.raw}\n\n# ${head.title}\n\n${head.subtitle}\n`
-  if (entries.length > 0 || subCatalogs.length > 0) out += '\n'
-
-  if (hasCategories) {
-    const categories = [
-      ...new Set(entries.map((entry) => entry.category).filter(Boolean)),
-    ].sort() as string[]
-
-    categories.forEach((category, position) => {
-      if (position > 0) out += '\n'
-      out += `## ${category}\n\n`
-      for (const entry of entries) {
-        if (entry.category !== category) continue
-        out += formatEntry(entry)
-      }
-    })
-  } else {
-    // Flat mode sorts sub-catalogs among the files, since a trailing folder reads as absent.
-    const lines = [
-      ...entries.map((entry) => ({
-        key: entry.name,
-        text: formatEntry(entry),
-      })),
-      ...subCatalogs.map((catalog) => ({
-        key: catalog.name,
-        text: formatSubCatalog(catalog),
-      })),
-    ].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-
-    for (const line of lines) out += line.text
+  const intro = `${head.raw}\n\n# ${head.title}\n\n${head.subtitle}\n`
+  if (!isMixed && !hasCategories) {
+    const lines = [...folders, ...entries.map(formatEntry)]
+    return lines.length > 0 ? `${intro}\n${lines.join('')}` : intro
   }
 
-  if (hasCategories && subCatalogs.length > 0) {
-    out += '\n## Sub-catalogs\n\n'
-    for (const catalog of subCatalogs) {
-      out += formatSubCatalog(catalog)
-    }
+  // Keyed by heading, so a category named Folders joins the folders instead of repeating the header.
+  const sections = new Map<string, string[]>()
+  if (folders.length > 0) sections.set(FOLDERS_HEADING, folders)
+  for (const heading of fileHeadings(entries)) {
+    const lines = entries
+      .filter((entry) => headingOf(entry) === heading)
+      .map(formatEntry)
+    sections.set(heading, [...(sections.get(heading) ?? []), ...lines])
   }
 
-  return out
+  return [
+    intro,
+    ...[...sections].map(
+      ([heading, lines]) => `## ${heading}\n\n${lines.join('')}`,
+    ),
+  ].join('\n')
+}
+
+function headingOf(entry: IndexEntry): string {
+  return entry.category || FILES_HEADING
+}
+
+/** Sorts the headings by name, with the Files one last when a file names no category. */
+function fileHeadings(entries: IndexEntry[]): string[] {
+  const headings = [...new Set(entries.map(headingOf))].sort()
+  if (entries.every((entry) => Boolean(entry.category))) return headings
+
+  return [
+    ...headings.filter((heading) => heading !== FILES_HEADING),
+    FILES_HEADING,
+  ]
 }
 
 function formatSubCatalog(catalog: SubCatalog): string {

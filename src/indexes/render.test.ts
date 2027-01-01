@@ -98,7 +98,7 @@ describe('computeIndex', () => {
     const result = await computeIndex(root)
 
     expect(result.ok && result.content).toContain(
-      '## Alpha\n\n- [Two](two.md): Second\n\n## Zebra\n\n- [One](one.md): First\n',
+      'One line each\n\n## Alpha\n\n- [Two](two.md): Second\n\n## Zebra\n\n- [One](one.md): First\n',
     )
   })
 
@@ -114,7 +114,7 @@ describe('computeIndex', () => {
     )
   })
 
-  it('should sort a sub-catalog among the sibling files, not after them', async () => {
+  it('should list folders ahead of files under their own headers', async () => {
     writeIndex(root, 'Parent', 'Top level')
     writeEntry(root, 'alpha.md', { title: 'Alpha', description: 'First' })
     writeEntry(root, 'zebra.md', { title: 'Zebra', description: 'Last' })
@@ -122,24 +122,107 @@ describe('computeIndex', () => {
 
     const result = await computeIndex(root)
 
-    expect(result.ok && result.content).toContain(
-      '- [Alpha](alpha.md): First\n- [Middle](middle/index.md): Nested catalog\n- [Zebra](zebra.md): Last\n',
-    )
+    expect(result).toEqual({
+      ok: true,
+      content:
+        '---\ntitle: Parent\nsubtitle: Top level\n---\n\n# Parent\n\nTop level\n\n' +
+        '## Folders\n\n- [Middle](middle/index.md): Nested catalog\n\n' +
+        '## Files\n\n- [Alpha](alpha.md): First\n- [Zebra](zebra.md): Last\n',
+    })
   })
 
-  it('should separate sub-catalogs with their own heading when categories exist', async () => {
+  it('should list folders by name with no header when there are no files', async () => {
+    writeIndex(root, 'Parent', 'Top level')
+    writeIndex(join(root, 'guide-extra'), 'Extra', 'More guides')
+    writeIndex(join(root, 'guide'), 'Guide', 'Main guides')
+
+    const result = await computeIndex(root)
+
+    expect(result).toEqual({
+      ok: true,
+      content:
+        '---\ntitle: Parent\nsubtitle: Top level\n---\n\n# Parent\n\nTop level\n\n' +
+        '- [Guide](guide/index.md): Main guides\n- [Extra](guide-extra/index.md): More guides\n',
+    })
+  })
+
+  it('should list folders ahead of the category headings', async () => {
     writeIndex(root, 'Parent', 'Top level')
     writeEntry(root, 'page.md', {
       title: 'Page',
       description: 'A page',
-      category: 'Group',
+      category: 'Alpha',
+    })
+    writeIndex(join(root, 'child'), 'Child', 'Nested catalog')
+
+    const result = await computeIndex(root)
+
+    expect(result).toEqual({
+      ok: true,
+      content:
+        '---\ntitle: Parent\nsubtitle: Top level\n---\n\n# Parent\n\nTop level\n\n' +
+        '## Folders\n\n- [Child](child/index.md): Nested catalog\n\n' +
+        '## Alpha\n\n- [Page](page.md): A page\n',
+    })
+  })
+
+  it('should list files with no category last, under a Files header', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'loose.md', { title: 'Loose', description: 'No topic' })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Zebra',
+    })
+
+    const result = await computeIndex(root)
+
+    expect(result.ok && result.content).toContain(
+      'One line each\n\n## Zebra\n\n- [Page](page.md): A page\n\n## Files\n\n- [Loose](loose.md): No topic\n',
+    )
+  })
+
+  it('should share one header between a Files category and files with none', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'loose.md', { title: 'Loose', description: 'No topic' })
+    writeEntry(root, 'named.md', {
+      title: 'Named',
+      description: 'Named topic',
+      category: 'Files',
+    })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Zebra',
+    })
+
+    const result = await computeIndex(root)
+
+    expect(result.ok && result.content).toContain(
+      'One line each\n\n## Zebra\n\n- [Page](page.md): A page\n\n' +
+        '## Files\n\n- [Loose](loose.md): No topic\n- [Named](named.md): Named topic\n',
+    )
+  })
+
+  it('should share one header between a Folders category and the folders', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'about.md', {
+      title: 'About',
+      description: 'On folders',
+      category: 'Folders',
+    })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Alpha',
     })
     writeIndex(join(root, 'child'), 'Child', 'Nested catalog')
 
     const result = await computeIndex(root)
 
     expect(result.ok && result.content).toContain(
-      '\n## Sub-catalogs\n\n- [Child](child/index.md): Nested catalog\n',
+      'One line each\n\n## Folders\n\n- [Child](child/index.md): Nested catalog\n- [About](about.md): On folders\n\n' +
+        '## Alpha\n\n- [Page](page.md): A page\n',
     )
   })
 
