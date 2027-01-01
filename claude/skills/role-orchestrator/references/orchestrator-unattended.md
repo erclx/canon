@@ -76,7 +76,7 @@ The run never answers these, whatever the plan suggests.
 - A scope addition, which `role-worker` takes only on the operator's word
 - A billed run the operator has not cleared
 - A permission the client denied
-- A public step that cannot be undone, such as a test pull request
+- A public step that cannot be undone, such as a test pull request, bar a granted merge or the pull request a row ships
 
 Park a question with the same `canon tasks finding` command, so a compaction overnight does not drop it. Reply to the session that the question is parked until morning. A worker holding one leaves its pull request in draft, which the draft mark already does.
 
