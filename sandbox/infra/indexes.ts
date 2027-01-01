@@ -111,7 +111,7 @@ export default scenario({
       ctx.log.step('Generated docs/index.md')
       ctx.log.pipe(ctx.readFile('docs/index.md'))
       ctx.log.info(
-        'Expect: docs/index.md links guides/index.md after the sibling files',
+        'Expect: docs/index.md links guides/index.md under Folders, ahead of the sibling files',
       )
     },
     'dry-run': (ctx) => {
