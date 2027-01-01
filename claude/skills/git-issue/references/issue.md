@@ -42,7 +42,7 @@ A subject says what the issue is about in the reader's terms, before any body is
 - Lowercase the first word of the subject for `bug` and `task`, which are hand-composed
 - A `bug` subject states the observed problem in about ten words, never the fix, since a fix in the title reads as settled before anyone has triaged it
 - A `task` subject is imperative, naming the work to do
-- A `feedback` subject is copied by the CLI from the report's `### Surface` field verbatim, so it carries no scope or casing rule
+- A `feedback` subject is copied by the CLI from the report's `### Title` line, or from `### Surface` when there is none, and cut at a whole word when too long. It carries no scope or casing rule.
 
 ### Sources
 
@@ -88,6 +88,7 @@ A comment on an open issue carries what the session adds and nothing the issue a
 
 One `## Toolkit feedback` wrapper holds every field as a nested `###` heading. A flat `##` field is not recognized.
 
+- **`### Title`** (optional): the problem in at most 62 characters, which becomes the issue title. Without it the CLI takes the title from Surface and warns.
 - **`### From project`** (optional): the reporting project's name or kind.
 - **`### Surface`** (required): the toolkit surface and its type, and the specific file or name when known.
 - **`### Observed`** (required): the observed behavior.

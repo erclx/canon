@@ -13,7 +13,7 @@ Asked to report, a session also starts diagnosing, which spends the context the 
 
 ## Must
 
-- Build the report from what the session already holds, name the surface and its type, and write the stated fallback for a field it cannot fill
+- Build the report from session context, titled by the problem and renamed in the same run when the CLI cut it, naming the surface and its type, with the stated fallback for a field it cannot fill
 - Carry the whole request in the report body, and what came after filing in a follow-up the CLI checks for links and for whether the fix still holds, never a hand-written comment
 - File through the CLI alone, as an issue unless the operator says board, when `--board` files a private task on the toolkit checkout on this machine and writes nothing public
 - Print the task path or issue URL on its own line, or the block and the reason when filing fails, and send a live orchestrator on that board one line naming the task

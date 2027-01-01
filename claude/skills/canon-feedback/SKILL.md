@@ -51,6 +51,7 @@ A follow-up carries `### Observed`, `### Changes the fix`, and `### Links`, and 
 
 From the conversation so far, identify:
 
+- Title, the problem in at most 62 characters with no file path, such as `the audit skips nested lists`. Triage matches a new report against the open ones by title alone.
 - Target project name or kind, never its path, which names one machine's folder and nothing triage routes on
   - On the board route, write the project's name, since the report stays on this machine
   - On the public route, name a private project by kind, per `### Before a public send`
@@ -76,10 +77,11 @@ Format as a single fenced markdown block, one `###` heading per field. Read `${C
 
 ### Required and optional fields
 
-The fields fall into three groups, and each treats a missing value differently.
+The fields fall into four groups, and each treats a missing value differently.
 
 | Fields                                            | When the session has nothing                                                        |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `### Title`                                       | Always write one. A report without it is still filed, under its Surface line        |
 | `### Surface`, `### Observed`, `### Proposed fix` | Required, and `canon feedback` refuses a report missing one, naming it              |
 | `### From project`, `### Expected`, `### Repro`   | Write the template's literal fallback, so the field reads as absent, not unreported |
 | `### Suggested shape`, `### Why`, `### Links`     | Omit the heading with no fallback, since a placeholder reads as nothing to say      |
@@ -139,7 +141,7 @@ On the public route the CLI labels the issue `feedback` and each domain label th
 
 ### Reading the outcome
 
-Read the outcome off stdout, never off the exit code, since a shell wrapper can flatten it. Stdout takes one of these shapes:
+Read the outcome off stdout, never off the exit code, since a shell wrapper can flatten it. Stdout takes one of these shapes, and a filed report may also carry a title warning on stderr, which Step 3 repairs before the report:
 
 - An absolute path ending in `.md` is the filed task. Report it on its own line, then run Step 4.
 - A line opening with `https://` is the filed issue, or the posted comment for a follow-up. Report the URL.
@@ -162,6 +164,21 @@ A report that was not filed reads one of two ways on stdout, and stderr carries 
 - Empty stdout, with a named missing field on stderr. Add that heading with a real value or its stated fallback, then re-run. Do not report the defect as filed.
 - Empty stdout on a follow-up naming a field, an unreadable number, a closed issue, or a missing label. Repair the field or number, or file a new issue for a closed or unlabeled one.
 - The block on stdout, with `gh` absent or its call failed on stderr, which names which, since the two repairs differ. Show the block in chat with the reason and the paste line from Step 2.
+
+### A title warning
+
+A filed report whose title was cut, or taken from Surface, prints a warning on stderr with the title it got. Repair it in this run, before reporting the URL or path.
+
+**An issue.** The warning ends on a `gh issue edit` command holding the current title in single quotes.
+
+- Replace the text after `feedback: ` with the problem in at most 62 characters, writing an apostrophe as `'\''`, then run it
+- Hold the new title to `### Before a public send` first, since it is public
+- Report the reason beside the URL when the command fails
+
+**A task.** The warning names the task file, which no command renames.
+
+- Correct its `title:` line and its `#` heading, keeping the label, using no bracket or pipe, and doubling an apostrophe inside the quoted `title:`
+- Run `canon indexes regen --no-stage --root <checkout> <path>` after, so the backlog lists the new title
 
 ## Step 4: tell a running orchestrator
 
