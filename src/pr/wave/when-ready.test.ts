@@ -540,6 +540,30 @@ describe('mergeWhenReady over a bot pull request', () => {
     })
   })
 
+  it('should hold one on a full run nobody started, with the command that starts it', async () => {
+    const next = 'gh workflow run verify.yml --ref dependabot/bun/zod-4'
+    const run = start({
+      pulls: { '1': () => open(1, { bot: 'dependabot' }) },
+      lifts: {
+        1: () => ({
+          reason: 'review-missing',
+          gates: [
+            gate('review', 'review-missing'),
+            gate('standing'),
+            gate('ci'),
+            { ...gate('full-run', 'full-run-missing'), next },
+          ],
+        }),
+      },
+    })
+
+    expect(await wave(run, ['1'])).toMatchObject({
+      reason: 'needs-someone',
+      rows: [{ reason: 'full-run-missing', next }],
+    })
+    expect(run.merges).toEqual([])
+  })
+
   it('should merge nothing when the lift stopped before reading its checks', async () => {
     const run = start({
       pulls: { '1': () => open(1, { bot: 'dependabot' }) },

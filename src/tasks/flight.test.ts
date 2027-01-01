@@ -225,6 +225,9 @@ describe('stageOfLift', () => {
     ['standing-stale', 'rebase'],
     ['standing-unknown', 'unread'],
     ['gh-failed', 'unread'],
+    ['full-run-missing', 'checks'],
+    ['full-run-pending', 'checks'],
+    ['full-run-failing', 'checks'],
   ])('should read %s as %s', (reason, stage) => {
     expect(stageOfLift(reason)).toBe(stage)
   })

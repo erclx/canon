@@ -428,6 +428,17 @@ describe('rowMessage', () => {
     )
   })
 
+  it('should end on the command that starts a full run nobody made', () => {
+    const next = 'gh workflow run verify.yml --ref feat/x'
+
+    expect(
+      rowMessage(
+        { name: '7', state: 'left', reason: 'full-run-missing', next },
+        () => undefined,
+      ),
+    ).toMatch(new RegExp(`Run \`${next}\`\\.$`))
+  })
+
   it('should name the command that takes the hold off a held row', () => {
     const held = {
       name: 'feat/x',

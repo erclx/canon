@@ -36,9 +36,11 @@ import { handOver, readMainCode } from '@/commands/pr/main-code'
 import { runWave, waveInputProblem } from '@/commands/pr/merge-wave'
 import {
   readChecksGate,
+  readFullRun,
   warnAdvisory,
   warnFailed,
   warnNotStarted,
+  warnRerun,
 } from '@/commands/pr/gates'
 
 interface MergeCommandOptions extends ReadOptions {
@@ -149,6 +151,13 @@ export function registerMerge(pr: Command): void {
         'reruns CI before it lands. No flag merges past it. It does not wait on',
         'checks or delete the branch.',
         '',
+        'Where the base branch names a workflow under `[full-run]`, the verb last',
+        'reads the run `canon pr lift --help` describes, since a merge can run',
+        'with no lift before it. It refuses `full-run-missing` and',
+        '`full-run-failing` with the command that starts one as `next`, and',
+        '`full-run-pending` with no wait. `run` links a run that holds the merge,',
+        'and `rerun` one that passed only after a rerun. A release owes none.',
+        '',
         "In canon's own checkout the verb hands itself to the CLI in the main",
         "worktree, so main's code writes every commit whichever canon you typed.",
         'It refuses `checkout-behind` when that worktree sits off main, holds',
@@ -206,7 +215,8 @@ export function registerMerge(pr: Command): void {
         '  page-markup, measurement-pending, ci-failing, ci-not-started,',
         '  ci-conflicted, ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
-        '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown, head-moved,',
+        '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown,',
+        '  full-run-missing, full-run-pending, full-run-failing, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
         '  a positive whole number), checkout-behind, no-pull (a number naming no',
         '  pull request)',
@@ -220,6 +230,7 @@ export function registerMerge(pr: Command): void {
         'gh-failed, head-moved, not-mergeable, and rate-limited.',
         '  pull:   the pull request read, with what GitHub answered it',
         '  checks: the checks read, with the step alone',
+        '  full-run: the full run read, with the step alone',
         '  merge:  the squash write. A timeout, a 5xx, or a reply naming no',
         '          merged commit may have landed, so read the pull request',
         '          before trying again. The verb retries nothing.',
@@ -229,10 +240,10 @@ export function registerMerge(pr: Command): void {
         'waited on, and one that merged already is listed first with its number and',
         'date, then skipped. Each lift read and each merge runs as its own canon',
         'call, so every gate above still holds each merge.',
-        '  waits:   an open review, a draft, a hold, checks still going, an unread',
-        '           row, up to --wait',
+        '  waits:   an open review, a draft, a hold, checks or a full run still',
+        '           going, an unread row, up to --wait',
         '  10 minutes to be fixed, then the run ends: failing or canceled checks, a',
-        '           conflict, a stale base, a cleared pull request nobody marked',
+        '           full run missing or failed, named with its command, a conflict, a stale base, a cleared pull request nobody marked',
         '           ready, and any refusal a person has to clear. A push or',
         '           a new reason starts the time over, and so does a rerun once',
         '           no failed check is left. A fix not pushed yet does not stop',
@@ -312,6 +323,12 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
     'The head no longer merges cleanly into the base. Rebase the branch and wait for CI.',
   'standing-unknown':
     'The standing against the base could not be read, so nothing is merged. Check the remote and run the verb again.',
+  'full-run-missing':
+    'The base branch names a workflow under `[full-run]` whose whole run a merge needs, and none was started by hand at the head. Start one, then lift and merge once it passes.',
+  'full-run-pending':
+    'The full run at the head has yet to finish. Run the verb again once it does.',
+  'full-run-failing':
+    'The full run at the head did not pass. Fix what failed and push, which owes a new run.',
   'head-moved':
     'The head moved after the read, so GitHub refused rather than merging unread commits.',
   'not-mergeable': 'GitHub answered that the pull request is not mergeable.',
@@ -530,6 +547,7 @@ function mergeApi(root: string, number: string): MergeApi {
             head,
             `origin/${base}`,
           ),
+    readFullRun: (pull) => readFullRun(root, pull),
     readCommitMessages: () => readCommitMessages(root, number),
     readHold: async () => {
       forgetGhReads()
@@ -640,6 +658,9 @@ async function runMerge(
   warnAdvisory(record.advisory)
   warnFailed(record.failed)
   warnNotStarted(record.notStarted)
+  warnRerun(record.rerun)
+  if (record.run !== undefined) logWarn(`run: ${record.run}`)
+  if (record.next !== undefined) logInfo(record.next)
   for (const found of record.markup ?? []) {
     logInfo(`markup: ${found}`)
   }

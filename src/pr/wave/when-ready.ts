@@ -125,6 +125,7 @@ export interface MergeAnswer {
   readonly failed?: readonly FailedCheck[]
   readonly moved?: readonly string[]
   readonly markup?: readonly string[]
+  readonly next?: string
   readonly failure?: MergeFailure
 }
 
@@ -168,6 +169,8 @@ export interface WaveRow {
   readonly failed?: readonly FailedCheck[]
   readonly moved?: readonly string[]
   readonly markup?: readonly string[]
+  /** The command that starts the full run a left row is held on. */
+  readonly next?: string
   readonly running?: readonly string[]
 }
 
@@ -216,14 +219,19 @@ export function mergedRow(
   }
 }
 
-/** The gates a pull request only a bot wrote answers for, since nobody reviews one. */
+/**
+ * The gates a pull request only a bot wrote answers for, since nobody reviews one.
+ * A lift lists `full-run` only where one is owed, so its absence holds nothing.
+ */
 const BOT_GATES = ['standing', 'ci'] as const
 
 /** Why the lift's reading holds the row, undefined when it is clear to merge. */
 function liftHold(
   lift: LiftAnswer,
   bot: BotKind | undefined,
-): { reason: string; failed?: readonly FailedCheck[] } | undefined {
+):
+  | { reason: string; failed?: readonly FailedCheck[]; next?: string }
+  | undefined {
   if (bot === undefined && lift.reason === 'already-ready') return undefined
   if (bot === undefined && lift.reason === 'clear') {
     return { reason: 'not-marked-ready' }
@@ -235,14 +243,20 @@ function liftHold(
     const read = BOT_GATES.map((name) =>
       gates.find((gate) => gate.gate === name),
     )
-    if (read.every((gate) => gate?.isOk === true)) return undefined
     // A lift that stopped before a gate says nothing about it, so its own reason stands.
     if (read.every((gate) => gate !== undefined)) {
-      reason = read.find((gate) => gate?.isOk === false)?.reason ?? reason
+      const fullRun = gates.find((gate) => gate.gate === 'full-run')
+      const held = [...read, fullRun].find((gate) => gate?.isOk === false)
+      if (held === undefined) return undefined
+      reason = held.reason ?? reason
     }
   }
-  const failed = gates.find((gate) => gate.reason === reason)?.failed
-  return { reason, ...(failed !== undefined && { failed }) }
+  const named = gates.find((gate) => gate.reason === reason)
+  return {
+    reason,
+    ...(named?.failed !== undefined && { failed: named.failed }),
+    ...(named?.next !== undefined && { next: named.next }),
+  }
 }
 
 /** Whether a merge's answer leaves open that the write landed. */
@@ -343,12 +357,13 @@ async function mergeRow(
           }),
         })
   }
-  const { message, failed, moved, markup } = answer
+  const { message, failed, moved, markup, next } = answer
   return leftRow(name, pull, answer.reason, {
     ...(message !== undefined && { message }),
     ...(failed !== undefined && { failed }),
     ...(moved !== undefined && { moved }),
     ...(markup !== undefined && { markup }),
+    ...(next !== undefined && { next }),
   })
 }
 
