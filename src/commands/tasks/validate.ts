@@ -64,7 +64,7 @@ function reportValidation(
     logStep(outcome.findings.length === 0 ? 'Clean' : 'Findings')
     if (outcome.findings.length === 0) {
       logInfo(
-        'every row resolves, every task sits on one surface, and each run now row names its files',
+        'every row resolves, every task sits on one surface, and each planned run now row names its files',
       )
     } else {
       for (const finding of outcome.findings) logWarn(describe(finding))
@@ -215,12 +215,13 @@ export function registerValidate(tasks: Command): void {
       [
         '',
         'Checks:',
-        '  every In flight row resolves to a plan file through its task',
+        '  every In flight row resolves to a plan file through its task, unless',
+        '  that task records a worker and links no plan yet, as one being planned',
         '  no Needs a plan row has a live plan, and every Up next row has one',
         '  every task file holds a board row or sits in .canon/tasks/backlog/,',
         '  never both and never in two folders, with an old backlog.md still read',
         '  no task carries more than one row',
-        '  every In flight row names the files it touches',
+        '  every In flight row names the files it touches, with the same exception',
         '  every Touches cell matches what its plans derive',
         '  every group header is the set of columns the group owns, or the set',
         '  it owned before the Launch and Session cells',
@@ -234,6 +235,9 @@ export function registerValidate(tasks: Command): void {
         '  while a row is in flight unless it is the largest',
         '  with --live, no Up next or Needs a plan row is held by a live session',
         "  or an open pull request on its plan's branch",
+        '',
+        'A row being planned is read off its task alone, so a worker that has since',
+        'died still passes. canon tasks flight reads that row as stopped.',
         '',
         'The `live` field states each --live source as read, unread, or not-asked.',
         'A source that fails reads as unread and moves no exit code, so read that',
