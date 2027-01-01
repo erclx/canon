@@ -7,10 +7,10 @@ description: Tidewell's execution order for the spring beta fixes and the surge 
 
 ## In flight
 
-| Task                                        | Touches                                                                     | Session                   |
-| ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------- |
-| [v03.2 surge-alerts](v03.2-surge-alerts.md) | building, [9 files](feature-surge-alerts.md) under `src/alerts/`, `public/` | worker-c (opus, high)     |
-| `v03.1-zone-labels.md`                      | building, 3 files under `src/tides/`                                        | worker-b (sonnet, medium) |
+| Task                                        | Touches                                                           | Session                   |
+| ------------------------------------------- | ----------------------------------------------------------------- | ------------------------- |
+| [v03.2 surge-alerts](v03.2-surge-alerts.md) | [9 files](feature-surge-alerts.md) under `src/alerts/`, `public/` | worker-c (opus, high)     |
+| `v03.1-zone-labels.md`                      | building, 3 files under `src/tides/`                              | worker-b (sonnet, medium) |
 
 ## Up next
 
