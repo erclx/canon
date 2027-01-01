@@ -52,9 +52,13 @@ A pass posts a `## Review` comment while any finding is open, with each finding 
 
 ## Address it
 
-The worker fixes each finding, replies in its thread, rebases if `main` moved, and pushes. It asks the reviewer to look again with the new head, and the loop repeats until a pass finds nothing. That pass posts `## Review closed`.
+The worker fixes each finding, replies in its thread, rebases if `main` moved, and pushes. It asks the reviewer to look again with the new head, and the loop repeats until nothing is owed. That pass posts `## Review closed`.
 
 Every round leaves its trace on the pull request itself, so a session picking up mid-loop reads the thread rather than asking anyone.
+
+### Later passes
+
+From the third pass on, a new finding holds the pull request only when a person would meet it in normal use, or when it loses something for good. A rarer case is named in the close and reaches the orchestrator as a row.
 
 ## Lift and merge
 
