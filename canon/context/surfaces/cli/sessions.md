@@ -46,7 +46,8 @@ Holds the Evidence comment, one of three parts of a pull request page that each 
 
 - `canon pr evidence` renders the Evidence comment, with a before and after table per changed screen. It alone records the reel with its head and width, which the lift reads
 - `canon pr body --reel` plays that reel in the description, in a marked block first under `## Outcome` that no other write changes
-- `canon pr evidence` hands the links back as `previewBody` for the Preview comment, `preview-comment.ts` reads them back, and `canon pr local --remove` deletes it on the close
+- `--post` writes both comments, as `evidence-post.ts` decides, and without it the command writes neither
+- The links go in the Preview comment, `preview-comment.ts` reads them back, and `canon pr local --remove` deletes it on the close
 
 ### `src/pr/threads.ts`
 
