@@ -105,6 +105,11 @@ TEXT
 
 A task whose plan exists goes through `canon tasks from-plan <plan> --json` instead. Where Step 3 allows a placement, run `canon tasks place <stem> --group up-next --waiting '<reason>'`, since a planned task cannot sit under `## Needs a plan`, or `--group backlog` to park it.
 
+Either command returns the task's line in the task list as `line`, taken from the first sentence of the text. Read it back, since a short, vague line gets no warning.
+
+- When it does not tell a reader what the task is about, or the record carries `lineFaults`, reword `description:` in the task file as a main-root write, then regenerate the index
+- Say what is wrong or missing in the new line, in under 200 characters and without naming two files
+
 On `no-outcomes`, an older plan states none, so take the hand steps below and link the plan.
 
 ### On an older CLI
