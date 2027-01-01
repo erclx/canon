@@ -25,6 +25,7 @@ import {
   missingFollowUpField,
   parseSections,
   readField,
+  titleWarning,
 } from '@/feedback/body'
 import { feedbackRoute } from '@/feedback/list'
 import { PROJECT_ROOT } from '@/roots/project'
@@ -185,20 +186,138 @@ describe('missingField', () => {
 })
 
 describe('deriveTitle', () => {
-  it('should build a title from the Surface field', () => {
-    expect(deriveTitle(report())).toBe('feedback: plugin skill, git-commit')
+  it('should take the title line over the surface', () => {
+    const body = report({ Title: 'the audit misses nested lists' })
+
+    expect(deriveTitle(body)).toEqual({
+      title: 'feedback: the audit misses nested lists',
+    })
+  })
+
+  it('should read only the first line of the title field', () => {
+    const body = report({ Title: 'the audit stops early\nand says nothing' })
+
+    expect(deriveTitle(body).title).toBe('feedback: the audit stops early')
+  })
+
+  it('should carry the prefix once when the writer typed it', () => {
+    const body = report({ Title: 'Feedback: the audit stops early' })
+
+    expect(deriveTitle(body).title).toBe('feedback: the audit stops early')
+  })
+
+  it('should keep a title of exactly the limit whole', () => {
+    const subject = `${'x'.repeat(57)} tail`
+
+    expect(deriveTitle(report({ Title: subject }))).toEqual({
+      title: `feedback: ${subject}`,
+    })
+  })
+
+  it('should cut a long title at the last whole word inside the limit', () => {
+    const body = report({ Title: `${'x'.repeat(50)} whole severed words` })
+
+    expect(deriveTitle(body)).toEqual({
+      title: `feedback: ${'x'.repeat(50)} whole`,
+      problem: 'cut',
+    })
+  })
+
+  it('should keep a last word that ends on the limit', () => {
+    const body = report({ Title: `${'x'.repeat(57)} tail more` })
+
+    expect(deriveTitle(body).title).toBe(`feedback: ${'x'.repeat(57)} tail`)
+  })
+
+  it('should cut inside a word longer than the limit', () => {
+    const body = report({ Title: 'x'.repeat(200) })
+
+    expect(deriveTitle(body)).toEqual({
+      title: `feedback: ${'x'.repeat(62)}`,
+      problem: 'cut',
+    })
+  })
+
+  it.each([
+    ['no title heading', report()],
+    [
+      'an empty title heading',
+      report().replace('### Surface', '### Title\n\n### Surface'),
+    ],
+    ['a title holding the prefix alone', report({ Title: 'feedback:' })],
+  ])('should fall back to the surface with %s', (_, body) => {
+    expect(deriveTitle(body)).toEqual({
+      title: 'feedback: plugin skill, git-commit',
+      problem: 'untitled',
+    })
+  })
+
+  it('should cut a long surface at a whole word with no title line', () => {
+    const body = report({ Surface: `${'x'.repeat(50)} whole severed words` })
+
+    expect(deriveTitle(body)).toEqual({
+      title: `feedback: ${'x'.repeat(50)} whole`,
+      problem: 'untitled',
+    })
   })
 
   it('should fall back to a generic title when no Surface field is present', () => {
     const body = '## Toolkit feedback\n\n### Observed\n\nit broke\n'
 
-    expect(deriveTitle(body)).toBe('toolkit feedback')
+    expect(deriveTitle(body)).toEqual({
+      title: 'toolkit feedback',
+      problem: 'untitled',
+    })
+  })
+})
+
+describe('titleWarning', () => {
+  const issue = 'https://github.com/erclx/canon/issues/1'
+
+  it('should say nothing about a title filed whole', () => {
+    expect(titleWarning({ title: 'feedback: it broke' }, { issue })).toBe(
+      undefined,
+    )
   })
 
-  it('should truncate a long title to the max length', () => {
-    const body = report({ Surface: 'x'.repeat(200) })
+  it.each(['cut', 'untitled'] as const)(
+    'should give the rename command for a title that was %s',
+    (problem) => {
+      const warning = titleWarning(
+        { title: 'feedback: it broke', problem },
+        { issue },
+      )
 
-    expect(deriveTitle(body).length).toBeLessThanOrEqual(72)
+      expect(warning?.split('\n').at(-1)?.trim()).toBe(
+        `gh issue edit ${issue} --title 'feedback: it broke'`,
+      )
+    },
+  )
+
+  it('should name the task file and no gh command for a task', () => {
+    const warning = titleWarning(
+      { title: 'v01.0: Feedback on CLI', problem: 'untitled' },
+      { task: '/canon/.canon/tasks/backlog/v01.0-feedback-cli.md' },
+    )
+
+    expect(warning).toContain('v01.0: Feedback on CLI')
+    expect(warning).toContain(
+      '/canon/.canon/tasks/backlog/v01.0-feedback-cli.md',
+    )
+    expect(warning).not.toContain('gh issue edit')
+  })
+
+  it('should print a rename command a shell reads back to the same title', async () => {
+    const title = 'feedback: it\'s "off" in `a $(b)`'
+    const warning = titleWarning({ title, problem: 'cut' }, { issue })
+    const command = warning?.split('\n').at(-1) ?? ''
+
+    const { stdout } = await execa('bash', [
+      '-c',
+      `gh() { printf '%s\\n' "$@"; }\n${command}`,
+    ])
+
+    expect(stdout.split('\n').at(-1)).toBe(title)
   })
 })
 
@@ -462,7 +581,9 @@ describe('filing a report', () => {
 
       expect(filed.exitCode).toBe(0)
       const backlog = join(tasks, 'backlog')
-      expect(filed.stdout).toBe(join(backlog, tasksIn(backlog)[0] ?? 'no task'))
+      const path = join(backlog, tasksIn(backlog)[0] ?? 'no task')
+      expect(filed.stdout).toBe(path)
+      expect(filed.stderr).toContain(`title line and the heading in ${path}`)
       expect(filed.labels).toEqual([])
     },
     RUN_TIMEOUT_MS,
@@ -481,6 +602,30 @@ describe('filing a report', () => {
       expect(filed.exitCode).toBe(0)
       expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
       expect(tasksIn(tasks)).toEqual([])
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should warn on stderr alone when an issue took its title from the surface',
+    async () => {
+      const filed = await file(report())
+
+      expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
+      expect(filed.stderr).toContain(
+        "gh issue edit https://github.com/erclx/canon/issues/1 --title 'feedback: plugin skill, git-commit'",
+      )
+    },
+    RUN_TIMEOUT_MS,
+  )
+
+  it(
+    'should give no rename command for a report carrying a title',
+    async () => {
+      const filed = await file(report({ Title: 'the audit stops early' }))
+
+      expect(filed.stdout).toBe('https://github.com/erclx/canon/issues/1')
+      expect(filed.stderr).not.toContain('gh issue edit')
     },
     RUN_TIMEOUT_MS,
   )

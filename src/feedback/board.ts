@@ -1,6 +1,11 @@
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { firstLine } from '@/feedback/body'
+import {
+  cutAtWord,
+  firstLine,
+  type ReportTitle,
+  writtenTitle,
+} from '@/feedback/body'
 import { regenOne } from '@/indexes/regen'
 import { tasksDir } from '@/tasks/archive'
 import { type BoardRefusal, moveToBacklog } from '@/tasks/board'
@@ -18,7 +23,7 @@ export interface ReportOrigin {
   readonly date: string
 }
 
-export interface ReportFiled {
+export interface ReportFiled extends ReportTitle {
   readonly ok: true
   /** The absolute path of the task file. */
   readonly path: string
@@ -39,13 +44,35 @@ const NO_FIX = /^open\.?$/i
 const INDEX_ATTEMPTS = 5
 
 /** A link bracket or a pipe in a title breaks the backlog link and the board table built from it. */
-function surfaceOf(body: string): string {
-  return (firstLine(body, 'Surface') ?? 'the toolkit')
+function linkSafe(text: string): string {
+  return text
     .replace(/[[\]|]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, SURFACE_MAX_LENGTH)
-    .trim()
+}
+
+function surfaceOf(body: string): string {
+  const surface = linkSafe(firstLine(body, 'Surface') ?? 'the toolkit')
+  return cutAtWord(surface, SURFACE_MAX_LENGTH)
+}
+
+interface TaskName extends ReportTitle {
+  /** What the file name is built from, after the label. */
+  readonly slug: string
+}
+
+function taskName(body: string): TaskName {
+  const written = writtenTitle(body)
+  const title = linkSafe(written?.title ?? '')
+  if (title !== '') {
+    return { title, slug: slugify(title), problem: written?.problem }
+  }
+  const surface = surfaceOf(body)
+  return {
+    title: `Feedback on ${surface}`,
+    slug: slugify(`feedback ${surface}`),
+    problem: 'untitled',
+  }
 }
 
 function outcomeOf(body: string, surface: string): string {
@@ -140,10 +167,10 @@ export async function fileOnBoard(
     const claimed = await claimLabel(root)
     if (!claimed.ok) return claimed
 
-    const surface = surfaceOf(body)
-    const stem = `${claimed.label}-${slugify(`feedback ${surface}`)}`
+    const name = taskName(body)
+    const stem = `${claimed.label}-${name.slug}`
     const dir = tasksDir(root)
-    const title = `${claimed.label}: Feedback on ${surface}`
+    const title = `${claimed.label}: ${name.title}`
 
     filed = stem
     await writeFile(join(dir, `${stem}.md`), renderTask(title, body, origin))
@@ -156,7 +183,13 @@ export async function fileOnBoard(
 
     const indexed =
       (await refreshIndex(backlogDir(root))) && (await refreshIndex(dir))
-    return { ok: true, path: placed.path, indexed }
+    return {
+      ok: true,
+      path: placed.path,
+      indexed,
+      title,
+      problem: name.problem,
+    }
   } catch (error) {
     if (filed !== undefined) await removeReport(root, filed)
     return writeFailure(error)

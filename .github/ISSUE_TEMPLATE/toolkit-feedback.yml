@@ -4,6 +4,7 @@ title: 'feedback: '
 labels: ['feedback']
 # The web mirror of `canon feedback`: each label renders as a `### <label>` section.
 # `required` mirrors REQUIRED_FIELDS in src/feedback/body.ts.
+# It has no Title field, since GitHub gives the form a title box of its own.
 body:
   - type: input
     id: project

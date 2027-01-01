@@ -10,6 +10,10 @@ Step 1 of `canon-feedback`. The session reads this file on reaching the point wh
 ```markdown
 ## Toolkit feedback
 
+### Title
+
+<the problem in at most 62 characters, no file path>
+
 ### From project
 
 <name or kind>
