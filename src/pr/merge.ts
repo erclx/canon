@@ -1,6 +1,12 @@
 import type { MainPull } from '@/git/worktree'
 import type { FailedCheck } from '@/pr/checks'
 import {
+  fullRunDetail,
+  type FullRunReading,
+  type FullRunRefusal,
+  fullRunRefusal,
+} from '@/pr/full-run'
+import {
   type PendingMeasurement,
   pendingMeasurements,
 } from '@/labels/measurement'
@@ -39,6 +45,7 @@ export type MergeRefusal =
   | 'standing-stale'
   | 'standing-conflict'
   | 'standing-unknown'
+  | FullRunRefusal
   | 'head-moved'
   | 'not-mergeable'
   | 'gh-failed'
@@ -80,7 +87,7 @@ export interface GhAnswer {
 }
 
 /** The GitHub call a refusal came from. */
-export type MergeStep = 'pull' | 'checks' | 'merge'
+export type MergeStep = 'pull' | 'checks' | 'full-run' | 'merge'
 
 /** Which call failed and what GitHub answered it, on a refusal a GitHub call made. */
 export interface MergeFailure extends GhAnswer {
@@ -111,6 +118,10 @@ export interface MergeApi {
   readChecks(head: string): Promise<ChecksGate | undefined>
   /** The lift's own standing read, so the two verbs never disagree about one head. */
   readStanding(head: string, base: string): Promise<BaseReading>
+  /** The lift's own full-run read, taken after `readStanding` has fetched the base. */
+  readFullRun(
+    pull: Pick<MergePull, 'base' | 'branch' | 'head'>,
+  ): Promise<FullRunReading | undefined>
   /** The branch's commit messages, undefined when unread, which costs the credit and never the merge. */
   readCommitMessages(): Promise<readonly string[] | undefined>
   /** Read again just before the write, never from memory, since the reads between take seconds. */
@@ -152,6 +163,14 @@ export interface MergeRecord {
   readonly advisory?: readonly string[]
   /** The checks GitHub never started that the caller's flag went past. */
   readonly notStarted?: readonly FailedCheck[]
+  /** The full run that holds the merge, absent when none was started. */
+  readonly run?: string
+  /** The command that starts a full run, present on a missing or failed one. */
+  readonly next?: string
+  /** What is wrong with the `[full-run]` table, present only on `full-run-misconfigured`. */
+  readonly message?: string
+  /** The link of a full run that passed only after a rerun. */
+  readonly rerun?: string
   /** The gating checks that failed, with conclusion and link, present only on `ci-failing` or `ci-not-started`. */
   readonly failed?: readonly FailedCheck[]
   /** The written or stamped paths the base changed since the fork point, present only on `standing-stale`. */
@@ -412,6 +431,9 @@ function refused(
     pending?: readonly PendingMeasurement[]
     failed?: readonly FailedCheck[]
     failure?: MergeFailure
+    run?: string
+    next?: string
+    message?: string
   } = {},
 ): MergeRecord {
   return { reason, isOk: false, number, ...message }
@@ -509,6 +531,24 @@ export async function merge(
     })
   }
 
+  // Last, since a failing check or a rebase makes a run at this head worthless.
+  const fullRun: FullRunReading | undefined =
+    bot === 'release-please'
+      ? { state: 'not-owed' }
+      : await api.readFullRun(pull)
+  if (fullRun === undefined) {
+    return refused('gh-failed', number, {
+      ...message,
+      failure: { step: 'full-run' },
+    })
+  }
+  const fullRunReason = fullRunRefusal(fullRun)
+  const { isRerun, ...runDetail } = fullRunDetail(fullRun)
+  if (fullRunReason !== undefined) {
+    return refused(fullRunReason, number, { ...message, ...runDetail })
+  }
+  const rerun = isRerun === true ? { rerun: runDetail.run } : {}
+
   if (opts.isDryRun) {
     return {
       reason: 'dry-run',
@@ -517,6 +557,7 @@ export async function merge(
       ...message,
       ...advisoryOf(checks),
       ...notStartedOf(checks),
+      ...rerun,
     }
   }
 
@@ -545,6 +586,7 @@ export async function merge(
       sha: outcome.sha,
       ...advisoryOf(checks),
       ...notStartedOf(checks),
+      ...rerun,
       pull,
       board: await api.readBoard(),
     }

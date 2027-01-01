@@ -1,11 +1,11 @@
 ---
 title: App config
-description: Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app and which device classes it supports
+description: Every table and key in canon/config/app.toml, being how canon drives, proves, and films the app, which full test run holds its merge, and which device classes it supports
 ---
 
 # App config
 
-`canon/config/app.toml` holds how canon drives, previews, proves, health-checks, and films the app, one table per concern. Every key is optional unless its row says otherwise.
+`canon/config/app.toml` holds how canon drives, previews, proves, health-checks, films, and merges the app, one table per concern. Every key is optional unless its row says otherwise.
 
 A table left out, or present only as comments, reads as absent, and its reader falls back to the older file `canon migrate app-config` folds into it. `canon docs config` lists those files, the other config files, and what the gate checks. `canon docs preview-config` lists the `[preview]` keys.
 
@@ -74,6 +74,23 @@ install = ["bun", "install"]
 pictures = ["e2e/evidence/**/*.png"]
 clips = ["test-results/**/*.webm"]
 ```
+
+## [full-run]
+
+Read by `canon pr lift` and `canon pr merge`. Each holds a pull request until a run of the workflow, started by hand, passes at its last commit.
+
+| Key        | Type        | Default      | Holds                                                   |
+| ---------- | ----------- | ------------ | ------------------------------------------------------- |
+| `workflow` | string      | required     | The workflow's file name under `.github/workflows/`     |
+| `paths`    | string list | every change | Globs, and only a change under one of them owes the run |
+
+The workflow needs a `workflow_dispatch` trigger, on the default branch too. In a private repository each run uses the account's included minutes.
+
+- The run is asked for last, once the reviews and the required checks clear. The refusal carries its start command as `next`, and canon starts none itself.
+- Only a run started by hand counts, never a canceled one. A new commit, a rebase included, owes another.
+- A release-please pull request owes none, and a Dependabot one does
+- The base branch's table counts, so deleting it still owes the run and adding it owes nothing
+- A malformed table or an unknown workflow refuses `full-run-misconfigured` with the cause as `message`. Merge the fix on GitHub, since it is held too.
 
 ## [health]
 

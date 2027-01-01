@@ -321,6 +321,25 @@ describe('a [prove] table', () => {
   })
 })
 
+describe('a [full-run] table', () => {
+  const fullRun = '[full-run]\nworkflow = "verify.yml"\npaths = ["src/**"]\n'
+
+  it('should pass a table holding both keys', () => {
+    expect(checkConfigText(spec('app.toml'), fullRun)).toEqual([])
+  })
+
+  it('should name a misspelled key', () => {
+    const text = fullRun.replace('workflow', 'workflows')
+
+    expect(checkConfigText(spec('app.toml'), text)).toEqual([
+      expect.objectContaining({
+        kind: 'unknown-key',
+        message: expect.stringContaining('full-run.workflows'),
+      }),
+    ])
+  })
+})
+
 describe('a [drive.services] table', () => {
   const services =
     '[drive.services.assistant]\nlaunch = "bun run assistant"\ngoals = ["Ask the assistant"]\n'

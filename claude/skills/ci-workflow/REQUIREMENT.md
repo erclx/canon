@@ -20,6 +20,7 @@ The rest surface as flakes or stalls:
 Slow jobs cost the most when nothing says when they run:
 
 - A second platform's slow tests run on every push, so each follow-up waits for them, and a matrix added to a required job renames its check and blocks every pull request
+- A fault only the slow tests show reaches the trunk under green required checks, and a project that wants it stopped has nowhere to say so
 - A change no slow test can see still runs all of them, and a hand-made skip leaves a required check pending forever or passes untested code
 
 ## Must
@@ -36,7 +37,7 @@ A change is proven without leaving anything behind:
 
 A slow job runs where it can find something:
 
-- A second platform's unit tests hold a pull request, and the slow tests that differ by platform run after the merge and before a publish unless they finish within the Linux time
+- A second platform's unit tests hold a pull request, and its slow tests run after the merge and before a publish, unless they fit the Linux time or the project opts in to a full run before each merge
 - A slow job is skipped only when every file a pull request changes is on a safe list, and its required check always runs and passes only on success or an ordered skip
 
 ## Must not

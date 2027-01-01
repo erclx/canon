@@ -61,6 +61,7 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   held: 'waits',
   'ci-pending': 'waits',
   'ci-timeout': 'waits',
+  'full-run-pending': 'waits',
   'head-moved': 'waits',
   'ready-withdrawn': 'waits',
   'gh-failed': 'waits',
@@ -71,6 +72,9 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   'ci-not-started': 'needs-someone',
   'ci-conflicted': 'needs-someone',
   'ci-stalled': 'needs-someone',
+  'full-run-missing': 'needs-someone',
+  'full-run-failing': 'needs-someone',
+  'full-run-misconfigured': 'needs-someone',
   'standing-stale': 'needs-someone',
   'standing-conflict': 'needs-someone',
   'standing-unknown': 'needs-someone',
@@ -122,6 +126,7 @@ export interface MergeAnswer {
   readonly failed?: readonly FailedCheck[]
   readonly moved?: readonly string[]
   readonly markup?: readonly string[]
+  readonly next?: string
   readonly failure?: MergeFailure
 }
 
@@ -165,6 +170,8 @@ export interface WaveRow {
   readonly failed?: readonly FailedCheck[]
   readonly moved?: readonly string[]
   readonly markup?: readonly string[]
+  /** The command that starts the full run a left row is held on. */
+  readonly next?: string
   readonly running?: readonly string[]
 }
 
@@ -213,14 +220,24 @@ export function mergedRow(
   }
 }
 
-/** The gates a pull request only a bot wrote answers for, since nobody reviews one. */
+/**
+ * The gates a pull request only a bot wrote answers for, since nobody reviews one.
+ * A lift lists `full-run` only where one is owed, so its absence holds nothing.
+ */
 const BOT_GATES = ['standing', 'ci'] as const
 
 /** Why the lift's reading holds the row, undefined when it is clear to merge. */
 function liftHold(
   lift: LiftAnswer,
   bot: BotKind | undefined,
-): { reason: string; failed?: readonly FailedCheck[] } | undefined {
+):
+  | {
+      reason: string
+      failed?: readonly FailedCheck[]
+      next?: string
+      message?: string
+    }
+  | undefined {
   if (bot === undefined && lift.reason === 'already-ready') return undefined
   if (bot === undefined && lift.reason === 'clear') {
     return { reason: 'not-marked-ready' }
@@ -232,14 +249,21 @@ function liftHold(
     const read = BOT_GATES.map((name) =>
       gates.find((gate) => gate.gate === name),
     )
-    if (read.every((gate) => gate?.isOk === true)) return undefined
     // A lift that stopped before a gate says nothing about it, so its own reason stands.
     if (read.every((gate) => gate !== undefined)) {
-      reason = read.find((gate) => gate?.isOk === false)?.reason ?? reason
+      const fullRun = gates.find((gate) => gate.gate === 'full-run')
+      const held = [...read, fullRun].find((gate) => gate?.isOk === false)
+      if (held === undefined) return undefined
+      reason = held.reason ?? reason
     }
   }
-  const failed = gates.find((gate) => gate.reason === reason)?.failed
-  return { reason, ...(failed !== undefined && { failed }) }
+  const named = gates.find((gate) => gate.reason === reason)
+  return {
+    reason,
+    ...(named?.failed !== undefined && { failed: named.failed }),
+    ...(named?.next !== undefined && { next: named.next }),
+    ...(named?.message !== undefined && { message: named.message }),
+  }
 }
 
 /** Whether a merge's answer leaves open that the write landed. */
@@ -340,12 +364,13 @@ async function mergeRow(
           }),
         })
   }
-  const { message, failed, moved, markup } = answer
+  const { message, failed, moved, markup, next } = answer
   return leftRow(name, pull, answer.reason, {
     ...(message !== undefined && { message }),
     ...(failed !== undefined && { failed }),
     ...(moved !== undefined && { moved }),
     ...(markup !== undefined && { markup }),
+    ...(next !== undefined && { next }),
   })
 }
 
@@ -386,6 +411,15 @@ export async function mergeWhenReady(
   }
   const left = (): WaveRow[] =>
     [...rows.values()].filter((row) => row.state === 'left')
+  /** Rows take a full run one at a time, since a merge makes the next one rebase, so one going holds the others' clocks. */
+  const holdTurns = (): void => {
+    if (!left().some((row) => row.reason === 'full-run-pending')) return
+    for (const row of left()) {
+      if (row.reason !== 'full-run-missing') continue
+      stuck.delete(row.name)
+      rows.set(row.name, { ...row, needsSomeone: false })
+    }
+  }
   const end = (reason: WaveRun['reason']): WaveRun => ({
     reason,
     rows: [...rows.values()],
@@ -421,6 +455,7 @@ export async function mergeWhenReady(
     }
     if (left().length === 0) break
 
+    holdTurns()
     const now = api.now()
     if ([...stuck.values()].some(({ at }) => now - at >= FIX_WINDOW_MS)) {
       return end('needs-someone')

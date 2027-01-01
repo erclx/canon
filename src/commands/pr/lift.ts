@@ -40,10 +40,12 @@ import {
 import {
   LIFT_REFUSALS,
   readChecksGate,
+  readFullRun,
   warnFailed,
   warnNotStarted,
   readEvidenceGate,
   warnAdvisory,
+  warnRerun,
   warnRunning,
 } from '@/commands/pr/gates'
 
@@ -56,7 +58,7 @@ interface LiftCommandOptions extends ReadOptions {
 export function registerLift(pr: Command): void {
   pr.command('lift')
     .description(
-      "Lift a pull request's draft mark once its reviews, evidence, standing, and CI all read clear at the head",
+      "Lift a pull request's draft mark once its reviews, evidence, standing, CI, and any full run the project names all read clear at the head",
     )
     .argument('[number]', 'Pull request to lift, defaulting to this branch')
     .helpOption('-h, --help', 'Show this help message')
@@ -65,7 +67,7 @@ export function registerLift(pr: Command): void {
     .option('--check', 'Report every gate and write nothing')
     .option(
       '--wait <seconds>',
-      `Hold for a pending CI run up to this long, default ${DEFAULT_WAIT_SECONDS}`,
+      `Hold for a pending CI run, and then a full run that is going, up to this long in all, default ${DEFAULT_WAIT_SECONDS}`,
     )
     .option(
       '--allow-ci-not-started',
@@ -159,6 +161,23 @@ export function registerLift(pr: Command): void {
         '            evidence gate carries its reason as `undrivable`',
         '  standing  the head is fresh against the base, not stale or conflicted',
         '  ci        every required check run on the tip passed, waited on up to --wait',
+        '  full-run  a run of the workflow the base branch names under [full-run] in',
+        '            `canon/config/app.toml`, started by hand, passed at the tip. A',
+        '            project naming none, a change outside its `paths`, and a',
+        '            release carry no such gate. None at the tip, a canceled one',
+        '            included, refuses `full-run-missing`, one still going is',
+        '            waited on and then refuses `full-run-pending`, and one that',
+        '            ended any way but success refuses `full-run-failing`. The gate',
+        '            entry links it as `run`, and canon starts none itself. A table',
+        '            that is malformed, or names a workflow GitHub does not find,',
+        '            refuses `full-run-misconfigured` with the cause as `message`',
+        '',
+        'A `full-run-missing` or `full-run-failing` refusal carries the command',
+        'that starts a run as `next`. It is read after every other gate, so an',
+        'open review or a failing check is named first and carries no `next`. A',
+        'run that passed on a later attempt, or after another failed at the same',
+        'commit, lifts and is linked in the record as `rerun`. `canon docs',
+        'app-config` lists the keys.',
         '',
         "The required checks are the ones the base branch's rules list. A",
         'check outside them is waited on by nobody, and one that failed is',
@@ -215,7 +234,9 @@ export function registerLift(pr: Command): void {
         '  measurement-pending,',
         '  standing-stale, standing-conflict, standing-unknown,',
         '  ci-pending (--check), ci-failing, ci-not-started, ci-conflicted,',
-        '  ci-stalled, ci-timeout, head-moved, ready-withdrawn, gh-failed,',
+        '  ci-stalled, ci-timeout, full-run-missing, full-run-pending,',
+        '  full-run-failing, full-run-misconfigured, head-moved,',
+        '  ready-withdrawn, gh-failed,',
         '  rate-limited',
         '',
         'A read GitHub refused for a spent quota reports `rate-limited` with',
@@ -284,7 +305,8 @@ async function flipDraft(
   }
 }
 
-function liftApi(root: string, number: string, baseRef: string): LiftApi {
+function liftApi(root: string, number: string, base: string): LiftApi {
+  const baseRef = `origin/${base}`
   const git = gitRunner(root)
 
   return {
@@ -299,6 +321,11 @@ function liftApi(root: string, number: string, baseRef: string): LiftApi {
         if (row.node_id === undefined || row.head?.ref === undefined) {
           return undefined
         }
+        const bot = botKind({
+          branch: row.head.ref,
+          body: row.body ?? '',
+          isBotAuthor: row.user?.type === 'Bot',
+        })
         return {
           isDraft: row.draft === true,
           isOpen: row.state === 'open',
@@ -306,12 +333,8 @@ function liftApi(root: string, number: string, baseRef: string): LiftApi {
           branch: row.head.ref,
           head: row.head.sha ?? '',
           body: row.body ?? '',
-          isBot:
-            botKind({
-              branch: row.head.ref,
-              body: row.body ?? '',
-              isBotAuthor: row.user?.type === 'Bot',
-            }) !== undefined,
+          isBot: bot !== undefined,
+          isRelease: bot === 'release-please',
         }
       } catch {
         return undefined
@@ -329,6 +352,7 @@ function liftApi(root: string, number: string, baseRef: string): LiftApi {
     readStanding: (head) =>
       readBaseStanding(git, Number(number), head, baseRef),
     readChecks: (tip) => readChecksGate(root, number, tip),
+    readFullRun: (branch, head) => readFullRun(root, { base, branch, head }),
     markReady: (nodeId) =>
       flipDraft(
         root,
@@ -411,7 +435,7 @@ export async function checkLift(
   const base = initial.row.base?.ref
   if (base === undefined || base === '') return undefined
 
-  return lift(liftApi(root, String(number), `origin/${base}`), {
+  return lift(liftApi(root, String(number), base), {
     isCheck: true,
     waitSeconds: 0,
     painted: loadPaintedPatterns(root),
@@ -454,7 +478,7 @@ async function runLift(
     return refuseWith('gh-failed', LIFT_REFUSALS['gh-failed'], emitJson, root)
   }
 
-  const lifted = await lift(liftApi(root, resolved.number, `origin/${base}`), {
+  const lifted = await lift(liftApi(root, resolved.number, base), {
     isCheck: opts.check ?? false,
     waitSeconds,
     painted: loadPaintedPatterns(root),
@@ -479,6 +503,7 @@ async function runLift(
   for (const gate of record.gates) {
     if (!gate.isOk) logWarn(`${gate.gate}: ${gate.reason ?? 'not clear'}`)
     warnFailed(gate.failed)
+    if (!gate.isOk && gate.run !== undefined) logWarn(`run: ${gate.run}`)
   }
   for (const row of record.pending ?? []) {
     logWarn(
@@ -488,6 +513,9 @@ async function runLift(
   warnAdvisory(record.advisory)
   warnRunning(record.running)
   warnNotStarted(record.notStarted)
+  warnRerun(record.rerun)
+  if (record.message !== undefined) logWarn(record.message)
+  if (record.next !== undefined) logInfo(record.next)
   outro()
 
   if (emitJson) {

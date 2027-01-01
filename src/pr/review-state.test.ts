@@ -637,9 +637,11 @@ describe('agrees with lift', () => {
           head: HEAD,
           body: '',
           isBot: false,
+          isRelease: false,
         }),
         readStanding: async () => 'fresh',
         readChecks: async () => passing,
+        readFullRun: async () => ({ state: 'not-owed' }),
         markReady: async () => true,
         markDraft: async () => true,
       }

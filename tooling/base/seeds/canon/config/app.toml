@@ -103,3 +103,10 @@
 
 # Why, required whenever default is set.
 # why = "Every surface is responsive"
+
+# The workflow whose whole run, started by hand, must pass before a merge.
+# [full-run]
+# workflow = "verify.yml"
+
+# Only a change under one of these owes the run. Without it, every change does.
+# paths = ["src/**"]

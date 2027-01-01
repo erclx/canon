@@ -35,7 +35,7 @@ Holds the detached checkout of a head in the temp folder, which three verbs shar
 Holds the loop behind `pr merge --when-ready` and the release after it, both over injected reads. `src/commands/pr/merge-wave.ts` wires them, and `src/version/installs.ts` upgrades each `canon` on `PATH`.
 
 - Each lift read and merge is a fresh `canon` process, since a wave can change the merge code the loop started with
-- A Dependabot row merges on its standing and checks until `hasOutsideCommit` in `src/pr/merge.ts` finds a commit by anyone else. Merge commits do not count, and an unread list holds the row.
+- A Dependabot row merges on its standing, checks, and owed full run until `hasOutsideCommit` in `src/pr/merge.ts` finds another author. Merge commits do not count, and an unread list holds the row.
 - `src/pr/hold.ts` owns the label behind `canon pr hold`. `merge.ts` reads it first and again just before the write, since the check and base reads between take seconds
 - A run opens by clearing rows a stopped run left, through `finishStoppedArchives` in `src/tasks/archive.ts`, since a stop can fall between a task's move and its row's removal
 - `src/commands/pr/main-code.ts` hands every merge in this checkout to the main worktree's `src/cli.ts`, so a branch's merge code runs only once it lands
@@ -87,6 +87,7 @@ Holds the shared log reads the other log readers stand on. No contract describes
 ## Gotchas
 
 - `pr merge` reads stale from the fork point through the lift's `readBaseReading`, never from the last CI run, so a branch sharing a file with a merged sibling updates first even when both edits pass
+- The `full-run` gate reads one workflow run, never check names, which differ between a pull request's run and a hand-started one. `src/pr/full-run.ts` takes its table from the base branch
 - A plain `gh api` GET through `gh()` reads conditionally against the store under `~/.cache/canon/gh-etags/`. A fake gh prints no headers, so tests set `CANON_GH_ETAGS=off`
 - The reviews, comments, files, and open listings walk `?per_page=100&page=<k>` without `--paginate`, so each page keeps its own etag, read in process by `pr poll`
 - Linux recomputes `btime` from the current clock, so a clock step forward carries it past running sessions. `boot.ts` bounds it by the `/proc` and `/sys` mount times

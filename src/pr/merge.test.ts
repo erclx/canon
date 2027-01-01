@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MainPull } from '@/git/worktree'
+import type { FullRunReading } from '@/pr/full-run'
 import type { BaseReading, ChecksGate } from '@/pr/lift'
 import {
   botKind,
@@ -12,6 +13,7 @@ import {
   type MergeApi,
   type MergeOutcome,
   type MergePull,
+  type MergeRecord,
   hasOutsideCommit,
   mergeTitle,
   pageMarkup,
@@ -682,6 +684,8 @@ interface Fixture {
   mainPull?: MainPull
   board?: TaskSettlement
   standing?: BaseReading
+  /** No run is owed when absent, and null is a failed read. */
+  fullRun?: FullRunReading | null
   /** What the read just before the write answers, defaulting to no hold. */
   heldLater?: boolean | GhFailed
   /** The branch's commit messages, or null for a read GitHub refused. */
@@ -731,6 +735,10 @@ function harness(fixture: Fixture = {}): Harness {
       standings.push({ head, base })
       return fixture.standing ?? { standing: 'fresh' }
     },
+    readFullRun: async () =>
+      fixture.fullRun === null
+        ? undefined
+        : (fixture.fullRun ?? { state: 'not-owed' }),
     readCommitMessages: async () =>
       fixture.commits === null ? undefined : (fixture.commits ?? []),
     readHold: async () => fixture.heldLater ?? false,
@@ -1002,6 +1010,89 @@ describe('merge reading the base standing', () => {
 
     expect(record.reason).toBe('merged')
     expect(standings).toEqual([{ head: HEAD, base: 'main' }])
+  })
+})
+
+describe('merge over a full run', () => {
+  const RUN_URL = 'https://github.com/acme/widgets/actions/runs/1'
+  const START = 'gh workflow run verify.yml --ref feat/add-merge-verb'
+
+  it.each<[string, FullRunReading, Partial<MergeRecord>]>([
+    [
+      'a missing run',
+      { state: 'missing', next: START },
+      { reason: 'full-run-missing', next: START },
+    ],
+    [
+      'a running run',
+      { state: 'running', run: RUN_URL },
+      { reason: 'full-run-pending', run: RUN_URL },
+    ],
+    [
+      'a failed run',
+      { state: 'failed', run: RUN_URL, next: START },
+      { reason: 'full-run-failing', run: RUN_URL, next: START },
+    ],
+    [
+      'a broken setting',
+      { state: 'misconfigured', message: 'no such workflow' },
+      { reason: 'full-run-misconfigured', message: 'no such workflow' },
+    ],
+  ])('should refuse %s and send no write', async (_name, fullRun, expected) => {
+    const { api, puts } = harness({ fullRun })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ ...expected, isOk: false })
+    expect(puts).toEqual([])
+  })
+
+  it('should merge past a run that took a rerun and link it', async () => {
+    const { api } = harness({
+      fullRun: { state: 'passed', run: RUN_URL, isRerun: true },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({ reason: 'merged', rerun: RUN_URL })
+  })
+
+  it('should refuse gh-failed on the full-run step when the runs could not be read', async () => {
+    const { api, puts } = harness({ fullRun: null })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record).toMatchObject({
+      reason: 'gh-failed',
+      failure: { step: 'full-run' },
+    })
+    expect(puts).toEqual([])
+  })
+
+  it('should name a stale base first, since a rebase owes another run', async () => {
+    const { api } = harness({
+      standing: { standing: 'stale', moved: ['src/a.ts'] },
+      fullRun: { state: 'missing', next: START },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.reason).toBe('standing-stale')
+    expect(record).not.toHaveProperty('next')
+  })
+
+  it('should merge a release with no run read for it', async () => {
+    const { api } = harness({
+      pull: {
+        branch: 'release-please--branches--main--components--canon',
+        body: `:robot: I have created a release *beep* *boop*\n---\n\n### Features\n\n* a change\n`,
+      },
+      fullRun: { state: 'missing', next: START },
+    })
+
+    const record = await merge(api, { number: 2544, isDryRun: false })
+
+    expect(record.reason).toBe('merged')
   })
 })
 

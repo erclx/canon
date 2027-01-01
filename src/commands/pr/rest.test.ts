@@ -736,6 +736,11 @@ describe('canon pr reads through REST alone', () => {
     function stageClearPull(): void {
       git('push', '-q', 'origin', 'feat/x:main')
       git('fetch', '-q', 'origin')
+      writeClearRows()
+    }
+
+    /** The rows GitHub serves for a draft every gate clears at `tip`. */
+    function writeClearRows(): void {
       writeFixture(
         'pull.json',
         pullRow({ draft: true, state: 'open', node_id: 'PR_7' }),
@@ -1049,6 +1054,154 @@ describe('canon pr reads through REST alone', () => {
           const { record } = await runLift(['7', '--allow-ci-not-started'])
 
           expect(record.reason).toBe('ci-failing')
+          expect(mutationCalls()).toBe(0)
+        },
+      )
+    })
+
+    describe('over a full run the base branch names', () => {
+      const START = 'gh workflow run verify.yml --ref feat/x'
+
+      function commitFile(path: string, text: string | undefined): void {
+        mkdirSync(join(repoRoot, path, '..'), { recursive: true })
+        if (text === undefined) rmSync(join(repoRoot, path))
+        else writeFileSync(join(repoRoot, path), text)
+        git('add', '-A')
+        git('commit', '-q', '-m', path)
+        tip = git('rev-parse', 'HEAD').trim()
+      }
+
+      /** Puts a config on the base, then one change on the branch past it. */
+      function stageBase(
+        config: string,
+        change: readonly [string, string | undefined] = ['src/a.ts', 'a'],
+      ): void {
+        commitFile('canon/config/app.toml', config)
+        git('push', '-q', 'origin', 'feat/x:main')
+        commitFile(...change)
+        git('push', '-q', 'origin', 'feat/x')
+        git('fetch', '-q', 'origin')
+        writeClearRows()
+      }
+
+      function writeRuns(...runs: Record<string, unknown>[]): void {
+        writeFixture('workflow-runs.json', {
+          total_count: runs.length,
+          workflow_runs: runs.map((run) => ({
+            id: 5,
+            event: 'workflow_dispatch',
+            head_sha: tip,
+            status: 'completed',
+            conclusion: 'success',
+            run_attempt: 1,
+            html_url: 'https://github.com/acme/widgets/actions/runs/5',
+            ...run,
+          })),
+        })
+      }
+
+      const TABLE = '[full-run]\nworkflow = "verify.yml"\n'
+      const NARROWED = `${TABLE}paths = ["src/**"]\n`
+
+      function workflowReads(): string[] {
+        return readFileSync(join(tempDir, 'gh.log'), 'utf8')
+          .split('\n')
+          .filter((line) => line.includes('/actions/workflows/'))
+      }
+
+      it('should refuse a head with no run and print the command that starts one', async () => {
+        stageBase(TABLE)
+        writeRuns()
+
+        const { record, exit } = await runLift(['7'])
+
+        expect(record).toMatchObject({
+          reason: 'full-run-missing',
+          next: START,
+        })
+        expect(exit).toBe(1)
+        expect(mutationCalls()).toBe(0)
+      })
+
+      it('should lift once a run passed at the head, naming that it took a rerun', async () => {
+        stageBase(TABLE)
+        writeRuns({ run_attempt: 2 })
+
+        const { record } = await runLift(['7'])
+
+        expect(record).toMatchObject({
+          reason: 'lifted',
+          rerun: 'https://github.com/acme/widgets/actions/runs/5',
+        })
+        expect(workflowReads()[0]).toContain(
+          `/actions/workflows/verify.yml/runs?event=workflow_dispatch&head_sha=${tip}`,
+        )
+      })
+
+      it('should still owe the run on a branch that deletes the table', async () => {
+        stageBase(TABLE, ['canon/config/app.toml', undefined])
+        writeRuns()
+
+        const { record } = await runLift(['7', '--check'])
+
+        expect(record.reason).toBe('full-run-missing')
+      })
+
+      it.each<[string, string, string]>([
+        ['the base holds no table', '[drive]\n', 'src/a.ts'],
+        ['the change is outside the paths', NARROWED, 'docs/a.md'],
+      ])(
+        'should ask GitHub for no run when %s',
+        async (_name, config, path) => {
+          stageBase(config, [path, 'a'])
+
+          const { record } = await runLift(['7', '--check'])
+
+          expect(record.reason).toBe('clear')
+          expect(workflowReads()).toEqual([])
+        },
+      )
+
+      it('should owe the run when a change sits under a path', async () => {
+        stageBase(NARROWED)
+        writeRuns()
+
+        const { record } = await runLift(['7', '--check'])
+
+        expect(record.reason).toBe('full-run-missing')
+      })
+
+      it('should refuse gh-failed when GitHub does not answer the runs read', async () => {
+        stageBase(TABLE)
+
+        const { record, exit } = await runLift(['7'])
+
+        expect(record.reason).toBe('gh-failed')
+        expect(exit).toBe(1)
+        expect(mutationCalls()).toBe(0)
+      })
+
+      it.each<[string, string, string]>([
+        [
+          'the table names no workflow',
+          '[full-run]\npaths = ["src/**"]\n',
+          'full-run.workflow',
+        ],
+        ['the config does not parse', '[full-run\n', 'is not valid TOML'],
+        ['GitHub has no such workflow', TABLE, 'verify.yml'],
+      ])(
+        'should refuse full-run-misconfigured with the cause when %s',
+        async (_name, config, cause) => {
+          stageBase(config)
+          writeFixture('workflow-404', '')
+
+          const { record, exit } = await runLift(['7'])
+
+          expect(record).toMatchObject({
+            reason: 'full-run-misconfigured',
+            message: expect.stringContaining(cause),
+          })
+          expect(exit).toBe(1)
           expect(mutationCalls()).toBe(0)
         },
       )

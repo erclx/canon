@@ -65,7 +65,8 @@ export function rowMessage(
     liftText ??
     mergeText(reason) ??
     `It answered \`${reason}\`, which this version does not know.`
-  return text.replace('<number>', String(row.number ?? '<number>'))
+  const named = text.replace('<number>', String(row.number ?? '<number>'))
+  return row.next === undefined ? named : `${named} Run \`${row.next}\`.`
 }
 
 /** One line on where a row stands. */
