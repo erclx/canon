@@ -62,6 +62,11 @@ GitHub's pages settle what each step leaves behind and what it costs.
 - [GitHub, Billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage): "The cost of eligible runner usage draws from the included compute usage", so a private scratch repository spends minutes
 - `gh repo delete --help`: "Deletion requires authorization with the `delete_repo` scope", so the operator grants it
 
+Two more settle what the scratch repository holds.
+
+- [GitHub, Secrets](https://docs.github.com/en/actions/concepts/security/secrets): "Secrets are variables that you create to use in GitHub Actions workflows in an organization, repository, or repository environment", so a copied repository starts with none
+- [GitHub, Duplicating a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/duplicating-a-repository): "you must create the new repository" before a push to it, so the copy is made first
+
 House choice: the order itself, cheapest and least visible step first.
 
 ## Declined

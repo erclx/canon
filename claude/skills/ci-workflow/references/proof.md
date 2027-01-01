@@ -25,8 +25,15 @@ A test pull request belongs here alone, since deleting the repository takes it a
 - Ask the operator once, before making it, for a yes to both creating and deleting it
 - Name the cost in that question, since runs are free in a public repository and a private one draws on the account's included minutes
 - Name the login scope too. `gh repo delete` needs `delete_repo`, which a default login lacks and only the operator can grant, with `gh auth refresh -s delete_repo`.
-- Create it with `gh repo create <name> --private`, and copy in only the workflow and the files it reads
+- Make it a copy of the real one. Clone the project, run `gh repo create <name> --private`, then push the default branch and the branch under test to it, as that code stands.
 - Copy the run's result into the plan's pull request before deleting the repository, since a link to the run dies with it
+
+### What the copy lacks
+
+The push carries code and history alone. Secrets, branch rules, and other GitHub settings stay behind in the project.
+
+- Set up by hand each one the proof needs before opening the pull request, such as the branch rule that requires a check
+- Report the proof as not made when one cannot be set up, since a run missing its secret or its rule shows nothing about the project
 
 ## The throwaway branch
 
