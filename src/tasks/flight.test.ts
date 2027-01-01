@@ -3,6 +3,7 @@ import { rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { recordDir } from '@/roots/record'
 import { tasksDir } from '@/tasks/archive'
 import { type FlightReaders, readFlight, stageOfLift } from '@/tasks/flight'
 import { backlogDir } from '@/tasks/locate'
@@ -13,14 +14,24 @@ let ROOT: string
 const WORKER = '22222222-2222-4222-8222-222222222222'
 
 interface TaskLines {
+  /** Links a live plan, written beside the task. */
+  readonly plan?: string
   readonly sessions?: string
   readonly pullRequest?: string
 }
 
 async function seedTask(stem: string, lines: TaskLines = {}): Promise<void> {
+  if (lines.plan) {
+    const plans = recordDir(ROOT, 'plans')
+    mkdirSync(plans, { recursive: true })
+    await writeFile(join(plans, `feature-${lines.plan}.md`), '# Plan\n')
+  }
   const body = [
     `# ${stem}`,
     '',
+    ...(lines.plan
+      ? [`Plan: [${lines.plan}](../plans/feature-${lines.plan}.md)`]
+      : []),
     ...(lines.pullRequest ? [`Pull request: ${lines.pullRequest}`] : []),
     ...(lines.sessions ? [`Sessions: ${lines.sessions}`] : []),
     '',
@@ -76,8 +87,18 @@ afterEach(() => {
 })
 
 describe('readFlight', () => {
-  it('should read building for a live session with no pull request', async () => {
+  it('should read planning for a live worker whose task links no plan', async () => {
     await seedTask('v1.0-one', { sessions: `worker-one (${WORKER})` })
+    await seedBoard('v1.0-one')
+
+    expect(await stageOf(readers([WORKER]))).toBe('planning')
+  })
+
+  it('should read building for a live session with a plan and no pull request', async () => {
+    await seedTask('v1.0-one', {
+      plan: 'one',
+      sessions: `worker-one (${WORKER})`,
+    })
     await seedBoard('v1.0-one')
 
     expect(await readFlight(ROOT, readers([WORKER]))).toEqual({
@@ -110,8 +131,11 @@ describe('readFlight', () => {
     })
   })
 
-  it('should read stopped for a recorded session the roster no longer lists', async () => {
-    await seedTask('v1.0-one', { sessions: `worker-one (${WORKER})` })
+  it.each([
+    ['planning', undefined],
+    ['building', 'one'],
+  ])('should read stopped once a session %s is gone', async (_, plan) => {
+    await seedTask('v1.0-one', { plan, sessions: `worker-one (${WORKER})` })
     await seedBoard('v1.0-one')
 
     expect(await stageOf(readers([]))).toBe('stopped')
@@ -126,7 +150,7 @@ describe('readFlight', () => {
       join(backlogDir(ROOT), 'v1.0-one.md'),
     )
 
-    expect(await stageOf(readers([WORKER]))).toBe('building')
+    expect(await stageOf(readers([WORKER]))).toBe('planning')
   })
 
   it('should read unrecorded for a task naming no session', async () => {

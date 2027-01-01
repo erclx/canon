@@ -6,12 +6,13 @@ import {
   readSessions,
   tasksDir,
 } from '@/tasks/archive'
-import { parseBoard } from '@/tasks/board'
+import { parseBoard, planningWorker } from '@/tasks/board'
 import { locateTask } from '@/tasks/locate'
 import { orderingPath } from '@/tasks/validate'
 
 /** Where an in-flight row stands, each stated in `canon tasks flight --help`. */
 export const FLIGHT_STAGES = [
+  'planning',
   'building',
   'stopped',
   'unrecorded',
@@ -105,7 +106,9 @@ async function readRow(
 
   if (session === null) return { ...row, stage: 'unrecorded', reason: null }
   if (live === null) return { ...row, stage: 'unread', reason: null }
-  return { ...row, stage: live ? 'building' : 'stopped', reason: null }
+  if (!live) return { ...row, stage: 'stopped', reason: null }
+  const isPlanning = (await planningWorker(root, stem)) !== undefined
+  return { ...row, stage: isPlanning ? 'planning' : 'building', reason: null }
 }
 
 /**
