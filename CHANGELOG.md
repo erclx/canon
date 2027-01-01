@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.189.0](https://github.com/erclx/canon/compare/v5.188.0...v5.189.0) (2027-01-01)
+
+
+### Features
+
+* **feedback:** title a report by its problem and warn on a cut one ([#4140](https://github.com/erclx/canon/issues/4140)) ([a230b92](https://github.com/erclx/canon/commit/a230b92ac5482fd85d26852819034b97b58b8059))
+* **indexes:** list folders first under their own header ([#4144](https://github.com/erclx/canon/issues/4144)) ([4405a6b](https://github.com/erclx/canon/commit/4405a6bae244cff3ce8a560c6b08bc02c1b73208))
+* **pr:** hold a merge until the full run a project names passes ([#4142](https://github.com/erclx/canon/issues/4142)) ([2203c84](https://github.com/erclx/canon/commit/2203c846f0c217939df0df3e7fb1612d5c23fda6))
+* **tasks:** show a row in flight while its session plans it ([#4141](https://github.com/erclx/canon/issues/4141)) ([6852219](https://github.com/erclx/canon/commit/6852219b2411547177d6e5f64fd7b5b685cbe9fb))
+
 ## [5.188.0](https://github.com/erclx/canon/compare/v5.187.0...v5.188.0) (2027-01-01)
 
 
