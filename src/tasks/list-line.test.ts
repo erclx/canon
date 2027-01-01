@@ -32,6 +32,7 @@ describe('listLine', () => {
   it.each([
     ['two paths', 'src/a.ts and canon/b.md disagree.'],
     ['names in code spans', '`a.toml` and `b.test.ts` disagree.'],
+    ['capitalized paths', 'src/App.js and src/Nav.js disagree.'],
     ['a name ending the sentence', 'The a.sh script skips b.yml.'],
     ['a name holding a placeholder', 'feature-<slug>.md repeats tasks.md.'],
   ])('should fault %s as file names', (_, text) => {
@@ -43,6 +44,7 @@ describe('listLine', () => {
     ['the same file named twice', 'The a.ts check reads `a.ts` twice.'],
     ['a slash between words', 'The clc/clr and add/remove pairs differ.'],
     ['a bare extension', 'Every .md and .ts file is read.'],
+    ['two libraries', 'The Node.js and Next.js guides disagree.'],
     ['a version and a domain', 'Canon v5.1 reads claude.ai and next.config.'],
   ])('should accept %s', (_, text) => {
     expect(listLine(text, 'T').lineFaults).toBeUndefined()

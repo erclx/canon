@@ -22,6 +22,9 @@ const FILE_NAME = new RegExp(
   'g',
 )
 
+/** A library such as Node.js, which ends like a file and names none. */
+const LIBRARY_NAME = /^[A-Z]\w*\.js$/
+
 /** `long` is over 200 characters, and `file-names` is two or more files named. */
 export type LineFault = 'long' | 'file-names'
 
@@ -36,7 +39,8 @@ const firstSentence = (text: string): string =>
   /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
 
 function faultsIn(line: string): LineFault[] {
-  const files = new Set(line.match(FILE_NAME))
+  const names = line.match(FILE_NAME) ?? []
+  const files = new Set(names.filter((name) => !LIBRARY_NAME.test(name)))
   return [
     ...(line.length > LINE_LIMIT ? (['long'] as const) : []),
     ...(files.size >= NAMED_FILES_LIMIT ? (['file-names'] as const) : []),
