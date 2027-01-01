@@ -77,20 +77,20 @@ clips = ["test-results/**/*.webm"]
 
 ## [full-run]
 
-Read by `canon pr lift` and `canon pr merge`, for a project that runs its slow tests only after a merge. Each holds a pull request until a run of the workflow, started by hand, passes at its last commit.
+Read by `canon pr lift` and `canon pr merge`. Each holds a pull request until a run of the workflow, started by hand, passes at its last commit.
 
 | Key        | Type        | Default      | Holds                                                   |
 | ---------- | ----------- | ------------ | ------------------------------------------------------- |
 | `workflow` | string      | required     | The workflow's file name under `.github/workflows/`     |
 | `paths`    | string list | every change | Globs, and only a change under one of them owes the run |
 
-The workflow needs a `workflow_dispatch` trigger, on the default branch too. In a private repository each run uses the account's included minutes, so nothing turns the table on for a project.
+The workflow needs a `workflow_dispatch` trigger, on the default branch too. In a private repository each run uses the account's included minutes.
 
-- The run is asked for last, once the reviews and the required checks clear. The refusal carries the command that starts it as `next`, and canon never starts one itself.
-- Only a run started by hand counts, and a canceled one does not. A new commit owes a new run, a rebase included.
+- The run is asked for last, once the reviews and the required checks clear. The refusal carries its start command as `next`, and canon starts none itself.
+- Only a run started by hand counts, never a canceled one. A new commit, a rebase included, owes another.
 - A release-please pull request owes none, and a Dependabot one does
-- The table is read from the base branch, so a pull request that deletes it still owes the run, and one that adds it owes nothing
-- A malformed table, or a workflow GitHub does not find, refuses `gh-failed` with the cause on stderr. The fix is held too, so merge that one on GitHub.
+- The base branch's table counts, so deleting it still owes the run and adding it owes nothing
+- A malformed table or an unknown workflow refuses `gh-failed` with the cause on stderr. Merge the fix on GitHub, since it is held too.
 
 ## [health]
 

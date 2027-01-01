@@ -104,8 +104,7 @@
 # Why, required whenever default is set.
 # why = "Every surface is responsive"
 
-# The workflow whose whole run must pass before a merge, for a project that
-# runs its slow tests after one. Start it by hand at the last commit.
+# The workflow whose whole run, started by hand, must pass before a merge.
 # [full-run]
 # workflow = "verify.yml"
 
