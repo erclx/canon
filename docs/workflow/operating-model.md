@@ -45,6 +45,7 @@ Each role keeps to its own writes, and five rules cover how the roles meet.
      - On a release-please branch, no worker owns the update, so the refusal names `gh pr update-branch <number>` as the step to run
    - A release-please or Dependabot pull request merges the same way, from the bot's own body. It takes no review, unless a session changed the Dependabot branch.
    - The verb then fast-forwards the main worktree it ran from, so the `post-merge` hook runs, unless `--no-pull` is passed
+10. The orchestrator reads the runs the merge started on `main` to their end. It puts a failed one to the operator with its cause, and files a row for a test that failed there twice.
 
 Each worker halts at the PR, and the merge stays a human gate. An agent merges only on the operator's word, for a named PR or under a standing authorization. The verb squashes with the body's Summary, Key changes, and Technical context as the message.
 
