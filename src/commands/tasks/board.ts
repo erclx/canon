@@ -368,7 +368,7 @@ export function registerBoard(tasks: Command): void {
         '  stopped     no pull request, and the session is gone',
         '  unrecorded  no pull request, and the task names no session',
         '  reviewing   a review, UI, or evidence gate is open',
-        '  checks      CI is pending, failing, or stalled',
+        '  checks      CI is pending, failing, or stalled, or a full run is owed',
         '  rebase      the head is stale against its base or conflicts',
         '  mergeable   every gate the lift check reads is clear',
         '  closed      the pull request is merged or closed',
