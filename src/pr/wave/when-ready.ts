@@ -74,6 +74,7 @@ const HOLDS: Record<RowReason, 'waits' | 'needs-someone'> = {
   'ci-stalled': 'needs-someone',
   'full-run-missing': 'needs-someone',
   'full-run-failing': 'needs-someone',
+  'full-run-misconfigured': 'needs-someone',
   'standing-stale': 'needs-someone',
   'standing-conflict': 'needs-someone',
   'standing-unknown': 'needs-someone',
@@ -230,7 +231,12 @@ function liftHold(
   lift: LiftAnswer,
   bot: BotKind | undefined,
 ):
-  | { reason: string; failed?: readonly FailedCheck[]; next?: string }
+  | {
+      reason: string
+      failed?: readonly FailedCheck[]
+      next?: string
+      message?: string
+    }
   | undefined {
   if (bot === undefined && lift.reason === 'already-ready') return undefined
   if (bot === undefined && lift.reason === 'clear') {
@@ -256,6 +262,7 @@ function liftHold(
     reason,
     ...(named?.failed !== undefined && { failed: named.failed }),
     ...(named?.next !== undefined && { next: named.next }),
+    ...(named?.message !== undefined && { message: named.message }),
   }
 }
 
@@ -404,6 +411,15 @@ export async function mergeWhenReady(
   }
   const left = (): WaveRow[] =>
     [...rows.values()].filter((row) => row.state === 'left')
+  /** Rows take a full run one at a time, since a merge makes the next one rebase, so one going holds the others' clocks. */
+  const holdTurns = (): void => {
+    if (!left().some((row) => row.reason === 'full-run-pending')) return
+    for (const row of left()) {
+      if (row.reason !== 'full-run-missing') continue
+      stuck.delete(row.name)
+      rows.set(row.name, { ...row, needsSomeone: false })
+    }
+  }
   const end = (reason: WaveRun['reason']): WaveRun => ({
     reason,
     rows: [...rows.values()],
@@ -439,6 +455,7 @@ export async function mergeWhenReady(
     }
     if (left().length === 0) break
 
+    holdTurns()
     const now = api.now()
     if ([...stuck.values()].some(({ at }) => now - at >= FIX_WINDOW_MS)) {
       return end('needs-someone')

@@ -1033,6 +1033,11 @@ describe('merge over a full run', () => {
       { state: 'failed', run: RUN_URL, next: START },
       { reason: 'full-run-failing', run: RUN_URL, next: START },
     ],
+    [
+      'a broken setting',
+      { state: 'misconfigured', message: 'no such workflow' },
+      { reason: 'full-run-misconfigured', message: 'no such workflow' },
+    ],
   ])('should refuse %s and send no write', async (_name, fullRun, expected) => {
     const { api, puts } = harness({ fullRun })
 

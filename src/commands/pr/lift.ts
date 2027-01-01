@@ -168,7 +168,9 @@ export function registerLift(pr: Command): void {
         '            included, refuses `full-run-missing`, one still going is',
         '            waited on and then refuses `full-run-pending`, and one that',
         '            ended any way but success refuses `full-run-failing`. The gate',
-        '            entry links it as `run`, and canon starts none itself',
+        '            entry links it as `run`, and canon starts none itself. A table',
+        '            that is malformed, or names a workflow GitHub does not find,',
+        '            refuses `full-run-misconfigured` with the cause as `message`',
         '',
         'A `full-run-missing` or `full-run-failing` refusal carries the command',
         'that starts a run as `next`. It is read after every other gate, so an',
@@ -233,7 +235,8 @@ export function registerLift(pr: Command): void {
         '  standing-stale, standing-conflict, standing-unknown,',
         '  ci-pending (--check), ci-failing, ci-not-started, ci-conflicted,',
         '  ci-stalled, ci-timeout, full-run-missing, full-run-pending,',
-        '  full-run-failing, head-moved, ready-withdrawn, gh-failed,',
+        '  full-run-failing, full-run-misconfigured, head-moved,',
+        '  ready-withdrawn, gh-failed,',
         '  rate-limited',
         '',
         'A read GitHub refused for a spent quota reports `rate-limited` with',
@@ -511,6 +514,7 @@ async function runLift(
   warnRunning(record.running)
   warnNotStarted(record.notStarted)
   warnRerun(record.rerun)
+  if (record.message !== undefined) logWarn(record.message)
   if (record.next !== undefined) logInfo(record.next)
   outro()
 

@@ -340,6 +340,7 @@ describe('mergeWhenReady ending on a row that needs someone', () => {
     ['ci-not-started', 'ci-not-started'],
     ['full-run-missing', 'full-run-missing'],
     ['full-run-failing', 'full-run-failing'],
+    ['full-run-misconfigured', 'full-run-misconfigured'],
     ['standing-stale', 'standing-stale'],
     ['standing-conflict', 'standing-conflict'],
     ['clear', 'not-marked-ready'],
@@ -434,6 +435,81 @@ describe('mergeWhenReady ending on a row that needs someone', () => {
       reason: 'needs-someone',
       rows: [{ reason: 'pull-closed' }],
     })
+  })
+})
+
+describe('mergeWhenReady over rows taking a full run in turn', () => {
+  const missing: LiftAnswer = { reason: 'full-run-missing', head: 'h1' }
+  const pending: LiftAnswer = { reason: 'full-run-pending', head: 'h1' }
+
+  it("should hold a row waiting its turn through the whole of another row's run", async () => {
+    const run = start({
+      pulls: { '1': () => open(1), '2': () => open(2) },
+      lifts: {
+        1: (minute) => (minute < 20 ? pending : READY),
+        2: (minute) => (minute < 25 ? missing : minute < 45 ? pending : READY),
+      },
+    })
+
+    expect((await wave(run, ['1', '2'])).reason).toBe('merged')
+    expect(run.merges).toEqual([1, 2])
+  })
+
+  it('should give the waiting row its 10 minutes once no run is going', async () => {
+    const run = start({
+      pulls: { '1': () => open(1), '2': () => open(2) },
+      lifts: {
+        1: (minute) => (minute < 20 ? pending : READY),
+        2: () => missing,
+      },
+    })
+
+    const result = await wave(run, ['1', '2'])
+
+    expect(result).toMatchObject({
+      reason: 'needs-someone',
+      rows: [
+        { number: 1, state: 'merged' },
+        { number: 2, reason: 'full-run-missing', needsSomeone: true },
+      ],
+    })
+    expect(run.minutes()).toBeGreaterThanOrEqual(30)
+  })
+
+  it("should not hold a failing row for another row's run", async () => {
+    const run = start({
+      pulls: { '1': () => open(1), '2': () => open(2) },
+      lifts: {
+        1: () => pending,
+        2: () => ({ reason: 'ci-failing', head: 'h1' }),
+      },
+    })
+
+    expect((await wave(run, ['1', '2'])).reason).toBe('needs-someone')
+    expect(run.minutes()).toBeLessThan(13)
+  })
+
+  it('should carry the cause of a broken setting on its row', async () => {
+    const run = start({
+      pulls: { '1': () => open(1) },
+      lifts: {
+        1: () => ({
+          reason: 'full-run-misconfigured',
+          gates: [
+            {
+              gate: 'full-run',
+              isOk: false,
+              reason: 'full-run-misconfigured',
+              message: 'no such workflow',
+            },
+          ],
+        }),
+      },
+    })
+
+    expect((await wave(run, ['1'])).rows).toMatchObject([
+      { needsSomeone: true, message: 'no such workflow' },
+    ])
   })
 })
 

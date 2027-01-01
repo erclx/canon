@@ -1171,12 +1171,8 @@ describe('canon pr reads through REST alone', () => {
         expect(record.reason).toBe('full-run-missing')
       })
 
-      it.each<[string, string]>([
-        ['the runs cannot be read', TABLE],
-        ['the table names no workflow', '[full-run]\npaths = ["src/**"]\n'],
-        ['the config does not parse', '[full-run\n'],
-      ])('should refuse gh-failed when %s', async (_name, config) => {
-        stageBase(config)
+      it('should refuse gh-failed when GitHub does not answer the runs read', async () => {
+        stageBase(TABLE)
 
         const { record, exit } = await runLift(['7'])
 
@@ -1184,6 +1180,31 @@ describe('canon pr reads through REST alone', () => {
         expect(exit).toBe(1)
         expect(mutationCalls()).toBe(0)
       })
+
+      it.each<[string, string, string]>([
+        [
+          'the table names no workflow',
+          '[full-run]\npaths = ["src/**"]\n',
+          'full-run.workflow',
+        ],
+        ['the config does not parse', '[full-run\n', 'is not valid TOML'],
+        ['GitHub has no such workflow', TABLE, 'verify.yml'],
+      ])(
+        'should refuse full-run-misconfigured with the cause when %s',
+        async (_name, config, cause) => {
+          stageBase(config)
+          writeFixture('workflow-404', '')
+
+          const { record, exit } = await runLift(['7'])
+
+          expect(record).toMatchObject({
+            reason: 'full-run-misconfigured',
+            message: expect.stringContaining(cause),
+          })
+          expect(exit).toBe(1)
+          expect(mutationCalls()).toBe(0)
+        },
+      )
     })
 
     it('should refuse ci-pending on a partial status list when the rules require nothing', async () => {

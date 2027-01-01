@@ -152,6 +152,8 @@ export interface GateResult {
   readonly run?: string
   /** The command that starts a full run, on a missing or failed one. */
   readonly next?: string
+  /** What is wrong with the `[full-run]` table, on a misconfigured one. */
+  readonly message?: string
   /** Set when the full run passed only after one failed at the same commit, or on a later attempt. */
   readonly isRerun?: true
 }
@@ -402,6 +404,8 @@ export interface LiftRecord {
   readonly notStarted?: readonly FailedCheck[]
   /** The command that starts the full run, only when that run is what refuses, so nobody starts one early. */
   readonly next?: string
+  /** What is wrong with the `[full-run]` table, only when that is what refuses. */
+  readonly message?: string
   /** The link of a full run that passed only after a rerun. */
   readonly rerun?: string
   readonly isLifted: boolean
@@ -912,7 +916,7 @@ function refused(
   head: string | undefined,
   waitedSeconds = 0,
 ): LiftRecord {
-  const next = gates.find((gate) => gate.reason === reason)?.next
+  const { next, message } = gates.find((gate) => gate.reason === reason) ?? {}
   return {
     reason,
     isLifted: false,
@@ -922,6 +926,7 @@ function refused(
     waitedSeconds,
     ...carried(gates),
     ...(next !== undefined && { next }),
+    ...(message !== undefined && { message }),
   }
 }
 

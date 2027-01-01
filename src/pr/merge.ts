@@ -167,6 +167,8 @@ export interface MergeRecord {
   readonly run?: string
   /** The command that starts a full run, present on a missing or failed one. */
   readonly next?: string
+  /** What is wrong with the `[full-run]` table, present only on `full-run-misconfigured`. */
+  readonly message?: string
   /** The link of a full run that passed only after a rerun. */
   readonly rerun?: string
   /** The gating checks that failed, with conclusion and link, present only on `ci-failing` or `ci-not-started`. */
@@ -431,6 +433,7 @@ function refused(
     failure?: MergeFailure
     run?: string
     next?: string
+    message?: string
   } = {},
 ): MergeRecord {
   return { reason, isOk: false, number, ...message }

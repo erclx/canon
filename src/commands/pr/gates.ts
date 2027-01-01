@@ -57,7 +57,14 @@ import {
 import { mergeStateOf, type RestPull } from '@/pr/rest'
 import { PROJECT_ROOT } from '@/roots/project'
 import { logWarn } from '@/cli/ui'
-import { GH_TIMEOUT_MS, PULL_REFUSALS, gh, gitRunner } from '@/commands/pr/pull'
+import {
+  GH_TIMEOUT_MS,
+  PULL_REFUSALS,
+  gh,
+  ghRead,
+  gitRunner,
+  isNotFound,
+} from '@/commands/pr/pull'
 
 export const LIFT_REFUSALS: Record<
   LiftRefusal | 'bad-wait' | 'gh-missing',
@@ -109,6 +116,8 @@ export const LIFT_REFUSALS: Record<
     'The full run at the last commit has yet to finish. Wait on it rather than starting another.',
   'full-run-failing':
     'The full run at the last commit did not pass. Fix what failed and push, which owes a new run.',
+  'full-run-misconfigured':
+    'The base branch carries a `[full-run]` table the gate cannot follow, so no run can clear it. Fix the table, and merge that fix on GitHub, since this gate holds it too.',
   'head-moved':
     'A push landed during the wait, so the gates cleared a commit that is no longer the head.',
   'ready-withdrawn':
@@ -581,7 +590,7 @@ async function readOwingPaths(
 /**
  * Where the full run stands at `head`, off the table the base branch carries, so
  * a pull request cannot drop its own gate. A base with no table asks GitHub
- * nothing, and any read that fails answers undefined, which refuses.
+ * nothing. A table no retry can fix is told apart from a read that failed.
  */
 export async function readFullRun(
   root: string,
@@ -609,8 +618,7 @@ export async function readFullRun(
   )
   if (read.kind === 'absent') return { state: 'not-owed' }
   if (read.kind === 'broken') {
-    logWarn(`full-run: ${read.message}`)
-    return undefined
+    return { state: 'misconfigured', message: read.message }
   }
 
   const { setting } = read
@@ -618,22 +626,33 @@ export async function readFullRun(
   if (changed === undefined) return undefined
   if (!owesFullRun(setting, changed)) return { state: 'not-owed' }
 
-  const listing = await readJson<{ workflow_runs?: readonly RawFullRun[] }>(
-    root,
-    `actions/workflows/${setting.workflow}/runs?event=workflow_dispatch&head_sha=${pull.head}&per_page=100`,
-  )
-  if (!Array.isArray(listing?.workflow_runs)) {
-    logWarn(
-      `full-run: the runs of ${setting.workflow} could not be read, so check that the workflow exists on the default branch`,
-    )
+  const listed = await ghRead(root, [
+    'api',
+    `repos/{owner}/{repo}/actions/workflows/${setting.workflow}/runs?event=workflow_dispatch&head_sha=${pull.head}&per_page=100`,
+  ])
+  if (listed.kind === 'failed') {
+    return isNotFound(listed.stderr)
+      ? {
+          state: 'misconfigured',
+          message: `${APP_CONFIG_REL} at ${ref}: full-run.workflow names ${setting.workflow}, and GitHub finds no workflow by that name.`,
+        }
+      : undefined
+  }
+  const runs = parseRuns(listed.stdout)
+  return runs === undefined
+    ? undefined
+    : fullRunOf({ setting, branch: pull.branch, head: pull.head, runs })
+}
+
+function parseRuns(text: string): readonly RawFullRun[] | undefined {
+  try {
+    const { workflow_runs: runs } = JSON.parse(text) as {
+      workflow_runs?: unknown
+    }
+    return Array.isArray(runs) ? runs : undefined
+  } catch {
     return undefined
   }
-  return fullRunOf({
-    setting,
-    branch: pull.branch,
-    head: pull.head,
-    runs: listing.workflow_runs,
-  })
 }
 
 /** Names a full run that passed only after a rerun, since what failed first may fail again on the base. */

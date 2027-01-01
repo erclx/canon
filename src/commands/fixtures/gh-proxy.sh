@@ -86,7 +86,13 @@ case "$*" in
   call="$*"
   cat "$fx/job-${call##*/actions/jobs/}.json" 2>/dev/null || exit 1
   ;;
-*"/actions/workflows/"*"/runs?"*) cat "$fx/workflow-runs.json" 2>/dev/null || exit 1 ;;
+*"/actions/workflows/"*"/runs?"*)
+  [ -f "$fx/workflow-404" ] && {
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+  }
+  cat "$fx/workflow-runs.json" 2>/dev/null || exit 1
+  ;;
 *"/actions/runs/"*"/jobs"*) [ -f "$fx/jobs.json" ] && cat "$fx/jobs.json" || exit 1 ;;
 *"/actions/runs/"[0-9]*) [ -f "$fx/run.json" ] && cat "$fx/run.json" || exit 1 ;;
 *"/actions/runs?"*) [ -f "$fx/runs.json" ] && cat "$fx/runs.json" || exit 1 ;;

@@ -188,7 +188,10 @@ function isMemoRead(args: readonly string[]): boolean {
  * An identical GET within `GH_MEMO_MS` reuses the first answer, and any other
  * call drops every reused answer, since a write can change the next read.
  */
-async function ghRead(cwd: string, args: readonly string[]): Promise<GhRead> {
+export async function ghRead(
+  cwd: string,
+  args: readonly string[],
+): Promise<GhRead> {
   if (!isMemoRead(args)) {
     memo.clear()
     return ghPlain(cwd, args)

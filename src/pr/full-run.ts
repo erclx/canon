@@ -29,6 +29,8 @@ export interface RawFullRun {
 export type FullRunReading =
   /** The project names no workflow, or the change sits outside its paths. */
   | { readonly state: 'not-owed' }
+  /** The base branch's table cannot be followed, which no retry clears. */
+  | { readonly state: 'misconfigured'; readonly message: string }
   | { readonly state: 'missing'; readonly next: string }
   | { readonly state: 'running'; readonly run: string }
   | { readonly state: 'failed'; readonly run: string; readonly next: string }
@@ -44,6 +46,7 @@ export type FullRunRefusal =
   | 'full-run-missing'
   | 'full-run-pending'
   | 'full-run-failing'
+  | 'full-run-misconfigured'
 
 /** The refusal a reading gives, undefined when nothing holds. */
 export function fullRunRefusal(
@@ -56,6 +59,8 @@ export function fullRunRefusal(
       return 'full-run-pending'
     case 'failed':
       return 'full-run-failing'
+    case 'misconfigured':
+      return 'full-run-misconfigured'
     default:
       return undefined
   }
@@ -65,11 +70,13 @@ export function fullRunRefusal(
 export function fullRunDetail(reading: FullRunReading): {
   run?: string
   next?: string
+  message?: string
   isRerun?: true
 } {
   return {
     ...('run' in reading && { run: reading.run }),
     ...('next' in reading && { next: reading.next }),
+    ...('message' in reading && { message: reading.message }),
     ...(reading.state === 'passed' && reading.isRerun && { isRerun: true }),
   }
 }

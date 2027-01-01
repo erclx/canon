@@ -83,6 +83,22 @@ describe('lift over a full run on a draft', () => {
     expect(await lift(api, WAIT)).not.toHaveProperty('rerun')
   })
 
+  it('should refuse a broken setting at once with its cause', async () => {
+    const { api, calls } = makeApi({
+      fullRun: [{ state: 'misconfigured', message: 'no such workflow' }],
+    })
+
+    const record = await lift(api, WAIT)
+
+    expect(record).toMatchObject({
+      reason: 'full-run-misconfigured',
+      message: 'no such workflow',
+    })
+    expect(record).not.toHaveProperty('next')
+    expect(calls.sleeps).toEqual([])
+    expect(calls.marks).toEqual([])
+  })
+
   it('should refuse gh-failed when the runs could not be read', async () => {
     const { api, calls } = makeApi({ fullRun: [null] })
 

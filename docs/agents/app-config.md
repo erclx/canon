@@ -90,7 +90,7 @@ The workflow needs a `workflow_dispatch` trigger, on the default branch too. In 
 - Only a run started by hand counts, never a canceled one. A new commit, a rebase included, owes another.
 - A release-please pull request owes none, and a Dependabot one does
 - The base branch's table counts, so deleting it still owes the run and adding it owes nothing
-- A malformed table or an unknown workflow refuses `gh-failed` with the cause on stderr. Merge the fix on GitHub, since it is held too.
+- A malformed table or an unknown workflow refuses `full-run-misconfigured` with the cause as `message`. Merge the fix on GitHub, since it is held too.
 
 ## [health]
 

@@ -73,6 +73,7 @@ const STAGE_OF_REASON: Readonly<Record<string, FlightStage>> = {
   'full-run-missing': 'checks',
   'full-run-pending': 'checks',
   'full-run-failing': 'checks',
+  'full-run-misconfigured': 'checks',
   'measurement-pending': 'checks',
 }
 

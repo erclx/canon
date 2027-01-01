@@ -228,6 +228,7 @@ describe('stageOfLift', () => {
     ['full-run-missing', 'checks'],
     ['full-run-pending', 'checks'],
     ['full-run-failing', 'checks'],
+    ['full-run-misconfigured', 'checks'],
   ])('should read %s as %s', (reason, stage) => {
     expect(stageOfLift(reason)).toBe(stage)
   })

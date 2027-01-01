@@ -155,7 +155,8 @@ export function registerMerge(pr: Command): void {
         'reads the run `canon pr lift --help` describes, since a merge can run',
         'with no lift before it. It refuses `full-run-missing` and',
         '`full-run-failing` with the command that starts one as `next`, and',
-        '`full-run-pending` with no wait. `run` links a run that holds the merge,',
+        '`full-run-pending` with no wait. `full-run-misconfigured` carries what',
+        'is wrong with the table as `message`. `run` links a run that holds the merge,',
         'and `rerun` one that passed only after a rerun. A release owes none.',
         '',
         "In canon's own checkout the verb hands itself to the CLI in the main",
@@ -216,7 +217,8 @@ export function registerMerge(pr: Command): void {
         '  ci-conflicted, ci-stalled, ci-pending, standing-stale',
         '  (with `moved`, and `bot` on a bot pull request, where a release-please',
         '  branch is told to run `gh pr update-branch`), standing-conflict, standing-unknown,',
-        '  full-run-missing, full-run-pending, full-run-failing, head-moved,',
+        '  full-run-missing, full-run-pending, full-run-failing,',
+        '  full-run-misconfigured, head-moved,',
         '  not-mergeable, gh-failed, rate-limited, bad-input (a number that is not',
         '  a positive whole number), checkout-behind, no-pull (a number naming no',
         '  pull request)',
@@ -243,8 +245,11 @@ export function registerMerge(pr: Command): void {
         '  waits:   an open review, a draft, a hold, checks or a full run still',
         '           going, an unread row, up to --wait',
         '  10 minutes to be fixed, then the run ends: failing or canceled checks, a',
-        '           full run missing or failed, named with its command, a conflict, a stale base, a cleared pull request nobody marked',
-        '           ready, and any refusal a person has to clear. A push or',
+        '           full run missing or failed, named with its command, a broken',
+        '           `[full-run]` table, a conflict, a stale base, a cleared pull',
+        '           request nobody marked ready, and any refusal a person has to',
+        '           clear. A missing full run uses none of it while another named',
+        '           row has one going, since rows take theirs in turn. A push or',
         '           a new reason starts the time over, and so does a rerun once',
         '           no failed check is left. A fix not pushed yet does not stop',
         '           it, and running checks are waited on without using it',
@@ -329,6 +334,8 @@ const MERGE_REFUSALS: Record<MergeRefusal | 'gh-missing', string> = {
     'The full run at the head has yet to finish. Run the verb again once it does.',
   'full-run-failing':
     'The full run at the head did not pass. Fix what failed and push, which owes a new run.',
+  'full-run-misconfigured':
+    'The base branch carries a `[full-run]` table the gate cannot follow, so no run can clear it. Fix the table, and merge that fix on GitHub, since this gate holds it too.',
   'head-moved':
     'The head moved after the read, so GitHub refused rather than merging unread commits.',
   'not-mergeable': 'GitHub answered that the pull request is not mergeable.',
@@ -660,6 +667,7 @@ async function runMerge(
   warnNotStarted(record.notStarted)
   warnRerun(record.rerun)
   if (record.run !== undefined) logWarn(`run: ${record.run}`)
+  if (record.message !== undefined) logWarn(record.message)
   if (record.next !== undefined) logInfo(record.next)
   for (const found of record.markup ?? []) {
     logInfo(`markup: ${found}`)
