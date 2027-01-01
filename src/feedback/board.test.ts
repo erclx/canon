@@ -114,6 +114,70 @@ describe('fileOnBoard', () => {
     expect(text).toContain('\n# v01.0: Feedback on CLI, canon tasks list\n')
   })
 
+  it('should title the task and its file by the title line', async () => {
+    const { path, text } = await file(
+      report({ Title: 'the list hides a parked row' }),
+    )
+
+    expect(text).toContain('\n# v01.0: the list hides a parked row\n')
+    expect(basename(path)).toBe('v01.0-the-list-hides-a-parked-row.md')
+  })
+
+  it('should name the file by the surface without a title line', async () => {
+    const { path } = await file(report())
+
+    expect(basename(path)).toBe('v01.0-feedback-cli-canon-tasks-list.md')
+  })
+
+  it('should hand back the title and say the report had none', async () => {
+    const filed = await fileOnBoard(root, report(), ORIGIN)
+
+    expect(filed).toMatchObject({
+      title: 'v01.0: Feedback on CLI, canon tasks list',
+      problem: 'untitled',
+    })
+  })
+
+  it('should cut a long title at a whole word and say so', async () => {
+    const title = `${'x'.repeat(50)} whole severed words`
+
+    const filed = await fileOnBoard(root, report({ Title: title }), ORIGIN)
+
+    expect(filed).toMatchObject({
+      title: `v01.0: ${'x'.repeat(50)} whole`,
+      problem: 'cut',
+    })
+  })
+
+  it('should cut a long surface at a whole word', async () => {
+    const surface = `${'x'.repeat(66)} whole severed`
+
+    const filed = await fileOnBoard(root, report({ Surface: surface }), ORIGIN)
+
+    expect(filed).toMatchObject({
+      title: `v01.0: Feedback on ${'x'.repeat(66)} whole`,
+    })
+  })
+
+  it('should keep the backlog link whole with brackets and a pipe in the title', async () => {
+    const { path, text } = await file(
+      report({ Title: 'the [retro](a/b.md) | step 3 link breaks' }),
+    )
+
+    expect(text).toContain('\n# v01.0: the retro (a/b.md) step 3 link breaks\n')
+    expect(await validateBoard(root)).toMatchObject({ findings: [] })
+    expect(read('backlog/index.md')).toContain(`(${basename(path)})`)
+  })
+
+  it('should fall back to the surface for a title of brackets alone', async () => {
+    const filed = await fileOnBoard(root, report({ Title: '[|]' }), ORIGIN)
+
+    expect(filed).toMatchObject({
+      title: 'v01.0: Feedback on CLI, canon tasks list',
+      problem: 'untitled',
+    })
+  })
+
   it('should name the project and the session the report came from', async () => {
     const { text } = await file(report())
 

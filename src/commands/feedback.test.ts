@@ -285,6 +285,19 @@ describe('titleWarning', () => {
     },
   )
 
+  it('should name the task file and no gh command for a task', () => {
+    const warning = titleWarning(
+      { title: 'v01.0: Feedback on CLI', problem: 'untitled' },
+      { task: '/canon/.canon/tasks/backlog/v01.0-feedback-cli.md' },
+    )
+
+    expect(warning).toContain('v01.0: Feedback on CLI')
+    expect(warning).toContain(
+      '/canon/.canon/tasks/backlog/v01.0-feedback-cli.md',
+    )
+    expect(warning).not.toContain('gh issue edit')
+  })
+
   it('should print a rename command a shell reads back to the same title', async () => {
     const title = 'feedback: it\'s "off" in `a $(b)`'
     const warning = titleWarning({ title, problem: 'cut' }, { issue })
@@ -559,7 +572,9 @@ describe('filing a report', () => {
 
       expect(filed.exitCode).toBe(0)
       const backlog = join(tasks, 'backlog')
-      expect(filed.stdout).toBe(join(backlog, tasksIn(backlog)[0] ?? 'no task'))
+      const path = join(backlog, tasksIn(backlog)[0] ?? 'no task')
+      expect(filed.stdout).toBe(path)
+      expect(filed.stderr).toContain(`title line and the heading in ${path}`)
       expect(filed.labels).toEqual([])
     },
     RUN_TIMEOUT_MS,

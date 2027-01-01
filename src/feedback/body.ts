@@ -210,9 +210,14 @@ const TITLE_CAUSE: Record<TitleProblem, string> = {
  */
 export function titleWarning(
   { title, problem }: ReportTitle,
-  filed: { readonly issue: string },
+  filed: { readonly issue: string } | { readonly task: string },
 ): string | undefined {
   if (problem === undefined) return undefined
-  return `${TITLE_CAUSE[problem]} "${title}". Name the problem after "${TITLE_PREFIX}" in at most ${SUBJECT_MAX_LENGTH} characters and run:
+  const cause = `${TITLE_CAUSE[problem]} "${title}".`
+  const limit = `at most ${SUBJECT_MAX_LENGTH} characters`
+  if ('task' in filed) {
+    return `${cause} Name the problem after the label, in ${limit}, on the title line and the heading in ${filed.task}`
+  }
+  return `${cause} Name the problem after "${TITLE_PREFIX}", in ${limit}, and run:
   gh issue edit ${filed.issue} --title ${shellQuote(title)}`
 }

@@ -161,6 +161,8 @@ async function fileTask(
   if (filed.ok) {
     const note = filed.indexed ? '' : ', though its index was not refreshed'
     frameSuccess('canon feedback', `${filed.path}${note}`)
+    const warning = titleWarning(filed, { task: filed.path })
+    if (warning) logWarn(warning)
     process.stdout.write(`${filed.path}\n`)
     return
   }
