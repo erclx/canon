@@ -11,6 +11,12 @@ import {
 } from '@/gate/examples'
 import type { FailedCheck, StalledRun } from '@/pr/checks'
 import {
+  fullRunDetail,
+  type FullRunReading,
+  type FullRunRefusal,
+  fullRunRefusal,
+} from '@/pr/full-run'
+import {
   coversHead,
   type ReviewRow,
   resolveReviewScope,
@@ -86,6 +92,7 @@ export type LiftRefusal =
   | 'ci-conflicted'
   | 'ci-stalled'
   | 'ci-timeout'
+  | FullRunRefusal
   | 'head-moved'
   | 'ready-withdrawn'
   | 'gh-failed'
@@ -98,6 +105,8 @@ export type GateName =
   | 'measurement'
   | 'standing'
   | 'ci'
+  /** Present only where the project names a workflow under `[full-run]` and the change owes its run. */
+  | 'full-run'
 
 export interface GateResult {
   readonly gate: GateName
@@ -139,6 +148,12 @@ export interface GateResult {
   readonly reelWidths?: readonly number[]
   /** Why no browser can open the app, on an `evidence` gate no box binds because the project declares it. */
   readonly undrivable?: string
+  /** The full run's link, on a `full-run` gate that found one. */
+  readonly run?: string
+  /** The command that starts a full run, on a missing or failed one. */
+  readonly next?: string
+  /** Set when the full run passed only after one failed at the same commit, or on a later attempt. */
+  readonly isRerun?: true
 }
 
 /** How an earlier commit sits against the head, and what changed since. */
@@ -169,6 +184,8 @@ export interface PullState {
   readonly body: string
   /** Whether a release or dependency bot opened it, whose body quotes rows it never measured. */
   readonly isBot: boolean
+  /** Whether it is a release, which changes a version and a changelog and so owes no full run. */
+  readonly isRelease: boolean
 }
 
 /** A results row still pending, with the run it links and, once read, that run's state. */
@@ -330,6 +347,8 @@ export interface LiftApi {
   readEvidence(): Promise<EvidenceGate | undefined>
   readStanding(head: string): Promise<Standing>
   readChecks(tip: string): Promise<ChecksGate | undefined>
+  /** The run of the workflow the base branch names, read after `readStanding` has fetched that base. */
+  readFullRun(branch: string, tip: string): Promise<FullRunReading | undefined>
   /** The one GraphQL call the verb makes. */
   markReady(nodeId: string): Promise<boolean>
   /** The paths changed from an earlier commit to the head, undefined when the read failed. */
@@ -381,6 +400,10 @@ export interface LiftRecord {
   readonly running?: readonly string[]
   /** The checks GitHub never started that the caller's flag went past. */
   readonly notStarted?: readonly FailedCheck[]
+  /** The command that starts the full run, only when that run is what refuses, so nobody starts one early. */
+  readonly next?: string
+  /** The link of a full run that passed only after a rerun. */
+  readonly rerun?: string
   readonly isLifted: boolean
   /** Whether the caller can treat the pull request as ready afterwards. */
   readonly isOk: boolean
@@ -447,8 +470,8 @@ export async function reviewGate(
 }
 
 /**
- * What the review gates say about a close carried across commits, and the
- * runs the ci gate found stalled, lifted from the gates onto a record.
+ * What the gates say that a record repeats at its top level, such as a close
+ * carried across commits, a stalled run, or a full run that took a rerun.
  */
 function carried(gates: readonly GateResult[]): {
   carriedFrom?: string
@@ -457,7 +480,9 @@ function carried(gates: readonly GateResult[]): {
   drivenPaths?: readonly string[]
   stalled?: readonly StalledRun[]
   pending?: readonly PendingRow[]
+  rerun?: string
 } {
+  const fullRun = gates.find((gate) => gate.gate === 'full-run')
   const measurement = gates.find((gate) => gate.gate === 'measurement')
   const review = gates.find((gate) => gate.gate === 'review')
   const ui = gates.find((gate) => gate.gate === 'ui')
@@ -473,6 +498,7 @@ function carried(gates: readonly GateResult[]): {
     ...(measurement?.pending !== undefined && {
       pending: measurement.pending,
     }),
+    ...(fullRun?.isRerun === true && { rerun: fullRun.run }),
   }
 }
 
@@ -838,12 +864,55 @@ async function waitForChecks(
   }
 }
 
+/** The full-run gate, absent where no run is owed so a record never vouches for a run nobody made. */
+async function readFullRunGate(
+  api: LiftApi,
+  pull: PullState,
+  tip: string,
+): Promise<GateResult | undefined> {
+  if (pull.isRelease) return undefined
+  const reading = await api.readFullRun(pull.branch, tip)
+  if (reading === undefined) return fail('full-run', 'gh-failed')
+  if (reading.state === 'not-owed') return undefined
+  const reason = fullRunRefusal(reading)
+  return {
+    ...(reason === undefined ? pass('full-run') : fail('full-run', reason)),
+    ...fullRunDetail(reading),
+  }
+}
+
+/** Waits on a full run that is going, and on nothing else, since one nobody started never arrives. */
+async function waitForFullRun(
+  api: LiftApi,
+  pull: PullState,
+  tip: string,
+  waitSeconds: number,
+  pollMs: number,
+): Promise<{ readonly gate?: GateResult; readonly waited: number }> {
+  const started = api.now()
+  const deadline = started + waitSeconds * 1000
+  let gap = pollMs
+
+  for (;;) {
+    const gate = await readFullRunGate(api, pull, tip)
+    const waited = Math.round((api.now() - started) / 1000)
+    const left = deadline - api.now()
+    if (gate?.reason !== 'full-run-pending' || left <= 0) {
+      return { ...(gate !== undefined && { gate }), waited }
+    }
+    const share = await api.readQuotaShare?.()
+    await api.sleep(Math.min(quotaSleepMs(gap, share), left))
+    gap = nextPollMs(gap)
+  }
+}
+
 function refused(
   reason: LiftRefusal,
   gates: readonly GateResult[],
   head: string | undefined,
   waitedSeconds = 0,
 ): LiftRecord {
+  const next = gates.find((gate) => gate.reason === reason)?.next
   return {
     reason,
     isLifted: false,
@@ -852,6 +921,7 @@ function refused(
     gates,
     waitedSeconds,
     ...carried(gates),
+    ...(next !== undefined && { next }),
   }
 }
 
@@ -869,6 +939,35 @@ function ciGate(reading: ChecksGate, opts: LiftOptions): GateResult {
     return { ...fail('ci', 'ci-stalled'), stalled: reading.stalled }
   }
   return fail('ci', 'ci-pending')
+}
+
+/** Every gate with the checks and the full run read once, undefined when the checks could not be. */
+async function checkGates(
+  api: LiftApi,
+  opts: LiftOptions,
+  pull: PullState,
+  tip: string,
+  gates: readonly GateResult[],
+): Promise<
+  | {
+      readonly all: readonly GateResult[]
+      readonly reading: ChecksGate
+      readonly blocked?: LiftRefusal
+    }
+  | undefined
+> {
+  const [reading, fullRun] = await Promise.all([
+    api.readChecks(tip),
+    readFullRunGate(api, pull, tip),
+  ])
+  if (reading === undefined) return undefined
+  const all = [
+    ...gates,
+    ciGate(reading, opts),
+    ...(fullRun === undefined ? [] : [fullRun]),
+  ]
+  const blocked = all.find((gate) => !gate.isOk)?.reason
+  return { all, reading, ...(blocked !== undefined && { blocked }) }
 }
 
 /** Marks a record as one whose pull request is out of draft when the verb returns. */
@@ -935,19 +1034,14 @@ async function settleReady(
   gates: readonly GateResult[],
   evidence: EvidenceGate,
 ): Promise<LiftRecord> {
-  const { pollMs, painted } = resolved
   const { hasDrivableBox } = evidence
   if (opts.isCheck) {
-    const reading = await api.readChecks(tip)
-    if (reading === undefined) {
-      return stillReady(refused('gh-failed', gates, tip))
-    }
-    const all = [...gates, ciGate(reading, opts)]
-    const first = all.find((gate) => !gate.isOk)
-    if (first?.reason !== undefined) {
-      return stillReady(refused(first.reason, all, tip))
-    }
-    return alreadyReady(all, tip, 0, reading)
+    const read = await checkGates(api, opts, pull, tip, gates)
+    if (read === undefined) return stillReady(refused('gh-failed', gates, tip))
+    const { all, reading, blocked } = read
+    return blocked === undefined
+      ? alreadyReady(all, tip, 0, reading)
+      : stillReady(refused(blocked, all, tip))
   }
 
   // Redraft gates list first, so a standing failure lands here only while the mark holds.
@@ -958,16 +1052,46 @@ async function settleReady(
       : stillReady(refused(blocked.reason, gates, tip))
   }
 
-  const ci = await waitForChecks(api, tip, opts, pollMs)
-  if (ci.kind === 'refused') {
-    const failed = [...gates, ciRefused(ci)]
-    return stillReady(refused(ci.reason, failed, tip, ci.waited))
-  }
-  return settleAfterWait(api, painted, pull, tip, hasDrivableBox, gates, ci)
+  return waitThenSettle(api, opts, resolved, pull, tip, hasDrivableBox, gates)
 }
 
 /**
- * Re-reads head, reviews, standing, and draft state after the CI wait, since a
+ * Waits on the checks and then the full run under one limit, so a failing check
+ * is named before anyone is asked to start a run that costs more.
+ */
+async function waitThenSettle(
+  api: LiftApi,
+  opts: LiftOptions,
+  resolved: { readonly pollMs: number; readonly painted: PaintedPatterns },
+  pull: PullState,
+  tip: string,
+  hasDrivableBox: boolean,
+  gates: readonly GateResult[],
+): Promise<LiftRecord> {
+  const { pollMs, painted } = resolved
+  const keepMark = (record: LiftRecord) =>
+    pull.isDraft ? record : stillReady(record)
+
+  const ci = await waitForChecks(api, tip, opts, pollMs)
+  if (ci.kind === 'refused') {
+    const failed = [...gates, ciRefused(ci)]
+    return keepMark(refused(ci.reason, failed, tip, ci.waited))
+  }
+  const left = opts.waitSeconds - ci.waited
+  const { gate, waited } = await waitForFullRun(api, pull, tip, left, pollMs)
+  const total = ci.waited + waited
+  const all = [...gates, pass('ci'), ...(gate === undefined ? [] : [gate])]
+  if (gate?.reason !== undefined) {
+    return keepMark(refused(gate.reason, all, tip, total))
+  }
+  return settleAfterWait(api, painted, pull, tip, hasDrivableBox, all, {
+    ...ci,
+    waited: total,
+  })
+}
+
+/**
+ * Re-reads head, reviews, standing, and draft state after the waits, since a
  * session may have moved any of them. CI at `tip` vouches only for `tip`.
  */
 async function settleAfterWait(
@@ -976,10 +1100,9 @@ async function settleAfterWait(
   pull: PullState,
   tip: string,
   hasDrivableBox: boolean,
-  gates: readonly GateResult[],
+  cleared: readonly GateResult[],
   ci: Extract<CiOutcome, { kind: 'passing' }>,
 ): Promise<LiftRecord> {
-  const cleared = [...gates, pass('ci')]
   const [nowPull, nowTip, nowReviews] = await Promise.all([
     api.readPull(),
     api.readTip(pull.branch),
@@ -1090,13 +1213,10 @@ export async function lift(
   const blocked = gates.find((gate) => !gate.isOk)
 
   if (opts.isCheck) {
-    const reading = await api.readChecks(tip)
-    if (reading === undefined) {
-      return refused('gh-failed', gates, tip)
-    }
-    const all = [...gates, ciGate(reading, opts)]
-    const first = all.find((gate) => !gate.isOk)
-    if (first?.reason !== undefined) return refused(first.reason, all, tip)
+    const read = await checkGates(api, opts, pull, tip, gates)
+    if (read === undefined) return refused('gh-failed', gates, tip)
+    const { all, reading, blocked: first } = read
+    if (first !== undefined) return refused(first, all, tip)
     return {
       reason: 'clear',
       isLifted: false,
@@ -1113,18 +1233,14 @@ export async function lift(
 
   if (blocked?.reason !== undefined) return refused(blocked.reason, gates, tip)
 
-  const ci = await waitForChecks(api, tip, opts, pollMs)
-  if (ci.kind === 'refused') {
-    return refused(ci.reason, [...gates, ciRefused(ci)], tip, ci.waited)
-  }
-  return settleAfterWait(
+  return waitThenSettle(
     api,
-    painted,
+    opts,
+    { pollMs, painted },
     pull,
     tip,
     evidence.hasDrivableBox,
     gates,
-    ci,
   )
 }
 

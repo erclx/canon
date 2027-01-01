@@ -292,23 +292,26 @@ describe('mergeWhenReady over a held row', () => {
 })
 
 describe('mergeWhenReady waiting', () => {
-  it.each(['review-missing', 'review-open', 'ui-open', 'ci-pending'])(
-    'should hold %s until the limit and then name the row',
-    async (reason) => {
-      const run = start({
-        pulls: { '1': () => open(1) },
-        lifts: { 1: () => ({ reason, head: 'h1' }) },
-      })
+  it.each([
+    'review-missing',
+    'review-open',
+    'ui-open',
+    'ci-pending',
+    'full-run-pending',
+  ])('should hold %s until the limit and then name the row', async (reason) => {
+    const run = start({
+      pulls: { '1': () => open(1) },
+      lifts: { 1: () => ({ reason, head: 'h1' }) },
+    })
 
-      const result = await wave(run, ['1'])
+    const result = await wave(run, ['1'])
 
-      expect(result).toMatchObject({
-        reason: 'timeout',
-        rows: [{ number: 1, state: 'left', reason, needsSomeone: false }],
-      })
-      expect(run.minutes()).toBe(240)
-    },
-  )
+    expect(result).toMatchObject({
+      reason: 'timeout',
+      rows: [{ number: 1, state: 'left', reason, needsSomeone: false }],
+    })
+    expect(run.minutes()).toBe(240)
+  })
 
   it('should end at a shorter limit when one is named', async () => {
     const run = start({
@@ -335,6 +338,8 @@ describe('mergeWhenReady ending on a row that needs someone', () => {
   it.each([
     ['ci-failing', 'ci-failing'],
     ['ci-not-started', 'ci-not-started'],
+    ['full-run-missing', 'full-run-missing'],
+    ['full-run-failing', 'full-run-failing'],
     ['standing-stale', 'standing-stale'],
     ['standing-conflict', 'standing-conflict'],
     ['clear', 'not-marked-ready'],

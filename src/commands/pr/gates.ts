@@ -25,7 +25,12 @@ import {
   type DeviceClass,
   deviceConfigOf,
 } from '@/design/device-classes'
-import { type AppTableRead, readAppTable } from '@/config/app'
+import {
+  APP_CONFIG_REL,
+  type AppTableRead,
+  readAppTable,
+  readAppTableFrom,
+} from '@/config/app'
 import {
   DEFAULT_REEL_WIDTH,
   defaultReelWidth,
@@ -33,9 +38,18 @@ import {
   readChecklistBoxes,
 } from '@/pr/evidence'
 import {
+  fullRunOf,
+  fullRunSettingOf,
+  owesFullRun,
+  type FullRunReading,
+  type FullRunSetting,
+  type RawFullRun,
+} from '@/pr/full-run'
+import {
   type ChecksGate,
   type EvidenceGate,
   type EvidenceGateReel,
+  type GitRunner,
   type LiftRefusal,
   readsDrivableBox,
   UNWAIVABLE_REEL_SKIPS,
@@ -43,7 +57,7 @@ import {
 import { mergeStateOf, type RestPull } from '@/pr/rest'
 import { PROJECT_ROOT } from '@/roots/project'
 import { logWarn } from '@/cli/ui'
-import { GH_TIMEOUT_MS, PULL_REFUSALS, gh } from '@/commands/pr/pull'
+import { GH_TIMEOUT_MS, PULL_REFUSALS, gh, gitRunner } from '@/commands/pr/pull'
 
 export const LIFT_REFUSALS: Record<
   LiftRefusal | 'bad-wait' | 'gh-missing',
@@ -89,6 +103,12 @@ export const LIFT_REFUSALS: Record<
   'ci-stalled':
     'A workflow run on the tip has sat queued with no job past 10 minutes, and a cancel or rerun does not restart it. Close and reopen the pull request to start a fresh run.',
   'ci-timeout': 'A check run was still pending when --wait ran out.',
+  'full-run-missing':
+    'The base branch names a workflow under `[full-run]` whose whole run a merge needs, and none was started by hand at the last commit. Start one with the command the record carries as `next`.',
+  'full-run-pending':
+    'The full run at the last commit has yet to finish. Wait on it rather than starting another.',
+  'full-run-failing':
+    'The full run at the last commit did not pass. Fix what failed and push, which owes a new run.',
   'head-moved':
     'A push landed during the wait, so the gates cleared a commit that is no longer the head.',
   'ready-withdrawn':
@@ -516,6 +536,110 @@ export async function readRequiredChecks(
     return requiredChecks(JSON.parse(rules))
   } catch {
     return undefined
+  }
+}
+
+/** The base branch's config as text, undefined when git could not say whether it holds one. */
+async function readBaseConfig(
+  git: GitRunner,
+  ref: string,
+): Promise<{ readonly text?: string } | undefined> {
+  // Listed first, since `git show` fails alike on an absent file and a failed read.
+  const listed = await git([
+    'ls-tree',
+    '--full-tree',
+    '--name-only',
+    ref,
+    '--',
+    APP_CONFIG_REL,
+  ])
+  if (listed === undefined) return undefined
+  if (listed.trim() === '') return {}
+  const text = await git(['show', `${ref}:${APP_CONFIG_REL}`])
+  return text === undefined ? undefined : { text }
+}
+
+/** The paths the branch changed since it left the base, empty where no glob asks for them. */
+async function readOwingPaths(
+  git: GitRunner,
+  setting: FullRunSetting,
+  ref: string,
+  head: string,
+): Promise<readonly string[] | undefined> {
+  if (setting.paths.length === 0) return []
+  const changed = await git([
+    '-c',
+    'core.quotePath=false',
+    'diff',
+    '--name-only',
+    '--no-renames',
+    `${ref}...${head}`,
+  ])
+  return changed?.split('\n').filter((line) => line !== '')
+}
+
+/**
+ * Where the full run stands at `head`, off the table the base branch carries, so
+ * a pull request cannot drop its own gate. A base with no table asks GitHub
+ * nothing, and any read that fails answers undefined, which refuses.
+ */
+export async function readFullRun(
+  root: string,
+  pull: {
+    readonly base: string
+    readonly branch: string
+    readonly head: string
+  },
+): Promise<FullRunReading | undefined> {
+  const git = gitRunner(root)
+  const ref = `origin/${pull.base}`
+  const config = await readBaseConfig(git, ref)
+  if (config === undefined) {
+    logWarn(`full-run: ${APP_CONFIG_REL} could not be read at ${ref}`)
+    return undefined
+  }
+  const read = fullRunSettingOf(
+    readAppTableFrom(
+      {
+        read: (rel) => (rel === APP_CONFIG_REL ? config.text : undefined),
+        where: ref,
+      },
+      'full-run',
+    ),
+  )
+  if (read.kind === 'absent') return { state: 'not-owed' }
+  if (read.kind === 'broken') {
+    logWarn(`full-run: ${read.message}`)
+    return undefined
+  }
+
+  const { setting } = read
+  const changed = await readOwingPaths(git, setting, ref, pull.head)
+  if (changed === undefined) return undefined
+  if (!owesFullRun(setting, changed)) return { state: 'not-owed' }
+
+  const listing = await readJson<{ workflow_runs?: readonly RawFullRun[] }>(
+    root,
+    `actions/workflows/${setting.workflow}/runs?event=workflow_dispatch&head_sha=${pull.head}&per_page=100`,
+  )
+  if (!Array.isArray(listing?.workflow_runs)) {
+    logWarn(
+      `full-run: the runs of ${setting.workflow} could not be read, so check that the workflow exists on the default branch`,
+    )
+    return undefined
+  }
+  return fullRunOf({
+    setting,
+    branch: pull.branch,
+    head: pull.head,
+    runs: listing.workflow_runs,
+  })
+}
+
+/** Names a full run that passed only after a rerun, since what failed first may fail again on the base. */
+export function warnRerun(rerun: string | undefined): void {
+  if (rerun !== undefined) {
+    logWarn(`rerun: the full run passed only after a rerun, ${rerun}`)
   }
 }
 

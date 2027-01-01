@@ -7,6 +7,7 @@ import type {
   Standing,
 } from '@/pr/lift'
 import type { RebaseRead } from '@/pr/carry'
+import type { FullRunReading } from '@/pr/full-run'
 import type { ReviewRow } from '@/pr/review-scope'
 
 export const HEAD = '9b1f2c3d4e5f60718293a4b5c6d7e8f901234567'
@@ -54,6 +55,8 @@ export interface Fixture {
   standing?: Standing
   /** One reading per call, the last repeating. */
   checks?: readonly (ChecksGate | undefined)[]
+  /** One reading per call, the last repeating, null for a failed read. No run is owed when absent. */
+  fullRun?: readonly (FullRunReading | null)[]
   isMarked?: boolean
   isDrafted?: boolean
   /** What the read answers, null for one that failed. */
@@ -73,6 +76,7 @@ export interface Harness {
     rebases: (readonly [string, string])[]
     unmerged: (readonly [string, string])[]
     checks: number
+    fullRuns: (readonly [string, string])[]
     sleeps: number[]
   }
 }
@@ -86,6 +90,7 @@ export function makeApi(fixture: Fixture = {}): Harness {
     rebases: [] as (readonly [string, string])[],
     unmerged: [] as (readonly [string, string])[],
     checks: 0,
+    fullRuns: [] as (readonly [string, string])[],
     sleeps: [] as number[],
   }
   let clock = 0
@@ -97,6 +102,7 @@ export function makeApi(fixture: Fixture = {}): Harness {
     head: HEAD,
     body: '',
     isBot: false,
+    isRelease: false,
     ...fixture.pull,
   }
   const readings = fixture.checks ?? [{ state: 'passing', isConflicted: false }]
@@ -117,6 +123,13 @@ export function makeApi(fixture: Fixture = {}): Harness {
       const reading = readings[Math.min(calls.checks, readings.length - 1)]
       calls.checks += 1
       return reading
+    },
+    readFullRun: async (branch, head) => {
+      const answers = fixture.fullRun ?? [{ state: 'not-owed' }]
+      const answer =
+        answers[Math.min(calls.fullRuns.length, answers.length - 1)]
+      calls.fullRuns.push([branch, head])
+      return answer ?? undefined
     },
     markReady: async (nodeId) => {
       calls.marks.push(nodeId)
