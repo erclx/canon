@@ -10,6 +10,7 @@ import {
 } from '@/tasks/archive'
 import { liveTasks, locateTask } from '@/tasks/locate'
 import type { TrunkReader } from '@/tasks/trunk'
+import { RANK_VERB } from '@/tasks/validate/rank'
 import type {
   BoardGroup,
   Finding,
@@ -21,7 +22,6 @@ import {
   linkedTask,
   readPaths,
   sharesPath,
-  RANK_VERB,
   listTaskStems,
 } from '@/tasks/validate/read-board'
 

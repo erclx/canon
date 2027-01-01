@@ -9,6 +9,7 @@ import {
   readLaunch,
   RETIRED_COLUMNS,
 } from '@/tasks/board'
+import { RANK_VERB, RANK_VERB_WORDS } from '@/tasks/validate/rank'
 import {
   BOARD_GROUPS,
   type BoardGroup,
@@ -220,29 +221,6 @@ function readOrdinal(cell: string): OrdinalWord | 'last' | undefined {
 
   return LAST_AT_END.test(cell) ? 'last' : undefined
 }
-
-/** The verbs that rank a row, as words, so the finding can print the list the pattern is built from. */
-const RANK_VERB_WORDS = [
-  'leads',
-  'heads',
-  'opens',
-  'closes',
-  'trails',
-  'precedes',
-  'follows',
-  'outranks',
-  'sits under',
-  'sits above',
-  'sits below',
-  'ranked ahead of',
-  'ranked above',
-  'ranked below',
-] as const
-
-export const RANK_VERB = new RegExp(
-  `\\b(?:${RANK_VERB_WORDS.map((verb) => verb.replaceAll(' ', '\\s+')).join('|')})\\b`,
-  'i',
-)
 
 /** A phase label, the group a row opens or closes, or the sibling rows it is ranked among, each as the finding names it. */
 const RANK_OBJECT_FORMS = [
