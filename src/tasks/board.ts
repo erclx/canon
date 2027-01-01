@@ -1154,9 +1154,31 @@ export function checkRank(
   )
 }
 
+/** Reads the ids of every live session, undefined when that cannot be read. */
+type LiveRoster = () => Promise<ReadonlySet<string> | undefined>
+
 export interface PlaceOptions {
   readonly waiting?: string
   readonly position?: Position
+  /** Read only for a row with no plan, which enters In flight on a live worker alone. */
+  readonly roster?: LiveRoster
+}
+
+/**
+ * Refuses In flight to a row whose recorded worker is not read as live, since
+ * the board check reads the task alone and would take it as being planned.
+ */
+function checkPlanning(
+  stem: string,
+  worker: SessionEntry | undefined,
+  live: ReadonlySet<string> | undefined,
+): BoardRefused | undefined {
+  if (!worker || live?.has(worker.sessionId)) return undefined
+  return refuse(
+    'group-rule',
+    `${stem} links no live plan, and ${worker.name}, the last worker its task records, was not read as live, so nothing shows it being planned. Link its plan, or record the session that runs it with canon tasks session.`,
+    ['plan-unstated'],
+  )
 }
 
 /**
@@ -1176,6 +1198,13 @@ export async function placeTask(
   }
 
   const session = (await latestSession(root, stem))?.name
+  const planner =
+    group === 'In flight' ? await planningWorker(root, stem) : undefined
+  const unplanned = checkPlanning(
+    stem,
+    planner,
+    planner && (await options.roster?.()),
+  )
 
   const edit = (board: Board): Edited | BoardRefused => {
     const found = findRow(board, stem)
@@ -1197,6 +1226,7 @@ export async function placeTask(
       session,
     )
     const sameGroup = found?.group === group
+    if (unplanned && !sameGroup) return unplanned
     const kept = sameGroup && options.position === undefined
 
     const next = kept
@@ -1389,21 +1419,10 @@ function waitsMoved(root: string, board: Board): boolean {
 export interface PromoteOptions {
   readonly waiting?: string
   /**
-   * Reads the ids of every live session, undefined when that cannot be read.
-   * Without a reading, a recorded session counts as live.
+   * Without a reading, a recorded session counts as live on a planned row, and
+   * a row with no plan is refused.
    */
-  readonly roster?: () => Promise<ReadonlySet<string> | undefined>
-}
-
-async function namesLiveSession(
-  root: string,
-  stem: string,
-  roster: PromoteOptions['roster'],
-): Promise<boolean> {
-  const session = await latestSession(root, stem)
-  if (!session) return false
-  const live = await roster?.()
-  return live?.has(session.sessionId) ?? true
+  readonly roster?: LiveRoster
 }
 
 /** The command that returns a promoted row, carrying the blocker and Launch pick In flight has no cell for. */
@@ -1418,9 +1437,9 @@ function undoPromote({ stem, waiting = '', launch }: PlacedRow): string {
 }
 
 /**
- * Moves a row one group closer to `## In flight`, to its bottom. A move into In
- * flight with no live session stands and carries its undo, since a launch by
- * hand records the session later.
+ * Moves a row one group closer to `## In flight`, to its bottom, and straight
+ * there when its recorded worker is live. A planned row moved with no live
+ * session stands and carries its undo, since a launch by hand records it later.
  */
 export async function promoteTask(
   root: string,
@@ -1432,6 +1451,12 @@ export async function promoteTask(
     if (bad) return bad
   }
 
+  const session = await latestSession(root, stem)
+  const live = session && (await options.roster?.())
+  const isBuilt =
+    session?.name.startsWith(WORKER_PREFIX) && live?.has(session.sessionId)
+  const unplanned = checkPlanning(stem, await planningWorker(root, stem), live)
+
   let left: PlacedRow = { stem, label: stem, waiting: undefined }
   const outcome = await writeBoard(root, stem, (board) => {
     const found = findRow(board, stem)
@@ -1439,13 +1464,17 @@ export async function promoteTask(
 
     left = found.row
 
-    const target = PROMOTES_TO[found.group]
+    const target =
+      found.group === 'Needs a plan' && isBuilt
+        ? 'In flight'
+        : PROMOTES_TO[found.group]
     if (!target) {
       return refuse(
         'top-group',
         `${stem} already sits under In flight, the top group.`,
       )
     }
+    if (unplanned) return unplanned
 
     const kept =
       found.row.waiting && isOperatorHeld(found.row.waiting)
@@ -1466,7 +1495,7 @@ export async function promoteTask(
   })
 
   if (!outcome.ok || outcome.group !== 'In flight') return outcome
-  if (await namesLiveSession(root, stem, options.roster)) return outcome
+  if (session && (live?.has(session.sessionId) ?? true)) return outcome
   return { ...outcome, unrecorded: true, next: undoPromote(left) }
 }
 

@@ -1397,6 +1397,92 @@ describe('promoteTask', () => {
     })
   })
 
+  describe('a row whose worker writes its own plan', () => {
+    const SESSION = '22222222-2222-4222-8222-222222222222'
+    const promoteWith = (live?: readonly string[]) =>
+      promoteTask(ROOT, 'v1.0-one', {
+        roster: async () => (live ? new Set(live) : undefined),
+      })
+
+    async function seedUnplanned(session?: string): Promise<void> {
+      await seedTask('v1.0-one', { title: 'v1.0: One', session })
+      await seedBoard(...NEEDS_A_PLAN, '| [v1.0: One](v1.0-one.md) | a plan |')
+    }
+
+    it('should move straight to In flight while that worker is live', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      const outcome = await promoteWith([SESSION])
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        group: 'In flight',
+        from: 'Needs a plan',
+      })
+      expect(outcome).not.toHaveProperty('unrecorded')
+      expect(await readFile(orderingPath(ROOT), 'utf8')).toContain(
+        '| [v1.0: One](v1.0-one.md) | planning | worker-one |',
+      )
+    })
+
+    it('should stay when the worker is gone', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(await promoteWith([])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+      expect(await stemsUnder('Needs a plan')).toEqual(['v1.0-one'])
+    })
+
+    it('should stay when the live sessions cannot be read', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(await promoteWith(undefined)).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should stay when a live planner holds it', async () => {
+      await seedUnplanned(`planner-one (${SESSION})`)
+
+      expect(await promoteWith([SESSION])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should stay when no session is recorded', async () => {
+      await seedUnplanned()
+
+      expect(await promoteWith([SESSION])).toMatchObject({
+        ok: false,
+        reason: 'group-rule',
+      })
+    })
+
+    it('should not be placed under In flight once the worker is gone', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(
+        await placeTask(ROOT, 'v1.0-one', 'In flight', {
+          roster: async () => new Set(),
+        }),
+      ).toMatchObject({ ok: false, reason: 'group-rule' })
+    })
+
+    it('should be placed under In flight while the worker is live', async () => {
+      await seedUnplanned(`worker-one (${SESSION})`)
+
+      expect(
+        await placeTask(ROOT, 'v1.0-one', 'In flight', {
+          roster: async () => new Set([SESSION]),
+        }),
+      ).toMatchObject({ ok: true, group: 'In flight' })
+    })
+  })
+
   it('should refuse a row already under In flight', async () => {
     await seedPlan('one', ['a.ts'])
     await seedTask('v1.0-one', { plans: ['one'] })
