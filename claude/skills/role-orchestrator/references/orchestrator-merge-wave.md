@@ -63,7 +63,7 @@ Read `reason`, then the rows in state `left`, each with its own `reason` and `me
 
 | `reason`                     | Act                                                                                                              |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `merged`                     | Report the merges and what `release` says, then run the after-merge checklist                                    |
+| `merged`                     | Report the merges and `release`, then run the after-merge checklist, reading `main` once at the last merge       |
 | `needs-someone`              | Route each row reading `needsSomeone` per the next section, then run the same command again                      |
 | `timeout`                    | Report each row left and why, a `held` one included, and ask before running it again                             |
 | `no-pull` or `release-named` | Nothing merged, so correct the number that names nothing, or drop the release from the list for `--release`      |
