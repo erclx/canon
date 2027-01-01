@@ -6,6 +6,7 @@ import {
   cellHolder,
   linkTo,
   readPlanTargets,
+  readPullRequest,
   readSessions,
   resolveLivePlan,
   type SessionEntry,
@@ -463,14 +464,60 @@ async function livePlans(
   return [...new Set(paths)]
 }
 
+/** What a `Touches` cell reads on an In flight row whose session is still writing its plan. */
+export const PLANNING = 'planning'
+
+/** What opens a `Touches` cell from a linked plan until its pull request is recorded. */
+export const BUILDING_PREFIX = 'building, '
+
+/** The roster prefix of a session launched to build, whether or not it plans first. */
+const WORKER_PREFIX = 'worker-'
+
+/**
+ * The worker a task records while it links no live plan, which is what makes a
+ * row one being planned. A planner never builds, so it counts as no worker.
+ */
+function plannedBy(
+  text: string,
+  plans: readonly string[],
+): SessionEntry | undefined {
+  const session = cellHolder(readSessions(text))
+  const isWorker = session?.name.startsWith(WORKER_PREFIX) ?? false
+  return isWorker && plans.length === 0 ? session : undefined
+}
+
+/** Reads `plannedBy` off a task's file, undefined when the file is gone. */
+export async function planningWorker(
+  root: string,
+  stem: string,
+): Promise<SessionEntry | undefined> {
+  const task = locateTask(root, stem)
+  if (!task) return undefined
+
+  const text = await readFile(task.path, 'utf8')
+  return plannedBy(text, await livePlans(text, task.dir, root))
+}
+
+/** An In flight row's `Touches` cell, its phase worded until a pull request is recorded. */
+function flightTouches(
+  counted: string,
+  text: string,
+  plans: readonly string[],
+): string {
+  if (plannedBy(text, plans)) return PLANNING
+  const isPhaseOver = counted === '' || readPullRequest(text).length > 0
+  return isPhaseOver ? counted : `${BUILDING_PREFIX}${counted}`
+}
+
 /**
  * Derives the Task, Touches, and Plan cells from the task file and the plans
- * its `Plan:` line links. A gone task file keeps the label its row carried and
+ * its `Plan:` line links, `group` adding an In flight row's phase. A gone task file keeps the label its row carried and
  * derives nothing else, since `validate` reports the dead row.
  */
 export async function deriveCells(
   root: string,
   row: Pick<PlacedRow, 'stem' | 'label'>,
+  group?: BoardGroup,
 ): Promise<DerivedCells> {
   const task = locateTask(root, row.stem)
   if (!task) {
@@ -494,10 +541,12 @@ export async function deriveCells(
     label: planLabel(plan),
     target: linkTo(dir, plan),
   }))
+  const counted = touchesCell(paths, links)
 
   return {
     task: `[${titleOf(text) ?? (row.label || row.stem)}](${row.stem}.md)`,
-    touches: touchesCell(paths, links),
+    touches:
+      group === 'In flight' ? flightTouches(counted, text, plans) : counted,
     plan: planLinks(links),
     session: cellHolder(readSessions(text))?.name,
     paths,
@@ -556,7 +605,7 @@ export async function renderBoard(root: string, board: Board): Promise<string> {
     for (const { heading, rows } of tablesOf(board, group)) {
       const lines = await Promise.all(
         rows.map(async (row) => {
-          const derived = await deriveCells(root, row)
+          const derived = await deriveCells(root, row, group)
           return tableLine(
             columns.map((column) => cellFor(root, column, derived, row)),
           )
@@ -694,7 +743,7 @@ function derivedLaunch(
   pick: FlightPick | undefined,
   session: string | undefined,
 ): LaunchPick | undefined {
-  if (!pick || !session?.startsWith('worker-')) return undefined
+  if (!pick || !session?.startsWith(WORKER_PREFIX)) return undefined
   return { role: 'worker', ...pick, route: 'background', override: false }
 }
 

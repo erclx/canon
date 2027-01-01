@@ -11,7 +11,12 @@ import {
   tasksDir,
 } from '@/tasks/archive'
 import { type LocatedTask, locateTask } from '@/tasks/locate'
-import { deriveCells, renderedLength, WAITING_LIMIT } from '@/tasks/board'
+import {
+  deriveCells,
+  planningWorker,
+  renderedLength,
+  WAITING_LIMIT,
+} from '@/tasks/board'
 import {
   type Finding,
   type FolderClaim,
@@ -210,6 +215,7 @@ export async function rowPlan(
 
 async function checkPlans(
   rows: readonly BoardRow[],
+  planning: ReadonlySet<BoardRow>,
   root: string,
 ): Promise<Finding[]> {
   const running = rows.filter((row) => row.group === 'In flight')
@@ -220,6 +226,7 @@ async function checkPlans(
       if (read === undefined) return undefined
 
       if (!read.plan) {
+        if (planning.has(row)) return undefined
         return {
           kind: 'plan-unstated',
           group: row.group,
@@ -482,12 +489,16 @@ function planPath(target: string, dir: string, root: string): string {
  * Reports a `## In flight` row stating no file set. The `Touches` column is the
  * only place a row's set is written down, so a row stating none drops out of
  * every pair `checkSharedFiles` reads, and its merge order and reach go unread.
+ * A row being planned has no set to state yet.
  */
-function checkTouches(rows: readonly BoardRow[]): Finding[] {
+function checkTouches(
+  rows: readonly BoardRow[],
+  planning: ReadonlySet<BoardRow>,
+): Finding[] {
   const findings: Finding[] = []
 
   for (const row of rows.filter(
-    (candidate) => candidate.group === 'In flight',
+    (candidate) => candidate.group === 'In flight' && !planning.has(candidate),
   )) {
     // An absent column and an unreadable one both leave the row out of every pair, so both are reported.
     if (!row.touches || row.touches.length === 0) {
@@ -691,10 +702,11 @@ export async function checkStaleTouches(
     rows.map(async (row): Promise<Finding | undefined> => {
       if (row.touchesText === undefined || !row.stem) return undefined
 
-      const { touches } = await deriveCells(root, {
-        stem: row.stem,
-        label: row.label,
-      })
+      const { touches } = await deriveCells(
+        root,
+        { stem: row.stem, label: row.label },
+        row.group,
+      )
       if (touches === '') return undefined
       if (unlinkedTouches(touches) === unlinkedTouches(row.touchesText)) {
         return undefined
@@ -734,6 +746,21 @@ export async function declaredRows(
   )
 }
 
+/** The In flight rows whose session has still to link the plan it is writing. */
+async function planningRows(
+  rows: readonly BoardRow[],
+  root: string,
+): Promise<ReadonlySet<BoardRow>> {
+  const read = await Promise.all(
+    rows.map(async (row) =>
+      row.group === 'In flight' && row.stem
+        ? (await planningWorker(root, row.stem)) !== undefined
+        : false,
+    ),
+  )
+  return new Set(rows.filter((_, index) => read[index]))
+}
+
 /**
  * The claims a group name makes about a row, which the board verbs read off
  * the board they are about to write, so placing and validating cannot disagree.
@@ -742,9 +769,10 @@ export async function groupRuleFindings(
   rows: readonly BoardRow[],
   root: string,
 ): Promise<Finding[]> {
+  const planning = await planningRows(rows, root)
   return [
-    ...(await checkPlans(rows, root)),
+    ...(await checkPlans(rows, planning, root)),
     ...(await checkGroupClaims(rows, root)),
-    ...checkTouches(rows),
+    ...checkTouches(rows, planning),
   ]
 }

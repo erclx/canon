@@ -188,7 +188,7 @@ describe('recordSession', () => {
     await expect(
       readFile(join(tasksDir(ROOT), 'priority.md'), 'utf8'),
     ).resolves.toContain(
-      `| [v28.1: A task](${stem}.md) |  | worker-a (opus, high) |`,
+      `| [v28.1: A task](${stem}.md) | planning | worker-a (opus, high) |`,
     )
   })
 

@@ -2,7 +2,13 @@ import { existsSync, statSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { isReservedStem, tasksDir } from '@/tasks/archive'
-import { GROUP_COLUMNS, readLaunch, RETIRED_COLUMNS } from '@/tasks/board'
+import {
+  BUILDING_PREFIX,
+  GROUP_COLUMNS,
+  PLANNING,
+  readLaunch,
+  RETIRED_COLUMNS,
+} from '@/tasks/board'
 import {
   BOARD_GROUPS,
   type BoardGroup,
@@ -107,11 +113,17 @@ export function stemOf(target: string): string | undefined {
 }
 
 /**
- * A derived `Touches` cell without its plan links, as every board spelled it
- * before the count became one, so either form compares on count and folders.
+ * A derived `Touches` cell without its phase word or plan links, as every board
+ * spelled it before either, so each form compares on count and folders.
  */
 export function unlinkedTouches(cell: string): string {
-  return cell.trim().replace(LINKED_COUNT, '$1').replace(NAMED_PLANS, '')
+  const trimmed = cell.trim()
+  if (trimmed === PLANNING) return ''
+
+  const counted = trimmed.startsWith(BUILDING_PREFIX)
+    ? trimmed.slice(BUILDING_PREFIX.length)
+    : trimmed
+  return counted.replace(LINKED_COUNT, '$1').replace(NAMED_PLANS, '')
 }
 
 /**
