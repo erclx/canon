@@ -49,9 +49,12 @@ A reviewer reports that `canon sessions list --branch` returned no session or an
 
 ### No reviewer resolved
 
-A worker reports that the reviewer's sessionId resolved to no live session, or sends a re-review request with no reviewer named in its dispatch. Launch a fresh reviewer through the reviewer shape in `orchestrator-reviewer-launch.md`, never a pass in place, rather than messaging a name that no longer answers.
+A worker reports that the reviewer's sessionId resolved to no live session, or sends a re-review request with no reviewer named in its dispatch.
 
-A re-review this session sends goes to the reviewer that took the first pass. Message it to re-run `review-pr` for that number alone, and launch a fresh one only when none is live.
+- Reopen the reviewer when it held the first pass, since it still holds what that pass found, per `## Reopening a closed session` in `orchestrator-planner-reuse.md`
+- When that refuses, or no reviewer was named, launch a fresh one through the reviewer shape in `orchestrator-reviewer-launch.md`, never a pass in place
+
+A re-review this session sends goes to the reviewer that took the first pass. Message it to re-run `review-pr` for that number alone. When it is gone, reopen it the same way, and launch a fresh one only when that refuses.
 
 - Name the pass number in the request, counted per `${CLAUDE_SKILL_DIR}/../review-pr/references/later-pass.md`
 - From the third pass on, add no cases of your own to try, since the limit there is what lets the review end
