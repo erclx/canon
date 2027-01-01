@@ -1,6 +1,6 @@
 ---
 title: Body variants for the review comment
-description: The callout every body opens on, the Testing and reviewer blocks a pass may carry, and the close-out bodies for a pass carrying nothing, only minors, a withdrawal, or only answered reviewer requests
+description: The callout every body opens on, the Testing, reviewer, and left for later blocks a pass may carry, and the close-out bodies for a pass carrying nothing, only minors, a withdrawal, or only answered reviewer requests
 ---
 
 # Body variants
@@ -12,6 +12,7 @@ Step 4 of `review-pr`, beside `post.md`. That file names the body file and gives
 - [The callout](#the-callout)
 - [The testing block](#the-testing-block)
 - [The reviewer block](#the-reviewer-block)
+- [The left for later block](#the-left-for-later-block)
 - [Close-out bodies](#close-out-bodies)
 
 ## The callout
@@ -66,6 +67,23 @@ Every `## For the reviewer` bullet Step 3 read gets one bullet in the reviewer b
 </details>
 ```
 
+## The left for later block
+
+From the third pass on, each rare case the limit in `${CLAUDE_SKILL_DIR}/references/later-pass.md` let through gets one line here. The block goes after the prior findings on a close, and after the other blocks on an open pass.
+
+- It carries no severity and enters no count, so a pass holding nothing else takes `## Review closed`
+- Keep the opening sentence, since the worker reads this comment for work and must find none here
+- Each line names the surface, what happens, and the unusual run it takes, so the operator can ask for one back
+- Repeat a case an earlier pass left unless it was fixed, so the close names them all
+
+```markdown
+**Left for later**
+
+Noted for a later change. Nothing here is owed on this pull request.
+
+- `src/list/keys.ts`: two keys pressed within 100 ms select the wrong row, only while rows load slowly
+```
+
 ## Close-out bodies
 
 A pass carrying nothing at all takes `## Review closed` and a short body under a green callout, ending on the marker. Post a close-out even with nothing to report, since a review left with no closing comment reads as one nobody answered.
@@ -116,7 +134,7 @@ A pass carrying only minors is an ordinary finding-carrying pass, so it takes th
 
 ### A withdrawal
 
-A pass that closed by withdrawing a finding rather than reading its fix takes the `settled` callout, per the withdrawal rule in Step 3. The other sentence claims a fix landed, which credits work nobody did on the comment a reader treats as the verdict.
+A pass that closed by withdrawing a finding rather than reading its fix takes the `settled` callout, per `${CLAUDE_SKILL_DIR}/references/later-pass.md`. The other sentence claims a fix landed, which credits work nobody did on the comment a reader treats as the verdict.
 
 Write the withdrawal and the fact that settled it in place of the count line, keeping the heading and the marker. A finding with a thread takes that fact there too, per `${CLAUDE_SKILL_DIR}/references/threads.md`.
 

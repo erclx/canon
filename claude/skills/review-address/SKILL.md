@@ -40,6 +40,8 @@ Read the verdict off the record's `state` rather than off the exit.
 
 For each finding, implement the fix in the working tree. When a finding is a question or a conscious-accept rather than a defect, note the reply text instead of editing. Handle each finding independently, so one unresolved finding blocks no other.
 
+When a finding's `Cause:` line says it repeats an earlier fix, read `${CLAUDE_SKILL_DIR}/references/repeated-cause.md` before fixing it.
+
 ## Step 3: verify
 
 Run the project check (`bun run check` or the project's documented equivalent). Do not push a red follow-up.

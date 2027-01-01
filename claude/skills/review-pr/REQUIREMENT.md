@@ -34,6 +34,20 @@ A test that fails and then passes on a retry leaves the check green, so only the
 
 - Every pass names each test that passed only on a retry at the head it read, or says which job logs that could have shown one went unread
 
+### On a cause
+
+One cause fixed a symptom at a time reaches several pull requests, and a release can ship one of them.
+
+- A finding on how the code behaves names its cause apart from what was seen, and one that repeats a fix merged lately on the same files is marked so
+
+### On the first pass and the late ones
+
+Code misread as correct is never doubted, so doubt alone never runs it. A late pass can hold a pull request over a case hardly anyone meets.
+
+- A first pass over a high-risk change runs the one or two functions its safety rests on with random and broken input, and reports or explains each odd result
+- From the third pass on, a case only an unusual run reaches is named in the close and holds nothing
+- A fault met in normal use, a loss for good, a weakened test, and a broken project rule still hold on any pass
+
 ## Must not
 
 - Merge, which stays the human's decision

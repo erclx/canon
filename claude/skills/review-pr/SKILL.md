@@ -17,6 +17,7 @@ The threshold is stated here and nowhere else, and every other surface acting on
 
 - A pass carrying anything owed takes `## Review` and owes a dispatch to the session holding the branch, whether it is the first pass or the fourth
 - A pass carrying nothing at all takes `## Review closed` and owes none, so the latest heading reports whether work is owed
+- One exception binds from the third pass on, where a case only an unusual run reaches is noted rather than owed, per `${CLAUDE_SKILL_DIR}/references/later-pass.md`
 - Owed covers a finding at any severity, a Testing question, and an unanswered reviewer request alike, which keeps heading and dispatch together
 - Sending the dispatch is `role-reviewer`'s step, since this skill posts and stops. `role-orchestrator` sends it only where no live reviewer can.
 
@@ -144,19 +145,17 @@ On a first pass, confirm each `**Review focus:**` item the plan names against th
 
 ### The filter and the ladder
 
-Apply the high-signal filter: flag only what will cause incorrect behavior, break a documented rule, or mislead a downstream feature. If uncertain, run the branch's code per `${CLAUDE_SKILL_DIR}/references/run-the-branch.md` or do not flag.
+Apply the high-signal filter: flag only what will cause incorrect behavior, break a documented rule, or mislead a downstream feature. If uncertain, run the branch's code or do not flag. Run it too on a first pass over a high-risk change, both per `${CLAUDE_SKILL_DIR}/references/run-the-branch.md`.
 
 Use severity: `critical` (blocks merge), `should-fix` (fix before merge), `minor` (blocks nothing). The ladder ranks a finding and decides nothing about who acts, since every grade takes the open heading and owes a dispatch.
 
+### The cause
+
+Read `${CLAUDE_SKILL_DIR}/references/repeated-cause.md` for a finding on how the code behaves, and when the change is itself a fix. It says how to name the cause and check it against recent fixes.
+
 ### A later pass
 
-A later pass applies the same axes to the delta, and adds one check the first cannot make: did each prior finding land, and did the fix regress anything it touched. Settle each open thread per `${CLAUDE_SKILL_DIR}/references/threads.md`. Its own findings count the same, so a pass raising one is not a close-out at any severity.
-
-A prior finding can also be settled by argument, such as a reply naming the plan question that declined it or a constraint this session could not see. That withdraws the finding or moves its grade.
-
-- State the outcome in the finding's thread, or in the body where it has none, naming the fact that produced it
-- Dropping it silently leaves a withdrawal indistinguishable from an oversight, and the reasoning leaves with the session that heard it
-- A withdrawal leaves the count, so a pass that withdrew every finding is a close-out. Write the withdrawal into the body rather than Step 4's short close-out line, which would credit a fix nobody made.
+On any pass but the first, read `${CLAUDE_SKILL_DIR}/references/later-pass.md` before grading a finding. It carries the check on each prior finding, the way one is settled by argument, and the limit from the third pass.
 
 ## Step 4: post to the PR
 
@@ -177,4 +176,5 @@ The counts cover findings alone, so a pass whose only output was a question or a
 
 - Add `N Testing question(s) raised.` to that line when the Step 3 check raised any
 - Add `N reviewer request(s) answered.` when the PR body carried a `## For the reviewer` section
+- Name each case the body left under `**Left for later**`, with a row title and the surface it sits on
 - Report the merge decision as a plain recommendation in chat (merge, or address findings first). Do not merge.

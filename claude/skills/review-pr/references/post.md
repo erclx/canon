@@ -65,6 +65,7 @@ X critical, Y should-fix, Z minor. Reviewed against project docs and the board.
 
 - **should-fix** ([line 12](<repo-url>/blob/<headRefOid>/path/to/file.ext#L12)): what breaks, in one sentence.
   - the fact that proves it, with its link
+  - Cause: why the code lets it happen
   - Fix: the change
 - **minor** ([lines 30-34](<repo-url>/blob/<headRefOid>/path/to/file.ext#L30-L34)): what breaks, in one sentence.
   - Fix: the change
@@ -105,6 +106,7 @@ Read `${CLAUDE_SKILL_DIR}/references/threads.md` before writing a finding, since
 
 - The subject is one sentence under 200 characters, naming what breaks rather than how the pass found it
 - At most one nested bullet carries the fact that proves it, with its link, and the last one opens on `Fix:`
+- A fault in how the code behaves adds a `Cause:` bullet before `Fix:`, per `${CLAUDE_SKILL_DIR}/references/repeated-cause.md`
 - A nested bullet stays under 200 characters too, since `canon labels scan` measures it as a bullet of its own
 
 A Testing question or a `## For the reviewer` bullet Step 3 read takes its own block after the file blocks, per `${CLAUDE_SKILL_DIR}/references/body-variants.md`. A request or a focus case that fails leaves `<details>` and becomes a finding.
@@ -168,13 +170,11 @@ GitHub stamps `submittedAt` at submission, not at read, and `commit.oid` too unp
 
 - `canon pr review-state` is the one place it is parsed, so Step 2 and the orchestrator poll read one answer rather than each copying the format
 - It is inert data, so `canon labels scan` has nothing to fire on
-- Confirm that against the posted body, since a phase label or board identifier inside a commit sha is not a shape either scan was written against
 
 ### The scan
 
 `canon pr post` scans the body file and posts that same text in one call, so no scan runs ahead of it. It applies the rule in `${CLAUDE_SKILL_DIR}/../git-pr/references/publish.md` and refuses `scan-failed` with the hits, sending nothing, so fix the file and run it again.
 
-- A finding phrased against an internal phase label is what the label half of the scan catches here
 - A `density` entry on the record is a finding too, naming a long bullet, paragraph, or run by its line, though it never blocks the post
 - On one, fix the file and replace the post with `canon pr post <number> --body-file <body-file> --edit-review <id> --json`, taking the record's `id`
 

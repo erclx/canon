@@ -15,7 +15,7 @@ Each launch also restates the reviewer's bounds, though they belong to the role.
 
 - The role is asserted, with writes bounded to the pass's comment and body file and a code review's risk label. Tracked files, branches, worktrees, the board, and commits stay outside, bar a review copy
 - Every file a finding rests on is read through `git show <head>:<path>`, launch facts are inputs, a task list tracks steps, and a first code pass on a changed screen settles the operator's note
-- The fix, the merge, and any lift but `canon pr lift` are refused whoever asks, naming each owner. A close lifts and sends the reason, unless a started other review is open and no retried test is owed.
+- The fix, the merge, and any lift but `canon pr lift` are refused, naming each owner. A close lifts and reports, rare cases as rows, unless a started other review is open with no retry or row owed.
 - An open pass sends the worker the `review-address` dispatch and this session's id, else the controller the cause, and an unpinned UI pass sends its start message first
 - A re-review stays with the reviewer that took the first pass while it is live, and a block goes to a live controller as a message and ends the turn
 

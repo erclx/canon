@@ -53,6 +53,8 @@ A worker reports that the reviewer's sessionId resolved to no live session, or s
 
 A re-review this session sends goes to the reviewer that took the first pass. Message it to re-run `review-pr` for that number alone, and launch a fresh one only when none is live.
 
+- Name the pass number in the request, counted per `${CLAUDE_SKILL_DIR}/../review-pr/references/later-pass.md`
+- From the third pass on, add no cases of your own to try, since the limit there is what lets the review end
 - Find it through `canon sessions list --json` by a `reviewer-<project>-` name whose trailing numbers include the pull request's number
 - Match among the trailing numbers rather than the whole name, since a batch reviewer's name lists every number it holds
 - Find a wave reviewer by the id on the task's `Sessions:` line, since its name carries a wave and no number

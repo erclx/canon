@@ -9,7 +9,7 @@ description: What the review return leg is for, the gaps it closes, and why the 
 
 Without this skill, review findings are worked in whatever order the author read them and the thread never records which landed. A reply posted before the push describes code the remote does not have. A failing check is treated as separate from the review, so the follow-up answers every comment and leaves continuous integration red.
 
-A branch goes stale as `main` moves, and nothing rebases it, so every finding closes and the pull request still cannot merge. Merging a generated file by hand yields a diff the next regen discards. A declined finding's reason lives in a session that ends, so the thread keeps no record of it.
+A branch goes stale as `main` moves, and nothing rebases it, so every finding closes and the pull request still cannot merge. A cause fixed in one place comes back in another. Merging a generated file by hand yields a diff the next regen discards. A declined finding's reason lives in a session that ends, so the thread keeps no record of it.
 
 ## Must
 
@@ -20,6 +20,7 @@ Each fix lands verified and on a current base.
 - A failing check is handled as a finding beside the review comments, each finding independently, and the fixes are verified before the push
 - Staleness is tested on every invocation, and the branch rebases onto `origin/main` before the push when it no longer merges or `main` changed a file it writes
 - A conflict keeps both sides and rebuilds a generated file through the project check
+- A finding marked as a repeated cause gets every place that cause reaches listed, then fixed together or reported as one row
 
 ### The push and the reply
 
