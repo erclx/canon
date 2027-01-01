@@ -158,10 +158,8 @@ async function collectSubCatalogs(dir: string): Promise<SubCatalog[]> {
   return catalogs
 }
 
-interface Section {
-  readonly heading?: string
-  readonly lines: string[]
-}
+const FOLDERS_HEADING = 'Folders'
+const FILES_HEADING = 'Files'
 
 function renderIndex(
   head: IndexHead,
@@ -172,44 +170,46 @@ function renderIndex(
   const folders = [...subCatalogs]
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map(formatSubCatalog)
-  const fileSections = groupFiles(entries)
   const isMixed = folders.length > 0 && entries.length > 0
+  const hasCategories = entries.some((entry) => Boolean(entry.category))
 
-  const sections: Section[] = isMixed
-    ? [
-        { heading: 'Folders', lines: folders },
-        ...fileSections.map((section) => ({
-          ...section,
-          heading: section.heading ?? 'Files',
-        })),
-      ]
-    : [{ lines: folders }, ...fileSections]
+  const intro = `${head.raw}\n\n# ${head.title}\n\n${head.subtitle}\n`
+  if (!isMixed && !hasCategories) {
+    const lines = [...folders, ...entries.map(formatEntry)]
+    return lines.length > 0 ? `${intro}\n${lines.join('')}` : intro
+  }
+
+  // Keyed by heading, so a category named Folders joins the folders instead of repeating the header.
+  const sections = new Map<string, string[]>()
+  if (folders.length > 0) sections.set(FOLDERS_HEADING, folders)
+  for (const heading of fileHeadings(entries)) {
+    const lines = entries
+      .filter((entry) => headingOf(entry) === heading)
+      .map(formatEntry)
+    sections.set(heading, [...(sections.get(heading) ?? []), ...lines])
+  }
 
   return [
-    `${head.raw}\n\n# ${head.title}\n\n${head.subtitle}\n`,
-    ...sections
-      .filter((section) => section.lines.length > 0)
-      .map(formatSection),
+    intro,
+    ...[...sections].map(
+      ([heading, lines]) => `## ${heading}\n\n${lines.join('')}`,
+    ),
   ].join('\n')
 }
 
-function groupFiles(entries: IndexEntry[]): Section[] {
-  const categories = [
-    ...new Set(entries.map((entry) => entry.category).filter(Boolean)),
-  ].sort() as string[]
-  if (categories.length === 0) return [{ lines: entries.map(formatEntry) }]
-
-  return categories.map((category) => ({
-    heading: category,
-    lines: entries
-      .filter((entry) => entry.category === category)
-      .map(formatEntry),
-  }))
+function headingOf(entry: IndexEntry): string {
+  return entry.category || FILES_HEADING
 }
 
-function formatSection(section: Section): string {
-  const heading = section.heading ? `## ${section.heading}\n\n` : ''
-  return heading + section.lines.join('')
+/** Sorts the headings by name, with the Files one last when a file names no category. */
+function fileHeadings(entries: IndexEntry[]): string[] {
+  const headings = [...new Set(entries.map(headingOf))].sort()
+  if (entries.every((entry) => Boolean(entry.category))) return headings
+
+  return [
+    ...headings.filter((heading) => heading !== FILES_HEADING),
+    FILES_HEADING,
+  ]
 }
 
 function formatSubCatalog(catalog: SubCatalog): string {

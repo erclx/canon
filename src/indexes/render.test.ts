@@ -166,6 +166,66 @@ describe('computeIndex', () => {
     })
   })
 
+  it('should list files with no category last, under a Files header', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'loose.md', { title: 'Loose', description: 'No topic' })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Zebra',
+    })
+
+    const result = await computeIndex(root)
+
+    expect(result.ok && result.content).toContain(
+      'One line each\n\n## Zebra\n\n- [Page](page.md): A page\n\n## Files\n\n- [Loose](loose.md): No topic\n',
+    )
+  })
+
+  it('should share one header between a Files category and files with none', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'loose.md', { title: 'Loose', description: 'No topic' })
+    writeEntry(root, 'named.md', {
+      title: 'Named',
+      description: 'Named topic',
+      category: 'Files',
+    })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Zebra',
+    })
+
+    const result = await computeIndex(root)
+
+    expect(result.ok && result.content).toContain(
+      'One line each\n\n## Zebra\n\n- [Page](page.md): A page\n\n' +
+        '## Files\n\n- [Loose](loose.md): No topic\n- [Named](named.md): Named topic\n',
+    )
+  })
+
+  it('should share one header between a Folders category and the folders', async () => {
+    writeIndex(root, 'Docs', 'One line each')
+    writeEntry(root, 'about.md', {
+      title: 'About',
+      description: 'On folders',
+      category: 'Folders',
+    })
+    writeEntry(root, 'page.md', {
+      title: 'Page',
+      description: 'A page',
+      category: 'Alpha',
+    })
+    writeIndex(join(root, 'child'), 'Child', 'Nested catalog')
+
+    const result = await computeIndex(root)
+
+    expect(result.ok && result.content).toContain(
+      'One line each\n\n## Folders\n\n- [Child](child/index.md): Nested catalog\n- [About](about.md): On folders\n\n' +
+        '## Alpha\n\n- [Page](page.md): A page\n',
+    )
+  })
+
   it('should report every sibling missing a required field', async () => {
     writeIndex(root, 'Docs', 'One line each')
     writeEntry(root, 'bad.md', { title: 'NoDescription' })
