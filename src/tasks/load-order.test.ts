@@ -1,6 +1,7 @@
+import { execa } from 'execa'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 const TASKS = import.meta.dirname
 
@@ -9,14 +10,19 @@ const files = readdirSync(TASKS, { recursive: true, encoding: 'utf8' })
   .sort()
 
 /**
- * These files import each other in a circle, so a value one of them reads from
- * another while loading is unset under some orders and throws. Which order a
- * suite hits is chance, so each file here takes its turn at loading first.
+ * These files import each other in a circle, so a value one reads from another
+ * while loading can be unset. Each loads in a Bun process of its own, since Bun
+ * throws on that read where Vitest hands back `undefined` and lets it pass.
  */
 describe('load order', () => {
   it.each(files)('should load %s first without a crash', async (file) => {
-    vi.resetModules()
+    const script = `await import(${JSON.stringify(join(TASKS, file))})`
 
-    await expect(import(join(TASKS, file))).resolves.toBeDefined()
+    const { exitCode, stderr } = await execa('bun', ['-e', script], {
+      cwd: TASKS,
+      reject: false,
+    })
+
+    expect(exitCode, stderr).toBe(0)
   })
 })
