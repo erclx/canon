@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.188.0](https://github.com/erclx/canon/compare/v5.187.0...v5.188.0) (2027-01-01)
+
+
+### Features
+
+* **pr:** post the evidence comments in one command ([#4137](https://github.com/erclx/canon/issues/4137)) ([6dde312](https://github.com/erclx/canon/commit/6dde3125d3e2ac47ab045ffaed3bd3f08c2bde86))
+* **records:** refuse test pull requests in a project's repository ([#4136](https://github.com/erclx/canon/issues/4136)) ([cf95822](https://github.com/erclx/canon/commit/cf958221c09ab15616312e5ce93fa05650704198))
+* **review-pr:** dig deeper on a first review and end later ones sooner ([#4138](https://github.com/erclx/canon/issues/4138)) ([a3094b8](https://github.com/erclx/canon/commit/a3094b8613fe069feee21cdbfbef814225c1ca77))
+* **role-orchestrator:** read the run on main after every merge ([#4135](https://github.com/erclx/canon/issues/4135)) ([fbf1b7b](https://github.com/erclx/canon/commit/fbf1b7beacc9815ccdb2e010c55a38cdb80e2b5e))
+
 ## [5.187.0](https://github.com/erclx/canon/compare/v5.186.0...v5.187.0) (2026-12-31)
 
 
