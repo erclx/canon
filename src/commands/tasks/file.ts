@@ -1,16 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { type Command } from 'commander'
 import { intro, logAdd, logInfo, logStep, logWarn, outro } from '@/cli/ui'
-import { shellQuote } from '@/cli/shell-quote'
 import { collectText, reportRecord } from '@/commands/tasks/record'
 import { mainWorktreeRoot } from '@/git/worktree'
-import { INDEX_FILE } from '@/indexes/walk'
 import { day } from '@/records/size'
 import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
 import { tasksDir } from '@/tasks/archive'
 import { type FileOptions, type FileOutcome, fileNewTask } from '@/tasks/file'
 import { addFinding, type FindingOutcome } from '@/tasks/finding'
+import { lineWarning, refreshCommand } from '@/tasks/list-line'
 
 interface FileCommandOptions extends Omit<FileOptions, 'outcomes' | 'checks'> {
   readonly outcome: readonly string[]
@@ -67,9 +65,12 @@ function reportFile(
     return reportRecord('canon tasks file', outcome, emitJson, root)
   }
 
-  const stale = `The task list could not be refreshed. Read why with: canon indexes regen --no-stage --root ${shellQuote(root)} ${shellQuote(join(tasksDir(root), INDEX_FILE))}`
+  const stale = `The task list could not be refreshed. Read why with: ${refreshCommand(root, tasksDir(root))}`
+  const faulty =
+    outcome.lineFaults && lineWarning(root, outcome.path, outcome.lineFaults)
   if (emitJson) {
     process.stdout.write(`${JSON.stringify({ ...outcome, root })}\n`)
+    if (faulty) process.stderr.write(`${faulty}\n`)
     if (!outcome.indexed) process.stderr.write(`${stale}\n`)
     return 0
   }
@@ -77,12 +78,14 @@ function reportFile(
   intro('canon tasks file')
   logStep(outcome.stem)
   logAdd(outcome.path)
+  logInfo(`task list line: ${outcome.line}`)
   for (const body of outcome.outcomes) logInfo(body)
   if (outcome.position !== null) {
     logInfo(`sits at ${outcome.position} under ${outcome.group}`)
   } else if (outcome.group !== null) {
     logInfo('sits on the backlog')
   }
+  if (faulty) logWarn(faulty)
   if (outcome.next) logWarn(`It has no row yet. Place it with: ${outcome.next}`)
   if (!outcome.indexed) logWarn(stale)
   outro()
@@ -133,7 +136,7 @@ export function registerFile(tasks: Command): void {
     .requiredOption('--title <text>', 'Task title, without its phase label')
     .requiredOption(
       '--problem <text>',
-      'What is wrong or missing and who it affects, on one line, or - to read it on stdin',
+      'What is wrong or missing and who it affects, on one line, or - to read it on stdin. Its first sentence becomes the task list line',
     )
     .option(
       '--outcome <text>',
@@ -170,6 +173,11 @@ export function registerFile(tasks: Command): void {
         'Beside other rows, --waiting says what the row ranks against, as in',
         "'Follows v28.1'. Move it afterwards with canon tasks move.",
         '',
+        'The first sentence of --problem becomes the line the task list shows,',
+        'so it has to say what is wrong on its own. One over 200 characters or',
+        'naming two or more files is filed with a warning that says how to',
+        'change it.',
+        '',
         'With no --outcome the title stands in as one, and the outcomes of a',
         'later plan replace it. A refusal leaves no task file and no row behind,',
         'though the label it claimed may stay reserved.',
@@ -179,8 +187,10 @@ export function registerFile(tasks: Command): void {
         '',
         'Record fields: stem, path, outcomes as the task carries them, group',
         '(Needs a plan, backlog, or null), position (null off the board), indexed',
-        '(false when the task list could not be refreshed), next (the command',
-        'that places a task filed with no --group), and root.',
+        '(false when the task list could not be refreshed), line (what the task',
+        'list shows), lineFaults (long or file-names, absent when there is',
+        'none), next (the command that places a task filed with no --group), and',
+        'root.',
         '',
         'Refusals, read off `reason`:',
         '  no-origin        no origin named, or a folder that does not exist',

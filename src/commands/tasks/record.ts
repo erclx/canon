@@ -27,6 +27,7 @@ import {
   type SplitSuccess,
   splitTask,
 } from '@/tasks/split'
+import { lineWarning } from '@/tasks/list-line'
 import { resolveSessions } from '@/sessions/resolve'
 import {
   intro,
@@ -794,7 +795,7 @@ function reportSplit(
   }
 
   if (emitJson) {
-    warnAfterSplit(outcome)
+    warnAfterSplit(outcome, root)
     process.stdout.write(`${JSON.stringify(splitRecordFor(outcome, root))}\n`)
     return 0
   }
@@ -809,19 +810,20 @@ function reportSplit(
         : `${row.stem} already holds ${row.plan}`,
     )
     if (row.action === 'filed') logAdd(relative(root, row.path))
+    if (row.line) logInfo(`task list line: ${row.line}`)
     for (const body of row.outcomes) logInfo(body)
     logInfo(
       `board row ${row.board.placed ? '' : 'not placed, '}${row.board.note}`,
     )
   }
-  warnAfterSplit(outcome)
+  warnAfterSplit(outcome, root)
   outro()
 
   return 0
 }
 
 /** What a person still has to act on, on stderr in both modes. */
-function warnAfterSplit(outcome: SplitSuccess): void {
+function warnAfterSplit(outcome: SplitSuccess, root: string): void {
   const { stem } = outcome
   for (const body of outcome.unplaced) {
     logWarn(`${stem} keeps "${body}", which belongs to no single plan's row.`)
@@ -837,7 +839,8 @@ function warnAfterSplit(outcome: SplitSuccess): void {
       `${waiting} still waits on ${stem} alone. Reword it if it needs another row: canon tasks block ${waiting} "<what it waits on now>"`,
     )
   }
-  for (const { stem: row, action, board } of outcome.rows) {
+  for (const { stem: row, path, action, board, lineFaults } of outcome.rows) {
+    if (lineFaults) logWarn(lineWarning(root, path, lineFaults))
     if (board.next)
       logWarn(
         `${row} has no row on the board. ${board.note} Place it with: ${board.next}`,
@@ -1225,6 +1228,11 @@ export function registerRecord(tasks: Command): void {
         'The findings, the Issue: and other origin lines, and the sessions stay',
         'on the task. `issues` names each number left there, since the merge of',
         'that row closes it. Each new task links the one it came from.',
+        '',
+        'The first sentence of each plan becomes the line the task list shows for',
+        'its new task, as `line` under `rows`. One over 200 characters or naming',
+        'two or more files adds `lineFaults` and a warning that says how to',
+        'change it.',
         '',
         'The task is trimmed last. After a stop halfway, run the same command',
         'again. A plan another live task links is not filed twice, and reads',

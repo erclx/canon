@@ -23,6 +23,7 @@ import { validateRecords } from '@/records/validate'
 import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
 import { type BranchOutcome, planBranch } from '@/tasks/branch'
 import { type FromPlanOutcome, taskFromPlan } from '@/tasks/from-plan'
+import { lineWarning } from '@/tasks/list-line'
 import {
   type CitationOutcome,
   type PlanCitations,
@@ -554,7 +555,11 @@ function reportFromPlan(
       ? 'already carries every outcome this plan states.'
       : `${outcome.action} ${outcome.path} from ${outcome.plan}.`,
   )
+  if (outcome.line) logInfo(`task list line: ${outcome.line}`)
   for (const body of outcome.outcomes) logInfo(body)
+  if (outcome.lineFaults) {
+    logWarn(lineWarning(root, outcome.path, outcome.lineFaults))
+  }
   if (outcome.action !== 'filed' && Object.keys(options).length > 0) {
     logWarn(
       'The task was already there, so its title and origin lines were left as they are.',
@@ -1218,6 +1223,11 @@ export function registerPlans(tasks: Command): void {
         'and regenerates the board index. It places no row, so run canon tasks',
         'place next. An issue several plans share is written only when passed.',
         '',
+        'The first sentence of the paragraph under the plan title becomes the',
+        'line the task list shows, so it has to say what is wrong on its own.',
+        'One over 200 characters or naming two or more files is filed with a',
+        'warning that says how to change it.',
+        '',
         'A task already linking the plan is filled rather than filed again. One',
         'open outcome repeating the task title, beside any operator checks, is the',
         'stand-in a row is filed with, so the outcomes of the plan replace it, and',
@@ -1225,7 +1235,9 @@ export function registerPlans(tasks: Command): void {
         'title and origin lines stay, and a second run changes nothing.',
         '',
         'Record fields: action (filed, filled, or unchanged), stem, path, plan,',
-        'and outcomes, each as the task carries it.',
+        'and outcomes, each as the task carries it. A task it filed adds line',
+        '(what the task list shows) and lineFaults (long or file-names, absent',
+        'when there is none).',
         '',
         'Refusals, read off `reason`:',
         '  no-outcomes      the plan states no outcome under ## Outcomes',

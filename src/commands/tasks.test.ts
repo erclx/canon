@@ -484,7 +484,7 @@ describe('canon tasks split --json', () => {
     for (const slug of ['a', 'b']) {
       writeFileSync(
         join(root, '.canon', 'plans', `feature-${slug}.md`),
-        `# Feature: ${slug}\n\nWhy.\n\n## Outcomes\n\n- ${slug} works\n`,
+        `# Feature: ${slug}\n\nThe x.ts and y.ts files differ.\n\n## Outcomes\n\n- ${slug} works\n`,
       )
     }
     writeFileSync(
@@ -529,6 +529,8 @@ describe('canon tasks split --json', () => {
           plan: '.canon/plans/feature-b.md',
           action: 'filed',
           outcomes: ['Outcome: b works'],
+          line: 'The x.ts and y.ts files differ.',
+          lineFaults: ['file-names'],
           board: { placed: false },
         },
       ],
@@ -538,6 +540,7 @@ describe('canon tasks split --json', () => {
     })
     expect(result.stderr).toContain('Outcome: stray')
     expect(result.stderr).toContain('#4')
+    expect(result.stderr).toContain('names two or more files')
     expect(result.stderr).toContain('canon tasks place v01.1-b')
     expect(result.stderr).toContain('canon tasks place v1.0-one')
   })
@@ -618,6 +621,7 @@ describe('canon tasks from-plan', () => {
     )
     return {
       exitCode: result.exitCode,
+      stderr: result.stderr,
       record: JSON.parse(result.stdout) as Record<string, unknown>,
     }
   }
@@ -645,6 +649,37 @@ describe('canon tasks from-plan', () => {
     ).toContain('Issue: #4\n')
   })
 
+  it('should warn on a line naming two files beside the record', async () => {
+    writeFileSync(
+      join(root, '.canon', 'plans', 'feature-a.md'),
+      '# Feature: A\n\nThe x.ts and y.ts files differ.\n\n## Outcomes\n\n- It works\n',
+    )
+
+    const { record, stderr } = await runFromPlan(['a'])
+
+    expect(record).toMatchObject({
+      line: 'The x.ts and y.ts files differ.',
+      lineFaults: ['file-names'],
+    })
+    expect(stderr).toContain('names two or more files')
+  })
+
+  it('should print the line without --json', async () => {
+    writeFileSync(
+      join(root, '.canon', 'plans', 'feature-a.md'),
+      '# Feature: A\n\nRows sit in file order. More.\n\n## Outcomes\n\n- It works\n',
+    )
+
+    const result = await execa(
+      process.execPath,
+      [CLI, 'tasks', 'from-plan', 'a', '--root', root],
+      { cwd: root, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.stderr).toContain('Rows sit in file order.')
+    expect(result.stderr).not.toContain('More.')
+  })
+
   it('should exit 1 with the reason on a plan stating no outcomes', async () => {
     writeFileSync(
       join(root, '.canon', 'plans', 'feature-a.md'),
@@ -661,7 +696,10 @@ describe('canon tasks from-plan', () => {
 describe('canon tasks file', () => {
   let root: string
 
-  async function runFile(args: string[]) {
+  async function runFile(
+    args: string[],
+    input = '`canon tasks list` ignores $ORDER.\n',
+  ) {
     const result = await execa(
       process.execPath,
       [
@@ -681,7 +719,7 @@ describe('canon tasks file', () => {
         cwd: root,
         reject: false,
         timeout: RUN_TIMEOUT_MS,
-        input: '`canon tasks list` ignores $ORDER.\n',
+        input,
       },
     )
     return {
@@ -737,6 +775,43 @@ describe('canon tasks file', () => {
     expect(readFileSync(String(record.path), 'utf8')).toContain(
       '\n`canon tasks list` ignores $ORDER.\n',
     )
+  })
+
+  it('should warn on a long line on stderr beside a clean record', async () => {
+    const problem = `${'a'.repeat(200)}.`
+
+    const { exitCode, record, stderr } = await runFile(
+      ['--issue', '4', '--group', 'backlog'],
+      problem,
+    )
+
+    expect(exitCode).toBe(0)
+    expect(record).toMatchObject({ line: problem, lineFaults: ['long'] })
+    expect(stderr).toContain('over 200 characters')
+    expect(stderr).toContain(join(root, '.canon', 'tasks', 'backlog'))
+  })
+
+  it('should print the line without --json', async () => {
+    const result = await execa(
+      process.execPath,
+      [
+        CLI,
+        'tasks',
+        'file',
+        '--title',
+        'Sort',
+        '--problem',
+        'Rows sit in file order. More.',
+        '--issue',
+        '4',
+        '--root',
+        root,
+      ],
+      { cwd: root, timeout: RUN_TIMEOUT_MS },
+    )
+
+    expect(result.stderr).toContain('Rows sit in file order.')
+    expect(result.stderr).not.toContain('More.')
   })
 
   it('should exit 1 with the reason when no origin is named', async () => {
