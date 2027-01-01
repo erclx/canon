@@ -544,9 +544,6 @@ describe('canon sessions read', () => {
   })
 })
 
-// Carries no `pidDomain` and no start time, so the row takes the pid probe on
-// any platform and only an accepting socket can confirm it. The namespace cases
-// below skip without `/proc`, leaving the listener row unproven off Linux.
 describe('canon sessions reopen', () => {
   const CLOSED = 'd78bd4ad-e0fd-4d67-a0e1-74a5a3098663'
   const STUB = join(REPO_ROOT, 'src/sessions/fixtures/claude-reopen.sh')
@@ -695,6 +692,9 @@ describe('canon sessions reopen', () => {
   })
 })
 
+// Carries no `pidDomain` and no start time, so the row takes the pid probe on
+// any platform and only an accepting socket can confirm it. The namespace cases
+// below skip without `/proc`, leaving the listener row unproven off Linux.
 describe('canon sessions list on a machine without a pid namespace', () => {
   it('should confirm a row whose socket accepts and say the listener decided it', async () => {
     const socket = join(DIR, 'local.sock')

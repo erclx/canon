@@ -69,7 +69,7 @@ export function registerReopen(sessions: Command): void {
         '"no-list" (claude agents could not be read), "keeps-settings" (an option',
         'on a stopped session), and "no-settings" (the log names no model or',
         'effort, so pass both).',
-        'Failure reasons: "launch-failed" (claude printed no id) and',
+        'Failure reasons: "launch-failed" (claude named no session it started) and',
         '"copy-started" (another id came back, with "copy.closed" saying whether',
         'that copy was closed).',
         '',

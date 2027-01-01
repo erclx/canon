@@ -292,7 +292,7 @@ export async function launchReopen(
     return {
       state: 'failed',
       reason: 'launch-failed',
-      message: `claude printed no session id${said ? ` (${said})` : ''}. Check canon sessions list for ${plan.sessionId} before trying again.`,
+      message: `claude named no session it started${said ? ` (${said})` : ''}. Check canon sessions list for ${plan.sessionId} before trying again.`,
     }
   }
   if (id === plan.clientId) return { state: 'reopened' }

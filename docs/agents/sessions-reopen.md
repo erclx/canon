@@ -51,7 +51,7 @@ Claude Code answers a resume it will not continue with a copy, and exits 0. The 
 | Reason          | Meaning                                                                              |
 | --------------- | ------------------------------------------------------------------------------------ |
 | `copy-started`  | Another id came back. The command stopped and removed it, and `copy` holds its `id`. |
-| `launch-failed` | `claude` printed no id it could read, with what it printed in `message`              |
+| `launch-failed` | `claude` named no session it started, with what it printed in `message`              |
 
 Read `copy.closed` after a `copy-started`. False means the copy is still listed or the list could not be read, and `message` gives the two commands that close it. After a `launch-failed`, look for the session in `canon sessions list` before trying again, since it may have started.
 

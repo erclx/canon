@@ -319,13 +319,17 @@ describe('launchReopen', () => {
     })
   })
 
-  it('should close nothing when the launch printed no id', async () => {
-    const { effects, ran } = client('error: not logged in')
+  it.each([
+    'error: not logged in',
+    `No conversation found with session ID: ${ID}`,
+    'in use by deadbeef',
+  ])('should fail and close nothing when claude prints %j', async (printed) => {
+    const { effects, ran } = client(printed)
 
     expect(await launchReopen(PLAN, effects)).toMatchObject({
       state: 'failed',
       reason: 'launch-failed',
-      message: expect.stringContaining('not logged in'),
+      message: expect.stringContaining(printed),
     })
     expect(ran).toHaveLength(1)
   })

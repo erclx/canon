@@ -40,15 +40,11 @@ export async function runClient(
 }
 
 /**
- * The id of the session a background launch started. A launch that made a copy
- * can print a note naming the original first, so only the `backgrounded` line
- * settles between two ids, and without it two read as no answer.
+ * The id of the session a background launch started, which only the
+ * `backgrounded` line states. Any other id is one a message names, such as an
+ * error about the session asked for or a note on the original of a copy.
  */
 export function printedId(stdout: string): string | undefined {
   const text = stripVTControlCharacters(stdout)
-  const named = /^backgrounded\W+([0-9a-f]{8})\b/m.exec(text)?.[1]
-  if (named !== undefined) return named
-
-  const ids = new Set(text.match(/\b[0-9a-f]{8}\b/g))
-  return ids.size === 1 ? [...ids][0] : undefined
+  return /^backgrounded\W+([0-9a-f]{8})\b/m.exec(text)?.[1]
 }

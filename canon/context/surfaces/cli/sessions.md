@@ -90,7 +90,7 @@ Holds the decision behind `canon sessions reopen`, pure over the session found, 
 
 - A session `claude agents --all` lists was stopped, and resumes with no option, since Claude Code answers any option with a copy under a new id and exits 0
 - One off that list was removed and lost its settings and name, so both are passed again, from its last reply and its last title
-- `printedId` in `client.ts` reads the `backgrounded` line, never the first id printed, since the note on a copy names the original first
+- `printedId` in `client.ts` reads the `backgrounded` line alone, since an error or the note on a copy names a session the launch never started
 - The launch is judged by that id alone, and a copy is closed by the id just printed, so a change in how Claude Code resumes shows as a failure
 
 ## Gotchas
