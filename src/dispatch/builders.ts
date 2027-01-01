@@ -27,7 +27,7 @@ import {
 } from '@/dispatch/prompts'
 import type { RosterSession } from '@/dispatch/roster'
 import { planAnswers } from '@/tasks/answers'
-import type { Board } from '@/tasks/board'
+import { type Board, findRow } from '@/tasks/board'
 import { slugOf } from '@/tasks/branch'
 import { resolveSessionId } from '@/tasks/record'
 
@@ -39,7 +39,7 @@ export interface BuilderRow {
 
 export interface StartedBuilder extends BuilderRow {
   readonly session: LaunchedSession
-  /** False on a plan-first row, which moves once its plan is announced. */
+  /** False when the board holds no row for it, which only a plan-first build may lack. */
   readonly inFlight: boolean
 }
 
@@ -279,7 +279,12 @@ async function launchAll(
   board: Board,
   deps: BuildersDeps,
 ): Promise<LaunchesOutcome> {
-  const waitingToMove = new Set(board.groups['Up next'].map((row) => row.stem))
+  // Only a plan-first build passes the checks from under Needs a plan.
+  const waitingToMove = new Set(
+    [...board.groups['Up next'], ...board.groups['Needs a plan']].map(
+      (row) => row.stem,
+    ),
+  )
   const started: StartedBuilder[] = []
   const left: LeftRow[] = []
   const problems: string[] = []
@@ -304,8 +309,8 @@ async function launchAll(
       }
     }
 
-    const inFlight = !isPlanFirst(prompt)
-    const isMoving = inFlight && waitingToMove.has(task)
+    const inFlight = findRow(board, task) !== undefined
+    const isMoving = waitingToMove.has(task)
     const settled = await recordBuild(root, build, launched.id, isMoving, deps)
     if ('message' in settled) {
       left.push(settled)
@@ -335,7 +340,7 @@ function howToRecord({ task, plan, prompt }: Build, sessionId: string): string {
   if (!isPlanFirst(prompt)) return 'Record it with canon dispatch launched'
   const which = plan === null ? '' : ` --plan ${plan}`
 
-  return `Record it with canon tasks session ${sessionId} ${task}, then clear its prompt with canon dispatch prompts rm ${task} --role worker${which}`
+  return `Record it with canon tasks session ${sessionId} ${task}, move its row with canon tasks promote ${task}, then clear its prompt with canon dispatch prompts rm ${task} --role worker${which}`
 }
 
 function leftLine(build: Build, { session, message }: LeftRow): string {
