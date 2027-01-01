@@ -7,6 +7,7 @@ import {
   followUpProblem,
   missingField,
   missingFieldMessage,
+  titleWarning,
 } from '@/feedback/body'
 import {
   createGithubIssue,
@@ -28,7 +29,7 @@ import {
   listFlagProblem,
   listRecord,
 } from '@/feedback/list'
-import { frameError, frameSuccess } from '@/cli/ui'
+import { frameError, frameSuccess, logWarn } from '@/cli/ui'
 import { mainWorktreeRoot } from '@/git/worktree'
 import { day } from '@/records/size'
 import { callerIdentity, resolveSessions, selfOf } from '@/sessions/resolve'
@@ -201,6 +202,10 @@ const ISSUE_NUMBER = /^[1-9]\d*$/
 
 const HELP = [
   '',
+  'A report may open on a "### Title" line naming the problem, which becomes',
+  'the title. Without one the title comes from Surface. A title that was cut',
+  'or taken from Surface still files, with the repair on stderr.',
+  '',
   'Where a report goes:',
   '  default   a public GitHub issue on the toolkit repo',
   '  --board   a task on the backlog of the toolkit checkout on this machine,',
@@ -289,13 +294,16 @@ export function register(program: Command): void {
         return
       }
 
+      const titled = deriveTitle(body)
       const result = await createGithubIssue({
-        title: deriveTitle(body),
+        title: titled.title,
         body,
         labels: await reportLabels(body),
       })
       if (result.ok) {
         frameSuccess('canon feedback', result.url)
+        const warning = titleWarning(titled, { issue: result.url })
+        if (warning) logWarn(warning)
         process.stdout.write(`${result.url}\n`)
         return
       }
