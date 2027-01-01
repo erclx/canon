@@ -39,7 +39,7 @@ While it waits, keep the reviews and rebases moving as usual.
 A row that needs someone gets 10 minutes before the run ends, and rows that clear in that time still merge. The limit covers the wait for a push or a rerun, and not the checks that follow. A fix still in hand does not stop it.
 
 - A push or a new reason starts the time over. A rerun does once no failed check is left, since the row still reads `ci-failing` until then.
-- A row waiting only on running checks or a running full run uses none of it, however long they take
+- A row waiting only on running checks or a running full run uses none of it, and neither does one whose full run is missing while another row's is going
 - Never restart the command from a loop. The run already waits through a pushed fix, and a loop hides the `needs-someone` ending that names the row to ask about.
 - When a run ends that way, ask the row's session whether a fix is in hand before sending anyone else, then run the same command again, per `## When it ends`
 
@@ -90,10 +90,11 @@ Its `reason` says who.
 
 A project can name one workflow whose whole run a merge needs. Canon starts none, so this session does once the reviews and the checks are clear.
 
-- `full-run-missing`: run the command under `next`, then `canon pr lift <number>` in the background, which waits on the run
-- Start one only for the row next to merge, since a rebase owes another, and never a second while one is going
+- `full-run-missing`: run the command under `next`, for the row next to merge alone, since a rebase owes another. Then run `canon pr lift <number>` in the background, which waits on the run.
+  - GitHub lists a new run a moment late, so look again after a minute when the lift still reads missing, and start a second only if that look finds none
 - `full-run-pending`: wait, since the run is going
 - `full-run-failing`: send the branch's session the link under `run` on the `full-run` gate of `canon pr lift <number> --check --json`
+- `full-run-misconfigured`: have the table fixed per `message`, and give the operator that pull request to merge on GitHub, since the gate holds it too
 - A `rerun` link on a lift or a merge means the run failed first, so name it in the merge line
 
 ### The release
