@@ -252,6 +252,15 @@ describe('deriveTitle', () => {
     })
   })
 
+  it('should cut a long surface at a whole word with no title line', () => {
+    const body = report({ Surface: `${'x'.repeat(50)} whole severed words` })
+
+    expect(deriveTitle(body)).toEqual({
+      title: `feedback: ${'x'.repeat(50)} whole`,
+      problem: 'untitled',
+    })
+  })
+
   it('should fall back to a generic title when no Surface field is present', () => {
     const body = '## Toolkit feedback\n\n### Observed\n\nit broke\n'
 
