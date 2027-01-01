@@ -29,9 +29,9 @@ Read `reason` on the record rather than the exit code, since a shell function wr
 
 Read `${CLAUDE_SKILL_DIR}/references/evidence.md` and run its sections in order against the number, being the checklist, the local server, the reel, the evidence comparison with the Preview comment ahead of it, the reel in the description, the checklist alone, and the preview address.
 
-- Every post and edit goes through `gh api` over REST rather than `gh pr`, which runs on GraphQL
+- Every comment goes through `canon pr evidence --post`, or `canon pr post` for a checklist alone and on an older canon. Never type a comment number or send a body through `gh`
 - Never judge from the diff whether an evidence image changed, since the verb answers `no-evidence` for a branch that changed none and a session cannot see an image it did not author
-- A lone run on a later head edits both marked comments through the ids on the record, and passes no `--checklist` for a handoff already deleted, since the verb carries the checklist forward
+- A lone run on a later head edits both marked comments in place, and passes no `--checklist` for a handoff already deleted, since the verb carries the checklist forward
 
 ## Report
 
@@ -46,7 +46,7 @@ Collect only the lines below whose condition holds, and nothing when none does. 
 | The local step refused and evidence or a checklist posted | `🖥️ No local preview: <reason>: <message>`                         |
 | The reel step posted a reel                               | `🎞️ Reel: <link>`                                                  |
 | The reel step skipped with a reason                       | `🎞️ No reel: <reason>: <message>`                                  |
-| A git refusal or a preview refusal the reference reports  | `⚠️ <reason>: <message>`                                           |
+| A refusal, or a failed comment, the reference reports     | `⚠️ <reason>: <message>`                                           |
 
 The reel line adds ` · <coverage>` after its link when the reel step handed a coverage line back, the same text the evidence comment carries under the reel.
 
