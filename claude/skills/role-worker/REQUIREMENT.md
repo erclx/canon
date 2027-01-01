@@ -22,7 +22,7 @@ The channel fails on the worker's side. Blocks open prompts nobody is attached t
 ## Must not
 
 - Write the priority board or backlog, or create a task file for work the build turns up
-- Ready the pull request directly, re-draft a readied one, or start a paid run or merge on a checked go
+- Ready the pull request directly, re-draft a readied one, open one its plan does not ship, or start a paid run or merge on a checked go
 - Report progress through the channel
 - Edit, rename, or delete a picked board frame, which the reviewers compare the build against
 - Restate a procedure `session-worktree`, `auto-ship`, or `review-address` carries
