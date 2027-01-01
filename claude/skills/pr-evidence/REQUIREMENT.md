@@ -14,7 +14,7 @@ A session judging from the diff whether an evidence image changed cannot see a r
 ## Must
 
 - The evidence verb runs on every pull request it is given and `no-evidence` is the skip, so an unseen image never ships with no comment
-- It runs alone against an open pull request, resolving the number from the branch when none is passed, and edits its marked comments in place, so a re-post never duplicates the thread
+- It runs alone against an open pull request, resolving the number when none is passed, and posts through a command that reads each comment's id, so no re-post duplicates one or edits a mistyped number
 - A pull request changing a rendered surface gets a preview address when the project's deploy can mint one, and the wait is bounded so a timeout finishes without the link
 - The running local server is linked beside the hosted address, in a comment deleted on the close, and a checklist naming an interaction is filmed against it into a short reel the description plays
 - The skill is invoked by `git-pr`, `git-followup`, or `git-ship`, and a catalog review drops it when none does

@@ -73,6 +73,18 @@ api*pulls/7/reviews*)
   [ -f "$fx/delete-fail" ] && exit 1
   echo "${4##*/}" >>"$fx/deletes.log"
   ;;
+"api -X POST repos/{owner}/{repo}/issues/7/comments --input -" | "api -X PATCH repos/{owner}/{repo}/issues/comments/"*" --input -")
+  heading=$(jq -r .body | head -n 1)
+  if [ "$3" = POST ]; then act=create; else act="edit ${4##*/}"; fi
+  echo "$act $heading" >>"$fx/comment-writes.log"
+  if [ "$heading" = '## Evidence' ] && [ -f "$fx/evidence-write-fail" ]; then
+    cat "$fx/evidence-write-fail" >&2
+    exit 1
+  fi
+  id=${act#edit }
+  [ "$act" = create ] && id=$((900 + $(wc -l <"$fx/comment-writes.log")))
+  jq -n --argjson id "$id" '{id: $id, html_url: "https://github.com/o/r/pull/7#issuecomment-\($id)"}'
+  ;;
 api*issues/7/comments*) jq '[.comments[] | {html_url: .url, body}]' "$FAKE_GH_COMMENTS" | jq -r "$f" ;;
 "api -X PATCH repos/{owner}/{repo}/pulls/7 "*)
   [ -f "$fx/body-fail" ] && exit 1

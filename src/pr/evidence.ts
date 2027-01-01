@@ -804,6 +804,11 @@ export function endsWithMarker(body: string, marker: string): boolean {
   return last.trim().startsWith(marker)
 }
 
+/** Whether a rendered body holds the empty line alone, with nothing to compare. */
+export function saysNothing(body: string): boolean {
+  return body.startsWith(`${EVIDENCE_HEADING}\n\n${NOTHING_LINE}\n`)
+}
+
 function hasEvidenceMarker(body: string): boolean {
   return endsWithMarker(body, MARKER_PREFIX)
 }

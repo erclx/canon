@@ -80,8 +80,10 @@ It reads the filming rules in `ui-film`. Report it rather than proceeding silent
 Run the verb once against the pull request number. Pass `--checklist` when the checklist step found a file, `--local` when the local step returned `ok`, and `--reel` once per link the reel step returned, and leave each flag off otherwise:
 
 ```bash
-canon pr evidence <number> --checklist <main-root>/.canon/tmp/handoff/ui-checklist/<slug>.md --local <url> --reel <link> --json
+canon pr evidence <number> --checklist <main-root>/.canon/tmp/handoff/ui-checklist/<slug>.md --local <url> --reel <link> --post --json
 ```
+
+The command scans the text, then settles the Preview comment and the evidence comment under the ids it reads from the pull request.
 
 Pass `--local-skip '<reason>: <message>'` in place of `--local` when the local step held a refusal, and `--reel-skip '<reason>: <message>'` per reel skip, prefixed `<width>=` for one width. Each puts the line the closing report prints onto the comment, so a reader of the pull request sees why the link or the reel is missing.
 
@@ -100,26 +102,22 @@ One call answers both questions because a checklist decides `no-evidence`. A dif
 Read `reason` on the record rather than the exit code.
 
 - `no-evidence`: nothing changed under an `evidence/` segment and no checklist was passed. Say nothing about the evidence and move on.
-- `ok`: settle the Preview comment first, per `## The Preview comment` in `preview.md` beside this file, so the links sit above the pictures
-- On that same `ok`, write `body` to `.canon/tmp/pr/evidence/body-<number>.md` at the main worktree root, and post or update the evidence comment:
+- `ok`: `posted` holds the `action`, `id`, and `url` of each comment written. Run the cleanup below when it names `evidence`, since the checklist now lives on the pull request.
+- `scan-failed`: nothing was sent. Fix each hit in the handoff file or the flag it came from and run the call again. For a carried checklist, pass the corrected text as `--checklist`.
+- `post-failed`: `posted` names what landed and `failed` what did not. Report each `detail`, skip the fallback below, and run the cleanup only when `posted` names `evidence`.
+
+On a binary reporting `unknown option '--post'`, run the call without it. On its `ok`, save `previewBody` and then `body` to files under `.canon/tmp/pr/evidence/` at the main worktree root, and send each:
 
 ```bash
-gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@<main-root>/.canon/tmp/pr/evidence/body-<number>.md --silent
+canon pr post <number> --body-file <file> --json
 ```
 
-Every post in this file uses the REST issue-comments endpoint rather than the `gh pr` subcommands, which run on GraphQL.
-
-When the record carries a `commentId`, edit that comment in place instead of posting a second. The body reads from the tmp file with `@`, which needs `-F`, since `-f` posts the path itself as the body:
-
-```bash
-gh api -X PATCH repos/{owner}/{repo}/issues/comments/<commentId> -F body=@<main-root>/.canon/tmp/pr/evidence/body-<number>.md
-```
-
-Delete the handoff file and the tmp body once that call reports success, per the cleanup below, since the checklist now lives on the pull request.
+- Add `--edit-comment <id>` when the record carries a `previewCommentId` or a `commentId` for that body
+- Never open a new comment for a body reading `No picture, reel, or check on this head.`, since it has nothing to compare
+- Leave a Preview comment that has an id and no `previewBody`, and report it as stale
+- Delete both files once they are sent
 
 A refresh too large for one comment renders a summary in place of the per-image blocks, being a count of each kind of image, a sample, and a link to the full diff. It keeps the marker, the reels, and the checklist whole, so it settles the evidence gate the same as the full form.
-
-- Edit a body reading `No picture, reel, or check on this head.` onto a `commentId`, and never post it as a new comment, since it has nothing to compare
 
 ### Painted paths with no capture
 
@@ -154,7 +152,7 @@ canon pr body <number> --reel --json
 Run this step only as the fallback, when the evidence step reported a git refusal and a checklist file exists, since every other branch with a checklist rendered `ok` and carried it. The comment carries no marker, so a later `canon pr evidence` call reports no `checklist` for it.
 
 ```bash
-gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@<main-root>/.canon/tmp/handoff/ui-checklist/<slug>.md --silent
+canon pr post <number> --body-file <main-root>/.canon/tmp/handoff/ui-checklist/<slug>.md --json
 ```
 
 ### Cleanup
@@ -173,7 +171,7 @@ rmdir <main-root>/.canon/tmp/handoff/ui-checklist 2>/dev/null || true
 
 - The `rmdir` is a no-op while another branch's pending checklist sits in the folder, so this step never deletes a handoff not its own
 - `git-followup` re-runs `canon pr evidence` with no `--checklist`, and the verb carries the checklist forward out of the comment it edits
-- Drop a carried checklist with `canon pr evidence <number> --no-checklist --json` and post its `ok` body, never a hand edit, which the next render undoes
+- Drop a carried checklist with `canon pr evidence <number> --no-checklist --post --json`, never a hand edit, which the next render undoes
 - A tick survives a render at the head its stamp names and is cleared by one at a newer head, so the next UI pass earns it again
 
 ## Post the preview address

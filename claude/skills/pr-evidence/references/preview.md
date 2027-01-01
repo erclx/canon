@@ -1,6 +1,6 @@
 ---
 title: Preview address
-description: The preview step of pr-evidence, covering when it runs, the Pages deploy the verb dispatches, the two cases it refuses before dispatching, how to read its record, and how the Preview comment is posted, edited, and deleted
+description: The preview step of pr-evidence, covering when it runs, the Pages deploy the verb dispatches, the two cases it refuses before dispatching, how to read its record, and how the Preview comment is settled
 ---
 
 # Preview address
@@ -29,10 +29,10 @@ The verb dispatches the project's Pages deploy on the pull request's branch and 
 
 Read `reason` on the record rather than the exit code.
 
-- `ok`: render again with the address, then settle the Preview comment and the evidence comment as the evidence step does, through the same tmp files and the record's `previewCommentId` and `commentId`:
+- `ok`: render again with the address, which settles both comments in the same call, and read the record as the evidence step does:
 
 ```bash
-canon pr evidence <number> --preview <url> --json
+canon pr evidence <number> --preview <url> --post --json
 ```
 
 The address posts the Preview comment when none is up yet, and edits it otherwise. A local link already there stays beside it, carried forward with no flag.
@@ -43,20 +43,7 @@ The address posts the Preview comment when none is up yet, and edits it otherwis
 
 ## The Preview comment
 
-The hosted and local links sit in one marked comment of their own, and the evidence step settles it ahead of the pictures on every run. Two fields of an `ok` record from `canon pr evidence` say what to do.
+The hosted and local links sit in one marked comment of their own. `canon pr evidence --post` settles it ahead of the pictures, and deletes it when an `ok` render has no link left to show.
 
-| `previewBody` | `previewCommentId` | Do                                                 |
-| ------------- | ------------------ | -------------------------------------------------- |
-| present       | absent             | Post it to the pull request's `comments`           |
-| present       | present            | Edit that comment                                  |
-| absent        | present            | Delete that comment, since no link is left to show |
-| absent        | absent             | Nothing                                            |
-
-Write `previewBody` to `.canon/tmp/pr/evidence/preview-<number>.md` at the main worktree root and send it through the same two calls `evidence.md` gives for `body`. The delete takes no body:
-
-```bash
-gh api -X DELETE repos/{owner}/{repo}/issues/comments/<previewCommentId>
-```
-
-- Delete on an `ok` record alone, since any other reason carries the id with no verdict on the links
-- Report a failed call and move on to the evidence, since a missing link costs the reviewer a click
+- Report a `failed.preview` on the record and move on, since a missing link costs the reviewer a click
+- On a binary reporting `unknown option '--post'`, send the bodies the way `evidence.md` states for one

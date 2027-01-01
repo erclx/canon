@@ -34,6 +34,14 @@ import {
   findPreviewCommentId,
   renderPreviewBody,
 } from '@/pr/preview-comment'
+import {
+  type EvidenceWrite,
+  evidenceWrites,
+  sendEvidence,
+  type SentEvidence,
+} from '@/pr/evidence-post'
+import { scanBody } from '@/labels/body-scan'
+import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import { readReelCarry } from '@/pr/carry'
 import {
   type GitRunner,
@@ -79,6 +87,8 @@ import {
   refusePull,
   refuseWith,
 } from '@/commands/pr/pull'
+import { deleteGh, sendGh } from '@/commands/pr/gh-write'
+import { hitsOf } from '@/commands/pr/post'
 import { supportedClassesOf } from '@/commands/pr/gates'
 import { ghPreviewRunner } from '@/commands/pr/preview'
 import { readWorkflows } from '@/commands/pr/workflows'
@@ -93,6 +103,7 @@ interface EvidenceOptions extends ReadOptions {
   readonly localSkip?: string
   readonly reelSkip?: readonly string[]
   readonly check?: boolean
+  readonly post?: boolean
 }
 
 /**
@@ -104,8 +115,10 @@ type EvidenceRefusal =
   | 'check-writes'
   | 'gh-failed'
   | 'no-base'
+  | 'post-failed'
   | 'reel-covers-unpaired'
   | 'reel-repeated'
+  | 'scan-failed'
   | 'unreadable-changes'
   | 'unreadable-checklist'
   | 'would-empty'
@@ -116,17 +129,21 @@ const UNREAD_PREVIEW_HEAD =
 
 const EVIDENCE_REFUSALS: Record<EvidenceRefusal, string> = {
   'check-writes':
-    '--check is a read and renders no body, so it takes none of --preview, --local, --checklist, --no-checklist, --reel, --reel-covers, --local-skip, or --reel-skip. Run the check and the render as two calls.',
+    '--check is a read and renders no body, so it takes none of --post, --preview, --local, --checklist, --no-checklist, --reel, --reel-covers, --local-skip, or --reel-skip. Run the check and the render as two calls.',
   'gh-failed':
     'gh could not answer for this repository. Name the pull request number.',
   'unreadable-checklist':
     'The file named by --checklist could not be read, or holds nothing. Rendering without it would drop the only copy, since the caller deletes the handoff once a post reports success.',
   'no-base':
     'GitHub reported no merge base for this pull request, so no path could be judged added or changed.',
+  'post-failed':
+    'GitHub did not take every comment. Run the verb again, since it reads the thread first and edits a comment already up.',
   'reel-covers-unpaired':
     'The --reel-covers count differs from the --reel count, so a coverage line would land under the wrong reel or none. The Nth --reel-covers describes the Nth --reel, so pass one per reel or none at all.',
   'reel-repeated':
     'One --reel link was passed twice, so the comment would name one reel twice. Pass each link once.',
+  'scan-failed':
+    'The text carries a phase label, a board identifier, a session link, or a banned character. Nothing was sent. Fix each hit in the checklist or the flag it came from and run the verb again.',
   'unreadable-changes':
     'GitHub could not list what this pull request changed, so the set is unknown.',
   'would-empty':
@@ -181,6 +198,10 @@ export function registerEvidence(pr: Command): void {
       '--check',
       'Report which post-pull-request steps the thread is still owed, rendering nothing',
     )
+    .option(
+      '--post',
+      'Post what was rendered, creating, editing, or deleting each of the two comments',
+    )
     .addHelpText(
       'after',
       [
@@ -210,8 +231,23 @@ export function registerEvidence(pr: Command): void {
         'The hosted and local links go in a comment of their own. An ok record',
         'carries `previewBody`, a `## Preview` table of where, link, and what it',
         'was built from, only when there is a link, and any record carries',
-        '`previewCommentId` when that comment is posted. Post or edit it ahead of',
-        'the evidence, and delete it when an ok record has the id and no body.',
+        '`previewCommentId` when that comment is posted.',
+        '',
+        '--post writes both comments on an ok render, the preview ahead of the',
+        'evidence, and without it neither is touched. Each is edited under the id',
+        'read from this pull request, or created when none is up. A preview',
+        'comment with no link left is deleted, and a render with nothing on this',
+        'head never opens an evidence comment. The text is scanned first, the way',
+        '`canon pr post` scans, and a hit refuses with nothing sent. The record',
+        'keeps `reason` ok and adds `posted`, holding `preview` and `evidence`',
+        'for each comment written, as `action` (create, edit, or delete), `id`,',
+        'and `url`, which a delete lacks. `commentId` and `previewCommentId` stay',
+        'the ids read before the writes.',
+        '',
+        'Each write runs once, and a failed preview does not stop the evidence.',
+        'Any failure refuses as post-failed, with `posted` for what landed and',
+        '`failed` for what did not, each with its `action`, `id`, `detail`, and',
+        '`mayHaveLanded`, which is true when GitHub gave no answer.',
         '',
         'A changed case is a Before and After table under a bold label, and an',
         'added one its picture alone, marked "new screen". A screen is a view at',
@@ -405,7 +441,7 @@ export function registerEvidence(pr: Command): void {
         'and reads the checkout. `canon pr lift` reads each reason code, the text',
         'before the first colon, to decide whether a drivable checklist with',
         'no reel at the head is settled at each width. --check refuses',
-        'with --preview, --local, --checklist, --no-checklist, --reel,',
+        'with --post, --preview, --local, --checklist, --no-checklist, --reel,',
         '--reel-covers, --local-skip, or --reel-skip as check-writes.',
         '',
         'Refusals, read off `reason`:',
@@ -413,6 +449,10 @@ export function registerEvidence(pr: Command): void {
         '                        or one holding nothing',
         '  reel-covers-unpaired  --reel-covers were passed in a count other than --reel',
         '  reel-repeated         one --reel link was passed twice',
+        '  scan-failed           --post found a hit, with phaseLabels,',
+        '                        boardReferences, sessionLinks, and',
+        '                        bannedCharacters, and sent nothing',
+        '  post-failed           --post could not write every comment',
         '  no-branch             the pull request carries no head branch name',
         '  no-base               GitHub reported no merge base for the pull request',
         '  unreadable-changes    GitHub could not list what the pull request changed',
@@ -437,6 +477,7 @@ export function registerEvidence(pr: Command): void {
         '  canon pr evidence 1341 --reel <390 link> --reel-covers <text> --reel <1280 link> --json',
         "  canon pr evidence 1341 --reel-skip '390=no-visible-change' --json",
         "  canon pr evidence 1341 --reel-skip 'no-server: <message>' --json",
+        '  canon pr evidence 1341 --post --json',
         '  canon pr evidence 1341 --check --json',
         '',
       ].join('\n'),
@@ -855,7 +896,8 @@ async function runEvidence(
 
   if (
     isCheck &&
-    (opts.preview !== undefined ||
+    (opts.post === true ||
+      opts.preview !== undefined ||
       opts.local !== undefined ||
       opts.checklist !== undefined ||
       opts.reel !== undefined ||
@@ -1304,6 +1346,23 @@ async function runEvidence(
     return 1
   }
 
+  const writes = opts.post
+    ? evidenceWrites({
+        body,
+        ...(previewBody !== undefined && { previewBody }),
+        ...(commentId !== undefined && { commentId }),
+        ...(previewCommentId !== undefined && { previewCommentId }),
+      })
+    : undefined
+  // Ahead of the UI pass reset below, so a refused scan leaves the page untouched.
+  const refusal = writes && (await scanWrites(root, writes))
+  if (refusal !== undefined) {
+    return refuseWith('scan-failed', refusal.message, emitJson, root, {
+      number: identity.number,
+      ...refusal.hits,
+    })
+  }
+
   // Only a UI pass line stamped at an earlier head is unchecked, since each edit reruns the gate.
   const priorBody = identity.body ?? ''
   const stampedHead = readUiPassHead(priorBody)
@@ -1349,6 +1408,23 @@ async function runEvidence(
   }
   warnUncaptured(reelCovers)
 
+  const pull = identity.number
+  const sent =
+    writes &&
+    (await sendEvidence(writes, (write) => sendOne(root, pull, write)))
+  if (sent !== undefined) {
+    logSent(sent)
+    if (Object.keys(sent.failed).length > 0) {
+      return refuseWith(
+        'post-failed',
+        EVIDENCE_REFUSALS['post-failed'],
+        emitJson,
+        root,
+        { number: pull, ...(uiPass !== undefined && { uiPass }), ...sent },
+      )
+    }
+  }
+
   outro()
 
   if (emitJson) {
@@ -1368,11 +1444,77 @@ async function runEvidence(
         ...undrivableField,
         ...(commentId !== undefined && { commentId }),
         ...carried,
+        ...(sent !== undefined && { posted: sent.posted }),
       })}\n`,
     )
   }
 
   return 0
+}
+
+/** Scans every text about to be sent, answering only when one holds a hit. */
+async function scanWrites(
+  root: string,
+  writes: readonly EvidenceWrite[],
+): Promise<
+  | { readonly message: string; readonly hits: ReturnType<typeof hitsOf> }
+  | undefined
+> {
+  const text = writes
+    .flatMap((write) => (write.action === 'delete' ? [] : [write.body]))
+    .join('\n\n')
+  const input = { title: '', body: text, headRefName: '' }
+  const releases = await readReleaseTags(root, input)
+  const scan = scanBody(input, releases.tags)
+  if (scan.isPublishable) return undefined
+
+  const { phaseLabels, boardReferences, sessionLinks } = scan.labels
+  for (const hit of [...phaseLabels, ...boardReferences, ...sessionLinks]) {
+    logWarn(hit)
+  }
+  // Quoted rather than numbered, since the caller never sees the rendered text.
+  const lines = text.split('\n')
+  for (const { line, term } of scan.bans) {
+    logWarn(`${term}: ${lines[line - 1]?.trim() ?? ''}`)
+  }
+  const advice = rewordAdvice(scan.labels, releases.isUnread)
+  return {
+    message: [EVIDENCE_REFUSALS['scan-failed'], advice]
+      .filter((part) => part !== undefined)
+      .join(' '),
+    hits: hitsOf(scan),
+  }
+}
+
+/** One comment write on the pull request, over REST. */
+function sendOne(root: string, number: number, write: EvidenceWrite) {
+  const comments = 'repos/{owner}/{repo}/issues'
+  switch (write.action) {
+    case 'create':
+      return sendGh(root, 'POST', `${comments}/${number}/comments`, {
+        body: write.body,
+      })
+    case 'edit':
+      return sendGh(root, 'PATCH', `${comments}/comments/${write.id}`, {
+        body: write.body,
+      })
+    case 'delete':
+      return deleteGh(root, `${comments}/comments/${write.id}`)
+  }
+}
+
+/** Says what happened to each comment, and which one did not land. */
+function logSent({ posted, failed }: SentEvidence): void {
+  for (const [comment, { action, id, url }] of Object.entries(posted)) {
+    logInfo(`${comment} comment, ${action}: ${url ?? id}`)
+  }
+  for (const [comment, { action, detail, mayHaveLanded }] of Object.entries(
+    failed,
+  )) {
+    logWarn(
+      `${comment} comment, ${action} ${mayHaveLanded ? 'got no answer and may have landed' : 'refused'}: ${detail}`,
+    )
+  }
 }
 
 /** Commander's collector for a flag that repeats, keeping every value in the order passed. */

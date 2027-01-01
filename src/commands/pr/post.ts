@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Command } from 'commander'
-import { execa } from 'execa'
 import { shellQuote } from '@/cli/shell-quote'
 import { intro, logInfo, logStep, logWarn, outro, plural } from '@/cli/ui'
+import { callGh, sendGh } from '@/commands/pr/gh-write'
 import {
   everyChangedPath,
-  GH_TIMEOUT_MS,
   listPages,
   listPullFiles,
   parsePullNumber,
@@ -16,7 +15,6 @@ import {
   refusePull,
   refuseWith,
 } from '@/commands/pr/pull'
-import { gitEnv } from '@/git/env'
 import type { BodyScan } from '@/labels/body-scan'
 import { readReleaseTags, rewordAdvice } from '@/labels/release-tags'
 import {
@@ -27,7 +25,6 @@ import {
   type PostRefusal,
   type PostTarget,
   type ThreadReport,
-  type WriteOutcome,
 } from '@/pr/post'
 import {
   commentRowOf,
@@ -220,72 +217,6 @@ function readTarget(opts: PostCommandOptions): PostTarget | string {
   }
   if (!review) return { kind: 'comment' }
   return { kind: 'review', ...(commit !== undefined && { commit }) }
-}
-
-type GhAnswer =
-  | { readonly kind: 'answered'; readonly row: Record<string, unknown> }
-  | Exclude<WriteOutcome, { kind: 'sent' }>
-
-/** The `errors` GitHub put in a refusal's body, which gh prints on stdout and leaves out of stderr. */
-function githubErrors(stdout: string): string {
-  try {
-    const { errors } = JSON.parse(stdout) as { errors?: unknown }
-    return errors === undefined ? '' : ` ${JSON.stringify(errors)}`
-  } catch {
-    return ''
-  }
-}
-
-/** One `gh api` call, its JSON fields sent on stdin so no shell or flag reads the text. */
-async function callGh(
-  root: string,
-  args: readonly string[],
-  fields?: Record<string, unknown>,
-): Promise<GhAnswer> {
-  const result = await execa(
-    'gh',
-    ['api', ...args, ...(fields === undefined ? [] : ['--input', '-'])],
-    {
-      cwd: root,
-      timeout: GH_TIMEOUT_MS,
-      env: gitEnv(),
-      extendEnv: false,
-      reject: false,
-      ...(fields !== undefined && { input: JSON.stringify(fields) }),
-    },
-  )
-  const stderr = String(result.stderr ?? '').trim()
-
-  if (result.failed) {
-    if (result.code === 'ENOENT') {
-      return { kind: 'refused', detail: 'gh is not on the path.' }
-    }
-    if (result.timedOut) {
-      return {
-        kind: 'unconfirmed',
-        detail: `gh gave no answer in ${GH_TIMEOUT_MS / 1000} seconds.`,
-      }
-    }
-    const status = Number(/\(HTTP (\d{3})\)/.exec(stderr)?.[1])
-    const isClientError = status >= 400 && status < 500
-    if (isClientError) {
-      const detail = `${stderr}${githubErrors(String(result.stdout ?? ''))}`
-      return { kind: 'refused', status, detail }
-    }
-    // gh exits 4 when it holds no login, before it sends anything.
-    if (result.exitCode === 4) return { kind: 'refused', detail: stderr }
-    return { kind: 'unconfirmed', detail: stderr }
-  }
-
-  try {
-    const row: unknown = JSON.parse(String(result.stdout))
-    if (typeof row === 'object' && row !== null) {
-      return { kind: 'answered', row: row as Record<string, unknown> }
-    }
-  } catch {
-    // Falls through, since text that is not JSON says nothing about the write.
-  }
-  return { kind: 'unconfirmed', detail: 'gh answered with no record.' }
 }
 
 const UNREAD = { kind: 'failed', detail: 'GitHub did not answer.' } as const
@@ -494,15 +425,7 @@ function postApi(root: string, number: string): PostApi {
     },
     write: async (target, body) => {
       const { method, path, fields } = requestFor(target, number)
-      const answer = await callGh(root, ['-X', method, path], {
-        ...fields,
-        body,
-      })
-      if (answer.kind !== 'answered') return answer
-      const { id, html_url: url } = answer.row
-      return typeof id === 'number' && typeof url === 'string'
-        ? { kind: 'sent', posted: { id, url } }
-        : { kind: 'unconfirmed', detail: 'gh answered with no id.' }
+      return sendGh(root, method, path, { ...fields, body })
     },
   }
 }
@@ -558,7 +481,8 @@ function requestFor(target: PostTarget, number: string): PostRequest {
   }
 }
 
-function hitsOf(scan: BodyScan) {
+/** The scan's hits as a refusal record carries them. */
+export function hitsOf(scan: BodyScan) {
   const { phaseLabels, boardReferences, sessionLinks } = scan.labels
   return {
     phaseLabels,
